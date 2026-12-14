@@ -9,12 +9,12 @@ type Transaction = Parameters<Parameters<Database["transaction"]>[0]>[0];
 export type NoticeRow = typeof chatMessage.$inferSelect;
 
 // Activity notices are chat_message rows with a notice kind. They take a feed sequence and change cursor like any
-// message, so paging and catch-up need no second path, and the author is the member the notice is about. Every
-// writer below runs inside the caller's transaction, beside the membership or RSVP write that caused the notice.
+// message, so paging and catch-up need no second path. Member activity names the member it is about when they share it.
+// Every writer below runs inside the caller's transaction.
 
 function insertNotice(
   tx: Transaction, communityId: string, authorId: string, now: Date,
-  notice: Pick<typeof chatMessage.$inferInsert, "noticeKind" | "noticeMeetupId" | "noticeShared" | "cardKind">,
+  notice: Pick<typeof chatMessage.$inferInsert, "noticeKind" | "noticeMeetupId" | "noticeShared" | "cardKind" | "dailyTipDay" | "body">,
 ) {
   const row = tx.insert(chatMessage).values({
     id: randomUUID(), communityId, feed: "community", authorId, createOperationKey: "notice:" + randomUUID(), createFingerprint: "notice",
@@ -85,4 +85,9 @@ export function recordCelebration(tx: Transaction, post: CelebrationPost, now: D
     startDate: post.startDate, day: post.day, unit: post.milestone.unit, count: post.milestone.count,
   }).run();
   return row;
+}
+
+export function recordDailyTip(tx: Transaction, communityId: string, ownerId: string, day: string, text: string, now: Date) {
+  // The feed's membership foreign key records the owner at posting time. Daily Tip has no displayed author or member actions.
+  return insertNotice(tx, communityId, ownerId, now, { dailyTipDay: day, body: text });
 }

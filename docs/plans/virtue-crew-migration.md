@@ -1,10 +1,10 @@
 # Virtue Crew migration
 
-**Status:** proposed
+**Status:** active
 
-Product decisions confirmed on Dec 11, 2026 are listed below. No import tool,
-rehearsal, data copy, or cutover is authorized, and Virtue Crew's data must not
-be read or copied under this plan until one is.
+The implementation slices use synthetic fixtures and isolated test storage.
+Reading or copying real Virtue Crew data, provider setup, rehearsal on a real
+copy, and cutover each require separate authorization.
 
 [Planning index](../plans.md) · [Virtue Crew parity](virtue-crew-parity.md#operations-and-cutover)
 
@@ -218,18 +218,116 @@ authorization.
 
 ## Slices
 
-The tool grows with parity. Each slice runs against the seeded demo scenarios.
+### Slice 1 · Offline synthetic identities and reconciliation
 
-1. **Accounts, memberships, and roles.** The tool's skeleton, the identifier
-   table, the report, and the terms gate. Needs sign-in options (A1, A2) and
-   the admin role (AD1).
-2. **Chat and direct messages** as they exist today: text, quotes, reactions,
-   read positions, mutes, and notices.
-3. **Meetups and replies**, and usual times.
-4. **Each later parity feature**, added to the tool in the same PR series that
-   builds it.
-5. **Rehearsal on a copy of real data.** Needs separate authorization.
-6. **Cutover.** Needs separate authorization, and full parity (decision 14).
+- **Status:** in progress
+- **Depends on:** community-admin/10, community-email-policy/5, community-email-policy/6
+- **Merge:** on green
+- **Parity:** O2, AD1
+
+Picked for a build by the user on Dec 14, 2026.
+
+Import a synthetic community through an offline application entry point using
+the migrated database opener and one destination transaction. Keep imported
+accounts locked and credential-free, with separate account and membership IDs
+and source mappings keyed by community, kind, and ID. Map exactly one operator
+to owner and preserve admin roles and suspended memberships.
+
+Reject duplicate or ambiguous identities, normalized username or email
+collisions, conflicting Google subjects, duplicate display names, existing
+target slugs, and dangling references. A dry run exercises the same writes
+and rolls back. Report counts, opaque IDs, and reason codes. Reconcile mapped,
+omitted, unresolved, and actual destination counts. Verify fresh repeatability,
+late-failure rollback, replay refusal on a populated target, two-community
+isolation, and zero outbound or scheduled work.
+
+### Slice 1a · Synthetic account claims and terms
+
+- **Status:** proposed
+- **Depends on:** Slice 1, community-email-policy/1, community-email-policy/3, accounts-and-owner-access/2, accounts-and-owner-access/3
+- **Gates:** Resolve identity proof for unsupported credentials and sole-owner decline or expiry
+- **Parity:** O2
+
+Exercise synthetic password and Google account claims with versioned terms.
+Verify credential-specific conditional rehash, concurrent reset precedence,
+malformed-hash denial, and denial before acceptance. Test decline and 90-day
+expiry with a controlled clock. Preserve anonymous shared history and the
+other participant's direct history.
+
+### Slice 1b · Profiles and privacy
+
+- **Status:** proposed
+- **Depends on:** Slice 1, profile-fields/A, profile-fields/B, chat-follow-ups/3
+- **Parity:** O2, D2, D3, D4, D5, D7
+
+Import profile fields and choices, contact audiences, grants, blocks, date
+consents, and profile photos. Verify both directions of block-driven grant
+revocation. Validate files before writing and remove staged files on failure.
+
+### Slice 2 · Chat and direct history
+
+- **Status:** proposed
+- **Depends on:** Slice 1, community-chat/5, chat-follow-ups/8
+- **Parity:** O2, C1, C2, C3, C6, C7
+
+Import shared feeds and direct conversations, including edits, removed
+messages, quotes, reactions, read positions, and direct mutes. Restore order
+by source IDs within each feed or participant pair and resolve read positions
+to the greatest eligible destination sequence. Test sparse and interleaved
+IDs, same-conversation quotes, caught-up readers, and owner denial for unrelated DMs.
+
+### Slice 2a · Protected message attachments and Meetup references
+
+- **Status:** proposed
+- **Depends on:** Slice 2, Slice 3, chat-follow-ups/2
+- **Parity:** O2, C8, C12, C15
+
+Import protected message photos, Meetup links, and retained attendance notices.
+Verify original attachment audiences and dimensions, stable links, and no
+alerts from imported history.
+
+### Slice 2b · Shared feed mutes
+
+- **Status:** proposed
+- **Depends on:** Slice 2, notifications/2
+- **Parity:** O2, C14
+
+Import Community Chat and Announcements mutes. Verify that each setting
+applies only to the imported membership and corresponding feed.
+
+### Slice 3 · Ordinary Meetups and replies
+
+- **Status:** proposed
+- **Depends on:** Slice 1, meetups-and-chat/1, meetup-follow-ups/17
+- **Parity:** O2, M1
+
+Import ordinary Meetups and explicit replies. Preserve original instants,
+planning zones, duration, status, and links. Translate legacy zero-based
+revisions consistently to positive revisions for Meetups and replies so stale
+replies stay stale. Report unresolved undated Meetups. Verify imported history
+creates no alerts, provider rooms, or inferred organizer replies.
+
+### Slice 3a · Weekly usual times
+
+- **Status:** proposed
+- **Depends on:** Slice 1a, meeting-slot-discovery/1
+- **Parity:** O2, P1
+
+Convert recurring weekly rules into account-wide usual times and ask the
+member to confirm on first visit. Verify overnight boundaries, omission of
+one-time windows and exceptions, and isolation from existing accounts.
+
+### Mapping as parity grows
+
+Add the synthetic mapping for each later parity capability in the same PR
+series as its receiving feature. Start from the pinned
+[crew-demo scenario](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/server/src/database-scenarios.ts#L17-L129),
+freeze the fixture clock, and supplement it with synthetic operator, Chat,
+reply, and collision cases. The original fixture must report the missing
+operator and unresolved schedules.
+
+Rehearsal on a real copy and production cutover are separate from these slices.
+Cutover also requires full parity under decision 14.
 
 ## Reference record
 

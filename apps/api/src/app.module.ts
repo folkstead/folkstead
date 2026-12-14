@@ -22,7 +22,7 @@ import { chatPhotoMaxBytes } from "#chat/contracts";
 import { profilePhotoMaxBytes } from "#contracts/profile-photo";
 import { openDatabase } from "./db/database.js";
 import { InvitationsModule } from "#invitations/api";
-import { MeetupsAreaSource, MeetupsModule, MeetupsShareable } from "#meetups/api";
+import { activityIdeasLifecycle, MeetupsAreaSource, MeetupsModule, MeetupsShareable } from "#meetups/api";
 import { profileDatesLifecycle, ProfileDatesModule } from "#profile-dates/api";
 import { availableToCallBadge, availableToCallLifecycle, UsualTimesModule } from "#usual-times/api";
 import { MembersModule } from "#members/api";
@@ -65,7 +65,7 @@ class AppModule {
     testPush?: PushProvider,
   ): DynamicModule {
     // What features add to members, bound once: who blocks whom, the badges beside a name, and what a feature does when a member's access changes.
-    const members = memberExtensions({ blocks: directMessageBlocks, badges: [availableToCallBadge], lifecycle: [profileDatesLifecycle, availableToCallLifecycle, chatLifecycle] });
+    const members = memberExtensions({ blocks: directMessageBlocks, badges: [availableToCallBadge], lifecycle: [profileDatesLifecycle, availableToCallLifecycle, chatLifecycle, activityIdeasLifecycle] });
     // Chat implements the automatic posts (join notices, attendance notices, celebrations) and MEETUP_CHAT. The one scheduled-posts
     // timer brings the automatic posts with it to the features whose posts come due later.
     const chatPosts = ChatPostsModule.register();
@@ -81,7 +81,7 @@ class AppModule {
     const directMessages = DirectMessagesModule.register(database.db, auth, photos, push && queueDirectMessagePush(pushFocus));
     // What a Chat message can carry is listed here, not imported by Chat.
     const shareables = chatShareablesFrom([conversations, meetups], [DiscussionsShareable, MeetupsShareable]);
-    const chat = ChatModule.register(database.db, auth, config, shareables);
+    const chat = ChatModule.register(database.db, auth, config, shareables, scheduled);
     // Core reads Home, unread totals, and the Communities Dashboard through the areas' sources; the same module objects are reused so Nest builds each once.
     const areaSources = areaSourcesFrom([chat, meetups], [ChatAreaSource, MeetupsAreaSource]);
     const communities = CommunitiesModule.register(database.db, auth, resolve(dirname(config.databasePath), "logos"), areaSources, scheduled);

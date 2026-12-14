@@ -305,21 +305,35 @@ describe("Feature page form", () => {
 });
 
 describe("Features under Chat", () => {
-  const chatChildren = ["Announcements", "Direct Messages", "Photos in Community Chat", "Join Notices", "Attendance Notices", "Celebrations"];
+  const chatChildren = ["Announcements", "Direct Messages", "Photos in Community Chat", "Join Notices", "Attendance Notices", "Celebrations", "Daily Tip"];
 
-  it("lists the whole tree under Chat in order, with the right chips and Celebrations off by default", async () => {
+  it("lists the whole tree under Chat in order, with the right chips and Celebrations and Daily Tip off by default", async () => {
     await show(<FeaturesPage community={community} settings={realSettings()} />);
-    expect(rowFor("Chat").querySelector("button")?.textContent).toBe("Sub-features, 5 of 6 on");
-    await click("Sub-features, 5 of 6 on");
+    expect(rowFor("Chat").querySelector("button")?.textContent).toBe("Sub-features, 5 of 7 on");
+    await click("Sub-features, 5 of 7 on");
     const titles = Array.from(rowFor("Chat").querySelectorAll(".feature-sub-list > ul > li > a .item-title"), (title) => title.firstChild?.textContent);
     expect(titles).toEqual(chatChildren);
     const chips = Object.fromEntries(chatChildren.map((title) => [title, rowFor(title).querySelector(".chip")?.textContent]));
-    expect(chips).toEqual({ Announcements: "On", "Direct Messages": "On", "Photos in Community Chat": "On", "Join Notices": "On", "Attendance Notices": "On", Celebrations: "Off" });
+    expect(chips).toEqual({ Announcements: "On", "Direct Messages": "On", "Photos in Community Chat": "On", "Join Notices": "On", "Attendance Notices": "On", Celebrations: "Off", "Daily Tip": "Off" });
+  });
+
+  it("keeps Daily Tip out of delegated settings while other Chat switches remain available", async () => {
+    const admin: Community = {
+      ...community,
+      membership: {
+        displayName: "North", role: "admin",
+        adminPermissions: { settings: true, announcements: true, profileFields: true, activityLog: true },
+      },
+    };
+    await show(<FeaturesPage community={admin} settings={realSettings()} />);
+    await click("Sub-features, 5 of 6 on");
+    expect(rowFor("Celebrations")).toBeTruthy();
+    expect(rowFor("Chat").querySelector("a[href$='/features/daily-tip']")).toBeNull();
   });
 
   it("expands the third level under Direct Messages", async () => {
     await show(<FeaturesPage community={community} settings={realSettings()} />);
-    await click("Sub-features, 5 of 6 on");
+    await click("Sub-features, 5 of 7 on");
     expect(container.querySelector("a[href$='/features/direct-message-photos']")).toBeNull();
     const nested = rowFor("Direct Messages").querySelector("button");
     expect(nested?.textContent).toBe("Sub-features, 1 of 1 on");
@@ -330,7 +344,7 @@ describe("Features under Chat", () => {
 
   it("shows a child's own choice and says it is hidden while Chat is off", async () => {
     await show(<FeaturesPage community={community} settings={realSettings({ chat: "off", "join-notices": "off" })} />);
-    await click("Sub-features, 4 of 6 on");
+    await click("Sub-features, 4 of 7 on");
     expect(rowFor("Join Notices").querySelector(".chip")?.textContent).toBe("Off");
     expect(rowFor("Announcements").querySelector(".chip")?.textContent).toBe("On");
     expect(rowFor("Announcements").textContent).toContain("Hidden while Chat is off.");
@@ -339,7 +353,7 @@ describe("Features under Chat", () => {
 
   it("says Attendance Notices needs Meetups, and is not hidden while Meetups is on", async () => {
     await show(<FeaturesPage community={community} settings={realSettings()} />);
-    await click("Sub-features, 5 of 6 on");
+    await click("Sub-features, 5 of 7 on");
     expect(rowFor("Attendance Notices").textContent).toContain("Needs Meetups.");
     expect(rowFor("Attendance Notices").textContent).not.toContain("Hidden while");
     expect(rowFor("Announcements").textContent).not.toContain("Needs");
@@ -347,7 +361,7 @@ describe("Features under Chat", () => {
 
   it("hides Attendance Notices while Meetups is off, keeping its own choice", async () => {
     await show(<FeaturesPage community={community} settings={realSettings({ meetups: "off" })} />);
-    await click("Sub-features, 5 of 6 on");
+    await click("Sub-features, 5 of 7 on");
     expect(rowFor("Attendance Notices").textContent).toContain("Needs Meetups. Hidden while Meetups is off.");
     expect(rowFor("Attendance Notices").querySelector(".chip")?.textContent).toBe("On");
     expect(rowFor("Join Notices").textContent).not.toContain("Hidden while");

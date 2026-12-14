@@ -5,6 +5,7 @@ import type { ChatArrival } from "../../../../libs/contracts/src/chat.js";
 import { openDirectFixture } from "../testing/direct-messages.js";
 import type { DirectFixture, DirectName } from "../testing/direct-messages.js";
 import { recordMemberJoined } from "#chat/api";
+import { setSwitches } from "../testing/community-world.js";
 
 let f: DirectFixture;
 
@@ -99,7 +100,10 @@ it("sends no arrival for automated notices", async () => {
   try {
     await bob.next();
     f.app.db.transaction((tx) => recordMemberJoined(tx, f.communityId, f.member("carol").id, new Date()), { behavior: "immediate" });
+    setSwitches(f.app, f.communityId, { "daily-tip": "on" });
+    expect(f.app.publishDueScheduledPosts()).toBe(1);
     expect(await bob.next(500)).toBe("timeout");
+    setSwitches(f.app, f.communityId, {});
   } finally {
     await bob.cancel();
   }

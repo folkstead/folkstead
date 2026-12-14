@@ -787,24 +787,23 @@ The slice covers:
 
 ### Slice 11 · Daily tip
 
-- **Status:** in progress
+- **Status:** merged in #312
 - **Depends on:** Slice 9
 - **Parity:** C15
 - **Merge:** on green
 
-Picked for a build by the user on Dec 13, 2026.
+Community Chat shows one Daily Tip card per local community day when the owner
+enables it. **Show all** opens the community’s current tip list.
 
-Use the [daily tip wording](help-and-community-pages.md#daily-tips) approved on
-Dec 14, 2026.
+Rules:
 
-The slice covers:
-
-- Once a day, Community Chat shows a tip card with a **Show all** link to the
-  full list.
-- Virtue Crew's tips are about its own community. Folkstead ships a short
-  library about using Folkstead, and the owner can write the community's own
-  tips, which replace the library when present.
-- Off by default; the owner turns it on.
+- Daily Tip is off by default. The owner controls it under Admin → Features → Chat.
+- The scheduler fills the current community day after startup and stores at
+  most one card per community and local date. Cards count toward no unread
+  totals and send no sounds or notifications.
+- Owner replacements apply to new cards and the active list. Clearing the
+  replacements restores the [approved Folkstead tips](help-and-community-pages.md#daily-tips).
+  Each published card keeps its original wording.
 
 ### Slice 12 · Profile Date celebrations
 

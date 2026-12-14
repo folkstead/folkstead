@@ -362,8 +362,22 @@
     {
       "idx": 51,
       "version": "6",
-      "when": 1797244378029,
-      "tag": "0051_chat_polls",
+      "when": 1797244255788,
+      "tag": "0051_activity_ideas",
+      "breakpoints": true
+    },
+    {
+      "idx": 52,
+      "version": "6",
+      "when": 1797245524116,
+      "tag": "0052_chat_daily_tips",
+      "breakpoints": true
+    },
+    {
+      "idx": 53,
+      "version": "6",
+      "when": 1797246766461,
+      "tag": "0053_chat_polls",
       "breakpoints": true
     }
   ]

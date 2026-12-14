@@ -75,3 +75,7 @@
 .decline-total-rows > div + div { border-top: 1px solid var(--border); }
 .decline-total-rows dd { margin: 0; font-weight: 700; font-variant-numeric: tabular-nums; }
 .decline-prompt { display: grid; gap: var(--space-2); justify-items: start; border-top: 1px solid var(--border); padding-top: var(--space-3); }
+.activity-idea { min-width: 0; overflow-wrap: anywhere; }
+.activity-idea h2 { min-width: 0; }
+.activity-idea-refresh:empty { position: absolute; }
+.activity-idea-interest[aria-pressed="false"] .activity-idea-interest-mark { visibility: hidden; }

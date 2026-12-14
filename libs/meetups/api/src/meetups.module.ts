@@ -1,6 +1,8 @@
 import { Module } from "@nestjs/common";
 import type { DynamicModule } from "@nestjs/common";
 import type { Database, SessionAuth } from "#platform/api";
+import { ActivityIdeasController } from "./activity-ideas.controller.js";
+import { ActivityIdeasService } from "./activity-ideas.service.js";
 import { AttendanceSharingController } from "./attendance-sharing.controller.js";
 import { AttendanceSharingService } from "./attendance-sharing.service.js";
 import { MeetupBallotsController } from "./meetup-ballots.controller.js";
@@ -13,8 +15,8 @@ import { MeetupsService } from "./meetups.service.js";
 import { MeetupsShareable } from "./meetups-shareable.js";
 
 @Module({
-  controllers: [AttendanceSharingController, MeetupsController, MeetupBallotsController],
-  providers: [SessionGuard, MembershipGuard, MeetupsService, MeetupBallotsService, AttendanceSharingService, AttendanceNotices, MeetupsAreaSource, MeetupsShareable],
+  controllers: [ActivityIdeasController, AttendanceSharingController, MeetupsController, MeetupBallotsController],
+  providers: [SessionGuard, MembershipGuard, ActivityIdeasService, MeetupsService, MeetupBallotsService, AttendanceSharingService, AttendanceNotices, MeetupsAreaSource, MeetupsShareable],
   // Core reads Meetups' Home data through MeetupsAreaSource; Chat shares a Meetup through MeetupsShareable.
   exports: [MeetupsService, MeetupsAreaSource, MeetupsShareable, AttendanceNotices],
 })

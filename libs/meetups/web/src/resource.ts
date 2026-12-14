@@ -74,6 +74,17 @@ export function useMeetupWrite(onDenied?: () => Promise<void>, onStale?: () => P
             else await router.invalidate();
             return;
           }
+          if (error instanceof ApiError && (error.code === "MEETUP_IDEA_STALE" || error.code === "MEETUP_IDEA_UNAVAILABLE")) {
+            operation.complete();
+            action.setStatus({
+              message: error.code === "MEETUP_IDEA_STALE"
+                ? "This idea changed. Review your draft and propose again."
+                : "This idea is closed. Return to Activity Ideas to see its status.",
+              fields: {},
+            });
+            await router.invalidate({ sync: true });
+            return;
+          }
           const subject = error instanceof ApiError && error.code?.startsWith("MEETUP_BALLOT_") ? "ballot" : "meetup";
           if (error instanceof ApiError && includesCode(conflictCodes.stale, error)) {
             setConflict(true);
