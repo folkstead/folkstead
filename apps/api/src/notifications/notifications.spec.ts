@@ -18,6 +18,7 @@ const delivered: PushDelivery[] = [];
 const dispatchState: Array<{ inTransaction: boolean; attempts: number | undefined }> = [];
 let outcome: PushResult = { status: 201 };
 let failSynchronously = false;
+let interceptDelivery: ((delivery: PushDelivery) => Promise<PushResult>) | undefined;
 
 beforeAll(async () => {
   f = await openDirectFixture("push", { push: (delivery) => {
@@ -25,7 +26,7 @@ beforeAll(async () => {
     dispatchState.push({ inTransaction: f.app.db.$client.inTransaction, attempts: f.app.db.select({ attempts: pushJob.attempts })
       .from(pushJob).where(eq(pushJob.id, delivery.id)).get()?.attempts });
     if (failSynchronously) throw new Error("Synthetic provider failed before returning a promise");
-    return Promise.resolve(outcome);
+    return interceptDelivery?.(delivery) ?? Promise.resolve(outcome);
   } });
 });
 afterAll(async () => { await f?.close(); });
@@ -128,6 +129,31 @@ it("pauses only the current device and rejects references already sent before th
   await f.app.deliverPush();
   expect(delivered.filter(({ payload }) => payload.messageId === pending.id || payload.messageId === during.id)
     .map(({ device }) => device.endpoint)).toEqual([second.endpoint, second.endpoint]);
+});
+
+it("drops a claimed alert when a pause starts while the synthetic provider is still working", async () => {
+  const cookie = f.cookies.alice;
+  const { endpoint } = await registerDevice(cookie);
+  const conversation = await f.between("bob", "alice");
+  const message = await f.message(await f.send("bob", conversation, "Claimed just before pausing"));
+  const started = Promise.withResolvers<PushDelivery>();
+  const result = Promise.withResolvers<PushResult>();
+  interceptDelivery = (delivery) => {
+    started.resolve(delivery);
+    return result.promise;
+  };
+  const drain = f.app.deliverPush();
+  try {
+    const { payload } = await Promise.race([started.promise, drain.then(() => { throw new Error("No alert was claimed"); })]);
+    expect(payload.messageId).toBe(message.id);
+    expect((await timing(cookie, endpoint, { pauseHours: 1 })).status).toBe(200);
+    expect((await f.app.request(`${devicePath}/${payload.deviceId}/messages/${payload.messageId}?timingRevision=${payload.timingRevision}`, { cookie })).status).toBe(404);
+  } finally {
+    interceptDelivery = undefined;
+    result.resolve({ status: 503 });
+    await drain;
+  }
+  expect(f.app.db.select().from(pushJob).where(eq(pushJob.messageId, message.id)).get()).toBeUndefined();
 });
 
 it("validates timing and keeps it across subscription replacement until device alerts are turned off", async () => {

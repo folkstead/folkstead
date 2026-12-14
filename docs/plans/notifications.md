@@ -213,18 +213,24 @@ The slice covers:
 
 ### Slice 4 · Quiet hours and pause
 
-- **Status:** in progress
+- **Status:** merged in #331
 - **Depends on:** Slice 1
 - **Parity:** N4
 - **Merge:** on green
 
-Picked for a build by the user on Dec 13, 2026.
+Members can set quiet hours or pause alerts on the signed-in device under
+**Notifications → This Device**. Timing changes save as they are made and show
+the shared save confirmation.
 
-The slice covers:
+Rules:
 
-- Quiet hours with a start and end, per device, in the device's time zone.
-- Pause for one hour or 24 hours.
-- Changes save as they are made, with the shared save confirmation.
+- Quiet hours start off and use the device's local time, including overnight
+  ranges and daylight saving changes. Folkstead updates the saved time zone
+  when the browser returns to the app and reports the new zone.
+- Pause for one hour or 24 hours, or resume early. Pauses expire automatically.
+- Check timing when queuing and claiming a job and when the worker confirms an
+  alert. Discard suppressed jobs. Timing changes invalidate earlier push
+  references, and the worker displays an alert only after confirmation.
 
 ### Slice 5 · Prompts and owner tools
 
