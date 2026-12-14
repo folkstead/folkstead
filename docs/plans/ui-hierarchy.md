@@ -147,24 +147,24 @@ Rules:
 
 ### Slice 3: Shell and account journeys
 
-- **Status:** in progress
+- **Status:** merged in #307
 - **Depends on:** Slice 1
 - **Merge:** on green
 
-Picked for a build by the user on 2026-12-13.
+The shell now uses consistent type for navigation, menus and breadcrumbs.
+Account pages use the shared page header, keep guidance beside each field
+and show progress inside the active button. Long community names wrap when
+creating or joining a community.
 
-**Outcome** Align shell, switcher, menus, sticky title, breadcrumbs, tabs and
-phone bar in the web app. Apply shared page and form roles to sign-in, recovery,
-invitations, onboarding, community creation and notification settings.
-Slice 4 owns Usual Times, including its account route.
-Keep compact chrome distinct from page content and errors beside their fields.
+Rules:
 
-**Changes for members** Location and primary action remain clear through sign-in,
-joining and switching communities.
-
-**Verify** Run first-community, sticky-header and mobile-nav. Scroll a wrapped
-title past the header and back, follow a parent, open More and return focus.
-Check a failed invitation and a slow submit without releasing stale actions.
+- Use 15px/600 for menu destinations and resting tabs, 14px for docked tabs
+  and a 17px bold serif title when the page heading scrolls off a phone.
+- Keep the shared page header spacing. Leave 4px between a preview title
+  and its detail. Show invitation consequences in body text.
+- Keep the account menu scrollable on short screens. Keep focus on Try again
+  while the switcher retries or fails again. When the list loads, return
+  focus to the trigger only if Try again still had focus.
 
 ### Slice 4: Meetups and scheduling
 

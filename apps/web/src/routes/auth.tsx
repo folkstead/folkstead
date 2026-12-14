@@ -31,6 +31,7 @@ export function AuthPage({ mode, next, token }: AuthPageProps) {
   const [notice, setNotice] = useState("");
   const [unverifiedEmail, setUnverifiedEmail] = useState("");
   const [signupComplete, setSignupComplete] = useState(false);
+  const [resending, setResending] = useState(false);
   const nextSearch = next ? { next } : {};
   const callbackURL = next ? "/sign-in?next=" + encodeURIComponent(next) : "/sign-in";
   const emailField = mode !== "reset";
@@ -58,6 +59,7 @@ export function AuthPage({ mode, next, token }: AuthPageProps) {
     const email = formText(data, "email").trim();
     const password = formText(data, "password");
     void run(async (isCurrent) => {
+      setResending(false);
       setNotice("");
       setUnverifiedEmail("");
       switch (mode) {
@@ -76,13 +78,13 @@ export function AuthPage({ mode, next, token }: AuthPageProps) {
         }
         case "signup": {
           const result = await auth.signUp.email({ name: formText(data, "name").trim(), email, password, callbackURL });
-          setUnverifiedEmail(email);
           if (result.error) {
             setError("We couldn't complete signup. Check your details or request another verification email.");
           } else {
-            setSignupComplete(true);
             await sendVerification(email);
+            setSignupComplete(true);
           }
+          setUnverifiedEmail(email);
           break;
         }
         case "recover": {
@@ -110,7 +112,7 @@ export function AuthPage({ mode, next, token }: AuthPageProps) {
   }[mode];
 
   return (
-    <>
+    <div className="account-page">
       <PageHeader title={signupComplete ? "Check Your Email" : titles[mode]}>{signupComplete ? undefined : descriptions[mode]}</PageHeader>
       <div className="auth-layout">
         <form className="panel form-stack" onSubmit={submit} aria-busy={pending} data-release-editing={pending || undefined}>
@@ -126,12 +128,13 @@ export function AuthPage({ mode, next, token }: AuthPageProps) {
               disabled: pending,
               required: true,
             }} />}
-            <Button type="submit" disabled={pending}>{action}</Button>
+            <Button type="submit" disabled={pending} pending={pending && !resending}>{action}</Button>
           </>}
           {(invalidReset || status.message) && <InlineError>{invalidReset ? "This reset link is invalid or expired. Request a new one." : status.message}</InlineError>}
           {notice && <Notice role="status">{notice}</Notice>}
           {unverifiedEmail && (
-            <Button type="button" variant="secondary" disabled={pending} onClick={() => void run(async () => {
+            <Button type="button" variant="secondary" disabled={pending} pending={pending && resending} onClick={() => void run(async () => {
+              setResending(true);
               setNotice("");
               await sendVerification(unverifiedEmail);
             })}>Resend verification email</Button>
@@ -148,6 +151,6 @@ export function AuthPage({ mode, next, token }: AuthPageProps) {
           <p>Anyone with a Folkstead account can create a community. You decide whom to invite.</p>
         </aside>}
       </div>
-    </>
+    </div>
   );
 }
