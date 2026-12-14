@@ -364,9 +364,12 @@ Rules:
 
 ### Slice 2 · Reset link from an owner or admin
 
-- **Status:** proposed
-- **Depends on:** Slice 1, [admin role](community-admin.md#slice-10--admin-role)
+- **Status:** in progress
+- **Depends on:** Slice 1, community-admin/10, community-admin/11
 - **Parity:** A3
+- **Merge:** on green
+
+Picked for a build under the user's Dec 13, 2026 parity authorization.
 
 **Outcome** A member with no email who forgets their password can ask their
 community's owner or an admin for a link to set a new one.
