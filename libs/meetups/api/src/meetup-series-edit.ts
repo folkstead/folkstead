@@ -125,7 +125,7 @@ function rulesWithEdit(schedule: Schedule, selectedOrdinal: number, selectedRule
 
 function checkCollisions(tx: Transaction, schedule: Schedule, next: Schedule, changes: readonly {
   row: SavedDate; details: ProposalDetails | null;
-}[], projected: readonly ProjectedDate[], now: Date, changedRanges: ReadonlySet<number>, selected: SeriesDate,
+}[], projected: readonly { seriesOrdinal: number; startAt: Date }[], now: Date, changedRanges: ReadonlySet<number>, selected: SeriesDate,
   selectedAfter: ProposalDetails | null) {
   const { communityId, organizerId } = schedule;
   const saved = tx.select().from(meetup).where(and(eq(meetup.communityId, communityId), eq(meetup.organizerId, organizerId),
@@ -159,7 +159,7 @@ function checkCollisions(tx: Transaction, schedule: Schedule, next: Schedule, ch
     changedRulesContain(ordinal) && projectedSeriesOrdinalAt(schedule, start, (original) => original === ordinal) === undefined;
   const otherProjection = (start: Date) => otherSeries.some((series) => projectedSeriesOrdinalAt(series, start) !== undefined);
   for (const { id, startAt } of moved) {
-    if (savedByStart.get(epoch({ startAt }))?.some((other) => other !== id)
+    if (savedByStart.get(startAt.getTime())?.some((other) => other !== id)
       || projectedSeriesOrdinalAt(next, startAt) !== undefined || otherProjection(startAt)) collision();
   }
   if (!changedRanges.size) return;
@@ -233,8 +233,17 @@ export function planSeriesEdit(tx: Transaction, schedule: Schedule, selected: Se
     .orderBy(meetupRsvp.memberId).all() : [];
   const oldProjection = future ? projectedMeetupSeriesDates(schedule, now).filter((date) => eligible(date, date.seriesOrdinal)) : [];
   const newProjection = future ? projectedMeetupSeriesDates(next, now).filter((date) => eligible(date, date.seriesOrdinal)) : [];
-  checkCollisions(tx, schedule, next, savedPlans, newProjection, now, ruleEdit?.changedRanges ?? new Set(),
-    selected, revised(selected, ordinal).details);
+  if (startChanged || endDate !== undefined) {
+    // A reviewed date may move beyond the browse window. Its new time still must be collision-free.
+    const projectedByOrdinal = new Map(newProjection.map((date) => [date.seriesOrdinal, date]));
+    const movedBeyondWindow = oldProjection.flatMap((date) => {
+      if (date.seriesOrdinal === ordinal || projectedByOrdinal.has(date.seriesOrdinal)) return [];
+      const { details: changed } = revised(date, date.seriesOrdinal);
+      return changed ? [{ seriesOrdinal: date.seriesOrdinal, startAt: changed.startAt }] : [];
+    });
+    checkCollisions(tx, schedule, next, savedPlans, [...newProjection, ...movedBeyondWindow], now,
+      ruleEdit?.changedRanges ?? new Set(), selected, revised(selected, ordinal).details);
+  }
   const before = new Map<number, SeriesDate>(oldProjection.map((date) => [date.seriesOrdinal, date]));
   const after = new Map(newProjection.map((date) => [date.seriesOrdinal, date]));
   for (const row of saved) if (row.seriesOrdinal !== null) before.set(row.seriesOrdinal, row);

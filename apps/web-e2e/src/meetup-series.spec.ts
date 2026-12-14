@@ -156,11 +156,20 @@ test("organizers review one date and following edits with replies and cancellati
       await page.setViewportSize({ ...viewport, width });
       expect(await page.locator("body").evaluate((body) => body.scrollWidth)).toBeLessThanOrEqual(width);
     }
+    await member.goto(kept);
+    await member.getByRole("radio", { name: "Yes", exact: true }).check();
+    await member.getByRole("button", { name: "Save RSVP", exact: true }).click();
+    await expect(member.getByText("Your reply: Yes · In person", { exact: true })).toBeVisible();
+    await page.getByRole("button", { name: "Apply changes" }).click();
+    await expect(page.getByText("This meetup has changed. Review the latest details before trying again.")).toBeVisible();
+    await page.getByRole("button", { name: "Review changes again" }).click();
+    await page.getByRole("button", { name: "Review changes" }).click();
+    await expect(review.getByText("1 saved meetup will be cancelled.", { exact: true })).toBeVisible();
     await page.getByRole("button", { name: "Apply changes" }).click();
     await expect(page).toHaveURL(new RegExp("/" + firstId + "$"));
     await member.goto(kept);
     await expect(member.getByRole("region", { name: "Meetup details" }).getByText("Proposed", { exact: true })).toBeVisible();
-    await expect(member.getByText("Your reply: No", { exact: true })).toHaveCount(0);
+    await expect(member.getByText(/^Your reply:/)).toHaveCount(0);
     await member.goto(cancelled);
     await expect(member.getByRole("region", { name: "Meetup details" }).getByText("Cancelled", { exact: true })).toBeVisible();
   } finally {

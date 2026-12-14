@@ -25,6 +25,8 @@ export interface SeriesSlot {
 const minute = 60_000;
 const day = 24 * 60 * minute;
 const horizon = 8 * 7 * day;
+const firstWallDate = Date.parse("0000-01-01T00:00Z");
+const afterLastWallDate = Date.UTC(10000, 0, 1);
 
 function wallDay(localStart: string) {
   return Date.parse(`${localStart.slice(0, 10)}T00:00Z`);
@@ -36,7 +38,7 @@ function intervalFor(rule: SeriesRule) {
 
 export function seriesWallStart(rule: SeriesRule, ordinal: number) {
   const wall = Date.parse(rule.localStart + ":00.000Z") + (ordinal - rule.fromOrdinal) * intervalFor(rule);
-  return Number.isFinite(wall) && wall >= Date.UTC(-1, 11, 31) + day && wall < Date.UTC(10000, 0, 1)
+  return Number.isFinite(wall) && wall >= firstWallDate && wall < afterLastWallDate
     ? new Date(wall).toISOString().slice(0, 16) : undefined;
 }
 
@@ -101,7 +103,7 @@ function seriesSlots(series: SeriesSchedule, now: Date, refill: boolean): Series
 
     for (let ordinal = startOrdinal; ordinal < before; ordinal++) {
       const wall = anchor + (ordinal - rule.fromOrdinal) * interval;
-      if (wall >= limit || wall >= Date.UTC(10000, 0, 1)) break;
+      if (wall >= limit || wall >= afterLastWallDate) break;
       const localStart = new Date(wall).toISOString().slice(0, 16);
       if (rule.endDate !== null && localStart.slice(0, 10) > rule.endDate) break;
       if (savedOrdinals.has(ordinal) || cancelledOrdinals.has(ordinal)) continue;

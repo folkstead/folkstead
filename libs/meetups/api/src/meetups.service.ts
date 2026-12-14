@@ -387,7 +387,8 @@ export class MeetupsService {
     for (const entry of review.writes) if (entry.details) this.validateDateEdit(tx, actor, entry.row, entry.details, now);
     const revision = fingerprint({
       input, seriesId, seriesOrdinal, stop: series.stopBeforeOrdinal,
-      rules: input.scope === "future" ? series.rules : undefined, dates: review.snapshot,
+      rules: input.scope === "future" ? series.rules.filter(({ fromOrdinal }) => fromOrdinal >= rule.fromOrdinal) : undefined,
+      dates: review.snapshot,
     });
     return { ...review, revision };
   }
@@ -609,6 +610,7 @@ export class MeetupsService {
       let notice = { changed: false, pending: false };
       // A reschedule or cancellation ends every earlier Yes, so its attendance notices go with it.
       let withdrawn = false;
+      let cancelled = false;
       let changedMeetups = [row];
       if (change.action === "rsvp") {
         if (row.proposalRevision !== change.input.proposalRevision) throw stale();
@@ -651,8 +653,12 @@ export class MeetupsService {
           }
           changedMeetups = review.writes.map(({ row }) => row);
           for (const entry of review.writes) {
-            withdrawn = (entry.details ? this.editDate(tx, actor, entry.row, entry.details, now)
-              : this.cancelDate(tx, actor, entry.row, now)) || withdrawn;
+            if (entry.details) {
+              withdrawn = this.editDate(tx, actor, entry.row, entry.details, now) || withdrawn;
+            } else {
+              withdrawn = this.cancelDate(tx, actor, entry.row, now) || withdrawn;
+              cancelled = true;
+            }
           }
           refillMeetupSeries(tx, communityId, review.schedule.id, now);
         } else if (change.action === "confirm") {
@@ -678,11 +684,11 @@ export class MeetupsService {
       if (change.action === "rsvp") return { id, ...notice };
       let changed = withdrawn;
       for (const date of changedMeetups) changed = this.chat.meetupChanged(tx, communityId, date.id, now) || changed;
-      return { id, changed, pending: false };
+      return { id, changed, pending: false, cancelled };
     }, { behavior: "immediate" });
     if (result.changed) this.chat.wake(communityId);
     if (result.pending) this.attendance.arm();
-    if (change.action === "cancel" || change.action === "series-edit" && change.input.scope === "future") void this.photos.sweep();
+    if (change.action === "cancel" || result.cancelled) void this.photos.sweep();
     return { id: result.id };
   }
 
