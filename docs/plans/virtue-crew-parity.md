@@ -170,7 +170,7 @@ Source: `server/src/home.ts`, `client/src/home.tsx`.
 | H2 | Updates to your Meetups, showing what changed | Updates on Home with change notices | Done | Slice 3 |
 | H3 | Unread Chat and Announcements | Unread counts on Home | Done | Slice 2 |
 | H4 | Around the crew: recent public activity, 30 rows within 30 days | None | Missing | Community Dashboard Slice 4, proposed |
-| H5 | Ideas gaining interest | None | Missing | [Meetup follow-ups](meetup-follow-ups.md) Slice 12 |
+| H5 | Ideas gaining interest | Home links to up to three open ideas ranked by interest, with anonymous counts | Done | [Activity ideas](meetup-follow-ups.md#12-activity-ideas), PR #320 |
 | H6 | Active quick invites | None | Missing | [Meetup follow-ups](meetup-follow-ups.md) Slice 11 |
 | H7 | Personal reminders | None | Missing | [Community Admin](community-admin.md) Slice 14 |
 
@@ -207,7 +207,7 @@ Source: `server/src/availability.ts`, `server/src/spontaneous.ts`,
 | P1 | My Free Time: weekly hours, specific dates, and one-time exceptions | Usual times by day part, one grid per account | Different by design | Usual times only (decision 3). Specific dates and exceptions are not carried |
 | P2 | A saved time zone, and a prompt when the device zone differs | A planning zone per Meetup; the device zone is recorded with usual times for the Available to call badge (PR #215), with no setting or prompt | Partial | *Check* whether a member zone setting is needed |
 | P3 | Anyone Free: a quick invite for the next 24 hours with interest, edits, cancellation, and history | None | Missing | [Meetup follow-ups](meetup-follow-ups.md) Slice 11 (decision 18) |
-| P4 | Activity ideas: suggest, show interest, volunteer to organize, and turn into a Meetup | None | Missing | [Meetup follow-ups](meetup-follow-ups.md) Slice 12 (decision 18) |
+| P4 | Activity ideas: suggest, show interest, volunteer to organize, and turn into a Meetup | Community-scoped ideas under Meetups, private interest, one volunteer, and a linked proposal with separate RSVPs | Done | [Activity ideas](meetup-follow-ups.md#12-activity-ideas), PR #320. The author can close an idea early. |
 | P5 | An Available to call badge during saved free time, by opt-in | An Available to call badge in Members and on profiles during usual times, turned on per community | Done | [Meeting slot discovery](meeting-slot-discovery.md#slice-4-available-to-call) Slice 4 (decision 4), PR #215. Follows usual times by day part, not exact hours. An owner can turn it off for the community, and a new community starts with it off ([Community features](community-features.md#slice-2-member-badges-and-member-settings) Slice 2, PR #235) |
 | P6 | Private reminders to check in with a member | None | Different by design | Not carried (decision 19) |
 

@@ -57,7 +57,10 @@ function MeetupsFrame({ community, view, upcomingTab, refresh, children }: {
       <PageHeader eyebrow={community.name} title="Meetups" barAction="plus"
         actions={<Button asChild><Link to="/c/$slug/meetups/new" params={params}>Propose a meetup</Link></Button>} />
       <div className="stack">
-        {hasFeature(community, "find-a-time") && <div><Button asChild variant="secondary"><Link to="/c/$slug/meetups/find-a-time" params={params}>Find a time</Link></Button></div>}
+        <nav className="row" aria-label="Plan a meetup">
+          {hasFeature(community, "find-a-time") && <Button asChild variant="secondary"><Link to="/c/$slug/meetups/find-a-time" params={params}>Find a time</Link></Button>}
+          <Button asChild variant="secondary"><Link to="/c/$slug/meetups/ideas" params={params}>Activity Ideas</Link></Button>
+        </nav>
         <div className="row spread meetup-toolbar">
           <nav className="segmented" aria-label="Meetup views">
             {(["upcoming", "past"] as const).map((option) => (

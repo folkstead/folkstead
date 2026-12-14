@@ -80,3 +80,25 @@ export function NeedsYourReplyCard({ community, load }: HomeCardProps<MeetupPrio
     </section>
   );
 }
+
+export function IdeasGainingInterestCard({ community, load }: HomeCardProps<MeetupPriorities>) {
+  const ideas = load.status === "ready" ? load.data.gainingInterest : undefined;
+  if (!ideas?.length) return null;
+  const params = { slug: community.slug };
+  return (
+    <section aria-labelledby="community-home-activity-ideas">
+      <PanelHeading icon="lightbulb"><h2 id="community-home-activity-ideas">Ideas Gaining Interest</h2></PanelHeading>
+      <ul className="item-rows">
+        {ideas.map(({ id, title, interestCount }) => (
+          <li key={id}>
+            <Link to="/c/$slug/meetups/ideas/$ideaId" params={{ ...params, ideaId: id }}>
+              <span className="item-title">{title}</span>
+              <span className="meta">{interestCount} interested</span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+      <Button asChild variant="quiet"><Link to="/c/$slug/meetups/ideas" params={params}>Browse activity ideas</Link></Button>
+    </section>
+  );
+}

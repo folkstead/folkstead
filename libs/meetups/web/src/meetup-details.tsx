@@ -123,6 +123,9 @@ export function MeetupDetails({ community, initial, account }: { community: Comm
             </div>}
           </dl>}
           {meetup.description && <p className="reading-text">{meetup.description}</p>}
+          {meetup.sourceIdea && <p className="hint">From Activity Ideas{" · "}
+            <Link to="/c/$slug/meetups/ideas/$ideaId" params={{ slug: community.slug, ideaId: meetup.sourceIdea.id }}>{meetup.sourceIdea.title}</Link>
+          </p>}
           <div className="stack-tight">
             <div className="row">
               {chatOn && <Button type="button" variant="secondary" disabled={writeBlocked} onClick={() => {
