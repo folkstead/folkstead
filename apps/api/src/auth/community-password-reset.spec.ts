@@ -1,6 +1,6 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
-import { afterEach, beforeEach, expect, it } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { z } from "zod";
 import { activityPageSchema } from "#contracts/activity-log";
 import { accountSessionSchema } from "#contracts/account";
@@ -103,6 +103,10 @@ it("issues a 24-hour link that works once and ends existing sessions", async () 
   expect(JSON.stringify(activity)).not.toMatch(/communityReset|placeholder\.invalid|recovery-member/);
   expect(JSON.stringify(activity)).not.toContain(token);
   expect((await redeem(first)).status).toBe(400);
+  const modified = await app.request("/api/auth/redeem-community-password-reset", { json: {
+    token, password: newPassword, accountId: owner.accountId,
+  } });
+  expect(modified.status).toBe(400);
   await app.restart();
   const results = await Promise.all([redeem(token), redeem(token)]);
   expect(results.map(({ status }) => status).sort()).toEqual([200, 400]);
@@ -121,6 +125,35 @@ it("issues a 24-hour link that works once and ends existing sessions", async () 
   expect((await acknowledge(cookie)).status).toBe(200);
   expect((await currentSession(cookie)).passwordResetNotice).toBeUndefined();
   expect(app.inbox.messages).toHaveLength(0);
+});
+
+it("refuses a username sign-in that verified the old password before the reset committed", async () => {
+  const token = await tokenFrom(await issue());
+  const { internalAdapter } = await app.auth().$context;
+  const entered = Promise.withResolvers<void>();
+  const resume = Promise.withResolvers<void>();
+  const create = internalAdapter.createSession.bind(internalAdapter);
+  // Delay session creation at the auth adapter so the real reset can commit between verification and the session insert.
+  const delayed = vi.spyOn(internalAdapter, "createSession").mockImplementation(async (...args) => {
+    entered.resolve();
+    await resume.promise;
+    return create(...args);
+  });
+  const pending = signIn(oldPassword);
+  try {
+    await Promise.race([entered.promise, pending.then(() => { throw new Error("Sign-in completed before session creation"); })]);
+    expect((await redeem(token)).status).toBe(200);
+    resume.resolve();
+    const stale = await pending;
+    expect(stale.status).toBe(401);
+    expect(stale.headers.getSetCookie()).toHaveLength(0);
+    expect(app.db.select().from(session).where(eq(session.userId, member.accountId)).all()).toEqual([]);
+  } finally {
+    resume.resolve();
+    delayed.mockRestore();
+    await pending;
+  }
+  await cookieFor(newPassword);
 });
 
 it("rejects out-of-scope actors and returns a single refusal for every ineligible target", async () => {

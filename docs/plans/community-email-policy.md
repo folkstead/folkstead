@@ -364,43 +364,37 @@ Rules:
 
 ### Slice 2 · Reset link from an owner or admin
 
-- **Status:** in progress
+- **Status:** merged in #335
 - **Depends on:** Slice 1, community-admin/10, community-admin/11
 - **Parity:** A3
 - **Merge:** on green
 
-Picked for a build under the user's Dec 13, 2026 parity authorization.
+An owner or admin can give an eligible member a private password reset link
+from Member Access. The member chooses a new password and sees a notice when
+they next sign in. Creating the link appears in the community's Activity Log.
 
-**Outcome** A member with no email who forgets their password can ask their
-community's owner or an admin for a link to set a new one.
+Rules:
 
-- Allowed only while the account has no verified email, no passkey, and
-  exactly one community membership, and only for the owner or an admin of
-  that community (decision 42). This replaces the earlier rule that an owner
-  can never reset a member's account, for this case alone.
-- An account with an email recovers by email. An account with a passkey uses
-  it. Neither can be reset by a community.
-- Before joining a second community, an email-free member must add an email or
-  a passkey. Otherwise an owner of one community could reach the other through
-  a reset.
-- The link works once, lasts 24 hours, and ends every session when used. The
-  member is told on next sign-in that a reset was used.
-- Issuing a link is written to the [activity log](community-admin.md#slice-11--activity-log).
-- The request never tells the owner whether the member has an email, a
-  passkey, or another community. An ineligible account gets the same plain
-  refusal with advice to use their own recovery.
+- Check that the issuer can administer the community and that the account has
+  one membership, no verified email, and no passkey at creation and redemption.
+  Use the same refusal for each ineligible member. Verified email and passkeys
+  remain independent recovery options.
+- An email-free account needs a verified email or passkey before joining a
+  second community.
+- Share the link privately. Each link expires after 24 hours or after one use.
+  Creating another link replaces it. Using the link ends existing sessions
+  and removes their push registrations.
+- Record the issuer and member as community identities in the Activity Log.
+  The link secret stays out of the log and only its hash is stored.
 
-**Verify** Each ineligible case refused without revealing why; single use;
-expiry; sessions ended; the second-community gate; and an admin of another
-community refused.
-
-**Reference** Virtue Crew creates a single copyable 24-hour link in its admin
+Virtue Crew creates a single copyable 24-hour link in its admin
 [Members API](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/server/src/members.ts#L978-L1007)
 and opens a dedicated [password form](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/client/src/auth.tsx#L23-L70).
 Folkstead retains the copy-and-share flow and requires a fresh sign-in after
 the reset. It checks the issuing community and both memberships again when the
-link is used because Folkstead accounts can span communities. A new link
-replaces the previous one for the same member.
+link is used because Folkstead accounts can span communities. The API and
+browser tests cover expiry, use and replay, role changes, the second-community
+gate, adding recovery options, and the notice on sign-in.
 
 
 ### Slice 3 · Sign in with Google
