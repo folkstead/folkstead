@@ -88,6 +88,34 @@ it("generates and copies a manual invitation link", async () => {
   }
 });
 
+it("shows private labels and a fallback for unbound invitations in the admin list", async () => {
+  const path = "/api/communities/" + first.id + "/invitations";
+  const row = {
+    id: "80e00c4e-ecd4-4cca-9348-debd9889221a", email: null, recipientLabel: "Neighborhood contact",
+    status: "pending", deliveryStatus: "not_requested", expiresAt: "2026-12-17T00:00:00Z",
+  };
+  let revoked = false;
+  mockApi((url, options) => {
+    if (url === "/api/communities/" + first.slug) return Response.json(first);
+    if (url === path + "/" + row.id && options?.method === "DELETE") {
+      revoked = true;
+      return new Response(null, { status: 204 });
+    }
+    return Response.json([
+      { ...row, status: revoked ? "revoked" : "pending" },
+      { ...row, id: "32fefb6c-9f10-4216-ad72-e182c2e36d02", recipientLabel: null },
+    ]);
+  });
+  await visit("/c/sunday-table/invitations");
+  expect(container.textContent).toContain("Neighborhood contact");
+  expect(button("Revoke invitation link")).toBeDefined();
+  await interact(() => button("Revoke invitation for Neighborhood contact")?.click());
+  await interact(() => button("Confirm revocation")?.click());
+  expect(revoked).toBe(true);
+  expect(button("Revoke invitation for Neighborhood contact")).toBeUndefined();
+  expect(button("Revoke invitation link")).toBeDefined();
+});
+
 it("uses invitation history to recover when generation and the first refresh both fail", async () => {
   const path = "/api/communities/" + first.id + "/invitations";
   const row = { id: "80e00c4e-ecd4-4cca-9348-debd9889221a", email: "recipient@example.test", status: "pending", deliveryStatus: "not_requested", expiresAt: "2026-12-17T00:00:00Z" };
