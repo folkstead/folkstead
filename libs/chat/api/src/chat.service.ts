@@ -13,7 +13,7 @@ import { canAdminister, hasAdminPermission } from "#contracts/community";
 import { messageExcerpt } from "#contracts/message-markdown";
 import { chatMeetupQuote, chatPhotoQuote, chatThreadQuote } from "#chat/contracts";
 import { celebrationMilestoneLabel, chatQuoteExcerptLength } from "#contracts/chat";
-import { chatCelebration, chatChange, chatFeedHead, chatMessage, chatMessageMeetup, chatMessageThread, chatModerationAction, chatMutation, chatPollVote, chatReaction, chatReadPosition } from "./schema.js";
+import { chatCelebration, chatChange, chatFeedHead, chatMessage, chatMessageMeetup, chatMessageThread, chatMutation, chatPollVote, chatReaction, chatReadPosition } from "./schema.js";
 import { meetup } from "#meetups/api";
 import { profileDateField } from "#profile-dates/api";
 import { ChatPhotoFiles } from "./chat-photo-files.js";
@@ -23,7 +23,7 @@ import { chatMentionAliases, clearChatMentions, readChatMentions, replaceChatMen
 import { CHAT_SHAREABLES, chatShareable, ChatArrivals, encodePageCursor, fingerprint, mentionSuggestions, noMentions, pageCursor, requirePhotos, resolveMentions } from "#messaging/api";
 import type { AnyChatShareable } from "#messaging/api";
 import { newChatPoll, pollShowsTotals, projectChatPoll, updateChatPoll } from "#messaging/api";
-import { activeCommunityMember, DATABASE, featureEnabled, photoVersion, requireFeature, storedAdminPermissions } from "#platform/api";
+import { activeCommunityMember, DATABASE, featureEnabled, photoVersion, recordCommunityActivity, requireFeature, storedAdminPermissions } from "#platform/api";
 import { community, communityLogo, memberPhoto, membership, user } from "#platform/api/schema";
 
 type ReadDatabase = Pick<Database, "select">;
@@ -430,10 +430,10 @@ export class ChatService {
         tx.delete(chatMutation).where(and(eq(chatMutation.communityId, communityId), eq(chatMutation.feed, feed),
           eq(chatMutation.messageId, messageId), eq(chatMutation.kind, "poll"))).run();
       }
-      if (removesOther && input.reason) tx.insert(chatModerationAction).values({
-        id: randomUUID(), communityId, feed, messageId, actorId: member.id, targetId: row.authorId,
-        reason: input.reason, createdAt: now,
-      }).run();
+      if (removesOther && input.reason) recordCommunityActivity(tx, {
+        communityId, kind: feed === "announcements" ? "announcement-removed" : "message-removed",
+        actorId: member.id, subjectId: row.authorId, reason: input.reason,
+      }, now);
       releasePhoto(tx, communityId, messageId, now);
       return updated;
     });

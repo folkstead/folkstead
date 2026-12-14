@@ -275,7 +275,7 @@ Source: `server/src/message-reports.ts`, `server/src/admin-activity.ts`.
 | S1 | Report a message; admins review a snapshot | Current community reviewers see reports disclosed to them. Staff review reports about the only owner | Done | Chat Slice 4 and [Community Admin](community-admin.md#slice-10--admin-role) Slice 10 |
 | S2 | Report a Meetup photo | None | Missing | [Meetup follow-ups](meetup-follow-ups.md) Slice 13 |
 | S3 | Evidence kept for 90 days | 30 days | Different by design | 30 days stays (decision 10) |
-| S4 | An admin activity log, searchable, kept 90 days | None | Missing | [Community Admin](community-admin.md) Slice 11 (decision 38) |
+| S4 | An admin activity log, searchable, kept 90 days | Admin activity for membership, profile changes, roles, suspensions, Chat and Announcement removals, and admin Meetup cancellations. Exact current or former name search with 90-day retention | Partial | [Community Admin](community-admin.md#slice-11--activity-log) Slice 11 (decision 38). Verify permanent member removal in [Slice 13](community-admin.md#slice-13--remove-a-member-for-good) and photo removal in [Meetup follow-ups](meetup-follow-ups.md#13-shared-meetup-photos) when those actions ship. |
 
 ## Administration
 

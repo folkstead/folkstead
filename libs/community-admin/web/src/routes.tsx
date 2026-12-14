@@ -235,5 +235,17 @@ export function communityAdminRoutes(communityAdmin: CommunityAdminParent) {
     },
   });
 
-  return [communityAdminHome, communityDetails, communityAppearance, helpQuestions, features, feature, navigation, celebrations, legacyAutomaticPosts, privacyAndAccess, membersAndInvitations, profileDateSettings, communityReports, communityReport] as const;
+  const activityLog = createRoute({
+    getParentRoute: () => communityAdmin,
+    path: "/activity-log",
+    beforeLoad: permissionGate("activityLog"),
+    loader: async ({ context }) => { await pages(context.community); },
+    component: function ActivityLog() {
+      const { ActivityLogPage } = adminPages.loaded();
+      const { community } = activityLog.useRouteContext<OwnRouter<typeof activityLog>>();
+      return <ActivityLogPage key={community.id} community={community} />;
+    },
+  });
+
+  return [communityAdminHome, communityDetails, communityAppearance, helpQuestions, features, feature, navigation, celebrations, legacyAutomaticPosts, privacyAndAccess, membersAndInvitations, profileDateSettings, communityReports, communityReport, activityLog] as const;
 }

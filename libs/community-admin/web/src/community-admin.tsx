@@ -23,6 +23,7 @@ const adminSections = [
   { title: "Members & Invitations", icon: "users", to: "/c/$slug/admin/members-and-invitations", description: "Manage member access, invite people to join, and review outstanding invitations." },
   { title: "Profile Fields", permission: "profileFields", icon: "list", to: "/c/$slug/admin/profile-fields", description: "Choose which dates members can add, organize them, and set the sharing options for each field." },
   { title: "Reports", icon: "flag", to: "/c/$slug/admin/reports", description: "Review reports about messages in Chat." },
+  { title: "Activity Log", permission: "activityLog", icon: "clock", to: "/c/$slug/admin/activity-log", description: "Review recent membership and moderation activity." },
 ] as const;
 
 export function CommunityAdminPage({ community, openReports }: { community: Community; openReports: number }) {

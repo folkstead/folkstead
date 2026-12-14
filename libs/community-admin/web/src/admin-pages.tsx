@@ -25,6 +25,7 @@ import { MemberAccess, requestMemberAccess } from "./member-access";
  */
 
 export { CommunityReportPage, CommunityReportsPage } from "./chat-reports-admin";
+export { ActivityLogPage } from "./activity-log";
 export { AdminSection, CelebrationsPage, CommunityAdminPage, PrivacyAndAccessPage } from "./community-admin";
 export { FeaturesPage } from "./features";
 export { NavigationPage } from "./navigation";

@@ -1,7 +1,7 @@
 import { ConflictException, Inject, Injectable } from "@nestjs/common";
 import { and, eq, inArray } from "drizzle-orm";
 import type { MemberAccessEntry, MemberAccessList, MemberDirectory, UpdateMemberAccess, UpdateMemberRole } from "#members/contracts";
-import { activeCommunityMember, findActivePlatformAccount, MemberBadges, MemberLifecycle, MembershipGuard, missingCommunity, DATABASE, photoVersion, requireFeature } from "#platform/api";
+import { activeCommunityMember, findActivePlatformAccount, MemberBadges, MemberLifecycle, MembershipGuard, missingCommunity, DATABASE, photoVersion, recordCommunityActivity, requireFeature } from "#platform/api";
 import type { Database, FeatureRow } from "#platform/api";
 import { memberPhoto, membership, user } from "#platform/api/schema";
 
@@ -105,6 +105,9 @@ export class MembersService {
         // What each part of the app withdraws from a suspended member, such as the dates shared with them, in this transaction.
         this.lifecycle.suspended(tx, { communityId, membershipId });
       }
+      const event = { communityId, actorId: actor.id, subjectId: membershipId };
+      if (role !== target.role) recordCommunityActivity(tx, { ...event, kind: "admin-revoked" });
+      recordCommunityActivity(tx, { ...event, kind: input.status === "suspended" ? "member-suspended" : "member-restored" });
       return {
         membershipId: target.membershipId,
         displayName: target.displayName,
@@ -117,7 +120,7 @@ export class MembersService {
 
   updateRole(accountId: string, communityId: string, membershipId: string, input: UpdateMemberRole): MemberAccessEntry {
     return this.db.transaction((tx) => {
-      this.memberships.require(accountId, communityId, "owner");
+      const { membership: actor } = this.memberships.require(accountId, communityId, "owner");
       const target = this.accessTarget(tx, communityId, membershipId);
       if (target.role === "owner" || target.status !== "active" || !findActivePlatformAccount(tx, target.accountId)) {
         throw missingCommunity();
@@ -130,6 +133,9 @@ export class MembersService {
           eq(membership.accessVersion, target.accessVersion),
         )).run();
         if (!updated.changes) throw new ConflictException({ code: "MEMBER_ACCESS_STALE" });
+        recordCommunityActivity(tx, {
+          communityId, actorId: actor.id, subjectId: membershipId, kind: input.role === "admin" ? "admin-granted" : "admin-revoked",
+        });
       }
       return { membershipId, displayName: target.displayName, role: input.role, status: "active", accessVersion };
     }, { behavior: "immediate" });

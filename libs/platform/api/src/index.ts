@@ -22,3 +22,4 @@ export { AUTOMATIC_POSTS, quietAutomaticPosts } from "./automatic-posts.js";
 export type { AutomaticPost, AutomaticPostCommunity, AutomaticPosts, AutomaticPostWithdrawal } from "./automatic-posts.js";
 export { ScheduledPosts, ScheduledPostsModule } from "./scheduled-posts.js";
 export type { ScheduledPostSource } from "./scheduled-posts.js";
+export { purgeCommunityActivity, recordCommunityActivity, searchCommunityActivity } from "./activity-log.js";

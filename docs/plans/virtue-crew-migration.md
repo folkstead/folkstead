@@ -123,7 +123,7 @@ the parity row that must exist first.
 
 | Virtue Crew | Folkstead | Notes |
 | --- | --- | --- |
-| `admin_activity` | Activity log | Needs S4 |
+| `admin_activity` | Community Activity Log | Import still needs to map legacy actors and subjects to community memberships and apply the 90-day cutoff. |
 | `push_*` | Not carried | A push subscription belongs to the old address. Members turn notifications on again |
 
 ## Accounts

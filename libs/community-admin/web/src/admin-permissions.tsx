@@ -49,7 +49,7 @@ export function AdminPermissionsPanel({ community, setNotice }: { community: Com
       aria-busy={action.pending || load.reloading || load.state.status === "loading"}>
       {permissions.map(({ key, label }) => <label className="check check-row" key={key}>
         <input type="checkbox" checked={current?.[key] ?? false} onChange={(event) => save(key, event.target.checked)} />
-        <span>{label}{key === "activityLog" && <span className="hint"> · Applies when the Activity Log is available</span>}</span>
+        <span>{label}</span>
       </label>)}
       {!current && load.state.status === "loading" && <Spinner label="Loading admin permissions" />}
     </fieldset>

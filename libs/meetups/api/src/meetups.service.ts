@@ -15,7 +15,7 @@ import type { AreaMember } from "#communities/api";
 import type { Database } from "#platform/api";
 import { canWriteFeedback, feedbackFor, feedbackNote, hasFeedback } from "./meetup-feedback.js";
 import { changeWelcome, endWelcome, welcomeFor } from "./meetup-welcome.js";
-import { activeCommunityMember, featureEnabled, MemberVisibility, MembershipGuard, requireFeature, DATABASE } from "#platform/api";
+import { activeCommunityMember, featureEnabled, MemberVisibility, MembershipGuard, recordCommunityActivity, requireFeature, DATABASE } from "#platform/api";
 import { community, communityLogo, membership, user } from "#platform/api/schema";
 import { meetup, meetupAttendanceSharing, meetupChangeNotice, meetupFeedback, meetupMutation, meetupRsvp } from "./schema.js";
 import { attendanceShown } from "./attendance-sharing.js";
@@ -468,6 +468,9 @@ export class MeetupsService {
             endWelcome(tx, row);
             this.recordNotices(tx, row, { kind: "cancelled" }, version);
             withdrawn = this.attendance.withdrawAll(tx, communityId, id, now);
+            if (actor.id !== row.organizerId) recordCommunityActivity(tx, {
+              communityId, actorId: actor.id, subjectId: row.organizerId, kind: "meetup-cancelled",
+            }, now);
           }
           tx.update(meetup).set({ ...version, status: change.action === "confirm" ? "confirmed" : "cancelled" }).where(rowScope).run();
         }

@@ -2,10 +2,11 @@ import { randomUUID } from "node:crypto";
 import { and, eq } from "drizzle-orm";
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
 import { chatPinsPageSchema, chatSearchPageSchema } from "#chat/contracts";
+import { activityPageSchema } from "#contracts/activity-log";
 import { chatChangesSchema, chatMessageSchema, chatPageSchema, chatReadPositionSchema, setChatReactionSchema } from "../../../../libs/contracts/src/chat.js";
 import { communitySchema } from "../../../../libs/contracts/src/community.js";
 import { meetupWriteResultSchema } from "../../../../libs/contracts/src/meetup.js";
-import { chatChange, chatFeedHead, chatMessage, chatModerationAction, chatReadPosition, session } from "../db/schema.js";
+import { chatChange, chatFeedHead, chatMessage, chatReadPosition, session } from "../db/schema.js";
 import { openTestApp } from "../testing/test-app.js";
 import { membership, user } from "#platform/api/schema";
 import type { TestApp } from "../testing/test-app.js";
@@ -332,7 +333,10 @@ it("uses versioned edits and removals while keeping quotes bounded and current",
     cookie: owner, method: "DELETE", json: { expectedVersion: 2, operationKey: removeKey, reason: "Community guideline" },
   });
   expect(replayRemoval.status).toBe(200);
-  expect(app.db.select().from(chatModerationAction).where(eq(chatModerationAction.messageId, source.id)).all()).toHaveLength(1);
+  const audit = await app.request(`/api/communities/${communityId}/admin/activity/search`, { cookie: owner, json: {} });
+  expect(audit.status).toBe(200);
+  const actions = activityPageSchema.parse(await audit.json());
+  expect(actions.items.filter(({ kind, reason }) => kind === "message-removed" && reason === "Community guideline")).toHaveLength(1);
   const after = chatPageSchema.parse(await (await app.request(base() + `/messages?around=${reply.id}`, { cookie: owner })).json());
   expect(after.items.find(({ id }) => id === reply.id)?.quote).toMatchObject({ body: null, version: 3, unavailable: true });
   const removedReply = await app.request(base() + `/messages/${reply.id}`, {

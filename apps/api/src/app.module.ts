@@ -40,6 +40,8 @@ import { PushFocus } from "./notifications/push-focus.js";
 import { syntheticPushProvider, webPushProvider } from "./notifications/push-provider.js";
 import type { PushProvider } from "./notifications/push-provider.js";
 import { PushQueue, queueDirectMessagePush } from "./notifications/push-queue.js";
+import { ActivityLogController } from "./activity-log.controller.js";
+import { purgeCommunityActivity } from "#platform/api";
 
 @Controller("api")
 class PlatformController {
@@ -93,7 +95,7 @@ class AppModule {
         UsualTimesModule.register(database.db, auth), ProfileDatesModule.register(database.db, auth, members, scheduled),
         communities, InvitationsModule.register(database.db, auth, config, mail, communities, members, chatPosts),
         MembersModule.register(database.db, auth, config, members)],
-      controllers: [PlatformController, NotificationsController],
+      controllers: [PlatformController, NotificationsController, ActivityLogController],
       providers: [
         { provide: APP_CONFIG, useValue: config },
         { provide: DATABASE, useValue: database.db },
@@ -199,6 +201,7 @@ export async function createApp(config: AppConfig, mail: MailService, inbox?: Te
   try {
     // Report evidence that expired while the app was down, or that a restore brought back, goes before any request is served.
     purgeExpiredChatReports(database.db);
+    purgeCommunityActivity(database.db);
     const auth = createAuth(config, database.db, mail, (task) => {
       backgroundMail.add(task);
       void task.then(
@@ -257,12 +260,20 @@ export async function createApp(config: AppConfig, mail: MailService, inbox?: Te
     }
     // Photo files that a restart or restore left behind after their photos were discarded.
     await app.get(ChatPhotoFiles, { strict: false }).sweep();
+    const activityCleanup = setInterval(() => {
+      try {
+        purgeCommunityActivity(database.db);
+      } catch {
+        console.error("Folkstead could not prune expired community activity.");
+      }
+    }, 60 * 60 * 1_000).unref();
     return {
       app,
       server,
       flushMail,
       db: database.db,
       async close() {
+        clearInterval(activityCleanup);
         await app.close();
         await flushMail();
         database.close();

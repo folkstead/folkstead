@@ -27,7 +27,7 @@ export const demoResetTables = [
   schema.pushJob, schema.pushDevice, schema.pushIdentity, schema.notificationPreference, schema.notificationLimit,
   schema.directMessageReport, schema.directMutation, schema.directBlock, schema.directMute, schema.directReadPosition,
   schema.directMessageChange, schema.directMessageReaction, schema.directPollVote, schema.directMessage, schema.directConversation,
-  schema.staffAccessLog, schema.staffCommunityChange, schema.chatMessageReport, schema.chatPhoto, schema.chatModerationAction, schema.chatMutation, schema.chatChange, schema.chatReadPosition,
+  platformSchema.communityActivity, schema.staffAccessLog, schema.staffCommunityChange, schema.chatMessageReport, schema.chatPhoto, schema.chatMutation, schema.chatChange, schema.chatReadPosition,
   schema.chatReaction, schema.chatPollVote, schema.chatMessageMention, schema.chatMessageMeetup, schema.chatMessageThread, schema.chatCelebration, schema.chatMessage, schema.chatFeedHead, schema.chatDailyTipSettings,
   schema.activityIdeaInterest, schema.activityIdea,
   schema.meetupBallotMutation, schema.meetupBallotSelection, schema.meetupBallotResponse, schema.meetupBallotOption, schema.meetupBallot,
