@@ -82,7 +82,7 @@ it("keeps a leap-day draft after a conflict and asks for fresh sharing consent b
   }));
   act(() => root.render(<ProfileDateEditor community={community} initial={selfProfile} />));
   expect([...container.querySelectorAll("h1, h2, h3")].map((heading) => [heading.tagName, heading.textContent])).toEqual([
-    ["H1", "Edit Profile"], ["H2", "Profile photo"], ["H2", "Celebrations"], ["H3", "Personal dates"],
+    ["H1", "Edit Profile"], ["H2", "Profile Photo"], ["H2", "Celebrations"], ["H3", "Personal dates"],
   ]);
   const sharing = select("Who can see Birthday?");
   expect(sharing.value).toBe("community");
