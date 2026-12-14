@@ -7,6 +7,7 @@
 .changelog-dialog.release-update-dialog[open] { grid-template-rows: auto minmax(0, 1fr) auto; }
 .release-update-heading { display: grid; gap: var(--space-1); padding: 16px 20px 8px; }
 .release-update-heading h2, .release-update-heading p { margin: 0; }
+.release-update-heading p { max-inline-size: 65ch; }
 .release-update-actions { display: flex; justify-content: flex-end; padding: 12px 20px; border-top: 1px solid var(--border); }
 .changelog-heading { display: flex; align-items: center; justify-content: space-between; gap: 4px; padding: 4px 8px 4px 20px; }
 .changelog-heading h2 { margin: 0; }
@@ -16,9 +17,8 @@
 .changelog-history:focus-visible { outline-offset: -3px; }
 .changelog-history > .hint, .changelog-history > .row { margin-top: var(--space-2); }
 .changelog-release { display: grid; gap: var(--space-1); padding: 12px 0; border-top: 1px solid var(--border); overflow-wrap: anywhere; }
-.changelog-release h3 { margin: 0; font-size: 1rem; }
 .changelog-release p { margin: 0; }
-.changelog-release ul { margin: var(--space-1) 0 0; padding-inline-start: 1.25rem; list-style: disc; font-size: .875rem; }
+.changelog-release ul { max-inline-size: 65ch; margin: var(--space-1) 0 0; padding-inline-start: 1.25rem; list-style: disc; line-height: var(--type-body-line); }
 @media (min-width: 760px) {
   .changelog-heading { padding: 8px 16px 8px 32px; }
   .changelog-history { padding: 0 32px 24px; }

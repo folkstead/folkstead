@@ -225,24 +225,23 @@ another member and a hidden field, long badges at 320px and a failed save.
 
 ### Slice 7: Administration and reading pages
 
-- **Status:** in progress
+- **Status:** merged in #305
 - **Depends on:** Slice 1
 - **Merge:** on green
 
-Picked for a build by the user on 2026-12-13.
+Admin settings and reports distinguish consequences from hints and dates.
+Owners confirm invitation revocation in the recipient's row. The changelog
+and update dialog share version headings and readable release notes.
 
-**Outcome** Align Admin landing rows, settings, invitations, moderation,
-the controls around the Appearance sample and Staff reports. Keep platform
-and community scope explicit. Use shared confirmation and danger treatments.
-Give the changelog and release notes ordered headings and prose up to 65ch.
-Future [Help and community pages](help-and-community-pages.md) remain separate.
+Rules:
 
-**Changes for members** Guidance is easier to skim. Administrators can
-distinguish a setting's current value, consequences and destructive actions.
-
-**Verify** Run community-admin, member-access, changelog and release-update.
-Check a long community name in Appearance, dialog cancellation and focus return.
-Compare administrator and ordinary member access without exposing private data.
+- Keep member names and invitation addresses in foreground item type. Let long
+  names, addresses and actions wrap. On cancellation, return focus to Revoke
+  or to Refresh invitations when the list is stale.
+- Show the community and feed on Staff reports. Keep dates on a separate
+  metadata line and explain what resolving a report does beside the controls.
+- Use an h2 for each release dialog and an h3 for each version. Keep release
+  notes in body type up to 65ch wide and match their loading placeholders.
 
 ### Slice 8: Cross-screen review
 

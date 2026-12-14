@@ -198,7 +198,7 @@ export function ReleaseUpdate({ version }: { version: string }) {
       }}>
       <div className="release-update-heading">
         <h2 id="release-update-title">A new version is available</h2>
-        <p id="release-update-copy" className="hint">Refresh Folkstead to get these updates.</p>
+        <p id="release-update-copy">Refresh Folkstead to get these updates.</p>
       </div>
       <section className="changelog-history" aria-label="What changed" tabIndex={0}>
         <ReleaseList releases={available} />

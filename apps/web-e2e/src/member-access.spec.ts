@@ -16,11 +16,21 @@ test("owners suspend and restore a member from Admin", async ({ page }) => {
   await expect(communitySwitcherButton(page)).toBeVisible();
   await page.goto("/c/access-circle/admin/members-and-invitations");
   const access = page.getByRole("region", { name: "Member Access", exact: true });
-  await expect(access.getByText("Neighbor", { exact: true })).toBeVisible();
+  const neighbor = access.getByText("Neighbor", { exact: true });
+  await expect(neighbor).toBeVisible();
+  await expect(neighbor).toHaveCSS("font-size", "17px");
   await expect(access.getByText("Member", { exact: true })).toBeVisible();
   await access.getByRole("button", { name: "Manage Neighbor", exact: true }).click();
-  await access.getByRole("button", { name: "Suspend access", exact: true }).click();
-  await expect(access.getByRole("heading", { name: "Suspend Neighbor’s access to Access Circle?", exact: true })).toBeFocused();
+  const manage = access.getByRole("button", { name: "Close actions for Neighbor", exact: true });
+  const suspend = access.getByRole("button", { name: "Suspend access", exact: true });
+  const confirmation = access.getByRole("heading", { name: /^Suspend Neighbor/ });
+  await suspend.click();
+  await expect(confirmation).toBeFocused();
+  await access.getByRole("button", { name: "Cancel", exact: true }).click();
+  await expect(confirmation).toHaveCount(0);
+  await expect(manage).toBeFocused();
+  await suspend.click();
+  await expect(confirmation).toBeFocused();
   await access.getByRole("button", { name: "Confirm suspension", exact: true }).click();
   await expect(page.getByText("Neighbor’s access suspended.", { exact: true })).toBeVisible();
 

@@ -141,7 +141,7 @@ export function MemberAccess({ community, initial, setNotice, permissionsControl
   }
 
   return (
-    <section ref={section} className="panel form-stack" aria-labelledby="member-access-heading" aria-busy={pending}>
+    <section ref={section} className="panel form-stack member-access" aria-labelledby="member-access-heading" aria-busy={pending}>
       <div className="stack-tight">
         <div className="row member-access-header">
           <h2 id="member-access-heading" ref={heading} tabIndex={-1}>Member Access</h2>
@@ -150,7 +150,7 @@ export function MemberAccess({ community, initial, setNotice, permissionsControl
         <p className="hint">{owner
           ? `You can appoint admins and change access here. Changes apply only to ${community.name}.`
           : "You can suspend and restore members. Only the owner can change an admin’s access."}</p>
-        <p className="hint">Suspension keeps the member’s profile, posts, and saved sharing choices. Restoring access resumes any sharing choices that are still saved and permitted. Dates other members shared with this person through Selected Members are withdrawn and must be shared again.</p>
+        <p>Suspension keeps the member’s profile, posts, and saved sharing choices. Restoring access resumes any sharing choices that are still saved and permitted. Dates other members shared with this person through Selected Members are withdrawn and must be shared again.</p>
       </div>
       {permissions}
       <Segmented label="Member access views" value={filter} options={accessViews} disabled={pending} onChange={(value) => {
@@ -168,7 +168,7 @@ export function MemberAccess({ community, initial, setNotice, permissionsControl
               <div className="member-row-identity">
                 <span className="avatar" aria-hidden="true">{Array.from(member.displayName.trim())[0] ?? "?"}</span>
                 <div className="stack-tight">
-                  <strong>{member.displayName}</strong>
+                  <strong className="item-title">{member.displayName}</strong>
                   <span className="hint">{roleLabels[member.role]}</span>
                 </div>
               </div>

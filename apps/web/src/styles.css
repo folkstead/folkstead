@@ -152,8 +152,9 @@ main { padding-top: 16px; }
 .member-rows > li:last-child { padding-bottom: 0; }
 .member-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 .member-row-identity { display: flex; flex: 1 1 8rem; align-items: center; gap: 12px; min-width: 0; overflow-wrap: anywhere; }
-.member-row-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-inline-start: auto; }
-.confirm-inset { display: grid; gap: var(--space-3); padding: var(--space-3) var(--space-4); border-radius: var(--radius-md); background: var(--muted); }
+.member-row-identity .item-title { color: inherit; }
+.member-row-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-inline-start: auto; max-width: 100%; overflow-wrap: anywhere; }
+.confirm-inset { display: grid; gap: var(--space-3); padding: var(--space-3) var(--space-4); border-radius: var(--radius-md); background: var(--muted); overflow-wrap: anywhere; }
 .button[aria-disabled="true"] { opacity: .5; cursor: not-allowed; }
 @import "../../../libs/discussions/web/src/discussions.css";
 .author { font-weight: 600; overflow-wrap: anywhere; }
