@@ -379,10 +379,10 @@ it("validates timing and keeps it across subscription replacement until device a
 
   const replacement = (await registerDevice(cookie)).endpoint;
   expect((await timing(cookie, endpoint, { quietHours: null })).status).toBe(404);
-  expect(await (await deviceStatus(cookie, replacement)).json()).toEqual({ on: true, timing: { quietHours, pausedUntil: pause.pausedUntil } });
+  expect(await (await deviceStatus(cookie, replacement)).json()).toEqual({ on: true, checkInTimes: null, timing: { quietHours, pausedUntil: pause.pausedUntil } });
   expect((await write(cookie, devicePath, { endpoint: replacement }, "DELETE")).status).toBe(200);
   const restored = (await registerDevice(cookie)).endpoint;
-  expect(await (await deviceStatus(cookie, restored)).json()).toEqual({ on: true, timing: { quietHours: null, pausedUntil: null } });
+  expect(await (await deviceStatus(cookie, restored)).json()).toEqual({ on: true, checkInTimes: null, timing: { quietHours: null, pausedUntil: null } });
 });
 
 it("rechecks the device clock on a claim and lookup and discards retries due during quiet hours", async () => {
@@ -443,7 +443,7 @@ it("uses a changed device time zone for the existing quiet-hours schedule", asyn
     const lookup = `${devicePath}/${prior.payload.deviceId}/messages/${sent.id}?timingRevision=${prior.payload.timingRevision}`;
     expect((await f.app.request(lookup, { cookie })).status).toBe(200);
     expect((await f.app.request(`${lookup}&timeZone=Asia%2FKathmandu`, { cookie })).status).toBe(404);
-    expect(await (await deviceStatus(cookie, endpoint, "Asia/Kathmandu")).json()).toEqual({ on: true, timing: { quietHours, pausedUntil: null } });
+    expect(await (await deviceStatus(cookie, endpoint, "Asia/Kathmandu")).json()).toEqual({ on: true, checkInTimes: null, timing: { quietHours, pausedUntil: null } });
     const skipped = await f.message(await f.send("bob", conversation, "Sent after settling in"));
     expect(f.app.db.select().from(pushJob).where(eq(pushJob.messageId, skipped.id)).get()).toBeUndefined();
   } finally {
@@ -526,7 +526,7 @@ it("delivers for admitted email-free accounts and retires their device on sign-o
     }
     const { endpoint } = await registerDevice(cookie);
     const status = () => write(cookie, "/api/notifications/device/status", { endpoint }, "POST");
-    expect(await (await status()).json()).toEqual({ on: true, timing: { quietHours: null, pausedUntil: null } });
+    expect(await (await status()).json()).toEqual({ on: true, checkInTimes: null, timing: { quietHours: null, pausedUntil: null } });
     const message = await f.message(await f.send("bob", conversation, "An email-free sender"));
     await f.app.deliverPush();
     expect(delivered.map(({ payload }) => payload.messageId)).toEqual([message.id]);

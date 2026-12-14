@@ -11,6 +11,7 @@ import type { PageAncestor } from "@folkstead/ui/page-title";
 import { IconTile, PanelHeading } from "@folkstead/ui/icons";
 import { ChatHistoryForm, EmailPolicyForm, MilestoneCelebrationsForm } from "./community-settings";
 import { NotificationLimit } from "./notification-limit";
+import { DailyCheckInSettings } from "./daily-check-in-settings";
 
 const adminSections = [
   { title: "Community Details", permission: "settings", icon: "info", to: "/c/$slug/admin/community-details", description: "Edit your community’s name, purpose, guidelines, and logo." },
@@ -79,6 +80,7 @@ export function PrivacyAndAccessPage({ community, chatHistory }: { community: Co
     <PageHeader eyebrow={community.name} title="Privacy & Access" />
     <div className="stack">
       {community.membership.role === "owner" && <NotificationLimit key={community.id} communityId={community.id} name={community.name} />}
+      {community.membership.role === "owner" && <DailyCheckInSettings key={`check-ins-${community.id}`} communityId={community.id} />}
       <section className="panel admin-prose">
         <PanelHeading icon="users"><h2>Joining the Community</h2></PanelHeading>
         <p>Membership is invite-only. People with a valid invitation can read the community name, purpose, and guidelines once they meet its joining requirements.</p>

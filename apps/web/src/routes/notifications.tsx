@@ -15,7 +15,7 @@ export function NotificationsPage() {
     <PageHeader title="Notifications">Choose which alerts reach this device and what they show.</PageHeader>
     <div className="stack">
       {settings.data && <>
-        <DeviceNotifications mode={settings.data.deviceAlerts} />
+        <DeviceNotifications mode={settings.data.deviceAlerts} hasCheckIns={settings.data.communities.some(({ dailyCheckIns }) => dailyCheckIns)} />
         <CommunityNotifications communities={settings.data.communities} />
       </>}
       {settings.state.status === "loading" && <div className="panel notification-loading"><Spinner label="Loading notification settings" /></div>}

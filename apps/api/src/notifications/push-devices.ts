@@ -16,6 +16,7 @@ import { deviceTiming, timingSuppresses } from "./push-timing.js";
 export interface DeviceAccount { id: string; sessionId: string }
 type Device = typeof pushDevice.$inferSelect;
 type Timing = Pick<Device, "timeZone" | "quietFrom" | "quietUntil" | "pausedUntil" | "timingRevision">;
+type CheckInSchedule = Pick<Device, "checkInFirst" | "checkInSecond" | "checkInSince">;
 type DeviceIdentity = { endpoint: string } | { id: string };
 const hourMs = 3_600_000;
 
@@ -64,8 +65,28 @@ function updateTiming(db: Pick<Database, "select" | "update" | "delete">, device
     const suppressed = quietNow ? pending : pending.filter(({ due }) => due <= now && (timingSuppresses(device, due) || timingSuppresses(next, due)));
     if (suppressed.length) db.delete(pushJob).where(inArray(pushJob.id, suppressed.map(({ id }) => id))).run();
   }
-  db.update(pushDevice).set({ ...change, timingRevision: next.timingRevision }).where(eq(pushDevice.id, device.id)).run();
+  if (next.checkInSince && (next.timingRevision !== device.timingRevision || next.timeZone !== device.timeZone)) next.checkInSince = now;
+  db.update(pushDevice).set({ ...change, timingRevision: next.timingRevision, checkInSince: next.checkInSince }).where(eq(pushDevice.id, device.id)).run();
   return next;
+}
+
+function deviceStatus(device: Device, now: Date): NotificationDeviceStatus {
+  const { checkInFirst, checkInSecond } = device;
+  return { on: true, timing: deviceTiming(device, now), checkInTimes: checkInFirst && checkInSecond ? [checkInFirst, checkInSecond] : null };
+}
+
+function checkInSchedule(subscription: NotificationSubscription, before: Device | undefined, now: Date): CheckInSchedule {
+  const { checkInTimes } = subscription;
+  const timeZone = subscription.timeZone ?? before?.timeZone;
+  if (checkInTimes === undefined) return {
+    checkInFirst: before?.checkInFirst ?? null, checkInSecond: before?.checkInSecond ?? null,
+    checkInSince: before?.checkInSince && before.timeZone !== timeZone ? now : before?.checkInSince ?? null,
+  };
+  if (!checkInTimes) return { checkInFirst: null, checkInSecond: null, checkInSince: null };
+  const [checkInFirst, checkInSecond] = checkInTimes;
+  if (!timeZone) throw new BadRequestException({ code: "CHECK_IN_TIME_ZONE_REQUIRED" });
+  const same = checkInFirst === before?.checkInFirst && checkInSecond === before?.checkInSecond && timeZone === before.timeZone;
+  return { checkInFirst, checkInSecond, checkInSince: same ? before.checkInSince : now };
 }
 
 export class PushDevices {
@@ -84,12 +105,12 @@ export class PushDevices {
     this.requireAvailable();
     const device = findDevice(this.db, account, { endpoint }, new Date());
     if (!device) return { on: false };
-    if (!timeZone || device.timeZone === timeZone) return { on: true, timing: deviceTiming(device, new Date()) };
+    if (!timeZone || device.timeZone === timeZone) return deviceStatus(device, new Date());
     return this.db.transaction<NotificationDeviceStatus>((tx) => {
       const now = new Date();
       const current = findDevice(tx, account, { endpoint }, now);
       if (!current) return { on: false };
-      return { on: true, timing: deviceTiming(updateTiming(tx, current, { timeZone }, now), now) };
+      return deviceStatus(updateTiming(tx, current, { timeZone }, now), now);
     }, { behavior: "immediate" });
   }
 
@@ -137,8 +158,9 @@ export class PushDevices {
       const expiresAt = subscription.expirationTime == null ? null : new Date(subscription.expirationTime);
       if (previous && previous.accountId === account.id && previous.sessionId === account.sessionId
         && previous.p256dh === keys.p256dh && previous.auth === keys.auth) {
-        if (subscription.timeZone && subscription.timeZone !== previous.timeZone) updateTiming(tx, previous, { timeZone: subscription.timeZone }, now);
-        tx.update(pushDevice).set({ expiresAt, ...categories }).where(eq(pushDevice.id, previous.id)).run();
+        const current = subscription.timeZone && subscription.timeZone !== previous.timeZone
+          ? updateTiming(tx, previous, { timeZone: subscription.timeZone }, now) : previous;
+        tx.update(pushDevice).set({ expiresAt, ...categories, ...checkInSchedule(subscription, current, now) }).where(eq(pushDevice.id, previous.id)).run();
         if (categories?.directMessages === false) tx.delete(pushJob).where(and(eq(pushJob.deviceId, previous.id), eq(pushJob.category, "direct-message"))).run();
         if (categories?.quickInvites === false) {
           tx.delete(pushJob).where(and(eq(pushJob.deviceId, previous.id), eq(pushJob.category, "quick-invite"))).run();
@@ -160,6 +182,7 @@ export class PushDevices {
           reactions: categories?.reactions ?? replaced?.reactions ?? false,
           timeZone: subscription.timeZone ?? replaced?.timeZone ?? null,
           quietFrom: replaced?.quietFrom ?? null, quietUntil: replaced?.quietUntil ?? null, pausedUntil: replaced?.pausedUntil ?? null,
+          ...checkInSchedule(subscription, replaced, now),
         }).run();
       }
       return { on: true };

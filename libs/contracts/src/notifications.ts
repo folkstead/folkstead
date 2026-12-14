@@ -29,6 +29,7 @@ export const notificationCommunitySchema = notificationPreferencesSchema.extend(
   id: z.uuid(),
   name: z.string(),
   theme: z.enum(communityThemes),
+  dailyCheckIns: z.boolean().default(false),
 });
 export const notificationSettingsSchema = z.object({
   communities: z.array(notificationCommunitySchema),
@@ -39,6 +40,17 @@ export type NotificationPreferencesUpdate = z.infer<typeof notificationPreferenc
 
 export const notificationEndpointSchema = z.strictObject({ endpoint: z.string().min(1).max(4096) });
 export const notificationDeviceStatusInputSchema = notificationEndpointSchema.extend({ timeZone: communityTimeZoneSchema.optional() });
+export const notificationClockSchema = z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/);
+export const checkInTimesSchema = z.tuple([notificationClockSchema, notificationClockSchema]).refine(([first, second]) => first !== second);
+export const dailyCheckInTitleLimit = 80;
+export const dailyCheckInMessageLimit = 160;
+export const dailyCheckInSchema = z.strictObject({
+  enabled: z.boolean(),
+  title: z.string().trim().min(1).max(dailyCheckInTitleLimit).regex(/^[^\r\n]+$/),
+  message: z.string().trim().min(1).max(dailyCheckInMessageLimit),
+});
+export type CheckInTimes = z.infer<typeof checkInTimesSchema>;
+export type DailyCheckIn = z.infer<typeof dailyCheckInSchema>;
 export const chatPushCategories = ["community-chat", "announcements", "reaction"] as const;
 export type ChatPushCategory = typeof chatPushCategories[number];
 export type ChatNotificationPlace = ChatFeed | "direct";
@@ -72,17 +84,17 @@ export const notificationSubscriptionSchema = notificationDeviceStatusInputSchem
     announcements: z.boolean().optional(),
     reactions: z.boolean().optional(),
   }).optional(),
+  checkInTimes: checkInTimesSchema.nullable().optional(),
   expirationTime: z.number().int().positive().max(8.64e15).nullish(),
   keys: z.strictObject({ p256dh: z.string().regex(/^[\w-]{87}$/), auth: z.string().regex(/^[\w-]{22}$/) }),
 });
 export const notificationDeviceSchema = z.object({ on: z.boolean() });
-export const notificationClockSchema = z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/);
 const quietHoursSchema = z.strictObject({ from: notificationClockSchema, until: notificationClockSchema })
   .refine(({ from, until }) => from !== until);
 export const notificationTimingSchema = z.object({ quietHours: quietHoursSchema.nullable(), pausedUntil: z.iso.datetime().nullable() });
 export const notificationDeviceStatusSchema = z.discriminatedUnion("on", [
   z.object({ on: z.literal(false) }),
-  z.object({ on: z.literal(true), timing: notificationTimingSchema }),
+  z.object({ on: z.literal(true), timing: notificationTimingSchema, checkInTimes: checkInTimesSchema.nullable().default(null) }),
 ]);
 export const notificationTimingUpdateSchema = notificationEndpointSchema.extend({
   timeZone: communityTimeZoneSchema,

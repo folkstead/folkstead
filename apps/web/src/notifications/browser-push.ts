@@ -1,11 +1,12 @@
 import { noNotificationCategories, notificationCategoriesSchema, notificationDeviceSchema, notificationDeviceStatusSchema, notificationKeySchema } from "@folkstead/contracts/notifications";
-import type { NotificationCategories, NotificationTiming } from "@folkstead/contracts/notifications";
+import type { NotificationCategories, NotificationDeviceStatus, NotificationSubscription } from "@folkstead/contracts/notifications";
 import { api, ApiError, isNative, jsonPost, localZone } from "#platform/web";
 
 const workerPath = "/notification-worker.js";
 export const pushDevicePath = "/api/notifications/device";
 
-type BrowserDevice = { on: false; subscription: null } | { on: true; subscription: PushSubscription; timing: NotificationTiming };
+type BrowserDevice = { on: false; subscription: null; checkInTimes: null }
+  | (Extract<NotificationDeviceStatus, { on: true }> & { subscription: PushSubscription });
 
 type AvailablePush = BrowserDevice & {
   availability: "available";
@@ -30,7 +31,7 @@ export async function currentPushSubscription() {
 }
 
 async function confirmedSubscription(subscription: PushSubscription | null | undefined, signal: AbortSignal, timeZone = localZone()): Promise<BrowserDevice> {
-  if (!subscription) return { on: false, subscription: null };
+  if (!subscription) return { on: false, subscription: null, checkInTimes: null };
   const status = await api(`${pushDevicePath}/status`, notificationDeviceStatusSchema, {
     ...jsonPost({ endpoint: subscription.endpoint, timeZone }), signal,
   });
@@ -38,7 +39,7 @@ async function confirmedSubscription(subscription: PushSubscription | null | und
   if (status.on) return { ...status, subscription };
   // The browser retires its local subscription. The earlier server registration stays protected by its session.
   await subscription.unsubscribe();
-  return { on: false, subscription: null };
+  return { on: false, subscription: null, checkInTimes: null };
 }
 
 export function watchBrowserPush(signal: AbortSignal) {
@@ -93,10 +94,10 @@ export async function loadBrowserPush(signal: AbortSignal): Promise<AvailablePus
   return { availability, registration, publicKey, ...device, categories };
 }
 
-export async function turnPushOn(current: AvailablePush, categories: NotificationCategories) {
+export async function turnPushOn(current: AvailablePush, choices: Pick<NotificationSubscription, "categories" | "checkInTimes">) {
   const subscribe = () => current.registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: current.publicKey });
   const save = (subscription: PushSubscription) => api(pushDevicePath, notificationDeviceSchema, {
-    ...jsonPost({ ...subscription.toJSON(), categories, timeZone: localZone() }), method: "PUT",
+    ...jsonPost({ ...subscription.toJSON(), ...choices, timeZone: localZone() }), method: "PUT",
   });
   // Call subscribe directly from the switch gesture so the browser can ask for permission.
   let subscription: PushSubscription;

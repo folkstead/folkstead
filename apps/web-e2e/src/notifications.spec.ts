@@ -1,9 +1,75 @@
 import { createECDH, randomBytes } from "node:crypto";
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
-import { createCommunity, signUp } from "./fixtures.js";
+import { createCommunity, createCommunityWithApi, signIn, signUp } from "./fixtures.js";
 
 const subscriptionKey = "synthetic-push-subscription";
+
+test("saves owner wording and keeps daily check-ins separate on each device at phone width", async ({ browser, page }) => {
+  const email = "check-ins-owner@example.test";
+  await stubBrowserPush(page);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await signUp(page, email);
+  const morning = await createCommunityWithApi(page, "Morning Table", "Sam");
+  const other = await createCommunityWithApi(page, "Other Table", "Sam");
+  await page.goto(`/c/${morning.slug}/admin/privacy-and-access`);
+  const owner = page.getByRole("region", { name: "Daily Check-ins" });
+  const enabled = owner.getByRole("switch", { name: "Enable daily check-ins" });
+  await expect(enabled).not.toBeChecked();
+  await enabled.check();
+  await owner.getByLabel("Check-in title").fill("Good morning");
+  await owner.getByLabel("Check-in message").fill("Say hello to the table.");
+  await owner.getByRole("button", { name: "Save daily check-ins" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Daily check-ins saved." })).toBeVisible();
+  await page.reload();
+  await expect(enabled).toBeChecked();
+  await expect(owner.getByLabel("Check-in message")).toHaveValue("Say hello to the table.");
+  await page.goto(`/c/${other.slug}/admin/privacy-and-access`);
+  await expect(enabled).not.toBeChecked();
+
+  await page.setViewportSize({ width: 320, height: 840 });
+  await page.goto("/account/notifications");
+  const device = page.getByRole("region", { name: "This Device" });
+  const panel = device.getByRole("form", { name: "Daily Check-ins" });
+  const optIn = panel.getByRole("checkbox", { name: "Get daily check-ins" });
+  const direct = device.getByRole("switch", { name: "Direct messages" });
+  await expect(optIn).not.toBeChecked();
+  await optIn.check();
+  await panel.getByLabel("First check-in").fill("09:15");
+  await panel.getByLabel("Second check-in").fill("09:15");
+  await expect(panel.getByText("Choose two different times.")).toBeVisible();
+  await panel.getByLabel("Second check-in").fill("19:45");
+  await panel.getByRole("button", { name: "Save check-ins" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Check-in times saved on this device." })).toBeVisible();
+  await page.reload();
+  await expect(optIn).toBeChecked();
+  await expect(panel.getByLabel("Second check-in")).toHaveValue("19:45");
+  await expect(direct).not.toBeChecked();
+  await expect(device.getByRole("region", { name: "Notification Timing" })).toBeVisible();
+  const chat = device.getByRole("switch", { name: "Community Chat" });
+  await chat.click();
+  await expect(chat).toBeChecked();
+  await expect(panel.getByLabel("Second check-in")).toHaveValue("19:45");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+
+  const second = await browser.newContext();
+  try {
+    const desktop = await second.newPage();
+    await stubBrowserPush(desktop);
+    await desktop.goto("/sign-in?next=%2Faccount%2Fnotifications");
+    await signIn(desktop, email);
+    await expect(desktop).toHaveURL(/\/account\/notifications$/);
+    await expect(desktop.getByRole("checkbox", { name: "Get daily check-ins" })).not.toBeChecked();
+    await expect(desktop.getByLabel("First check-in")).toHaveCount(0);
+  } finally {
+    await second.close();
+  }
+  await optIn.uncheck();
+  await panel.getByRole("button", { name: "Save check-ins" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Daily check-ins turned off on this device." })).toBeVisible();
+  await expect(chat).toBeChecked();
+  await expect(device.getByRole("region", { name: "Notification Timing" })).toBeVisible();
+});
 
 async function stubBrowserPush(page: Page) {
   const key = createECDH("prime256v1");

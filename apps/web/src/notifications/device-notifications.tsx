@@ -1,9 +1,10 @@
-import type { NotificationCategories } from "@folkstead/contracts/notifications";
+import type { CheckInTimes, NotificationCategories } from "@folkstead/contracts/notifications";
 import { useContext } from "react";
 import { Button, Chip, InlineError, Spinner } from "@folkstead/ui/controls";
 import { PanelHeading } from "@folkstead/ui/icons";
 import { NoticeContext, useAction, useLoad } from "#platform/web";
 import { loadBrowserPush, turnPushOff, turnPushOn } from "./browser-push";
+import { DeviceCheckIns } from "./device-check-ins";
 import { DeviceTiming } from "./device-timing";
 
 const guidance = {
@@ -23,14 +24,15 @@ const options = [
   { key: "quickInvites", label: "Quick invites", hint: "Get alerts for new invites, responses to your invites, and changes to invites you’re interested in." },
 ] as const satisfies readonly { key: keyof NotificationCategories; label: string; hint: string }[];
 
-export function DeviceNotifications({ mode }: { mode: "available" | "hosted-demo" | "unavailable" }) {
+export function DeviceNotifications({ mode, hasCheckIns }: { mode: "available" | "hosted-demo" | "unavailable"; hasCheckIns: boolean }) {
   const setNotice = useContext(NoticeContext);
   const device = useLoad(loadBrowserPush, { key: "browser-push", enabled: mode === "available", refreshOnFocus: true });
   const action = useAction();
+  const checkInAction = useAction();
   const timingAction = useAction();
   const current = device.data?.availability === "available" ? device.data : undefined;
   const reason = mode !== "available" ? mode : device.data?.availability !== "available" ? device.data?.availability : undefined;
-  const busy = action.pending || timingAction.pending || device.reloading || device.state.status === "loading";
+  const busy = action.pending || checkInAction.pending || timingAction.pending || device.reloading || device.state.status === "loading";
 
   function change(category: keyof NotificationCategories, label: string) {
     if (!current) return;
@@ -38,14 +40,28 @@ export function DeviceNotifications({ mode }: { mode: "available" | "hosted-demo
     const categories = { ...current.categories, [category]: enabled };
     void action.run(async (isCurrent) => {
       let saved = true;
-      if (Object.values(categories).some(Boolean)) saved = await turnPushOn(current, categories);
+      if (current.checkInTimes || Object.values(categories).some(Boolean)) saved = await turnPushOn(current, { categories });
       else await turnPushOff(current);
       if (!isCurrent()) return;
       if (saved) setNotice(`${label} ${enabled ? "enabled" : "disabled"} on this device.`);
       device.reload();
     }, "We couldn’t change alerts on this device. Try again.");
   }
-  const enabled = current && Object.values(current.categories).some(Boolean);
+
+  function saveCheckIns(checkInTimes: CheckInTimes | null) {
+    if (!current) return;
+    void checkInAction.run(async (isCurrent) => {
+      let saved = true;
+      if (checkInTimes || Object.values(current.categories).some(Boolean)) {
+        saved = await turnPushOn(current, { checkInTimes, ...(!current.on ? { categories: current.categories } : {}) });
+      } else await turnPushOff(current);
+      if (!isCurrent()) return;
+      if (saved) setNotice(checkInTimes ? "Check-in times saved on this device." : "Daily check-ins turned off on this device.");
+      device.reload();
+    }, "We couldn’t save check-ins on this device. Try again.");
+  }
+
+  const enabled = current && (current.checkInTimes !== null || Object.values(current.categories).some(Boolean));
 
   return <section className="panel form-stack" aria-labelledby="notification-device-heading" aria-busy={busy || undefined}>
     <div className="notification-pair">
@@ -70,6 +86,9 @@ export function DeviceNotifications({ mode }: { mode: "available" | "hosted-demo
       </div>)}
       <p className="hint">{enabled ? "Alerts stop when you sign out on this device." : Notification.permission === "default"
         ? "Your browser will ask for permission when you turn alerts on." : "Alerts are off on this device."} Muted conversations stay quiet.</p>
+      {(hasCheckIns || current.checkInTimes) && <DeviceCheckIns key={JSON.stringify(current.checkInTimes)} initial={current.checkInTimes}
+        busy={busy} pending={checkInAction.pending} save={saveCheckIns} />}
+      {checkInAction.status.message && <InlineError>{checkInAction.status.message}</InlineError>}
       {current.on && <DeviceTiming key={current.subscription.endpoint} endpoint={current.subscription.endpoint} initial={current.timing}
         action={timingAction} busy={busy} reload={device.reload} />}
     </>}

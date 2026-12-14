@@ -491,6 +491,13 @@
       "when": 1797263848477,
       "tag": "0069_chat_notification_categories",
       "breakpoints": true
+    },
+    {
+      "idx": 70,
+      "version": "6",
+      "when": 1797264563480,
+      "tag": "0070_daily_check_ins",
+      "breakpoints": true
     }
   ]
 }

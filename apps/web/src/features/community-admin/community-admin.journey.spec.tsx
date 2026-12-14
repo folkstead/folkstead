@@ -1,6 +1,6 @@
 import { expect, it, vi } from "vitest";
 import { setDisplayMode } from "#platform/web";
-import { container, visit, interact, element, submit, button, first, second, mockApi, remountRoot } from "../../journey-harness";
+import { container, visit, interact, element, button, first, second, mockApi, remountRoot } from "../../journey-harness";
 
 it("refreshes member access without showing an older roster after a suspension", async () => {
   const base = "/api/communities/" + first.id;
@@ -49,6 +49,7 @@ function mockAdmin(chatHistory: { value: string; patch?: (body: unknown) => Resp
     if (url === "/api/communities/" + first.slug) return Response.json(first);
     if (url === base + "/invitations") return Response.json([]);
     if (url === base + "/notifications/limit") return Response.json({ limit: "full" });
+    if (url === base + "/notifications/check-ins") return Response.json({ enabled: false, title: "Daily check-in", message: "Say hello." });
     if (url === base + "/settings/chat-history") {
       return options?.method === "PATCH" && chatHistory.patch ? chatHistory.patch(JSON.parse(typeof options.body === "string" ? options.body : "null")) : Response.json({ chatHistory: chatHistory.value });
     }
@@ -165,7 +166,8 @@ it("gives Admin pages a breadcrumb link with a decorative chevron", async () => 
   expect(back?.parentElement?.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
   expect(container.querySelector(".eyebrow")?.textContent).toBe("Sunday Table");
   const headings = Array.from(container.querySelectorAll(".panel-heading"), (heading) => [heading.querySelector("h2")?.textContent, heading.querySelector(".icon-tile")?.getAttribute("data-icon")]);
-  expect(headings).toEqual([["Notification Detail", "shield"], ["Joining the Community", "users"], ["Community Visibility", "shield"], ["Chat History", "chat"], ["Direct Messages and Photos", "chat"], ["Profile Fields", "calendar"]]);
+  expect(headings).toEqual([["Notification Detail", "shield"], ["Daily Check-ins", "phone"], ["Joining the Community", "users"],
+    ["Community Visibility", "shield"], ["Chat History", "chat"], ["Direct Messages and Photos", "chat"], ["Profile Fields", "calendar"]]);
   expect(container.textContent).toContain("Text, Link, and Choice fields, such as Volunteer interests, are Community Visible: a member\u2019s details appear on their profile for Community Members only after they confirm, and they can save a draft first or leave the field blank.");
 });
 
@@ -176,7 +178,8 @@ it("points to Features for direct messages and photos, and no longer holds their
   expect(panel?.querySelector("p")?.textContent).toBe("Choose whether members can send direct messages and photos under Features.");
   expect(panel?.querySelector("a")?.textContent).toBe("Features");
   expect(panel?.querySelector("a")?.getAttribute("href")).toBe("/c/sunday-table/admin/features");
-  expect(Array.from(container.querySelectorAll("form"), (form) => form.getAttribute("aria-labelledby"))).toEqual(["chat-history-heading"]);
+  const formPanels = Array.from(container.querySelectorAll("form"), (form) => form.closest(".panel")?.querySelector("h2")?.textContent);
+  expect(formPanels).toEqual(["Daily Check-ins", "Chat History"]);
   expect(container.querySelector("input[name=directMessages], input[name=chatPhotos], input[name=directMessagePhotos]")).toBeNull();
 });
 
@@ -221,7 +224,7 @@ it("saves the Chat history rule, confirms with the shared toast, and shows the s
   await visit("/c/sunday-table/admin/privacy-and-access");
   await chooseHistory(afterJoin);
   expect(button("Save changes")?.disabled).toBe(false);
-  await interact(submit);
+  await interact(() => button("Save changes")?.click());
   expect(writes).toEqual([{ chatHistory: "after-join", expectedChatHistory: "all" }]);
   expect(element(".toast", HTMLElement).textContent).toBe("Chat history setting saved.");
   expect(historyRadio(afterJoin)?.checked).toBe(true);
@@ -232,7 +235,7 @@ it("keeps the Chat history selection and offers a reload when the setting change
   mockAdmin({ value: "all", patch: () => Response.json({ code: "COMMUNITY_SETTINGS_CONFLICT" }, { status: 409 }) });
   await visit("/c/sunday-table/admin/privacy-and-access");
   await chooseHistory(afterJoin);
-  await interact(submit);
+  await interact(() => button("Save changes")?.click());
   expect(container.querySelector('[role="alert"]')?.textContent).toContain("These settings changed while you were editing.");
   expect(historyRadio(afterJoin)?.checked).toBe(true);
   expect(button("Save changes")?.disabled).toBe(true);
@@ -245,7 +248,7 @@ it("keeps the Chat history selection and shows an inline error when saving fails
   mockAdmin({ value: "all", patch: () => Response.json({ code: "BOOM" }, { status: 500 }) });
   await visit("/c/sunday-table/admin/privacy-and-access");
   await chooseHistory(afterJoin);
-  await interact(submit);
+  await interact(() => button("Save changes")?.click());
   expect(container.querySelector('[role="alert"]')?.textContent).toMatch(/couldn.t complete your request/i);
   expect(historyRadio(afterJoin)?.checked).toBe(true);
   expect(button("Save changes")?.disabled).toBe(false);

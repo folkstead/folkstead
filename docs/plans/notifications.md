@@ -297,6 +297,23 @@ The slice covers:
 - A member opts in on a device and picks two times.
 - Each local time slot fires once, including across a clock change.
 
+The owner sets the wording under **Admin → Privacy & Access**. Members can
+opt in under **Notifications → This Device**, independently of direct messages.
+Each enabled community follows the member's two times and community mute.
+Full detail uses the current owner wording, Names shows the community and
+“Daily check-in”, and Private uses “Folkstead” and “New activity”. A confirmed
+tap opens that community's Home.
+
+As in [Virtue Crew's daily check-in scheduler](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/server/src/notifications.ts#L578-L608),
+the delivery window is ten minutes and a suppressed slot is consumed. Folkstead
+records each slot by sign-in, community, and local date. A repeated hour keeps
+the same slot key, and a time skipped by a forward clock change becomes due at
+the first valid minute. The queue forecasts wall-clock minutes by zone for one
+hour at a time and reads consent and timing when a slot is due. The worker
+confirms the current device and community before claiming the display. Test by
+choosing two times on one device, checking the second sign-in stays off, and
+comparing delivery across the clock changes.
+
 ## Not in this plan
 
 - Email notifications. Virtue Crew has none.

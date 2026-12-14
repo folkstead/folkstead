@@ -1,10 +1,13 @@
 import { Body, Controller, Delete, Get, Header, HttpCode, Inject, NotFoundException, Param, Post, Put, Query, Req, UseGuards } from "@nestjs/common";
 import type { Request } from "express";
+import { eq } from "drizzle-orm";
 import { isNotificationId } from "#contracts/notification-path";
-import { notificationDeviceStatusInputSchema, notificationEndpointSchema, notificationFocusSchema, notificationLimitSchema, notificationLookupSchema, notificationPreferencesUpdateSchema, notificationSubscriptionSchema, notificationTimingUpdateSchema } from "#contracts/notifications";
+import { dailyCheckInSchema, notificationDeviceStatusInputSchema, notificationEndpointSchema, notificationFocusSchema, notificationLimitSchema, notificationLookupSchema, notificationPreferencesUpdateSchema, notificationSubscriptionSchema, notificationTimingUpdateSchema } from "#contracts/notifications";
 import { DATABASE, platformAccount, SessionGuard, validation } from "#platform/api";
 import type { Database } from "#platform/api";
+import { dailyCheckInOccurrence } from "../db/schema/notifications.js";
 import { chatAlert, eligibleChatEvent } from "./chat-alert.js";
+import { checkInCanDisplay, dailyCheckInAlert, eligibleDailyCheckIn } from "./daily-check-in.js";
 import { eligibleQuickInvite, quickInviteAlert } from "./quick-invite-alert.js";
 import { directMessageAlert, eligibleDirectMessage } from "./direct-message-alert.js";
 import { NotificationPreferences } from "./notification-preferences.js";
@@ -97,10 +100,38 @@ export class NotificationsController {
     return chatAlert(source);
   }
 
-  private lookupDevice(account: DeviceAccount, deviceId: string, query: unknown, now: Date, legacyRevision?: number) {
+  @Post("notifications/device/:deviceId/check-ins/:eventId")
+  @HttpCode(200)
+  @Header("Cache-Control", "private, no-store")
+  displayCheckIn(@Req() request: Request, @Param("deviceId") deviceId: string, @Param("eventId") eventId: string, @Query() query: unknown) {
+    return this.checkInAlert(platformAccount(request), deviceId, eventId, query, true);
+  }
+
+  @Get("notifications/device/:deviceId/check-ins/:eventId")
+  @Header("Cache-Control", "private, no-store")
+  openCheckIn(@Req() request: Request, @Param("deviceId") deviceId: string, @Param("eventId") eventId: string, @Query() query: unknown) {
+    return this.checkInAlert(platformAccount(request), deviceId, eventId, query, false);
+  }
+
+  private checkInAlert(account: DeviceAccount, deviceId: string, eventId: string, query: unknown, display: boolean) {
+    return this.db.transaction((tx) => {
+      const now = new Date();
+      const device = this.lookupDevice(account, deviceId, query, now, undefined, true);
+      const source = device && isNotificationId(eventId) && eligibleDailyCheckIn(tx, device, eventId, now);
+      if (!source || !(display ? checkInCanDisplay(source.occurrence, now) : source.occurrence.displayed)) {
+        throw new NotFoundException({ code: "NOTIFICATION_NOT_FOUND" });
+      }
+      // A provider retry can claim this occurrence's display only once.
+      if (display) tx.update(dailyCheckInOccurrence).set({ displayed: true }).where(eq(dailyCheckInOccurrence.id, eventId)).run();
+      return dailyCheckInAlert(source);
+    }, { behavior: "immediate" });
+  }
+
+  private lookupDevice(account: DeviceAccount, deviceId: string, query: unknown, now: Date, legacyRevision?: number, matchTimeZone = false) {
     const { timingRevision = legacyRevision, timeZone, intent } = validation(notificationLookupSchema, query);
     const device = isNotificationId(deviceId) && this.devices.activeDevice(account, { id: deviceId }, now);
     if (!device || device.timingRevision !== timingRevision || timingSuppresses(device, now)) return;
+    if (matchTimeZone && (!timeZone || timeZone !== device.timeZone)) return;
     if (timeZone && timeZone !== device.timeZone && quietHoursAt(device, now, timeZone)) return;
     return { ...device, intent };
   }
@@ -123,5 +154,15 @@ export class NotificationsController {
   @Put("communities/:id/notifications/limit")
   setLimit(@Req() request: Request, @Param("id") id: string, @Body() body: unknown) {
     return this.preferences.setLimit(platformAccount(request).id, id, validation(notificationLimitSchema, body).limit);
+  }
+
+  @Get("communities/:id/notifications/check-ins")
+  checkIn(@Req() request: Request, @Param("id") id: string) {
+    return this.preferences.checkIn(platformAccount(request).id, id);
+  }
+
+  @Put("communities/:id/notifications/check-ins")
+  setCheckIn(@Req() request: Request, @Param("id") id: string, @Body() body: unknown) {
+    return this.preferences.setCheckIn(platformAccount(request).id, id, validation(dailyCheckInSchema, body));
   }
 }
