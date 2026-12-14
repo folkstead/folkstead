@@ -4,6 +4,7 @@ import { afterAll, beforeAll, expect, it } from "vitest";
 import { membership } from "#platform/api/schema";
 import { chatChangesSchema, chatMessageSchema, chatPageSchema } from "../../../../libs/contracts/src/chat.js";
 import { chatPinsPageSchema } from "#chat/contracts";
+import { directChangesSchema, directMessagePageSchema } from "#direct-messages/contracts";
 import { chatMessageReport, chatPollVote, directPollVote } from "../db/schema.js";
 import { openDirectFixture } from "../testing/direct-messages.js";
 import type { DirectFixture, DirectName } from "../testing/direct-messages.js";
@@ -137,6 +138,29 @@ it("keeps direct polls inside their exact conversation, including for community 
   expect((await close("alice", base, id)).status).toBe(200);
   expect((await call("alice", base + "/messages/" + id, "DELETE", { expectedVersion: 1, operationKey: randomUUID() })).status).toBe(200);
   expect(fixture.app.db.select().from(directPollVote).where(eq(directPollVote.messageId, id)).all()).toHaveLength(0);
+});
+
+it("hides participation and changes in direct polls with close-only totals", async () => {
+  const conversation = await fixture.between("alice", "bob");
+  const base = fixture.base() + "/" + conversation;
+  const { id } = await fixture.message(await create("alice", base));
+  const snapshot = async () => directMessagePageSchema.parse(await (await call("alice", base + "/messages?around=" + id)).json());
+  const before = await snapshot();
+  const initialPoll = before.items.find((message) => message.id === id)?.poll;
+  expect(initialPoll).toMatchObject({ selectedOptionIndex: null, totals: null, closed: false });
+  expect((await vote("bob", base, id, 0)).status).toBe(200);
+  expect((await vote("bob", base, id, 1)).status).toBe(200);
+  const after = await snapshot();
+  expect(after.items.find((message) => message.id === id)?.poll).toEqual(initialPoll);
+  expect(after.changeCursor).toBe(before.changeCursor);
+  const changes = async () => directChangesSchema.parse(await (await call("alice", base + "/changes?after=" + before.changeCursor)).json());
+  expect((await changes()).changes).toEqual([]);
+  expect((await close("alice", base, id)).status).toBe(200);
+  const closed = await changes();
+  expect(closed.changes).toHaveLength(1);
+  expect(closed.changes[0]).toMatchObject({
+    kind: "poll-updated", message: { id, poll: { totals: [0, 1], selectedOptionIndex: null, closed: true } },
+  });
 });
 
 it("quotes, pins, and reports the poll as a message and clears its votes on removal", async () => {

@@ -9,7 +9,10 @@ import { api, ApiError, useCreateOperation } from "#platform/web";
 import type { ThreadSource } from "./chat";
 import "./chat-poll.css";
 
-export function CreatePollDialog({ existingAttachment, onClose, onCreate }: {
+const directPollTotalsHint = "The totals can reveal how the other person voted.";
+
+export function CreatePollDialog({ direct, existingAttachment, onClose, onCreate }: {
+  direct: boolean;
   existingAttachment: string | undefined;
   onClose: () => void;
   onCreate: (poll: CreateChatPoll, request: (body: object) => RequestInit) => Promise<void>;
@@ -84,7 +87,9 @@ export function CreatePollDialog({ existingAttachment, onClose, onCreate }: {
             setFocusId(id);
           }}>Add option</Button>}
         <label className="chat-poll-checkbox"><input type="checkbox" name="showResultsWhileOpen" /> Show totals while voting is open</label>
-        <p className="hint">Otherwise, totals appear when the poll closes. Individual votes are private.</p>
+        <p className="hint">{direct
+          ? "Both participants see totals when the poll closes. If you turn this on, they also see totals while voting is open. " + directPollTotalsHint
+          : "Otherwise, totals appear when the poll closes. Individual votes are private."}</p>
       </fieldset>
       <InlineError>{error}</InlineError>
       <div className="row dialog-actions">
@@ -115,6 +120,8 @@ export function ChatPollCard({ messageId, question, poll, source, onChanged }: {
   const [pending, setPending] = useState<PollAction>();
   const [error, setError] = useState("");
   const total = poll.totals?.reduce((sum, count) => sum + count, 0);
+  const direct = source.kind === "direct";
+  const hiddenTotals = direct ? "Both participants see totals when the poll closes." : "Results appear when the poll closes.";
 
   useLayoutEffect(() => {
     if (poll.closed && focusAfterClose.current) {
@@ -163,8 +170,12 @@ export function ChatPollCard({ messageId, question, poll, source, onChanged }: {
     }}>
     <div className="chat-poll-header"><span className="chat-card-kind">Poll</span><span className="hint">{poll.closed ? "Closed" : "Open"}</span></div>
     <h3 id={headingId} ref={questionHeading} tabIndex={-1} className="item-title">{question}</h3>
-    <p className="hint">{poll.closed ? "Votes are private." : poll.selectedOptionIndex === null
-      ? "Choose one option. Your vote is private." : "Your vote is private. Choose another option to change it."}</p>
+    {direct ? <>
+      {!poll.closed && source.canReact && <p className="hint">{poll.selectedOptionIndex === null
+        ? "Choose one option." : "Choose another option to change your vote."}</p>}
+      <p className="hint">{total !== undefined && "Both participants can see the totals. "}{directPollTotalsHint}</p>
+    </> : <p className="hint">{poll.closed ? "Votes are private." : poll.selectedOptionIndex === null
+      ? "Choose one option. Your vote is private." : "Your vote is private. Choose another option to change it."}</p>}
     <ul className="chat-poll-options">
       {poll.options.map((option, index) => {
         const selected = poll.selectedOptionIndex === index;
@@ -185,12 +196,14 @@ export function ChatPollCard({ messageId, question, poll, source, onChanged }: {
       })}
     </ul>
     <div className="chat-poll-header">
-      <p className="hint" role="status">{total === undefined ? "Results appear when the poll closes." : total + (total === 1 ? " vote" : " votes")}</p>
+      <p className="hint" role="status">{total === undefined ? hiddenTotals : total + (total === 1 ? " vote" : " votes")}</p>
       {poll.canClose && !confirm && <Button type="button" variant="quiet" ref={closeButton} disabled={Boolean(pending)} onClick={() => setConfirm(true)}>Close poll</Button>}
     </div>
     {poll.canClose && confirm && <div className="chat-poll-confirm stack-tight">
       <p><strong>Close this poll?</strong></p>
-      <p className="hint">Voting will end. Everyone in this conversation will see the totals.</p>
+      <p className="hint">{direct
+        ? "Voting will end. Both participants will see the totals."
+        : "Voting will end. Everyone in this conversation will see the totals."}</p>
       <div className="row">
         <Button type="button" variant="quiet" ref={cancelButton} disabled={Boolean(pending)} onClick={() => {
           setConfirm(false);

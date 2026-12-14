@@ -101,10 +101,25 @@ test("members create and vote on polls across Chat feeds and direct messages wit
     await expect(owner.getByRole("heading", { name: "Garden member", exact: true })).toBeVisible();
     await member.goto(new URL(owner.url()).pathname);
     await expect(member.getByRole("heading", { name: "Garden owner", exact: true })).toBeVisible();
+    const directDialog = await openPoll(owner);
+    await expect(directDialog.getByText("Both participants see totals when the poll closes.", { exact: false })).toBeVisible();
+    await expect(directDialog.getByText("The totals can reveal how the other person voted.", { exact: false })).toBeVisible();
+    await owner.keyboard.press("Escape");
+    await expect(directDialog).toBeHidden();
     const direct = "What should I bring for the two of us?";
     await postPoll(owner, direct, true);
+    await expect(card(member, direct).getByText("Both participants can see the totals.", { exact: false })).toBeVisible();
     await choice(member, direct, "Carrots").press("Enter");
     await expect(choice(owner, direct, "Carrots")).toHaveAccessibleName("Carrots 1 vote");
+    const hiddenDirect = "What should I bring next time?";
+    await postPoll(owner, hiddenDirect, false);
+    await choice(member, hiddenDirect, "Peas").press("Enter");
+    await expect(card(owner, hiddenDirect).getByRole("status")).toHaveText("Both participants see totals when the poll closes.");
+    await card(owner, hiddenDirect).getByRole("button", { name: "Close poll" }).press("Enter");
+    await expect(card(owner, hiddenDirect).getByText("Both participants will see the totals.", { exact: false })).toBeVisible();
+    await card(owner, hiddenDirect).getByRole("button", { name: "Close poll" }).press("Enter");
+    await expect(card(member, hiddenDirect).getByText("Both participants can see the totals.", { exact: false })).toBeVisible();
+    await expect(card(member, hiddenDirect).getByRole("status")).toHaveText("1 vote");
   } finally {
     await phone.close();
   }

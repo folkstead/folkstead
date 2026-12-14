@@ -229,7 +229,7 @@ export function ChatComposer({ composer, community, source, replySource, outboun
     </Button>
     <p className="sr-only" role="status">{announcement}</p>
   </form>
-  {pollOpen && <CreatePollDialog existingAttachment={attachment ? (attachment.kind === "photo" ? "the photo" : "the shared item") : undefined}
+  {pollOpen && <CreatePollDialog direct={source.kind === "direct"} existingAttachment={attachment ? (attachment.kind === "photo" ? "the photo" : "the shared item") : undefined}
     onClose={() => setPollOpen(false)} onCreate={async (poll, request) => {
       await onCreatePoll(poll, request);
       setPollOpen(false);

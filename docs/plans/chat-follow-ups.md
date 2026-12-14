@@ -515,8 +515,14 @@ vote actions and visibility.
 
 The slice covers:
 
-- Create, vote, change a vote, and close.
-- Live totals for members who have the conversation open.
+- Create and close polls. Each member can cast one ballot. Once cast, the
+  ballot stays in the tally, and the member can change its selected option
+  while voting is open.
+- Members see their own selection and aggregate totals. In a direct message,
+  the two participants can infer each other's choices from the totals.
+- Live totals update in open conversations. While results are hidden, the
+  participation count stays hidden and votes emit no conversation updates.
+  Closing publishes the final totals.
 
 ### Slice 7 · Chat sounds
 
