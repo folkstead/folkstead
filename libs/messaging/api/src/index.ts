@@ -14,3 +14,5 @@ export { streamWakeups } from "./wakeup-stream.js";
 export type { WakeupStreamOptions } from "./wakeup-stream.js";
 export { newChatPoll, pollEvidence, pollShowsTotals, projectChatPoll, updateChatPoll } from "./chat-polls.js";
 export type { StoredChatPoll } from "./chat-polls.js";
+export { REACTION_PUSH } from "./reaction-push.js";
+export type { ReactionPush } from "./reaction-push.js";

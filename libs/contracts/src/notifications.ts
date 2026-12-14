@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { ChatEmoji, ChatFeed } from "./chat.js";
 import { communityThemes, communityTimeZoneSchema } from "./community.js";
 import { isNotificationPath } from "./notification-path.js";
 
@@ -14,11 +15,15 @@ export const notificationLimitSchema = z.strictObject({ limit: notificationDetai
 export const notificationPreferencesSchema = notificationLimitSchema.extend({
   detail: notificationDetailSchema,
   muted: z.boolean(),
+  chatMuted: z.boolean().default(false),
+  announcementsMuted: z.boolean().default(false),
 });
 export const notificationPreferencesUpdateSchema = z.strictObject({
   detail: notificationDetailSchema.optional(),
   muted: z.boolean().optional(),
-}).refine(({ detail, muted }) => detail !== undefined || muted !== undefined);
+  chatMuted: z.boolean().optional(),
+  announcementsMuted: z.boolean().optional(),
+}).refine((change) => Object.values(change).some((value) => value !== undefined));
 
 export const notificationCommunitySchema = notificationPreferencesSchema.extend({
   id: z.uuid(),
@@ -34,10 +39,39 @@ export type NotificationPreferencesUpdate = z.infer<typeof notificationPreferenc
 
 export const notificationEndpointSchema = z.strictObject({ endpoint: z.string().min(1).max(4096) });
 export const notificationDeviceStatusInputSchema = notificationEndpointSchema.extend({ timeZone: communityTimeZoneSchema.optional() });
-export const notificationCategoriesSchema = z.strictObject({ directMessages: z.boolean(), quickInvites: z.boolean() });
+export const chatPushCategories = ["community-chat", "announcements", "reaction"] as const;
+export type ChatPushCategory = typeof chatPushCategories[number];
+export type ChatNotificationPlace = ChatFeed | "direct";
+export interface ReactionPushReference {
+  place: ChatNotificationPlace;
+  communityId: string;
+  messageId: string;
+  recipientId: string;
+  actorId: string;
+  emoji: ChatEmoji;
+}
+export const importedMessageFingerprint = "synthetic-import";
+
+export const notificationCategoriesSchema = z.strictObject({
+  directMessages: z.boolean(),
+  quickInvites: z.boolean(),
+  communityChat: z.boolean().default(false),
+  announcements: z.boolean().default(false),
+  reactions: z.boolean().default(false),
+});
 export type NotificationCategories = z.infer<typeof notificationCategoriesSchema>;
+export const noNotificationCategories: NotificationCategories = {
+  directMessages: false, quickInvites: false, communityChat: false, announcements: false, reactions: false,
+};
 export const notificationSubscriptionSchema = notificationDeviceStatusInputSchema.extend({
-  categories: notificationCategoriesSchema.optional(),
+  // Older clients omit new categories. An omitted category leaves its saved value alone.
+  categories: z.strictObject({
+    directMessages: z.boolean(),
+    quickInvites: z.boolean(),
+    communityChat: z.boolean().optional(),
+    announcements: z.boolean().optional(),
+    reactions: z.boolean().optional(),
+  }).optional(),
   expirationTime: z.number().int().positive().max(8.64e15).nullish(),
   keys: z.strictObject({ p256dh: z.string().regex(/^[\w-]{87}$/), auth: z.string().regex(/^[\w-]{22}$/) }),
 });
@@ -58,6 +92,7 @@ export const notificationTimingUpdateSchema = notificationEndpointSchema.extend(
 export const notificationLookupSchema = z.strictObject({
   timingRevision: z.string().regex(/^(0|[1-9]\d*)$/).transform(Number).pipe(z.int().nonnegative()).optional(),
   timeZone: communityTimeZoneSchema.optional(),
+  intent: z.enum(["display", "open"]).optional(),
 });
 export type NotificationTiming = z.infer<typeof notificationTimingSchema>;
 export type NotificationTimingUpdate = z.infer<typeof notificationTimingUpdateSchema>;

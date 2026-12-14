@@ -20,8 +20,10 @@ import { ChatPhotoFiles } from "./chat-photo-files.js";
 import { claimPhoto, livePhoto, releasePhoto } from "./chat-photo-records.js";
 import { ChatFeedWakeups, recordChatChange, reserveSequence } from "./feed-changes.js";
 import { chatMentionAliases, clearChatMentions, readChatMentions, replaceChatMentions } from "./mentions.js";
-import { CHAT_SHAREABLES, chatShareable, ChatArrivals, encodePageCursor, fingerprint, mentionSuggestions, noMentions, pageCursor, requirePhotos, resolveMentions } from "#messaging/api";
-import type { AnyChatShareable } from "#messaging/api";
+import { CHAT_SHAREABLES, chatShareable, ChatArrivals, encodePageCursor, fingerprint, mentionSuggestions, noMentions, pageCursor, REACTION_PUSH, requirePhotos, resolveMentions } from "#messaging/api";
+import type { AnyChatShareable, ReactionPush } from "#messaging/api";
+import { CHAT_POST_PUSH } from "./chat-push.js";
+import type { ChatPostPush } from "./chat-push.js";
 import { newChatPoll, pollShowsTotals, projectChatPoll, updateChatPoll } from "#messaging/api";
 import { activeCommunityMember, DATABASE, featureEnabled, MemberVisibility, photoVersion, recordCommunityActivity, requireFeature, storedAdminPermissions } from "#platform/api";
 import { community, communityLogo, memberPhoto, membership, user } from "#platform/api/schema";
@@ -187,6 +189,8 @@ export class ChatService {
     @Inject(ChatPhotoFiles) private readonly photoFiles: ChatPhotoFiles,
     @Inject(ChatArrivals) private readonly arrivals: ChatArrivals,
     @Inject(MemberVisibility) private readonly visibility: MemberVisibility,
+    @Inject(CHAT_POST_PUSH) private readonly postPush: ChatPostPush,
+    @Inject(REACTION_PUSH) private readonly reactionPush: ReactionPush,
   ) {}
 
   subscribe(communityId: string, feed: ChatFeed, listener: () => void) {
@@ -394,6 +398,7 @@ export class ChatService {
       if (input.meetupId) tx.insert(chatMessageMeetup).values({ communityId, feed: "community", messageId: row.id, meetupId: input.meetupId }).run();
       if (input.threadId) tx.insert(chatMessageThread).values({ communityId, feed: "community", messageId: row.id, threadId: input.threadId }).run();
       recordChatChange(tx, { communityId, feed, kind: "created", messageId: row.id, messageVersion: 1 });
+      this.postPush(tx, row, now);
       return { message: this.project(tx, member, floors, row), changed: true, authorMemberId: member.id };
     }, { behavior: "immediate" });
     if (result.changed) {
@@ -460,6 +465,9 @@ export class ChatService {
         : tx.delete(chatReaction).where(and(eq(chatReaction.communityId, communityId), eq(chatReaction.feed, feed),
           eq(chatReaction.messageId, messageId), eq(chatReaction.memberId, member.id), eq(chatReaction.emoji, emoji))).run();
       if (result.changes === 0) return row;
+      if (row.authorId !== member.id) {
+        this.reactionPush(tx, { place: feed, communityId, messageId, recipientId: row.authorId, actorId: member.id, emoji }, active, new Date());
+      }
       return tx.update(chatMessage).set({ reactionRevision: row.reactionRevision + 1 })
         .where(and(eq(chatMessage.communityId, communityId), eq(chatMessage.feed, feed), eq(chatMessage.id, messageId))).returning().get();
     });

@@ -484,6 +484,13 @@
       "when": 1797262559968,
       "tag": "0068_member_removal",
       "breakpoints": true
+    },
+    {
+      "idx": 69,
+      "version": "6",
+      "when": 1797263848477,
+      "tag": "0069_chat_notification_categories",
+      "breakpoints": true
     }
   ]
 }

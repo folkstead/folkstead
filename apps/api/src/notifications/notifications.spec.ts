@@ -1,8 +1,10 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { createECDH, randomBytes, randomUUID } from "node:crypto";
-import { eq } from "drizzle-orm";
-import { chatPageSchema } from "#contracts/chat";
-import { notificationTimingSchema } from "#contracts/notifications";
+import { and, eq } from "drizzle-orm";
+import { chatMessage as chatMessageRow, chatReadPosition } from "#chat/api";
+import { chatMessageSchema, chatPageSchema } from "#contracts/chat";
+import type { ChatFeed } from "#contracts/chat";
+import { importedMessageFingerprint, noNotificationCategories, notificationTimingSchema } from "#contracts/notifications";
 import { quickInviteSchema } from "#contracts/quick-invite";
 import { directMessage } from "#direct-messages/api";
 import { placeholderEmail } from "#platform/api";
@@ -11,7 +13,7 @@ import { session } from "../db/schema/auth.js";
 import { openDirectFixture } from "../testing/direct-messages.js";
 import type { DirectFixture } from "../testing/direct-messages.js";
 import { openTestApp } from "../testing/test-app.js";
-import { notificationLimit, notificationPreference, pushDevice, pushJob } from "../db/schema/notifications.js";
+import { chatPushEvent, notificationLimit, notificationPreference, pushDevice, pushJob } from "../db/schema/notifications.js";
 import type { PushDelivery, PushResult } from "./push-provider.js";
 
 let f: DirectFixture;
@@ -88,6 +90,207 @@ function prefs(id = f.communityId) { return `/api/communities/${id}/notification
 function messagePath(id: string) { return f.base() + `/${id}/messages`; }
 
 const devicePath = "/api/notifications/device";
+
+async function postToFeed(feed: ChatFeed, body: string, communityId = f.communityId, extra: object = {}) {
+  const response = await f.app.request(`/api/communities/${communityId}/chat/${feed}/messages`, {
+    cookie: feed === "announcements" ? f.cookies.owner : f.cookies.bob,
+    headers: { "idempotency-key": randomUUID() }, json: { body, ...extra },
+  });
+  expect(response.status).toBe(201);
+  return chatMessageSchema.parse(await response.json());
+}
+
+function feedMessagePath(feed: ChatFeed, messageId: string) {
+  return `/api/communities/${f.communityId}/chat/${feed}/messages/${messageId}`;
+}
+
+function chatLookup(delivery: PushDelivery) {
+  const { deviceId, messageId, timingRevision } = delivery.payload;
+  return `${devicePath}/${deviceId}/chat/${messageId}?timingRevision=${timingRevision}`;
+}
+
+it("groups Community Chat once per opted-in device and keeps announcement alerts independent", async () => {
+  const alice = browserSubscription();
+  const carol = browserSubscription();
+  const bob = browserSubscription();
+  const categorySettings = { directMessages: false, quickInvites: false, communityChat: true, announcements: false, reactions: false };
+  expect((await write(f.cookies.alice, devicePath, { ...alice, categories: categorySettings })).status).toBe(200);
+  expect((await write(f.cookies.carol, devicePath, {
+    ...carol, categories: { ...categorySettings, communityChat: false, announcements: true },
+  })).status).toBe(200);
+  expect((await write(f.cookies.bob, devicePath, { ...bob, categories: categorySettings })).status).toBe(200);
+  const at = new Date();
+  vi.setSystemTime(at);
+  try {
+    await postToFeed("community", "First message in the window");
+    vi.setSystemTime(at.getTime() + 3_000);
+    const latest = await postToFeed("community", "Latest **synthetic** message");
+    await postToFeed("announcements", "An independent announcement");
+    await f.app.deliverPush(new Date(at.getTime() + 9_999));
+    expect(delivered.map(({ device }) => device.endpoint)).toEqual([carol.endpoint]);
+    vi.setSystemTime(at.getTime() + 10_000);
+    await f.app.deliverPush();
+    expect(delivered.map(({ device }) => device.endpoint)).toEqual([carol.endpoint, alice.endpoint]);
+    const chat = delivered.find(({ device }) => device.endpoint === alice.endpoint);
+    if (!chat) throw new Error("Missing grouped alert");
+    const { deviceId, messageId, timingRevision } = chat.payload;
+    expect(chat.payload).toEqual({ deviceId, messageId, tag: chat.id, timingRevision, kind: "chat" });
+    const lookup = chatLookup(chat);
+    expect((await f.app.request(lookup, { cookie: f.cookies.carol })).status).toBe(404);
+    const result = await f.app.request(lookup, { cookie: f.cookies.alice });
+    expect(result.status).toBe(200);
+    expect(await result.json()).toEqual({ path: "/c/direct-community/chat", title: "Direct community", body: "Bob: Latest synthetic message" });
+    expect((await write(f.cookies.bob, feedMessagePath("community", latest.id),
+      { body: "Edited text", expectedVersion: latest.version, operationKey: randomUUID() }, "PATCH")).status).toBe(200);
+    expect(await (await f.app.request(lookup, { cookie: f.cookies.alice })).json()).toMatchObject({ body: "Bob: Edited text" });
+    expect((await write(f.cookies.alice, prefs() + "/preferences", { chatMuted: true })).status).toBe(200);
+    expect((await f.app.request(lookup, { cookie: f.cookies.alice })).status).toBe(404);
+    expect(await (await f.app.request(prefs(f.otherCommunityId) + "/preferences", { cookie: f.cookies.alice })).json())
+      .toMatchObject({ chatMuted: false, announcementsMuted: false });
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it("allows a new poll post to alert but keeps the poll question and votes out of notifications", async () => {
+  const subscription = browserSubscription();
+  const categories = { ...noNotificationCategories, announcements: true };
+  expect((await write(f.cookies.alice, devicePath, { ...subscription, categories })).status).toBe(200);
+  const poll = await postToFeed("announcements", "", f.communityId, {
+    poll: { question: "Sensitive poll question", options: ["Option one", "Option two"], showResultsWhileOpen: false },
+  });
+  await f.app.deliverPush();
+  const [announcement] = delivered;
+  if (!announcement) throw new Error("Missing announcement");
+  const lookup = chatLookup(announcement);
+  const result = await f.app.request(lookup, { cookie: f.cookies.alice });
+  expect(result.headers.get("cache-control")).toBe("private, no-store");
+  expect(await result.json()).toMatchObject({ body: "New announcement from Owner" });
+  const vote = { action: "vote", optionIndex: 1, operationKey: randomUUID() };
+  expect((await write(f.cookies.bob, feedMessagePath("announcements", poll.id) + "/poll", vote)).status).toBe(200);
+  await f.app.deliverPush();
+  expect(delivered).toHaveLength(1);
+
+  expect((await write(f.cookies.alice, prefs() + "/preferences", { announcementsMuted: true })).status).toBe(200);
+  expect((await f.app.request(lookup, { cookie: f.cookies.alice })).status).toBe(404);
+  await postToFeed("announcements", "Muted announcement");
+  expect(f.app.db.select().from(pushJob).all()).toHaveLength(0);
+  expect(await (await f.app.request(prefs() + "/preferences", { cookie: f.cookies.alice })).json()).toMatchObject({ chatMuted: false });
+});
+
+it("targets the author’s reaction devices and drops withdrawn, blocked, and imported reactions", async () => {
+  const first = browserSubscription();
+  const second = browserSubscription();
+  const categories = { ...noNotificationCategories, reactions: true };
+  expect((await write(f.cookies.bob, devicePath, { ...first, categories })).status).toBe(200);
+  expect((await write(f.cookies.carol, devicePath, { ...second, categories })).status).toBe(200);
+  const message = await postToFeed("community", "Message that can get reactions");
+  const path = feedMessagePath("community", message.id) + "/reactions";
+  const add = { emoji: "like", active: true, operationKey: randomUUID() };
+  for (const cookie of [f.cookies.bob, f.cookies.alice, f.cookies.alice]) {
+    expect((await write(cookie, path, add)).status).toBe(200);
+  }
+  await f.app.deliverPush();
+  expect(delivered.map(({ device }) => device.endpoint)).toEqual([first.endpoint]);
+  const [reaction] = delivered;
+  if (!reaction) throw new Error("Missing reaction alert");
+  const lookup = chatLookup(reaction);
+  expect(await (await f.app.request(lookup, { cookie: f.cookies.bob })).json()).toMatchObject({ body: "Alice reacted 👍 to your message" });
+  expect((await write(f.cookies.owner, prefs() + "/limit", { limit: "names" })).status).toBe(200);
+  expect(await (await f.app.request(lookup, { cookie: f.cookies.bob })).json()).toMatchObject({ body: "Alice reacted to your message" });
+  expect((await write(f.cookies.alice, path, { ...add, active: false, operationKey: randomUUID() })).status).toBe(200);
+  expect((await f.app.request(lookup, { cookie: f.cookies.bob })).status).toBe(404);
+
+  const conversation = await f.between("alice", "bob");
+  expect((await write(f.cookies.bob, `${f.base()}/${conversation}/block`, {})).status).toBe(200);
+  expect((await write(f.cookies.alice, path, { ...add, operationKey: randomUUID() })).status).toBe(200);
+  expect(f.app.db.select().from(pushJob).all()).toHaveLength(0);
+  expect((await f.app.request(`${f.base()}/${conversation}/block`, { cookie: f.cookies.bob, method: "DELETE" })).status).toBe(200);
+  f.app.db.update(chatMessageRow).set({ createFingerprint: importedMessageFingerprint }).where(eq(chatMessageRow.id, message.id)).run();
+  expect((await write(f.cookies.carol, path, { ...add, operationKey: randomUUID() })).status).toBe(200);
+  expect(f.app.db.select().from(pushJob).all()).toHaveLength(0);
+});
+
+it("applies direct-message mute and blocks to reaction references even with Direct messages disabled", async () => {
+  const subscription = browserSubscription();
+  const categories = { ...noNotificationCategories, reactions: true };
+  expect((await write(f.cookies.bob, devicePath, { ...subscription, categories })).status).toBe(200);
+  const conversation = await f.between("bob", "alice");
+  const dm = await f.message(await f.send("bob", conversation, "Direct reaction target"));
+  const base = `${f.base()}/${conversation}`;
+  const path = `${base}/messages/${dm.id}/reactions`;
+  const react = (emoji: string) => write(f.cookies.alice, path, { emoji, active: true, operationKey: randomUUID() });
+  expect((await react("like")).status).toBe(200);
+  await f.app.deliverPush();
+  const [reaction] = delivered;
+  if (!reaction) throw new Error("Missing direct reaction alert");
+  const lookup = chatLookup(reaction);
+  expect(await (await f.app.request(lookup, { cookie: f.cookies.bob })).json()).toMatchObject({
+    path: `/c/direct-community/chat/messages/${conversation}`, body: "Alice reacted 👍 to your message",
+  });
+
+  expect((await write(f.cookies.bob, base + "/mute", {})).status).toBe(200);
+  expect((await f.app.request(lookup, { cookie: f.cookies.bob })).status).toBe(404);
+  expect((await react("laugh")).status).toBe(200);
+  expect(f.app.db.select().from(pushJob).all()).toHaveLength(0);
+  expect((await f.app.request(base + "/mute", { cookie: f.cookies.bob, method: "DELETE" })).status).toBe(200);
+  expect((await react("love")).status).toBe(200);
+  expect((await write(f.cookies.alice, base + "/block", {})).status).toBe(200);
+  await f.app.deliverPush();
+  expect(delivered).toHaveLength(1);
+  expect((await f.app.request(lookup, { cookie: f.cookies.bob })).status).toBe(404);
+  expect((await f.app.request(base + "/block", { cookie: f.cookies.alice, method: "DELETE" })).status).toBe(200);
+});
+
+it("rechecks feed focus, history, and timing independently of the device’s other categories", async () => {
+  const subscription = browserSubscription();
+  const cookie = f.cookies.alice;
+  const categories = { ...noNotificationCategories, communityChat: true, announcements: true };
+  expect((await write(cookie, devicePath, { ...subscription, categories })).status).toBe(200);
+  const { endpoint } = subscription;
+  const tabId = randomUUID();
+  const report = (revision: number, path: string | null) => write(cookie, `${devicePath}/focus`, { endpoint, tabId, revision, path }, "POST");
+  const path = "/c/direct-community/chat";
+  expect((await report(1, path)).status).toBe(204);
+  await postToFeed("community", "Suppressed at enqueue");
+  expect(f.app.db.select().from(pushJob).all()).toHaveLength(0);
+  expect((await report(2, null)).status).toBe(204);
+  await postToFeed("community", "Suppressed at the claim");
+  expect((await report(3, path)).status).toBe(204);
+  await postToFeed("announcements", "Announcement stays eligible");
+  await f.app.deliverPush(new Date(Date.now() + 10_000));
+  expect(delivered).toHaveLength(1);
+  const [announcement] = delivered;
+  if (!announcement) throw new Error("Missing announcement alert");
+  const lookup = chatLookup(announcement);
+  expect((await f.app.request(lookup, { cookie })).status).toBe(200);
+  expect((await report(4, "/c/direct-community/chat/announcements")).status).toBe(204);
+  expect((await f.app.request(lookup, { cookie })).status).toBe(404);
+  expect((await f.app.request(lookup + "&intent=open", { cookie })).status).toBe(200);
+  expect((await report(5, null)).status).toBe(204);
+
+  await postToFeed("community", "Queued before the recipient loses history");
+  const recipient = f.member("alice");
+  const memberFeed = and(eq(chatReadPosition.communityId, f.communityId), eq(chatReadPosition.memberId, recipient.id), eq(chatReadPosition.feed, "community"));
+  const prior = f.app.db.select().from(chatReadPosition).where(memberFeed).get();
+  f.app.db.insert(chatReadPosition).values({ communityId: f.communityId, memberId: recipient.id, feed: "community", historyFloor: 50_000, updatedAt: new Date() })
+    .onConflictDoUpdate({ target: [chatReadPosition.communityId, chatReadPosition.memberId, chatReadPosition.feed], set: { historyFloor: 50_000 } }).run();
+  await postToFeed("community", "Also hidden when submitted");
+  expect(f.app.db.select().from(chatPushEvent).all()).toHaveLength(2);
+  await f.app.deliverPush(new Date(Date.now() + 10_000));
+  expect(delivered).toHaveLength(1);
+  if (prior) f.app.db.update(chatReadPosition).set({ historyFloor: prior.historyFloor }).where(memberFeed).run();
+  else f.app.db.delete(chatReadPosition).where(memberFeed).run();
+
+  await postToFeed("community", "Queued before pause");
+  expect((await timing(cookie, endpoint, { pauseHours: 1 })).status).toBe(200);
+  await postToFeed("announcements", "No job while paused");
+  expect((await timing(cookie, endpoint, { pauseHours: null })).status).toBe(200);
+  expect((await f.app.request(lookup, { cookie })).status).toBe(404);
+  await f.app.deliverPush(new Date(Date.now() + 10_000));
+  expect(delivered).toHaveLength(1);
+  expect(f.app.db.select().from(pushJob).all()).toHaveLength(0);
+});
 
 function timing(cookie: string, endpoint: string, change: object, timeZone = "America/Los_Angeles") {
   return write(cookie, `${devicePath}/timing`, { endpoint, timeZone, ...change });
@@ -265,7 +468,8 @@ it("keeps device timing unavailable when Web Push is off", async () => {
 });
 
 it("publishes Daily Tip and Daily Roundup without queuing push for a registered member", async () => {
-  await registerDevice(f.cookies.alice);
+  const categories = { ...noNotificationCategories, communityChat: true, announcements: true, reactions: true };
+  expect((await write(f.cookies.alice, devicePath, { ...browserSubscription(), categories })).status).toBe(200);
   const base = `/api/communities/${f.communityId}`;
   const feature = base + "/features/daily-tip";
   const roundup = base + "/features/daily-roundup";
@@ -400,7 +604,7 @@ it("sends only references and resolves current wording for the authenticated rec
   await f.app.deliverPush();
   expect((await write(f.cookies.owner, `${prefs()}/limit`, { limit: "names" })).status).toBe(200);
   const preference = await f.app.request(`${prefs()}/preferences`, { cookie: f.cookies.alice });
-  expect(await preference.json()).toEqual({ detail: "full", limit: "names", muted: false });
+  expect(await preference.json()).toEqual({ detail: "full", limit: "names", muted: false, chatMuted: false, announcementsMuted: false });
   expect(await wording(lookupPath(1, names.id))).toEqual({ path: conversationPath, title: "Direct community", body: "New message from Bob" });
 
   const privateMessage = await f.message(await f.send("bob", id, "Private on all devices"));

@@ -1,6 +1,7 @@
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { preChatAlertDeviceColumns } from "../testing/pre-chat-alert-device.js";
 import Sqlite from "better-sqlite3";
 import { eq, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/better-sqlite3";
@@ -37,7 +38,7 @@ function existingRows(db: AppDatabase) {
       created_at, updated_at FROM meetup WHERE id = 'garden-meetup'`),
     replies: db.select().from(meetupRsvp).where(eq(meetupRsvp.communityId, "garden")).all(),
     offers: db.select().from(meetupWelcomeOffer).all(), greetings: db.select().from(meetupWelcomeRequest).all(),
-    activity: db.select().from(communityActivity).all(), devices: db.select().from(pushDevice).all(),
+    activity: db.select().from(communityActivity).all(), devices: db.select(preChatAlertDeviceColumns).from(pushDevice).all(),
     jobs: db.select().from(pushJob).all(), inviteEvents: db.select().from(quickInvitePushEvent).all(),
   };
 }
@@ -75,10 +76,10 @@ function seedExistingRows(db: AppDatabase) {
     proposalRevision: 4, status: "accepted", createdAt: fixtureInstant,
   }).run();
   db.update(membership).set({ displayName: "Willow Grove" }).where(eq(membership.id, memberId)).run();
-  db.insert(pushDevice).values({ id: "owner-device", accountId: "owner", sessionId: "owner-session", endpoint: "https://push.example.test/owner",
-    p256dh: "synthetic", auth: "synthetic", timeZone: "UTC", quietFrom: "22:00", quietUntil: "08:00", pausedUntil: expiresAt,
-    timingRevision: 3, directMessages: true, quickInvites: true,
-  }).run();
+  db.$client.prepare(`INSERT INTO push_device (id, account_id, session_id, endpoint, p256dh, auth, time_zone,
+    quiet_from, quiet_until, paused_until, timing_revision, direct_messages, quick_invites)
+    VALUES ('owner-device', 'owner', 'owner-session', 'https://push.example.test/owner', 'synthetic', 'synthetic', 'UTC',
+      '22:00', '08:00', ?, 3, 1, 1)`).run(expiresAt.getTime());
   db.insert(quickInvite).values({ id: "garden-invite", communityId, organizerId: memberId, createOperationKey: "existing-invite",
     createFingerprint: "synthetic", title: "Garden invite", mode: "in-person", startAt: expiresAt, place: "Garden", address: "",
   }).run();

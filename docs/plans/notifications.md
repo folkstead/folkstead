@@ -180,18 +180,33 @@ Rules:
 
 ### Slice 2 · Chat, Announcements, and reactions
 
-- **Status:** in progress
+- **Status:** merged in #341
 - **Depends on:** Slice 1
 - **Parity:** C14, N3
 - **Merge:** on green
 
-Picked for a build by the user on Dec 13, 2026.
+Members can independently turn on Community Chat, Announcements, and Reactions
+under **Notifications → This Device**. Under **Your Communities**, they can mute
+Community Chat or Announcements on every device for that community.
 
-The slice covers:
+Rules:
 
-- The three categories, with grouping for Community Chat.
-- Mute for Community Chat and for Announcements (parity row C14).
-- No alert on the device that has the conversation open.
+- Community Chat keeps the latest eligible post per community and device in a
+  ten-second window. Announcements and reactions are delivered individually.
+- Reactions alert the author for a newly added reaction in either feed or a
+  direct conversation. Self-reactions, withdrawn reactions, and reactions to
+  automatic posts, protected Meetup photo cards, or synthetic imports do not
+  alert. Sharing a protected Meetup photo stays inside the app.
+- A focused feed or conversation stays quiet on that device. Mutes, history
+  floors, blocks for reactions, and current device and membership eligibility
+  apply before delivery and when resolving references.
+- Push jobs carry device-bound references. Resolve content from current
+  authorized data and clear a membership's queued jobs and alert references
+  when it is permanently removed.
+- Online details use the stricter privacy choice. Poll questions and votes
+  stay off lock screens. When the lookup server cannot be reached, the
+  worker can show “Folkstead · New activity” with only the start page as its
+  destination. An explicit denial stays silent.
 
 ### Slice 3 · Meetups
 

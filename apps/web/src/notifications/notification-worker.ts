@@ -1,18 +1,18 @@
 /// <reference lib="webworker" />
 
-import { isDirectNotificationPath, isNotificationId, isQuickInviteNotificationPath } from "@folkstead/contracts/notification-path";
+import { isDirectNotificationPath, isFeedNotificationPath, isNotificationId, isQuickInviteNotificationPath } from "@folkstead/contracts/notification-path";
 
-interface Target { deviceId: string; messageId: string; timingRevision?: number; kind?: "quick-invite" }
+interface Target { deviceId: string; messageId: string; timingRevision?: number; kind?: "quick-invite" | "chat" }
 interface Alert { path: string; title: string; body: string }
 /** False means the server denied the current session or message. Undefined means it could not be reached. */
-type Lookup = (target: Target) => Promise<Alert | false | undefined>;
+type Lookup = (target: Target, intent?: "open") => Promise<Alert | false | undefined>;
 
 function targetFrom(value: unknown): Target | undefined {
   if (!value || typeof value !== "object" || !("deviceId" in value) || !("messageId" in value)) return;
   if (!isNotificationId(value.deviceId) || !isNotificationId(value.messageId)) return;
   const { deviceId, messageId } = value;
   const kind = "kind" in value ? value.kind : undefined;
-  if (kind !== undefined && kind !== "quick-invite") return;
+  if (kind !== undefined && kind !== "quick-invite" && kind !== "chat") return;
   const timingRevision = "timingRevision" in value ? value.timingRevision : undefined;
   if (typeof timingRevision === "number" && Number.isSafeInteger(timingRevision) && timingRevision >= 0) {
     return { deviceId, messageId, timingRevision, ...(kind ? { kind } : {}) };
@@ -21,21 +21,26 @@ function targetFrom(value: unknown): Target | undefined {
 }
 
 function addressFor(target: Target, path: unknown): path is string {
-  return target.kind === "quick-invite" ? isQuickInviteNotificationPath(path) : isDirectNotificationPath(path);
+  if (target.kind === "quick-invite") return isQuickInviteNotificationPath(path);
+  return isDirectNotificationPath(path) || (target.kind === "chat" && isFeedNotificationPath(path));
 }
 
-async function checkAlert(target: Target) {
+async function checkAlert(target: Target, intent?: "open") {
   const { deviceId, messageId, kind, timingRevision } = target;
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 3_000);
+  let receivedResponse = false;
   try {
     const query = new URLSearchParams({ timeZone: new Intl.DateTimeFormat().resolvedOptions().timeZone });
     if (timingRevision !== undefined) query.set("timingRevision", String(timingRevision));
-    const response = await fetch(`/api/notifications/device/${deviceId}/${kind ? "quick-invites" : "messages"}/${messageId}?${query}`, {
+    if (intent) query.set("intent", intent);
+    const route = kind === "chat" ? "chat" : kind === "quick-invite" ? "quick-invites" : "messages";
+    const response = await fetch(`/api/notifications/device/${deviceId}/${route}/${messageId}?${query}`, {
       cache: "no-store", credentials: "same-origin", redirect: "error", signal: controller.signal,
     });
+    receivedResponse = true;
     if (response.status >= 400 && response.status < 500) return false;
-    if (!response.ok) return;
+    if (!response.ok) return kind === "chat" ? false : undefined;
     const data: unknown = await response.json();
     if (data && typeof data === "object" && "path" in data && "title" in data && "body" in data &&
       addressFor(target, data.path) && typeof data.title === "string" && typeof data.body === "string") {
@@ -46,13 +51,16 @@ async function checkAlert(target: Target) {
   } finally {
     clearTimeout(timer);
   }
-  return undefined;
+  return receivedResponse && kind === "chat" ? false : undefined;
 }
 
 export async function notificationToShow(input: unknown, lookup: Lookup, focused: (path: string) => Promise<boolean>) {
   const target = targetFrom(input);
   if (!target || !input || typeof input !== "object" || !("tag" in input) || !isNotificationId(input.tag)) return;
   const alert = await lookup(target);
+  if (alert === undefined && target.kind === "chat") {
+    return { title: "Folkstead", body: "New activity", data: null, tag: input.tag };
+  }
   if (!alert || !addressFor(target, alert.path) || await focused(alert.path)) return;
   return { title: alert.title, body: alert.body, data: target, tag: input.tag };
 }
@@ -61,7 +69,7 @@ export async function notificationDestination(input: unknown, lookup: Lookup) {
   if (input === null) return "/";
   const target = targetFrom(input);
   if (!target) return;
-  const alert = await lookup(target);
+  const alert = target.kind === "chat" ? await lookup(target, "open") : await lookup(target);
   if (alert === false) return;
   if (!alert) return "/";
   return addressFor(target, alert.path) ? alert.path : undefined;

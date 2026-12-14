@@ -1,9 +1,10 @@
-import { Body, Controller, Delete, Get, HttpCode, Inject, NotFoundException, Param, Post, Put, Query, Req, UseGuards } from "@nestjs/common";
+import { Body, Controller, Delete, Get, Header, HttpCode, Inject, NotFoundException, Param, Post, Put, Query, Req, UseGuards } from "@nestjs/common";
 import type { Request } from "express";
 import { isNotificationId } from "#contracts/notification-path";
 import { notificationDeviceStatusInputSchema, notificationEndpointSchema, notificationFocusSchema, notificationLimitSchema, notificationLookupSchema, notificationPreferencesUpdateSchema, notificationSubscriptionSchema, notificationTimingUpdateSchema } from "#contracts/notifications";
 import { DATABASE, platformAccount, SessionGuard, validation } from "#platform/api";
 import type { Database } from "#platform/api";
+import { chatAlert, eligibleChatEvent } from "./chat-alert.js";
 import { eligibleQuickInvite, quickInviteAlert } from "./quick-invite-alert.js";
 import { directMessageAlert, eligibleDirectMessage } from "./direct-message-alert.js";
 import { NotificationPreferences } from "./notification-preferences.js";
@@ -84,12 +85,24 @@ export class NotificationsController {
     return quickInviteAlert(source);
   }
 
+  @Get("notifications/device/:deviceId/chat/:eventId")
+  @Header("Cache-Control", "private, no-store")
+  chat(@Req() request: Request, @Param("deviceId") deviceId: string, @Param("eventId") eventId: string, @Query() query: unknown) {
+    const now = new Date();
+    const device = this.lookupDevice(platformAccount(request), deviceId, query, now);
+    const source = device && isNotificationId(eventId) && eligibleChatEvent(this.db, device, eventId, now);
+    if (!device || !source || (device.intent !== "open" && this.focus.focused(source.event.deviceId, source.path, now))) {
+      throw new NotFoundException({ code: "NOTIFICATION_NOT_FOUND" });
+    }
+    return chatAlert(source);
+  }
+
   private lookupDevice(account: DeviceAccount, deviceId: string, query: unknown, now: Date, legacyRevision?: number) {
-    const { timingRevision = legacyRevision, timeZone } = validation(notificationLookupSchema, query);
+    const { timingRevision = legacyRevision, timeZone, intent } = validation(notificationLookupSchema, query);
     const device = isNotificationId(deviceId) && this.devices.activeDevice(account, { id: deviceId }, now);
     if (!device || device.timingRevision !== timingRevision || timingSuppresses(device, now)) return;
     if (timeZone && timeZone !== device.timeZone && quietHoursAt(device, now, timeZone)) return;
-    return device;
+    return { ...device, intent };
   }
 
   @Get("communities/:id/notifications/preferences")

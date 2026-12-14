@@ -3,6 +3,7 @@
 // own transactions: core's `AUTOMATIC_POSTS` and Meetups' `MEETUP_CHAT`, both provided by `ChatPostsModule`, and Chat's part of
 // the member lifecycle, `chatLifecycle`. The app wires all three.
 export { ChatModule } from "./chat.module.js";
+export type { ChatPostPush } from "./chat-push.js";
 export { ChatAreaSource } from "./chat-area-source.js";
 export { ChatAutomaticPosts } from "./automatic-posts.js";
 export { chatLifecycle } from "./chat-lifecycle.js";

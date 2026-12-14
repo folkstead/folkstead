@@ -47,6 +47,7 @@ import { PushFocus } from "./notifications/push-focus.js";
 import { syntheticPushProvider, webPushProvider } from "./notifications/push-provider.js";
 import type { PushProvider } from "./notifications/push-provider.js";
 import { queueQuickInvitePush } from "./notifications/quick-invite-alert.js";
+import { queueChatPostPush, queueReactionPush } from "./notifications/chat-alert.js";
 import { PushQueue, queueDirectMessagePush } from "./notifications/push-queue.js";
 import { ActivityLogController } from "./activity-log.controller.js";
 import { purgeCommunityActivity } from "#platform/api";
@@ -109,10 +110,12 @@ class AppModule {
       ? testPush ?? (config.webPush === "web" ? webPushProvider(config.origin) : syntheticPushProvider)
       : undefined;
     const meetups = MeetupsModule.register(database.db, auth, chatPosts, members, scheduled, config.attendanceNoticeDelayMs, push && queueQuickInvitePush(pushFocus), photos);
-    const directMessages = DirectMessagesModule.register(database.db, auth, photos, push && queueDirectMessagePush(pushFocus));
+    const reactionPush = push ? queueReactionPush(pushFocus) : undefined;
+    const directMessages = DirectMessagesModule.register(database.db, auth, photos, push && queueDirectMessagePush(pushFocus), reactionPush);
     // What a Chat message can carry is listed here, not imported by Chat.
     const shareables = chatShareablesFrom([conversations, meetups], [DiscussionsShareable, MeetupsShareable, QuickInviteShareable, MeetupPhotosShareable]);
-    const chat = ChatModule.register(database.db, auth, config, shareables, scheduled, members);
+    const chat = ChatModule.register(database.db, auth, config, shareables, scheduled, members,
+      push && reactionPush ? { post: queueChatPostPush(pushFocus), reaction: reactionPush } : {});
     // Core reads Home, unread totals, and the Communities Dashboard through the areas' sources; the same module objects are reused so Nest builds each once.
     const areaSources = areaSourcesFrom([chat, meetups], [ChatAreaSource, MeetupsAreaSource]);
     const communities = CommunitiesModule.register(database.db, auth, resolve(dirname(config.databasePath), "logos"), areaSources, scheduled);

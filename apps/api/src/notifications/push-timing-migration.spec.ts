@@ -8,18 +8,23 @@ import { expect, it } from "vitest";
 import { z } from "zod";
 import { openDatabase } from "../db/database.js";
 import { session } from "../db/schema/auth.js";
-import { pushDevice, pushJob } from "../db/schema/notifications.js";
+import { chatPushEvent, notificationPreference, pushDevice, pushJob } from "../db/schema/notifications.js";
 
 const migrationsFolder = "apps/api/migrations";
+const triggers = (sqlite: Sqlite.Database) => sqlite.prepare(
+  "SELECT name, sql FROM sqlite_schema WHERE type = 'trigger' ORDER BY name",
+).all();
 
-it.each(["fresh", "upgraded"] as const)("keeps device and queue integrity in a %s database", (mode) => {
+it.each(["fresh", "before-timing", "before-chat-categories"] as const)("keeps device and queue integrity on %s", (mode) => {
   const directory = mkdtempSync(join(tmpdir(), "folkstead-push-timing-"));
   const path = join(directory, "device.sqlite");
+  let priorTriggers: unknown[] | undefined;
   try {
-    if (mode === "upgraded") {
+    if (mode !== "fresh") {
       const journal = z.object({ entries: z.array(z.object({ tag: z.string() })) });
       const { entries } = journal.parse(JSON.parse(readFileSync(join(migrationsFolder, "meta/_journal.json"), "utf8")));
-      const migration = entries.findIndex(({ tag }) => tag.endsWith("_device_notification_timing"));
+      const target = mode === "before-timing" ? "_device_notification_timing" : "_chat_notification_categories";
+      const migration = entries.findIndex(({ tag }) => tag.endsWith(target));
       expect(migration).toBeGreaterThan(0);
       const sqlite = new Sqlite(path);
       try {
@@ -31,6 +36,11 @@ it.each(["fresh", "upgraded"] as const)("keeps device and queue integrity in a %
           record.run(hash, folderMillis);
         }
         seed(sqlite);
+        if (mode === "before-chat-categories") {
+          sqlite.exec(`UPDATE push_device SET quick_invites = 1, time_zone = 'UTC', quiet_from = '22:00',
+            quiet_until = '08:00', paused_until = 3600000, timing_revision = 3`);
+          priorTriggers = triggers(sqlite);
+        }
       } finally {
         sqlite.close();
       }
@@ -43,9 +53,32 @@ it.each(["fresh", "upgraded"] as const)("keeps device and queue integrity in a %
       const jobs = () => database.db.select({ id: pushJob.id }).from(pushJob).all();
       expect(read()).toMatchObject({
         id: "device", accountId: "alice", sessionId: "session", expiresAt: null, endpoint: "fake-endpoint",
-        p256dh: "fake-key", auth: "fake-auth", timeZone: null, quietFrom: null, quietUntil: null, pausedUntil: null, timingRevision: 0,
+        p256dh: "fake-key", auth: "fake-auth",
+        quietFrom: mode === "before-chat-categories" ? "22:00" : null,
+        quietUntil: mode === "before-chat-categories" ? "08:00" : null,
+        pausedUntil: mode === "before-chat-categories" ? new Date(3_600_000) : null,
+        directMessages: true, quickInvites: mode === "before-chat-categories",
+        timeZone: mode === "before-chat-categories" ? "UTC" : null, timingRevision: mode === "before-chat-categories" ? 3 : 0,
+        communityChat: false, announcements: false, reactions: false,
+      });
+      expect(database.db.select().from(notificationPreference).get()).toMatchObject({
+        muted: true, detail: "names", chatMuted: false, announcementsMuted: false,
       });
       expect(jobs()).toEqual([{ id: "job" }]);
+      if (priorTriggers) {
+        expect(priorTriggers.length).toBeGreaterThan(0);
+        expect(triggers(database.db.$client)).toEqual(priorTriggers);
+        const fresh = openDatabase(":memory:");
+        try {
+          expect(triggers(fresh.db.$client)).toEqual(priorTriggers);
+        } finally {
+          fresh.close();
+        }
+      }
+      database.db.insert(chatPushEvent).values({
+        id: "chat-event", communityId: "garden", messageId: "message", deviceId: "device", recipientId: "recipient", actorId: "sender",
+        place: "community", category: "community-chat", timingRevision: 0, expiresAt: new Date(3_600_000),
+      }).run();
       const timing = { timeZone: "America/Los_Angeles", quietFrom: "22:00", quietUntil: "08:00", pausedUntil: new Date(3_600_000), timingRevision: 1 };
       database.db.update(pushDevice).set(timing).where(eq(pushDevice.id, "device")).run();
       expect(read()).toMatchObject(timing);
@@ -56,6 +89,7 @@ it.each(["fresh", "upgraded"] as const)("keeps device and queue integrity in a %
       database.db.delete(session).where(eq(session.id, "session")).run();
       expect(read()).toBeUndefined();
       expect(jobs()).toEqual([]);
+      expect(database.db.select().from(chatPushEvent).all()).toEqual([]);
     } finally {
       database.close();
     }
@@ -76,6 +110,8 @@ function seed(sqlite: Sqlite.Database) {
       VALUES ('session', 7200000, 'fake-session', 0, 0, 'alice');
     INSERT INTO push_device (id, account_id, session_id, endpoint, p256dh, auth)
       VALUES ('device', 'alice', 'session', 'fake-endpoint', 'fake-key', 'fake-auth');
+    INSERT INTO notification_preference (membership_id, muted, detail)
+      VALUES ('recipient', 1, 'names');
     INSERT INTO push_job (id, category, community_id, recipient_id, actor_id, device_id, message_id, expires_at, available_at)
       VALUES ('job', 'direct-message', 'garden', 'recipient', 'sender', 'device', 'message', 3600000, 0);
   `);

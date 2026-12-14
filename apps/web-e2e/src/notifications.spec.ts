@@ -113,6 +113,46 @@ test("retires the earlier browser subscription when the same browser signs in as
   expect(replacement).not.toBe(prior);
 });
 
+test("saves Chat, Announcements, and Reactions separately from community feed mutes", async ({ page }) => {
+  await stubBrowserPush(page);
+  await page.setViewportSize({ width: 320, height: 840 });
+  await signUp(page, "notifications-feeds@example.test");
+  await createCommunity(page, "Garden Circle", "Sam");
+  await page.goto("/communities");
+  await createCommunity(page, "Other Garden", "Sam");
+  await page.goto("/account/notifications");
+  const device = page.getByRole("region", { name: "This Device" });
+  const chat = device.getByRole("switch", { name: "Community Chat" });
+  const announcements = device.getByRole("switch", { name: "Announcements" });
+  const reactions = device.getByRole("switch", { name: "Reactions" });
+  await expect(chat).toBeEnabled();
+  for (const control of [chat, announcements, reactions]) {
+    await expect(control).not.toBeChecked();
+    await control.click();
+    await expect(control).toBeChecked();
+  }
+  await announcements.click();
+  await expect(announcements).not.toBeChecked();
+  const muteChat = page.getByRole("switch", { name: "Mute Community Chat in Garden Circle" });
+  const muteAnnouncements = page.getByRole("switch", { name: "Mute Announcements in Garden Circle" });
+  const otherChat = page.getByRole("switch", { name: "Mute Community Chat in Other Garden" });
+  await muteChat.click();
+  await expect(muteChat).toBeChecked();
+  await expect(muteAnnouncements).not.toBeChecked();
+  await expect(otherChat).not.toBeChecked();
+  await page.reload();
+  await expect(chat).toBeChecked();
+  await expect(announcements).not.toBeChecked();
+  await expect(reactions).toBeChecked();
+  await expect(muteChat).toBeChecked();
+  await expect(otherChat).not.toBeChecked();
+  await chat.click();
+  await expect(chat).not.toBeChecked();
+  await expect(reactions).toBeChecked();
+  await expect(muteChat).toBeChecked();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+});
+
 test("autosaves quiet hours and pauses on this device at phone width", async ({ page }) => {
   await stubBrowserPush(page);
   await page.setViewportSize({ width: 320, height: 840 });
