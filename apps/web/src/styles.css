@@ -202,6 +202,7 @@ main { padding-top: 16px; }
 .community-switcher-heading { flex: none; margin: 0; padding: 4px 10px 6px; }
 .community-switcher-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; min-height: 0; overflow-y: auto; overscroll-behavior: contain; margin: 0; padding: 0; list-style: none; }
 .community-switcher-menu .community-switcher-row { gap: 10px; min-height: 48px; }
+.community-switcher-row:focus-visible { outline-offset: -3px; }
 .community-switcher-row .community-mark .mark, .dashboard-row .community-mark .mark { width: 28px; height: 28px; font-size: 15px; }
 .community-switcher-row-name { flex: 1; }
 .community-switcher-row .unread-count, .community-switcher-check { flex: none; }
