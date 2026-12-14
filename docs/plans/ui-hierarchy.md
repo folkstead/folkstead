@@ -48,7 +48,11 @@ outline and visual roles for emphasis. Sizes below are targets in rem at a
 | Label | 14 / 1.4 / 600 | Field name or compact category with a small icon |
 | Support | 14 / 1.5 / 400 | Muted explanation close to its subject |
 | Metadata | 13 / 1.5 / 400 | Timestamps and attribution, aligned digits in time columns |
-| Caption | 12 / 1.4 / 600 | Short counts and dividers only |
+| Caption | 12 / 1.4 / 600 | Short counts and dividers |
+
+Amend the guide's matching rows and retain all unlisted roles. Keep eyebrows
+and notice status at 13px/600, buttons and back links at 15px/600, and compact
+status and count chips at 12px/600 with their existing line height.
 
 Keep 4px between a title and its detail, 8–12px within a group, 16px between
 panels or fields and 24px after the page header. Retain the documented 6px
@@ -64,8 +68,8 @@ Read-only source comparison with Virtue Crew, using no member data.
 
 - [Home](https://github.com/octadecimal/virtue-crew/blob/59f08a4f1139973cdc8a1db63acb170598594282/client/src/home.tsx#L190-L219)
   and [Meetups](https://github.com/octadecimal/virtue-crew/blob/59f08a4f1139973cdc8a1db63acb170598594282/client/src/meetups.tsx#L321-L395)
-  put a short category above the event. Keep the event dominant and use
-  Folkstead's sentence-style visual treatment without recasing member content.
+  put a short category above the event. Keep the event dominant and retain
+  Folkstead's existing Title Case section labels and all member-supplied casing.
 - [Shell and directory](https://github.com/octadecimal/virtue-crew/blob/59f08a4f1139973cdc8a1db63acb170598594282/client/src/main.tsx#L403-L547)
   and [shared controls](https://github.com/octadecimal/virtue-crew/blob/59f08a4f1139973cdc8a1db63acb170598594282/client/src/ui.tsx#L40-L110)
   separate navigation, introductions and field help. Keep that separation
@@ -85,8 +89,9 @@ Use synthetic fixtures only. Leave developer-only tools outside this review.
 ## Verification for every slice
 
 Capture matching before and after views at 390 and 1280px in both modes.
-Check 320px, 620/621px, 200% zoom, long names and unbroken text. Require no
-page overflow, hidden actions, clipped focus or overlap with sticky controls.
+Check 320px, 440/441px, 620/621px, 200% zoom, long names and unbroken text.
+Check for page overflow, hidden actions, clipped focus and sticky controls
+obscuring content. Resolve any of these regressions before merging.
 Check headings and accessible names by keyboard and accessibility tree. Keep
 44px action targets, 16px inputs, reduced motion and stable pending controls.
 Check normal text at 4.5:1 and large text, focus and control boundaries at 3:1
@@ -107,15 +112,22 @@ Record results and any deliberate exceptions in each PR.
 **Outcome** Encode the table in `libs/ui/src/tokens.css`, apply it in
 `controls.css` and update the guide together. Preserve heading weight through
 links. Map shared headings, rows, labels, dialogs, notices, hints, metadata and
-skeletons to roles. Provide a featured treatment for Decision 1. Preserve compact
-navigation exceptions. Document when helper text belongs beside the input.
+skeletons to roles. Preserve compact navigation exceptions. Document when
+helper text belongs beside the input.
+
+Apply the featured title role immediately to Home's event title (including
+its skeleton) and the linked next confirmed meetup h3. Replace both local
+20px overrides so the titles stay larger than the new section headings.
+Keep the Your Communities card h2 at item weight and size (17px/600) and
+let its link inherit both. Slice 2 owns the panel styling and category labels.
 
 **Changes for members** Sections stand apart from list items, and a heading
 keeps its emphasis when it opens a link.
 
 **Verify** Compare linked and plain headings, a long field error and a loading
 panel. Check computed sizes and contrast in community-themes and display-mode.
-Smoke-test Home, a detail page, Chat and a form for shared regressions.
+Compare both featured titles against adjacent sections and check linked
+Your Communities cards. Smoke-test a detail page, Chat and a form.
 
 ### Slice 2: Home and community dashboards
 
@@ -125,8 +137,16 @@ Smoke-test Home, a detail page, Chat and a form for shared regressions.
 Mockup: [Home comparison, Proposed selected](mockups/ui-hierarchy/2.html)
 
 **Outcome** Apply Decision 1 to Community Home. Keep the focusable Next Meetup
-heading with a small bare calendar, remove its top stripe, promote the event and
-time and keep the existing actions. Keep the regular tile on Needs Your Reply.
+h2 and its id. Use a decorative bare 18px calendar there only. Update the
+guide's icon exceptions and retain the tiles on all other Home panel headings.
+Render the loaded event name as an h3 below that h2. Give its time foreground
+body text and match both skeleton lines to their loaded sizes without creating
+an empty heading. Keep the existing actions.
+
+Own the shared Home and Meetups featured rule, the Admin Appearance sample
+and the guide's featured surface row together. Replace the 3px stripe with
+a 1px primary top edge on secondary fill. Use the primary 14px/600 label
+for Next Meetup and Next Confirmed Meetup. Keep the latter text-only.
 Align title, time and count in dashboard rows and Your Communities cards.
 Retain community identity on every cross-community result.
 
@@ -134,7 +154,9 @@ Retain community identity on every cross-community result.
 remain compact and show which community they belong to where needed.
 
 **Verify** Run home-meetup-updates and dashboard journeys. Dismiss the final
-update and check focus. Compare no event, a long event and several communities
+update and check focus. Check the loaded heading outline, loading height,
+Meetups list and Appearance preview in both modes with meetups and community-admin.
+Compare no event, a long event and several communities
 with similar names. Keep the mockup's comparison controls out of the app.
 
 ### Slice 3: Shell and account journeys
@@ -144,7 +166,8 @@ with similar names. Keep the mockup's comparison controls out of the app.
 
 **Outcome** Align shell, switcher, menus, sticky title, breadcrumbs, tabs and
 phone bar in the web app. Apply shared page and form roles to sign-in, recovery,
-invitations, onboarding, community creation, account and notification settings.
+invitations, onboarding, community creation and notification settings.
+Slice 4 owns Usual Times, including its account route.
 Keep compact chrome distinct from page content and errors beside their fields.
 
 **Changes for members** Location and primary action remain clear through sign-in,
@@ -159,7 +182,7 @@ Check a failed invitation and a slow submit without releasing stale actions.
 - **Status:** proposed
 - **Depends on:** Slice 2
 
-**Outcome** Reuse the featured treatment on the next confirmed meetup. Align
+**Outcome** Preserve the featured treatment from Slices 1 and 2. Align
 ordinary cards, detail, organizer, time zone, location, status, reply controls,
 editor, ballots, availability and feedback in Meetups and Usual Times. Keep
 time and response state readable above ancillary notes. Preserve current defaults.
@@ -208,15 +231,16 @@ another member and a hidden field, long badges at 320px and a failed save.
 - **Depends on:** Slice 1
 
 **Outcome** Align Admin landing rows, settings, invitations, moderation,
-appearance samples and Staff reports. Keep platform and community scope explicit.
-Use shared confirmation and danger treatments. Give Help, community pages and
-release notes ordered headings, anchored sections and prose up to 65ch.
+the controls around the Appearance sample and Staff reports. Keep platform
+and community scope explicit. Use shared confirmation and danger treatments.
+Give the changelog and release notes ordered headings and prose up to 65ch.
+Future [Help and community pages](help-and-community-pages.md) remain separate.
 
 **Changes for members** Guidance is easier to skim. Administrators can
 distinguish a setting's current value, consequences and destructive actions.
 
-**Verify** Run affected admin, access and help journeys. Check a translated
-or long owner-supplied heading, deep link, dialog cancellation and focus return.
+**Verify** Run community-admin, member-access, changelog and release-update.
+Check a long community name in Appearance, dialog cancellation and focus return.
 Compare administrator and ordinary member access without exposing private data.
 
 ### Slice 8: Cross-screen review
@@ -233,7 +257,7 @@ Keep intentional density differences for Chat and phone navigation.
 moving between features.
 
 **Verify** Follow invitation → Home → meetup → Chat → profile and dashboard →
-Admin → Help by phone and keyboard. Check a second community and both modes.
+Admin → Appearance by phone and keyboard. Check a second community and both modes.
 Compare each role side by side, including loading and failure. Run affected
 journeys and record any out-of-scope issues separately.
 
