@@ -364,6 +364,40 @@ it("seeds a new proposal from a completed meetup without its date, place, or lin
   expect(post?.[1]?.body).not.toContain("expectedVersion");
 });
 
+it("suggests next week's time when the organizer meets again", async () => {
+  vi.spyOn(Date, "now").mockReturnValue(Date.parse("2030-03-04T00:00:00Z"));
+  const source: MeetupDetail = {
+    ...completedFixture, viewerIsOrganizer: true, startAt: "2030-03-03T14:30:00.000Z", planningZone: "America/New_York",
+  };
+  const newId = "9a1d7a1e-1f0b-4b6e-8f3a-6f1d1c2b3a4d";
+  const fetcher = mockApi((url, options) => {
+    if (url === "/api/communities/" + first.slug) return Response.json(first);
+    if (url === meetupsBase && options?.method === "POST") return Response.json({ id: newId });
+    if (url === meetupApi) return Response.json(source);
+    if (url === meetupsBase + "/" + newId) return Response.json({ ...meetupFixture, id: newId });
+    return new Response(null, { status: 404 });
+  });
+  const app = await visit(meetupUrl);
+  await interact(() => element('a[href$="?from=' + meetupId + '"]', HTMLAnchorElement).click());
+  expect(element("[name=localStart]", HTMLInputElement).value).toBe("2030-03-10T09:30");
+  expect(element("[name=planningZone]", HTMLInputElement).value).toBe("America/New_York");
+  expect(element("[name=location]", HTMLInputElement).value).toBe("");
+  expect(element("[name=meetingUrl]", HTMLInputElement).value).toBe("");
+  expect(fetcher.mock.calls.filter(([, options]) => options?.method === "POST")).toHaveLength(0);
+
+  await interact(() => {
+    write("[name=localStart]", "2030-03-10T09:45");
+    write("[name=location]", "Town hall");
+    write("[name=meetingUrl]", "https://example.test/new-room");
+  });
+  await interact(submit);
+  const post = fetcher.mock.calls.find(([url, options]) => url === meetupsBase && options?.method === "POST");
+  expect(post?.[1]?.body).toContain('"localStart":"2030-03-10T09:45"');
+  expect(post?.[1]?.body).toContain('"planningZone":"America/New_York"');
+  expect(post?.[1]?.body).toContain('"utcOffsetMinutes":-240');
+  expect(app.state.location.pathname).toBe("/c/" + first.slug + "/meetups/" + newId);
+});
+
 it("copies the arrival note when meeting again", async () => {
   const fetcher = mockApi((url, options) => {
     if (url === "/api/communities/" + first.slug) return Response.json(first);

@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { expect, test, type Page } from "@playwright/test";
 import { communitiesSchema } from "../../../libs/contracts/src/community.js";
-import { meetupWriteResultSchema } from "../../../libs/contracts/src/meetup.js";
+import { meetupDetailSchema, meetupPageSchema, meetupWriteResultSchema } from "../../../libs/contracts/src/meetup.js";
 import { breadcrumbLink, createCommunity, goToYourCommunities, invite, join, signUp } from "./fixtures.js";
 
 const calendarLabel = "Download calendar file";
@@ -314,7 +314,7 @@ test("members propose, reply, confirm, revise and cancel a scoped hybrid meetup"
   }
 });
 
-test("a member meets again from a completed meetup without copying its date, place, or link", async ({ page, browser }) => {
+test("Meet again suggests next week's time only to the organizer", async ({ page, browser }) => {
   test.setTimeout(120_000);
   const memberContext = await browser.newContext();
   try {
@@ -331,11 +331,11 @@ test("a member meets again from a completed meetup without copying its date, pla
     const apiPath = `/api/communities/${community.id}/meetups`;
     const headers = () => ({ origin: new URL(page.url()).origin, "idempotency-key": randomUUID() });
 
-    // A member proposes it and, as organizer, confirms it after a reply; the browser clock then passes its end.
+    // A member proposes it and confirms it after the owner replies.
     const proposed = await member.request.post(apiPath, {
       headers: { origin: new URL(member.url()).origin, "idempotency-key": randomUUID() },
       data: {
-        title: "Seed swap", description: "Bring seeds to share.", localStart: "2030-03-10T10:00", planningZone: "UTC", utcOffsetMinutes: 0,
+        title: "Seed swap", description: "Bring seeds to share.", localStart: "2030-03-03T10:00", planningZone: "America/New_York", utcOffsetMinutes: -300,
         durationMinutes: 90, mode: "hybrid", location: "Garden shed", meetingUrl: "https://example.test/seed-call",
       },
     });
@@ -354,7 +354,40 @@ test("a member meets again from a completed meetup without copying its date, pla
     await page.reload();
     await expect(page.getByRole("link", { name: "Meet again", exact: true })).toHaveCount(0);
 
-    await page.clock.setFixedTime(new Date("2030-04-01T00:00:00Z"));
+    const afterSource = new Date("2030-03-04T00:00:00Z");
+    const readSource = async () => meetupDetailSchema.parse(await (await member.request.get(`${apiPath}/${id}`)).json());
+    const original = await readSource();
+    await member.clock.setFixedTime(afterSource);
+    await member.goto(sourcePath);
+    await member.getByRole("link", { name: "Meet again", exact: true }).click();
+    const organizerDate = member.getByLabel("Date and time", { exact: true });
+    await expect(organizerDate).toHaveValue("2030-03-10T10:00");
+    const organizerZone = member.getByLabel("Planning zone", { exact: true });
+    await expect(organizerZone).toHaveValue("America/New_York");
+    await expect(organizerZone).toBeEditable();
+    await expect(member.getByLabel("Location", { exact: true })).toHaveValue("");
+    await expect(member.getByLabel("Meeting URL", { exact: true })).toHaveValue("");
+    const beforeSubmit = meetupPageSchema.parse(await (await member.request.get(apiPath)).json());
+    expect(beforeSubmit.items.map((item) => item.id)).toEqual([id]);
+
+    await organizerDate.fill("2030-03-10T10:15");
+    await member.getByLabel("Location", { exact: true }).fill("Tool shed");
+    await member.getByLabel("Meeting URL", { exact: true }).fill("https://example.test/next-seed-call");
+    const memberCreate = member.waitForResponse((response) => new URL(response.url()).pathname === apiPath && response.request().method() === "POST");
+    await member.getByRole("button", { name: "Propose meetup", exact: true }).click();
+    const memberCreated = await memberCreate;
+    expect(memberCreated.status()).toBe(201);
+    const { id: nextId } = meetupWriteResultSchema.parse(await memberCreated.json());
+    expect(nextId).not.toBe(id);
+    await expect(member).toHaveURL(`/c/${community.slug}/meetups/${nextId}`);
+    const next = meetupDetailSchema.parse(await (await member.request.get(`${apiPath}/${nextId}`)).json());
+    expect(next).toMatchObject({
+      title: "Seed swap", status: "proposed", organizerDisplayName: "Again member",
+      startAt: "2030-03-10T14:15:00.000Z", counts: { yes: 0, maybe: 0, no: 0 },
+    });
+    expect(await readSource()).toEqual(original);
+
+    await page.clock.setFixedTime(afterSource);
     await page.setViewportSize({ width: 390, height: 844 });
     await page.reload();
     await expect(page.getByText("Completed", { exact: true })).toBeVisible();

@@ -283,6 +283,7 @@ export class MeetupsService {
       const { membership: actor, community: access } = this.access(accountId, communityId);
       const row = this.find(tx, communityId, id);
       const now = new Date();
+      const viewerIsOrganizer = row.organizerId === actor.id;
       const organizer = tx.select({ displayName: membership.displayName }).from(membership)
         .innerJoin(user, eq(user.id, membership.accountId))
         .where(and(eq(membership.communityId, communityId), eq(membership.id, row.organizerId), activeCommunityMember())).get();
@@ -314,13 +315,14 @@ export class MeetupsService {
           attendees.push({ displayName, answer, participationMode });
         }
       }
-      const eligible = row.organizerId === actor.id
+      const eligible = viewerIsOrganizer
         ? tx.select({ total: count() }).from(membership).innerJoin(user, eq(user.id, membership.accountId))
           .where(and(eq(membership.communityId, communityId), ne(membership.id, row.organizerId), activeCommunityMember())).get()?.total
         : undefined;
       const own = responses.find(({ memberId }) => memberId === actor.id);
       return {
         ...summary(row, organizer?.displayName ?? null),
+        ...(viewerIsOrganizer ? { viewerIsOrganizer: true } : {}),
         description: row.description,
         location: row.location,
         meetingUrl: row.meetingUrl,
@@ -331,7 +333,7 @@ export class MeetupsService {
         attendees,
         awaitingReplyCount: eligible === undefined ? null : eligible - counts.yes - counts.maybe - counts.no,
         // Totals only: a reason is never tied to a name or member id.
-        declineReasons: row.organizerId === actor.id || actor.role === "owner" ? reasons : null,
+        declineReasons: viewerIsOrganizer || actor.role === "owner" ? reasons : null,
         ownRsvp: {
           answer: own?.answer ?? null,
           participationMode: own?.participationMode ?? null,
