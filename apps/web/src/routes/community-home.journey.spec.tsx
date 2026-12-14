@@ -83,7 +83,7 @@ it("hides the previous Home when the tab becomes hidden and verifies the foregro
     if (url.endsWith("/chat/unread")) return Response.json(noUnread);
     if (url === "/api/session") {
       sessionReads++;
-      return accountChanged ? newSession.promise : Response.json({ email: "north@example.test" });
+      return accountChanged ? newSession.promise : Response.json({ id: "north", email: null });
     }
     if (url === "/api/communities/" + first.slug) {
       return Response.json(accountChanged ? { ...first, membership: { displayName: "South at the table", role: "member" } } : first);
@@ -106,7 +106,7 @@ it("hides the previous Home when the tab becomes hidden and verifies the foregro
   });
   expect(sessionReads).toBe(2);
   expect(container.textContent).not.toContain(first.membership.displayName);
-  await interact(() => newSession.resolve(Response.json({ email: "south@example.test" })));
+  await interact(() => newSession.resolve(Response.json({ id: "south", email: null })));
   expect(container.textContent).toContain("South at the table");
   expect(container.textContent).not.toContain(next.title);
   expect(container.textContent).not.toContain("Invite someone");

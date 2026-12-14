@@ -351,6 +351,13 @@
       "when": 1797241733936,
       "tag": "0049_web_push",
       "breakpoints": true
+    },
+    {
+      "idx": 50,
+      "version": "6",
+      "when": 1797242988403,
+      "tag": "0050_community_email_eligibility",
+      "breakpoints": true
     }
   ]
 }

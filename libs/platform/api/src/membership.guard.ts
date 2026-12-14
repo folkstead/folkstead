@@ -3,12 +3,13 @@ import type { AdminPermission, AdminPermissions } from "#contracts/community";
 import { Inject, Injectable, NotFoundException } from "@nestjs/common";
 import { and, eq } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
+import { activePlatformAccount } from "./account-eligibility.js";
 import { DATABASE } from "./database.js";
 import type { Database } from "./database.js";
 import { community, communityLogo, membership, user } from "./schema.js";
 
 export function activeCommunityMember() {
-  return and(eq(membership.status, "active"), eq(user.emailVerified, true), eq(user.status, "active"));
+  return and(eq(membership.status, "active"), activePlatformAccount());
 }
 
 export function activeCommunityAccount(accountId: string) {

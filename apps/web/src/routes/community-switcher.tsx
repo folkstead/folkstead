@@ -155,6 +155,6 @@ function Switcher({ current }: { current: Community | undefined }) {
  * from the route; the list and unread counts preload on mount and refresh each time the menu opens. Everything it
  * holds belongs to one account, so a different account starts it afresh.
  */
-export function CommunitySwitcher({ email, current }: { email: string; current: Community | undefined }) {
-  return <Switcher key={email} current={current} />;
+export function CommunitySwitcher({ accountId, current }: { accountId: string; current: Community | undefined }) {
+  return <Switcher key={accountId} current={current} />;
 }

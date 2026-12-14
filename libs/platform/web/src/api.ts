@@ -60,4 +60,10 @@ export function communityPath(id: string) {
   return "/api/communities/" + encodeURIComponent(id);
 }
 
-export const sessionSchema = z.object({ email: z.email() });
+export const sessionSchema = z.object({ id: z.string().min(1), email: z.email().nullable() });
+export type AccountSession = z.infer<typeof sessionSchema>;
+
+/** Retain the keys already used for last-community preferences and device calendar links. */
+export function accountStorageKey({ id, email }: AccountSession) {
+  return email ?? `id:${id}`;
+}

@@ -9,7 +9,7 @@ import { useDisclosure } from "../menu";
 import { InlineError } from "@folkstead/ui/controls";
 
 /** Who is signed in, and the account actions that do not belong in the page header. Communities live in the switcher. */
-export function AccountMenu({ email }: { email: string }) {
+export function AccountMenu({ email }: { email: string | null }) {
   const href = useRouterState({ select: (state) => state.location.href });
   const { open, setOpen, containerRef, triggerRef, onKeyDown, onBlur } = useDisclosure(href);
   const { pending, error, signOut } = useSignOut();
@@ -19,7 +19,7 @@ export function AccountMenu({ email }: { email: string }) {
   const debug = useDebugLinks();
   const version = import.meta.env.VITE_FOLKSTEAD_APP_VERSION;
   // Staff are known to the server only; ask when the menu opens, and show the item to nobody else.
-  const [staff, setStaff] = useState<{ email: string; staff: boolean }>();
+  const [staff, setStaff] = useState<{ email: string | null; staff: boolean }>();
   useEffect(() => {
     if (!open) return;
     const controller = new AbortController();
@@ -27,6 +27,7 @@ export function AccountMenu({ email }: { email: string }) {
       .then((session) => setStaff({ email, staff: session.staff })).catch(() => undefined);
     return () => controller.abort();
   }, [open, email]);
+  const isStaff = staff?.email === email && staff.staff;
   return (
     <>
       <div className="account-menu" ref={containerRef} onKeyDown={onKeyDown} onBlur={onBlur}>
@@ -45,17 +46,17 @@ export function AccountMenu({ email }: { email: string }) {
           </svg>
         </button>
         {open && <div className="menu-popover" id="account-menu">
-          <p className="account-identity"><span className="meta">Signed in as</span><span>{email}</span></p>
+          <p className="account-identity"><span className="meta">{email === null ? "Signed in" : "Signed in as"}</span>{email !== null && <span>{email}</span>}</p>
           <Link to="/account/usual-times">Usual Times</Link>
           <Link to="/account/notifications">Notifications</Link>
           <Link to="/help">Help</Link>
-          {staff?.email === email && staff.staff && <Link to="/staff/reports">Staff Reports</Link>}
-          {staff?.email === email && staff.staff && <Link to="/staff/communities">Staff Communities</Link>}
+          {isStaff && <Link to="/staff/reports">Staff Reports</Link>}
+          {isStaff && <Link to="/staff/communities">Staff Communities</Link>}
           {debug.shown && <>
             <hr />
             <DebugLinks hasDemo={debug.hasDemo} onSelect={() => setOpen(false)} />
           </>}
-          {((staff?.email === email && staff.staff) || debug.shown) && <hr />}
+          {(isStaff || debug.shown) && <hr />}
           <button type="button" disabled={pending} onClick={signOut}>Sign out</button>
           <InlineError>{error}</InlineError>
           <button type="button" className="account-version" aria-label={`Open changelog, version ${version}`} aria-haspopup="dialog"

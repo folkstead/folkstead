@@ -6,4 +6,5 @@ export type { AreaMember, AreaSource, AreaTransaction } from "./area-sources.js"
 export { CommunitiesService } from "./communities.service.js";
 export { dashboardCommunityColumns, projectDashboardCommunity } from "./dashboard-community.js";
 export { assertDisplayNameAvailable } from "./display-names.js";
+export { accountEligibleToJoin } from "./email-policy.js";
 export { logoMaxBytes } from "./logo.service.js";

@@ -1,11 +1,11 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
-import { BadGatewayException, ConflictException, Inject, Injectable, NotFoundException } from "@nestjs/common";
+import { BadGatewayException, BadRequestException, ConflictException, Inject, Injectable, NotFoundException } from "@nestjs/common";
 import { and, desc, eq, gt, isNull, ne } from "drizzle-orm";
 import type { AcceptInvitation, Invitation, InvitationPreview } from "#invitations/contracts";
-import { assertDisplayNameAvailable, CommunitiesService } from "#communities/api";
+import { accountEligibleToJoin, assertDisplayNameAvailable, CommunitiesService } from "#communities/api";
 import type { AutomaticPosts, Database, MailService } from "#platform/api";
 import { invitation } from "./schema.js";
-import { APP_CONFIG, AUTOMATIC_POSTS, featureEnabled, MAIL, MemberLifecycle, MembershipGuard, DATABASE } from "#platform/api";
+import { APP_CONFIG, AUTOMATIC_POSTS, featureEnabled, isPlaceholderEmail, MAIL, MemberLifecycle, MembershipGuard, DATABASE } from "#platform/api";
 import { community, membership, user } from "#platform/api/schema";
 
 const invitationLifetime = 7 * 24 * 60 * 60 * 1_000;
@@ -73,11 +73,21 @@ export function requirePendingInvitation(link: InvitationLink, now: Date) {
   if (link.acceptedAt || link.revokedAt || link.expiresAt <= now) throw missing();
 }
 
-export function requireInvitationRecipient(link: InvitationLink, verifiedEmail: string) {
-  if (link.email !== verifiedEmail.toLowerCase()) throw missing();
+export function requireInvitationRecipient(link: InvitationLink, verifiedEmail: string | null) {
+  if (verifiedEmail === null || isPlaceholderEmail(verifiedEmail) || link.email !== verifiedEmail.toLowerCase()) throw missing();
+}
+
+function requireEligibleRecipient(db: Pick<Database, "select">, link: InvitationLink, accountId: string, now: Date) {
+  requirePendingInvitation(link, now);
+  const account = accountEligibleToJoin(db, link.communityId, accountId);
+  if (!account) throw missing();
+  requireInvitationRecipient(link, account.email);
 }
 
 function checkRecipient(db: Pick<Database, "select">, communityId: string, email: string, now: Date, replacing?: string) {
+  if (isPlaceholderEmail(email)) {
+    throw new BadRequestException({ code: "INVALID_INPUT", fieldErrors: { email: ["Enter a valid email address."] } });
+  }
   const alreadyMember = db.select({ id: membership.id }).from(membership).innerJoin(user, eq(user.id, membership.accountId))
     .where(and(eq(membership.communityId, communityId), eq(user.email, email))).get();
   if (alreadyMember) throw new ConflictException({ code: "ALREADY_MEMBER" });
@@ -166,19 +176,17 @@ export class InvitationsService {
   }
 
   // With Chat off or locked the preview says nothing about Chat, so the join page does not describe it.
-  preview(email: string, token: string): InvitationPreview {
+  preview(accountId: string, token: string): InvitationPreview {
     const link = invitationByToken(this.db, token);
-    requirePendingInvitation(link, new Date());
-    requireInvitationRecipient(link, email);
+    requireEligibleRecipient(this.db, link, accountId, new Date());
     const { name, purpose, guidelines, chatHistory, features } = link;
     return featureEnabled(features, "chat") ? { name, purpose, guidelines, chatHistory } : { name, purpose, guidelines };
   }
 
-  accept(accountId: string, email: string, token: string, acceptance: AcceptInvitation) {
+  accept(accountId: string, token: string, acceptance: AcceptInvitation) {
     const { slug, communityId } = this.db.transaction((tx) => {
       const now = new Date();
       const link = invitationByToken(tx, token);
-      requireInvitationRecipient(link, email);
       this.acceptInTransaction(tx, link, accountId, acceptance, now);
       return { slug: link.slug, communityId: link.communityId };
     }, { behavior: "immediate" });
@@ -187,7 +195,7 @@ export class InvitationsService {
   }
 
   acceptInTransaction(tx: Transaction, link: InvitationLink, accountId: string, { displayName, guidelines }: AcceptInvitation, now: Date) {
-    requirePendingInvitation(link, now);
+    requireEligibleRecipient(tx, link, accountId, now);
     const existing = tx.select({ id: membership.id }).from(membership).where(and(
       eq(membership.communityId, link.communityId), eq(membership.accountId, accountId),
     )).get();

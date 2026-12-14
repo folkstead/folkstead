@@ -2,7 +2,7 @@ import type { MeetupDetail } from "@folkstead/contracts/meetup";
 import { meetupDetailSchema } from "@folkstead/contracts/meetup";
 import { areaOn } from "@folkstead/contracts/areas";
 import { communitiesSchema } from "@folkstead/contracts/community";
-import { api, ApiError, sessionSchema } from "#platform/web";
+import { accountStorageKey, api, ApiError, sessionSchema } from "#platform/web";
 import { meetupPath } from "../resource";
 import { createLinkStore } from "./link-store";
 import { pluginCalendar } from "./plugin-calendar";
@@ -24,7 +24,7 @@ export function meetupSnapshot(
 async function stillSignedIn(account: string): Promise<"yes" | "no" | "unknown"> {
   try {
     const session = await api("/api/session", sessionSchema, { cache: "no-store" });
-    return normalize(session.email) === normalize(account) ? "yes" : "no";
+    return normalize(accountStorageKey(session)) === normalize(account) ? "yes" : "no";
   } catch (error) {
     return error instanceof ApiError && error.status === 401 ? "no" : "unknown";
   }

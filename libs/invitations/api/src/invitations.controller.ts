@@ -39,12 +39,11 @@ export class InvitationsController {
 
   @Get("invitations/:token")
   preview(@Req() request: Request, @Param("token") token: string) {
-    return this.invitations.preview(platformAccount(request).email, token);
+    return this.invitations.preview(platformAccount(request).id, token);
   }
 
   @Post("invitations/:token/accept")
   accept(@Req() request: Request, @Param("token") token: string, @Body() body: unknown) {
-    const account = platformAccount(request);
-    return this.invitations.accept(account.id, account.email, token, validation(acceptInvitationSchema, body));
+    return this.invitations.accept(platformAccount(request).id, token, validation(acceptInvitationSchema, body));
   }
 }

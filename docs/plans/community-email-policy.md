@@ -511,24 +511,27 @@ Rules:
 
 ### Slice 6 · Community email eligibility
 
-- **Status:** in progress
+- **Status:** merged in #309
 - **Depends on:** Slice 5
 - **Parity:** A1
 - **Merge:** on green
 
-Picked for a build by the user on Dec 13, 2026.
+Added the internal owner policy and the access checks for admitted email-free
+accounts. The production migration keeps verified email as the default for
+existing and new communities. The public owner control follows in Slice 1.
 
-Add the owner policy and the account and membership checks described under
-[Authorization and policy changes](#authorization-and-policy-changes). Keep
-existing communities and invitations on verified-email behavior. Apply policy
-changes to future joins and recheck eligibility on acceptance. The public
-owner control ships with Slice 1, when the email-free sign-in flow can be used.
+Rules:
 
-Verify with production migrations and synthetic admitted and staged accounts.
-Check verified-email and email-free memberships, a policy change before
-acceptance, suspended accounts, Meetups visibility, and boundaries for an
-account in two communities. Keep placeholders out of responses and private
-login identifiers out of community payloads.
+- Only an active owner who meets the selected policy can change it. Changes
+  govern future joins and leave existing memberships and content in place.
+- Preview and acceptance check current account eligibility and community policy.
+  Acceptance repeats the checks inside the membership and redemption transaction.
+  A recipient-bound invitation always requires the matching verified address.
+- Active memberships and accounts determine member access, including Meetup
+  organizers, replies, and direct-message alerts. Staged and suspended accounts
+  remain blocked. Signing out retires the session's notification device.
+- Platform responses omit the internal placeholder address. Community payloads
+  use the member's identity in that community.
 
 ### Slice 7 · Unbound invitation links
 

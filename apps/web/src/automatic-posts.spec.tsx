@@ -40,7 +40,7 @@ type Reply = Response | object | (() => Response);
 
 function mockApi(routes: Record<string, Reply>) {
   const calls: Call[] = [];
-  const table = new Map<string, Reply>(Object.entries({ "GET /api/session": { email: "north@example.test" }, "GET /api/communities/sunday-table": owner, ...routes }));
+  const table = new Map<string, Reply>(Object.entries({ "GET /api/session": { id: "north", email: "north@example.test" }, "GET /api/communities/sunday-table": owner, ...routes }));
   vi.stubGlobal("fetch", vi.fn((input: string, init?: RequestInit) => {
     const method = init?.method ?? "GET";
     calls.push({ method, path: input, body: typeof init?.body === "string" ? JSON.parse(init.body) : undefined });
