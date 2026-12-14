@@ -1,6 +1,6 @@
 # Folkstead on Upshot
 
-**Status:** active
+**Status:** complete
 
 Proposed on Dec 14, 2026, after Waypoint became Upshot 2.0 and gained the plan
 tools and slice workflow Folkstead built for itself. Nothing in it is
