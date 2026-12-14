@@ -48,6 +48,7 @@ export function AccountMenu({ email }: { email: string }) {
           <p className="account-identity"><span className="meta">Signed in as</span><span>{email}</span></p>
           <Link to="/account/usual-times">Usual Times</Link>
           <Link to="/account/notifications">Notifications</Link>
+          <Link to="/help">Help</Link>
           {staff?.email === email && staff.staff && <Link to="/staff/reports">Staff Reports</Link>}
           {staff?.email === email && staff.staff && <Link to="/staff/communities">Staff Communities</Link>}
           {debug.shown && <>
