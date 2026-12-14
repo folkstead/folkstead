@@ -50,9 +50,8 @@ jobs:
           docs_only=false
           if [[ "$GITHUB_EVENT_NAME" == "pull_request" || "$GITHUB_EVENT_NAME" == "merge_group" ]]; then
             diff_status=0
-            # No build, test, or lint step reads Markdown or the images under docs/,
-            # so a change that touches only those files skips the checks and
-            # journeys jobs. Images under apps/ ship in builds and still run them.
+            # Markdown, docs images, and standalone plan mockups do not affect builds or
+            # tests. Other HTML and separate mockup assets still run the checks.
             git diff --quiet --no-renames "$base" HEAD -- . \
               ':(exclude,glob)**/*.md' \
               ':(exclude,glob)docs/**/*.png' \
@@ -61,7 +60,8 @@ jobs:
               ':(exclude,glob)docs/**/*.gif' \
               ':(exclude,glob)docs/**/*.webp' \
               ':(exclude,glob)docs/**/*.avif' \
-              ':(exclude,glob)docs/**/*.svg' || diff_status=$?
+              ':(exclude,glob)docs/**/*.svg' \
+              ':(exclude,glob)docs/plans/mockups/**/*.html' || diff_status=$?
             case "$diff_status" in
               0) docs_only=true ;;
               1) ;;

@@ -3,7 +3,7 @@
 //
 //   node apps/web-e2e/scope-journeys.ts <event> <base sha> <graph.json>
 //
-// Markdown and images under docs/ are ignored, as in the CI docs-only check: no build, test, or journey reads them.
+// Ignore Markdown, docs images, and standalone plan mockups, matching the CI docs-only check.
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { readProjectGraph, scopeJourneys } from "./journey-scope.ts";
@@ -13,7 +13,7 @@ if (event === undefined || base === undefined || graphPath === undefined) {
   throw new Error("Usage: node apps/web-e2e/scope-journeys.ts <event> <base sha> <graph.json>");
 }
 
-const ignored = ["**/*.md", ...["png", "jpg", "jpeg", "gif", "webp", "avif", "svg"].map((extension) => `docs/**/*.${extension}`)];
+const ignored = ["**/*.md", "docs/plans/mockups/**/*.html", ...["png", "jpg", "jpeg", "gif", "webp", "avif", "svg"].map((extension) => `docs/**/*.${extension}`)];
 const diff = execFileSync(
   "git",
   ["diff", "--name-only", "--no-renames", base, "HEAD", "--", ".", ...ignored.map((glob) => `:(exclude,glob)${glob}`)],
