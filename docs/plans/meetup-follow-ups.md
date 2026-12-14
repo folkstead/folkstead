@@ -806,9 +806,12 @@ existing Meetup identity and revision checks.
 
 ### Slice 18 · Series rules and dates
 
-- **Status:** proposed
+- **Status:** in progress
 - **Depends on:** Slice 15
 - **Parity:** M9
+- **Merge:** on green
+
+Picked for a build by the user on Dec 13, 2026.
 
 Store a community-scoped series, ordered rule ranges, cancelled ordinals, and
 an optional series ID and immutable ordinal on each saved Meetup. Make each
@@ -822,9 +825,12 @@ stop boundaries, two-community isolation, and sparse ranges with cancellations.
 
 ### Slice 19 · Save series dates as needed
 
-- **Status:** proposed
+- **Status:** in progress
 - **Depends on:** Slice 18
 - **Parity:** M9
+- **Merge:** on green
+
+Picked for a build by the user on Dec 13, 2026.
 
 Save the first Meetup and promote the next outstanding date on rollover,
 startup, or cancellation. Save other dates transactionally before a first RSVP,
@@ -838,9 +844,12 @@ Meetups keep their organizer and RSVP behavior.
 
 ### Slice 20 · Browse dates and cancel a series
 
-- **Status:** proposed
+- **Status:** in progress
 - **Depends on:** Slice 19, community-admin/10
 - **Parity:** M9
+- **Merge:** on green
+
+Picked for a build by the user on Dec 13, 2026.
 
 Show the current date per series in Upcoming and group its saved history in
 Past before applying limits. A **View series dates** link lists dates by actual
@@ -855,9 +864,12 @@ organizer, member, and an authorized admin.
 
 ### Slice 21 · Review changes to following dates
 
-- **Status:** proposed
+- **Status:** in progress
 - **Depends on:** Slice 20
 - **Parity:** M9
+- **Merge:** on green
+
+Picked for a build by the user on Dec 13, 2026.
 
 Offer the same edit scopes for supported details, time, and end-date changes.
 Review affected dates, any overridden exceptions, impact on replies, and
@@ -873,9 +885,12 @@ and isolated updates in two communities.
 
 ### Slice 22 · Create a standing schedule
 
-- **Status:** proposed
+- **Status:** in progress
 - **Depends on:** Slice 21
 - **Parity:** M9
+- **Merge:** on green
+
+Picked for a build by the user on Dec 13, 2026.
 
 Add Repeat to the proposal form, defaulting to **Does not repeat**. Offer
 **Daily** and **Weekly**, and let the organizer select **Never** or an inclusive
