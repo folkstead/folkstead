@@ -13,7 +13,7 @@ Upshot's [plan format](https://github.com/octadecimal/upshot/blob/main/reference
 | [Architecture options](plans/architecture.md) | Choosing stack, routing, storage, or tenancy; also read account boundaries |
 | [Implementation stages](plans/implementation-stages.md) | Planning sequencing, acceptance checks, or delivery |
 | [Reference findings](plans/reference-findings.md) | Working on the community shell, shared UI, or member flows such as Meetups and Chat |
-| [Virtue Crew parity](plans/virtue-crew-parity.md) | Checking what Virtue Crew can do that Folkstead cannot yet, choosing the next slice, or updating a row after a slice merges |
+| [Virtue Crew parity](plans/virtue-crew-parity.md) | Sequencing work, verifying equivalent community workflows, updating capability evidence, or preparing for rehearsal and cutover |
 | [Virtue Crew migration](plans/virtue-crew-migration.md) | Planning how Virtue Crew's accounts and history arrive in Folkstead, or adding a parity feature that must receive its data |
 | [Monetization](plans/monetization.md) | Testing organizer pricing, defining billing prerequisites, or evaluating sponsorships |
 | [Plan status format](plans/plan-status-format.md) | Tracing how Folkstead's slice status format began; for the rules, read Upshot's [plan format](https://github.com/octadecimal/upshot/blob/main/references/plan-format.md) |
