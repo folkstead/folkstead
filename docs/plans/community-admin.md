@@ -505,9 +505,12 @@ standing in another, and nothing shows a member's other memberships.
 
 ## Slice 10 · Admin Role
 
-- **Status:** proposed
+- **Status:** in progress
 - **Depends on:** Slice 2
 - **Parity:** AD1
+- **Merge:** on green
+
+Picked for a build by the user on Dec 13, 2026.
 
 The user approved the [role and permissions mockup](mockups/community-admin/10.html)
 on Dec 14, 2026. Review **Admin permissions** from the owner view and
@@ -557,9 +560,12 @@ and that an admin of one community has no power in another.
 
 ## Slice 11 · Activity Log
 
-- **Status:** proposed
+- **Status:** in progress
 - **Depends on:** Slice 10
 - **Parity:** S4
+- **Merge:** on green
+
+Picked for a build by the user on Dec 13, 2026.
 
 Reference: [`admin-activity.ts`](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/server/src/admin-activity.ts).
 
@@ -606,9 +612,12 @@ community can use it without revealing that membership.
 
 ## Slice 13 · Remove a Member for Good
 
-- **Status:** proposed
+- **Status:** in progress
 - **Depends on:** Slice 10, Slice 11
 - **Parity:** AD3
+- **Merge:** on green
+
+Picked for a build by the user on Dec 13, 2026.
 
 Reference: `DELETE members/:id` in [`members.ts`](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/server/src/members.ts).
 
@@ -632,9 +641,12 @@ admin.
 
 ## Slice 14 · Reminders to Members
 
-- **Status:** proposed
+- **Status:** in progress
 - **Depends on:** Slice 10
 - **Parity:** AD6, H7, N7
+- **Merge:** on green
+
+Picked for a build by the user on Dec 13, 2026.
 
 Closes only the reminder part of N7.
 
@@ -656,9 +668,12 @@ reminder of a type at a time, and isolation.
 
 ## Slice 15 · Last Active
 
-- **Status:** proposed
+- **Status:** in progress
 - **Depends on:** Slice 10
 - **Parity:** A5, AD2
+- **Merge:** on green
+
+Picked for a build by the user on Dec 13, 2026.
 
 Closes only part of AD2.
 

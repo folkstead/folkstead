@@ -771,9 +771,12 @@ The slice covers:
 
 ### Slice 11 · Daily tip
 
-- **Status:** proposed
+- **Status:** in progress
 - **Depends on:** Slice 9
 - **Parity:** C15
+- **Merge:** on green
+
+Picked for a build by the user on Dec 13, 2026.
 
 Use the [daily tip wording](help-and-community-pages.md#daily-tips) approved on
 Dec 14, 2026.

@@ -154,8 +154,11 @@ Each slice is one PR with a user-visible outcome.
 
 ### Slice 1 · Notifications on this device, for direct messages
 
-- **Status:** proposed
+- **Status:** in progress
 - **Parity:** N1, N5
+- **Merge:** on green
+
+Picked for a build by the user on Dec 13, 2026.
 
 The user approved the [Notifications mockup](mockups/community-admin/10.html)
 on Dec 14, 2026. Select **Notifications** and use **First visit**, **Blocked**,
@@ -174,9 +177,12 @@ messages for this device, and gets an alert when someone messages them.
 
 ### Slice 2 · Chat, Announcements, and reactions
 
-- **Status:** proposed
+- **Status:** in progress
 - **Depends on:** Slice 1
 - **Parity:** C14, N3
+- **Merge:** on green
+
+Picked for a build by the user on Dec 13, 2026.
 
 The slice covers:
 
@@ -186,9 +192,12 @@ The slice covers:
 
 ### Slice 3 · Meetups
 
-- **Status:** proposed
+- **Status:** in progress
 - **Depends on:** Slice 1
 - **Parity:** N3
+- **Merge:** on green
+
+Picked for a build by the user on Dec 13, 2026.
 
 The slice covers:
 
@@ -201,9 +210,12 @@ The slice covers:
 
 ### Slice 4 · Quiet hours and pause
 
-- **Status:** proposed
+- **Status:** in progress
 - **Depends on:** Slice 1
 - **Parity:** N4
+- **Merge:** on green
+
+Picked for a build by the user on Dec 13, 2026.
 
 The slice covers:
 
@@ -213,9 +225,12 @@ The slice covers:
 
 ### Slice 5 · Prompts and owner tools
 
-- **Status:** proposed
+- **Status:** in progress
 - **Depends on:** Slice 1
 - **Parity:** N6, N7, X2
+- **Merge:** on green
+
+Picked for a build by the user on Dec 13, 2026.
 
 The admin role, once it exists, gets the same tools.
 
@@ -245,9 +260,12 @@ Read with the [native app plan](native-app-and-calendar.md).
 
 ### Slice 7 · Daily check-ins
 
-- **Status:** proposed
+- **Status:** in progress
 - **Depends on:** Slice 1, Slice 4
 - **Parity:** N3
+- **Merge:** on green
+
+Picked for a build by the user on Dec 13, 2026.
 
 The slice covers:
 
