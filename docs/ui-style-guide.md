@@ -130,7 +130,8 @@ face for page titles and mark initials only. Use weights 400, 600, and 700.
 | --- | --- | --- |
 | Canvas | The page | `background`, no edge |
 | Panel | A group read together | `card`, hairline edge, `--elevation-1`, 16px radius |
-| Featured panel | The one thing to notice, or a preview | `secondary`, 1px `primary` top edge, no shadow |
+| Featured panel | The next event on Home and Meetups, or the Highlight inside the Appearance preview | `secondary`, 1px `primary` top edge, no shadow |
+| Preview container | Sign-in, community previews and the outer Appearance sample | 3px `primary` top edge, no shadow. Use `secondary` except in Appearance, where the sample uses the selected mode's `background`. |
 | Inset | A sub-group inside a panel | `muted` or `secondary`, 10px radius, no edge |
 | Notice | A change or a decision the member should not miss | Tone surface (`secondary` or `destructive-surface`), hairline tone edge, 10px radius, no shadow |
 | Floating | Menus and dialogs | `popover`, hairline edge, `--elevation-3` |
