@@ -9,6 +9,7 @@ import { eligibleDirectMessage } from "./direct-message-alert.js";
 import { activePushSession, prunePushDevices, readPushIdentity } from "./push-devices.js";
 import type { PushFocus } from "./push-focus.js";
 import type { PushDelivery, PushProvider, PushResult } from "./push-provider.js";
+import { timingSuppresses } from "./push-timing.js";
 
 const maxAttempts = 4;
 const leaseMs = 30_000;
@@ -21,13 +22,14 @@ export function queueDirectMessagePush(focus: PushFocus): DirectMessagePush {
     const recipient = tx.select({ accountId: membership.accountId }).from(membership)
       .where(and(eq(membership.id, reference.recipientId), eq(membership.communityId, reference.communityId))).get();
     if (!recipient) return;
-    const devices = tx.select({ id: pushDevice.id }).from(pushDevice)
+    const devices = tx.select({ id: pushDevice.id, timeZone: pushDevice.timeZone, quietFrom: pushDevice.quietFrom,
+      quietUntil: pushDevice.quietUntil, pausedUntil: pushDevice.pausedUntil }).from(pushDevice)
       .where(and(eq(pushDevice.accountId, recipient.accountId), exists(activePushSession(tx, now)))).all();
     if (!devices.length) return;
     const message = eligibleDirectMessage(tx, recipient.accountId, reference.messageId, reference);
     if (!message) return;
     for (const device of devices) {
-      if (focus.focused(device.id, message.path, now)) continue;
+      if (timingSuppresses(device, now) || focus.focused(device.id, message.path, now)) continue;
       tx.insert(pushJob).values({ id: randomUUID(), category: "direct-message", ...reference, deviceId: device.id,
         expiresAt: new Date(now.getTime() + jobLifetimeMs), availableAt: now }).onConflictDoNothing().run();
     }
@@ -79,7 +81,7 @@ export class PushQueue implements OnApplicationBootstrap, OnModuleDestroy {
     // Use a bounded batch. A busy inbox or slow provider should leave time for other API work.
     const provider = this.provider;
     for (let count = 0; count < 20 && !this.closed; count++) {
-      const next = this.claimOne(at ?? new Date());
+      const next = this.claimOne(at);
       if (!next) return;
       if (next.kind === "discarded") continue;
       let result: PushResult;
@@ -93,15 +95,17 @@ export class PushQueue implements OnApplicationBootstrap, OnModuleDestroy {
     }
   }
 
-  private claimOne(now: Date): Claim | undefined {
+  private claimOne(at?: Date): Claim | undefined {
     return this.db.transaction<Claim | undefined>((tx) => {
+      const now = at ?? new Date();
       const pending = tx.select().from(pushJob).where(and(
         lte(pushJob.availableAt, now), gt(pushJob.expiresAt, now), lt(pushJob.attempts, maxAttempts),
       )).orderBy(asc(pushJob.availableAt), asc(pushJob.id)).limit(1).get();
       if (!pending) return;
       const device = tx.select().from(pushDevice).where(and(eq(pushDevice.id, pending.deviceId), exists(activePushSession(tx, now)))).get();
       const source = device && eligibleDirectMessage(tx, device.accountId, pending.messageId, pending);
-      if (!device || !source || this.focus.focused(device.id, source.path, now)) {
+      if (!device || !source || timingSuppresses(device, now) || timingSuppresses(device, pending.availableAt)
+        || this.focus.focused(device.id, source.path, now)) {
         tx.delete(pushJob).where(eq(pushJob.id, pending.id)).run();
         return { kind: "discarded" };
       }
@@ -114,7 +118,7 @@ export class PushQueue implements OnApplicationBootstrap, OnModuleDestroy {
       const { endpoint, p256dh, auth } = device;
       return { kind: "claimed", job, delivery: {
         device: { endpoint, p256dh, auth }, identity, id: job.id,
-        payload: { deviceId: device.id, messageId: job.messageId, tag: job.id }, ttl,
+        payload: { deviceId: device.id, messageId: job.messageId, tag: job.id, timingRevision: device.timingRevision }, ttl,
       } };
     }, { behavior: "immediate" });
   }

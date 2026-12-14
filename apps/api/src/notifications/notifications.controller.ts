@@ -1,13 +1,14 @@
-import { Body, Controller, Delete, Get, HttpCode, Inject, NotFoundException, Param, Post, Put, Req, UseGuards } from "@nestjs/common";
+import { Body, Controller, Delete, Get, HttpCode, Inject, NotFoundException, Param, Post, Put, Query, Req, UseGuards } from "@nestjs/common";
 import type { Request } from "express";
 import { isNotificationId } from "#contracts/notification-path";
-import { notificationEndpointSchema, notificationFocusSchema, notificationLimitSchema, notificationPreferencesUpdateSchema, notificationSubscriptionSchema } from "#contracts/notifications";
+import { notificationDeviceStatusInputSchema, notificationEndpointSchema, notificationFocusSchema, notificationLimitSchema, notificationLookupSchema, notificationPreferencesUpdateSchema, notificationSubscriptionSchema, notificationTimingUpdateSchema } from "#contracts/notifications";
 import { DATABASE, platformAccount, SessionGuard, validation } from "#platform/api";
 import type { Database } from "#platform/api";
 import { directMessageAlert, eligibleDirectMessage } from "./direct-message-alert.js";
 import { NotificationPreferences } from "./notification-preferences.js";
 import { PushDevices } from "./push-devices.js";
 import { PushFocus } from "./push-focus.js";
+import { quietHoursAt, timingSuppresses } from "./push-timing.js";
 
 @Controller("api")
 @UseGuards(SessionGuard)
@@ -30,12 +31,18 @@ export class NotificationsController {
   @Post("notifications/device/status")
   @HttpCode(200)
   deviceStatus(@Req() request: Request, @Body() body: unknown) {
-    return this.devices.status(platformAccount(request), validation(notificationEndpointSchema, body).endpoint);
+    const { endpoint, timeZone } = validation(notificationDeviceStatusInputSchema, body);
+    return this.devices.status(platformAccount(request), endpoint, timeZone);
   }
 
   @Put("notifications/device")
   setDevice(@Req() request: Request, @Body() body: unknown) {
     return this.devices.save(platformAccount(request), validation(notificationSubscriptionSchema, body));
+  }
+
+  @Put("notifications/device/timing")
+  setTiming(@Req() request: Request, @Body() body: unknown) {
+    return this.devices.setTiming(platformAccount(request), validation(notificationTimingUpdateSchema, body));
   }
 
   @Delete("notifications/device")
@@ -52,10 +59,14 @@ export class NotificationsController {
   }
 
   @Get("notifications/device/:deviceId/messages/:messageId")
-  message(@Req() request: Request, @Param("deviceId") deviceId: string, @Param("messageId") messageId: string) {
+  message(@Req() request: Request, @Param("deviceId") deviceId: string, @Param("messageId") messageId: string, @Query() query: unknown) {
     const account = platformAccount(request);
-    const device = isNotificationId(deviceId) && this.devices.activeDevice(account, { id: deviceId });
-    const source = device && isNotificationId(messageId) && eligibleDirectMessage(this.db, account.id, messageId);
+    const { timingRevision = 0, timeZone } = validation(notificationLookupSchema, query);
+    const now = new Date();
+    const device = isNotificationId(deviceId) && this.devices.activeDevice(account, { id: deviceId }, now);
+    const eligible = device && device.timingRevision === timingRevision && !timingSuppresses(device, now)
+      && (!timeZone || timeZone === device.timeZone || !quietHoursAt(device, now, timeZone));
+    const source = eligible && isNotificationId(messageId) && eligibleDirectMessage(this.db, account.id, messageId);
     if (!source) throw new NotFoundException({ code: "NOTIFICATION_NOT_FOUND" });
     return directMessageAlert(source);
   }

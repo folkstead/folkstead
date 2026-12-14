@@ -17,11 +17,10 @@ describe("notification worker", () => {
     expect(await notificationDestination(notice?.data, session)).toBe(path);
   });
 
-  it("uses generic wording and the start page when offline", async () => {
+  it("keeps an unconfirmed push silent and uses the start page for an alert already shown", async () => {
     const offline = () => Promise.resolve(undefined);
-    const notice = await notificationToShow(push, offline, away);
-    expect(notice).toEqual({ title: "Folkstead", body: "New activity", data: null, tag: push.tag });
-    expect(await notificationDestination(notice?.data, offline)).toBe("/");
+    expect(await notificationToShow(push, offline, away)).toBeUndefined();
+    expect(await notificationDestination(null, offline)).toBe("/");
     expect(await notificationDestination(target, offline)).toBe("/");
   });
 
@@ -30,6 +29,15 @@ describe("notification worker", () => {
     expect(await notificationToShow(push, denied, away)).toBeUndefined();
     expect(await notificationDestination(target, denied)).toBeUndefined();
     expect(await notificationToShow(push, lookup, (current) => Promise.resolve(current === path))).toBeUndefined();
+  });
+
+  it("carries the issued timing revision to the authenticated lookup", async () => {
+    const lookup = vi.fn(() => Promise.resolve<false>(false));
+    expect(await notificationToShow({ ...push, timingRevision: 4 }, lookup, away)).toBeUndefined();
+    expect(lookup).toHaveBeenCalledWith({ ...target, timingRevision: 4 });
+    lookup.mockClear();
+    expect(await notificationToShow({ ...push, timingRevision: "4" }, lookup, away)).toBeUndefined();
+    expect(lookup).not.toHaveBeenCalled();
   });
 
   it("drops invalid push ids and destinations outside the direct conversation route", async () => {

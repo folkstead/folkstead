@@ -26,7 +26,7 @@ import { ReleaseUpdate } from "./changelog";
 import { AccountMenu } from "./routes/account-menu";
 import { HelpPage } from "./routes/help";
 import { NotificationsPage } from "./routes/notifications";
-import { reconcileBrowserPush } from "./notifications/browser-push";
+import { watchBrowserPush } from "./notifications/browser-push";
 import { usePushFocus } from "./notifications/push-focus";
 import { AuthPage } from "./routes/auth";
 import { loadSignInSettings, SignInSettings, verifyEmailFragment } from "./routes/sign-in-settings";
@@ -77,7 +77,7 @@ function Shell() {
   useEffect(() => {
     if (accountId === undefined) return;
     const controller = new AbortController();
-    void reconcileBrowserPush(controller.signal).catch(() => undefined);
+    watchBrowserPush(controller.signal);
     return () => controller.abort();
   }, [accountId]);
   const scrolled = useScrolled();

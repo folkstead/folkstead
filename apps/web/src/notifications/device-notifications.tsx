@@ -3,6 +3,7 @@ import { Button, Chip, InlineError, Spinner } from "@folkstead/ui/controls";
 import { PanelHeading } from "@folkstead/ui/icons";
 import { NoticeContext, useAction, useLoad } from "#platform/web";
 import { loadBrowserPush, turnPushOff, turnPushOn } from "./browser-push";
+import { DeviceTiming } from "./device-timing";
 
 const guidance = {
   blocked: ["Notifications are blocked", "Allow notifications for Folkstead in your browser or device settings, then check again."],
@@ -17,9 +18,10 @@ export function DeviceNotifications({ mode }: { mode: "available" | "hosted-demo
   const setNotice = useContext(NoticeContext);
   const device = useLoad(loadBrowserPush, { key: "browser-push", enabled: mode === "available", refreshOnFocus: true });
   const action = useAction();
+  const timingAction = useAction();
   const current = device.data?.availability === "available" ? device.data : undefined;
   const reason = mode !== "available" ? mode : device.data?.availability !== "available" ? device.data?.availability : undefined;
-  const busy = action.pending || device.reloading || device.state.status === "loading";
+  const busy = action.pending || timingAction.pending || device.reloading || device.state.status === "loading";
 
   function change() {
     if (!current) return;
@@ -52,6 +54,8 @@ export function DeviceNotifications({ mode }: { mode: "available" | "hosted-demo
       <p id="direct-alert-hint" className="hint">Get an alert when someone messages you and you’re away from that conversation.</p>
       <p className="hint">{current.on ? "Alerts stop when you sign out on this device." : Notification.permission === "default"
         ? "Your browser will ask for permission when you turn this on." : "Direct message alerts are off on this device."} Muted conversations stay quiet.</p>
+      {current.on && <DeviceTiming key={current.subscription.endpoint} endpoint={current.subscription.endpoint} initial={current.timing}
+        action={timingAction} busy={busy} reload={device.reload} />}
     </>}
     {device.state.status === "error" && <InlineError>We couldn’t check alerts on this device. <Button variant="quiet" onClick={device.reload}>Try again</Button></InlineError>}
     {action.status.message && <InlineError>{action.status.message}</InlineError>}

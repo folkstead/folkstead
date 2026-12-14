@@ -23,6 +23,11 @@ export const pushDevice = sqliteTable("push_device", {
   p256dh: text("p256dh").notNull(),
   auth: text("auth").notNull(),
   expiresAt: integer("expires_at", { mode: "timestamp_ms" }),
+  timeZone: text("time_zone"),
+  quietFrom: text("quiet_from"),
+  quietUntil: text("quiet_until"),
+  pausedUntil: integer("paused_until", { mode: "timestamp_ms" }),
+  timingRevision: integer("timing_revision").notNull().default(0),
 }, (table) => [index("push_device_account").on(table.accountId), uniqueIndex("push_device_session").on(table.sessionId)]);
 
 export const pushIdentity = sqliteTable("push_identity", {

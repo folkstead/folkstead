@@ -1,13 +1,15 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { createECDH, randomBytes, randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { chatPageSchema } from "#contracts/chat";
+import { notificationTimingSchema } from "#contracts/notifications";
 import { directMessage } from "#direct-messages/api";
 import { placeholderEmail } from "#platform/api";
 import { user } from "#platform/api/schema";
 import { session } from "../db/schema/auth.js";
 import { openDirectFixture } from "../testing/direct-messages.js";
 import type { DirectFixture } from "../testing/direct-messages.js";
+import { openTestApp } from "../testing/test-app.js";
 import { notificationLimit, notificationPreference, pushDevice, pushJob } from "../db/schema/notifications.js";
 import type { PushDelivery, PushResult } from "./push-provider.js";
 
@@ -16,6 +18,7 @@ const delivered: PushDelivery[] = [];
 const dispatchState: Array<{ inTransaction: boolean; attempts: number | undefined }> = [];
 let outcome: PushResult = { status: 201 };
 let failSynchronously = false;
+let interceptDelivery: ((delivery: PushDelivery) => Promise<PushResult>) | undefined;
 
 beforeAll(async () => {
   f = await openDirectFixture("push", { push: (delivery) => {
@@ -23,7 +26,7 @@ beforeAll(async () => {
     dispatchState.push({ inTransaction: f.app.db.$client.inTransaction, attempts: f.app.db.select({ attempts: pushJob.attempts })
       .from(pushJob).where(eq(pushJob.id, delivery.id)).get()?.attempts });
     if (failSynchronously) throw new Error("Synthetic provider failed before returning a promise");
-    return Promise.resolve(outcome);
+    return interceptDelivery?.(delivery) ?? Promise.resolve(outcome);
   } });
 });
 afterAll(async () => { await f?.close(); });
@@ -83,6 +86,183 @@ function prefs(id = f.communityId) { return `/api/communities/${id}/notification
 
 function messagePath(id: string) { return f.base() + `/${id}/messages`; }
 
+const devicePath = "/api/notifications/device";
+
+function timing(cookie: string, endpoint: string, change: object, timeZone = "America/Los_Angeles") {
+  return write(cookie, `${devicePath}/timing`, { endpoint, timeZone, ...change });
+}
+
+function deviceStatus(cookie: string, endpoint: string, timeZone?: string) {
+  return write(cookie, `${devicePath}/status`, { endpoint, timeZone }, "POST");
+}
+
+it("pauses only the current device and rejects references already sent before the pause", async () => {
+  const cookie = f.cookies.alice;
+  const other = await f.app.signIn(f.email("alice"));
+  const { endpoint } = await registerDevice(cookie);
+  const second = await registerDevice(other);
+  const conversation = await f.between("bob", "alice");
+  const first = await f.message(await f.send("bob", conversation, "Sent before pause"));
+  await f.app.deliverPush();
+  const prior = delivered.find(({ device }) => device.endpoint === endpoint);
+  if (!prior) throw new Error("Expected a delivery before the pause");
+  const lookup = `${devicePath}/${prior.payload.deviceId}/messages/${first.id}?timingRevision=0`;
+  expect((await f.app.request(lookup, { cookie })).status).toBe(200);
+
+  expect((await timing(other, endpoint, { pauseHours: 1 })).status).toBe(404);
+  const pending = await f.message(await f.send("bob", conversation, "Queued before pause"));
+  const requestTime = Date.now();
+  const paused = await timing(cookie, endpoint, { pauseHours: 1 });
+  expect(paused.status).toBe(200);
+  const timingSaved = notificationTimingSchema.parse(await paused.json());
+  expect(timingSaved.quietHours).toBeNull();
+  const until = Date.parse(timingSaved.pausedUntil ?? "");
+  expect(until).toBeGreaterThanOrEqual(requestTime + 3_600_000);
+  expect(until).toBeLessThanOrEqual(Date.now() + 3_600_000);
+  expect((await f.app.request(lookup, { cookie })).status).toBe(404);
+
+  const secondCommunity = await f.between("bob", "alice", f.otherCommunityId);
+  const during = await f.message(await f.send("bob", secondCommunity, "During pause in another community", {}, randomUUID(), f.otherCommunityId));
+  expect(f.app.db.select().from(pushJob).where(eq(pushJob.messageId, during.id)).all()).toHaveLength(1);
+  expect((await timing(cookie, endpoint, { pauseHours: null })).status).toBe(200);
+  expect((await f.app.request(lookup, { cookie })).status).toBe(404);
+  await f.app.deliverPush();
+  expect(delivered.filter(({ payload }) => payload.messageId === pending.id || payload.messageId === during.id)
+    .map(({ device }) => device.endpoint)).toEqual([second.endpoint, second.endpoint]);
+});
+
+it("drops a claimed alert when a pause starts while the synthetic provider is still working", async () => {
+  const cookie = f.cookies.alice;
+  const { endpoint } = await registerDevice(cookie);
+  const conversation = await f.between("bob", "alice");
+  const message = await f.message(await f.send("bob", conversation, "Claimed just before pausing"));
+  const started = Promise.withResolvers<PushDelivery>();
+  const result = Promise.withResolvers<PushResult>();
+  interceptDelivery = (delivery) => {
+    started.resolve(delivery);
+    return result.promise;
+  };
+  const drain = f.app.deliverPush();
+  try {
+    const { payload } = await Promise.race([started.promise, drain.then(() => { throw new Error("No alert was claimed"); })]);
+    expect(payload.messageId).toBe(message.id);
+    expect((await timing(cookie, endpoint, { pauseHours: 1 })).status).toBe(200);
+    expect((await f.app.request(`${devicePath}/${payload.deviceId}/messages/${payload.messageId}?timingRevision=${payload.timingRevision}`, { cookie })).status).toBe(404);
+  } finally {
+    interceptDelivery = undefined;
+    result.resolve({ status: 503 });
+    await drain;
+  }
+  expect(f.app.db.select().from(pushJob).where(eq(pushJob.messageId, message.id)).get()).toBeUndefined();
+});
+
+it("validates timing and keeps it across subscription replacement until device alerts are turned off", async () => {
+  const cookie = f.cookies.alice;
+  const { endpoint } = await registerDevice(cookie);
+  const quietHours = { from: "22:00", until: "08:00" };
+  for (const change of [{ quietHours: { from: "22:00", until: "22:00" } }, { quietHours: { ...quietHours, until: "24:00" } },
+    { quietHours, pauseHours: 24 }, { pauseHours: 2 }, {}]) {
+    expect((await timing(cookie, endpoint, change)).status).toBe(400);
+  }
+  expect((await timing(cookie, endpoint, { quietHours }, "+02:00")).status).toBe(400);
+  expect((await timing(cookie, endpoint, { quietHours }, "Mars/Base")).status).toBe(400);
+  expect((await timing(cookie, endpoint, { quietHours })).status).toBe(200);
+  const requestTime = Date.now();
+  const pause = notificationTimingSchema.parse(await (await timing(cookie, endpoint, { pauseHours: 24 })).json());
+  const expiry = Date.parse(pause.pausedUntil ?? "");
+  expect(expiry).toBeGreaterThanOrEqual(requestTime + 86_400_000);
+  expect(expiry).toBeLessThanOrEqual(Date.now() + 86_400_000);
+
+  const replacement = (await registerDevice(cookie)).endpoint;
+  expect((await timing(cookie, endpoint, { quietHours: null })).status).toBe(404);
+  expect(await (await deviceStatus(cookie, replacement)).json()).toEqual({ on: true, timing: { quietHours, pausedUntil: pause.pausedUntil } });
+  expect((await write(cookie, devicePath, { endpoint: replacement }, "DELETE")).status).toBe(200);
+  const restored = (await registerDevice(cookie)).endpoint;
+  expect(await (await deviceStatus(cookie, restored)).json()).toEqual({ on: true, timing: { quietHours: null, pausedUntil: null } });
+});
+
+it("rechecks the device clock on a claim and lookup and discards retries due during quiet hours", async () => {
+  const cookie = f.cookies.alice;
+  const { endpoint } = await registerDevice(cookie);
+  const conversation = await f.between("bob", "alice");
+  // Anchor the clock near the test session so the sign-in remains valid across the simulated minute.
+  const at = new Date();
+  at.setUTCSeconds(50, 0);
+  const quietFrom = new Date(at.getTime() + 10_000).toISOString().slice(11, 16);
+  const quietUntil = new Date(at.getTime() + 70_000).toISOString().slice(11, 16);
+  vi.setSystemTime(at);
+  try {
+    expect((await timing(cookie, endpoint, { quietHours: { from: quietFrom, until: quietUntil } }, "UTC")).status).toBe(200);
+    outcome = { status: 503 };
+    const retried = await f.message(await f.send("bob", conversation, "Retry due after quiet hours start"));
+    await f.app.deliverPush(at);
+    const prior = delivered[0];
+    if (!prior) throw new Error("Expected a delivery attempt before quiet hours");
+    const lookup = `${devicePath}/${prior.payload.deviceId}/messages/${retried.id}?timingRevision=${prior.payload.timingRevision}`;
+    expect((await f.app.request(lookup, { cookie })).status).toBe(200);
+
+    const queued = await f.message(await f.send("bob", conversation, "Queued before quiet hours start"));
+    const start = new Date(at.getTime() + 10_000);
+    vi.setSystemTime(start);
+    expect((await f.app.request(lookup, { cookie })).status).toBe(404);
+    const during = await f.message(await f.send("bob", conversation, "Sent during quiet hours"));
+    expect(f.app.db.select().from(pushJob).where(eq(pushJob.messageId, during.id)).get()).toBeUndefined();
+    await f.app.deliverPush(start);
+    expect(f.app.db.select().from(pushJob).where(eq(pushJob.messageId, queued.id)).get()).toBeUndefined();
+
+    outcome = { status: 201 };
+    const end = new Date(at.getTime() + 70_000);
+    vi.setSystemTime(end);
+    const after = await f.message(await f.send("bob", conversation, "Sent after quiet hours"));
+    await f.app.deliverPush(end);
+    expect(delivered.map(({ payload }) => payload.messageId)).toEqual([retried.id, after.id]);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it("uses a changed device time zone for the existing quiet-hours schedule", async () => {
+  const cookie = f.cookies.alice;
+  const { endpoint } = await registerDevice(cookie);
+  const conversation = await f.between("bob", "alice");
+  const at = new Date();
+  const local = (offset: number) => new Date(at.getTime() + offset * 60_000).toISOString().slice(11, 16);
+  // Kathmandu is UTC+05:45 year-round. The chosen schedule is open in UTC and quiet in Kathmandu.
+  vi.setSystemTime(at);
+  try {
+    const quietHours = { from: local(344), until: local(346) };
+    expect((await timing(cookie, endpoint, { quietHours }, "UTC")).status).toBe(200);
+    const sent = await f.message(await f.send("bob", conversation, "Sent before travel"));
+    await f.app.deliverPush(at);
+    const prior = delivered[0];
+    if (!prior) throw new Error("Expected a delivery before changing the time zone");
+    const lookup = `${devicePath}/${prior.payload.deviceId}/messages/${sent.id}?timingRevision=${prior.payload.timingRevision}`;
+    expect((await f.app.request(lookup, { cookie })).status).toBe(200);
+    expect((await f.app.request(`${lookup}&timeZone=Asia%2FKathmandu`, { cookie })).status).toBe(404);
+    expect(await (await deviceStatus(cookie, endpoint, "Asia/Kathmandu")).json()).toEqual({ on: true, timing: { quietHours, pausedUntil: null } });
+    const skipped = await f.message(await f.send("bob", conversation, "Sent after settling in"));
+    expect(f.app.db.select().from(pushJob).where(eq(pushJob.messageId, skipped.id)).get()).toBeUndefined();
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it("keeps device timing unavailable when Web Push is off", async () => {
+  const app = await openTestApp();
+  try {
+    const email = "push-off@example.test";
+    await app.register(email);
+    const cookie = await app.signIn(email);
+    const settings = await app.request("/api/notifications", { cookie });
+    expect(await settings.json()).toMatchObject({ deviceAlerts: "unavailable" });
+    expect((await app.request(`${devicePath}/timing`, { method: "PUT", cookie, json: {
+      endpoint: browserSubscription().endpoint, timeZone: "UTC", pauseHours: 1,
+    } })).status).toBe(404);
+  } finally {
+    await app.close();
+  }
+});
+
 it("publishes a scheduled Daily Tip without queuing push for a registered member", async () => {
   await registerDevice(f.cookies.alice);
   const base = `/api/communities/${f.communityId}`;
@@ -136,7 +316,7 @@ it("delivers for admitted email-free accounts and retires their device on sign-o
     }
     const { endpoint } = await registerDevice(cookie);
     const status = () => write(cookie, "/api/notifications/device/status", { endpoint }, "POST");
-    expect(await (await status()).json()).toEqual({ on: true });
+    expect(await (await status()).json()).toEqual({ on: true, timing: { quietHours: null, pausedUntil: null } });
     const message = await f.message(await f.send("bob", conversation, "An email-free sender"));
     await f.app.deliverPush();
     expect(delivered.map(({ payload }) => payload.messageId)).toEqual([message.id]);
@@ -168,7 +348,7 @@ it("replaces a browser endpoint and its queued jobs within the same session", as
   expect(f.app.db.select({ endpoint: pushDevice.endpoint }).from(pushDevice).all()).toEqual([{ endpoint: next.endpoint }]);
   const status = (endpoint: string) => write(cookie, "/api/notifications/device/status", { endpoint }, "POST");
   expect(await (await status(prior.endpoint)).json()).toEqual({ on: false });
-  expect(await (await status(next.endpoint)).json()).toEqual({ on: true });
+  expect(await (await status(next.endpoint)).json()).toMatchObject({ on: true });
   const replacement = await f.message(await f.send("bob", id, "Queued for the replacement endpoint"));
   await f.app.deliverPush();
   expect(delivered.map(({ device, payload }) => [device.endpoint, payload.messageId])).toEqual([[next.endpoint, replacement.id]]);
@@ -195,7 +375,7 @@ it("sends only references and resolves current wording for the authenticated rec
   const lookupPath = (index: number, expectedMessageId: string) => {
     const delivery = delivered[index];
     if (!delivery) throw new Error("Expected a delivered push");
-    expect(Object.keys(delivery.payload).sort()).toEqual(["deviceId", "messageId", "tag"]);
+    expect(Object.keys(delivery.payload).sort()).toEqual(["deviceId", "messageId", "tag", "timingRevision"]);
     expect(delivery.payload).toMatchObject({ messageId: expectedMessageId, tag: delivery.id });
     return `/api/notifications/device/${delivery.payload.deviceId}/messages/${delivery.payload.messageId}`;
   };

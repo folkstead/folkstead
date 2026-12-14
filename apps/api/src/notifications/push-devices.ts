@@ -1,16 +1,21 @@
 import { randomUUID } from "node:crypto";
 import { BadRequestException, ConflictException, NotFoundException, UnauthorizedException } from "@nestjs/common";
-import { and, eq, exists, gt, isNull, notExists, or } from "drizzle-orm";
-import type { NotificationSubscription } from "#contracts/notifications";
+import { and, eq, exists, gt, inArray, isNull, lte, notExists, or } from "drizzle-orm";
+import type { NotificationDeviceStatus, NotificationSubscription, NotificationTimingUpdate } from "#contracts/notifications";
 import { activePlatformAccount } from "#platform/api";
 import type { Database } from "#platform/api";
 import { user } from "#platform/api/schema";
 import type { AppConfig } from "../config.js";
 import { session } from "../db/schema/auth.js";
-import { pushDevice, pushIdentity } from "../db/schema/notifications.js";
+import { pushDevice, pushIdentity, pushJob } from "../db/schema/notifications.js";
 import { generatePushIdentity, validSubscription } from "./push-provider.js";
+import { deviceTiming, timingSuppresses } from "./push-timing.js";
 
 export interface DeviceAccount { id: string; sessionId: string }
+type Device = typeof pushDevice.$inferSelect;
+type Timing = Pick<Device, "timeZone" | "quietFrom" | "quietUntil" | "pausedUntil" | "timingRevision">;
+type DeviceIdentity = { endpoint: string } | { id: string };
+const hourMs = 3_600_000;
 
 export function activePushSession(db: Pick<Database, "select">, now: Date) {
   return db.select({ id: session.id }).from(session).innerJoin(user, eq(user.id, session.userId))
@@ -35,6 +40,32 @@ export function readPushIdentity(db: Pick<Database, "insert" | "select">) {
   return current;
 }
 
+function findDevice(db: Pick<Database, "select">, account: DeviceAccount, identity: DeviceIdentity, now: Date) {
+  return db.select().from(pushDevice).where(and(
+    eq(pushDevice.accountId, account.id), eq(pushDevice.sessionId, account.sessionId),
+    "endpoint" in identity ? eq(pushDevice.endpoint, identity.endpoint) : eq(pushDevice.id, identity.id),
+    exists(activePushSession(db, now)),
+  )).get();
+}
+
+function updateTiming(db: Pick<Database, "select" | "update" | "delete">, device: Device, change: Partial<Timing>, now: Date) {
+  const next = { ...device, ...change };
+  const quietChanged = device.quietFrom !== next.quietFrom || device.quietUntil !== next.quietUntil
+    || (next.quietFrom !== null && device.timeZone !== next.timeZone);
+  if (quietChanged || device.pausedUntil?.getTime() !== next.pausedUntil?.getTime()) {
+    next.timingRevision++;
+    // Due jobs and leases use both schedules. A timing change must not revive a discarded alert.
+    const pending = db.select({ id: pushJob.id, due: pushJob.availableAt }).from(pushJob).where(and(
+      eq(pushJob.deviceId, device.id), or(lte(pushJob.availableAt, now), gt(pushJob.attempts, 0)),
+    )).all();
+    const quietNow = timingSuppresses(device, now) || timingSuppresses(next, now);
+    const suppressed = quietNow ? pending : pending.filter(({ due }) => due <= now && (timingSuppresses(device, due) || timingSuppresses(next, due)));
+    if (suppressed.length) db.delete(pushJob).where(inArray(pushJob.id, suppressed.map(({ id }) => id))).run();
+  }
+  db.update(pushDevice).set({ ...change, timingRevision: next.timingRevision }).where(eq(pushDevice.id, device.id)).run();
+  return next;
+}
+
 export class PushDevices {
   constructor(private readonly db: Database, private readonly config: AppConfig) {}
 
@@ -47,9 +78,33 @@ export class PushDevices {
     return { publicKey: readPushIdentity(this.db).publicKey };
   }
 
-  status(account: DeviceAccount, endpoint: string) {
+  status(account: DeviceAccount, endpoint: string, timeZone?: string): NotificationDeviceStatus {
     this.requireAvailable();
-    return { on: this.activeDevice(account, { endpoint }) !== undefined };
+    const device = findDevice(this.db, account, { endpoint }, new Date());
+    if (!device) return { on: false };
+    if (!timeZone || device.timeZone === timeZone) return { on: true, timing: deviceTiming(device, new Date()) };
+    return this.db.transaction<NotificationDeviceStatus>((tx) => {
+      const now = new Date();
+      const current = findDevice(tx, account, { endpoint }, now);
+      if (!current) return { on: false };
+      return { on: true, timing: deviceTiming(updateTiming(tx, current, { timeZone }, now), now) };
+    }, { behavior: "immediate" });
+  }
+
+  setTiming(account: DeviceAccount, { endpoint, timeZone, quietHours, pauseHours }: NotificationTimingUpdate) {
+    this.requireAvailable();
+    return this.db.transaction((tx) => {
+      const now = new Date();
+      const device = findDevice(tx, account, { endpoint }, now);
+      if (!device) throw new NotFoundException({ code: "PUSH_DEVICE_NOT_FOUND" });
+      const change: Partial<Timing> = { timeZone };
+      if (quietHours !== undefined) {
+        change.quietFrom = quietHours?.from ?? null;
+        change.quietUntil = quietHours?.until ?? null;
+      }
+      if (pauseHours !== undefined) change.pausedUntil = pauseHours === null ? null : new Date(now.getTime() + pauseHours * hourMs);
+      return deviceTiming(updateTiming(tx, device, change, now), now);
+    }, { behavior: "immediate" });
   }
 
   save(account: DeviceAccount, subscription: NotificationSubscription) {
@@ -70,11 +125,18 @@ export class PushDevices {
       const expiresAt = subscription.expirationTime == null ? null : new Date(subscription.expirationTime);
       if (previous && previous.accountId === account.id && previous.sessionId === account.sessionId
         && previous.p256dh === keys.p256dh && previous.auth === keys.auth) {
+        if (subscription.timeZone && subscription.timeZone !== previous.timeZone) updateTiming(tx, previous, { timeZone: subscription.timeZone }, now);
         tx.update(pushDevice).set({ expiresAt }).where(eq(pushDevice.id, previous.id)).run();
       } else {
         // The same session can replace its endpoint or encryption keys. Cascading deletion drops its old queued jobs.
-        tx.delete(pushDevice).where(eq(pushDevice.sessionId, account.sessionId)).run();
-        tx.insert(pushDevice).values({ id: randomUUID(), accountId: account.id, sessionId: account.sessionId, endpoint: subscription.endpoint, ...keys, expiresAt }).run();
+        const sameSession = and(eq(pushDevice.sessionId, account.sessionId), eq(pushDevice.accountId, account.id));
+        const replaced = tx.select().from(pushDevice).where(sameSession).get();
+        tx.delete(pushDevice).where(sameSession).run();
+        tx.insert(pushDevice).values({
+          id: randomUUID(), accountId: account.id, sessionId: account.sessionId, endpoint: subscription.endpoint, ...keys, expiresAt,
+          timeZone: subscription.timeZone ?? replaced?.timeZone ?? null,
+          quietFrom: replaced?.quietFrom ?? null, quietUntil: replaced?.quietUntil ?? null, pausedUntil: replaced?.pausedUntil ?? null,
+        }).run();
       }
       return { on: true };
     }, { behavior: "immediate" });
@@ -86,13 +148,9 @@ export class PushDevices {
     return { on: false };
   }
 
-  activeDevice(account: DeviceAccount, identity: { endpoint: string } | { id: string }) {
+  activeDevice(account: DeviceAccount, identity: DeviceIdentity, now = new Date()) {
     this.requireAvailable();
-    return this.db.select().from(pushDevice).where(and(
-      eq(pushDevice.accountId, account.id), eq(pushDevice.sessionId, account.sessionId),
-      "endpoint" in identity ? eq(pushDevice.endpoint, identity.endpoint) : eq(pushDevice.id, identity.id),
-      exists(activePushSession(this.db, new Date())),
-    )).get();
+    return findDevice(this.db, account, identity, now);
   }
 
   private requireAvailable() {
