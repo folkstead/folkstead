@@ -5,7 +5,7 @@ import { effectiveNotificationDetail } from "#contracts/notifications";
 import { isDirectNotificationPath } from "#contracts/notification-path";
 import { directBlock, directConversation, directMessage, directMessageReport, directMute } from "#direct-messages/api";
 import type { DirectMessagePushReference } from "#direct-messages/api";
-import { activeCommunityMember, featureEnabled } from "#platform/api";
+import { activeCommunityMember, activePlatformAccount, featureEnabled } from "#platform/api";
 import type { Database } from "#platform/api";
 import { community, membership, user } from "#platform/api/schema";
 import { notificationLimit, notificationPreference } from "../db/schema/notifications.js";
@@ -44,7 +44,7 @@ export function eligibleDirectMessage(
     .leftJoin(notificationPreference, eq(notificationPreference.membershipId, membership.id))
     .leftJoin(notificationLimit, eq(notificationLimit.communityId, community.id))
     .where(and(eq(membership.accountId, accountId), eq(directMessage.id, messageId), activeCommunityMember(),
-      eq(actor.status, "active"), eq(actorAccount.status, "active"), eq(actorAccount.emailVerified, true), isNull(directMessage.removedAt),
+      eq(actor.status, "active"), activePlatformAccount(actorAccount), isNull(directMessage.removedAt),
       or(isNull(notificationPreference.muted), eq(notificationPreference.muted, false)), notExists(blocked), notExists(muted), notExists(reported),
       reference ? and(eq(community.id, reference.communityId), eq(membership.id, reference.recipientId), eq(actor.id, reference.actorId)) : undefined,
     )).get();

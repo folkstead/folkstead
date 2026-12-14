@@ -13,7 +13,7 @@ function SyncOnOpen({ account, useSync }: { account: string; useSync: (account: 
  * The shell runs this for the signed-in account: in the native app it brings phone calendar events up to date when the
  * app opens or returns to the foreground. It downloads the sync only once an account is signed in there.
  */
-export function MeetupsAccountWork({ email }: { email: string | undefined }) {
-  const sync = useOnDemand(isNative && email !== undefined ? calendarSync : undefined);
-  return sync === undefined || email === undefined ? null : <SyncOnOpen account={email} useSync={sync.useCalendarSyncOnOpen} />;
+export function MeetupsAccountWork({ account }: { account: string | undefined }) {
+  const sync = useOnDemand(isNative && account !== undefined ? calendarSync : undefined);
+  return sync === undefined || account === undefined ? null : <SyncOnOpen account={account} useSync={sync.useCalendarSyncOnOpen} />;
 }

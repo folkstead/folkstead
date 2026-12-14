@@ -17,7 +17,7 @@ const detail: MeetupDetail = {
 };
 const meetupUrl = "/api/communities/c1/meetups/" + meetupId;
 
-function respond(meetup: Response | Error, session: Response | Error = Response.json({ email: "a@x.com" })) {
+function respond(meetup: Response | Error, session: Response | Error = Response.json({ id: "account-a", email: "a@x.com" })) {
   const fetcher = vi.fn<typeof fetch>((input) => {
     const result = input === "/api/session" ? session : meetup;
     return result instanceof Error ? Promise.reject(result) : Promise.resolve(result.clone());
@@ -61,8 +61,16 @@ describe("loading a Meetup for sync", () => {
   });
 
   it.each([403, 404])("reports a %s as signed out when another account is signed in", async (status) => {
-    respond(failure(status), Response.json({ email: "b@x.com" }));
+    respond(failure(status), Response.json({ id: "account-b", email: "b@x.com" }));
     await expect(load()).resolves.toBe("signed-out");
+  });
+
+  it("distinguishes two email-free accounts when deciding whether an event is gone", async () => {
+    const loadEmailFree = () => createMeetupLoader("id:account-a")("c1", meetupId);
+    respond(failure(404), Response.json({ id: "account-a", email: null }));
+    await expect(loadEmailFree()).resolves.toMatchObject({ state: "gone" });
+    respond(failure(404), Response.json({ id: "account-b", email: null }));
+    await expect(loadEmailFree()).resolves.toBe("signed-out");
   });
 
   it("reports signed out when the session check is a 401", async () => {

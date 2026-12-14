@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
 import { communitiesSchema } from "../../../libs/contracts/src/community.js";
 import { communityUnreadTotalsSchema } from "#communities/contracts";
-import { communitySwitcherButton, createCommunity, goToYourCommunities, invite, join, openAccountMenu, openCommunitySwitcher, signUp } from "./fixtures.js";
+import { communitySwitcherButton, createCommunity, expectUnclippedFocusRing, goToYourCommunities, invite, join, openAccountMenu, openCommunitySwitcher, signUp } from "./fixtures.js";
 
 const north = "Switch North";
 const south = "Extraordinarily Long Neighborhood Gardening And Potluck Society";
@@ -51,6 +51,15 @@ async function linkAlignment(menu: Locator) {
 function expectAligned(measured: { linkLabel: number; rowLabel: number; iconCentre: number; markCentre: number }) {
   expect(Math.abs(measured.linkLabel - measured.rowLabel), JSON.stringify(measured)).toBeLessThanOrEqual(1);
   expect(Math.abs(measured.iconCentre - measured.markCentre), JSON.stringify(measured)).toBeLessThanOrEqual(1);
+}
+
+async function expectCommunityRowFocus(page: Page, menu: Locator) {
+  const rows = menu.getByRole("list").getByRole("link");
+  await expect(rows).toHaveCount(2);
+  for (const row of await rows.all()) {
+    await page.keyboard.press("Tab");
+    await expectUnclippedFocusRing(row, "ul");
+  }
 }
 
 test("a member of two communities switches between them from the header on desktop and on a phone", async ({ page, browser }) => {
@@ -115,6 +124,7 @@ test("a member of two communities switches between them from the header on deskt
     await expect(menu.getByRole("link", { name: "Communities Dashboard", exact: true })).toHaveAttribute("href", "/communities/dashboard");
     await expect(menu.getByRole("link", { name: "Your Communities", exact: true })).toHaveAttribute("href", "/communities");
     await expect(menu.getByRole("link", { name: "Create a community", exact: true })).toHaveAttribute("href", "/communities/new");
+    await expectCommunityRowFocus(member, menu);
 
     await member.keyboard.press("Escape");
     await expect(menu).toHaveCount(0);
@@ -186,6 +196,7 @@ test("a member of two communities switches between them from the header on deskt
     expectAligned(await linkAlignment(sheet));
     const sheetNorth = sheet.getByRole("link", { name: north, exact: true });
     await expect(sheetNorth).toBeVisible();
+    await expectCommunityRowFocus(member, sheet);
     // A press on the dimmed page closes it.
     await member.mouse.click(180, 20);
     await expect(sheet).toHaveCount(0);

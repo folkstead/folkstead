@@ -2,12 +2,12 @@ import type { IncomingHttpHeaders } from "node:http";
 import { ConflictException, Inject, Injectable, UnauthorizedException } from "@nestjs/common";
 import type { CanActivate, ExecutionContext } from "@nestjs/common";
 import { fromNodeHeaders } from "better-auth/node";
-import { eq } from "drizzle-orm";
 import type { Request, Response } from "express";
 import { accountChangedCode, accountHeader, accountQuery } from "#contracts/account";
 import { DATABASE } from "./database.js";
 import type { Database } from "./database.js";
-import { user } from "./schema.js";
+import { findActivePlatformAccount } from "./account-eligibility.js";
+import type { PlatformAccount } from "./account-eligibility.js";
 
 /** The Nest token for the platform's authentication, which the app creates with better-auth. */
 export const AUTH = Symbol("auth");
@@ -19,15 +19,13 @@ export interface SessionAuth {
   };
 }
 
-interface PlatformAccount {
-  id: string;
-  email: string;
+interface SessionAccount extends PlatformAccount {
   sessionId: string;
 }
 
 type PlatformSession =
   | { status: "anonymous" | "inactive" }
-  | { status: "active"; account: PlatformAccount };
+  | { status: "active"; account: SessionAccount };
 
 export async function readPlatformSession(auth: SessionAuth, db: Database, headers: IncomingHttpHeaders): Promise<PlatformSession> {
   const session = await auth.api.getSession({
@@ -35,14 +33,13 @@ export async function readPlatformSession(auth: SessionAuth, db: Database, heade
     query: { disableCookieCache: true, disableRefresh: true },
   });
   if (!session) return { status: "anonymous" };
-  const account = db.select().from(user).where(eq(user.id, session.user.id)).get();
-  if (!account?.emailVerified || account.status !== "active") return { status: "inactive" };
-  return { status: "active", account: { id: account.id, email: account.email, sessionId: session.session.id } };
+  const account = findActivePlatformAccount(db, session.user.id);
+  return account ? { status: "active", account: { ...account, sessionId: session.session.id } } : { status: "inactive" };
 }
 
-const accounts = new WeakMap<Request, PlatformAccount>();
+const accounts = new WeakMap<Request, SessionAccount>();
 
-export function platformAccount(request: Request): PlatformAccount {
+export function platformAccount(request: Request): SessionAccount {
   const account = accounts.get(request);
   if (!account) throw new UnauthorizedException({ code: "SIGN_IN_REQUIRED" });
   return account;

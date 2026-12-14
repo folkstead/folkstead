@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { BadRequestException, ConflictException, NotFoundException, UnauthorizedException } from "@nestjs/common";
 import { and, eq, exists, gt, isNull, notExists, or } from "drizzle-orm";
 import type { NotificationSubscription } from "#contracts/notifications";
+import { activePlatformAccount } from "#platform/api";
 import type { Database } from "#platform/api";
 import { user } from "#platform/api/schema";
 import type { AppConfig } from "../config.js";
@@ -14,7 +15,7 @@ export interface DeviceAccount { id: string; sessionId: string }
 export function activePushSession(db: Pick<Database, "select">, now: Date) {
   return db.select({ id: session.id }).from(session).innerJoin(user, eq(user.id, session.userId))
     .where(and(eq(session.id, pushDevice.sessionId), eq(session.userId, pushDevice.accountId),
-      gt(session.expiresAt, now), eq(user.status, "active"), eq(user.emailVerified, true),
+      gt(session.expiresAt, now), activePlatformAccount(),
       or(isNull(pushDevice.expiresAt), gt(pushDevice.expiresAt, now))));
 }
 
@@ -57,7 +58,7 @@ export class PushDevices {
     return this.db.transaction((tx) => {
       const now = new Date();
       const active = tx.select({ id: session.id }).from(session).innerJoin(user, eq(user.id, session.userId))
-        .where(and(eq(session.id, account.sessionId), eq(session.userId, account.id), gt(session.expiresAt, now), eq(user.status, "active"), eq(user.emailVerified, true))).get();
+        .where(and(eq(session.id, account.sessionId), eq(session.userId, account.id), gt(session.expiresAt, now), activePlatformAccount())).get();
       if (!active) throw new UnauthorizedException({ code: "SIGN_IN_REQUIRED" });
       const matchingEndpoint = eq(pushDevice.endpoint, subscription.endpoint);
       tx.delete(pushDevice).where(and(matchingEndpoint, notExists(activePushSession(tx, now)))).run();

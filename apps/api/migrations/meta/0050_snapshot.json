@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "6ad82fcb-4130-4f2f-89a2-497a5e9cb67c",
+  "id": "41e61224-c8db-4ec9-9134-beb7acf93333",
   "prevId": "e7f87c08-e94c-4d08-b120-349468183612",
   "tables": {
     "community_logo": {
@@ -219,6 +219,14 @@
           "notNull": true,
           "autoincrement": false,
           "default": "'UTC'"
+        },
+        "email_policy": {
+          "name": "email_policy",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'verified-email-required'"
         },
         "feature_switches": {
           "name": "feature_switches",
@@ -450,6 +458,14 @@
         },
         "email_verified": {
           "name": "email_verified",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": false
+        },
+        "email_free": {
+          "name": "email_free",
           "type": "integer",
           "primaryKey": false,
           "notNull": true,
@@ -3257,269 +3273,6 @@
             "thread_id"
           ],
           "name": "thread_outcome_community_id_thread_id_pk"
-        }
-      },
-      "uniqueConstraints": {},
-      "checkConstraints": {}
-    },
-    "activity_idea": {
-      "name": "activity_idea",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "community_id": {
-          "name": "community_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "author_id": {
-          "name": "author_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "organizer_id": {
-          "name": "organizer_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "title": {
-          "name": "title",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "description": {
-          "name": "description",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "version": {
-          "name": "version",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": 1
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "expires_at": {
-          "name": "expires_at",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "closed_at": {
-          "name": "closed_at",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "meetup_id": {
-          "name": "meetup_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "create_operation_key": {
-          "name": "create_operation_key",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "create_fingerprint": {
-          "name": "create_fingerprint",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        }
-      },
-      "indexes": {
-        "activity_idea_create_operation": {
-          "name": "activity_idea_create_operation",
-          "columns": [
-            "community_id",
-            "author_id",
-            "create_operation_key"
-          ],
-          "isUnique": true
-        },
-        "activity_idea_meetup": {
-          "name": "activity_idea_meetup",
-          "columns": [
-            "community_id",
-            "meetup_id"
-          ],
-          "isUnique": true
-        },
-        "activity_idea_expiry": {
-          "name": "activity_idea_expiry",
-          "columns": [
-            "community_id",
-            "closed_at",
-            "expires_at"
-          ],
-          "isUnique": false
-        },
-        "activity_idea_community_id": {
-          "name": "activity_idea_community_id",
-          "columns": [
-            "community_id",
-            "id"
-          ],
-          "isUnique": true
-        }
-      },
-      "foreignKeys": {
-        "activity_idea_community_id_author_id_membership_community_id_id_fk": {
-          "name": "activity_idea_community_id_author_id_membership_community_id_id_fk",
-          "tableFrom": "activity_idea",
-          "tableTo": "membership",
-          "columnsFrom": [
-            "community_id",
-            "author_id"
-          ],
-          "columnsTo": [
-            "community_id",
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "activity_idea_community_id_organizer_id_membership_community_id_id_fk": {
-          "name": "activity_idea_community_id_organizer_id_membership_community_id_id_fk",
-          "tableFrom": "activity_idea",
-          "tableTo": "membership",
-          "columnsFrom": [
-            "community_id",
-            "organizer_id"
-          ],
-          "columnsTo": [
-            "community_id",
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "activity_idea_community_id_meetup_id_meetup_community_id_id_fk": {
-          "name": "activity_idea_community_id_meetup_id_meetup_community_id_id_fk",
-          "tableFrom": "activity_idea",
-          "tableTo": "meetup",
-          "columnsFrom": [
-            "community_id",
-            "meetup_id"
-          ],
-          "columnsTo": [
-            "community_id",
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "checkConstraints": {}
-    },
-    "activity_idea_interest": {
-      "name": "activity_idea_interest",
-      "columns": {
-        "community_id": {
-          "name": "community_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "idea_id": {
-          "name": "idea_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "member_id": {
-          "name": "member_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        }
-      },
-      "indexes": {
-        "activity_idea_interest_member": {
-          "name": "activity_idea_interest_member",
-          "columns": [
-            "community_id",
-            "member_id"
-          ],
-          "isUnique": false
-        }
-      },
-      "foreignKeys": {
-        "activity_idea_interest_community_id_idea_id_activity_idea_community_id_id_fk": {
-          "name": "activity_idea_interest_community_id_idea_id_activity_idea_community_id_id_fk",
-          "tableFrom": "activity_idea_interest",
-          "tableTo": "activity_idea",
-          "columnsFrom": [
-            "community_id",
-            "idea_id"
-          ],
-          "columnsTo": [
-            "community_id",
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "activity_idea_interest_community_id_member_id_membership_community_id_id_fk": {
-          "name": "activity_idea_interest_community_id_member_id_membership_community_id_id_fk",
-          "tableFrom": "activity_idea_interest",
-          "tableTo": "membership",
-          "columnsFrom": [
-            "community_id",
-            "member_id"
-          ],
-          "columnsTo": [
-            "community_id",
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "activity_idea_interest_community_id_idea_id_member_id_pk": {
-          "columns": [
-            "community_id",
-            "idea_id",
-            "member_id"
-          ],
-          "name": "activity_idea_interest_community_id_idea_id_member_id_pk"
         }
       },
       "uniqueConstraints": {},

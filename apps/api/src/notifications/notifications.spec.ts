@@ -2,6 +2,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { createECDH, randomBytes, randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { directMessage } from "#direct-messages/api";
+import { placeholderEmail } from "#platform/api";
 import { user } from "#platform/api/schema";
 import { session } from "../db/schema/auth.js";
 import { openDirectFixture } from "../testing/direct-messages.js";
@@ -103,6 +104,40 @@ it("binds the registration to one session and clears it on sign-out", async () =
   expect((await register(f.cookies.bob)).status).toBe(409);
   expect((await f.app.request("/api/auth/sign-out", { method: "POST", cookie })).status).toBe(200);
   expect((await register(f.cookies.bob)).status).toBe(200);
+});
+
+it("delivers for admitted email-free accounts and retires their device on sign-out", async () => {
+  const cookie = await f.app.signIn(f.email("alice"));
+  const conversation = await f.between("bob", "alice");
+  const alice = f.member("alice").accountId;
+  const accounts = (["alice", "bob"] as const).map((name) => ({ id: f.member(name).accountId, email: f.email(name) }));
+  try {
+    for (const { id } of accounts) {
+      f.app.db.update(user).set({ email: placeholderEmail(id), emailFree: true, emailVerified: false }).where(eq(user.id, id)).run();
+    }
+    const { endpoint } = await registerDevice(cookie);
+    const status = () => write(cookie, "/api/notifications/device/status", { endpoint }, "POST");
+    expect(await (await status()).json()).toEqual({ on: true });
+    const message = await f.message(await f.send("bob", conversation, "An email-free sender"));
+    await f.app.deliverPush();
+    expect(delivered.map(({ payload }) => payload.messageId)).toEqual([message.id]);
+
+    for (const state of ["staged", "suspended"] as const) {
+      f.app.db.update(user).set({ status: state }).where(eq(user.id, alice)).run();
+      expect((await status()).status).toBe(401);
+    }
+    f.app.db.update(user).set({ status: "active" }).where(eq(user.id, alice)).run();
+    await f.message(await f.send("bob", conversation, "Queued before sign-out"));
+    expect((await f.app.request("/api/auth/sign-out", { method: "POST", cookie })).status).toBe(200);
+    expect((await status()).status).toBe(401);
+    expect(f.app.db.select().from(pushDevice).where(eq(pushDevice.endpoint, endpoint)).get()).toBeUndefined();
+    await f.app.deliverPush();
+    expect(delivered.map(({ payload }) => payload.messageId)).toEqual([message.id]);
+  } finally {
+    for (const { id, email } of accounts) {
+      f.app.db.update(user).set({ status: "active", email, emailFree: false, emailVerified: true }).where(eq(user.id, id)).run();
+    }
+  }
 });
 
 it("replaces a browser endpoint and its queued jobs within the same session", async () => {

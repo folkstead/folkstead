@@ -1,9 +1,10 @@
 # UI hierarchy and consistency
 
-**Status:** proposed
+**Status:** active
 
 This app-wide review follows the [visual foundation](visual-foundation.md).
-The Home study sets the direction. All implementation remains proposed.
+The approved Home study set the direction for the eight merged slices.
+The community-switching follow-up is proposed.
 
 [Planning index](../plans.md)
 
@@ -31,6 +32,10 @@ changing its screens.
 1. On 2026-12-13 the user chose the Proposed Home study. Keep the warm canvas
    and serif page identity, quiet the category label and give the featured
    event and its start time greater prominence.
+2. Choose heading levels for the document outline. Use shared type roles
+   for emphasis and let links inherit the heading's size and weight. Give
+   loading titles the same role as loaded titles. Keep field-specific
+   instructions and errors with the input. [Shared type and spacing #297](https://github.com/folkstead/folkstead/pull/297)
 
 ## Proposed visual rules
 
@@ -245,24 +250,39 @@ Rules:
 
 ### Slice 8: Cross-screen review
 
-- **Status:** in progress
+- **Status:** merged in #317
 - **Depends on:** Slice 3, Slice 4, Slice 5, Slice 6, Slice 7
 - **Merge:** on green
 
-Picked for a build by the user on 2026-12-13.
+The [style guide](../ui-style-guide.md#cross-screen-review) records the
+screens reviewed and where compact layouts help. Keyboard focus stays visible
+in the community switcher and Chat. Long names no longer push the New Message
+search field beyond the edge of the picker.
 
-**Outcome** Walk the production route list against the earlier captures.
-Record coverage and justified exceptions in the guide. Reconcile remaining
-shared inconsistencies in spacing, radii, action ordering, focus and typography.
-Keep intentional density differences for Chat and phone navigation.
+Rules:
 
-**Changes for members** Repeated controls and states behave consistently when
-moving between features.
+- Inset the 3px focus ring on community choices, Chat header icons and phone
+  conversation rows so the surrounding panel cannot clip it.
+- Let the recipient picker shrink to the available width. Keep the full
+  accessible name when a long name is shortened on screen.
 
-**Verify** Follow invitation → Home → meetup → Chat → profile and dashboard →
-Admin → Appearance by phone and keyboard. Check a second community and both modes.
-Compare each role side by side, including loading and failure. Run affected
-journeys and record any out-of-scope issues separately.
+### Slice 9: Chat update during community switching
+
+- **Status:** proposed
+
+Switching communities can produce a development React warning that `ChatRail`
+updates while `CommunityFrame` renders. The warning was reproduced on the
+unchanged base during [shell verification #307](https://github.com/folkstead/folkstead/pull/307)
+and again in the [cross-screen review #317](https://github.com/folkstead/folkstead/pull/317).
+The cross-screen checks passed for draft, profile, and access isolation.
+
+**Outcome** Resolve the render-phase update during community switching. Preserve
+switcher navigation and each community’s Chat state and draft isolation.
+
+**Verify** With synthetic accounts, switch between two communities on desktop
+and phone with an unsent Chat draft. Confirm the target community opens at the
+expected destination, its composer excludes the prior community’s draft, and
+the React warning no longer appears.
 
 ## Considered and set aside
 

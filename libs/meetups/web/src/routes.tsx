@@ -2,7 +2,7 @@ import { createRoute, notFound, redirect, useRouter } from "@tanstack/react-rout
 import type { ErrorComponentProps } from "@tanstack/react-router";
 import { useEffect } from "react";
 import { hasFeature } from "@folkstead/contracts/features";
-import { areaPages, idSearch, onDemand, RouteFailure } from "#platform/web";
+import { accountStorageKey, areaPages, idSearch, onDemand, RouteFailure } from "#platform/web";
 import type { CommunityParent, OwnRouter } from "#platform/web";
 import type { MeetupView } from "./resource";
 
@@ -156,8 +156,8 @@ export function meetupRoutes(community: CommunityParent) {
     component: function Meetup() {
       const { MeetupDetails } = meetupsPages.loaded();
       const initial = meetup.useLoaderData<OwnRouter<typeof meetup>>();
-      const { community: current, email } = meetup.useRouteContext<OwnRouter<typeof meetup>>();
-      return <MeetupDetails key={initial.id} community={current} initial={initial} account={email} />;
+      const { community: current, session } = meetup.useRouteContext<OwnRouter<typeof meetup>>();
+      return <MeetupDetails key={initial.id} community={current} initial={initial} account={accountStorageKey(session)} />;
     },
   });
 

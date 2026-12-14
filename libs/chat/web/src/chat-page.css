@@ -15,6 +15,7 @@
 /* One header row: feed heading, pinned strip, search. An open pins list takes the full width below it. */
 .chat-header { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--space-3); padding: 0 8px 0 20px; }
 .chat-header > h2 { order: 0; margin: 0; padding-block: 8px; }
+.chat-header :is(.chat-dm-back, .chat-dm-actions-button, .chat-new-message, .chat-search-link):focus-visible { outline-offset: -3px; }
 .chat-search-link { order: 3; display: grid; place-items: center; flex: none; width: 44px; height: 44px; margin-inline-start: auto; border-radius: var(--radius-md); color: var(--muted-foreground); }
 .chat-search-link:hover { background: var(--muted); color: var(--foreground); }
 .chat-context { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin: 0 20px 10px; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--secondary); }
