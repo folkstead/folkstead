@@ -305,18 +305,32 @@ applies only to the imported membership and corresponding feed.
 
 ### Slice 3 · Ordinary Meetups and replies
 
-- **Status:** in progress
+- **Status:** merged in #337
 - **Depends on:** Slice 1, meetups-and-chat/1, meetup-follow-ups/17
 - **Parity:** O2, M1
 - **Merge:** on green
 
-Picked for a build under the user's Dec 13, 2026 parity authorization.
+The offline importer carries dated ordinary Meetups and explicit replies. The
+fixed fixture reconciles three Meetups and four replies, including a stale
+reply. It reports undated and incomplete rows and defers series occurrences.
+Run `pnpm migration:synthetic-identities --fixture meetups` to see the dry-run
+counts. `--fixture meetups-crew-demo` reports the missing operator, unresolved
+schedules, and the three undated Meetups from the pinned seed shape.
 
-Import ordinary Meetups and explicit replies. Preserve original instants,
-planning zones, duration, status, and links. Translate legacy zero-based
-revisions consistently to positive revisions for Meetups and replies so stale
-replies stay stale. Report unresolved undated Meetups. Verify imported history
-creates no alerts, provider rooms, or inferred organizer replies.
+Rules:
+
+- Preserve the effective start instant, planning zone, duration, and whether
+  the start was proposed or confirmed. Legacy ordinary cancellations delete the
+  row. Carry the status of surviving rows. [Legacy time and status](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/server/src/meetups.ts#L198-L218), [legacy cancellation](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/server/src/meetups.ts#L139-L151)
+- Add one to both legacy proposal revisions. Keep explicit Yes, Maybe, and No
+  replies at their original relative revision and omit inferred organizer
+  attendance. [Legacy RSVP schema](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/server/src/migration.ts#L381-L393), [legacy attendance](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/server/src/meetups.ts#L1315-L1336)
+- Resolve the numeric ID in an old Meetup link through the destination
+  community. Use that community's mapped memberships for organizers and RSVP
+  authors. Keep any production redirect for cutover. [Legacy Meetup link](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/client/src/meetups.tsx#L385-L393)
+- Write identities, Meetups, mappings, and replies in one transaction. Keep
+  provider rooms and alert side effects out of the import. Test independent
+  community scopes, replay, count reconciliation, late rollback, and redaction.
 
 ### Slice 3a · Weekly usual times
 
