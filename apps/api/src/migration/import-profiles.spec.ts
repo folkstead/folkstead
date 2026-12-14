@@ -10,18 +10,19 @@ import sharp from "sharp";
 import { expect, it, vi } from "vitest";
 import { z } from "zod";
 import { blockedMemberIds } from "#direct-messages/api";
+import { profilePhotoSide } from "#contracts/profile-photo";
 import { ProfilePhotoService } from "#members/api";
-import { comparableDisplayName, MembershipGuard } from "#platform/api";
+import { CommunityPhotoFiles, comparableDisplayName, MembershipGuard } from "#platform/api";
 import type { Database } from "#platform/api";
 import { community, communityActivity, memberPhoto, membership, user } from "#platform/api/schema";
 import { celebrationCandidates } from "#profile-dates/api";
 import { openDatabase } from "../db/database.js";
+import { seedPreActivityIdentities } from "../testing/pre-activity-membership.js";
 import {
   account, chatCelebration, chatPushEvent, directBlock, directConversation, directMessage, meetupPushEvent, notificationPreference, profileCelebrationConsent,
   profileCelebrationSettings, profileDateCelebration, profileDateEntry, profileDateField, profileDateGrant, profileDateSection, profileDateSettings,
   profileFieldChoice, profileFieldOption, pushJob, session, virtueCrewIdentity, virtueCrewMeetup, virtueCrewMessage,
 } from "../db/schema.js";
-import { importIdentities } from "./import-identities.js";
 import { importProfiles } from "./import-profiles.js";
 import { fixtureInstant, identityFixture } from "./synthetic-fixtures.js";
 import { profileHistoryFixture } from "./synthetic-profiles.js";
@@ -65,8 +66,7 @@ async function seedBeforeUpgrade(path: string, jpeg: Buffer) {
       }
     })();
     const db = drizzle(prior);
-    const { communityId } = importIdentities(db, identityFixture("second"), "commit");
-    if (!communityId) throw new Error("Missing the prior community");
+    const communityId = seedPreActivityIdentities(db, identityFixture("second"));
     const owner = scopedMember(db, communityId, 1);
     const recipient = scopedMember(db, communityId, 7);
     activateForReadTest(db, owner.accountId, "native-owner@example.test");
@@ -93,7 +93,12 @@ async function seedBeforeUpgrade(path: string, jpeg: Buffer) {
     }).run();
     // The old schema has the general preference, and the feed flags arrive in the upgrade.
     prior.prepare("INSERT INTO notification_preference (membership_id, detail, muted) VALUES (?, 'private', 1)").run(owner.id);
-    await new ProfilePhotoService(db, { databasePath: path }, new MembershipGuard(db)).seed([{ communityId, membershipId: owner.id }], jpeg);
+    // Place the historical photo directly so fixture setup uses only the tables available before the upgrade.
+    const files = new CommunityPhotoFiles(path, "profile-photos", () => new Error("Missing fixture photo"));
+    const storageKey = await files.store(communityId, await sharp(jpeg).resize(profilePhotoSide, profilePhotoSide).webp().toBuffer());
+    db.insert(memberPhoto).values({
+      communityId, membershipId: owner.id, storageKey, operationKey: "prior-photo", fingerprint: "fixture-photo", updatedAt: fixtureInstant,
+    }).run();
     return { communityId, owner, before: priorRows(db, communityId) };
   } finally {
     prior.close();

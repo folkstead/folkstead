@@ -2,6 +2,7 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { preChatAlertDeviceColumns } from "../testing/pre-chat-alert-device.js";
+import { seedPreActivityIdentities, seedPreActivityMembership } from "../testing/pre-activity-membership.js";
 import Sqlite from "better-sqlite3";
 import { and, eq, exists, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/better-sqlite3";
@@ -10,7 +11,7 @@ import { expect, it } from "vitest";
 import { z } from "zod";
 import { comparableDisplayName, findActivePlatformAccount, placeholderEmail } from "#platform/api";
 import type { Database } from "#platform/api";
-import { community, communityActivity, membership, passkey, user } from "#platform/api/schema";
+import { community, communityActivity, passkey, user } from "#platform/api/schema";
 import { openDatabase } from "../db/database.js";
 import {
   chatFeedHead, chatMessage, communityPasswordReset, directConversation, meetupRsvp, pushDevice, pushJob, quickInvitePushEvent,
@@ -62,9 +63,9 @@ function seedEligibility(db: Database & { $client: Sqlite.Database }, communityI
     id: existingAccount, name: "Email-free fixture", email: placeholderEmail(existingAccount), emailFree: true,
     createdAt: fixtureInstant, updatedAt: fixtureInstant,
   }).run();
-  db.insert(membership).values({
+  seedPreActivityMembership(db, {
     id: existingMember, communityId, accountId: existingAccount, displayName: "Existing fixture member", role: "member", createdAt: fixtureInstant,
-  }).run();
+  });
   db.insert(passkey).values({
     id: "existing-passkey", userId: existingAccount, credentialID: "fixture-credential-id", publicKey: "fixture-public-key",
     counter: 0, deviceType: "singleDevice", backedUp: false,
@@ -130,9 +131,7 @@ it("preserves the provisional schema and rolls back both histories after a late 
         })();
         const db = drizzle(prior);
         const { meetupHistory, ...identities } = meetupHistoryFixture("second");
-        const legacy = importIdentities(db, identities, "commit");
-        const communityId = legacy.communityId;
-        if (!communityId) throw new Error("Expected existing synthetic identities");
+        const communityId = seedPreActivityIdentities(db, identities);
         const owner = db.select().from(virtueCrewIdentity).where(eq(virtueCrewIdentity.sourceId, 1)).get();
         if (!owner) throw new Error("Expected existing owner mapping");
         seedLegacyMeetups(db, communityId, meetupHistory);
