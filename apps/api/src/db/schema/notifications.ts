@@ -86,7 +86,7 @@ export const openChatWindow = sql`"category" = 'community-chat' AND "attempts" =
 
 export const pushJob = sqliteTable("push_job", {
   id: text("id").primaryKey(),
-  category: text("category", { enum: ["direct-message", "quick-invite", "daily-check-in", "meetup", ...chatPushCategories] }).notNull(),
+  category: text("category", { enum: ["direct-message", "quick-invite", "daily-check-in", "meetup", "test", ...chatPushCategories] }).notNull(),
   communityId: text("community_id").notNull(),
   recipientId: text("recipient_id").notNull(),
   actorId: text("actor_id").notNull(),
@@ -174,4 +174,27 @@ export const meetupPushEvent = sqliteTable("meetup_push_event", {
   index("meetup_push_by_device").on(table.deviceId, table.kind),
   index("meetup_push_expiry").on(table.expiresAt),
   uniqueIndex("meetup_push_reminder_once").on(table.deviceId, table.meetupId, table.proposalRevision).where(sql`${table.kind} = 'reminder'`),
+]);
+
+export const notificationPrompt = sqliteTable("notification_prompt", {
+  memberId: text("member_id").primaryKey().references(() => membership.id, { onDelete: "cascade" }),
+  claimedAt: integer("claimed_at", { mode: "timestamp_ms" }).notNull(),
+});
+
+/** One current test per recipient. Losing its device invalidates delivery while retaining the cooldown. */
+export const notificationTest = sqliteTable("notification_test", {
+  recipientId: text("recipient_id").primaryKey(),
+  id: text("id").notNull().unique(),
+  communityId: text("community_id").notNull(),
+  actorId: text("actor_id").notNull(),
+  actorVersion: integer("actor_version").notNull(),
+  recipientVersion: integer("recipient_version").notNull(),
+  deviceId: text("device_id").references(() => pushDevice.id, { onDelete: "set null" }),
+  timingRevision: integer("timing_revision").notNull(),
+  expiresAt: integer("expires_at", { mode: "timestamp_ms" }).notNull(),
+  displayedAt: integer("displayed_at", { mode: "timestamp_ms" }),
+}, (table) => [
+  foreignKey({ columns: [table.communityId, table.recipientId], foreignColumns: [membership.communityId, membership.id] }).onDelete("cascade"),
+  foreignKey({ columns: [table.communityId, table.actorId], foreignColumns: [membership.communityId, membership.id] }).onDelete("cascade"),
+  index("notification_test_expiry").on(table.expiresAt),
 ]);

@@ -112,6 +112,18 @@ describe("notification worker", () => {
     expect(await notificationDestination(payload, () => Promise.resolve<false>(false))).toBeUndefined();
   });
 
+  it("requires a current session and Home destination for a synthetic test", async () => {
+    const testPush = { ...push, kind: "test", timingRevision: 0 };
+    const home = "/c/sunday-table/home";
+    const confirmed = () => Promise.resolve({ path: home, title: "Folkstead", body: "New activity" });
+    const display = await notificationToShow(testPush, confirmed, () => Promise.resolve(true));
+    expect(display?.data).toMatchObject({ kind: "test", timingRevision: 0 });
+    expect(await notificationDestination(display?.data, confirmed)).toBe(home);
+    expect(await notificationToShow(testPush, lookup, away)).toBeUndefined();
+    expect(await notificationToShow(testPush, () => Promise.resolve(false), away)).toBeUndefined();
+    expect(await notificationToShow({ ...testPush, timingRevision: undefined }, confirmed, away)).toBeUndefined();
+  });
+
   it("drops invalid push ids and destinations outside the direct conversation route", async () => {
     expect(await notificationToShow({ ...push, deviceId: "../session" }, lookup, away)).toBeUndefined();
     for (const path of ["//example.test/", "/c/sunday-table/chat", "/c/sunday-table/chat/messages/../home", alert.path + "\n"]) {

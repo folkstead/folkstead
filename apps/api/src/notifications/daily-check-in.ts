@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { and, eq, exists, gt, isNotNull, lt, lte } from "drizzle-orm";
-import { isCheckInNotificationPath } from "#contracts/notification-path";
+import { isCommunityHomeNotificationPath } from "#contracts/notification-path";
 import { effectiveNotificationDetail } from "#contracts/notifications";
 import { activeCommunityMember } from "#platform/api";
 import type { Database } from "#platform/api";
@@ -127,7 +127,7 @@ export function eligibleDailyCheckIn(db: Pick<Database, "select">, device: Devic
   const path = `/c/${slug}/home`;
   if (result.muted || config.enabledSince === null || config.enabledSince > occurrence.dueAt || device.checkInSince > occurrence.dueAt
     || occurrence.timingRevision !== device.timingRevision || occurrence.timeZone !== device.timeZone
-    || timingSuppresses(device, occurrence.dueAt) || timingSuppresses(device, now) || !isCheckInNotificationPath(path)) return;
+    || timingSuppresses(device, occurrence.dueAt) || timingSuppresses(device, now) || !isCommunityHomeNotificationPath(path)) return;
   return { ...result, path };
 }
 

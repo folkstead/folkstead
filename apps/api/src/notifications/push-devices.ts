@@ -11,7 +11,7 @@ import { session } from "../db/schema/auth.js";
 import { chatPushEvent, pushDevice, pushIdentity, pushJob, quickInvitePushEvent } from "../db/schema/notifications.js";
 import { chatDeviceCategory, deleteChatEvents } from "./chat-push-events.js";
 import { generatePushIdentity, validSubscription } from "./push-provider.js";
-import { deviceTiming, timingSuppresses } from "./push-timing.js";
+import { deviceTiming, quietHoursAt, timingSuppresses } from "./push-timing.js";
 import { updateMeetupDeviceEvents } from "./meetup-push.js";
 
 export interface DeviceAccount { id: string; sessionId: string }
@@ -95,6 +95,10 @@ export class PushDevices {
 
   availability() {
     return this.config.demo && !this.config.local ? "hosted-demo" : this.config.webPush ? "available" : "unavailable";
+  }
+
+  syntheticTests() {
+    return this.config.local && this.config.webPush === "synthetic";
   }
 
   key() {
@@ -210,6 +214,13 @@ export class PushDevices {
   activeDevice(account: DeviceAccount, identity: DeviceIdentity, now = new Date()) {
     this.requireAvailable();
     return findDevice(this.db, account, identity, now);
+  }
+
+  lookup(account: DeviceAccount, id: string, now: Date, timingRevision?: number, timeZone?: string) {
+    const device = this.activeDevice(account, { id }, now);
+    if (!device || device.timingRevision !== timingRevision || timingSuppresses(device, now)) return;
+    if (timeZone && timeZone !== device.timeZone && quietHoursAt(device, now, timeZone)) return;
+    return device;
   }
 
   private requireAvailable() {

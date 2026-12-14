@@ -13,7 +13,7 @@ export interface PushDelivery {
   device: { endpoint: string; p256dh: string; auth: string };
   identity: PushIdentity;
   id: string;
-  payload: { deviceId: string; messageId: string; tag: string; timingRevision: number; kind?: "quick-invite" | "chat" | "daily-check-in" | "meetup" };
+  payload: { deviceId: string; messageId: string; tag: string; timingRevision: number; kind?: "quick-invite" | "chat" | "daily-check-in" | "meetup" | "test" };
   ttl: number;
 }
 
@@ -48,7 +48,7 @@ export function validSubscription(subscription: NotificationSubscription): boole
 
 export function webPushProvider(subject: string): PushProvider {
   return ({ device, identity, id, payload, ttl }) => {
-    if (!allowedPushEndpoint(device.endpoint)) return Promise.resolve({ status: 400 });
+    if (payload.kind === "test" || !allowedPushEndpoint(device.endpoint)) return Promise.resolve({ status: 400 });
     let details: RequestDetails;
     try {
       details = generateRequestDetails({ endpoint: device.endpoint, keys: { p256dh: device.p256dh, auth: device.auth } }, JSON.stringify(payload), {

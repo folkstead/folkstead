@@ -123,6 +123,7 @@ it("uses invitation history to recover when generation and the first refresh bot
   mockApi((url) => {
     if (url === "/api/communities/" + first.slug) return Response.json(first);
     if (url === path + "/generate") return Promise.reject(new Error("Response lost"));
+    if (url !== path) return Response.json([]);
     if (++reads === 1) return Response.json([]);
     return reads === 2 ? new Response(null, { status: 503 }) : Response.json([row]);
   });

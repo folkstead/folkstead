@@ -20,6 +20,7 @@ import { AdminPermissionsPanel } from "./admin-permissions";
 import { DailyTipSettingsForm } from "./daily-tip-settings";
 import { DailyRoundupSettingsForm } from "./daily-roundup-settings";
 import { MemberAccess, requestMemberAccess } from "./member-access";
+import { NotificationTools } from "./notification-tools";
 
 /*
  * Community Admin's pages and what their routes load, downloaded when a reviewer first opens Admin. The routes in
@@ -112,6 +113,7 @@ export function MembersAndInvitationsPage({ community, initial }: { community: C
     <div className="stack">
       <MembershipManagement key={community.id} community={community} initial={initial.access} setNotice={setNotice} />
       <InvitationsPage key={community.id + "-invitations"} community={community} initial={initial.invitations} setNotice={setNotice} />
+      <NotificationTools key={community.id + "-notifications"} communityId={community.id} />
     </div>
   </AdminSection>;
 }
