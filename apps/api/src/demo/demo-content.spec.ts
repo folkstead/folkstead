@@ -200,7 +200,7 @@ it("resets twice in a row and leaves only the fresh examples", { timeout: 30_000
   expect((await communityIds(await enter("mary-b"))).size).toBe(9);
 });
 
-it("turns on celebrations for Rummikub's Joined date and posts one card for a member whose first week ends today", { timeout: 30_000 }, async () => {
+it("turns on celebrations for Rummikub's First Game date and posts one card for a member whose first week ends today", { timeout: 30_000 }, async () => {
   const mary = await enter("mary-b");
   const rummikub = required((await communityIds(mary)).get("Rummikub"), "Rummikub");
   const settings = required(app.db.select().from(schema.profileCelebrationSettings).where(eq(schema.profileCelebrationSettings.communityId, rummikub)).get(), "settings");
@@ -226,5 +226,5 @@ it("turns on celebrations for Rummikub's Joined date and posts one card for a me
   const noon = new Date(today + "T17:00:00Z");
   app.publishDueScheduledPosts(noon);
   app.publishDueScheduledPosts(noon);
-  expect(await celebrations()).toEqual([["Dylan H", "Joined", { unit: "week", count: 1 }]]);
+  expect(await celebrations()).toEqual([["Dylan H", "First Game", { unit: "week", count: 1 }]]);
 });

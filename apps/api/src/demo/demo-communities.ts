@@ -70,7 +70,7 @@ export function demoUsualTimes(index: number): UsualTimeSlot[] | undefined {
 }
 
 const birthday: DateExample = { name: "Birthday", format: "month-day", sharing: "selected-or-community" };
-const joined: DateExample = { name: "Joined", format: "full-date" };
+const firstGame: DateExample = { name: "First Game", format: "full-date" };
 const pad = (value: number) => String(value).padStart(2, "0");
 
 /**
@@ -83,9 +83,6 @@ function dates(members: string[], selected: Record<string, string[]> = {}, extra
     const own: DateSeed[] = [];
     if (recipients || index % 4 !== 3) {
       own.push([name, "Birthday", `${pad((index * 5 + 2) % 12 + 1)}-${pad((index * 7 + 3) % 28 + 1)}`, recipients ?? (index % 5 === 2 ? "only-me" : "community")]);
-    }
-    if (index % 4 !== 2) {
-      own.push([name, "Joined", `${2022 + index % 3}-${pad((index * 5 + 1) % 12 + 1)}-${pad((index * 11 + 4) % 28 + 1)}`, index % 6 === 4 ? "only-me" : "community"]);
     }
     return own;
   });
@@ -144,9 +141,9 @@ const rummikub: CommunityContent = {
   ],
   chat: {
     messages: [
+      { author: "Kamila P", hoursAgo: 840, body: "", notice: { kind: "member-joined" } },
       { author: "Marisa B", hoursAgo: 230, body: "What a great Monday. Carol, your sequence of runs was unreal.", reactions: { celebrate: ["Carol S", "Mary B"] } },
       { author: "Carol S", hoursAgo: 228, body: "Pure luck. I drew three jokers." },
-      { author: "Kamila P", hoursAgo: 215, body: "", notice: { kind: "member-joined" } },
       { author: "Mary B", hoursAgo: 200, body: "Reminder: the table assignments go up the night before each Monday.", pinned: true, reactions: { like: ["John C", "Dylan H", "Marisa B", "Debbie S"] } },
       { author: "Carol S", hoursAgo: 176, body: "", notice: { kind: "meetup-attendance", meetup: "monday", shared: true } },
       { author: "Traci G", hoursAgo: 174, body: "", notice: { kind: "meetup-attendance", meetup: "monday", shared: false } },
@@ -595,24 +592,25 @@ const social3: CommunityContent = {
   dates: dates(social3Members, { "Gloria C": ["Lisa M"] }),
 };
 
-export const communities: DemoCommunity[] = [
+const communityExamples: DemoCommunity[] = [
   { community: { slug: "rummikub", name: "Rummikub", purpose: "Friendly tables of rummikub and tea.", guidelines: "Be kind, play fair, and help newcomers learn.", theme: "clay" },
-    members: rummikubMembers, mainDates: [birthday, joined], content: rummikub, celebration: { field: "Joined", member: "Dylan H" } },
+    members: rummikubMembers, mainDates: [birthday, firstGame], content: rummikub, celebration: { field: "First Game", member: "Dylan H" } },
   { community: { slug: "mahjong-1", name: "Mahjong 1", purpose: "Thursday mahjong with rotating tables.", guidelines: "Respect each table and let every player finish a turn.", theme: "ink" },
-    members: mahjong1Members, mainDates: [birthday, joined], content: mahjong1 },
+    members: mahjong1Members, mainDates: [birthday], content: mahjong1 },
   { community: { slug: "mahjong-2", name: "Mahjong 2", purpose: "A smaller mahjong group that meets on weekends.", guidelines: "Arrive on time and bring a dessert when you can.", theme: "tide" },
-    members: mahjong2Members, mainDates: [birthday, joined], content: mahjong2 },
+    members: mahjong2Members, mainDates: [birthday], content: mahjong2 },
   { community: { slug: "samba-1", name: "Samba 1", purpose: "Rehearsals and parades for our first samba band.", guidelines: "Show up on time, look after each other, and keep the rhythm fun.", theme: "berry" },
-    members: samba1Members, suspended: "Cheryl A", availableToCall: [demoAlwaysFree, "Kyle G", "Debbie S", "Traci G"], mainDates: [birthday, joined],
+    members: samba1Members, suspended: "Cheryl A", availableToCall: [demoAlwaysFree, "Kyle G", "Debbie S", "Traci G"], mainDates: [birthday],
     nestedDate: { section: "Samba journey", icon: "star", subsection: "Milestones", field: { name: "First Parade", format: "full-date", sharing: "selected-or-community" } },
     content: samba1 },
   { community: { slug: "samba-2", name: "Samba 2", purpose: "Our second samba band, rehearsing on Tuesday evenings.", guidelines: "Be on time, share instruments, and cheer each other on.", theme: "ochre" },
-    members: samba2Members, mainDates: [birthday, joined], content: samba2 },
+    members: samba2Members, mainDates: [birthday], content: samba2 },
   { community: { slug: "poker-night", name: "Poker Night", purpose: "A friendly game with a rotating host.", guidelines: "Keep stakes small and the mood light.", theme: "slate" },
-    members: pokerMembers, mainDates: [birthday, joined], content: poker },
+    members: pokerMembers, mainDates: [birthday], content: poker },
   { community: { slug: "social-group-1", name: "Social Group 1", purpose: "Coffee, dinners, and day trips for neighbors.", guidelines: "Everyone is welcome and every plan is optional.", theme: "grove" },
-    members: social1Members, mainDates: [birthday, joined], content: social1,
-    choices: [{
+    members: social1Members, mainDates: [birthday], content: social1,
+    about: {
+      choices: [{
       name: "Volunteer interests", helpText: "Tick anything you’re happy to help with.", selection: "multiple",
       options: ["Can host", "Can drive", "Can set up", "Can bring food"],
       picks: {
@@ -620,14 +618,16 @@ export const communities: DemoCommunity[] = [
         "Lisa M": { options: ["Can drive"], shared: true },
         "Dylan H": { options: ["Can set up"], shared: false },
       },
+    }, {
+      name: "Preferred contact", helpText: "How should neighbors reach you?", selection: "single", options: ["Chat", "Phone", "Email"],
+      picks: { "Val M": { options: ["Chat"], shared: true }, "Lisa M": { options: ["Email"], shared: true }, "Dylan H": { options: ["Phone"], shared: false } },
     }],
-    about: {
       texts: [
-        { name: "Home town", helpText: "A few words.", format: "short", values: {
+        { name: "Town or Region", helpText: "A few words.", format: "short", values: {
           "Val M": { value: "Exampleville", shared: true }, "Lisa M": { value: "Sample Springs", shared: true },
           "Dylan H": { value: "Testburg", shared: false },
         } },
-        { name: "About me", helpText: "Share as much or as little as you like.", format: "multiline", values: {
+        { name: "About Me", helpText: "Share as much or as little as you like.", format: "multiline", values: {
           "Val M": { value: "I like tea and long walks.\nCome say hello at the next coffee morning.", shared: true },
           "Lisa M": { value: "New here and happy to meet everyone.", shared: true },
         } },
@@ -637,15 +637,27 @@ export const communities: DemoCommunity[] = [
           "Val M": { value: "https://example.com/val", shared: true }, "Lisa M": { value: "https://www.example.org/", shared: true },
         } },
       ],
-      choices: [{
-        name: "Preferred contact", helpText: "How should neighbors reach you?", selection: "single", options: ["Chat", "Phone", "Email"],
-        picks: {
-          "Val M": { options: ["Chat"], shared: true }, "Lisa M": { options: ["Email"], shared: true }, "Dylan H": { options: ["Phone"], shared: false },
-        },
-      }],
+
     } },
   { community: { slug: "social-group-2", name: "Social Group 2", purpose: "Brunches and movie nights.", guidelines: "Be welcoming and reply to plans so we can book.", theme: "plum" },
-    members: social2Members, mainDates: [birthday, joined], content: social2 },
+    members: social2Members, mainDates: [birthday], content: social2 },
   { community: { slug: "social-group-3", name: "Social Group 3", purpose: "A small group for tea and crafts.", guidelines: "Keep it cozy and kind.", theme: "olive" },
-    members: social3Members, mainDates: [birthday, joined], content: social3 },
+    members: social3Members, mainDates: [birthday], content: social3 },
 ];
+
+/** Familiar optional fields for every fresh demo, with values scoped to each community. */
+export const communities: DemoCommunity[] = communityExamples.map((example) => {
+  const [first, second, third] = example.members;
+  if (!first || !second || !third) throw new Error("Demo community needs three members");
+  const existing = example.about;
+  const text = (name: string, fallback: TextExample): TextExample => existing?.texts.find((field) => field.name === name) ?? fallback;
+  return { ...example, about: {
+    texts: [
+      text("About Me", { name: "About Me", helpText: "Share as much or as little as you like.", format: "multiline", values: { [first]: { value: "I enjoy meeting neighbors and trying new things.", shared: true }, [third]: { value: "I prefer a quiet introduction.", shared: false } } }),
+      text("Interests", { name: "Interests", helpText: "What do you enjoy?", format: "short", values: { [first]: { value: "Walking and music", shared: true }, [second]: { value: "Cooking", shared: false } } }),
+      text("Town or Region", { name: "Town or Region", helpText: "A few words.", format: "short", values: { [first]: { value: "Exampleville", shared: true }, [second]: { value: "Sample Springs", shared: false } } }),
+    ],
+    links: existing?.links ?? [{ name: "Website", helpText: "A page you would like to share.", values: { [first]: { value: "https://example.com/hello", shared: true }, [second]: { value: "https://example.org/private", shared: false } } }],
+    choices: existing?.choices ?? [],
+  } };
+});
