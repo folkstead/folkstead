@@ -4,7 +4,8 @@ import { and, asc, eq, exists, gt, lt, lte, or } from "drizzle-orm";
 import type { DirectMessagePush } from "#direct-messages/api";
 import type { Database } from "#platform/api";
 import { membership } from "#platform/api/schema";
-import { pushDevice, pushJob, quickInvitePushEvent } from "../db/schema/notifications.js";
+import { chatPushEvent, pushDevice, pushJob, quickInvitePushEvent } from "../db/schema/notifications.js";
+import { eligibleChatEvent } from "./chat-alert.js";
 import { eligibleQuickInvite } from "./quick-invite-alert.js";
 import { eligibleDirectMessage } from "./direct-message-alert.js";
 import { activePushSession, prunePushDevices, readPushIdentity } from "./push-devices.js";
@@ -78,6 +79,7 @@ export class PushQueue implements OnApplicationBootstrap, OnModuleDestroy {
     this.db.transaction((tx) => {
       prunePushDevices(tx, started);
       tx.delete(quickInvitePushEvent).where(lte(quickInvitePushEvent.expiresAt, started)).run();
+      tx.delete(chatPushEvent).where(lte(chatPushEvent.expiresAt, started)).run();
       tx.delete(pushJob).where(or(lte(pushJob.expiresAt, started), and(eq(pushJob.attempts, maxAttempts), lte(pushJob.availableAt, started)))).run();
     }, { behavior: "immediate" });
     // Use a bounded batch. A busy inbox or slow provider should leave time for other API work.
@@ -105,13 +107,12 @@ export class PushQueue implements OnApplicationBootstrap, OnModuleDestroy {
       )).orderBy(asc(pushJob.availableAt), asc(pushJob.id)).limit(1).get();
       if (!pending) return;
       const device = tx.select().from(pushDevice).where(and(eq(pushDevice.id, pending.deviceId), exists(activePushSession(tx, now)))).get();
-      const quick = pending.category === "quick-invite";
-      const source = device && (quick
-        ? device.quickInvites && eligibleQuickInvite(tx, device.accountId, pending.messageId, device.id, now)
-        : device.directMessages && eligibleDirectMessage(tx, device.accountId, pending.messageId, pending));
+      const kind = pending.category === "direct-message" ? undefined : pending.category === "quick-invite" ? "quick-invite" : "chat";
+      const source = device && this.source(tx, device, pending, now);
       if (!device || !source || timingSuppresses(device, now) || timingSuppresses(device, pending.availableAt)
         || this.focus.focused(device.id, source.path, now)) {
         tx.delete(pushJob).where(eq(pushJob.id, pending.id)).run();
+        if (kind === "chat") tx.delete(chatPushEvent).where(and(eq(chatPushEvent.id, pending.messageId), eq(chatPushEvent.deviceId, pending.deviceId))).run();
         return { kind: "discarded" };
       }
       const job = tx.update(pushJob).set({
@@ -123,9 +124,20 @@ export class PushQueue implements OnApplicationBootstrap, OnModuleDestroy {
       const { endpoint, p256dh, auth } = device;
       return { kind: "claimed", job, delivery: {
         device: { endpoint, p256dh, auth }, identity, id: job.id,
-        payload: { deviceId: device.id, messageId: job.messageId, tag: job.id, timingRevision: device.timingRevision, ...(quick ? { kind: "quick-invite" as const } : {}) }, ttl,
+        payload: { deviceId: device.id, messageId: job.messageId, tag: job.id, timingRevision: device.timingRevision, ...(kind ? { kind } : {}) }, ttl,
       } };
     }, { behavior: "immediate" });
+  }
+
+  private source(db: Pick<Database, "select">, device: typeof pushDevice.$inferSelect, job: Job, now: Date) {
+    switch (job.category) {
+      case "direct-message":
+        return device.directMessages && eligibleDirectMessage(db, device.accountId, job.messageId, job);
+      case "quick-invite":
+        return device.quickInvites && eligibleQuickInvite(db, device.accountId, job.messageId, device.id, now);
+      default:
+        return eligibleChatEvent(db, device, job.messageId, now, job);
+    }
   }
 
   private finish(job: Job, { status, retryAfter }: PushResult, now: Date) {

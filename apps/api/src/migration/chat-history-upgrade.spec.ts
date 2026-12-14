@@ -1,6 +1,7 @@
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { preChatAlertDeviceColumns } from "../testing/pre-chat-alert-device.js";
 import Sqlite from "better-sqlite3";
 import { and, eq, exists, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/better-sqlite3";
@@ -56,7 +57,7 @@ function seedLegacyMeetups(db: Database, communityId: string, history: Synthetic
   }
 }
 
-function seedEligibility(db: Database, communityId: string, ownerId: string) {
+function seedEligibility(db: Database & { $client: Sqlite.Database }, communityId: string, ownerId: string) {
   db.insert(user).values({
     id: existingAccount, name: "Email-free fixture", email: placeholderEmail(existingAccount), emailFree: true,
     createdAt: fixtureInstant, updatedAt: fixtureInstant,
@@ -74,11 +75,10 @@ function seedEligibility(db: Database, communityId: string, ownerId: string) {
   db.insert(communityPasswordReset).values({
     communityId, actorId: ownerId, subjectId: existingMember, actorVersion: 1, subjectVersion: 1, tokenHash: "fixture-reset-marker", expiresAt,
   }).run();
-  db.insert(pushDevice).values({
-    id: "existing-device", accountId: existingAccount, sessionId: existingSession, endpoint: "https://push.example.test/fixture",
-    p256dh: "fixture-key", auth: "fixture-auth", timeZone: "UTC", quietFrom: "11:00", quietUntil: "13:00",
-    pausedUntil: null, timingRevision: 3, directMessages: true, quickInvites: true,
-  }).run();
+  db.$client.prepare(`INSERT INTO push_device (id, account_id, session_id, endpoint, p256dh, auth, time_zone,
+    quiet_from, quiet_until, timing_revision, direct_messages, quick_invites)
+    VALUES ('existing-device', ?, ?, 'https://push.example.test/fixture', 'fixture-key', 'fixture-auth', 'UTC',
+      '11:00', '13:00', 3, 1, 1)`).run(existingAccount, existingSession);
   db.insert(pushJob).values({
     id: "existing-job", category: "direct-message", communityId, deviceId: "existing-device", actorId: ownerId,
     recipientId: existingMember, messageId: "existing-push-reference", expiresAt, availableAt: fixtureInstant,
@@ -90,8 +90,8 @@ function existingRows(db: Database, communityId: string) {
     account: findActivePlatformAccount(db, existingAccount),
     passkeys: db.select().from(passkey).all(),
     sessions: db.select().from(session).all(),
-    devices: db.select().from(pushDevice).all(),
-    eligibleDevices: db.select().from(pushDevice).where(exists(activePushSession(db, fixtureInstant))).all(),
+    devices: db.select(preChatAlertDeviceColumns).from(pushDevice).all(),
+    eligibleDevices: db.select(preChatAlertDeviceColumns).from(pushDevice).where(exists(activePushSession(db, fixtureInstant))).all(),
     pushJobs: db.select().from(pushJob).all(),
     quickInviteEvents: db.select().from(quickInvitePushEvent).all(),
     recovery: db.select().from(communityPasswordReset).all(),

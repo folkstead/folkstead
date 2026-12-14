@@ -1,6 +1,6 @@
 import { and, eq, or } from "drizzle-orm";
 import type { MemberLifecycleSource } from "#platform/api";
-import { communityPasswordReset, notificationPreference, pushJob, quickInvitePushEvent, virtueCrewIdentity } from "../db/schema.js";
+import { chatPushEvent, communityPasswordReset, notificationPreference, pushJob, quickInvitePushEvent, virtueCrewIdentity } from "../db/schema.js";
 
 export const memberRemovalLifecycle: MemberLifecycleSource = {
   joined: () => undefined,
@@ -9,7 +9,7 @@ export const memberRemovalLifecycle: MemberLifecycleSource = {
   accountDeleted: () => undefined,
   removed(tx, { communityId, membershipId }) {
     tx.delete(notificationPreference).where(eq(notificationPreference.membershipId, membershipId)).run();
-    for (const table of [pushJob, quickInvitePushEvent]) {
+    for (const table of [pushJob, quickInvitePushEvent, chatPushEvent]) {
       tx.delete(table).where(and(eq(table.communityId, communityId), or(eq(table.actorId, membershipId), eq(table.recipientId, membershipId)))).run();
     }
     tx.delete(communityPasswordReset).where(and(eq(communityPasswordReset.communityId, communityId), or(

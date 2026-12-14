@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createECDH, randomBytes, randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import sharp from "sharp";
 import { afterAll, beforeAll, expect, it } from "vitest";
@@ -6,7 +6,8 @@ import { z } from "zod";
 import { activityPageSchema } from "#contracts/activity-log";
 import { chatChangesSchema, chatMessageSchema, chatPageSchema } from "#contracts/chat";
 import { chatReportDetailSchema, chatReportPreviewSchema, chatReportReceiptSchema } from "#contracts/chat-reports";
-import { chatPhoto, meetup, meetupPhotoReport } from "../db/schema.js";
+import { chatPhoto, meetup, meetupPhotoReport, pushDevice, pushJob } from "../db/schema.js";
+import { noNotificationCategories } from "#contracts/notifications";
 import { membership } from "#platform/api/schema";
 import { openDirectFixture } from "../testing/direct-messages.js";
 import type { DirectFixture, DirectName } from "../testing/direct-messages.js";
@@ -24,7 +25,7 @@ const upload = (name: DirectName, key: string, consent = true) => fixture.app.re
 const photoSchema = z.looseObject({ id: z.uuid() });
 
 beforeAll(async () => {
-  fixture = await openDirectFixture("meetup-photos");
+  fixture = await openDirectFixture("meetup-photos", { push: () => Promise.resolve({ status: 201 }) });
   meetupId = randomUUID();
   const now = new Date();
   fixture.app.db.insert(meetup).values({
@@ -71,10 +72,23 @@ it("keeps a Gallery photo private in Chat cards, quotes, and changes, and withdr
   });
   expect((await post("dave", { meetupPhotoId: photo.id })).status).toBe(404);
   expect((await post("bob", { meetupPhotoId: photo.id, body: "Private title" })).status).toBe(400);
+  const endpoint = `https://updates.push.services.mozilla.com/wpush/v2/${randomUUID()}`;
+  for (const name of ["bob", "dave"] as const) {
+    expect((await fixture.app.request("/api/notifications/device", {
+      method: "PUT", cookie: fixture.cookies[name],
+      json: { endpoint: endpoint + "-" + name, categories: { ...noNotificationCategories, communityChat: true, reactions: true },
+        keys: { p256dh: createECDH("prime256v1").generateKeys().toString("base64url"), auth: randomBytes(16).toString("base64url") } },
+    })).status).toBe(200);
+  }
   const shared = await post("bob", { meetupPhotoId: photo.id });
   expect(shared.status).toBe(201);
   const sent = chatMessageSchema.parse(await shared.json());
   expect(sent.meetupPhoto).toMatchObject({ id: photo.id, meetupId, title: "Morning walk", available: true });
+  expect((await fixture.app.request(`${chatPath}/messages/${sent.id}/reactions`, {
+    method: "PUT", cookie: fixture.cookies.alice, json: { emoji: "like", active: true, operationKey: randomUUID() },
+  })).status).toBe(200);
+  expect(fixture.app.db.select().from(pushJob).all()).toEqual([]);
+  for (const name of ["bob", "dave"] as const) fixture.app.db.delete(pushDevice).where(eq(pushDevice.endpoint, endpoint + "-" + name)).run();
   const quoteResponse = await post("alice", { body: "Thanks for sharing!", quoteMessageId: sent.id });
   expect(quoteResponse.status).toBe(201);
   const quote = chatMessageSchema.parse(await quoteResponse.json());

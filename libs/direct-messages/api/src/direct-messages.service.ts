@@ -12,8 +12,8 @@ import type {
   CreateDirectMessage, DirectChanges, DirectConversation, DirectConversationList, DirectConversationsQuery, DirectMessage, DirectMessagePage,
   DirectSendBlockedReason, DirectUnreadSummary, OpenDirectConversation, RemoveDirectMessage,
 } from "#direct-messages/contracts";
-import { ChatArrivals, encodePageCursor, fingerprint, MESSAGE_PHOTOS, pageCursor, requirePhotos } from "#messaging/api";
-import type { MessagePhotos } from "#messaging/api";
+import { ChatArrivals, encodePageCursor, fingerprint, MESSAGE_PHOTOS, pageCursor, REACTION_PUSH, requirePhotos } from "#messaging/api";
+import type { MessagePhotos, ReactionPush } from "#messaging/api";
 import { newChatPoll, pollShowsTotals, projectChatPoll, updateChatPoll } from "#messaging/api";
 import type { Database, FeatureRow } from "#platform/api";
 import { activeCommunityMember, missingCommunity, DATABASE, featureEnabled, requireFeature } from "#platform/api";
@@ -159,6 +159,7 @@ export class DirectMessagesService {
     @Inject(ChatArrivals) private readonly arrivals: ChatArrivals,
     @Inject(MESSAGE_PHOTOS) private readonly photos: MessagePhotos,
     @Inject(DIRECT_MESSAGE_PUSH) private readonly push: DirectMessagePush,
+    @Inject(REACTION_PUSH) private readonly reactionPush: ReactionPush,
   ) {}
 
   subscribe(communityId: string, memberId: string, listener: (conversationId: string) => void) {
@@ -421,6 +422,9 @@ export class DirectMessagesService {
           eq(directMessageReaction.messageId, key.messageId), eq(directMessageReaction.memberId, key.memberId), eq(directMessageReaction.emoji, key.emoji),
         )).run();
       if (result.changes === 0) return row;
+      if (row.authorId !== participant.member.id) {
+        this.reactionPush(tx, { place: "direct", communityId, messageId, recipientId: row.authorId, actorId: participant.member.id, emoji: input.emoji }, input.active, new Date());
+      }
       return tx.update(directMessage).set({ reactionRevision: row.reactionRevision + 1 })
         .where(and(inConversation(participant.conversation), eq(directMessage.id, row.id))).returning().get();
     });

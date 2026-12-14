@@ -1,6 +1,8 @@
 import { check, foreignKey, index, integer, sqliteTable, text, unique, uniqueIndex } from "drizzle-orm/sqlite-core";
 import { sql } from "drizzle-orm";
-import { notificationDetails } from "#contracts/notifications";
+import { chatEmojis } from "#contracts/chat";
+import { chatPushCategories, notificationDetails } from "#contracts/notifications";
+import type { ChatNotificationPlace } from "#contracts/notifications";
 import { community, membership, user } from "#platform/api/schema";
 import { quickInvite } from "#meetups/api/schema";
 import { session } from "./auth.js";
@@ -14,6 +16,8 @@ export const notificationPreference = sqliteTable("notification_preference", {
   membershipId: text("membership_id").primaryKey().references(() => membership.id, { onDelete: "cascade" }),
   detail: text("detail", { enum: notificationDetails }).notNull().default("full"),
   muted: integer("muted", { mode: "boolean" }).notNull().default(false),
+  chatMuted: integer("chat_muted", { mode: "boolean" }).notNull().default(false),
+  announcementsMuted: integer("announcements_muted", { mode: "boolean" }).notNull().default(false),
 }, (table) => [check("notification_preference_detail", sql`${table.detail} in ('full', 'names', 'private')`)]);
 
 export const pushDevice = sqliteTable("push_device", {
@@ -31,6 +35,9 @@ export const pushDevice = sqliteTable("push_device", {
   timingRevision: integer("timing_revision").notNull().default(0),
   directMessages: integer("direct_messages", { mode: "boolean" }).notNull().default(true),
   quickInvites: integer("quick_invites", { mode: "boolean" }).notNull().default(false),
+  communityChat: integer("community_chat", { mode: "boolean" }).notNull().default(false),
+  announcements: integer("announcements", { mode: "boolean" }).notNull().default(false),
+  reactions: integer("reactions", { mode: "boolean" }).notNull().default(false),
 }, (table) => [index("push_device_account").on(table.accountId), uniqueIndex("push_device_session").on(table.sessionId)]);
 
 export const pushIdentity = sqliteTable("push_identity", {
@@ -39,14 +46,16 @@ export const pushIdentity = sqliteTable("push_identity", {
   privateKey: text("private_key").notNull(),
 }, (table) => [check("push_identity_singleton", sql`${table.id} = 1`)]);
 
+export const openChatWindow = sql`"category" = 'community-chat' AND "attempts" = 0`;
+
 export const pushJob = sqliteTable("push_job", {
   id: text("id").primaryKey(),
-  category: text("category", { enum: ["direct-message", "quick-invite"] }).notNull(),
+  category: text("category", { enum: ["direct-message", "quick-invite", ...chatPushCategories] }).notNull(),
   communityId: text("community_id").notNull(),
   recipientId: text("recipient_id").notNull(),
   actorId: text("actor_id").notNull(),
   deviceId: text("device_id").notNull().references(() => pushDevice.id, { onDelete: "cascade" }),
-  // The reference names a direct message or a quick-invite event, according to the category.
+  // The reference names a direct message or a category-specific event.
   messageId: text("message_id").notNull(),
   expiresAt: integer("expires_at", { mode: "timestamp_ms" }).notNull(),
   availableAt: integer("available_at", { mode: "timestamp_ms" }).notNull(),
@@ -57,6 +66,31 @@ export const pushJob = sqliteTable("push_job", {
   foreignKey({ columns: [table.communityId, table.actorId], foreignColumns: [membership.communityId, membership.id] }).onDelete("cascade"),
   unique("push_job_message_device").on(table.deviceId, table.category, table.messageId),
   index("push_job_due").on(table.availableAt),
+  uniqueIndex("push_job_chat_window").on(table.deviceId, table.communityId).where(openChatWindow),
+]);
+
+/** An opaque, device-bound reference for a current feed post or reaction lookup. */
+export const chatPushEvent = sqliteTable("chat_push_event", {
+  id: text("id").primaryKey(),
+  communityId: text("community_id").notNull(),
+  messageId: text("message_id").notNull(),
+  deviceId: text("device_id").notNull().references(() => pushDevice.id, { onDelete: "cascade" }),
+  recipientId: text("recipient_id").notNull(),
+  actorId: text("actor_id").notNull(),
+  place: text("place").$type<ChatNotificationPlace>().notNull(),
+  category: text("category", { enum: chatPushCategories }).notNull(),
+  emoji: text("emoji", { enum: chatEmojis }),
+  timingRevision: integer("timing_revision").notNull(),
+  expiresAt: integer("expires_at", { mode: "timestamp_ms" }).notNull(),
+}, (table) => [
+  foreignKey({ columns: [table.communityId, table.recipientId], foreignColumns: [membership.communityId, membership.id] }).onDelete("cascade"),
+  foreignKey({ columns: [table.communityId, table.actorId], foreignColumns: [membership.communityId, membership.id] }).onDelete("cascade"),
+  check("chat_push_event_source", sql`(${table.category} = 'reaction' and ${table.emoji} is not null and ${table.place} in ('community', 'announcements', 'direct'))
+    or (${table.category} = 'community-chat' and ${table.emoji} is null and ${table.place} = 'community')
+    or (${table.category} = 'announcements' and ${table.emoji} is null and ${table.place} = 'announcements')`),
+  index("chat_push_event_expiry").on(table.expiresAt),
+  index("chat_push_event_reaction").on(table.communityId, table.place, table.messageId, table.actorId, table.emoji),
+  index("chat_push_event_recipient").on(table.recipientId),
 ]);
 
 /** Kept until expiry so a delivered reference can be authorized and described after its queue job is removed. */

@@ -1,4 +1,4 @@
-import { notificationCategoriesSchema, notificationDeviceSchema, notificationDeviceStatusSchema, notificationKeySchema } from "@folkstead/contracts/notifications";
+import { noNotificationCategories, notificationCategoriesSchema, notificationDeviceSchema, notificationDeviceStatusSchema, notificationKeySchema } from "@folkstead/contracts/notifications";
 import type { NotificationCategories, NotificationTiming } from "@folkstead/contracts/notifications";
 import { api, ApiError, isNative, jsonPost, localZone } from "#platform/web";
 
@@ -89,7 +89,7 @@ export async function loadBrowserPush(signal: AbortSignal): Promise<AvailablePus
   const device = await confirmedSubscription(await registration.pushManager.getSubscription(), signal);
   const categories = device.on
     ? await api(`${pushDevicePath}/categories`, notificationCategoriesSchema, { signal })
-    : { directMessages: false, quickInvites: false };
+    : noNotificationCategories;
   return { availability, registration, publicKey, ...device, categories };
 }
 

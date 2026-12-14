@@ -56,6 +56,30 @@ describe("notification worker", () => {
     expect(confirmed).not.toHaveBeenCalled();
   });
 
+  it("shows only generic wording on an unreachable Chat lookup and routes an offline tap to the start page", async () => {
+    const reference = { ...push, kind: "chat", timingRevision: 2 };
+    const offline = () => Promise.resolve(undefined);
+    const notice = await notificationToShow(reference, offline, away);
+    expect(notice).toEqual({ title: "Folkstead", body: "New activity", data: null, tag: push.tag });
+    expect(await notificationDestination(notice?.data, offline)).toBe("/");
+    expect(await notificationToShow(reference, () => Promise.resolve<false>(false), away)).toBeUndefined();
+  });
+
+  it("allows confirmed feed or direct destinations and suppresses a focused feed", async () => {
+    const reference = { ...target, kind: "chat", timingRevision: 2 };
+    const payload = { ...reference, tag: push.tag };
+    for (const address of ["/c/sunday-table/chat", "/c/sunday-table/chat/announcements", path]) {
+      const confirmed = vi.fn(() => Promise.resolve({ ...alert, path: address }));
+      expect(await notificationToShow(payload, confirmed, (current) => Promise.resolve(current === address))).toBeUndefined();
+      const notice = await notificationToShow(payload, confirmed, away);
+      expect(notice?.data).toEqual(reference);
+      expect(await notificationDestination(notice?.data, confirmed)).toBe(address);
+      expect(confirmed).toHaveBeenLastCalledWith(reference, "open");
+    }
+    const invalid = () => Promise.resolve({ ...alert, path: "/c/sunday-table/chat/announcements/elsewhere" });
+    expect(await notificationToShow(payload, invalid, away)).toBeUndefined();
+  });
+
   it("drops invalid push ids and destinations outside the direct conversation route", async () => {
     expect(await notificationToShow({ ...push, deviceId: "../session" }, lookup, away)).toBeUndefined();
     for (const path of ["//example.test/", "/c/sunday-table/chat", "/c/sunday-table/chat/messages/../home", alert.path + "\n"]) {

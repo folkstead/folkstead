@@ -14,7 +14,7 @@ import { directConversationSchema, directMessagePageSchema } from "#direct-messa
 import { generatedInvitationSchema } from "#invitations/contracts";
 import { CommunityPhotoFiles } from "#platform/api";
 import { communityActivity, memberPhoto, memberPhotoRemoval, membership, user } from "#platform/api/schema";
-import { account, activityIdea, availableToCall, chatPhoto, chatReadPosition, communityPasswordReset, directBlock, directMute, meetup, meetupAttendanceSharing, meetupPhoto, notificationPreference,
+import { account, activityIdea, availableToCall, chatPhoto, chatPushEvent, chatReadPosition, communityPasswordReset, directBlock, directMute, meetup, meetupAttendanceSharing, meetupPhoto, notificationPreference,
   profileDateEntry, profileDateField, profileDateGrant, profileDateSettings, pushDevice, pushJob, quickInvite, quickInvitePushEvent, session, virtueCrewIdentity } from "../db/schema.js";
 import { openTestApp } from "../testing/test-app.js";
 import type { TestApp } from "../testing/test-app.js";
@@ -154,6 +154,14 @@ it("detaches identity, keeps scoped history and counterpart visibility, and rejo
     actorId: members.peer, recipientId: members.member, expiresAt: startAt, availableAt: startAt },
   { id: randomUUID(), category: "direct-message", messageId: randomUUID(), communityId: other.id, deviceId,
     actorId: other.members.peer, recipientId: other.members.member, expiresAt: startAt, availableAt: startAt }]).run();
+  const chatEventId = randomUUID();
+  const otherChatEventId = randomUUID();
+  app.db.insert(chatPushEvent).values([
+    { id: chatEventId, communityId, deviceId, messageId: randomUUID(), actorId: members.peer, recipientId: members.member,
+      category: "community-chat", place: "community", timingRevision: 0, expiresAt: startAt },
+    { id: otherChatEventId, communityId: other.id, deviceId, messageId: randomUUID(), actorId: other.members.peer, recipientId: other.members.member,
+      category: "community-chat", place: "community", timingRevision: 0, expiresAt: startAt },
+  ]).run();
 
   expect((await s.remove("admin")).status).toBe(204);
   expect(app.db.select().from(membership).where(eq(membership.id, members.member)).get()).toMatchObject({
@@ -168,6 +176,7 @@ it("detaches identity, keeps scoped history and counterpart visibility, and rejo
   expect(app.db.select().from(directBlock).where(eq(directBlock.conversationId, conversationId)).all()).toMatchObject([{ blockerId: members.peer }]);
   expect(app.db.select().from(pushJob).where(eq(pushJob.deviceId, deviceId)).all()).toMatchObject([{ communityId: other.id }]);
   expect(app.db.select().from(quickInvitePushEvent).where(eq(quickInvitePushEvent.id, eventId)).get()).toBeUndefined();
+  expect(app.db.select().from(chatPushEvent).where(eq(chatPushEvent.deviceId, deviceId)).all()).toMatchObject([{ id: otherChatEventId }]);
   expect(app.db.select().from(notificationPreference).where(eq(notificationPreference.membershipId, members.member)).get()).toBeUndefined();
   expect(app.db.select().from(notificationPreference).where(eq(notificationPreference.membershipId, other.members.member)).get()?.muted).toBe(true);
   expect(app.db.select().from(availableToCall).where(eq(availableToCall.membershipId, members.member)).get()).toBeUndefined();
