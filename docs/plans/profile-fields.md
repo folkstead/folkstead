@@ -582,45 +582,16 @@ continuing. Tasks run in order because later layers consume earlier contracts.
 
 ## Slice D: Refresh demo profile fields
 
-- **Status:** in progress
+- **Status:** merged in #357
 - **Merge:** after testing
 - **Parity:** D2
 
-Picked for a build by the user on 2026-12-14.
+Fresh and reset demo communities have familiar optional About fields with fictional examples, community-specific choices and dates, varied membership dates, and one consented First Game celebration. The [pinned Virtue Crew profile editor](https://github.com/octadecimal/virtue-crew/blob/59f08a4f1139973cdc8a1db63acb170598594282/client/src/profile.tsx#L201-L240) informed the optional introduction and separate sharing controls; Folkstead uses generic interests and location with community-configurable fields.
 
-**Outcome** All nine demo communities have familiar optional profile fields.
-Owners can still demonstrate community-specific fields and member sharing
-using the same editor. Apply decision 1 to demo fixtures.
+Rules:
 
-**Changes for members** Start with an About section containing About Me,
-Interests, Town or Region, and Website, using the existing Text and Link
-fields. Use fictional examples with a mix of shared, private, and blank
-values. Keep Birthday under Dates, using month and day and the existing
-sharing choices. Keep Social Group 1's Volunteer interests and Preferred
-contact together with its other About fields, and keep Samba 1's nested
-First Parade. In Social Group 1, use the existing Home town sample values for
-Town or Region. Replace the editable Joined fixture with varied community
-membership creation dates. Keep each date on or after the community's
-creation and consistent with seeded activity and join notices. Use First Game
-for Rummikub's existing celebration example, with the same consent and timing.
-
-Fresh demos and an explicit **Reset and reseed** get the new examples.
-**Seed examples** continues to fill missing settings on recognized fixtures
-and preserve saved layouts and values. An existing editable Joined field
-can remain in a saved layout until the owner archives it or resets the demo.
-Keep ordinary community creation and production data outside this seed change.
-
-**Reference** Carry forward the optional introduction and separate sharing
-controls. Folkstead's demo uses generic location and interests and keeps the
-fields configurable per community.
-[Virtue Crew profile editor](https://github.com/octadecimal/virtue-crew/blob/59f08a4f1139973cdc8a1db63acb170598594282/client/src/profile.tsx#L201-L240).
-
-**Verify** Check all nine fresh layouts, sample values and audiences, distinct
-membership months, Social Group 1's choices, Samba 1's nested date, and the
-seeded celebration's single consented post. Reseed an edited sandbox and
-confirm its settings survive.
-Reset a disposable sandbox and confirm the refreshed fields in Edit Profile
-and Admin → Profile Fields.
+- Seed examples preserves existing saved layouts and values; Reset and reseed refreshes disposable examples.
+- Demo membership dates must fit their community lifetime and fictional activity, and celebrations require member consent.
 
 ## Slice E: Show Member since on the bio
 
