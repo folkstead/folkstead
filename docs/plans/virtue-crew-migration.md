@@ -70,7 +70,7 @@ the parity row that must exist first.
 | --- | --- | --- |
 | `members` (login) | Platform account | Username, optional email, and password. Needs A1 |
 | `members` (Google link) | Google sign-in on the account | Needs A2 |
-| `members` (profile) | Community membership and profile | Display name carries over; display names are unique in both |
+| `members` (profile) | Community membership and profile | Display name carries over; display names are unique in both. Use a verified historical join date for Member since when available. Omit that fact if the date is unknown instead of displaying the import timestamp. Keep Last active unknown unless supported by community activity evidence. |
 | `members` (operator, admin flags) | Owner and admin roles | Needs AD1 |
 | `members` (inactive) | Suspended membership | |
 | Bio, phone, email, Meetup areas | Profile fields | Text, Phone, Email, and Choice fields the import creates for the community. Needs D2 to D4 |

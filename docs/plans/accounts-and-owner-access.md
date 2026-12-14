@@ -134,6 +134,9 @@ Policy, and how to delete an account.
 - The Privacy Policy must describe what this plan and the others actually do:
   what owners and admins can see, the 30-day report evidence, the 30-day
   backups, the 90-day activity log, photos, and notifications.
+- As [membership facts on the bio](profile-fields.md#slice-e-show-member-since-on-the-bio)
+  ship, cover the default visibility and opt-out for Member since, the opt-in
+  activity ranges, and the separate date available in Member Access.
 
 **Verify** The pages load signed out, at phone width, and from the native app.
 
