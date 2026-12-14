@@ -309,16 +309,18 @@ main { padding-top: 16px; }
   body:has(.topbar[data-breadcrumb]) { min-width: 0; }
 }
 /* At very narrow widths or enlarged text, the controls and 8ch of title can need a second row. */
-@media (max-width: 18.6875em) {
+@media (max-width: 620px) and (max-width: 18.6875em) {
   .shell:not(:has(.chat-page)):has(.topbar[data-breadcrumb]) {
-    --topbar-height: 80px;
-    --topbar-compact: 72px;
+    /* The breadcrumb's .9375rem text has a 1.2 line height. Leave room for that line and its spacing. */
+    --breadcrumb-title-row: max(28px, calc(1.125rem + 4px));
+    --topbar-height: calc(52px + var(--breadcrumb-title-row));
+    --topbar-compact: calc(44px + var(--breadcrumb-title-row));
   }
   .shell:not(:has(.chat-page)) .topbar[data-breadcrumb] {
     position: relative;
-    padding-block-end: 28px;
+    padding-block-end: var(--breadcrumb-title-row);
   }
-  .breadcrumb .breadcrumb-current { position: absolute; inset: auto 0 0; height: 28px; }
+  .breadcrumb .breadcrumb-current { position: absolute; inset: auto 0 0; height: var(--breadcrumb-title-row); }
 }
 
 @keyframes community-sheet-enter {

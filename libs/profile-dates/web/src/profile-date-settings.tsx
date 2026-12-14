@@ -291,7 +291,7 @@ function SettingsForm({ community, initial }: { community: Community; initial: P
   // The popup shows save errors beside its own buttons, so the page's bar leaves them out while it is open.
   const saveMessages = <>{conflictMessage}{errorMessage}</>;
 
-  if (unavailable) return <PageHeader title="This page is unavailable.">It may have been removed, or you may not have access to it.</PageHeader>;
+  if (unavailable) return <PageHeader title="This page is unavailable." ancestors={[]}>It may have been removed, or you may not have access to it.</PageHeader>;
   return <>
     <PageHeader eyebrow={community.name} title="Profile Fields" actions={<Segmented label="View" value={view} onChange={setView}
       options={[{ value: "edit", label: "Edit" }, { value: "preview", label: "Preview" }]} />}>

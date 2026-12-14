@@ -1,5 +1,5 @@
 import { Link, Outlet, useRouterState } from "@tanstack/react-router";
-import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { useCallback, useContext, useEffect, useId, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { areaForPath, communityAreas, communityTabs, enabledAreas, phoneBarTabs } from "@folkstead/contracts/areas";
 import type { AreaId, CommunityTab, ResolvedArea } from "@folkstead/contracts/areas";
@@ -9,6 +9,7 @@ import { Icon } from "@folkstead/ui/icons";
 import { useOnDemand } from "#platform/web";
 import { enterChatCommunity } from "#messaging/web/shell";
 import { areaWeb } from "../areas";
+import { CommunityTabsRefContext } from "../sticky-height";
 
 const countLimit = 99;
 const shownCount = (count: number) => count > countLimit ? countLimit + "+" : String(count);
@@ -38,6 +39,7 @@ export function CommunityFrame({ community, areas = communityAreas }: { communit
   const [counts, setCounts] = useState<UnreadCounts>({});
   const moreRef = useRef<HTMLDivElement>(null);
   const moreButtonRef = useRef<HTMLButtonElement>(null);
+  const tabsRef = useContext(CommunityTabsRefContext);
   const section = pathname.split("/")[3] ?? "";
   const unreadId = useId();
   const enabled = enabledAreas(community, areas);
@@ -74,7 +76,7 @@ export function CommunityFrame({ community, areas = communityAreas }: { communit
   return (
     <div className="community-view" data-theme={community.theme}>
       {tabs.map((tab) => count(tab) > 0 && <span key={tab.area} className="sr-only" id={`${unreadId}-${tab.area}`}>{count(tab)} unread in {tab.label}</span>)}
-      <nav className="community-nav" aria-label="Community">
+      <nav className="community-nav" aria-label="Community" ref={tabsRef}>
         {tabs.map((tab) => <TabLink key={tab.area} tab={tab} params={params} describedBy={describedBy(tab)}>{tab.label}{badge(tab)}</TabLink>)}
       </nav>
       <nav className="community-mobile-nav" aria-label="Community mobile">

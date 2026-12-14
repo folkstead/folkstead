@@ -1,6 +1,30 @@
 import { expect, test } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
-import { breadcrumbLink, createCommunity, fillDate, goToYourCommunities, inSampleView, invite, join, saveInspector, saveSettings, signIn, signOut, signUp } from "./fixtures.js";
+import { breadcrumbLink, createCommunity, createCommunityWithApi, fillDate, goToYourCommunities, inSampleView, invite, join, saveInspector, saveSettings, signIn, signOut, signUp } from "./fixtures.js";
+
+test("Profile Fields clears its Admin trail when an in-place save or reload loses access", async ({ page }) => {
+  await signUp(page, "profile-fields-unavailable@example.test");
+  const community = await createCommunityWithApi(page, "Profile Fields Unavailable", "Owner");
+  const path = `/c/${community.slug}/admin/profile-fields`;
+  const apiPath = `**/api/communities/${community.id}/profile-dates/settings`;
+  const header = page.getByRole("banner");
+  for (const conflict of [false, true]) {
+    await page.setViewportSize({ width: conflict ? 390 : 1280, height: 760 });
+    await page.goto(path);
+    await expect(await breadcrumbLink(page, "Back to Admin")).toHaveAttribute("href", `/c/${community.slug}/admin`);
+    await page.getByRole("button", { name: "Add date", exact: true }).click();
+    const inspector = page.getByRole("dialog");
+    await inspector.getByLabel("Field name", { exact: true }).fill("Birthday");
+    await page.route(apiPath, (route) => route.fulfill({ status: conflict && route.request().method() === "PUT" ? 409 : 404, json: {} }));
+    await inspector.getByRole("button", { name: "Add field", exact: true }).click();
+    if (conflict) await inspector.getByRole("button", { name: "Discard draft and reload", exact: true }).click();
+    await expect(page.getByRole("heading", { name: "This page is unavailable.", level: 1 })).toBeVisible();
+    await expect(header.getByRole("navigation", { name: "Breadcrumb" })).toHaveCount(0);
+    await expect(header.getByRole("link", { name: "folkstead", exact: true })).toHaveAttribute("href", "/communities");
+    await expect(page).toHaveURL(path);
+    await page.unroute(apiPath);
+  }
+});
 
 async function dragWidget(page: Page, source: Locator, target: Locator, expectDropTarget = true) {
   const from = await source.boundingBox();

@@ -37,7 +37,7 @@ import { DebugLinks, useDebugLinks } from "./debug-links";
 import { useDisclosure } from "./menu";
 import { useMediaQuery } from "./media-query";
 import { useScrolled } from "./scroll-state";
-import { useStickyHeight } from "./sticky-height";
+import { CommunityTabsRefContext, useStickyHeight } from "./sticky-height";
 
 /** Shows a thin progress line when a navigation is still pending after a short delay. */
 function RouteProgress() {
@@ -61,7 +61,7 @@ function Shell() {
   const pending = useRouterState({ select: (state) => state.status === "pending" });
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const shellRef = useRef<HTMLDivElement>(null);
-  const stickyHeight = useStickyHeight(shellRef, pathname);
+  const { stickyHeight, tabsRef } = useStickyHeight(shellRef);
   const mainRef = useRef<HTMLElement>(null);
   const [announcement, setAnnouncement] = useState("");
   const currentCommunity = useMatch({ from: community.id, shouldThrow: false, select: (match) => match.status === "success" ? match.context.community : undefined });
@@ -128,7 +128,9 @@ function Shell() {
           <TopBar email={email} current={currentCommunity} titles={titleStore} />
           <RouteProgress />
           <main id="main" tabIndex={-1} ref={mainRef} aria-busy={pending || undefined}>
-            <StickyHeightContext.Provider value={stickyHeight}><Outlet /></StickyHeightContext.Provider>
+            <CommunityTabsRefContext.Provider value={tabsRef}>
+              <StickyHeightContext.Provider value={stickyHeight}><Outlet /></StickyHeightContext.Provider>
+            </CommunityTabsRefContext.Provider>
           </main>
           <p className="sr-only" role="status">{announcement}</p>
           <Toast>{notice}</Toast>

@@ -124,6 +124,51 @@ test("on a desktop the bar shrinks to 44px, stays at the top, and docks the comm
   expect(await scrollPadding(page)).toBeGreaterThanOrEqual(88);
 });
 
+test("the header measures tabs that mount after entering a community in-app", async ({ page }) => {
+  await page.setViewportSize({ width: 621, height: 760 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await signUp(page, "sticky-enter-community@example.test");
+  const community = await createCommunityWithApi(page, "Sticky Entry", "Sticky owner");
+  await page.goto("/communities");
+  await page.addStyleTag({ content: ":root { font-size: 150%; }" });
+  const waiting = Promise.withResolvers<void>();
+  const communityApi = `**/api/communities/${community.slug}`;
+  await page.route(communityApi, async (route) => {
+    await waiting.promise;
+    await route.continue();
+  });
+  try {
+    await page.getByRole("main").getByRole("link", { name: community.name, exact: true }).press("Enter");
+    await expect(page.getByRole("main")).toHaveAttribute("aria-busy", "true");
+  } finally {
+    waiting.resolve();
+  }
+  await expect(page).toHaveURL(`/c/${community.slug}/home`);
+  const tabs = page.getByRole("navigation", { name: "Community", exact: true });
+  const header = page.getByRole("banner");
+  await expect(tabs).toBeVisible();
+  expect((await box(tabs)).height).toBeGreaterThan(44);
+  await expect.poll(() => scrollPadding(page)).toBeGreaterThanOrEqual((await box(header)).height + (await box(tabs)).height + 7);
+  await page.setViewportSize({ width: 1280, height: 760 });
+  await expect.poll(() => scrollPadding(page)).toBeLessThanOrEqual((await box(header)).height + (await box(tabs)).height + 9);
+
+  await page.setViewportSize({ width: 621, height: 760 });
+  await tabs.getByRole("link", { name: "Admin", exact: true }).press("Enter");
+  await page.getByRole("main").getByRole("link", { name: "Features", exact: true }).press("Enter");
+  const title = page.getByRole("heading", { name: "Features", level: 1 });
+  await expect(title).toBeVisible();
+  await makeTall(page);
+  await scrollTo(page, 400);
+  const current = header.locator('.breadcrumb-current [aria-current="page"]');
+  await expect(current).toHaveText("Features");
+  const occupied = (await box(header)).height + (await box(tabs)).height;
+  const edge = (await documentTop(title)) + (await box(title)).height - occupied;
+  await scrollTo(page, edge - 3);
+  await expect(current).toHaveCount(0);
+  await scrollTo(page, edge + 3);
+  await expect(current).toHaveText("Features");
+});
+
 test("on a phone the page title and its opted-in action move into the bar once the heading scrolls under it", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 700 });
   await signUp(page, "sticky-phone@example.test");
@@ -232,6 +277,23 @@ test("a direct nested Admin link has sticky ancestors on desktop and a named par
       await expect(page).toHaveURL(admin);
     }
   }
+
+  // Enlarge the text while still matching the narrow-screen rule for the extra row.
+  await page.goto(detail);
+  await page.addStyleTag({ content: ":root { font-size: 32px; }" });
+  expect(await page.evaluate(() => matchMedia("(max-width: 620px) and (max-width: 18.6875em)").matches)).toBe(true);
+  await makeTall(page);
+  await scrollTo(page, 400);
+  const header = page.getByRole("banner");
+  const current = header.locator('.breadcrumb-current [aria-current="page"]');
+  await expect(current).toHaveText("Discussions");
+  const lineHeight = await current.evaluate((element) => Number.parseFloat(getComputedStyle(element).lineHeight));
+  const bar = await box(header);
+  const label = await box(current);
+  expect(label.height).toBeGreaterThanOrEqual(Math.floor(lineHeight));
+  expect(label.y).toBeGreaterThanOrEqual(bar.y + 44);
+  expect(label.y + label.height).toBeLessThanOrEqual(bar.y + bar.height);
+  await expect.poll(() => scrollPadding(page)).toBeGreaterThanOrEqual(bar.height + 8);
 });
 
 test("Meetup parent links fit long titles, respect the docked tabs and clear when access changes", async ({ page }) => {
