@@ -530,13 +530,15 @@ login identifiers out of community payloads.
 - **Depends on:** Slice 6
 - **Parity:** J1, A1
 
-Add the unbound, expiring, single-use invitation path with policy checks and
-retry-safe creation. Preserve recipient-bound links and verified-email
-recovery. An admin can identify the intended recipient of an outstanding
-invitation using an optional community-private label. Keep the label out of
-recipient and member responses. Make unbound creation available with the owner
-control in Slice 1.
+Add the unbound, expiring, single-use invitation path with policy checks. Bind
+creation retries to a community-scoped operation identifier, store only the
+token hash, and let an authorized operator revoke and regenerate a lost link.
+Preserve recipient-bound links and verified-email recovery. The owner can
+identify the intended recipient using an optional community-private label.
+Keep the label out of recipient and member responses. Verify delegated access
+when the invitation permission ships in [Community Admin](community-admin.md#slice-10--admin-role).
+Make unbound creation available with the owner control in Slice 1.
 
 Verify expiry, revocation, competing acceptance, lost-response retry, and
 policy tightening after the link was issued. Check that the label appears only
-for admins with invitation access in the issuing community.
+to an authorized viewer in the issuing community.
