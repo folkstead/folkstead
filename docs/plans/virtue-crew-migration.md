@@ -329,7 +329,8 @@ The offline importer carries protected message photos, shared Meetups, and
 retained attendance notices in their original timelines. Run
 `pnpm migration:synthetic-identities --fixture protected-history` to reconcile
 three photos, three Meetup shares, and two attendance notices, one anonymous.
-The report separates omitted and unresolved references.
+The report separates omitted and unresolved references. Use `--fixture crew-media`
+to reconcile protected history, profiles, and shared feed mutes in one transaction.
 
 Rules:
 
