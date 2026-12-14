@@ -1,3 +1,6 @@
+import { chatHistoryReport } from "./chat-history-reconciliation.js";
+import type { countChatHistory } from "./chat-history-reconciliation.js";
+import type { prepareChatHistory } from "./prepare-chat-history.js";
 import type { ReferenceKind, SyntheticCommunity, SyntheticReference } from "./synthetic-fixtures.js";
 import type { MeetupDestinationCounts, prepareMeetupHistory } from "./import-meetups.js";
 
@@ -55,6 +58,8 @@ interface ImportEvidence {
   checked?: ReconciledDestination;
   history?: ReturnType<typeof prepareMeetupHistory> | undefined;
   checkedMeetups?: MeetupDestinationCounts | undefined;
+  chat?: ReturnType<typeof prepareChatHistory> | undefined;
+  checkedChat?: ReturnType<typeof countChatHistory> | undefined;
   invalidReferences?: ReadonlySet<SyntheticReference>;
 }
 
@@ -62,7 +67,8 @@ const emptyDestination: DestinationCounts = { communities: 0, accounts: 0, membe
 const emptyMeetups: MeetupDestinationCounts = { meetups: 0, meetupMappings: 0, meetupReplies: 0, meetupAttendanceNoticesDue: 0 };
 
 export function importReport(outcome: "committed" | "dry-run" | "refused", source: SyntheticCommunity, issues: ImportIssue[], evidence: ImportEvidence = {}) {
-  const { checked, invalidReferences, history, checkedMeetups } = evidence;
+  const { checked, invalidReferences, history, checkedMeetups, chat, checkedChat } = evidence;
+  const chatReport = source.chatHistory && chat && chatHistoryReport(outcome, source.chatHistory, chat, checkedChat);
   const acceptedMeetups = outcome === "refused" ? emptyMeetups : checkedMeetups ?? emptyMeetups;
   const meetupCounts = source.meetupHistory && history ? {
     meetups: disposition(acceptedMeetups.meetups, history.omittedMeetups,
@@ -72,11 +78,11 @@ export function importReport(outcome: "committed" | "dry-run" | "refused", sourc
   } : {};
   return {
     outcome,
-    counts: { ...sourceCounts(source, outcome === "refused" ? 0 : checked?.counts.mappings ?? 0, invalidReferences), ...meetupCounts },
-    issues: [...issues, ...(history?.issues ?? [])],
+    counts: { ...sourceCounts(source, outcome === "refused" ? 0 : checked?.counts.mappings ?? 0, invalidReferences), ...meetupCounts, ...chatReport?.counts },
+    issues: [...issues, ...(history?.issues ?? []), ...(chatReport?.issues ?? [])],
     ...(outcome === "committed" && checked ? { communityId: checked.communityId } : {}),
-    checkedDestination: { ...(checked?.counts ?? emptyDestination), ...(history && (checkedMeetups ?? emptyMeetups)) },
+    checkedDestination: { ...(checked?.counts ?? emptyDestination), ...(history && (checkedMeetups ?? emptyMeetups)), ...chatReport?.checkedDestination },
     destination: { ...(outcome === "committed" && checked ? checked.counts : emptyDestination),
-      ...(history && (outcome === "committed" ? acceptedMeetups : emptyMeetups)) },
+      ...(history && (outcome === "committed" ? acceptedMeetups : emptyMeetups)), ...chatReport?.destination },
   };
 }

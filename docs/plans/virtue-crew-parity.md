@@ -323,7 +323,7 @@ Source: `deploy/gce/`, `docs/operations.md`.
 | ID | Virtue Crew capability | Folkstead today | State | Gap or next step |
 | --- | --- | --- | --- | --- |
 | O1 | Hosting, hourly backups, and a restore check | Same pattern on the shared VM | Done | [Deployment](deployment.md) |
-| O2 | Existing members, messages, Meetups, and photos | Offline synthetic identities, ordinary Meetups, and replies with locked accounts and reconciliation | Partial | [Synthetic identities](virtue-crew-migration.md#slice-1--offline-synthetic-identities-and-reconciliation) and [ordinary Meetups and replies](virtue-crew-migration.md#slice-3--ordinary-meetups-and-replies). Account claims, additional history, real-data rehearsal, and cutover remain separate |
+| O2 | Existing members, messages, Meetups, and photos | Offline synthetic identities, Chat history, and ordinary Meetups with replies, locked accounts, and reconciliation | Partial | [Synthetic identities](virtue-crew-migration.md#slice-1--offline-synthetic-identities-and-reconciliation), [Chat history](virtue-crew-migration.md#slice-2--chat-and-direct-history), and [ordinary Meetups and replies](virtue-crew-migration.md#slice-3--ordinary-meetups-and-replies). Account claims, additional history, real-data rehearsal, and cutover remain separate |
 | O3 | Its own domain, Android package, and push keys | One Folkstead origin | Different by design | Decision 8. Redirecting the old domain and retiring the old app are cutover details |
 | O4 | A live production service | Public demo mode | Missing | Leaving demo mode and the launch prerequisites in [accounts](accounts-and-owner-access.md) |
 

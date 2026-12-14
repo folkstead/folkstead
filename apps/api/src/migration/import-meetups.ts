@@ -2,15 +2,15 @@ import { randomUUID } from "node:crypto";
 import { and, count, eq, isNotNull } from "drizzle-orm";
 import { durationSchema, meetupAnswerSchema } from "#contracts/meetup";
 import { meetup, meetupRsvp } from "#meetups/api/schema";
-import type { AppDatabase } from "../db/database.js";
+import type { Database } from "#platform/api";
 import { virtueCrewIdentity } from "../db/schema/virtue-crew-import.js";
 import { virtueCrewMeetup } from "../db/schema/virtue-crew-meetups.js";
 import type { ImportIssue } from "./import-reconciliation.js";
 import { fixtureInstant } from "./synthetic-fixtures.js";
 import type { SyntheticMeetup, SyntheticMeetupHistory, SyntheticMeetupReply } from "./synthetic-meetups.js";
 
-type ReadDatabase = Pick<AppDatabase, "select">;
-type Transaction = Parameters<Parameters<AppDatabase["transaction"]>[0]>[0];
+type ReadDatabase = Pick<Database, "select">;
+type WriteDatabase = Pick<Database, "select" | "insert">;
 type TimedMeetup = Pick<typeof meetup.$inferInsert, "status" | "startAt" | "createdAt"> & { mode: "online" | "in-person" };
 
 export interface MeetupDestinationCounts {
@@ -116,7 +116,7 @@ export function resolveImportedMeetupId(db: ReadDatabase, communityId: string, s
     .where(and(eq(virtueCrewMeetup.communityId, communityId), eq(virtueCrewMeetup.sourceId, sourceId))).get()?.id;
 }
 
-export function writeMeetupHistory(tx: Transaction, communityId: string, prepared: ReturnType<typeof prepareMeetupHistory>) {
+export function writeMeetupHistory(tx: WriteDatabase, communityId: string, prepared: ReturnType<typeof prepareMeetupHistory>) {
   const members = new Map(tx.select({ sourceId: virtueCrewIdentity.sourceId, id: virtueCrewIdentity.membershipId })
     .from(virtueCrewIdentity).where(and(eq(virtueCrewIdentity.communityId, communityId), eq(virtueCrewIdentity.sourceKind, "member")))
     .all().map(({ sourceId, id }) => [sourceId, id]));

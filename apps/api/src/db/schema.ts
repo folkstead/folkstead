@@ -3,6 +3,7 @@
 export * from "./schema/auth.js";
 export * from "./schema/staff.js";
 export * from "./schema/notifications.js";
+export * from "./schema/virtue-crew-chat-import.js";
 export * from "./schema/virtue-crew-import.js";
 export * from "./schema/virtue-crew-meetups.js";
 export {
