@@ -335,9 +335,12 @@ Each slice is its own PR. They come after the
 
 ### Slice 1 · Username and password without an email
 
-- **Status:** proposed
+- **Status:** in progress
 - **Depends on:** Slice 5, Slice 6, Slice 7
 - **Parity:** A1
+- **Merge:** on green
+
+Picked for a build by the user on Dec 13, 2026.
 
 It is what the [migration](virtue-crew-migration.md) needs for members who have
 no email.
@@ -488,8 +491,11 @@ reloads as the second account, and nothing was written as either.
 
 ### Slice 5 · Invitation-bound account staging
 
-- **Status:** proposed
+- **Status:** in progress
 - **Parity:** A1
+- **Merge:** on green
+
+Picked for a build by the user on Dec 13, 2026.
 
 Implement the staged registration foundation against the production migrations
 and Drizzle adapter. Bind one inactive account to a valid enrollment and keep
@@ -508,9 +514,12 @@ that staged accounts have no ordinary platform or community access.
 
 ### Slice 6 · Community email eligibility
 
-- **Status:** proposed
+- **Status:** in progress
 - **Depends on:** Slice 5
 - **Parity:** A1
+- **Merge:** on green
+
+Picked for a build by the user on Dec 13, 2026.
 
 Add the owner policy and the account and membership checks described under
 [Authorization and policy changes](#authorization-and-policy-changes). Keep
@@ -526,9 +535,12 @@ login identifiers out of community payloads.
 
 ### Slice 7 · Unbound invitation links
 
-- **Status:** proposed
+- **Status:** in progress
 - **Depends on:** Slice 6
 - **Parity:** J1, A1
+- **Merge:** on green
+
+Picked for a build by the user on Dec 13, 2026.
 
 Add the unbound, expiring, single-use invitation path with policy checks. Bind
 creation retries to a community-scoped operation identifier, store only the
