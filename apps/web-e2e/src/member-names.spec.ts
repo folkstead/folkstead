@@ -6,7 +6,7 @@ const taken = "That name is already used in this community. Choose a different o
 test("member names are unique within a community, reusable across communities, and owners are labeled", async ({ page, browser }) => {
   test.setTimeout(150_000);
   const firstContext = await browser.newContext();
-  const secondContext = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  const secondContext = await browser.newContext({ viewport: { width: 320, height: 844 } });
   try {
     const first = await firstContext.newPage();
     const second = await secondContext.newPage();
@@ -38,10 +38,36 @@ test("member names are unique within a community, reusable across communities, a
     await second.goto("/c/name-table/members");
     const owner = second.getByRole("listitem").filter({ hasText: "Olive Owner" });
     await expect(owner.getByText("Owner", { exact: true })).toBeVisible();
-    await expect(second.getByRole("link", { name: "Olive Owner Owner", exact: true })).toBeVisible();
+    const ownerLink = second.getByRole("link", { name: "Olive Owner Owner", exact: true });
+    await expect(ownerLink).toBeVisible();
     await expect(second.getByRole("listitem").filter({ hasText: "Pat Fisher" }).getByText("Owner", { exact: true })).toHaveCount(0);
-    await expect(second.getByRole("listitem").filter({ hasText: "Robin Reed" })).toContainText("(You)");
+    const memberName = second.getByText("Pat Fisher", { exact: true });
+    await expect(memberName).toHaveCSS("font-size", "17px");
+    await expect(memberName).toHaveCSS("font-weight", "600");
+    const self = second.getByRole("listitem").filter({ hasText: "Robin Reed" }).getByText("(You)", { exact: true });
+    await expect(self).toHaveCSS("font-size", "14px");
+    await expect(self).toHaveCSS("font-weight", "400");
     expect(await second.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+
+    const badgeLabel = "AvailableToTalkAboutYourCommunityAndUpcomingEvents";
+    const badgeRoute = "**/api/communities/*/members/*/profile";
+    await second.route(badgeRoute, async (route) => {
+      const response = await route.fetch();
+      const profile: unknown = await response.json();
+      if (!response.ok() || !profile || typeof profile !== "object") throw new Error("Expected a shared member profile.");
+      await route.fulfill({ response, json: { ...profile, badges: [{ feature: "available-to-call", label: badgeLabel }] } });
+    });
+    await ownerLink.click();
+    const badge = second.getByText(badgeLabel, { exact: true });
+    await expect(badge).toBeVisible();
+    expect(await badge.evaluate((element) => element.getBoundingClientRect().right <= innerWidth)).toBe(true);
+    expect(await second.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    const empty = second.getByRole("heading", { name: "Nothing shared with you yet" }).locator("..");
+    const badgeBox = await badge.boundingBox();
+    const emptyBox = await empty.boundingBox();
+    if (!badgeBox || !emptyBox) throw new Error("Expected to see the profile badge and the following panel.");
+    expect(emptyBox.y - badgeBox.y - badgeBox.height).toBeCloseTo(24, 0);
+    await second.unroute(badgeRoute);
 
     await page.goto("/communities");
     await createCommunity(page, "Name Garden", "Olive Owner");

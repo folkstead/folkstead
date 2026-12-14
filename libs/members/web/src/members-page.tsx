@@ -16,7 +16,7 @@ export function MembersPage({ community, directory }: { community: Community; di
           <Link to="/c/$slug/members/$membershipId" params={{ slug: community.slug, membershipId: member.membershipId }}>
             <Avatar name={member.displayName} photo={memberPhoto(community.id, member.membershipId, member.photoVersion)} />
             <span className="member-name">{member.displayName}{member.membershipId === directory.viewerMembershipId
-              ? <span className="member-you"> (You)</span> : null}<MemberBadges badges={member.badges} /></span>
+              ? <span className="hint"> (You)</span> : null}<MemberBadges badges={member.badges} /></span>
             {member.owner && <Chip tone="accent">Owner</Chip>}
             <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m6 3 5 5-5 5" /></svg>
           </Link>

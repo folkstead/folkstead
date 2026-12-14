@@ -91,13 +91,15 @@ export function ProfileValueField({ field, communityName, draft, base, stale, bl
       {limit && <span className="hint" id={countId}>{current.length} / {limit.toLocaleString("en-US")}</span>}
       <InlineError id={errorId}>{error}</InlineError>
     </div>
-    <label className="check check-row">
-      <input type="checkbox" checked={draft.confirmed} aria-describedby={confirmHintId}
-        disabled={blocked || !hasValue}
-        onChange={(event) => onChange({ ...draft, confirmed: event.target.checked })} />
-      <span>Show this {noun} on my profile for members of {communityName}</span>
-    </label>
-    <p className="hint" id={confirmHintId}>{confirmHint}</p>
+    <div className="stack-tight">
+      <label className="check check-row">
+        <input type="checkbox" checked={draft.confirmed} aria-describedby={confirmHintId}
+          disabled={blocked || !hasValue}
+          onChange={(event) => onChange({ ...draft, confirmed: event.target.checked })} />
+        <span>Show this {noun} on my profile for members of {communityName}</span>
+      </label>
+      <p className="hint" id={confirmHintId}>{confirmHint}</p>
+    </div>
     {!stale && hasSaved && (base.confirmed
       ? <p><Chip tone="success">Shown on your profile</Chip></p>
       : <p><Chip>Draft</Chip> <span className="hint">Saved as a draft. Not shown on your profile yet.</span></p>)}
