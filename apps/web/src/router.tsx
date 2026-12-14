@@ -590,7 +590,7 @@ export const router = createRouter({
     signIn, signUp, forgotPassword, resetPassword, invitation,
     secure.addChildren([index, ...communitiesRoutes(secure), ...usualTimesRoutes(secure), notifications, help, community.addChildren([
       home, communityHelp, legacyWelcome, ...membersRoutes(community, { messageAction: { on: (current) => hasFeature(current, "direct-messages"), part: messageMemberAction } }),
-      ...discussionRoutes(community), ...meetupRoutes(community), ...chatRoutes(community), ...profileRoutes(community, { settings: [availableToCallSetting, attendancePrivacy] }),
+      ...discussionRoutes(community), ...meetupRoutes(community, messageMemberAction), ...chatRoutes(community), ...profileRoutes(community, { settings: [availableToCallSetting, attendancePrivacy] }),
       communityAdmin.addChildren(communityAdminRoutes(communityAdmin)), ...legacyCommunityAdminRoutes(community),
     ]), staffArea.addChildren([staffReports, staffReport, staffCommunities, staffCommunity])]),
     ...devRoutes(),

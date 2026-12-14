@@ -354,7 +354,9 @@ export function NewMessagePage({ community, directory, navigate }: { community: 
 }
 
 /** The Message action on another member's profile. Direct Messages off never renders it, so its list is never read. It waits for the list while unknown. */
-export function MessageMemberAction({ community, membershipId, navigate }: { community: Community; membershipId: string; navigate: Navigate }) {
+export function MessageMemberAction({ community, membershipId, navigate, label, disabled }: {
+  community: Community; membershipId: string; navigate?: Navigate; label?: string; disabled?: boolean;
+}) {
   const inbox = useDirectInbox(community.id);
   const opener = useOpenConversation(community, navigate);
   const on = hasFeature(community, "direct-messages");
@@ -363,8 +365,8 @@ export function MessageMemberAction({ community, membershipId, navigate }: { com
   }, [community.id, on, inbox.status]);
   if (!on || inbox.status !== "ready") return null;
   return <div className="chat-dm-profile-action">
-    <Button type="button" variant="secondary" pending={opener.pending !== undefined} aria-disabled={opener.pending !== undefined}
-      onClick={() => { if (opener.pending === undefined) void opener.open(membershipId); }}>Message</Button>
+    <Button type="button" variant={label ? "primary" : "secondary"} disabled={disabled} pending={opener.pending !== undefined} aria-disabled={opener.pending !== undefined}
+      onClick={() => { if (!disabled && opener.pending === undefined) void opener.open(membershipId); }}>{label ?? "Message"}</Button>
     <InlineError>{opener.error}</InlineError>
   </div>;
 }

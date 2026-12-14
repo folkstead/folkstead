@@ -7,13 +7,14 @@ import { dashboardMeetupLimit } from "#communities/contracts";
 import type { CommunitiesDashboard } from "#communities/contracts";
 import { meetupNoticeChangeSchema, meetupTimeOptions } from "#contracts/meetup";
 import type {
-  CreateMeetup, MeetupChangeField, MeetupChangeNotice, MeetupDetail, MeetupListQuery, MeetupNoticeChange, MeetupUpdateChange,
+  ChangeMeetupWelcome, CreateMeetup, MeetupChangeField, MeetupChangeNotice, MeetupDetail, MeetupListQuery, MeetupNoticeChange, MeetupUpdateChange,
   MeetupRsvp, MeetupSummary, MeetupTransition, SaveMeetupFeedback, UpdateMeetup,
 } from "#contracts/meetup";
 import { dashboardCommunityColumns, projectDashboardCommunity } from "#communities/api";
 import type { AreaMember } from "#communities/api";
 import type { Database } from "#platform/api";
 import { canWriteFeedback, feedbackFor, feedbackNote, hasFeedback } from "./meetup-feedback.js";
+import { changeWelcome, endWelcome, welcomeFor } from "./meetup-welcome.js";
 import { activeCommunityMember, featureEnabled, MemberVisibility, MembershipGuard, requireFeature, DATABASE } from "#platform/api";
 import { community, communityLogo, membership, user } from "#platform/api/schema";
 import { meetup, meetupAttendanceSharing, meetupChangeNotice, meetupFeedback, meetupMutation, meetupRsvp } from "./schema.js";
@@ -350,6 +351,7 @@ export class MeetupsService {
         ownAttendanceShown: attendanceShown(tx, communityId, actor.id),
         ...permissions(row, actor, now),
         feedback: featureEnabled(access, "meetup-feedback") ? feedbackFor(tx, this.visibility, row, actor.id, now) : null,
+        welcome: welcomeFor(tx, this.visibility, row, actor.id, own?.answer === "yes" && own.participationMode === "in-person", now),
       };
     });
   }
@@ -426,6 +428,7 @@ export class MeetupsService {
           eq(meetupRsvp.proposalRevision, change.input.proposalRevision), eq(meetupRsvp.memberId, actor.id),
         )).get();
         this.recordRsvp(tx, row, actor.id, change.input);
+        if (previous?.answer === "yes" && change.input.answer !== "yes") endWelcome(tx, row, actor.id);
         // A Yes becomes an attendance notice after a short delay; leaving Yes withdraws it. Same transaction as the RSVP.
         notice = this.attendance.settle(tx, {
           communityId, meetupId: id, memberId: actor.id, proposalRevision: change.input.proposalRevision,
@@ -450,6 +453,7 @@ export class MeetupsService {
             this.recordNotices(tx, row, update, version);
           }
           if (needsFreshReplies) {
+            endWelcome(tx, row);
             withdrawn = this.attendance.withdrawAll(tx, communityId, id, now);
             tx.update(meetup).set({ ...details, ...version, proposalRevision: row.proposalRevision + 1, status: "proposed" }).where(rowScope).run();
           } else if (update) {
@@ -461,6 +465,7 @@ export class MeetupsService {
           const canAct = change.action === "confirm" ? allowed.canConfirm : allowed.canCancel;
           if (!canAct) throw unavailable();
           if (change.action === "cancel") {
+            endWelcome(tx, row);
             this.recordNotices(tx, row, { kind: "cancelled" }, version);
             withdrawn = this.attendance.withdrawAll(tx, communityId, id, now);
           }
@@ -472,6 +477,27 @@ export class MeetupsService {
     }, { behavior: "immediate" });
     if (result.changed) this.chat.wake(communityId);
     if (result.pending) this.attendance.arm();
+    return { id };
+  }
+
+  updateWelcome(accountId: string, communityId: string, id: string, operationKey: string, input: ChangeMeetupWelcome) {
+    const currentFingerprint = fingerprint({ welcome: input });
+    this.db.transaction((tx) => {
+      const { membership: actor } = this.access(accountId, communityId);
+      const row = this.find(tx, communityId, id);
+      const receipt = { communityId, meetupId: id, memberId: actor.id, operationKey };
+      const previous = tx.select({ fingerprint: meetupMutation.fingerprint }).from(meetupMutation).where(and(
+        eq(meetupMutation.communityId, communityId), eq(meetupMutation.meetupId, id),
+        eq(meetupMutation.memberId, actor.id), eq(meetupMutation.operationKey, operationKey),
+      )).get();
+      if (previous) {
+        if (previous.fingerprint !== currentFingerprint) throw operationConflict();
+        return;
+      }
+      if (input.proposalRevision !== row.proposalRevision) throw stale();
+      if (!changeWelcome(tx, this.visibility, row, actor.id, input, new Date())) throw unavailable();
+      tx.insert(meetupMutation).values({ ...receipt, fingerprint: currentFingerprint }).run();
+    }, { behavior: "immediate" });
     return { id };
   }
 

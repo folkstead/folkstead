@@ -191,7 +191,7 @@ Source: `server/src/meetups.ts`, `server/src/meetup-series.ts`, `client/src/meet
 | M9 | Weekly and daily series with this-date or future changes | Meet again suggests one editable date a week later for the organizer | Partial | [Meetup follow-ups](meetup-follow-ups.md#standing-meetup-schedules) Slices 18–23 cover standing schedules, edit scopes, and synthetic import (decision 17). |
 | M10 | Add to Google Calendar or download a calendar file | Calendar download and phone calendar | Done | *Check* the Google Calendar link |
 | M11 | Shared Meetup photos with consent, removal, and reporting | None | Missing | [Meetup follow-ups](meetup-follow-ups.md) Slice 13 |
-| M12 | Welcome buddies: an arrival note, a volunteer, and requests | Arrival note on in-person and hybrid Meetups | Partial | Arrival note done in [Meetup follow-ups](meetup-follow-ups.md#8-arrival-note) Slice 8 (PR #128). Volunteers and requests remain: Slice 9 |
+| M12 | Welcome buddies: an arrival note, a volunteer, and requests | Arrival note on in-person and hybrid Meetups, and private greetings for confirmed in-person Meetups | Done | [Arrival note](meetup-follow-ups.md#8-arrival-note) (PR #128) and [Welcome buddies](meetup-follow-ups.md#9-welcome-buddies) (PR #315) |
 | M13 | Private feedback to the organizer after a Meetup | A private note to the organizer once a confirmed Meetup starts | Done | [Meetup follow-ups](meetup-follow-ups.md#10-private-feedback) Slice 10 (PR #133) |
 | M14 | Open Meetup pages update live | *Check* | Partial | Confirm what refreshes without a reload |
 

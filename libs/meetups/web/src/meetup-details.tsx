@@ -7,6 +7,7 @@ import type { MeetupDetail } from "@folkstead/contracts/meetup";
 import { Button, InlineError, Notice, PageHeader } from "@folkstead/ui/controls";
 import { Icon } from "@folkstead/ui/icons";
 import { isNative, NoticeContext, urls } from "#platform/web";
+import type { OnDemand } from "#platform/web";
 import { stageChatMeetup } from "#messaging/web/shell";
 import { formatMeetupCalendar } from "./meetup-calendar";
 import { answerLabels, declineReasonLabels, meetupCompleted, MeetupStatus, MeetupTime, modeLabels } from "./meetup-time";
@@ -14,12 +15,16 @@ import { useDeviceCalendar } from "./device-calendar/use-device-calendar";
 import { meetupPath, useMeetupResource, useMeetupWrite } from "./resource";
 import { UsualTimesReminderLine } from "#usual-times/web";
 import { MeetupFeedbackPanel } from "./meetup-feedback";
+import { MeetupWelcomePanel } from "./meetup-welcome";
+import type { WelcomeMessageAction } from "./meetup-welcome";
 import { RsvpControls } from "./rsvp-controls";
 import { meetupAncestors } from "./meetup-ancestors";
 
 type Transition = "confirm" | "cancel";
 
-export function MeetupDetails({ community, initial, account }: { community: Community; initial: MeetupDetail; account: string }) {
+export function MeetupDetails({ community, initial, account, messageAction }: {
+  community: Community; initial: MeetupDetail; account: string; messageAction?: OnDemand<WelcomeMessageAction> | undefined;
+}) {
   const path = meetupPath(community.id, initial.id);
   const namesOn = hasFeature(community, "attendee-names");
   const feedbackOn = hasFeature(community, "meetup-feedback");
@@ -220,6 +225,11 @@ export function MeetupDetails({ community, initial, account }: { community: Comm
             onAnswered={() => setAnsweredRsvps((count) => count + 1)} />
           <UsualTimesReminderLine check={answeredRsvps} />
         </section>
+        {meetup.welcome && <MeetupWelcomePanel key={meetup.proposalRevision} welcome={meetup.welcome} community={community}
+          proposalRevision={meetup.proposalRevision} expiresAt={start + meetup.durationMinutes * 60_000}
+          arrivalNoteAvailable={meetup.status === "confirmed" && meetup.mode !== "online" && !!meetup.arrivalNote}
+          path={path} refreshing={refreshing} refresh={refresh} refreshError={refreshError} denyAccess={denyAccess}
+          messageAction={hasFeature(community, "direct-messages") ? messageAction : undefined} />}
         {feedbackOn && meetup.feedback && <MeetupFeedbackPanel feedback={meetup.feedback} meetup={meetup} path={path} refreshing={refreshing} refresh={refresh}
           refreshError={refreshError} denyAccess={denyAccess} />}
       </div>

@@ -31,6 +31,17 @@
 .meetup-facts dd { margin: 0; }
 .meetup-facts .button { margin-top: var(--space-2); }
 .meetup-section { border-top: 1px solid var(--border); padding-top: var(--space-4); }
+.meetup-welcome { grid-column: 1 / -1; }
+.meetup-welcome-picker { min-width: 0; }
+.meetup-welcome-picker legend { font-weight: 600; margin-bottom: var(--space-2); }
+.meetup-welcome-choices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2); }
+.meetup-welcome-choice { display: flex; align-items: center; gap: var(--space-2); min-height: 44px; padding: var(--space-2) var(--space-3); border: 1px solid var(--border-strong); border-radius: var(--radius-md); cursor: pointer; }
+.meetup-welcome-choice input { flex: none; accent-color: var(--primary); }
+.meetup-welcome-choice:has(:checked) { border-color: var(--primary); background: var(--secondary); }
+.meetup-welcome-choice:has(:focus-visible) { outline: 3px solid var(--ring); outline-offset: 2px; }
+.meetup-welcome-requests > li { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--space-2); padding-block: var(--space-2); }
+.meetup-welcome-requests > li + li { border-top: 1px solid var(--border); }
+@media (max-width: 620px) { .meetup-welcome-choices { grid-template-columns: minmax(0, 1fr); } }
 .meetup-counts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2); }
 .meetup-counts > div { display: grid; gap: 2px; padding: var(--space-2) var(--space-3); border-radius: var(--radius-md); background: var(--muted); }
 .meetup-counts dt { color: var(--muted-foreground); font-size: .8125rem; }

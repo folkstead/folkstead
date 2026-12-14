@@ -98,6 +98,31 @@ export const meetupFeedbackSchema = z.discriminatedUnion("role", [
   }),
 ]);
 
+const welcomeRevision = { proposalRevision: versionSchema };
+const welcomeRequest = { ...welcomeRevision, requestId: z.uuid() };
+export const changeMeetupWelcomeSchema = z.discriminatedUnion("action", [
+  z.strictObject({ ...welcomeRevision, action: z.literal("volunteer"), shareName: z.literal(true) }),
+  z.strictObject({ ...welcomeRevision, action: z.literal("stop") }),
+  z.strictObject({ ...welcomeRevision, action: z.literal("request"), offerId: z.uuid(), shareName: z.literal(true) }),
+  z.strictObject({ ...welcomeRequest, action: z.literal("accept") }),
+  z.strictObject({ ...welcomeRequest, action: z.literal("decline") }),
+  z.strictObject({ ...welcomeRequest, action: z.literal("cancel") }),
+]);
+
+const welcomePerson = z.strictObject({ id: z.uuid(), displayName: z.string() });
+const greetingPerson = welcomePerson.extend({ role: z.enum(["requester", "volunteer"]) });
+const meetupWelcomeSchema = z.strictObject({
+  canParticipate: z.boolean(),
+  volunteering: z.boolean(),
+  volunteers: z.array(welcomePerson),
+  incoming: z.array(welcomePerson),
+  greeting: z.discriminatedUnion("status", [
+    greetingPerson.extend({ status: z.literal("pending") }),
+    greetingPerson.extend({ status: z.literal("accepted"), membershipId: z.uuid() }),
+  ]).nullable(),
+  ended: z.boolean(),
+});
+
 export const meetupListQuerySchema = z.object({
   view: meetupViewSchema.default("upcoming"),
   cursor: z.uuid().optional(),
@@ -143,6 +168,7 @@ export const meetupDetailSchema = meetupSummarySchema.extend({
   canJoin: z.boolean(),
   feedback: meetupFeedbackSchema.nullable(),
   sourceIdea: activityIdeaLinkSchema.optional(),
+  welcome: meetupWelcomeSchema.nullable().optional(),
 });
 
 export const sharedMeetupSchema = meetupSummarySchema.omit({ organizerDisplayName: true }).extend({ version: versionSchema });
@@ -181,6 +207,8 @@ export type UpdateMeetup = z.infer<typeof updateMeetupSchema>;
 export type MeetupTransition = z.infer<typeof meetupTransitionSchema>;
 export type SaveMeetupFeedback = z.infer<typeof saveMeetupFeedbackSchema>;
 export type MeetupFeedback = z.infer<typeof meetupFeedbackSchema>;
+export type ChangeMeetupWelcome = z.infer<typeof changeMeetupWelcomeSchema>;
+export type MeetupWelcome = z.infer<typeof meetupWelcomeSchema>;
 export type MeetupDeclineReason = z.infer<typeof meetupDeclineReasonSchema>;
 export type MeetupRsvp = z.infer<typeof meetupRsvpSchema>;
 export type MeetupListQuery = z.infer<typeof meetupListQuerySchema>;
