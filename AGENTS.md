@@ -46,6 +46,7 @@
 - Use shared transient save-success confirmations; keep errors, retries, and persistent instructions inline.
 - Keep pending indicators inside existing controls or fixed slots. Preserve labels, dimensions, and content; disable actions that depend on fresh data.
 - The fast checks are `pnpm lint`, `pnpm typecheck`, and the touched unit tests with `pnpm test`. Before marking a PR ready, also run `pnpm build` and the `pnpm e2e` journeys for the features the change touches; CI runs the full journey suite.
+- For local fast checks on machines with ample CPU and memory, use `pnpm lint --parallel=12` and `pnpm typecheck --parallel=8`. These settings reduce uncached run times. Use the default concurrency on resource-constrained machines.
 - Start a feature worktree's preview with `pnpm dev:demo` from that worktree, as the [development guide](docs/development.md#local-demo) describes. Each checkout gets its own demo data and ports, so check the printed URL.
 - Use the repo-local [folkstead-serve skill](.agents/skills/folkstead-serve/SKILL.md) for `/folkstead-serve` and requests to run an isolated live preview that follows GitHub `master`.
 - Use the repo-local [folkstead-stop skill](.agents/skills/folkstead-stop/SKILL.md) for `/folkstead-stop` and explicit requests to stop that preview.
