@@ -278,7 +278,9 @@ function MemberDateEditor({ community, initial, onAccessDenied, onPhotoChanged, 
     };
     const changeDate = (value: string) => change({ ...draft, value: value === "-" ? "" : value, audience: "only-me" });
     const changeText = (value: string, country = draft.country) => change({ ...draft, value, country, audience: "only-me" });
-    const summaryId = "audience-summary-" + field.id;
+    const helpId = "date-help-" + field.id;
+    const errorId = "date-error-" + field.id;
+    const dateError = { "aria-invalid": error ? true : undefined, "aria-describedby": error ? errorId : undefined };
     const summary = audience === "community"
       ? "Every signed-in, active member of " + community.name + " can see this " + noun + "."
       : audience === "selected" ? describeRecipients(draft.recipients) : "Only you can see this " + noun + ".";
@@ -305,28 +307,27 @@ function MemberDateEditor({ community, initial, onAccessDenied, onPhotoChanged, 
           shared: audience === "community", recipientIds: audience === "selected" ? draft.recipients.map(({ membershipId }) => membershipId) : [],
         }, field.name + " saved.");
       }}>
-      {monthDay ? <>
-        <div>
-          <p className="font-semibold">{field.name}</p>
-          {field.helpText && <p className="hint reading-text">{field.helpText}</p>}
-        </div>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Field as="select" label={field.name + " month"} error={error} controlProps={{
-            value: month, disabled: inputsDisabled,
+      {monthDay ? <fieldset className="stack-tight profile-date-value" aria-describedby={field.helpText ? helpId : undefined}>
+        <legend className="profile-label">{field.name}</legend>
+        {field.helpText && <p className="hint reading-text" id={helpId}>{field.helpText}</p>}
+        <div className="grid gap-2 sm:grid-cols-2">
+          <Field as="select" label={field.name + " month"} controlProps={{
+            value: month, disabled: inputsDisabled, ...dateError,
             onChange: (event) => changeDate(event.target.value + "-" + day),
             children: <><option value="">Choose a month</option>{months.map((name, index) => (
               <option key={name} value={twoDigits(index + 1)}>{name}</option>
             ))}</>,
           }} />
           <Field as="select" label={field.name + " day"} controlProps={{
-            value: day, disabled: inputsDisabled, "aria-invalid": error ? true : undefined,
+            value: day, disabled: inputsDisabled, ...dateError,
             onChange: (event) => changeDate(month + "-" + event.target.value),
             children: <><option value="">Choose a day</option>{days.map((number) => (
               <option key={number} value={twoDigits(number)}>{number}</option>
             ))}</>,
           }} />
         </div>
-      </> : field.type === "phone" ? <PhoneInput name={field.name} helpText={field.helpText} error={error} disabled={inputsDisabled}
+        <InlineError id={errorId}>{error}</InlineError>
+      </fieldset> : field.type === "phone" ? <PhoneInput name={field.name} helpText={field.helpText} error={error} disabled={inputsDisabled}
         country={draft.country ?? base.country ?? "US"} text={draft.value} onChange={(country, text) => changeText(text, country)} />
         : <Field label={field.name} hint={field.helpText} error={error} controlProps={field.type === "email" ? {
           type: "email", autoComplete: "email", value: draft.value, disabled: inputsDisabled,
@@ -335,28 +336,30 @@ function MemberDateEditor({ community, initial, onAccessDenied, onPhotoChanged, 
           type: "date", value: draft.value, disabled: inputsDisabled,
           onChange: (event) => changeDate(event.target.value),
         }} />}
-      {canCommunity || canSelect ? <Field as="select" label={`Who can see ${field.name}?`} controlProps={{
-        value: audience, disabled: blocked || !complete, "aria-describedby": summaryId,
-        onChange: (event) => {
-          const next = event.target.value;
-          change({ ...draft, audience: next === "community" ? "community" : next === "selected" ? "selected" : "only-me" });
-        },
-        children: <>
-          <option value="only-me">Only Me</option>
-          {canSelect && <option value="selected">Selected Members</option>}
-          {canCommunity && <option value="community">Community Members</option>}
-        </>,
-      }} /> : <div className="stack-tight">
-        <p>Who can see {field.name}?</p>
-        <p className="hint">Only Me</p>
-      </div>}
-      <p className="hint" id={summaryId}>{summary}</p>
-      {audience === "selected" && <RecipientPicker fieldName={field.name} communitySlug={community.slug}
-        selected={draft.recipients} directory={directory} onLoad={() => void loadDirectory()}
-        disabled={blocked || !complete}
-        onChange={(recipients) => change({ ...draft, recipients })} />}
-      {unsavedAudience && <p className="hint">Save {field.name} to apply this change.</p>}
-      {recipientsMessage?.id === field.id && <InlineError>{recipientsMessage.message}</InlineError>}
+      <div className="profile-visibility">
+        {canCommunity || canSelect ? <Field as="select" label={`Who can see ${field.name}?`} hint={summary} controlProps={{
+          value: audience, disabled: blocked || !complete,
+          onChange: (event) => {
+            const next = event.target.value;
+            change({ ...draft, audience: next === "community" ? "community" : next === "selected" ? "selected" : "only-me" });
+          },
+          children: <>
+            <option value="only-me">Only Me</option>
+            {canSelect && <option value="selected">Selected Members</option>}
+            {canCommunity && <option value="community">Community Members</option>}
+          </>,
+        }} /> : <div className="stack-tight">
+          <p className="profile-label">Who can see {field.name}?</p>
+          <p className="hint">Only Me</p>
+          <p className="hint">{summary}</p>
+        </div>}
+        {audience === "selected" && <RecipientPicker fieldName={field.name} communitySlug={community.slug}
+          selected={draft.recipients} directory={directory} onLoad={() => void loadDirectory()}
+          disabled={blocked || !complete}
+          onChange={(recipients) => change({ ...draft, recipients })} />}
+        {unsavedAudience && <p className="hint">Save {field.name} to apply this change.</p>}
+        {recipientsMessage?.id === field.id && <InlineError>{recipientsMessage.message}</InlineError>}
+      </div>
       {stale && <div className="stack-tight">
         <p className="hint">
           {field.value ? <>Latest saved {noun} · <SavedValue field={{ ...field, value: field.value }} />
@@ -450,7 +453,7 @@ function MemberDateEditor({ community, initial, onAccessDenied, onPhotoChanged, 
         <p className="hint">Only you can see these. Their fields are no longer active.</p>
         <ul className="item-rows">
           {profile.inactiveEntries.map((field) => <li className="stack-tight inactive-date" key={field.id}>
-            <p className="font-semibold reading-text">{field.name}</p>
+            <p className="profile-label reading-text">{field.name}</p>
             {field.type === "choice" ? <p>{field.choices.join(", ")}</p>
               : field.type === "text" ? <p className="profile-text">{field.value}</p>
                 : field.type === "link" ? <p className="profile-text">{profileLinkDomain(field.value)} · {field.value}</p>

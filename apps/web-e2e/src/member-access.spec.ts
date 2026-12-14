@@ -92,7 +92,13 @@ test("owners delegate Admin access and limit what an admin sees", async ({ page,
     await access.getByRole("button", { name: "Admins", exact: true }).click();
     await expect(access.getByRole("list", { name: "Admins", exact: true }).getByText("Maya Brooks")).toBeVisible();
 
-    await admin.reload();
+    await admin.goto("/c/admin-circle/members");
+    const ownRow = admin.getByRole("link", { name: /Maya Brooks/ });
+    await expect(ownRow.getByText("(You)", { exact: true })).toBeVisible();
+    await expect(ownRow.getByText("Admin", { exact: true })).toBeVisible();
+    await expect(ownRow.getByText("Owner", { exact: true })).toHaveCount(0);
+
+    await admin.goto(root);
     const sections = admin.getByRole("navigation", { name: "Admin sections" });
     await expect(sections.getByRole("link", { name: "Community Details" })).toBeVisible();
     await expect(sections.getByRole("link", { name: "Profile Fields" })).toBeVisible();

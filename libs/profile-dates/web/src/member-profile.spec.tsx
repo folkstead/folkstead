@@ -81,8 +81,9 @@ it("keeps a leap-day draft after a conflict and asks for fresh sharing consent b
     }));
   }));
   act(() => root.render(<ProfileDateEditor community={community} initial={selfProfile} />));
-  expect(container.querySelector("h2")?.textContent).toBe("Celebrations");
-  expect(container.querySelector("h3")?.textContent).toBe("Personal dates");
+  expect([...container.querySelectorAll("h1, h2, h3")].map((heading) => [heading.tagName, heading.textContent])).toEqual([
+    ["H1", "Edit Profile"], ["H2", "Profile Photo"], ["H2", "Celebrations"], ["H3", "Personal dates"],
+  ]);
   const sharing = select("Who can see Birthday?");
   expect(sharing.value).toBe("community");
   choose(select("Birthday month"), "02");
@@ -109,6 +110,27 @@ it("keeps a leap-day draft after a conflict and asks for fresh sharing consent b
     { expectedRevision: 1, expectedVersion: 1, value: "02-29", shared: true, recipientIds: [] },
     { expectedRevision: 2, expectedVersion: 2, value: "02-29", shared: false, recipientIds: [] },
   ]);
+});
+
+it("links the invalid-date explanation to both Birthday controls", async () => {
+  const fetcher = vi.fn<typeof fetch>();
+  vi.stubGlobal("fetch", fetcher);
+  act(() => root.render(<ProfileDateEditor community={community} initial={selfProfile} />));
+  const month = select("Birthday month");
+  const day = select("Birthday day");
+  choose(month, "02");
+  choose(day, "31");
+
+  await click("Save Birthday");
+
+  const error = container.querySelector('[role="alert"]');
+  expect(error?.textContent).toBe("Enter a valid calendar date.");
+  for (const control of [month, day]) {
+    expect(control.getAttribute("aria-invalid")).toBe("true");
+    const description = control.getAttribute("aria-describedby");
+    expect(description && document.getElementById(description)).toBe(error);
+  }
+  expect(fetcher).not.toHaveBeenCalled();
 });
 
 it("deletes a member's saved date from an archived field and refreshes the list", async () => {

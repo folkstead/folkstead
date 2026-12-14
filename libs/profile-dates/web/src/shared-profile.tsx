@@ -54,7 +54,7 @@ export function SharedProfile({ profile, communityId, membershipId, communityNam
           {ids.map((id) => {
             const field = dates.get(id);
             return field && <div key={id}>
-              <dt className="hint">{field.name}</dt>
+              <dt>{field.name}</dt>
               <dd><ProfileFieldValue field={field} /></dd>
             </div>;
           })}

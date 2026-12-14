@@ -59,7 +59,7 @@ export function ProfileChoiceField({ field, communityName, draft, base, stale, b
     }}>
     <fieldset className="theme-field" aria-describedby={audienceId} disabled={pending !== undefined}>
       <legend>{field.name}</legend>
-      <div className="stack-tight">
+      <div className="profile-choice-controls">
         <p className="hint" id={audienceId}><Chip>Community Visible</Chip> Community Members can see {single ? "this choice" : "these choices"} once you confirm below.</p>
         {field.helpText && <p className="hint">{field.helpText}</p>}
         <ul className="choice-list choice-checks">
@@ -77,13 +77,15 @@ export function ProfileChoiceField({ field, communityName, draft, base, stale, b
             </label>
           </li>)}
         </ul>
-        <label className="check check-row">
-          <input type="checkbox" checked={draft.confirmed} aria-describedby={confirmHintId}
-            disabled={blocked || draft.optionIds.length === 0}
-            onChange={(event) => onChange({ ...draft, confirmed: event.target.checked })} />
-          <span>Show {single ? "this choice" : "these choices"} on my profile for members of {communityName}</span>
-        </label>
-        <p className="hint" id={confirmHintId}>{confirmHint}</p>
+        <div className="stack-tight">
+          <label className="check check-row">
+            <input type="checkbox" checked={draft.confirmed} aria-describedby={confirmHintId}
+              disabled={blocked || draft.optionIds.length === 0}
+              onChange={(event) => onChange({ ...draft, confirmed: event.target.checked })} />
+            <span>Show {single ? "this choice" : "these choices"} on my profile for members of {communityName}</span>
+          </label>
+          <p className="hint" id={confirmHintId}>{confirmHint}</p>
+        </div>
       </div>
     </fieldset>
     {!stale && hasSaved && (base.confirmed

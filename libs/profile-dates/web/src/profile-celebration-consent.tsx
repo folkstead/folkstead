@@ -42,7 +42,7 @@ export function CelebrationConsent({ communityId, celebration, onAccessDenied }:
     });
   }
 
-  return <div className="stack-tight">
+  return <div className="stack-tight profile-celebration">
     <label className="check check-row">
       <input type="checkbox" name="celebrate" checked={action.pending ? requested : consent} aria-describedby={hintId}
         disabled={action.pending} aria-busy={action.pending || undefined} onChange={(event) => save(event.target.checked)} />

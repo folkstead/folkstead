@@ -142,7 +142,7 @@ export function DateToolbox({ ids, disabled, onAdd }: {
     <div className="date-toolbox-widgets">
       {widgetKinds.map((kind) => <ToolboxWidget key={kind} kind={kind} id={ids[kind]} disabled={disabled} onAdd={() => onAdd(kind)} />)}
     </div>
-    <p className="date-toolbox-tip"><Icon name="lightbulb" size={14} /><span>Tip: Drag a widget into the layout, or select it to add one.</span></p>
+    <p className="date-toolbox-tip hint"><Icon name="lightbulb" size={14} /><span>Tip: Drag a widget into the layout, or select it to add one.</span></p>
   </section>;
 }
 
