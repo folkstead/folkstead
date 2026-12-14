@@ -199,23 +199,22 @@ location, changed proposal, selected reply and organizer view across time zones.
 
 ### Slice 5: Chat and discussions
 
-- **Status:** in progress
+- **Status:** merged in #310
 - **Depends on:** Slice 1
 - **Merge:** on green
 
-Picked for a build by the user on 2026-12-13.
+Chat now distinguishes senders, messages, quotes, shared items and timestamps
+while keeping its compact header and composer. The whole discussion row opens
+the topic, with activity just below the title and a two-line excerpt.
 
-**Outcome** Keep Chat's dedicated header, timeline and composer compact.
-Separate sender, message, quoted text, attachment, time and delivery state.
-Apply item, excerpt and attribution roles to discussion lists and full body
-type to topics and replies. Keep existing preview clamps confined to previews.
+Rules:
 
-**Changes for members** Messages lead over timestamps. An unread marker, failed
-send or topic outcome remains distinguishable without relying on color.
-
-**Verify** Run Chat and discussion journeys. Check a long quote, photo, unread
-boundary, retry, keyboard-open phone composer and return to the scroll position.
-Switch community with a draft and check isolation.
+- Use label type for Chat senders and shared item kinds, item type for linked
+  titles, support type for quotes, metadata for times and captions for dividers.
+- Keep discussion activity 4px below the title. Use body type for excerpts,
+  messages, topics, outcomes and replies. Limit lines only in previews.
+- Keep sender and quote targets at least 44px tall and failed sends readable
+  alongside Retry and Discard.
 
 ### Slice 6: Members and profiles
 
