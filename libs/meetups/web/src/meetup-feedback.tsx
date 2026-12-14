@@ -29,7 +29,7 @@ export function MeetupFeedbackPanel({ feedback, ...shared }: Shared & { feedback
 function OrganizerNotes({ feedback }: { feedback: OrganizerFeedback }) {
   return (
     <div className="stack">
-      <p className="hint">Only you can read feedback members send about this meetup.</p>
+      <p>Only you can read feedback members send about this meetup.</p>
       {feedback.notes.length === 0 ? <p>No feedback yet.</p> : feedback.notes.map((note, index) => (
         <div key={index} className="stack-tight">
           <h3>{note.authorDisplayName}</h3>
@@ -108,7 +108,7 @@ function AuthorNote({ feedback, meetup, path, refreshing, refresh, refreshError,
   );
   return (
     <div className="stack" aria-busy={action.pending}>
-      <p className="hint">Only {organizer} can read this. Your community name shows with it.</p>
+      <p>Only {organizer} can read this. Your community name shows with it.</p>
       <form className="form-stack" onSubmit={submit} noValidate>
         <Field as="textarea" label="Your feedback" hint="Up to 2,000 characters. You can edit or delete it later."
           error={action.status.fields.body?.[0]}

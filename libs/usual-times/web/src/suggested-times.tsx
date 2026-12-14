@@ -64,16 +64,18 @@ export function SuggestedTimes({ communityId, planningZone, disabled, actionLabe
   if (!data || data.suggestions.length === 0) return null;
   const zone = planningZone.trim();
   return (
-    <div className="suggested-times stack-tight" role="group" aria-label="Suggested times">
-      <h3 className="suggested-times-heading">Suggested times</h3>
-      <p className="hint">From the usual times {data.membersShared} of {data.membersTotal} members have shared.</p>
+    <div className="suggested-times" role="group" aria-label="Suggested times">
+      <div className="stack-tight">
+        <h3>Suggested times</h3>
+        <p className="hint">From the usual times {data.membersShared} of {data.membersTotal} members have shared.</p>
+      </div>
       <ul className="suggested-list">
         {data.suggestions.map(({ day, part, suits }) => {
           const label = suggestedLabel(day, part);
           const start = suggestedLocalStart(day, part, zone);
           return (
             <li key={day + part} className="suggested-row">
-              <span className="suggested-what">
+              <span className="stack-tight suggested-what">
                 <span className="suggested-label">{label}</span>
                 <span className="hint">Suits {suits} of {data.membersShared}</span>
               </span>

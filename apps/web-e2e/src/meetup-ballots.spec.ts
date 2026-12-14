@@ -75,9 +75,13 @@ test("a member finds a time with a ballot, members choose, and the organizer pro
     await section.getByRole("link", { name: /Garden supper/ }).click();
     await expect(voter.getByRole("heading", { name: "Garden supper", exact: true })).toBeVisible();
     await expect(voter.getByText("Open", { exact: true })).toBeVisible();
+    const ballotDetails = voter.getByRole("region", { name: "Ballot details", exact: true });
+    await expect(ballotDetails.getByText("90 minutes", { exact: true })).toHaveCSS("font-size", "16px");
     await expect(voter.getByText(/members? can make this|No one yet/)).toHaveCount(0);
     const boxes = voter.getByRole("group", { name: "Which times work for you?", exact: true }).getByRole("checkbox");
     await expect(boxes).toHaveCount(3);
+    await expect(voter.getByTestId("ballot-option").first().locator("time")).toHaveCSS("font-size", "16px");
+    await expect(voter.getByTestId("ballot-option").first().locator("time")).toHaveCSS("font-variant-numeric", "tabular-nums");
     await expect(voter.getByRole("button", { name: "Save my times", exact: true })).toBeDisabled();
     await boxes.nth(0).check();
     await boxes.nth(2).check();

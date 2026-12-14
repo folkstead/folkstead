@@ -168,22 +168,24 @@ Rules:
 
 ### Slice 4: Meetups and scheduling
 
-- **Status:** in progress
+- **Status:** merged in #313
 - **Depends on:** Slice 2
 - **Merge:** on green
 
-Picked for a build by the user on 2026-12-13.
+Meetup details and ballots now put the time or duration before the
+description. Saved replies stand out from organizer credits. Usual Times
+explains who can see availability before the grid.
 
-**Outcome** Preserve the featured treatment from Slices 1 and 2. Align
-ordinary cards, detail, organizer, time zone, location, status, reply controls,
-editor, ballots, availability and feedback in Meetups and Usual Times. Keep
-time and response state readable above ancillary notes. Preserve current defaults.
+Rules:
 
-**Changes for members** The same event has consistent emphasis on Home and
-Meetups. People can distinguish when it starts from who organized it.
-
-**Verify** Run meetups, meetup-ballots and usual-times. Check a long hybrid
-location, changed proposal, selected reply and organizer view across time zones.
+- Keep ordinary event titles and times 4px apart, even when status wraps.
+  Match the featured title and time on Home and Meetups.
+- Use tabular digits for times on ordinary cards, in details, in ballots
+  and in schedule comparisons.
+- Show the saved reply in foreground body text before organizer metadata.
+  Keep it distinct from an unsaved selection and the event status chip.
+- Keep account-wide scope and privacy guidance together above Usual Times.
+  Give day and time buttons the same visible control edge as individual slots.
 
 ### Slice 5: Chat and discussions
 

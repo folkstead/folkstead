@@ -312,6 +312,7 @@ test("featured meetup titles lead sections while linked community titles keep th
   await expect(category.locator('svg[aria-hidden="true"]')).toHaveCSS("width", "18px");
   await expect(next).toHaveCSS("border-top-width", "1px");
   await expect(next.locator("time")).toHaveCSS("font-size", "16px");
+  await expect(next.locator("time")).toHaveCSS("font-variant-numeric", "normal");
   await expect(title).toHaveCSS("font-size", "24px");
   await expect(title).toHaveCSS("font-weight", "700");
   await expect(section).toHaveCSS("font-size", "20px");
@@ -319,10 +320,13 @@ test("featured meetup titles lead sections while linked community titles keep th
   const confirmed = page.getByRole("heading", { name: "Next Confirmed Meetup", level: 2, exact: true });
   await expect(confirmed).toHaveCSS("font-size", "14px");
   await expect(confirmed.locator("svg")).toHaveCount(0);
-  const featured = page.locator(".meetup-next").getByRole("heading", { name: "Garden gathering" });
-  await expect(page.locator(".meetup-next")).toHaveCSS("border-top-width", "1px");
-  await expect(featured).toHaveCSS("font-size", "24px");
-  await expect(featured.getByRole("link")).toHaveCSS("font-weight", "700");
+  const featured = page.locator(".meetup-next");
+  const featuredTitle = featured.getByRole("heading", { name: "Garden gathering" });
+  await expect(featured).toHaveCSS("border-top-width", "1px");
+  await expect(featured.locator("time")).toHaveCSS("font-size", "16px");
+  await expect(featured.locator("time")).toHaveCSS("font-variant-numeric", "normal");
+  await expect(featuredTitle).toHaveCSS("font-size", "24px");
+  await expect(featuredTitle.getByRole("link")).toHaveCSS("font-weight", "700");
   await goToYourCommunities(page);
   const dashboard = page.getByRole("link", { name: "Communities Dashboard", exact: true });
   await expect(dashboard.locator(".item-title")).toHaveCSS("font-size", "17px");

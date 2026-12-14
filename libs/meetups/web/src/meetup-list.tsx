@@ -6,7 +6,7 @@ import { hasFeature } from "@folkstead/contracts/features";
 import { meetupPageSchema } from "@folkstead/contracts/meetup";
 import type { MeetupListSummary } from "@folkstead/contracts/meetup";
 import type { MeetupBallotList } from "#meetups/contracts";
-import { Button, Chip, EmptyState, InlineError, PageHeader } from "@folkstead/ui/controls";
+import { Button, EmptyState, InlineError, PageHeader } from "@folkstead/ui/controls";
 import { accessDenied, api, useAction, useOlderPages } from "#platform/web";
 import { BallotSection, useBallotList } from "./ballot-section";
 import { MeetupNoticeCard } from "./meetup-change-notice";
@@ -15,15 +15,22 @@ import { meetupListPath, useMeetupResource } from "./resource";
 import type { MeetupPage, MeetupView } from "./resource";
 
 function MeetupCard({ meetup, slug, featured = false }: { meetup: MeetupListSummary; slug: string; featured?: boolean }) {
+  const title = <h3 className={featured ? "featured-title" : undefined}><Link to="/c/$slug/meetups/$meetupId" params={{ slug, meetupId: meetup.id }}>{meetup.title}</Link></h3>;
+  const status = <MeetupStatus meetup={meetup} />;
+  const time = <MeetupTime meetup={meetup} />;
   return (
     <article className={featured ? "panel featured-surface linked-card meetup-card meetup-next" : "panel linked-card meetup-card"}>
-      <div className="meetup-card-heading">
-        <h3 className={featured ? "featured-title" : undefined}><Link to="/c/$slug/meetups/$meetupId" params={{ slug, meetupId: meetup.id }}>{meetup.title}</Link></h3>
-        <MeetupStatus meetup={meetup} />
-      </div>
-      <MeetupTime meetup={meetup} />
+      {featured ? <>
+        <div className="meetup-card-heading">{title}{status}</div>
+        {time}
+      </> : (
+        <div className="meetup-card-heading">
+          <div className="stack-tight">{title}{time}</div>
+          {status}
+        </div>
+      )}
+      {meetup.ownAnswer && <p className="meetup-saved-reply">Your reply: <strong>{answerLabels[meetup.ownAnswer]}</strong></p>}
       <p className="meta">{meetup.organizerDisplayName ? "Organized by " + meetup.organizerDisplayName : "Organizer unavailable"}</p>
-      {meetup.ownAnswer && <p><Chip tone="accent">Your reply: {answerLabels[meetup.ownAnswer]}</Chip></p>}
     </article>
   );
 }

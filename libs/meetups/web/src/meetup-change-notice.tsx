@@ -16,11 +16,9 @@ const minutes = new Intl.NumberFormat("en", { style: "unit", unit: "minute", uni
 function ComparisonRow({ label, time, duration }: { label: string; time: MeetupChangeNotice["currentTime"]; duration: number | undefined }) {
   return <div>
     <dt>{label}</dt>
-    <dd>
-      {time && <time dateTime={time.startAt}>{formatMeetupStart(time.startAt)}</time>}
-      <div className={time ? "meetup-comparison-meta hint" : "meetup-comparison-meta"}>
-        {duration !== undefined && <span>{minutes.format(duration)}</span>}
-      </div>
+    <dd className="stack-tight">
+      {time && <time className="meetup-time" dateTime={time.startAt}>{formatMeetupStart(time.startAt)}</time>}
+      {duration !== undefined && <span className="meetup-time">{minutes.format(duration)}</span>}
     </dd>
   </div>;
 }
