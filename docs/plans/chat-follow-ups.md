@@ -773,8 +773,10 @@ The slice covers:
 
 - **Status:** proposed
 - **Depends on:** Slice 9
-- **Gates:** user review of the tip wording
 - **Parity:** C15
+
+Use the [daily tip wording](help-and-community-pages.md#daily-tips) approved on
+Dec 14, 2026.
 
 The slice covers:
 
