@@ -36,6 +36,15 @@ test("members read ordered plain-text pages from Home, and links survive edits a
   await page.getByRole("link", { name: pagesTitle, exact: true }).click();
   await expect(page.getByText("No community pages yet.")).toBeVisible();
   await addPage(page, first, body);
+  let delayNextRefresh = true;
+  await page.route("**/settings/pages", async (route) => {
+    if (route.request().method() !== "GET" || !delayNextRefresh) return route.fallback();
+    delayNextRefresh = false;
+    const response = await route.fetch();
+    // Hold the second save's refreshed list so the third add can race it.
+    await new Promise<void>((resolve) => setTimeout(resolve, 1_000));
+    await route.fulfill({ response });
+  });
   await addPage(page, second, "The seed budget is $24.");
   await addPage(page, third, "Borrow a rake.");
   await expect(list.getByRole("heading")).toHaveText([`1. ${first}`, `2. ${second}`, `3. ${third}`]);

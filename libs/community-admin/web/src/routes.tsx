@@ -106,7 +106,11 @@ export function communityAdminRoutes(communityAdmin: CommunityAdminParent) {
     getParentRoute: () => communityAdmin,
     path: "/community-pages",
     beforeLoad: permissionGate("settings"),
-    loader: async ({ context, abortController }) => (await pages(context.community)).loadCommunityPages(context.community.id, abortController.signal),
+    loader: {
+      // A save must refresh the revision before the editor unlocks.
+      staleReloadMode: "blocking",
+      handler: async ({ context, abortController }) => (await pages(context.community)).loadCommunityPages(context.community.id, abortController.signal),
+    },
     component: function Pages() {
       const { AdminSection, CommunityPagesPage } = adminPages.loaded();
       const current = communityPages.useRouteContext<OwnRouter<typeof communityPages>>().community;
