@@ -32,7 +32,7 @@ export function CommunitiesPage({ communities }: { communities: Community[] }) {
                   <p className="reading-text clamp-2">{community.purpose}</p>
                   <p className="community-card-foot">
                     {community.membership.role === "owner" && <Chip tone="accent">Owner</Chip>}
-                    <span className="hint">Your name here is {community.membership.displayName}.</span>
+                    <span className="meta">Your name here is {community.membership.displayName}.</span>
                   </p>
                 </div>
               </li>
