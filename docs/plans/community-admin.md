@@ -639,14 +639,25 @@ Picked for a build by the user on Dec 13, 2026.
 
 Closes only part of AD2.
 
-Reference: `POST auth/activity` in [`auth.ts`](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/server/src/auth.ts).
+**Reference** Carry forward explicit reports from the visible, focused
+community view and reject reports from a stale session. Folkstead scopes
+reports to the current membership and stores its community-local date.
+Member Access shows that date alone and leaves it empty until the first
+report. Platform sign-in and imported history do not supply a fallback.
+[Virtue Crew endpoint](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/server/src/auth.ts#L575-L595)
+· [client reporting](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/client/src/main.tsx#L331-L363)
+· [admin projection](https://github.com/octadecimal/virtue-crew/blob/59f08a4f1139973cdc8a1db63acb170598594282/server/src/members.ts#L176-L189).
 
 **Outcome** The owner and admins can see when each member last used the
 community, to notice who has drifted away.
 
 - The member access list shows a last active date for this community only.
-- It is a date, not a time. Members are told in the Privacy Policy that
-  admins can see it, and cannot turn it off (decision 51).
+- Before launch with real members, the published Privacy Policy must disclose
+  that Folkstead records the last community-local date a member used each
+  community, that its owner and admins can see the date in Member Access,
+  and that members cannot turn off this collection or admin access
+  (decision 51). The [planned bio setting](profile-fields.md#slice-f-show-last-active-on-the-bio)
+  controls a separate audience.
 
 **Verify** That activity in one community never updates another, and that
 members cannot see each other's dates.
