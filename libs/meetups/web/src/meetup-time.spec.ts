@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { formatMeetupStart } from "./meetup-time";
+import { formatMeetupStart, nextMeetupTime } from "./meetup-time";
 
 const instant = "2026-03-14T18:05:00.000Z";
 const zoneName = /\b(?:EDT|EST|GMT|UTC|ET)\b|America|New_York|[+-]\d{1,2}:?\d{2}\b/;
@@ -28,5 +28,49 @@ describe("formatMeetupStart", () => {
     const formatted = formatMeetupStart(instant);
     expect(spaced(formatted)).toBe("Sat, Mar 14, 2026, 2:05 PM");
     expect(formatted).not.toMatch(zoneName);
+  });
+});
+
+describe("nextMeetupTime", () => {
+  const schedule = {
+    status: "confirmed", startAt: "2026-03-01T14:30:00.000Z", durationMinutes: 60, planningZone: "America/New_York",
+  } as const;
+  const source = { ...schedule, viewerIsOrganizer: true } as const;
+  const completedAt = Date.parse("2026-03-01T15:30:00.000Z");
+
+  it("keeps the organizer's wall time one local week later across a clock change", () => {
+    expect(nextMeetupTime(source, completedAt)).toEqual({ localStart: "2026-03-08T09:30", planningZone: "America/New_York" });
+    expect(nextMeetupTime(source, Date.parse("2026-03-08T13:29:59.999Z"))).toBeDefined();
+    expect(nextMeetupTime(source, Date.parse("2026-03-08T13:30:00.000Z"))).toBeUndefined();
+    expect(nextMeetupTime(source, Date.parse("2026-04-01T00:00:00.000Z"))).toBeUndefined();
+  });
+
+  it("uses the source zone for calendar rollover even if the viewer is in a different zone", () => {
+    pinDefaults();
+    const newYear = { ...source, startAt: "2026-12-25T11:15:00.000Z", planningZone: "Pacific/Auckland" };
+    expect(nextMeetupTime(newYear, Date.parse("2026-12-26T00:00:00.000Z")))
+      .toEqual({ localStart: "2027-01-02T00:15", planningZone: "Pacific/Auckland" });
+  });
+
+  it("keeps a future skipped wall time available for correction", () => {
+    const skipped = { ...source, startAt: "2026-03-01T07:30:00.000Z" };
+    expect(nextMeetupTime(skipped, Date.parse("2026-03-08T06:59:59.999Z")))
+      .toEqual({ localStart: "2026-03-08T02:30", planningZone: "America/New_York" });
+    expect(nextMeetupTime(skipped, Date.parse("2026-03-08T07:00:00.000Z"))).toBeUndefined();
+  });
+
+  it("keeps a repeated wall time without choosing an occurrence", () => {
+    const repeated = { ...source, startAt: "2026-10-25T05:30:00.000Z" };
+    const expected = { localStart: "2026-11-01T01:30", planningZone: "America/New_York" };
+    expect(nextMeetupTime(repeated, Date.parse("2026-11-01T05:00:00.000Z"))).toEqual(expected);
+    expect(nextMeetupTime(repeated, Date.parse("2026-11-01T06:00:00.000Z"))).toEqual(expected);
+    expect(nextMeetupTime(repeated, Date.parse("2026-11-01T06:30:00.000Z"))).toBeUndefined();
+  });
+
+  it("requires the organizer and a confirmed Meetup that has ended", () => {
+    expect(nextMeetupTime(schedule, completedAt)).toBeUndefined();
+    expect(nextMeetupTime({ ...source, status: "proposed" }, completedAt)).toBeUndefined();
+    expect(nextMeetupTime({ ...source, status: "cancelled" }, completedAt)).toBeUndefined();
+    expect(nextMeetupTime(source, completedAt - 1)).toBeUndefined();
   });
 });
