@@ -6,7 +6,7 @@ import type { AcceptInvitation, BoundInvitation, GenerateUnboundInvitation, Invi
 import { accountEligibleToJoin, assertDisplayNameAvailable, CommunitiesService } from "#communities/api";
 import type { AutomaticPosts, Database, MailService } from "#platform/api";
 import { invitation } from "./schema.js";
-import { APP_CONFIG, AUTOMATIC_POSTS, featureEnabled, isPlaceholderEmail, MAIL, MemberLifecycle, MembershipGuard, DATABASE, validation } from "#platform/api";
+import { APP_CONFIG, AUTOMATIC_POSTS, featureEnabled, isPlaceholderEmail, MAIL, MemberLifecycle, MembershipGuard, DATABASE, recordCommunityActivity, validation } from "#platform/api";
 import { community, membership, user } from "#platform/api/schema";
 
 const invitationLifetime = 7 * 24 * 60 * 60 * 1_000;
@@ -242,6 +242,7 @@ export class InvitationsService {
     }).run();
     // Each feature records what it keeps for a new member, even when its switch is off.
     this.lifecycle.joined(tx, { communityId: link.communityId, membershipId });
+    recordCommunityActivity(tx, { communityId: link.communityId, kind: "member-joined", actorId: membershipId, subjectId: membershipId }, now);
     // The join notice follows the lifecycle so the newcomer sees it.
     if (featureEnabled(link.features, "join-notices")) {
       this.posts.post(tx, { id: link.communityId, ...link.features }, { kind: "member-joined", memberId: membershipId }, now);

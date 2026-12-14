@@ -530,29 +530,28 @@ Rules:
 
 ## Slice 11 · Activity Log
 
-- **Status:** in progress
+- **Status:** merged in #329
 - **Depends on:** Slice 10
 - **Parity:** S4
 - **Merge:** on green
 
-Picked for a build by the user on Dec 13, 2026.
+Owners and delegated admins can review recent membership and moderation
+activity from Admin, with name search and older pages of 50 entries.
 
-Reference: [`admin-activity.ts`](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/server/src/admin-activity.ts).
+Rules:
 
-**Outcome** The owner and admins can see who did what to members and content,
-so moderation is accountable.
-
-- Recorded: a member joining, a display name or photo change, an admin
-  appointed or removed, a suspension or restore, a removal for good, and the
-  removal of a message, an Announcement, a Meetup, or a Meetup photo.
-- Each entry has the time, who acted, who it concerned, and a reason where
-  one was given. It never holds message text or a photo.
-- Searchable by name, newest first, 50 to a page.
-- Kept 90 days, then deleted (decision 38).
-- Admins see it unless the owner turns that off (decisions 21 and 22).
-
-**Verify** An entry for each recorded action, search by a current and an
-earlier name, deletion at 90 days, and isolation.
+- Each request checks current Activity Log permission in the community. Report
+  evidence and access remain governed by the existing reporting flow.
+- Records joins, profile-photo changes, display-name writes, appointments and
+  revocations, suspensions and restores, moderated Chat and Announcement
+  removals, and admin Meetup cancellations. Each recorded mutation and its
+  audit entry commit together.
+- Records the actor and subject's community display names, timestamp, and
+  supplied action reason. Search matches full current and former display names.
+  Rows show newest first and expire at 90 days.
+- The upgrade carries forward unexpired Folkstead Chat moderation records.
+  Permanent member removal and shared Meetup photo removal use the
+  transaction writer when their respective actions ship.
 
 ## Slice 12 · Add a Member Directly
 

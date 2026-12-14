@@ -302,7 +302,7 @@ it("resets created domain data, removes old logos, and rejects old invitation to
   ] as const) {
     expect(app.db.select().from(table).where(eq(column, id)).all()).toEqual([]);
   }
-  for (const table of [schema.invitation, platformSchema.communityLogo, schema.chatModerationAction, schema.chatMutation, schema.meetupMutation]) {
+  for (const table of [schema.invitation, platformSchema.communityLogo, platformSchema.communityActivity, schema.chatMutation, schema.meetupMutation]) {
     expect(app.db.select().from(table).all()).toEqual([]);
   }
   const next = await enter("mary-b");

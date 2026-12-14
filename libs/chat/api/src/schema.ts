@@ -224,22 +224,6 @@ export const chatMutation = sqliteTable("chat_mutation", {
   foreignKey({ columns: [table.communityId, table.feed, table.messageId], foreignColumns: [chatMessage.communityId, chatMessage.feed, chatMessage.id] }),
 ]);
 
-export const chatModerationAction = sqliteTable("chat_moderation_action", {
-  id: text("id").primaryKey(),
-  communityId: text("community_id").notNull(),
-  feed: text("feed", { enum: ["community", "announcements"] }).notNull(),
-  messageId: text("message_id").notNull(),
-  actorId: text("actor_id").notNull(),
-  targetId: text("target_id").notNull(),
-  reason: text("reason").notNull(),
-  createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
-}, (table) => [
-  foreignKey({ columns: [table.communityId, table.actorId], foreignColumns: [membership.communityId, membership.id] }),
-  foreignKey({ columns: [table.communityId, table.targetId], foreignColumns: [membership.communityId, membership.id] }),
-  foreignKey({ columns: [table.communityId, table.feed, table.messageId], foreignColumns: [chatMessage.communityId, chatMessage.feed, chatMessage.id] }),
-  index("chat_moderation_message").on(table.communityId, table.feed, table.messageId),
-]);
-
 // Evidence for a member report, stored apart from the live message so removal does not erase it.
 // The evidence text, attachment note, reason, and resolution note are purged once expiresAt passes.
 export const chatMessageReport = sqliteTable("chat_message_report", {

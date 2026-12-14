@@ -4,6 +4,7 @@ import Sqlite from "better-sqlite3";
 import { drizzle } from "drizzle-orm/better-sqlite3";
 import type { BetterSQLite3Database } from "drizzle-orm/better-sqlite3";
 import { migrate } from "drizzle-orm/better-sqlite3/migrator";
+import { comparableDisplayName } from "./display-names.js";
 
 /** The Nest token for the app's database. */
 export const DATABASE = Symbol("database");
@@ -30,6 +31,7 @@ export function openDatabase<TSchema extends Record<string, unknown>>(path: stri
   try {
     sqlite.pragma("foreign_keys = ON");
     sqlite.pragma("journal_mode = WAL");
+    sqlite.function("activity_name", { deterministic: true }, (name: unknown) => typeof name === "string" ? comparableDisplayName(name) : null);
     const db = drizzle(sqlite, { schema });
     const migrationsFolder = resolve("apps/api/migrations");
     migrate(db, { migrationsFolder });

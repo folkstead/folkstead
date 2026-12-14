@@ -400,6 +400,13 @@
       "when": 1797249209435,
       "tag": "0056_meetup_welcome",
       "breakpoints": true
+    },
+    {
+      "idx": 57,
+      "version": "6",
+      "when": 1797250274213,
+      "tag": "0057_community_activity",
+      "breakpoints": true
     }
   ]
 }

@@ -103,7 +103,18 @@ test("owners delegate Admin access and limit what an admin sees", async ({ page,
     await expect(sections.getByRole("link", { name: "Community Details" })).toBeVisible();
     await expect(sections.getByRole("link", { name: "Help Questions" })).toBeVisible();
     await expect(sections.getByRole("link", { name: "Profile Fields" })).toBeVisible();
-    await expect(sections.getByRole("link", { name: "Activity Log" })).toHaveCount(0);
+    await sections.getByRole("link", { name: "Activity Log", exact: true }).click();
+    const log = admin.getByRole("list", { name: "Activity entries", exact: true });
+    await expect(log.getByRole("listitem").first()).toContainText("Admin appointed");
+    await expect(log.getByRole("listitem").first()).toContainText("Member: Maya Brooks · By Circle Owner");
+    const search = admin.getByRole("searchbox", { name: "Display name", exact: true });
+    await search.fill("Maya");
+    await admin.getByRole("button", { name: "Search", exact: true }).click();
+    await expect(admin.getByText("No matching activity", { exact: true })).toBeVisible();
+    await search.fill("maya brooks");
+    await admin.getByRole("button", { name: "Search", exact: true }).click();
+    await expect(log.getByRole("listitem")).toHaveCount(2);
+    expect(await admin.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 
     await access.getByRole("button", { name: "Admin permissions" }).click();
     const permissions = page.getByRole("region", { name: "Admin Permissions", exact: true });
@@ -113,10 +124,15 @@ test("owners delegate Admin access and limit what an admin sees", async ({ page,
       await permission.click();
       await expect(permission).not.toBeChecked();
     }
-    await admin.reload();
+    await admin.evaluate(() => window.dispatchEvent(new Event("focus")));
+    await expect(log).toHaveCount(0);
+    await admin.goto(root + "/activity-log");
+    await expect(admin.getByRole("heading", { name: "This page is unavailable.", exact: true })).toBeVisible();
+    await admin.goto(root);
     await expect(sections.getByRole("link", { name: "Community Details" })).toHaveCount(0);
     await expect(sections.getByRole("link", { name: "Help Questions" })).toHaveCount(0);
     await expect(sections.getByRole("link", { name: "Profile Fields" })).toHaveCount(0);
+    await expect(sections.getByRole("link", { name: "Activity Log" })).toHaveCount(0);
     await expect(sections.getByRole("link", { name: "Reports" })).toBeVisible();
     await sections.getByRole("link", { name: "Members & Invitations" }).click();
     const adminAccess = admin.getByRole("region", { name: "Member Access", exact: true });

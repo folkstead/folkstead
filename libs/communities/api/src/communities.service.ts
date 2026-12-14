@@ -10,7 +10,7 @@ import { communityTabs, movableAreaIds } from "#contracts/areas";
 import type { UpdateNavigation } from "#contracts/areas";
 import type { FeatureSetting, FeatureSettings, UpdateFeature } from "#contracts/features";
 import { communityLogoVersion } from "./logo.service.js";
-import { communityFeatureAccess, communityFeatures, DATABASE, findActivePlatformAccount, MembershipGuard, missingCommunity, ScheduledPosts, storedAdminPermissions, storedFeatureSwitches, storedTabOrder } from "#platform/api";
+import { communityFeatureAccess, communityFeatures, DATABASE, findActivePlatformAccount, MembershipGuard, missingCommunity, recordCommunityActivity, ScheduledPosts, storedAdminPermissions, storedFeatureSwitches, storedTabOrder } from "#platform/api";
 import { community, membership } from "#platform/api/schema";
 import type { CommunityEmailPolicy } from "#platform/api/schema";
 
@@ -107,6 +107,7 @@ export class CommunitiesService {
         role: "owner",
         createdAt,
       }).returning().get();
+      recordCommunityActivity(tx, { communityId: created.id, kind: "member-joined", actorId: owner.id, subjectId: owner.id }, createdAt);
       return project({ community: created, membership: owner });
     }, { behavior: "immediate" });
   }

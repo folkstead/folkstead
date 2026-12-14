@@ -4,7 +4,7 @@ import { and, eq, ne } from "drizzle-orm";
 import sharp from "sharp";
 import { profilePhotoMaxBytes, profilePhotoSide } from "#contracts/profile-photo";
 import type { ProfilePhoto, ProfilePhotoCrop } from "#contracts/profile-photo";
-import { activeCommunityMember, APP_CONFIG, CommunityPhotoFiles, DATABASE, encodePhoto, MembershipGuard, missingCommunity, photoVersion } from "#platform/api";
+import { activeCommunityMember, APP_CONFIG, CommunityPhotoFiles, DATABASE, encodePhoto, MembershipGuard, missingCommunity, photoVersion, recordCommunityActivity } from "#platform/api";
 import type { Database } from "#platform/api";
 import { memberPhoto, membership, user } from "#platform/api/schema";
 
@@ -87,6 +87,7 @@ export class ProfilePhotoService {
         const replaced = tx.select({ storageKey: memberPhoto.storageKey }).from(memberPhoto).where(eq(memberPhoto.membershipId, membershipId)).get()?.storageKey;
         const values = { communityId, storageKey, operationKey, fingerprint, updatedAt: new Date() };
         tx.insert(memberPhoto).values({ membershipId, ...values }).onConflictDoUpdate({ target: memberPhoto.membershipId, set: values }).run();
+        if (!seeding) recordCommunityActivity(tx, { communityId, kind: "photo-changed", actorId: membershipId, subjectId: membershipId }, values.updatedAt);
         return { photoVersion: photoVersion(storageKey), replaced, stored: true };
       }, { behavior: "immediate" });
       if (!result.stored) {
@@ -103,10 +104,11 @@ export class ProfilePhotoService {
 
   // Removes the caller's own photo. Removing a photo that is already gone also succeeds.
   async remove(accountId: string, communityId: string) {
-    const member = this.memberships.require(accountId, communityId).membership;
     const removed = this.db.transaction((tx) => {
-      const current = tx.select({ storageKey: memberPhoto.storageKey }).from(memberPhoto).where(eq(memberPhoto.membershipId, member.id)).get();
-      if (current) tx.delete(memberPhoto).where(eq(memberPhoto.membershipId, member.id)).run();
+      const { membership: member } = this.memberships.require(accountId, communityId);
+      const scope = and(eq(memberPhoto.communityId, communityId), eq(memberPhoto.membershipId, member.id));
+      const current = tx.delete(memberPhoto).where(scope).returning({ storageKey: memberPhoto.storageKey }).get();
+      if (current) recordCommunityActivity(tx, { communityId, kind: "photo-changed", actorId: member.id, subjectId: member.id });
       return current?.storageKey;
     }, { behavior: "immediate" });
     if (removed) await this.discardQuietly(communityId, removed);

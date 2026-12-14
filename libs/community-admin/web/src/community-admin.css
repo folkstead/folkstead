@@ -61,3 +61,14 @@
 .admin-permission-options { display: grid; position: relative; gap: var(--space-1); }
 .admin-permission-options > .spinner { position: absolute; inset-block-start: var(--space-2); inset-inline-end: var(--space-2); }
 .member-rows .confirm-inset h3 { margin: 0; }
+.activity-search { display: grid; gap: var(--space-2); max-width: 28rem; }
+.activity-rows { list-style: none; }
+.activity-rows > li { padding-block: var(--space-3); overflow-wrap: anywhere; }
+.activity-rows > li:first-child { padding-top: 0; }
+.activity-rows > li:last-child { padding-bottom: 0; }
+.activity-entry-heading { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 var(--space-2); }
+@media (min-width: 441px) {
+  .activity-search { grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto auto auto; }
+  .activity-search .field { grid-row: span 3; grid-template-rows: subgrid; row-gap: var(--field-gap); }
+  .activity-search > div:last-child { grid-row: 2; }
+}
