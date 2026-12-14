@@ -155,8 +155,11 @@ Each slice is one PR with a user-visible outcome.
 ### Slice 1 · Notifications on this device, for direct messages
 
 - **Status:** proposed
-- **Gates:** mockup review of the Notifications page
 - **Parity:** N1, N5
+
+The user approved the [Notifications mockup](mockups/community-admin/10.html)
+on Dec 14, 2026. Select **Notifications** and use **First visit**, **Blocked**,
+or **iPhone or iPad** to inspect the relevant states.
 
 A member opens **Notifications** from the account menu, turns on direct
 messages for this device, and gets an alert when someone messages them.
