@@ -6,6 +6,7 @@ export const activityKinds = [
   "member-joined", "name-changed", "photo-changed", "admin-granted", "admin-revoked",
   "member-suspended", "member-restored", "member-removed", "message-removed", "announcement-removed",
   "meetup-cancelled", "meetup-removed", "meetup-photo-removed",
+  "password-reset-link-issued",
 ] as const;
 
 const activityCursor = z.string().regex(/^\d{1,15}\.[1-9]\d{0,14}$/);

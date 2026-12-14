@@ -14,8 +14,12 @@ export const contactEmailSchema = z.string().trim().toLowerCase().pipe(z.email()
   .refine((email) => !email.endsWith(reservedEmailDomain), "Enter a valid email address.");
 export const signInStatusSchema = z.object({ status: z.literal(true) });
 export const signInSettingsSchema = z.object({ username: z.string().nullable(), email: z.email().nullable() });
+export const communityPasswordResetLinkSchema = z.strictObject({ url: z.url(), expiresAt: z.iso.datetime() });
+export const communityPasswordResetSchema = z.strictObject({ token: z.string().regex(/^[A-Za-z0-9_-]{43}$/), password: newPasswordSchema });
+export const passwordResetNoticeSchema = z.strictObject({ noticeId: z.uuid() });
 export const accountSessionSchema = z.object({
   id: z.string().min(1),
   email: z.email().nullable(),
   useAccountIdForStorage: z.literal(true).optional(),
+  passwordResetNotice: z.uuid().optional(),
 });

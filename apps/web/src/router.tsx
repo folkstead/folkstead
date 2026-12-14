@@ -28,7 +28,7 @@ import { HelpPage } from "./routes/help";
 import { NotificationsPage } from "./routes/notifications";
 import { watchBrowserPush } from "./notifications/browser-push";
 import { usePushFocus } from "./notifications/push-focus";
-import { AuthPage } from "./routes/auth";
+import { AuthPage, PasswordResetNotice } from "./routes/auth";
 import { loadSignInSettings, SignInSettings, verifyEmailFragment } from "./routes/sign-in-settings";
 import { CommunityFrame } from "./routes/community-frame";
 import { CommunitySwitcher } from "./routes/community-switcher";
@@ -142,6 +142,7 @@ function Shell() {
           <TopBar session={session} current={currentCommunity} titles={titleStore} />
           <RouteProgress />
           <main id="main" tabIndex={-1} ref={mainRef} aria-busy={pending || undefined}>
+            {session?.passwordResetNotice && <PasswordResetNotice key={session.passwordResetNotice} noticeId={session.passwordResetNotice} />}
             <CommunityTabsRefContext.Provider value={tabsRef}>
               <StickyHeightContext.Provider value={stickyHeight}><Outlet /></StickyHeightContext.Provider>
             </CommunityTabsRefContext.Provider>
@@ -362,7 +363,10 @@ const resetPassword = createRoute({
   path: "/reset-password",
   validateSearch: (search: Record<string, unknown>): { token?: string } => typeof search.token === "string" ? { token: search.token } : {},
   component: function ResetPassword() {
-    return <AuthPage mode="reset" token={resetPassword.useSearch().token} />;
+    const hash = useRouterState({ select: (state) => state.location.hash });
+    const communityToken = new URLSearchParams(hash).get("communityReset") ?? undefined;
+    const { token } = resetPassword.useSearch();
+    return <AuthPage key={communityToken ?? token ?? "reset"} mode="reset" token={token} communityToken={communityToken} />;
   },
 });
 const secure = createRoute({

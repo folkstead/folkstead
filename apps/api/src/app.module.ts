@@ -1,8 +1,8 @@
 import "reflect-metadata";
 import { demoAdmission } from "./demo/admission.js";
 import { mountDemo } from "./demo/demo.js";
-import { Controller, Get, Inject, Module, Req, UseGuards } from "@nestjs/common";
-import { eq } from "drizzle-orm";
+import { Body, Controller, Get, HttpCode, Inject, Module, Post, Req, UseGuards } from "@nestjs/common";
+import { and, eq } from "drizzle-orm";
 import type { DynamicModule } from "@nestjs/common";
 import { dirname, resolve } from "node:path";
 import { NestFactory } from "@nestjs/core";
@@ -13,11 +13,12 @@ import express from "express";
 import type { Request } from "express";
 import type { AppConfig } from "./config.js";
 import { demoPasskeyOrigin } from "./config.js";
-import { accountChangedCode, accountHeader } from "../../../libs/contracts/src/account.js";
+import { accountChangedCode, accountHeader, passwordResetNoticeSchema } from "../../../libs/contracts/src/account.js";
 import { createAuth } from "./auth/auth.js";
 import type { PlatformAuth } from "./auth/auth.js";
 import { InvitationEnrollment } from "./auth/invitation-enrollment.js";
 import { InvitationEnrollmentController } from "./auth/invitation-enrollment.controller.js";
+import { CommunityPasswordResetController } from "./auth/community-password-reset.controller.js";
 import { areaSourcesFrom, CommunitiesModule, logoMaxBytes } from "#communities/api";
 import { ConversationsModule, DiscussionsShareable } from "#discussions/api";
 import { chatShareablesFrom } from "#messaging/api";
@@ -36,7 +37,7 @@ import { StaffModule } from "./staff/staff.module.js";
 import type { MailService } from "#platform/api";
 import type { Database } from "#platform/api";
 import { user } from "#platform/api/schema";
-import { APP_CONFIG, AUTH, MAIL, SessionGuard, platformAccount, readPlatformSession, MembershipGuard, DATABASE, memberExtensions, ScheduledPostsModule } from "#platform/api";
+import { APP_CONFIG, AUTH, MAIL, SessionGuard, platformAccount, readPlatformSession, MembershipGuard, DATABASE, memberExtensions, ScheduledPostsModule, validation } from "#platform/api";
 import { DirectMessagesModule, directMessageBlocks } from "#direct-messages/api";
 import { NotificationPreferences } from "./notifications/notification-preferences.js";
 import { NotificationsController } from "./notifications/notifications.controller.js";
@@ -62,9 +63,21 @@ class PlatformController {
   @UseGuards(SessionGuard)
   session(@Req() request: Request) {
     const { id, email } = platformAccount(request);
+    const account = this.db.select({ emailFree: user.emailFree, passwordResetNotice: user.passwordResetNotice }).from(user).where(eq(user.id, id)).get();
     // An account that joined without email already has device preferences keyed by its ID.
-    const admittedWithoutEmail = email !== null && this.db.select({ emailFree: user.emailFree }).from(user).where(eq(user.id, id)).get()?.emailFree;
-    return { id, email, ...(admittedWithoutEmail ? { useAccountIdForStorage: true } : {}) };
+    return { id, email, ...(email !== null && account?.emailFree ? { useAccountIdForStorage: true } : {}),
+      ...(account?.passwordResetNotice ? { passwordResetNotice: account.passwordResetNotice } : {}) };
+  }
+
+  @Post("session/password-reset-notice/acknowledge")
+  @UseGuards(SessionGuard)
+  @HttpCode(200)
+  acknowledgePasswordReset(@Req() request: Request, @Body() body: unknown) {
+    const { noticeId } = validation(passwordResetNoticeSchema, body);
+    this.db.update(user).set({ passwordResetNotice: null }).where(and(
+      eq(user.id, platformAccount(request).id), eq(user.passwordResetNotice, noticeId),
+    )).run();
+    return { status: true };
   }
 }
 
@@ -105,7 +118,7 @@ class AppModule {
         UsualTimesModule.register(database.db, auth), ProfileDatesModule.register(database.db, auth, members, scheduled),
         communities, InvitationsModule.register(database.db, auth, config, mail, communities, members, chatPosts),
         MembersModule.register(database.db, auth, config, members)],
-      controllers: [PlatformController, NotificationsController, ActivityLogController, InvitationEnrollmentController],
+      controllers: [PlatformController, NotificationsController, ActivityLogController, InvitationEnrollmentController, CommunityPasswordResetController],
       providers: [
         { provide: APP_CONFIG, useValue: config },
         { provide: DATABASE, useValue: database.db },
@@ -232,7 +245,7 @@ export async function createApp(config: AppConfig, mail: MailService, inbox?: Te
     if (admission) app.useGlobalInterceptors(admission.interceptor);
     const publicAuth = new Set([
       "/sign-up/email", "/sign-in/email", "/sign-in/username", "/sign-out",
-      "/verify-email", "/send-verification-email", "/request-password-reset", "/reset-password",
+      "/verify-email", "/send-verification-email", "/request-password-reset", "/reset-password", "/redeem-community-password-reset",
     ]);
     server.use("/api/auth", async (request, response, next) => {
       const path = request.path.replace(/\/+$/, "");

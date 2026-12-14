@@ -435,6 +435,13 @@
       "when": 1797254935847,
       "tag": "0061_quick_invites",
       "breakpoints": true
+    },
+    {
+      "idx": 62,
+      "version": "6",
+      "when": 1797255685277,
+      "tag": "0062_community_password_reset",
+      "breakpoints": true
     }
   ]
 }

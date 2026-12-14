@@ -3,3 +3,4 @@
 export * from "./schema/core.js";
 export * from "./schema/communities.js";
 export * from "./schema/activity-log.js";
+export * from "./schema/passkey.js";

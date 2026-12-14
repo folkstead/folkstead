@@ -4,8 +4,9 @@ import type { ReactNode } from "react";
 import { memberAccessEntrySchema, memberAccessListSchema } from "#members/contracts";
 import type { MemberAccessEntry, MemberAccessList } from "#members/contracts";
 import type { Community } from "@folkstead/contracts/community";
-import { Button, Chip, InlineError, Segmented } from "@folkstead/ui/controls";
-import { accessDenied, api, ApiError, communityPath, jsonPost } from "#platform/web";
+import { communityPasswordResetLinkSchema } from "@folkstead/contracts/account";
+import { Button, Chip, Field, InlineError, Segmented } from "@folkstead/ui/controls";
+import { accessDenied, api, ApiError, communityPath, isNative, jsonPost, useAction } from "#platform/web";
 
 type AccessFilter = "active" | "admins" | "suspended";
 type AccessSnapshot = MemberAccessList & { sequence: number };
@@ -159,7 +160,9 @@ export function MemberAccess({ community, initial, setNotice, permissionsControl
       {visible.length ? <ul className="item-rows member-rows" aria-label={filter === "admins" ? "Admins" : `${filter === "active" ? "Active" : "Suspended"} memberships`}>
         {visible.map((member) => {
           const actions = allowedActions(member, owner);
-          const open = expanded === member.membershipId && actions.length > 0;
+          const showReset = member.status === "active" && member.role !== "owner";
+          const hasActions = actions.length > 0 || showReset;
+          const open = expanded === member.membershipId && hasActions;
           const selected = open && confirmation?.version === member.accessVersion ? confirmation.action : undefined;
           const copy = selected && confirmations(member, community.name)[selected];
           const actionsId = "member-actions-" + member.membershipId;
@@ -174,7 +177,7 @@ export function MemberAccess({ community, initial, setNotice, permissionsControl
               </div>
               <div className="member-row-actions">
                 <Chip tone={member.status === "active" ? "success" : "danger"}>{member.status === "active" ? "Active" : "Suspended"}</Chip>
-                {actions.length > 0 && <Button type="button" data-member-action={member.membershipId} variant="secondary"
+                {hasActions && <Button type="button" data-member-action={member.membershipId} variant="secondary"
                   aria-expanded={open} aria-controls={open ? actionsId : undefined}
                   aria-label={(open ? "Close actions for " : "Manage ") + member.displayName}
                   disabled={pending || stale}
@@ -194,11 +197,15 @@ export function MemberAccess({ community, initial, setNotice, permissionsControl
                   </Button>
                   <Button type="button" variant="quiet" disabled={pending} onClick={() => cancel(member)}>Cancel</Button>
                 </div>
-              </> : <div className="row">
-                {actions.map((action) => <Button key={action} type="button" variant={danger(action) ? "danger" : "secondary"}
-                  disabled={pending || stale} onClick={() => setConfirmation({ action, version: member.accessVersion })}>
-                  {actionLabels[action]}
-                </Button>)}
+              </> : <div className="stack-tight">
+                {actions.length > 0 && <div className="row">
+                  {actions.map((action) => <Button key={action} type="button" variant={danger(action) ? "danger" : "secondary"}
+                    disabled={pending || stale} onClick={() => setConfirmation({ action, version: member.accessVersion })}>
+                    {actionLabels[action]}
+                  </Button>)}
+                </div>}
+                {showReset && <PasswordResetLink key={member.accessVersion} pendingAccess={pending || stale}
+                  path={path + "/" + encodeURIComponent(member.membershipId) + "/password-reset-link"} setNotice={setNotice} />}
               </div>}
             </div>}
           </li>;
@@ -210,4 +217,48 @@ export function MemberAccess({ community, initial, setNotice, permissionsControl
       </div>}
     </section>
   );
+}
+
+function PasswordResetLink({ path, pendingAccess, setNotice }: { path: string; pendingAccess: boolean; setNotice: (message: string) => void }) {
+  const router = useRouter();
+  const { pending, status, setStatus, run } = useAction();
+  const [url, setUrl] = useState<string>();
+
+  function generate() {
+    void run(async (isCurrent) => {
+      try {
+        const link = await api(path, communityPasswordResetLinkSchema, { method: "POST" });
+        if (!isCurrent()) return;
+        const canonical = new URL(link.url);
+        // A browser shares the site it is using. The native shell needs the public website's URL.
+        setUrl(isNative ? canonical.href : new URL(canonical.pathname + canonical.hash, location.origin).href);
+        setNotice("Password reset link created.");
+      } catch (error) {
+        if (accessDenied(error)) await router.invalidate();
+        if (error instanceof ApiError && error.code === "COMMUNITY_PASSWORD_RESET_INELIGIBLE") {
+          setStatus({ message: "A reset link is unavailable. Ask the member to use their own sign-in or recovery options.", fields: {} });
+        } else throw error;
+      }
+    }, "We couldn’t create a password reset link. Try again.");
+  }
+
+  async function copy(link: string) {
+    try {
+      await navigator.clipboard.writeText(link);
+      setNotice("Password reset link copied.");
+    } catch {
+      setStatus({ message: "Copy failed. Select the link and copy it manually.", fields: {} });
+    }
+  }
+
+  return <div className="stack-tight">
+    {url ? <>
+      <Field label="Password reset link" hint="This link works once and expires in 24 hours. Share it privately with the member." controlProps={{ readOnly: true, value: url }} />
+      <div className="row">
+        <Button type="button" variant="secondary" onClick={() => void copy(url)}>Copy reset link</Button>
+        <Button type="button" variant="quiet" onClick={() => { setUrl(undefined); setStatus({ message: "", fields: {} }); }}>Dismiss link</Button>
+      </div>
+    </> : <div><Button type="button" variant="secondary" disabled={pendingAccess} pending={pending} onClick={generate}>Create password reset link</Button></div>}
+    {status.message && <InlineError>{status.message}</InlineError>}
+  </div>;
 }

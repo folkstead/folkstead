@@ -1,5 +1,5 @@
 import { sqliteTable, integer, text, index } from "drizzle-orm/sqlite-core";
-import { user } from "#platform/api/schema";
+import { community, membership, user } from "#platform/api/schema";
 
 export const session = sqliteTable("session", {
   id: text("id").primaryKey(),
@@ -37,16 +37,12 @@ export const verification = sqliteTable("verification", {
   updatedAt: integer("updated_at", { mode: "timestamp_ms" }).notNull(),
 }, (table) => [index("verification_identifier").on(table.identifier)]);
 
-export const passkey = sqliteTable("passkey", {
-  id: text("id").primaryKey(),
-  name: text("name"),
-  publicKey: text("public_key").notNull(),
-  userId: text("user_id").notNull().references(() => user.id, { onDelete: "cascade" }),
-  credentialID: text("credential_id").notNull().unique(),
-  counter: integer("counter").notNull(),
-  deviceType: text("device_type").notNull(),
-  backedUp: integer("backed_up", { mode: "boolean" }).notNull(),
-  transports: text("transports"),
-  createdAt: integer("created_at", { mode: "timestamp_ms" }),
-  aaguid: text("aaguid"),
-}, (table) => [index("passkey_user").on(table.userId)]);
+export const communityPasswordReset = sqliteTable("community_password_reset", {
+  subjectId: text("subject_id").primaryKey().references(() => membership.id, { onDelete: "cascade" }),
+  communityId: text("community_id").notNull().references(() => community.id, { onDelete: "cascade" }),
+  actorId: text("actor_id").notNull().references(() => membership.id, { onDelete: "cascade" }),
+  actorVersion: integer("actor_version").notNull(),
+  subjectVersion: integer("subject_version").notNull(),
+  tokenHash: text("token_hash").notNull().unique(),
+  expiresAt: integer("expires_at", { mode: "timestamp_ms" }).notNull(),
+}, (table) => [index("community_password_reset_expiry").on(table.expiresAt)]);

@@ -1,7 +1,7 @@
 import { and, eq, or, sql } from "drizzle-orm";
 import type { AnySQLiteColumn } from "drizzle-orm/sqlite-core";
 import type { Database } from "./database.js";
-import { user } from "./schema.js";
+import { passkey, user } from "./schema.js";
 import { reservedEmailDomain as placeholderDomain } from "#contracts/account";
 
 export function placeholderEmail(accountId: string) {
@@ -33,4 +33,8 @@ export function findActivePlatformAccount(db: Pick<Database, "select">, id: stri
   const account = db.select({ id: user.id, email: user.email, emailVerified: user.emailVerified })
     .from(user).where(and(eq(user.id, id), activePlatformAccount())).get();
   if (account) return { id: account.id, email: account.emailVerified ? account.email : null };
+}
+
+export function hasPasskey(db: Pick<Database, "select">, accountId: string) {
+  return db.select({ id: passkey.id }).from(passkey).where(eq(passkey.userId, accountId)).get() !== undefined;
 }

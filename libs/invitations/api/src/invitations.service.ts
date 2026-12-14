@@ -6,7 +6,7 @@ import type { AcceptInvitation, BoundInvitation, GenerateUnboundInvitation, Invi
 import { accountEligibleToJoin, assertDisplayNameAvailable, CommunitiesService } from "#communities/api";
 import type { AutomaticPosts, Database, MailService } from "#platform/api";
 import { invitation } from "./schema.js";
-import { APP_CONFIG, AUTOMATIC_POSTS, featureEnabled, isPlaceholderEmail, MAIL, MemberLifecycle, MembershipGuard, DATABASE, recordCommunityActivity, validation } from "#platform/api";
+import { APP_CONFIG, AUTOMATIC_POSTS, featureEnabled, hasPasskey, isPlaceholderEmail, MAIL, MemberLifecycle, MembershipGuard, DATABASE, recordCommunityActivity, validation } from "#platform/api";
 import { community, membership, user } from "#platform/api/schema";
 
 const invitationLifetime = 7 * 24 * 60 * 60 * 1_000;
@@ -102,6 +102,7 @@ function requireEligibleRecipient(db: Pick<Database, "select">, link: Invitation
   const account = accountEligibleToJoin(db, link.communityId, accountId);
   if (!account) throw missing();
   requireInvitationRecipient(link, account.email);
+  return account;
 }
 
 function checkRecipient(db: Pick<Database, "select">, communityId: string, email: string, now: Date, replacing?: string) {
@@ -245,11 +246,15 @@ export class InvitationsService {
   }
 
   acceptInTransaction(tx: Transaction, link: InvitationLink, accountId: string, { displayName, guidelines }: AcceptInvitation, now: Date) {
-    requireEligibleRecipient(tx, link, accountId, now);
+    const account = requireEligibleRecipient(tx, link, accountId, now);
     const existing = tx.select({ id: membership.id }).from(membership).where(and(
       eq(membership.communityId, link.communityId), eq(membership.accountId, accountId),
     )).get();
     if (existing) throw new ConflictException({ code: "ALREADY_MEMBER" });
+    if (account.email === null && tx.select({ id: membership.id }).from(membership)
+      .where(eq(membership.accountId, accountId)).get() && !hasPasskey(tx, accountId)) {
+      throw new ConflictException({ code: "RECOVERY_METHOD_REQUIRED" });
+    }
     if (link.guidelines !== guidelines) throw new ConflictException({ code: "INVITATION_GUIDELINES_CHANGED" });
     assertDisplayNameAvailable(tx, link.communityId, displayName);
     const membershipId = randomUUID();

@@ -394,6 +394,14 @@ community's owner or an admin for a link to set a new one.
 expiry; sessions ended; the second-community gate; and an admin of another
 community refused.
 
+**Reference** Virtue Crew creates a single copyable 24-hour link in its admin
+[Members API](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/server/src/members.ts#L978-L1007)
+and opens a dedicated [password form](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/client/src/auth.tsx#L23-L70).
+Folkstead retains the copy-and-share flow and requires a fresh sign-in after
+the reset. It checks the issuing community and both memberships again when the
+link is used because Folkstead accounts can span communities. A new link
+replaces the previous one for the same member.
+
 
 ### Slice 3 · Sign in with Google
 

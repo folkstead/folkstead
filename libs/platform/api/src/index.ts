@@ -5,7 +5,7 @@ export type { Database } from "./database.js";
 export * from "./schema.js";
 export { AUTH, platformAccount, readPlatformSession, SessionGuard } from "./session.guard.js";
 export type { SessionAuth } from "./session.guard.js";
-export { activePlatformAccount, findActivePlatformAccount, isPlaceholderEmail, placeholderEmail } from "./account-eligibility.js";
+export { activePlatformAccount, findActivePlatformAccount, hasPasskey, isPlaceholderEmail, placeholderEmail } from "./account-eligibility.js";
 export { APP_CONFIG } from "./app-config.js";
 export { MAIL } from "./mail.js";
 export type { MailService, Message } from "./mail.js";
