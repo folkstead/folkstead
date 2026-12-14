@@ -1,0 +1,17 @@
+.notification-pair { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
+.notification-status { display: grid; justify-items: end; min-width: 5rem; }
+.notification-inset, .notification-sample-message { padding: var(--space-3); background: var(--muted); border-radius: var(--radius-md); }
+.notification-community { position: relative; border-top: 1px solid var(--border); padding-block: var(--space-4); }
+.notification-community-name { display: flex; min-width: 0; align-items: center; gap: var(--space-2); overflow-wrap: anywhere; }
+.notification-community-name > span { display: grid; flex: none; }
+.notification-community-name .mark { width: 32px; height: 32px; font-size: .9375rem; border-radius: var(--radius-sm); }
+.notification-check { min-height: 44px; }
+.notification-check input[role="switch"] { appearance: none; width: 36px; height: 22px; border: 1px solid var(--border-strong); border-radius: var(--radius-full); background: var(--field); cursor: pointer; }
+.notification-check input[role="switch"]::before { content: ""; display: block; width: 14px; height: 14px; margin: 3px; border-radius: 50%; background: var(--muted-foreground); }
+.notification-check input[role="switch"]:checked { background: var(--primary); border-color: var(--primary); }
+.notification-check input[role="switch"]:checked::before { margin-inline-start: 17px; background: var(--primary-foreground); }
+.notification-sample { display: grid; gap: var(--space-2); }
+.notification-sample-message { display: grid; overflow-wrap: anywhere; }
+.notification-save-status { position: absolute; inset-inline-end: 0; bottom: 0; }
+.notification-loading { display: grid; min-height: 12rem; place-items: center; }
+.notification-limit-description { display: block; }

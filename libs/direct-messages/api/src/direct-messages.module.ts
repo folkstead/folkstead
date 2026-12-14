@@ -5,6 +5,8 @@ import { ChatArrivalsModule } from "#messaging/api";
 import { DirectMessagesController } from "./direct-messages.controller.js";
 import { AUTH, SessionGuard, DATABASE } from "#platform/api";
 import { DirectMessageWakeups, DirectMessagesService } from "./direct-messages.service.js";
+import { DIRECT_MESSAGE_PUSH } from "./direct-message-push.js";
+import type { DirectMessagePush } from "./direct-message-push.js";
 
 // Community-local 1:1 messages. They have their own tables and routes, so no shared-feed query can reach them.
 // Reporting a direct message is part of Chat's reports, which read the reported message with `directParticipant`.
@@ -15,11 +17,11 @@ import { DirectMessageWakeups, DirectMessagesService } from "./direct-messages.s
 })
 export class DirectMessagesModule {
   // `photos` provides MESSAGE_PHOTOS: the photo store, which Chat implements and this module does not import.
-  static register(db: Database, auth: SessionAuth, photos: DynamicModule): DynamicModule {
+  static register(db: Database, auth: SessionAuth, photos: DynamicModule, push: DirectMessagePush = () => undefined): DynamicModule {
     return {
       module: DirectMessagesModule,
       imports: [photos],
-      providers: [{ provide: DATABASE, useValue: db }, { provide: AUTH, useValue: auth }],
+      providers: [{ provide: DATABASE, useValue: db }, { provide: AUTH, useValue: auth }, { provide: DIRECT_MESSAGE_PUSH, useValue: push }],
     };
   }
 }

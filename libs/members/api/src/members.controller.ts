@@ -3,7 +3,7 @@ import type { Request } from "express";
 import { BadRequestException } from "@nestjs/common";
 import { createOperationHeader, createOperationSchema } from "#contracts/create-operation";
 import { profilePhotoCropSchema } from "#contracts/profile-photo";
-import { updateMemberAccessSchema } from "#members/contracts";
+import { updateMemberAccessSchema, updateMemberRoleSchema } from "#members/contracts";
 import { platformAccount, SessionGuard, validation } from "#platform/api";
 import { MembersService } from "./members.service.js";
 import { ProfilePhotoService } from "./profile-photo.service.js";
@@ -48,6 +48,11 @@ export class MembersController {
       membershipId,
       validation(updateMemberAccessSchema, body),
     );
+  }
+
+  @Patch(":membershipId/role")
+  updateRole(@Req() request: Request, @Param("id") id: string, @Param("membershipId") membershipId: string, @Body() body: unknown) {
+    return this.members.updateRole(platformAccount(request).id, id, membershipId, validation(updateMemberRoleSchema, body));
   }
 
   @Put("me/photo")

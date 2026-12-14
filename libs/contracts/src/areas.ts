@@ -1,5 +1,6 @@
 import { z } from "zod";
-import type { communityRoleSchema } from "./community.js";
+import { canAdminister } from "./community.js";
+import type { CommunityRole } from "./community.js";
 import { featureRecords } from "./features.js";
 import type { FeatureContributions, FeatureId } from "./features.js";
 
@@ -14,8 +15,8 @@ export type AreaId = (typeof areaIds)[number];
 export interface AreaRecordOf<Id extends string, Feature extends string> {
   id: Id;
   feature: Feature | null;
-  /** Only a community owner sees the area. */
-  ownerOnly?: true;
+  /** Only a community owner or admin sees the area. */
+  adminOnly?: true;
   /** The tab is fixed at an end of the bar: nothing in an owner's order moves it. */
   pin?: "first" | "last";
   contributes?: FeatureContributions;
@@ -28,14 +29,14 @@ export const areaRecords: readonly AreaRecordOf<AreaId, FeatureId>[] = [
   { id: "discussions", feature: "discussions" },
   { id: "members", feature: "members-directory" },
   { id: "profile", feature: null, contributes: { tab: { label: "Profile", path: "profile" } } },
-  { id: "admin", feature: null, ownerOnly: true, pin: "last", contributes: { tab: { label: "Admin", path: "admin" } } },
+  { id: "admin", feature: null, adminOnly: true, pin: "last", contributes: { tab: { label: "Admin", path: "admin" } } },
 ];
 
 /** An area with its contributions in hand, wherever they came from. */
 export interface ResolvedArea<Id extends string = AreaId> {
   id: Id;
   feature: string | null;
-  ownerOnly: boolean;
+  adminOnly: boolean;
   pin: "first" | "last" | null;
   contributes: FeatureContributions;
 }
@@ -49,12 +50,12 @@ export function resolveAreas<Id extends string, Feature extends string>(
     const own = area.contributes;
     if (area.feature === null) {
       if (own === undefined) throw new Error(`Area "${area.id}" has no feature and no contributions of its own.`);
-      return { id: area.id, feature: null, ownerOnly: area.ownerOnly === true, pin: area.pin ?? null, contributes: own };
+      return { id: area.id, feature: null, adminOnly: area.adminOnly === true, pin: area.pin ?? null, contributes: own };
     }
     if (own !== undefined) throw new Error(`Area "${area.id}" names feature "${area.feature}" and also has its own contributions.`);
     const record = records.find(({ id }) => id === area.feature);
     if (record === undefined) throw new Error(`Area "${area.id}" names feature "${area.feature}", which has no record.`);
-    return { id: area.id, feature: area.feature, ownerOnly: area.ownerOnly === true, pin: area.pin ?? null, contributes: record.contributes };
+    return { id: area.id, feature: area.feature, adminOnly: area.adminOnly === true, pin: area.pin ?? null, contributes: record.contributes };
   });
 }
 
@@ -95,7 +96,6 @@ export function orderAreas<Id extends string>(areas: readonly ResolvedArea<Id>[]
 /** The first three tabs fill the phone bar and the rest go under More (decision 10). */
 export const phoneBarTabs = 3;
 
-type CommunityRole = z.infer<typeof communityRoleSchema>;
 /** What the helpers read of a community: its effective features and the signed-in member's role. */
 export interface AreaCommunity {
   features: readonly string[];
@@ -110,11 +110,11 @@ export function areaOn(features: readonly string[], id: string, areas: readonly 
   return area !== undefined && (area.feature === null || features.includes(area.feature));
 }
 
-/** Areas that are on and, when owner-only, only for an owner; in list order. */
+/** Areas that are on and accessible to the viewer’s role; in list order. */
 export function enabledAreas(community: AreaCommunity): ResolvedArea[];
 export function enabledAreas<Id extends string>(community: AreaCommunity, areas: readonly ResolvedArea<Id>[]): ResolvedArea<Id>[];
 export function enabledAreas(community: AreaCommunity, areas: readonly ResolvedArea<string>[] = communityAreas): ResolvedArea<string>[] {
-  return areas.filter((area) => areaOn(community.features, area.id, areas) && (!area.ownerOnly || community.membership.role === "owner"));
+  return areas.filter((area) => areaOn(community.features, area.id, areas) && (!area.adminOnly || canAdminister(community.membership.role)));
 }
 
 export interface CommunityTab<Id extends string = AreaId> {

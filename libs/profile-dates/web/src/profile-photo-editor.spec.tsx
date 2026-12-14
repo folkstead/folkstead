@@ -88,7 +88,7 @@ it("adds a photo: choose, adjust the crop, save with the crop in the query, then
   render(null);
   expect(container.querySelector(".avatar--lg")?.textContent).toBe("R");
   expect(container.querySelector("[role=group]")?.getAttribute("aria-labelledby")).toBe("profile-photo-heading");
-  expect(container.querySelector("#profile-photo-heading")?.textContent).toBe("Profile photo");
+  expect(container.querySelector("#profile-photo-heading")?.textContent).toBe("Profile Photo");
   expect(container.querySelector("button")?.textContent).toBe("Add photo");
   expect(container.textContent).not.toContain("Remove photo");
 

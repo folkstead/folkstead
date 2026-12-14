@@ -103,9 +103,13 @@ export function MeetupDetails({ community, initial, account }: { community: Comm
       <div className="layout">
         <section className="panel stack meetup-info" aria-label="Meetup details">
           <MeetupStatus meetup={meetup} />
-          {meetup.description && <p className="reading-text">{meetup.description}</p>}
-          <div className="meetup-fact-icon"><Icon name="clock" size={16} /><MeetupTime meetup={meetup} /></div>
-          <p className="meta">{meetup.organizerDisplayName ? "Organized by " + meetup.organizerDisplayName : "Organizer unavailable"}</p>
+          <div className="meetup-fact-icon">
+            <Icon name="clock" size={16} />
+            <div className="stack-tight">
+              <MeetupTime meetup={meetup} />
+              <p className="meta">{meetup.organizerDisplayName ? "Organized by " + meetup.organizerDisplayName : "Organizer unavailable"}</p>
+            </div>
+          </div>
           {(meetup.location || meetup.meetingUrl || meetup.arrivalNote) && <dl className="meetup-facts">
             {meetup.location && <div><dt><Icon name="map-pin" size={16} />Location</dt><dd className="reading-text">{meetup.location}</dd></div>}
             {meetup.arrivalNote && <div><dt><Icon name="compass" size={16} />Arrival note</dt><dd className="reading-text">{meetup.arrivalNote}</dd></div>}
@@ -118,6 +122,10 @@ export function MeetupDetails({ community, initial, account }: { community: Comm
               </dd>}
             </div>}
           </dl>}
+          {meetup.description && <p className="reading-text">{meetup.description}</p>}
+          {meetup.sourceIdea && <p className="hint">From Activity Ideas{" · "}
+            <Link to="/c/$slug/meetups/ideas/$ideaId" params={{ slug: community.slug, ideaId: meetup.sourceIdea.id }}>{meetup.sourceIdea.title}</Link>
+          </p>}
           <div className="stack-tight">
             <div className="row">
               {chatOn && <Button type="button" variant="secondary" disabled={writeBlocked} onClick={() => {

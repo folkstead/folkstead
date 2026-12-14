@@ -1,0 +1,139 @@
+import { randomUUID } from "node:crypto";
+import type { OnApplicationBootstrap, OnModuleDestroy } from "@nestjs/common";
+import { and, asc, eq, exists, gt, lt, lte, or } from "drizzle-orm";
+import type { DirectMessagePush } from "#direct-messages/api";
+import type { Database } from "#platform/api";
+import { membership } from "#platform/api/schema";
+import { pushDevice, pushJob } from "../db/schema/notifications.js";
+import { eligibleDirectMessage } from "./direct-message-alert.js";
+import { activePushSession, prunePushDevices, readPushIdentity } from "./push-devices.js";
+import type { PushFocus } from "./push-focus.js";
+import type { PushDelivery, PushProvider, PushResult } from "./push-provider.js";
+
+const maxAttempts = 4;
+const leaseMs = 30_000;
+const jobLifetimeMs = 3_600_000;
+type Job = typeof pushJob.$inferSelect;
+type Claim = { kind: "discarded" } | { kind: "claimed"; job: Job; delivery: PushDelivery };
+
+export function queueDirectMessagePush(focus: PushFocus): DirectMessagePush {
+  return (tx, reference, now) => {
+    const recipient = tx.select({ accountId: membership.accountId }).from(membership)
+      .where(and(eq(membership.id, reference.recipientId), eq(membership.communityId, reference.communityId))).get();
+    if (!recipient) return;
+    const devices = tx.select({ id: pushDevice.id }).from(pushDevice)
+      .where(and(eq(pushDevice.accountId, recipient.accountId), exists(activePushSession(tx, now)))).all();
+    if (!devices.length) return;
+    const message = eligibleDirectMessage(tx, recipient.accountId, reference.messageId, reference);
+    if (!message) return;
+    for (const device of devices) {
+      if (focus.focused(device.id, message.path, now)) continue;
+      tx.insert(pushJob).values({ id: randomUUID(), category: "direct-message", ...reference, deviceId: device.id,
+        expiresAt: new Date(now.getTime() + jobLifetimeMs), availableAt: now }).onConflictDoNothing().run();
+    }
+  };
+}
+
+function retryDelay(value: string | undefined, now: Date) {
+  if (!value) return 0;
+  return /^\d+$/.test(value) ? Number(value) * 1_000 : Math.max(0, Date.parse(value) - now.getTime()) || 0;
+}
+
+export class PushQueue implements OnApplicationBootstrap, OnModuleDestroy {
+  private timer: NodeJS.Timeout | undefined;
+  private running: Promise<void> | undefined;
+  private closed = false;
+
+  constructor(
+    private readonly db: Database,
+    private readonly focus: PushFocus,
+    private readonly provider: PushProvider | undefined,
+    private readonly automatic = true,
+  ) {}
+
+  onApplicationBootstrap() {
+    if (!this.automatic || !this.provider) return;
+    const tick = () => {
+      if (this.running) return;
+      this.running = this.drain().catch(() => console.error("Folkstead notification delivery could not run."))
+        .finally(() => { this.running = undefined; });
+    };
+    tick();
+    this.timer = setInterval(tick, 2_000).unref();
+  }
+
+  async onModuleDestroy() {
+    this.closed = true;
+    clearInterval(this.timer);
+    await this.running;
+  }
+
+  async drain(at?: Date) {
+    if (!this.provider || this.closed) return;
+    const started = at ?? new Date();
+    this.focus.prune(started);
+    this.db.transaction((tx) => {
+      prunePushDevices(tx, started);
+      tx.delete(pushJob).where(or(lte(pushJob.expiresAt, started), and(eq(pushJob.attempts, maxAttempts), lte(pushJob.availableAt, started)))).run();
+    }, { behavior: "immediate" });
+    // Use a bounded batch. A busy inbox or slow provider should leave time for other API work.
+    const provider = this.provider;
+    for (let count = 0; count < 20 && !this.closed; count++) {
+      const next = this.claimOne(at ?? new Date());
+      if (!next) return;
+      if (next.kind === "discarded") continue;
+      let result: PushResult;
+      try {
+        // The lease has committed. Start the provider immediately, without yielding after the eligibility check.
+        result = await provider(next.delivery);
+      } catch {
+        result = { status: 0 };
+      }
+      this.finish(next.job, result, at ?? new Date());
+    }
+  }
+
+  private claimOne(now: Date): Claim | undefined {
+    return this.db.transaction<Claim | undefined>((tx) => {
+      const pending = tx.select().from(pushJob).where(and(
+        lte(pushJob.availableAt, now), gt(pushJob.expiresAt, now), lt(pushJob.attempts, maxAttempts),
+      )).orderBy(asc(pushJob.availableAt), asc(pushJob.id)).limit(1).get();
+      if (!pending) return;
+      const device = tx.select().from(pushDevice).where(and(eq(pushDevice.id, pending.deviceId), exists(activePushSession(tx, now)))).get();
+      const source = device && eligibleDirectMessage(tx, device.accountId, pending.messageId, pending);
+      if (!device || !source || this.focus.focused(device.id, source.path, now)) {
+        tx.delete(pushJob).where(eq(pushJob.id, pending.id)).run();
+        return { kind: "discarded" };
+      }
+      const job = tx.update(pushJob).set({
+        attempts: pending.attempts + 1, version: pending.version + 1, availableAt: new Date(now.getTime() + leaseMs),
+      }).where(and(eq(pushJob.id, pending.id), eq(pushJob.version, pending.version))).returning().get();
+      if (!job) return { kind: "discarded" };
+      const identity = readPushIdentity(tx);
+      const ttl = Math.ceil((job.expiresAt.getTime() - now.getTime()) / 1_000);
+      const { endpoint, p256dh, auth } = device;
+      return { kind: "claimed", job, delivery: {
+        device: { endpoint, p256dh, auth }, identity, id: job.id,
+        payload: { deviceId: device.id, messageId: job.messageId, tag: job.id }, ttl,
+      } };
+    }, { behavior: "immediate" });
+  }
+
+  private finish(job: Job, { status, retryAfter }: PushResult, now: Date) {
+    const lease = and(eq(pushJob.id, job.id), eq(pushJob.version, job.version));
+    this.db.transaction((tx) => {
+      if (status === 404 || status === 410) {
+        const claimed = tx.delete(pushJob).where(lease).returning({ deviceId: pushJob.deviceId }).get();
+        if (claimed) tx.delete(pushDevice).where(eq(pushDevice.id, claimed.deviceId)).run();
+        return;
+      }
+      const delay = Math.max(15_000 * 2 ** (job.attempts - 1), retryDelay(retryAfter, now));
+      const next = new Date(now.getTime() + delay);
+      if ((status === 0 || status === 408 || status === 429 || status >= 500) && job.attempts < maxAttempts && next < job.expiresAt) {
+        tx.update(pushJob).set({ availableAt: next }).where(lease).run();
+        return;
+      }
+      tx.delete(pushJob).where(lease).run();
+    }, { behavior: "immediate" });
+  }
+}

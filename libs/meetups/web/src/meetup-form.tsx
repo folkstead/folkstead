@@ -3,15 +3,17 @@ import { useContext, useMemo, useState } from "react";
 import type { FormEvent } from "react";
 import { z } from "zod";
 import type { Community } from "@folkstead/contracts/community";
+import type { ActivityIdea } from "@folkstead/contracts/activity-idea";
 import { arrivalNoteMaxLength, createMeetupSchema, meetupDetailSchema, meetupModeSchema, meetupTimeOptions, updateMeetupSchema } from "@folkstead/contracts/meetup";
 import type { CreateMeetup, MeetupDetail } from "@folkstead/contracts/meetup";
-import { Button, Field, InlineError, PageHeader } from "@folkstead/ui/controls";
+import { Button, Field, InlineError, Notice, PageHeader } from "@folkstead/ui/controls";
 import { meetupAncestors } from "./meetup-ancestors";
 import { NoticeContext } from "#platform/web";
 import { SuggestedTimes } from "#usual-times/web";
 import { MeetupStatus, MeetupTime, modeLabels, nextMeetupTime, wallTime } from "./meetup-time";
 import { meetupPath, useMeetupResource, useMeetupWrite } from "./resource";
 import { resolvedOffset, timeProblem, WhichTimeField } from "./time-choice";
+import { ideaAncestors, ideasPath } from "./activity-ideas-links";
 
 type Draft = Omit<CreateMeetup, "durationMinutes" | "utcOffsetMinutes"> & {
   durationMinutes: string;
@@ -19,11 +21,11 @@ type Draft = Omit<CreateMeetup, "durationMinutes" | "utcOffsetMinutes"> & {
 };
 
 /** Use the community zone for a new draft without a suggested time. */
-function makeDraft(communityZone: string, meetup?: MeetupDetail, source?: MeetupDetail): Draft {
+function makeDraft(communityZone: string, meetup?: MeetupDetail, source?: MeetupDetail, idea?: ActivityIdea): Draft {
   if (!meetup) {
     const suggested = source && nextMeetupTime(source);
     return {
-      title: source?.title ?? "", description: source?.description ?? "",
+      title: idea?.title ?? source?.title ?? "", description: idea?.description ?? source?.description ?? "",
       localStart: suggested?.localStart ?? "", planningZone: suggested?.planningZone ?? communityZone, utcOffsetMinutes: null,
       durationMinutes: String(source?.durationMinutes ?? 60), mode: source?.mode ?? "in-person", location: "", meetingUrl: "",
       arrivalNote: source?.arrivalNote ?? "",
@@ -56,17 +58,18 @@ export function EditMeetup({ community, initial }: { community: Community; initi
     refreshing={resource.refreshing} refreshError={resource.refreshError} denyAccess={resource.denyAccess} />;
 }
 
-export function MeetupForm({ community, latest, source, refresh, refreshing = false, refreshError = "", denyAccess }: {
+export function MeetupForm({ community, latest, source, idea, refresh, refreshing = false, refreshError = "", denyAccess }: {
   community: Community;
   latest?: MeetupDetail;
   /** A completed Meetup that seeds a new proposal. */
   source?: MeetupDetail;
+  idea?: ActivityIdea;
   refresh?: () => Promise<void>;
   refreshing?: boolean;
   refreshError?: string;
   denyAccess?: () => Promise<void>;
 }) {
-  const [base, setBase] = useState(() => ({ draft: makeDraft(community.timeZone, latest, source), version: latest?.version }));
+  const [base, setBase] = useState(() => ({ draft: makeDraft(community.timeZone, latest, source, idea), version: latest?.version }));
   const [draft, setDraft] = useState(base.draft);
   const [saved, setSaved] = useState<string>();
   const action = useMeetupWrite(denyAccess);
@@ -144,7 +147,9 @@ export function MeetupForm({ community, latest, source, refresh, refreshing = fa
       action.setStatus({ message: "Check the highlighted fields.", fields: { ...schemaFields, ...timeFields } });
       return;
     }
-    void action.write(meetupPath(community.id, latest?.id), editing ? "PATCH" : "POST", result.data, async (id) => {
+    const path = idea ? ideasPath(community.id, idea.id) + "/proposal" : meetupPath(community.id, latest?.id);
+    const payload = idea ? { ...result.data, expectedVersion: idea.version } : result.data;
+    void action.write(path, editing ? "PATCH" : "POST", payload, async (id) => {
       setSaved(id);
       notice(editing ? "Meetup updated." : "Meetup proposed.");
       await router.navigate({ to: "/c/$slug/meetups/$meetupId", params: { ...params, meetupId: id }, replace: true });
@@ -156,7 +161,8 @@ export function MeetupForm({ community, latest, source, refresh, refreshing = fa
       {refresh && <div className="page-toolbar">
         <Button variant="quiet" pending={refreshing} onClick={() => void refresh()}>Refresh</Button>
       </div>}
-      <PageHeader eyebrow={community.name} title={editing ? "Edit Meetup" : "Propose a Meetup"} ancestors={meetupAncestors(community.slug, latest ?? source)}>
+      <PageHeader eyebrow={community.name} title={editing ? "Edit Meetup" : "Propose a Meetup"}
+        ancestors={idea ? ideaAncestors(community.slug, true) : meetupAncestors(community.slug, latest ?? source)}>
         Meetup details are visible to members of {community.name}.
       </PageHeader>
       <InlineError className="meetup-page-error">{refreshError}</InlineError>
@@ -165,11 +171,11 @@ export function MeetupForm({ community, latest, source, refresh, refreshing = fa
         <h2>Review the Latest Meetup</h2>
         <MeetupStatus meetup={latest} />
         <p className="reading-text">{latest.title}</p>
-        {latest.description && <p className="reading-text hint">{latest.description}</p>}
         <MeetupTime meetup={latest} />
         {latest.location && <p className="reading-text">{latest.location}</p>}
         {latest.meetingUrl && <p className="reading-text">{latest.meetingUrl}</p>}
         {latest.arrivalNote && <p className="reading-text">{latest.arrivalNote}</p>}
+        {latest.description && <p className="reading-text">{latest.description}</p>}
         <p className="hint">{stale
           ? "Review the latest details before applying your changes. Your draft is still below."
           : "Refresh to check for changes before trying again."}</p>
@@ -177,6 +183,11 @@ export function MeetupForm({ community, latest, source, refresh, refreshing = fa
           onClick={() => review(latest)}>Use latest version with my changes</Button></div>}
       </section>}
       <form className="panel form-stack meetup-form" onSubmit={submit} aria-busy={action.pending} data-release-editing={unsaved || undefined} noValidate>
+        {idea && <Notice className="stack-tight">
+          <h2>From Activity Ideas</h2>
+          <p><Link to="/c/$slug/meetups/ideas/$ideaId" params={{ ...params, ideaId: idea.id }}>{idea.title}</Link></p>
+          <p className="hint">Proposing this meetup closes the idea. Everyone will need to RSVP separately.</p>
+        </Notice>}
         <fieldset className="form-stack meetup-fieldset" disabled={action.uncertain}>
         <section className="form-stack meetup-form-group" aria-labelledby="meetup-what-heading">
           <h2 id="meetup-what-heading">What</h2>
@@ -238,6 +249,7 @@ export function MeetupForm({ community, latest, source, refresh, refreshing = fa
           <Button type="submit" pending={action.pending} disabled={refreshing || !!refreshError || (!action.uncertain && (disabled || stale || action.conflict))}>
             {editing ? "Save changes" : "Propose meetup"}
           </Button>
+          {idea && !saved && <Button asChild variant="quiet"><Link to="/c/$slug/meetups/ideas/$ideaId" params={{ ...params, ideaId: idea.id }}>Cancel</Link></Button>}
           {saved && <Link to="/c/$slug/meetups/$meetupId" params={{ ...params, meetupId: saved }}>View meetup</Link>}
         </div>
       </form>

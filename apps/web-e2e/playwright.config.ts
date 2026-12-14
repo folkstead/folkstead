@@ -16,6 +16,7 @@ const env = {
   FOLKSTEAD_API_PORT: String(apiPort),
   FOLKSTEAD_ORIGIN: origin,
   FOLKSTEAD_DATA_DIR: dataDirectory,
+  FOLKSTEAD_WEB_PUSH: "1",
   // The accounts that may review reports about a community's only owner, and set each community's plan and features.
   FOLKSTEAD_STAFF_EMAILS: "chat-reports-staff@example.test,feature-availability-staff-narrow@example.test,feature-availability-staff-wide@example.test",
 };

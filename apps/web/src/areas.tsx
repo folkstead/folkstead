@@ -53,7 +53,7 @@ export interface AreaWeb {
   /** The Home cards. `data` is known before any download: Home must make its request. Downloaded only while the area is on. */
   home?: { data: boolean; cards: OnDemand<AreaHome> };
   /** Mounted by the shell for the signed-in account; `email` is undefined until the session is verified. */
-  AccountWork?: ComponentType<{ email: string | undefined }>;
+  AccountWork?: ComponentType<{ account: string | undefined }>;
   signIn?: readonly SignInReturn[];
 }
 

@@ -218,14 +218,14 @@ export class ProfileDatesService {
 
   settings(accountId: string, communityId: string): ProfileDateSettings {
     return this.db.transaction((tx) => {
-      this.memberships.require(accountId, communityId, "owner");
+      this.memberships.require(accountId, communityId, "profileFields");
       return this.readSettings(tx, communityId);
     });
   }
 
   updateSettings(accountId: string, communityId: string, body: unknown): ProfileDateSettings {
     const saved = this.db.transaction((tx) => {
-      this.memberships.require(accountId, communityId, "owner");
+      this.memberships.require(accountId, communityId, "profileFields");
       const input = validation(updateProfileDateSettingsSchema, body);
       const current = this.readSettings(tx, communityId);
       if (current.revision !== input.expectedRevision) {
@@ -311,14 +311,14 @@ export class ProfileDatesService {
 
   celebrationSettings(accountId: string, communityId: string): CelebrationSettings {
     return this.db.transaction((tx) => {
-      this.memberships.require(accountId, communityId, "owner");
+      this.memberships.require(accountId, communityId, "settings");
       return this.readCelebrationSettings(tx, communityId);
     });
   }
 
   updateCelebrationSettings(accountId: string, communityId: string, body: unknown): CelebrationSettings {
     const { saved, changed } = this.db.transaction((tx) => {
-      this.memberships.require(accountId, communityId, "owner");
+      this.memberships.require(accountId, communityId, "settings");
       const input = validation(updateCelebrationSettingsSchema, body);
       const current = readCelebrationValues(tx, communityId);
       if (current.fieldId === input.fieldId) {
@@ -485,7 +485,7 @@ export class ProfileDatesService {
 
   requiredCounts(accountId: string, communityId: string): RequiredProfileCounts {
     return this.db.transaction((tx) => {
-      this.memberships.require(accountId, communityId, "owner");
+      this.memberships.require(accountId, communityId, "profileFields");
       const required = requiredFields(this.readSettings(tx, communityId));
       const done = completions(tx, communityId, required.map(({ id }) => id));
       const active = new Set(tx.select({ id: membership.id }).from(membership).innerJoin(user, eq(user.id, membership.accountId))
@@ -562,7 +562,7 @@ export class ProfileDatesService {
         }
       }
       return {
-        displayName: subject.displayName, photoVersion: subject.storageKey === null ? null : photoVersion(subject.storageKey), owner: subject.role === "owner", isViewer: viewer.id === membershipId, fields,
+        displayName: subject.displayName, photoVersion: subject.storageKey === null ? null : photoVersion(subject.storageKey), owner: subject.role === "owner", ...(subject.role === "admin" ? { admin: true } : {}), isViewer: viewer.id === membershipId, fields,
         badges: this.memberBadges.for(tx, viewerCommunity, { viewerId: viewer.id, subjectIds: [membershipId], now: new Date() }).get(membershipId) ?? [],
         layout: visibleLayout(layout, new Set(fields.map(({ id }) => id))),
       };

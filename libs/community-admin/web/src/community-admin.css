@@ -54,3 +54,10 @@
 .member-access p, .report-review :is(p, blockquote) { max-inline-size: 65ch; overflow-wrap: anywhere; }
 .invitation-layout .preview-title { overflow-wrap: anywhere; }
 .report-review .item-title { color: inherit; }
+
+.admin-role-summary { margin-block-end: var(--space-3); }
+.member-access-header { justify-content: space-between; }
+.member-access .segmented { max-inline-size: 100%; flex-wrap: wrap; }
+.admin-permission-options { display: grid; position: relative; gap: var(--space-1); }
+.admin-permission-options > .spinner { position: absolute; inset-block-start: var(--space-2); inset-inline-end: var(--space-2); }
+.member-rows .confirm-inset h3 { margin: 0; }

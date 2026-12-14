@@ -11,6 +11,7 @@ import type { TestApp } from "../testing/test-app.js";
 let app: TestApp;
 let ownerCookie: string;
 let memberCookie: string;
+let memberId: string;
 let communityId: string;
 let otherId: string;
 let restartId: string;
@@ -30,7 +31,7 @@ beforeAll(async () => {
   otherId = await createCommunity(app, member, "Other Tip");
   restartId = await createCommunity(app, owner, "Restart Tip");
   zoneId = await createCommunity(app, owner, "Zone Change Tip");
-  addMember(app, communityId, member, "Member");
+  memberId = addMember(app, communityId, member, "Member");
 });
 
 afterAll(async () => { await app?.close(); });
@@ -147,5 +148,22 @@ describe("Daily Tip", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it("keeps Daily Tip settings with the owner when community settings are delegated", async () => {
+    const base = `/api/communities/${communityId}`;
+    const promoted = await app.request(base + `/members/${memberId}/role`, {
+      method: "PATCH", cookie: ownerCookie, json: { role: "admin", expectedAccessVersion: 0 },
+    });
+    expect(promoted.status).toBe(200);
+    expect((await app.request(base + "/features", { cookie: memberCookie })).status).toBe(200);
+    expect((await app.request(base + "/features/daily-tip", {
+      method: "PATCH", cookie: memberCookie, json: { mode: "off", expectedMode: "on" },
+    })).status).toBe(404);
+    const settings = tipsPath(communityId) + "/settings";
+    expect((await app.request(settings, { cookie: memberCookie })).status).toBe(404);
+    expect((await app.request(settings, {
+      method: "PUT", cookie: memberCookie, json: { tips: replacements, expectedRevision: 0 },
+    })).status).toBe(404);
   });
 });

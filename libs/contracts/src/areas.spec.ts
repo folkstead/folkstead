@@ -100,7 +100,10 @@ describe("the Chat area", () => {
   it("disappears with its tab, Home card, and unread totals when Chat is off", () => {
     const off = { ...member, features: ["members-directory", "discussions", "meetups"] };
     expect(communityTabs(off).map(({ area }) => area)).toEqual(["home", "meetups", "discussions", "members", "profile"]);
-    expect(homeCards(off, "grouped")).toEqual([{ area: "meetups", id: "needs-your-reply" }]);
+    expect(homeCards(off, "grouped")).toEqual([
+      { area: "meetups", id: "needs-your-reply" },
+      { area: "meetups", id: "ideas-gaining-interest" },
+    ]);
     expect(enabledAreas(off).filter(({ contributes }) => contributes.unread)).toEqual([]);
     expect(areaOn(off.features, "chat")).toBe(false);
     expect(areaOn(["chat"], "chat")).toBe(true);
@@ -132,7 +135,11 @@ describe("enabledAreas", () => {
 describe("homeCards", () => {
   it("lists each slot's cards in area order, then card order", () => {
     expect(homeCards(member, "main")).toEqual([{ area: "meetups", id: "next-meetup" }, { area: "meetups", id: "meetup-updates" }]);
-    expect(homeCards(member, "grouped")).toEqual([{ area: "meetups", id: "needs-your-reply" }, { area: "chat", id: "unread-feeds" }]);
+    expect(homeCards(member, "grouped")).toEqual([
+      { area: "meetups", id: "needs-your-reply" },
+      { area: "meetups", id: "ideas-gaining-interest" },
+      { area: "chat", id: "unread-feeds" },
+    ]);
     expect(homeCards(member, "aside")).toEqual([{ area: "discussions", id: "discussions-link" }]);
   });
 });
@@ -170,7 +177,7 @@ describe("resolveAreas", () => {
   it("takes contributions from the named feature and keeps order", () => {
     expect(testAreas.map(({ id }) => id)).toEqual(["core", "alpha", "beta", "gamma"]);
     expect(testAreas[1]?.contributes.tab?.label).toBe("Alpha");
-    expect(testAreas[0]).toMatchObject({ feature: null, ownerOnly: false });
+    expect(testAreas[0]).toMatchObject({ feature: null, adminOnly: false });
   });
 
   it("turns each area off without touching the others", () => {

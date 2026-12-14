@@ -364,7 +364,7 @@ export function MessageBubble({
       {reviewLatest}
       <div className="row"><Button type="submit" pending={pending} disabled={stale}>Save changes</Button><Button type="button" variant="quiet" onClick={closePanel}>Cancel</Button></div>
     </form>}
-    <time className="chat-message-time" dateTime={message.createdAt}>{formatClock(message.createdAt)}</time>
+    <time className="meta" dateTime={message.createdAt}>{formatClock(message.createdAt)}</time>
     {dialogOpen && <dialog ref={dialog}
       className={"chat-dialog" + (active === "sheet" ? " chat-action-sheet" : active === "picker" ? " chat-reaction-picker" : "")}
       role={removeDialog && message.isOwn ? "alertdialog" : undefined}

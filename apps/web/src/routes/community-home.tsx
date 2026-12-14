@@ -2,6 +2,7 @@ import { Link, useRouter } from "@tanstack/react-router";
 import { useEffect, useReducer, useRef, useState } from "react";
 import { communityAreas, homeCards } from "@folkstead/contracts/areas";
 import type { ResolvedArea } from "@folkstead/contracts/areas";
+import { canAdminister } from "@folkstead/contracts/community";
 import type { Community } from "@folkstead/contracts/community";
 import { Button, InlineError, PageHeader, Spinner } from "@folkstead/ui/controls";
 import { PanelHeading } from "@folkstead/ui/icons";
@@ -46,7 +47,7 @@ function useHomeParts(community: Community, areas: readonly ResolvedArea[]) {
   };
 }
 
-export function CommunityHomePage({ community, email, areas = communityAreas }: { community: Community; email: string; areas?: readonly ResolvedArea[] }) {
+export function CommunityHomePage({ community, accountId, areas = communityAreas }: { community: Community; accountId: string; areas?: readonly ResolvedArea[] }) {
   const router = useRouter();
   // Home reads its one response only when an enabled area draws a card from it.
   const needsData = homeParts(community, areas).some(({ data }) => data);
@@ -74,7 +75,7 @@ export function CommunityHomePage({ community, email, areas = communityAreas }: 
         const { matches } = router.state;
         const match = matches.find((item) => item.routeId === "/secure/c/$slug/home");
         if (match && matches.every((item) => item.status === "success")) {
-          return match.context.email === email && match.context.community.id === id && match.context.community.membership.role === role;
+          return match.context.session.id === accountId && match.context.community.id === id && match.context.community.membership.role === role;
         }
       } catch {
         // Keep private content hidden if revalidation fails before the router can report it.
@@ -136,7 +137,7 @@ export function CommunityHomePage({ community, email, areas = communityAreas }: 
       window.removeEventListener("blur", onBlur);
       document.removeEventListener("visibilitychange", onVisibilityChange);
     };
-  }, [email, id, needsData, retry, role, router]);
+  }, [accountId, id, needsData, retry, role, router]);
 
   loaded.current = load.status === "ready";
   if (load.status === "checking-access") return <div className="loading-center"><Spinner size="lg" label="Checking community access" /></div>;
@@ -161,7 +162,7 @@ export function CommunityHomePage({ community, email, areas = communityAreas }: 
   const main = cards("main");
   const grouped = cards("grouped");
   const aside = cards("aside");
-  const owner = role === "owner";
+  const mayInvite = canAdminister(role);
   const RequiredProfileCard = requiredProfileCard.peek();
 
   return (
@@ -196,9 +197,9 @@ export function CommunityHomePage({ community, email, areas = communityAreas }: 
             <PanelHeading icon="scroll"><h2>Our Guidelines</h2></PanelHeading>
             <p className="reading-text">{community.guidelines}</p>
           </section>
-          {(aside.length > 0 || owner) && <div className="row">
+          {(aside.length > 0 || mayInvite) && <div className="row">
             {aside}
-            {owner && <Button asChild variant="quiet"><Link to="/c/$slug/invitations" params={params}>Invite someone</Link></Button>}
+            {mayInvite && <Button asChild variant="quiet"><Link to="/c/$slug/invitations" params={params}>Invite someone</Link></Button>}
           </div>}
         </aside>
       </div>

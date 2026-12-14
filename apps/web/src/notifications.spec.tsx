@@ -9,13 +9,17 @@ const container = document.createElement("div");
 let root: ReturnType<typeof createRoot>;
 let notices: string[];
 
-beforeEach(() => {
+beforeEach(async () => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  vi.stubGlobal("fetch", () => Promise.resolve(Response.json({ communities: [], deviceAlerts: "unavailable" })));
   window.localStorage.clear();
   notices = [];
   document.body.append(container);
   root = createRoot(container);
-  act(() => root.render(<NoticeContext.Provider value={(text) => { notices.push(text); }}><NotificationsPage /></NoticeContext.Provider>));
+  await act(() => {
+    root.render(<NoticeContext.Provider value={(text) => { notices.push(text); }}><NotificationsPage /></NoticeContext.Provider>);
+    return Promise.resolve();
+  });
 });
 
 afterEach(() => {

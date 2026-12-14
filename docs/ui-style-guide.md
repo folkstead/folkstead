@@ -324,6 +324,9 @@ need the same thing.
   page title to assistive technology and leave focus where it is. If the
   control that had focus is gone, move focus to the page title. When a menu
   closes with Escape, return focus to its control.
+- If a control meets the edge of a scrolling list or a clipped panel, draw
+  the ring inside the target. Check all four sides on the first and last
+  rows, including after scrolling. Keep the target the same size.
 
 ## Saving Changes
 
@@ -406,6 +409,41 @@ the network to see the loading state: it shows a spinner or skeleton, no
 loading text, and nothing shifts, wraps, or overflows when the content
 arrives. Walk the page
 with the keyboard from the skip link, and once with reduced motion turned on.
+
+### Cross-Screen Review
+
+Use the [router](../apps/web/src/router.tsx) and its feature routes as the
+checklist. Compare the same task across screens using synthetic accounts.
+The [hierarchy review](plans/ui-hierarchy.md#slice-8-cross-screen-review)
+compared earlier phone and desktop captures with the combined demo. It
+used the account captures for signed-out forms and the browser journeys
+for privileged Staff screens and report details that demo members cannot
+see. Developer tools are outside this review.
+
+| Screens | What to compare |
+| --- | --- |
+| Sign-in, signup, password recovery and reset, invitations, community creation, Notifications | Keep instructions with the field, consequences before consent and progress inside the action. |
+| Your Communities, Communities Dashboard, Home | Keep the community identifiable on each cross-community row. Compare the switcher, dashboard and Home while loading, after failure and during retry. |
+| Meetups, proposal and edit forms, details, Find a Time, ballots, Usual Times | Match the featured event and time on Home and Meetups. Keep times easy to compare and saved replies distinct from edits. |
+| Chat, Announcements, direct message list, picker and thread, Search Messages, My Reports | Tab through the header and conversation list. A long recipient name must leave the search field and its focus ring fully visible. |
+| Discussions and topics, Members, shared profiles and Edit Profile | Keep the entire row clickable and limit excerpts only in previews. After switching communities, check that the previous name and private drafts are absent. |
+| Admin, Community Details, Appearance, Features and feature details, Navigation, Privacy & Access, Celebrations, Members & Invitations, Profile Fields | Keep the save action with its fields, ahead of any sample. Check that the preview leaves the viewer’s mode alone. |
+| Community and Staff report lists and details, Staff Communities and community details | Check restricted views with authorized test fixtures. An ordinary member should see no privileged content, even while access is checked. |
+| Account and community Help, changelog and update dialogs | Keep topics addressable and release headings distinct from body text. Use a simulated newer release to exercise the update dialog. |
+
+Walk from an invitation through Home, a meetup, Chat and a profile. Then
+start at the dashboard and open an owned community’s Admin → Appearance.
+Repeat in both modes and switch communities. Check redirects at their
+destinations. The launch route and old Welcome, Invitations, Profile Dates
+settings and Automatic Posts links have no separate layout.
+
+Chat keeps its compact header and feed tabs so the conversation and composer
+fit together. Keep the page heading available to assistive technology when
+the feed already names the view. On phones, the bottom bar uses smaller
+labels to keep four controls in one row. Inset the focus ring on Chat header
+icons and on the full-width rows in the switcher and phone conversation list.
+The smaller buttons in the Appearance sample are illustrations outside the
+tab order.
 
 ## Platform Header
 

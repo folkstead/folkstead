@@ -1,9 +1,10 @@
 # UI hierarchy and consistency
 
-**Status:** proposed
+**Status:** active
 
 This app-wide review follows the [visual foundation](visual-foundation.md).
-The Home study sets the direction. All implementation remains proposed.
+The approved Home study set the direction for the eight merged slices.
+The community-switching follow-up is proposed.
 
 [Planning index](../plans.md)
 
@@ -31,6 +32,10 @@ changing its screens.
 1. On 2026-12-13 the user chose the Proposed Home study. Keep the warm canvas
    and serif page identity, quiet the category label and give the featured
    event and its start time greater prominence.
+2. Choose heading levels for the document outline. Use shared type roles
+   for emphasis and let links inherit the heading's size and weight. Give
+   loading titles the same role as loaded titles. Keep field-specific
+   instructions and errors with the input. [Shared type and spacing #297](https://github.com/folkstead/folkstead/pull/297)
 
 ## Proposed visual rules
 
@@ -147,81 +152,81 @@ Rules:
 
 ### Slice 3: Shell and account journeys
 
-- **Status:** in progress
+- **Status:** merged in #307
 - **Depends on:** Slice 1
 - **Merge:** on green
 
-Picked for a build by the user on 2026-12-13.
+The shell now uses consistent type for navigation, menus and breadcrumbs.
+Account pages use the shared page header, keep guidance beside each field
+and show progress inside the active button. Long community names wrap when
+creating or joining a community.
 
-**Outcome** Align shell, switcher, menus, sticky title, breadcrumbs, tabs and
-phone bar in the web app. Apply shared page and form roles to sign-in, recovery,
-invitations, onboarding, community creation and notification settings.
-Slice 4 owns Usual Times, including its account route.
-Keep compact chrome distinct from page content and errors beside their fields.
+Rules:
 
-**Changes for members** Location and primary action remain clear through sign-in,
-joining and switching communities.
-
-**Verify** Run first-community, sticky-header and mobile-nav. Scroll a wrapped
-title past the header and back, follow a parent, open More and return focus.
-Check a failed invitation and a slow submit without releasing stale actions.
+- Use 15px/600 for menu destinations and resting tabs, 14px for docked tabs
+  and a 17px bold serif title when the page heading scrolls off a phone.
+- Keep the shared page header spacing. Leave 4px between a preview title
+  and its detail. Show invitation consequences in body text.
+- Keep the account menu scrollable on short screens. Keep focus on Try again
+  while the switcher retries or fails again. When the list loads, return
+  focus to the trigger only if Try again still had focus.
 
 ### Slice 4: Meetups and scheduling
 
-- **Status:** in progress
+- **Status:** merged in #313
 - **Depends on:** Slice 2
 - **Merge:** on green
 
-Picked for a build by the user on 2026-12-13.
+Meetup details and ballots now put the time or duration before the
+description. Saved replies stand out from organizer credits. Usual Times
+explains who can see availability before the grid.
 
-**Outcome** Preserve the featured treatment from Slices 1 and 2. Align
-ordinary cards, detail, organizer, time zone, location, status, reply controls,
-editor, ballots, availability and feedback in Meetups and Usual Times. Keep
-time and response state readable above ancillary notes. Preserve current defaults.
+Rules:
 
-**Changes for members** The same event has consistent emphasis on Home and
-Meetups. People can distinguish when it starts from who organized it.
-
-**Verify** Run meetups, meetup-ballots and usual-times. Check a long hybrid
-location, changed proposal, selected reply and organizer view across time zones.
+- Keep ordinary event titles and times 4px apart, even when status wraps.
+  Match the featured title and time on Home and Meetups.
+- Use tabular digits for times on ordinary cards, in details, in ballots
+  and in schedule comparisons.
+- Show the saved reply in foreground body text before organizer metadata.
+  Keep it distinct from an unsaved selection and the event status chip.
+- Keep account-wide scope and privacy guidance together above Usual Times.
+  Give day and time buttons the same visible control edge as individual slots.
 
 ### Slice 5: Chat and discussions
 
-- **Status:** in progress
+- **Status:** merged in #310
 - **Depends on:** Slice 1
 - **Merge:** on green
 
-Picked for a build by the user on 2026-12-13.
+Chat now distinguishes senders, messages, quotes, shared items and timestamps
+while keeping its compact header and composer. The whole discussion row opens
+the topic, with activity just below the title and a two-line excerpt.
 
-**Outcome** Keep Chat's dedicated header, timeline and composer compact.
-Separate sender, message, quoted text, attachment, time and delivery state.
-Apply item, excerpt and attribution roles to discussion lists and full body
-type to topics and replies. Keep existing preview clamps confined to previews.
+Rules:
 
-**Changes for members** Messages lead over timestamps. An unread marker, failed
-send or topic outcome remains distinguishable without relying on color.
-
-**Verify** Run Chat and discussion journeys. Check a long quote, photo, unread
-boundary, retry, keyboard-open phone composer and return to the scroll position.
-Switch community with a draft and check isolation.
+- Use label type for Chat senders and shared item kinds, item type for linked
+  titles, support type for quotes, metadata for times and captions for dividers.
+- Keep discussion activity 4px below the title. Use body type for excerpts,
+  messages, topics, outcomes and replies. Limit lines only in previews.
+- Keep sender and quote targets at least 44px tall and failed sends readable
+  alongside Retry and Discard.
 
 ### Slice 6: Members and profiles
 
-- **Status:** in progress
+- **Status:** merged in #308
 - **Depends on:** Slice 1
 - **Merge:** on green
 
-Picked for a build by the user on 2026-12-13.
+Directory names now lead each row and long badges wrap on phones. Profiles
+group photos, field values and sharing choices with their controls. Both date
+selectors point to the same validation error.
 
-**Outcome** Align directory names, avatars and badges, profile sections, photos,
-contact details, custom fields and date editors. Separate value, visibility,
-consent and validation. Keep field groups and their save controls together.
+Rules:
 
-**Changes for members** Names lead each row. People can tell what they are
-sharing and with whom before saving.
-
-**Verify** Run member-names, profile-contacts and profile-dates. Compare self,
-another member and a hidden field, long badges at 320px and a failed save.
+- Use item type for directory names and supporting text for “(You)”. Leave
+  24px between the complete profile header, including badges, and the first panel.
+- Keep the audience explanation with its selector and the save action with
+  its field. Keep celebration consent separate from date visibility.
 
 ### Slice 7: Administration and reading pages
 
@@ -245,24 +250,39 @@ Rules:
 
 ### Slice 8: Cross-screen review
 
-- **Status:** in progress
+- **Status:** merged in #317
 - **Depends on:** Slice 3, Slice 4, Slice 5, Slice 6, Slice 7
 - **Merge:** on green
 
-Picked for a build by the user on 2026-12-13.
+The [style guide](../ui-style-guide.md#cross-screen-review) records the
+screens reviewed and where compact layouts help. Keyboard focus stays visible
+in the community switcher and Chat. Long names no longer push the New Message
+search field beyond the edge of the picker.
 
-**Outcome** Walk the production route list against the earlier captures.
-Record coverage and justified exceptions in the guide. Reconcile remaining
-shared inconsistencies in spacing, radii, action ordering, focus and typography.
-Keep intentional density differences for Chat and phone navigation.
+Rules:
 
-**Changes for members** Repeated controls and states behave consistently when
-moving between features.
+- Inset the 3px focus ring on community choices, Chat header icons and phone
+  conversation rows so the surrounding panel cannot clip it.
+- Let the recipient picker shrink to the available width. Keep the full
+  accessible name when a long name is shortened on screen.
 
-**Verify** Follow invitation → Home → meetup → Chat → profile and dashboard →
-Admin → Appearance by phone and keyboard. Check a second community and both modes.
-Compare each role side by side, including loading and failure. Run affected
-journeys and record any out-of-scope issues separately.
+### Slice 9: Chat update during community switching
+
+- **Status:** proposed
+
+Switching communities can produce a development React warning that `ChatRail`
+updates while `CommunityFrame` renders. The warning was reproduced on the
+unchanged base during [shell verification #307](https://github.com/folkstead/folkstead/pull/307)
+and again in the [cross-screen review #317](https://github.com/folkstead/folkstead/pull/317).
+The cross-screen checks passed for draft, profile, and access isolation.
+
+**Outcome** Resolve the render-phase update during community switching. Preserve
+switcher navigation and each community’s Chat state and draft isolation.
+
+**Verify** With synthetic accounts, switch between two communities on desktop
+and phone with an unsent Chat draft. Confirm the target community opens at the
+expected destination, its composer excludes the prior community’s draft, and
+the React warning no longer appears.
 
 ## Considered and set aside
 

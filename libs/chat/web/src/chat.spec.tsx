@@ -1020,7 +1020,7 @@ it("sends the reported version and reason with one idempotency key, then confirm
   const submit = calls.find((call) => call.url.endsWith("/reports"));
   expect(submit?.url).toBe(reportBase + "/reports");
   expect(submit?.init?.method).toBe("POST");
-  expect(submit?.init?.body).toBe(JSON.stringify({ expectedMessageVersion: 1, reason: "Spreading rumors" }));
+  expect(submit?.init?.body).toBe(JSON.stringify({ expectedMessageVersion: 1, expectedAudience: "owners", reason: "Spreading rumors" }));
   expect(headerOf(submit, "idempotency-key")).toMatch(/^[0-9a-f-]{36}$/);
   expect(notices).toEqual(["Report sent."]);
   expect(reportForm()).toBeNull();
@@ -1033,7 +1033,7 @@ it("omits an empty reason", async () => {
   await openReport();
   await interact(() => button("Send report").click());
   await settle();
-  expect(calls.find((call) => call.url.endsWith("/reports"))?.init?.body).toBe(JSON.stringify({ expectedMessageVersion: 1 }));
+  expect(calls.find((call) => call.url.endsWith("/reports"))?.init?.body).toBe(JSON.stringify({ expectedMessageVersion: 1, expectedAudience: "owners" }));
 });
 
 it("keeps the reason, reloads the message, and asks for a new review when the message changed", async () => {
@@ -1056,7 +1056,7 @@ it("keeps the reason, reloads the message, and asks for a new review when the me
   await interact(() => button("Send report").click());
   await settle();
   const submits = calls.filter((call) => call.url.endsWith("/reports"));
-  expect(submits[1]?.init?.body).toBe(JSON.stringify({ expectedMessageVersion: 2, reason: "Please look" }));
+  expect(submits[1]?.init?.body).toBe(JSON.stringify({ expectedMessageVersion: 2, expectedAudience: "owners", reason: "Please look" }));
   expect(headerOf(submits[1], "idempotency-key")).not.toBe(headerOf(submits[0], "idempotency-key"));
   expect(reportForm()).toBeNull();
 });

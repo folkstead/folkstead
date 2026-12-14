@@ -103,7 +103,8 @@ export const featureRecords: readonly FeatureRecord[] = [{
   requires: [],
   contributes: {
     tab: { label: "Meetups", path: "meetups" },
-    homeCards: [{ id: "next-meetup", slot: "main" }, { id: "meetup-updates", slot: "main" }, { id: "needs-your-reply", slot: "grouped" }],
+    homeCards: [{ id: "next-meetup", slot: "main" }, { id: "meetup-updates", slot: "main" }, { id: "needs-your-reply", slot: "grouped" },
+      { id: "ideas-gaining-interest", slot: "grouped" }],
   },
   title: "Meetups",
   summary: "Members propose a meetup, reply Yes, Maybe, or No, and see what’s coming up.",
@@ -161,7 +162,7 @@ export const featureRecords: readonly FeatureRecord[] = [{
   requires: [],
   contributes: {},
   title: "Announcements",
-  summary: "A feed where only the owner posts, for news every member should see.",
+  summary: "A feed for community news from the owner and admins with permission to post.",
   whenOff: "Members no longer see Announcements or its posts, and get no unread counts or notifications from it. Nobody can post there.",
 }, {
   id: "direct-messages",

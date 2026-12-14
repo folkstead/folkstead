@@ -43,7 +43,7 @@ export function NavigationPreview({ tabs }: { tabs: readonly { area: string; lab
       <li>More</li>
     </ul>
     <p className="hint">Under More: {more.join(", ")}.</p>
-    <p className="hint">Only owners see Admin. It comes after the other community tabs.</p>
+    <p className="hint">Owners and admins see Admin after the other community tabs.</p>
   </section>;
 }
 
@@ -132,7 +132,7 @@ export function NavigationPage({ community }: { community: Community }) {
             {arranged.filter(({ area }) => pinOf(area) === "first").map(({ area }) => row(area, "Always first"))}
             {order.map((area, index) => <MovableRow key={area} area={area} label={labelOf(area)} index={index} count={order.length}
               phoneBar={onPhoneBar(community, order, area)} disabled={locked} onMove={(offset) => move(area, offset)} />)}
-            {arranged.filter(({ area }) => pinOf(area) === "last").map(({ area }) => row(area, "Always last in the tab order. Only owners see it"))}
+            {arranged.filter(({ area }) => pinOf(area) === "last").map(({ area }) => row(area, "Always last in the tab order. Visible to owners and admins"))}
           </ol>
         </DragDropProvider>
         <p className="hint">Drag a tab by its handle, or use the Move buttons. The first three tabs go on the phone bar and the rest under More.</p>

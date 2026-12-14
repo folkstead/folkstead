@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "133a0f20-2e0f-428f-9ffa-5623d82f8aaf",
+  "id": "79fa9300-de88-4885-845d-f56bae4e4698",
   "prevId": "ddb2d1af-8211-41fc-b39c-181df44f3ab2",
   "tables": {
     "community_logo": {
@@ -222,6 +222,14 @@
         },
         "feature_switches": {
           "name": "feature_switches",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'{}'"
+        },
+        "admin_permissions": {
+          "name": "admin_permissions",
           "type": "text",
           "primaryKey": false,
           "notNull": true,
@@ -4685,51 +4693,6 @@
       "uniqueConstraints": {},
       "checkConstraints": {}
     },
-    "chat_daily_tip_settings": {
-      "name": "chat_daily_tip_settings",
-      "columns": {
-        "community_id": {
-          "name": "community_id",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "tips": {
-          "name": "tips",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "revision": {
-          "name": "revision",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "chat_daily_tip_settings_community_id_community_id_fk": {
-          "name": "chat_daily_tip_settings_community_id_community_id_fk",
-          "tableFrom": "chat_daily_tip_settings",
-          "tableTo": "community",
-          "columnsFrom": [
-            "community_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "checkConstraints": {}
-    },
     "chat_feed_head": {
       "name": "chat_feed_head",
       "columns": {
@@ -4937,13 +4900,6 @@
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
-        },
-        "daily_tip_day": {
-          "name": "daily_tip_day",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
         }
       },
       "indexes": {
@@ -5012,15 +4968,6 @@
           ],
           "isUnique": true,
           "where": "\"chat_message\".\"notice_kind\" = 'meetup-attendance' and \"chat_message\".\"removed_at\" is null"
-        },
-        "chat_message_daily_tip_day": {
-          "name": "chat_message_daily_tip_day",
-          "columns": [
-            "community_id",
-            "daily_tip_day"
-          ],
-          "isUnique": true,
-          "where": "\"chat_message\".\"daily_tip_day\" is not null"
         },
         "chat_message_community_feed_id": {
           "name": "chat_message_community_feed_id",

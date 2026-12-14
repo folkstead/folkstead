@@ -300,8 +300,10 @@ demo data and expire through the 30-day lifecycle rule.
 
 `folkstead.service` loads `/etc/folkstead/egress.nft` before starting Node. The
 policy applies only to the `folkstead` user. It allows replies to Caddy from port
-3082, DNS to the `systemd-resolved` stub at `127.0.0.53`, and SMTPS (TCP 465) to
-public IPv4 addresses. Everything else is rejected, including the metadata server,
+3082, DNS to the `systemd-resolved` stub at `127.0.0.53`, and SMTPS (TCP 465) and
+HTTPS (TCP 443) to public IPv4 addresses. The API restricts Web Push to supported
+browser push hosts and sends directly to the validated endpoint. The policy
+rejects other traffic, including the metadata server,
 Virtue Crew's port 3081, and Caddy's admin API. Backups run as root through
 `gcloud` and the VM identity and are not affected. The file replaces only the
 `ip folkstead_egress` table, and Virtue Crew's file replaces only its own table,
@@ -318,7 +320,8 @@ sudo /usr/sbin/nft list table ip virtue_crew_egress >/dev/null && echo 'Virtue C
 curl -fsS http://127.0.0.1:3082/api/health
 ```
 
-CI runs `sudo bash deploy/gce/test-egress.sh` on Ubuntu 24.04. It also checks that
+CI runs `sudo bash deploy/gce/test-egress.sh` on Ubuntu 24.04. The fixture checks
+public SMTPS and HTTPS, rejects private and loopback HTTPS, and verifies that
 reloading a stand-in Virtue Crew table leaves Folkstead's table in place.
 
 ## Backups and monthly restore checks

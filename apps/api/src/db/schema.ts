@@ -2,6 +2,7 @@
 // openDatabase combines both. drizzle-kit reads the ./schema folder.
 export * from "./schema/auth.js";
 export * from "./schema/staff.js";
+export * from "./schema/notifications.js";
 export {
   chatCelebration, chatChange, chatDailyTipSettings, chatFeedHead, chatMessage, chatMessageMeetup, chatMessageMention, chatMessageReport, chatMessageThread, chatModerationAction, chatMutation,
   chatPhoto, chatReaction, chatReadPosition,
@@ -14,7 +15,7 @@ export {
   directReadPosition,
 } from "#direct-messages/api";
 export {
-  meetup, meetupAttendanceSharing, meetupBallot, meetupBallotMutation, meetupBallotOption, meetupBallotResponse, meetupBallotSelection, meetupChangeNotice,
+  activityIdea, activityIdeaInterest, meetup, meetupAttendanceSharing, meetupBallot, meetupBallotMutation, meetupBallotOption, meetupBallotResponse, meetupBallotSelection, meetupChangeNotice,
   meetupFeedback, meetupMutation, meetupRsvp,
 } from "#meetups/api";
 export {

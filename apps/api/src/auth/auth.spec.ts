@@ -115,7 +115,7 @@ describe("platform authentication through HTTP", () => {
     expect(signedIn.headers.get("set-cookie")).not.toMatch(/; Secure/);
     const me = await request("/api/session", { cookie: cookie(signedIn) });
     expect(me.status).toBe(200);
-    expect(await me.json()).toEqual({ email });
+    expect(await me.json()).toEqual({ id: me.headers.get("x-folkstead-account"), email });
   });
 
   it("rejects a foreign origin, deletes the session on sign-out, and observes revocation from storage", async () => {

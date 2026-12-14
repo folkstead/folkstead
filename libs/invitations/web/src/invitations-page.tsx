@@ -1,3 +1,4 @@
+import { useRouter } from "@tanstack/react-router";
 import { useId, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import {
@@ -9,7 +10,7 @@ import {
 import type { Invitation } from "#invitations/contracts";
 import type { Community } from "@folkstead/contracts/community";
 import { Button, Chip, Field, InlineError } from "@folkstead/ui/controls";
-import { api, apiAction, ApiError, communityLogo, communityPath, CommunityPreview, isNative, jsonPost, urls, useAction } from "#platform/web";
+import { accessDenied, api, apiAction, ApiError, communityLogo, communityPath, CommunityPreview, isNative, jsonPost, urls, useAction } from "#platform/web";
 
 function tone(invitation: Invitation) {
   if (invitation.status === "accepted") return "success";
@@ -58,6 +59,7 @@ export function InvitationsPage({ community, initial, setNotice }: {
   initial: InvitationList;
   setNotice: (notice: string) => void;
 }) {
+  const router = useRouter();
   const path = communityPath(community.id) + "/invitations";
   const [email, setEmail] = useState("");
   const [refreshed, setRefreshed] = useState<InvitationList>();
@@ -90,8 +92,9 @@ export function InvitationsPage({ community, initial, setNotice }: {
     const { sequence, response } = requestInvitations(path);
     try {
       setRefreshed({ sequence, rows: await response });
-    } catch {
+    } catch (error) {
       setFailedRead(sequence);
+      if (accessDenied(error)) await router.invalidate();
     }
   }
 
@@ -104,6 +107,7 @@ export function InvitationsPage({ community, initial, setNotice }: {
       setNotice("Invitation sent.");
       await refresh();
     } catch (error) {
+      if (accessDenied(error)) await router.invalidate();
       if (!(error instanceof ApiError)) throw error;
       const message = error.code === "INVITATION_DELIVERY_FAILED"
         ? "We couldn't deliver the invitation. Retry delivery from the invitations list."

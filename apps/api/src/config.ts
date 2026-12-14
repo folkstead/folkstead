@@ -15,6 +15,7 @@ export interface AppConfig {
   /** Lowercase emails of verified platform accounts that may review sole-owner reports. */
   staffEmails: readonly string[];
   demo?: { cookiePrefix: string };
+  webPush?: "web" | "synthetic";
   /** How long a Yes waits before it becomes a Community Chat notice. Tests shorten it; production keeps the default. */
   attendanceNoticeDelayMs?: number;
 }
@@ -77,6 +78,8 @@ export function readConfig(env: NodeJS.ProcessEnv) {
     nativeOrigins: readNativeOrigins(env.FOLKSTEAD_NATIVE_ORIGINS, local),
     staffEmails: readStaffEmails(env.FOLKSTEAD_STAFF_EMAILS),
     ...(demo ? { demo: { cookiePrefix: demo.cookiePrefix } } : {}),
+    ...(local && (demo || env.FOLKSTEAD_WEB_PUSH === "1") ? { webPush: "synthetic" }
+      : !local && !demo && env.FOLKSTEAD_WEB_PUSH === "1" ? { webPush: "web" } : {}),
     secret,
     databasePath: resolve(dataDirectory, "folkstead.sqlite"),
   };

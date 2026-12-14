@@ -125,7 +125,7 @@ test("members mention each other and the owner mentions everyone in Community Ch
     await page.keyboard.press("Escape");
     await ownerBody.fill("Hello @everyone");
     await page.getByRole("button", { name: "Post discussion" }).click();
-    await expect(page.getByText("Only the owner can mention everyone.", { exact: true })).toBeVisible();
+    await expect(page.getByText("Only the owner and admins can mention everyone in Community Chat and Announcements.", { exact: true })).toBeVisible();
     await expect(ownerBody).toHaveValue("Hello @everyone");
     await expect(page.getByLabel("Topic", { exact: true })).toHaveValue("Announcement attempt");
   } finally {

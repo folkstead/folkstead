@@ -317,6 +317,20 @@ describe("Features under Chat", () => {
     expect(chips).toEqual({ Announcements: "On", "Direct Messages": "On", "Photos in Community Chat": "On", "Join Notices": "On", "Attendance Notices": "On", Celebrations: "Off", "Daily Tip": "Off" });
   });
 
+  it("keeps Daily Tip out of delegated settings while other Chat switches remain available", async () => {
+    const admin: Community = {
+      ...community,
+      membership: {
+        displayName: "North", role: "admin",
+        adminPermissions: { settings: true, announcements: true, profileFields: true, activityLog: true },
+      },
+    };
+    await show(<FeaturesPage community={admin} settings={realSettings()} />);
+    await click("Sub-features, 5 of 6 on");
+    expect(rowFor("Celebrations")).toBeTruthy();
+    expect(rowFor("Chat").querySelector("a[href$='/features/daily-tip']")).toBeNull();
+  });
+
   it("expands the third level under Direct Messages", async () => {
     await show(<FeaturesPage community={community} settings={realSettings()} />);
     await click("Sub-features, 5 of 7 on");

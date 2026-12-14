@@ -615,32 +615,24 @@ expiry, history, isolation, and the Chat card after cancellation.
 
 ## 12. Activity ideas
 
-- **Status:** in progress
+- **Status:** merged in #320
 - **Depends on:** meetups-and-chat/1
 - **Parity:** P4, H5
 - **Merge:** on green
 
-Picked for a build by the user on Dec 13, 2026.
+Members suggest activities under Meetups, show interest privately, and offer to
+organize. **Create Meetup from idea** fills the proposal's title and description
+and links the saved Meetup to the idea. Home links to up to three open ideas
+with interest.
 
-Use the **Activity ideas** scene in the [selected mockup](mockups/meetup-follow-ups/9.html).
+Rules:
 
-Reference: [`activity-ideas.ts`](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/server/src/activity-ideas.ts).
-
-**Outcome** A member floats an idea before anyone picks a date. Others show
-interest, someone offers to organize, and the idea becomes a Meetup.
-
-- Its own page under Meetups (decision 18). A title and an optional
-  description.
-- **I'm interested** with a count, and **I can organize**.
-- **Create Meetup from idea** opens the Meetup form with the title and
-  description filled in, and links the Meetup back to the idea. Interest is
-  not a reply; members reply to the Meetup separately.
-- An idea closes when its author closes it, when it becomes a Meetup, or after
-  30 days.
-- Ideas gaining interest show on Home.
-
-**Verify** Interest and volunteering by competing members, conversion that
-links once, expiry at 30 days, and isolation.
+- Activity Ideas uses the community's Meetups switch and active membership.
+  Interest exposes only the count and the viewer's own choice.
+- Only the author can close an idea early. Otherwise it closes on conversion
+  or expires after 30 days.
+- One current volunteer can convert the idea. The proposal and its link are
+  saved together, and a retry reuses the proposal. Everyone replies separately.
 
 ## 13. Shared Meetup photos
 
@@ -783,10 +775,147 @@ default in the Privacy section of the member's profile, replaces the RSVP
 sharing checkbox for attendee lists and Chat attendance notices. See
 [RSVP and attendance rules](#rsvp-and-attendance-rules).
 
+## Standing Meetup schedules
+
+Decision 17 in the [parity plan](virtue-crew-parity.md#confirmed-decisions)
+carries daily and weekly series. Slice 15 already gives organizers a one-date
+suggestion through Meet again. Standing schedules add an explicit Repeat
+choice to the normal proposal flow.
+
+Virtue Crew [projects eight weeks and saves selected dates](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/server/src/meetup-series.ts#L41-L239).
+Its [proposal flow](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/client/src/meetups.tsx#L854-L889)
+shows the cadence and end date. [Future edits](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/server/src/meetups.ts#L535-L696)
+and [cancellations](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/server/src/meetups.ts#L1271-L1307)
+retain exceptions and reserved dates. Carry these outcomes into Folkstead's
+existing Meetup, RSVP, and community permissions flows.
+
+Project eight weeks from the stored daily or weekly rule, in the series'
+planning time zone. Save ordinary Meetups as dates become current or need an
+RSVP, share link, or edit. Saving all projected dates would crowd Upcoming and
+Home. Keeping every date virtual would require a separate identity throughout
+RSVPs, calendar links, and Chat. Sparse storage lets each saved date use the
+existing Meetup identity and revision checks.
+
+### Slice 18 · Series rules and dates
+
+- **Status:** in progress
+- **Depends on:** Slice 15
+- **Parity:** M9
+- **Merge:** on green
+
+Picked for a build by the user on Dec 13, 2026.
+
+Store a community-scoped series, ordered rule ranges, cancelled ordinals, and
+an optional series ID and immutable ordinal on each saved Meetup. Make each
+community, series, and ordinal unique. Project by local wall time with an
+inclusive end date or no end, preserving elapsed duration. For generated dates,
+move a skipped time forward by the clock gap and use the earlier repeated time.
+Manual date entry keeps its existing validation.
+
+Verify daily and weekly cadence, offsets and half-hour clock changes, end and
+stop boundaries, two-community isolation, and sparse ranges with cancellations.
+
+### Slice 19 · Save series dates as needed
+
+- **Status:** in progress
+- **Depends on:** Slice 18
+- **Parity:** M9
+- **Merge:** on green
+
+Picked for a build by the user on Dec 13, 2026.
+
+Save the first Meetup and promote the next outstanding date on rollover,
+startup, or cancellation. Save other dates transactionally before a first RSVP,
+share, or management action. Keep ordinary UUIDs, revisions, and operation
+receipts. Allow an explicit organizer reply on a series date. Skip elapsed
+backlog and inactive organizers. Refilling dates generates no invitations.
+
+Verify simultaneous first actions and retries yield one Meetup per ordinal,
+and that restart leaves historical replies and links intact. Existing one-time
+Meetups keep their organizer and RSVP behavior.
+
+### Slice 20 · Browse dates and cancel a series
+
+- **Status:** in progress
+- **Depends on:** Slice 19, community-admin/10
+- **Parity:** M9
+- **Merge:** on green
+
+Picked for a build by the user on Dec 13, 2026.
+
+Show the current date per series in Upcoming and group its saved history in
+Past before applying limits. A **View series dates** link lists dates by actual
+start. Preserve each saved date's link, confirmation, RSVP, and calendar entry.
+Show **Only this meetup** and **This and following meetups** for cancellation,
+with the first selected by default. The latter sets an exclusive stop ordinal.
+Keep cancelled rows and their links. Apply existing community-scoped Meetup
+permissions and never refill a cancelled date.
+
+Verify crossed dates, upcoming priorities, old links, and phone-width use by an
+organizer, member, and an authorized admin.
+
+### Slice 21 · Review changes to following dates
+
+- **Status:** in progress
+- **Depends on:** Slice 20
+- **Parity:** M9
+- **Merge:** on green
+
+Picked for a build by the user on Dec 13, 2026.
+
+Offer the same edit scopes for supported details, time, and end-date changes.
+Review affected dates, any overridden exceptions, impact on replies, and
+cancellations before applying. Apply following changes by immutable ordinal to
+dates that have yet to start. Preserve earlier dates, unrelated exceptions, and
+cancelled ordinals. Reject collisions with projected or saved dates and reject
+a stale review after affected details or replies change. Reuse existing
+revision-bound RSVP and change notice rules. Photos, buddies, and room details
+stay with their individual Meetups.
+
+Verify transaction rollback, stale previews, DST, dates whose order crosses,
+and isolated updates in two communities.
+
+### Slice 22 · Create a standing schedule
+
+- **Status:** in progress
+- **Depends on:** Slice 21
+- **Parity:** M9
+- **Merge:** on green
+
+Picked for a build by the user on Dec 13, 2026.
+
+Add Repeat to the proposal form, defaulting to **Does not repeat**. Offer
+**Daily** and **Weekly**, and let the organizer select **Never** or an inclusive
+end date. Default to the community time zone. Review the next three dates with
+an option to see the eight-week projection, including any adjusted times.
+Render the selected layout before building the form. Verify that a retry makes
+one series and that each saved Meetup can be opened and confirmed separately.
+Connect invitations and coalesced change notices to Notifications when those
+categories exist. Refilling dates and attaching existing dates to a series must
+never generate an invitation burst.
+
+### Slice 23 · Import synthetic series
+
+- **Status:** proposed
+- **Depends on:** Slice 22
+- **Gates:** the synthetic ordinary Meetup importer preserves replies and revisions
+- **Parity:** M9, O2
+
+Import series, rule ranges, cancelled or adjusted ordinals, and saved Meetup
+dates in the same synthetic data path used for ordinary Meetups. Preserve
+actual start times, planning zone, end date, generation cursor, stop ordinal,
+replies, and old-to-new series and Meetup links. Missing legacy frequency maps
+to weekly. Report missing joining details and carry no old provider rooms.
+
+Reconcile counts and links before refill. Exercise sparse source ordinals 0,
+2, and 4, later rule changes, cancelled ordinal 2, and a stop at 4. Check
+eligible unsaved dates and retained RSVP revisions without outbound work.
+M9 closes when the member flow and synthetic import both pass.
+
 ## Later candidates and boundaries
 
-Slices 8 to 15 above supersede the parts of this section about activity ideas,
-spontaneous invitations, arrival notes, buddies, weekly series, photos,
+Slices 8 to 15 and 18 to 23 above supersede the parts of this section about activity ideas,
+spontaneous invitations, arrival notes, buddies, standing series, photos,
 feedback, and built-in video. The rest stands.
 
 Consider live Meetup cards after [base Chat](community-chat.md) lands. Keep them

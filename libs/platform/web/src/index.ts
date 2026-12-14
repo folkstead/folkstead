@@ -3,7 +3,8 @@
 // sign-out, the community a device last opened, how posting times read, the parent routes features attach to, the parts
 // of the app that download on demand, and what an area draws in the community frame and on Home.
 export { accountChange, accountHeaders, forgetAccount, reloadOnAccountChange, rememberAccount, withAccountQuery } from "./account";
-export { ApiError, api, apiAction, communityPath, jsonPost, sessionSchema } from "./api";
+export { accountStorageKey, ApiError, api, apiAction, communityPath, jsonPost, sessionSchema } from "./api";
+export type { AccountSession } from "./api";
 export { auth } from "./auth-client";
 export { displayModes, setDisplayMode, startDisplayMode, useDisplayMode } from "./display-mode";
 export type { DisplayMode } from "./display-mode";
@@ -13,13 +14,14 @@ export { SignOut, useSignOut } from "./sign-out";
 export { clearListMemory, rememberCount, skeletonCount } from "./list-memory";
 export { flushSession, isNative, openEventStream, openExternal, startNative, urls } from "./native";
 export { isNativeOrigin, nativeBackAction, nativeUrls, publicWebsite } from "./native-urls";
-export { chatSearch, chatSearchQuery, idSearch, requireCommunityOwner, routeResourceError } from "./routing";
+export { chatSearch, chatSearchQuery, idSearch, routeResourceError } from "./routing";
 export { accessDenied, formText, NoticeContext, useAction, useCreateOperation, useLoad, useNotice, useOlderPages, useRefreshedResource } from "./state";
 export type { ActionStatus, LoadState } from "./state";
 export { MemberBadges } from "./member-badges";
 export { onDemandMemberSetting } from "./member-settings";
 export type { MemberSetting, MemberSettingPart } from "./member-settings";
 export { CommunityMark, CommunityPreview, communityLogo, memberPhoto } from "./community-mark";
+export { NotificationSample, notificationDetailLabels, notificationDetailDescriptions } from "./notification-detail";
 export type { CommunityAdminParent, CommunityParent, OwnRouter, ParentRoute, SecureParent } from "./routing";
 export type { HomeCardProps, HomeLoad } from "./home-card";
 export { dataCards, plainCards } from "./area-parts";

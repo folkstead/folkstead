@@ -22,8 +22,8 @@ export function communitiesRoutes(secure: SecureParent) {
     getParentRoute: () => secure,
     path: "/communities/dashboard",
     component: function Dashboard() {
-      const email = communitiesDashboard.useRouteContext<OwnRouter<typeof communitiesDashboard>>().email;
-      return <CommunitiesDashboardPage key={email} email={email} />;
+      const { session } = communitiesDashboard.useRouteContext<OwnRouter<typeof communitiesDashboard>>();
+      return <CommunitiesDashboardPage key={session.id} accountId={session.id} />;
     },
   });
 

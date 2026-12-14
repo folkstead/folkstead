@@ -331,6 +331,32 @@ export async function waitForRouteToSettle(page: Page) {
   await expect(page.getByRole("main")).not.toHaveAttribute("aria-busy");
 }
 
+/** Checks the painted outline against the scrollport that can clip it. */
+export async function expectUnclippedFocusRing(target: Locator, clippingAncestor: string) {
+  await expect(target).toBeFocused();
+  const focus = await target.evaluate((element, selector) => {
+    const container = element.closest(selector);
+    if (!container) throw new Error("Expected a clipping ancestor for the focus ring");
+    const { outlineStyle, outlineWidth, outlineOffset } = getComputedStyle(element);
+    const width = Number.parseFloat(outlineWidth);
+    const outward = Math.max(0, width + Number.parseFloat(outlineOffset));
+    const box = element.getBoundingClientRect();
+    const bounds = container.getBoundingClientRect();
+    const left = bounds.left + container.clientLeft;
+    const top = bounds.top + container.clientTop;
+    const clipped = Math.max(
+      left - box.left + outward,
+      top - box.top + outward,
+      box.right + outward - (left + container.clientWidth),
+      box.bottom + outward - (top + container.clientHeight),
+    );
+    return { width, outlineStyle, clipped };
+  }, clippingAncestor);
+  expect(focus.width).toBeGreaterThanOrEqual(3);
+  expect(focus.outlineStyle).toBe("solid");
+  expect(focus.clipped, "the scrollport clips the keyboard focus ring").toBeLessThanOrEqual(1);
+}
+
 /** The shared back link, which must be a full-size touch target. */
 export async function backLink(page: Page, name: string) {
   const link = page.getByRole("main").getByRole("link", { name, exact: true });

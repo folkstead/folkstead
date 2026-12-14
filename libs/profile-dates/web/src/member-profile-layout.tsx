@@ -24,12 +24,12 @@ export function ProfileDateLayout({ layout, renderFields }: {
 }) {
   return <>
     {layout.sections.map((section) => (
-      <section className="panel stack" key={section.id}>
+      <section className="panel stack profile-section" key={section.id}>
         <PanelHeading icon={section.icon ?? "calendar"}><h2 className="reading-text">{section.name}</h2></PanelHeading>
         {renderFields(section.fieldIds)}
         {section.subsections.map((subsection) => (
-          <section className="stack" key={subsection.id}>
-            <h3 className="reading-text font-semibold">{subsection.name}</h3>
+          <section className="stack profile-subsection" key={subsection.id}>
+            <h3 className="reading-text">{subsection.name}</h3>
             {renderFields(subsection.fieldIds)}
           </section>
         ))}

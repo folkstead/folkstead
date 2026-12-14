@@ -1,13 +1,12 @@
 import { NotFoundException } from "@nestjs/common";
-import { eq } from "drizzle-orm";
 import type { AppConfig } from "../config.js";
+import { findActivePlatformAccount } from "#platform/api";
 import type { Database } from "#platform/api";
-import { user } from "#platform/api/schema";
 
 // Staff are listed by email in the configuration and must have a verified, active platform account.
 export function isStaff(db: Pick<Database, "select">, config: Pick<AppConfig, "staffEmails">, accountId: string) {
-  const account = db.select().from(user).where(eq(user.id, accountId)).get();
-  return account !== undefined && account.emailVerified && account.status === "active" && config.staffEmails.includes(account.email.toLowerCase());
+  const email = findActivePlatformAccount(db, accountId)?.email;
+  return email != null && config.staffEmails.includes(email.toLowerCase());
 }
 
 /** Anyone else gets the same answer as for a page that does not exist. */

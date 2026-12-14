@@ -1,32 +1,48 @@
 /* Imported from styles.css at this block's place in the cascade; see the comment there. */
 /* Shared profile */
-.profile-header { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--space-4); }
-.profile-header-body { flex: 1; min-width: min(100%, 16rem); }
+.profile-header { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: var(--space-4); margin-bottom: var(--space-6); }
+.profile-header-body { display: grid; gap: var(--space-2); min-width: 0; overflow-wrap: anywhere; }
+.profile-header-body > :is(.intro, .page-header) { margin-bottom: 0; }
+.profile-header .chip, .profile-section .profile-facts .chip { max-width: 100%; border-radius: var(--space-3); }
+.profile-section > .panel-heading { margin-bottom: 0; }
+.profile-subsection { gap: var(--space-3); }
 .profile-facts { margin: 0; }
 .profile-facts > div { padding-block: var(--space-3); }
 .profile-facts > div + div { border-top: 1px solid var(--border); }
 .profile-facts dt { font-weight: 600; }
 .profile-facts dd { margin: 0; overflow-wrap: anywhere; }
+.profile-section .profile-facts > div { display: grid; gap: var(--space-1); }
+.profile-section .profile-facts > div:first-child { padding-top: 0; }
+.profile-section .profile-facts > div:last-child { padding-bottom: 0; }
+.profile-section .profile-facts dt { overflow-wrap: anywhere; }
+.profile-section .profile-facts dd { font-size: var(--type-body-size); line-height: var(--type-body-line); }
+.profile-section .profile-facts dd > .chip { display: block; width: fit-content; margin-top: var(--space-1); }
 .profile-text { display: block; white-space: pre-wrap; overflow-wrap: anywhere; }
 .profile-link { overflow-wrap: anywhere; }
 @media (min-width: 480px) {
   .profile-facts > div { display: grid; grid-template-columns: minmax(8rem, 14rem) 1fr; gap: var(--space-4); align-items: baseline; }
+  .profile-section .profile-facts > div { grid-template-columns: minmax(0, 14rem) minmax(0, 1fr); gap: var(--space-4); }
 }
 
 /* Profile photo */
-.profile-photo { display: flex; align-items: center; gap: var(--space-4); }
+.profile-photo { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: var(--space-4); }
+.profile-photo h2, .photo-dialog h2 { margin: 0; }
 .photo-dialog { position: fixed; inset: 0; margin: auto; width: min(100% - 2rem, 26rem); max-height: 90dvh; padding: var(--space-4); overflow-y: auto; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--card); color: var(--foreground); box-shadow: var(--elevation-3); overscroll-behavior: contain; }
 .photo-dialog[open] { display: grid; gap: var(--space-3); align-content: start; }
 .photo-dialog::backdrop { background: rgb(0 0 0 / 55%); }
-.photo-dialog h2 { margin: 0; font-size: 1.125rem; }
 .photo-crop-frame { position: relative; overflow: hidden; width: min(100%, 18rem); aspect-ratio: 1; margin-inline: auto; border-radius: var(--radius-md); background: var(--muted); touch-action: none; cursor: grab; user-select: none; }
 .photo-crop-frame > img { position: absolute; max-width: none; pointer-events: none; }
-.photo-slider { display: grid; gap: var(--space-1); font-weight: 600; }
+.photo-slider { display: grid; gap: var(--space-1); }
 .photo-slider > input { width: 100%; min-height: 44px; accent-color: var(--primary); }
 
 /* Edit Profile */
-.profile-field { max-width: 34rem; padding-block: var(--space-4); border-top: 1px solid var(--border); }
-.panel > .profile-field:first-of-type, .panel > .stack > .profile-field:first-of-type, .panel > h2 + .profile-field { border-top: 0; }
+.profile-label, .profile-section .profile-facts dt, .profile-field .theme-field > legend, .photo-slider { font-size: var(--type-label-size); line-height: var(--type-label-line); font-weight: var(--type-label-weight); }
+.profile-field, .profile-celebration { position: relative; min-width: 0; max-width: 34rem; overflow-wrap: anywhere; }
+/* A divider in the layout's gap keeps adjacent form and consent controls evenly spaced. */
+:is(.profile-field, .profile-celebration) + :is(.profile-field, .profile-celebration)::before { content: ""; position: absolute; inset: calc(-1 * var(--space-2)) 0 auto; border-top: 1px solid var(--border); }
+.profile-field .theme-field > legend, .profile-date-value > legend { margin-bottom: var(--space-1); }
+.profile-field .check-row > input, .profile-celebration .check-row > input { flex: none; }
+.profile-visibility, .profile-choice-controls { display: grid; gap: var(--space-2); }
 .inactive-date { padding-block: var(--space-3); }
 .recipient-pills { display: flex; flex-wrap: wrap; gap: var(--space-2); list-style: none; margin: 0; padding: 0; }
 .recipient-pill { display: inline-flex; align-items: center; min-height: 44px; padding-inline-start: var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-full); background: var(--muted); font-size: .875rem; font-weight: 600; overflow-wrap: anywhere; }

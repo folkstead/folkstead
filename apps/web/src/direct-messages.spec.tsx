@@ -89,7 +89,7 @@ function isResponder(reply: Reply): reply is Responder {
 function mockApi(routes: Routes) {
   const calls: Call[] = [];
   const defaults: Routes = {
-    "GET /api/session": { email: "north@example.test" },
+    "GET /api/session": { id: "north", email: "north@example.test" },
     "GET /api/communities/sunday-table": community,
     "GET /api/communities/morning-grove": grove,
     ["GET " + base + "?limit=50"]: { items: [], nextCursor: null },
@@ -418,7 +418,7 @@ describe("a conversation", () => {
     expect(calls.some((call) => call.path === conversationBase + "/messages/" + received.id + "/report-preview")).toBe(true);
     expect(text()).toContain("Only this message is shared, not the rest of the conversation.");
     await interact(() => requiredButton("Send report").click());
-    expect(calls.find((call) => call.method === "POST" && call.path.endsWith("/reports"))?.body).toEqual({ expectedMessageVersion: 1 });
+    expect(calls.find((call) => call.method === "POST" && call.path.endsWith("/reports"))?.body).toEqual({ expectedMessageVersion: 1, expectedAudience: "owners" });
     expect(container.querySelector("form[aria-label='Report message']")).toBeNull();
   });
 

@@ -374,8 +374,8 @@ sees a plain-text quote and search result.
 - **Parity:** C9
 
 Authorized on Dec 12, 2026. Mentions are found by the same parser as Slice 4.
-**@everyone** is the owner's only, as the user restricted it, until the [admin
-role](community-admin.md) exists; admins gain it with that role. The Mentions
+The owner and [community admins](community-admin.md#slice-10--admin-role) can
+use **@everyone** in Community Chat and Announcements. The Mentions
 notification category starts when [notifications](notifications.md#categories)
 exist: there are no notifications yet, so nothing is sent today.
 
@@ -404,13 +404,12 @@ boundary wins, so `@Ana Lopez` beats `@Ana`. A name shared by two active
 members (a duplicate kept from before names were unique) is ambiguous and
 stays plain text. A member of another community, a suspended member, and a
 former member never resolve, so nothing outside the community can be saved.
-`@everyone` (any case) is reserved: it resolves to everyone only for the
-owner in Community Chat and Announcements. From anyone else, or in a
-Discussion, the server rejects the message with
-`Only the owner can mention everyone.` and the composer keeps the draft and
-shows the error inline. Writing it in code (`` `@everyone` ``) is not a
-mention. Because the word is reserved, a member named Everyone cannot be
-mentioned by name.
+The reserved word `@everyone` resolves in Community Chat and Announcements
+for owners and admins. For other uses, the server returns the message
+“Only the owner and admins can mention everyone in Community Chat and Announcements.”
+The composer keeps the draft and shows the error inline. Inline code such
+as `` `@everyone` `` leaves the token as text. Because the word is reserved,
+a member named Everyone cannot be mentioned by name.
 
 **Storage.** Mention rows, one per span, written in the same transaction as
 the text:
@@ -481,7 +480,7 @@ source inspected, not run.
 | --- | --- | --- | --- |
 | Mentions found by the Markdown parser, never inside a link or code, only after a space or opening punctuation | [`server/src/chat-markdown.mts`](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/server/src/chat-markdown.mts#L43-L76) (`rewriteMentions`) | Yes | Folkstead walks the Slice 4 tree instead of adding an `@` syntax token |
 | Mentions resolved on the server, active members only | [`server/src/chat.ts`](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/server/src/chat.ts#L236-L251) (`resolveMentions`) | Yes | Matches display names, which are unique in a community, instead of a separate handle; scoped to one community |
-| Everyone limited to admins | [`server/src/chat.ts`](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/server/src/chat.ts#L247) | Yes | The owner only until the admin role exists. Virtue Crew ignores the token from others; Folkstead rejects it, as the plan requires |
+| Everyone limited to admins | [`server/src/chat.ts`](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/server/src/chat.ts#L247) | Yes | The owner and admins can use it in Chat. Folkstead returns an inline error for other uses |
 | Spans saved with the message and replaced on edit | [`server/src/chat-mentions.ts`](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/server/src/chat-mentions.ts), [`server/src/chat.ts`](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/server/src/chat.ts#L1035-L1038) | Yes | Rows with foreign keys instead of JSON with a body hash; an edit keeps mentions of renamed members |
 | Mentions only in the main Chat | [`server/src/chat.ts`](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/server/src/chat.ts#L825) | Partly | Also Announcements and Discussions, as the plan decides; never direct messages |
 | Mention rendered bold in the primary color | [`client/src/chat-message-body.tsx`](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/client/src/chat-message-body.tsx#L34-L57), `client/src/styles.css` (`.chat-mention`) | Yes | Shows the current name; not a button, since the sender card already opens from the author line |
@@ -493,12 +492,12 @@ inside words, emails, links, inline code, or code blocks, and offsets with
 escapes before them. API tests: suggestions are scoped to the community and
 to active members, leave out the viewer, and cap at 8; a name from another
 community, a suspended member, and an ambiguous name do not resolve;
-`@everyone` is accepted from the owner in Community Chat and Announcements
+`@everyone` is accepted from owners and admins in Community Chat and Announcements
 and rejected from a member and in Discussions; a removed member's mention is
 left out; a renamed member shows the new name and survives an edit;
 `mentionsYou` for the mentioned member, for everyone, and not for the author.
-Web tests: the combobox keyboard flow, insertion, Escape, the owner-only
-Everyone option, and the highlight. A browser journey: a member mentions
+Web tests: the combobox keyboard flow, insertion, Escape, the Everyone
+option for eligible roles, and the highlight. A browser journey: a member mentions
 another, who sees the highlight; the owner uses `@everyone`; a member is not
 offered it. At phone width the list fits without horizontal scrolling.
 

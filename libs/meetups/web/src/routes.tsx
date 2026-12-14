@@ -1,8 +1,8 @@
-import { createRoute, notFound, useRouter } from "@tanstack/react-router";
+import { createRoute, notFound, redirect, useRouter } from "@tanstack/react-router";
 import type { ErrorComponentProps } from "@tanstack/react-router";
 import { useEffect } from "react";
 import { hasFeature } from "@folkstead/contracts/features";
-import { areaPages, idSearch, onDemand, RouteFailure } from "#platform/web";
+import { accountStorageKey, areaPages, idSearch, onDemand, RouteFailure } from "#platform/web";
 import type { CommunityParent, OwnRouter } from "#platform/web";
 import type { MeetupView } from "./resource";
 
@@ -11,6 +11,7 @@ export const meetupsPages = onDemand(() => import("./meetups-pages"));
 
 /** The time polls' pages, downloaded when a member first opens a poll. A community with Find a Time off never downloads them. */
 const pollPages = onDemand(() => import("./poll-pages"));
+const ideaPages = onDemand(() => import("./activity-ideas-pages"));
 
 /** A poll's pages: Meetups on, and Find a Time too. Off is an unavailable page before anything downloads or is requested. */
 async function openPolls(community: { features: readonly string[] }) {
@@ -60,15 +61,64 @@ export function meetupRoutes(community: CommunityParent) {
   const newMeetup = createRoute({
     getParentRoute: () => community,
     path: "/meetups/new",
-    validateSearch: (search: Record<string, unknown>): { from?: string } =>
-      idSearch(search.from) ? { from: search.from } : {},
-    loaderDeps: ({ search }) => ({ from: idSearch(search.from) ? search.from : undefined }),
-    loader: async ({ context, deps, abortController }) =>
-      (await areaPages(context.community, "meetups", meetupsPages)).loadMeetupSource(context.community.id, deps.from, abortController.signal),
+    validateSearch: (search: Record<string, unknown>): { from?: string; idea?: string } =>
+      idSearch(search.idea) ? { idea: search.idea } : idSearch(search.from) ? { from: search.from } : {},
+    loaderDeps: ({ search }) => ({
+      from: idSearch(search.from) ? search.from : undefined,
+      idea: idSearch(search.idea) ? search.idea : undefined,
+    }),
+    loader: async ({ context, deps, abortController }) => {
+      const current = context.community;
+      const pages = await areaPages(current, "meetups", meetupsPages);
+      if (!deps.idea) return { source: await pages.loadMeetupSource(current.id, deps.from, abortController.signal) };
+      const { loadIdea } = await ideaPages.load();
+      const idea = await loadIdea(current.id, deps.idea, abortController.signal);
+      if (idea.meetupId) redirect({ throw: true, to: "/c/$slug/meetups/$meetupId", params: { slug: current.slug, meetupId: idea.meetupId } });
+      if (!idea.canConvert) notFound({ throw: true });
+      return { idea };
+    },
     component: function NewMeetup() {
       const { MeetupForm } = meetupsPages.loaded();
-      const source = newMeetup.useLoaderData<OwnRouter<typeof newMeetup>>();
-      return <MeetupForm key={source?.id ?? "new"} community={newMeetup.useRouteContext<OwnRouter<typeof newMeetup>>().community} {...(source ? { source } : {})} />;
+      const { source, idea } = newMeetup.useLoaderData<OwnRouter<typeof newMeetup>>();
+      return <MeetupForm key={idea?.id ?? source?.id ?? "new"} community={newMeetup.useRouteContext<OwnRouter<typeof newMeetup>>().community}
+        {...(source ? { source } : {})} {...(idea ? { idea } : {})} />;
+    },
+  });
+
+  const ideas = createRoute({
+    getParentRoute: () => community,
+    path: "/meetups/ideas",
+    loader: async ({ context, abortController }) =>
+      (await areaPages(context.community, "meetups", ideaPages)).loadIdeas(context.community.id, abortController.signal),
+    component: function Ideas() {
+      const { ActivityIdeas } = ideaPages.loaded();
+      const current = ideas.useRouteContext<OwnRouter<typeof ideas>>().community;
+      return <ActivityIdeas key={current.id} community={current} initial={ideas.useLoaderData<OwnRouter<typeof ideas>>()} />;
+    },
+  });
+
+  const newIdea = createRoute({
+    getParentRoute: () => community,
+    path: "/meetups/ideas/new",
+    loader: async ({ context }) => { await areaPages(context.community, "meetups", ideaPages); },
+    component: function NewIdea() {
+      const { SuggestActivity } = ideaPages.loaded();
+      const current = newIdea.useRouteContext<OwnRouter<typeof newIdea>>().community;
+      return <SuggestActivity key={current.id} community={current} />;
+    },
+  });
+
+  const ideaDetails = createRoute({
+    getParentRoute: () => community,
+    path: "/meetups/ideas/$ideaId",
+    loader: async ({ context, params, abortController }) => {
+      if (!idSearch(params.ideaId)) notFound({ throw: true });
+      return (await areaPages(context.community, "meetups", ideaPages)).loadIdea(context.community.id, params.ideaId, abortController.signal);
+    },
+    component: function Idea() {
+      const { ActivityIdeaDetails } = ideaPages.loaded();
+      const initial = ideaDetails.useLoaderData<OwnRouter<typeof ideaDetails>>();
+      return <ActivityIdeaDetails key={initial.id} community={ideaDetails.useRouteContext<OwnRouter<typeof ideaDetails>>().community} initial={initial} />;
     },
   });
 
@@ -106,8 +156,8 @@ export function meetupRoutes(community: CommunityParent) {
     component: function Meetup() {
       const { MeetupDetails } = meetupsPages.loaded();
       const initial = meetup.useLoaderData<OwnRouter<typeof meetup>>();
-      const { community: current, email } = meetup.useRouteContext<OwnRouter<typeof meetup>>();
-      return <MeetupDetails key={initial.id} community={current} initial={initial} account={email} />;
+      const { community: current, session } = meetup.useRouteContext<OwnRouter<typeof meetup>>();
+      return <MeetupDetails key={initial.id} community={current} initial={initial} account={accountStorageKey(session)} />;
     },
   });
 
@@ -123,5 +173,5 @@ export function meetupRoutes(community: CommunityParent) {
     },
   });
 
-  return [meetups, newMeetup, findATime, ballot, meetup, editMeetup] as const;
+  return [meetups, newMeetup, ideas, newIdea, ideaDetails, findATime, ballot, meetup, editMeetup] as const;
 }

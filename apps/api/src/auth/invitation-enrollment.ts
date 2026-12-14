@@ -3,12 +3,11 @@ import { ConflictException, HttpException, HttpStatus, Inject, Injectable, NotFo
 import { and, count, eq, gt, inArray, isNull, lte } from "drizzle-orm";
 import { invitation, invitationByToken, invitationEnrollment, InvitationsService, requireInvitationRecipient, requirePendingInvitation } from "#invitations/api";
 import type { AcceptInvitation } from "#invitations/contracts";
-import { AUTH, DATABASE } from "#platform/api";
+import { AUTH, DATABASE, isPlaceholderEmail, placeholderEmail } from "#platform/api";
 import type { Database } from "#platform/api";
 import { user } from "#platform/api/schema";
 import { account } from "../db/schema/auth.js";
 import type { PlatformAuth } from "./auth.js";
-import { isPlaceholderEmail, placeholderEmail } from "./placeholder-email.js";
 
 const enrollmentLifetimeMs = 30 * 60_000;
 const enrollmentsPerInvitation = 5;

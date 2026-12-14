@@ -4,7 +4,7 @@ import type { Page } from "@playwright/test";
 import { chatPageSchema } from "../../../libs/contracts/src/chat.js";
 import { communitiesSchema } from "../../../libs/contracts/src/community.js";
 import { meetupWriteResultSchema } from "../../../libs/contracts/src/meetup.js";
-import { createCommunity, invite, join, openMessageActions, post, signUp, waitForRouteToSettle } from "./fixtures.js";
+import { createCommunity, expectUnclippedFocusRing, invite, join, openMessageActions, post, signUp, waitForRouteToSettle } from "./fixtures.js";
 
 function message(page: Page, body: string) {
   return page.getByRole("article").filter({
@@ -140,24 +140,32 @@ test("Chat navigation and search fit phone and desktop viewports", async ({ page
   expect(Math.abs(sendButton.y + sendButton.height - (field.y + field.height))).toBeLessThanOrEqual(1);
 
   await page.setViewportSize({ width: 1024, height: 768 });
+  const pinSummary = page.locator(".chat-pins summary");
+  const newMessage = page.getByRole("link", { name: "New message", exact: true });
+  const searchLink = page.getByRole("link", { name: "Search Messages", exact: true });
   const [heading, desktopStrip, search] = await Promise.all([
     page.getByRole("heading", { name: "Community Chat", exact: true }).boundingBox(),
-    page.locator(".chat-pins summary").boundingBox(), page.getByRole("link", { name: "Search Messages" }).boundingBox(),
+    pinSummary.boundingBox(), searchLink.boundingBox(),
   ]);
   if (!heading || !desktopStrip || !search) throw new Error("Expected desktop header geometry");
   const middle = (box: { y: number; height: number }) => box.y + box.height / 2;
   expect(Math.abs(middle(heading) - middle(search))).toBeLessThanOrEqual(2);
   expect(Math.abs(middle(desktopStrip) - middle(search))).toBeLessThanOrEqual(2);
-  await page.locator(".chat-pins summary").click();
+  await expect(newMessage).toBeVisible();
+  await pinSummary.press("Tab");
+  await expectUnclippedFocusRing(newMessage, ".chat-panel");
+  await page.keyboard.press("Tab");
+  await expectUnclippedFocusRing(searchLink, ".chat-panel");
+  await pinSummary.click();
   const [content, desktopPanel, openSearch] = await Promise.all([
-    page.locator(".chat-pins-content").boundingBox(), page.locator(".chat-panel").boundingBox(), page.getByRole("link", { name: "Search Messages" }).boundingBox(),
+    page.locator(".chat-pins-content").boundingBox(), page.locator(".chat-panel").boundingBox(), searchLink.boundingBox(),
   ]);
   if (!content || !desktopPanel || !openSearch) throw new Error("Expected open pins geometry");
   expect(content.y).toBeGreaterThanOrEqual(openSearch.y + openSearch.height - 1);
   expect(content.width).toBeGreaterThan(desktopPanel.width * 0.9);
-  await page.locator(".chat-pins summary").click();
+  await pinSummary.click();
   await page.setViewportSize({ width: 320, height: 844 });
-  await page.locator(".chat-pins summary").click();
+  await pinSummary.click();
   await expect(page.locator(".chat-pin-preview")).toBeHidden();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
   await waitForRouteToSettle(page);
@@ -167,7 +175,7 @@ test("Chat navigation and search fit phone and desktop viewports", async ({ page
   if (!composer || !bottomNav) throw new Error("Expected composer above mobile navigation");
   expect(composer.y + composer.height).toBeLessThanOrEqual(bottomNav.y);
 
-  await page.getByRole("link", { name: "Search Messages" }).click();
+  await searchLink.click();
   await page.getByLabel("Search messages", { exact: true }).fill("long note");
   await page.getByRole("button", { name: "Search", exact: true }).click();
   const resultLink = page.getByRole("region", { name: "Search results" }).getByRole("link", { name: "View in conversation" });
@@ -557,6 +565,17 @@ test("Markdown renders in Chat and Discussions while quotes and search results s
   await expect(link).toHaveAttribute("rel", "noopener noreferrer nofollow");
   await expect(formatted.getByRole("link")).toHaveCount(1);
   await expect(formatted.locator(".message-text")).toContainText("bad");
+  const timestamp = formatted.locator("time");
+  await expect(timestamp).toHaveCSS("font-size", "13px");
+  await expect(timestamp).toHaveCSS("font-weight", "400");
+  await expect(timestamp).toHaveCSS("font-variant-numeric", "tabular-nums");
+  const sender = formatted.getByText("Format owner", { exact: true });
+  await expect(sender).toHaveCSS("font-size", "14px");
+  await expect(sender).toHaveCSS("font-weight", "600");
+  await expect(formatted.locator(".message-text")).toHaveCSS("font-size", "16px");
+  const divider = page.getByRole("separator", { name: "Today", exact: true });
+  await expect(divider).toHaveCSS("font-size", "12px");
+  await expect(divider).toHaveCSS("font-weight", "600");
 
   await (await openMessageActions(formatted)).sheet.getByRole("button", { name: "Reply", exact: true }).click();
   await expect(page.locator(".chat-replying")).toContainText("Replying to Format owner: Bold and soft with https://example.com and bad");
@@ -564,6 +583,8 @@ test("Markdown renders in Chat and Discussions while quotes and search results s
   const quote = message(page, "Noted.").locator(".chat-quote");
   await expect(quote).toContainText("Bold and soft with https://example.com and bad");
   await expect(quote).not.toContainText("*");
+  await expect(quote.getByText("Bold and soft with https://example.com and bad")).toHaveCSS("line-height", "21px");
+  expect((await quote.getByRole("link").boundingBox())?.height).toBeGreaterThanOrEqual(44);
 
   await page.getByRole("link", { name: "Search Messages" }).click();
   await page.getByLabel("Search messages", { exact: true }).fill("bold");

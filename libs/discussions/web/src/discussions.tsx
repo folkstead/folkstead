@@ -143,10 +143,10 @@ export function ConversationsPage({ community, initial }: {
           <ul className="item-rows">
             {page.items.map((thread) => (
               <li key={thread.id}>
-                <article className="discussion-row">
+                <article className="discussion-row linked-card">
                   <Avatar name={thread.authorDisplayName} />
                   <h3><Link to="/c/$slug/conversations/$threadId" params={{ slug: community.slug, threadId: thread.id }} data-thread-id={thread.id}>{thread.title}</Link></h3>
-                  <p className="meta"><span className="author">{thread.authorDisplayName}</span> · <span className="nowrap">{thread.replyCount === 0 ? "No replies yet" : thread.replyCount === 1 ? "1 reply" : thread.replyCount + " replies"}</span> · <span className="nowrap">{thread.replyCount === 0 ? "Started" : "Last reply"} <time dateTime={thread.lastActivityAt}>{formatPostedAt(thread.lastActivityAt)}</time></span></p>
+                  <p className="meta"><span>{thread.authorDisplayName}</span> · <span className="nowrap">{thread.replyCount === 0 ? "No replies yet" : thread.replyCount === 1 ? "1 reply" : thread.replyCount + " replies"}</span> · <span className="discussion-activity">{thread.replyCount === 0 ? "Started" : "Last reply"} <time dateTime={thread.lastActivityAt}>{formatPostedAt(thread.lastActivityAt)}</time></span></p>
                   <p className="discussion-excerpt">{excerpt(thread)}</p>
                 </article>
               </li>

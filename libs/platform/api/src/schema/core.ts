@@ -1,16 +1,20 @@
 import { sqliteTable, integer, text, index, unique, uniqueIndex } from "drizzle-orm/sqlite-core";
-import { communityThemes } from "#contracts/community";
+import { communityRoles, communityThemes } from "#contracts/community";
 
 export const user = sqliteTable("user", {
   id: text("id").primaryKey(),
   name: text("name").notNull(),
   email: text("email").notNull().unique(),
   emailVerified: integer("email_verified", { mode: "boolean" }).notNull().default(false),
+  emailFree: integer("email_free", { mode: "boolean" }).notNull().default(false),
   image: text("image"),
   createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
   updatedAt: integer("updated_at", { mode: "timestamp_ms" }).notNull(),
   status: text("status", { enum: ["active", "suspended", "staged"] }).notNull().default("active"),
 });
+
+const emailPolicies = ["verified-email-required", "no-email-required"] as const;
+export type CommunityEmailPolicy = (typeof emailPolicies)[number];
 
 export const community = sqliteTable("community", {
   id: text("id").primaryKey(),
@@ -21,8 +25,10 @@ export const community = sqliteTable("community", {
   theme: text("theme", { enum: communityThemes }).notNull(),
   chatHistory: text("chat_history", { enum: ["all", "after-join"] }).notNull().default("all"),
   timeZone: text("time_zone").notNull().default("UTC"),
+  emailPolicy: text("email_policy", { enum: emailPolicies }).notNull().default("verified-email-required"),
   // JSON text of the owner's feature choices, kept plain so it moves to PostgreSQL unchanged.
   featureSwitches: text("feature_switches").notNull().default("{}"),
+  adminPermissions: text("admin_permissions").notNull().default("{}"),
   // A JSON array of area ids: the owner's order of the movable tabs. `[]` means record order.
   tabOrder: text("tab_order").notNull().default("[]"),
   // Set by platform staff. The plan is plain text so a retired plan never breaks a read; availability is JSON text kept the same way as the switches.
@@ -36,7 +42,7 @@ export const membership = sqliteTable("membership", {
   communityId: text("community_id").notNull().references(() => community.id),
   accountId: text("account_id").notNull().references(() => user.id),
   displayName: text("display_name").notNull(),
-  role: text("role", { enum: ["owner", "member"] }).notNull(),
+  role: text("role", { enum: communityRoles }).notNull(),
   createOperationKey: text("create_operation_key"),
   createRequestFingerprint: text("create_request_fingerprint"),
   status: text("status", { enum: ["active", "suspended", "revoked"] }).notNull().default("active"),
