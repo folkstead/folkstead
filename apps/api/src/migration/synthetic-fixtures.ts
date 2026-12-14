@@ -1,3 +1,4 @@
+import type { SyntheticChatHistory } from "./chat-history-fixture.js";
 import type { SyntheticMeetupHistory } from "./synthetic-meetups.js";
 
 export interface SyntheticMember {
@@ -27,6 +28,7 @@ export interface SyntheticCommunity {
   members: readonly SyntheticMember[];
   references: readonly SyntheticReference[];
   meetupHistory?: SyntheticMeetupHistory;
+  chatHistory?: SyntheticChatHistory;
 }
 
 export const fixtureInstant = new Date("2026-01-05T12:00:00.000Z");

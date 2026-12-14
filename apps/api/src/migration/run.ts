@@ -1,16 +1,21 @@
 import { parseArgs } from "node:util";
 import { openDatabase } from "../db/database.js";
+import { chatHistoryFixture, crewHistoryFixture } from "./chat-history-fixture.js";
 import { importIdentities } from "./import-identities.js";
 import { crewDemoFixture, identityFixture } from "./synthetic-fixtures.js";
 import { meetupCrewDemoFixture, meetupHistoryFixture } from "./synthetic-meetups.js";
 
-const fixtures = { identities: identityFixture, "crew-demo": crewDemoFixture, meetups: meetupHistoryFixture, "meetups-crew-demo": meetupCrewDemoFixture };
+const fixtures = {
+  identities: identityFixture, "crew-demo": crewDemoFixture, meetups: meetupHistoryFixture, "meetups-crew-demo": meetupCrewDemoFixture,
+  "chat-history": chatHistoryFixture, "crew-history": crewHistoryFixture,
+};
 
 function options(): { fixture: keyof typeof fixtures; mode: "commit" | "dry-run" } | undefined {
   try {
     const { values } = parseArgs({ options: { fixture: { type: "string" }, mode: { type: "string" } } });
     const { fixture = "identities", mode = "dry-run" } = values;
-    if ((fixture === "identities" || fixture === "crew-demo" || fixture === "meetups" || fixture === "meetups-crew-demo")
+    if ((fixture === "identities" || fixture === "crew-demo" || fixture === "meetups" || fixture === "meetups-crew-demo"
+      || fixture === "chat-history" || fixture === "crew-history")
       && (mode === "commit" || mode === "dry-run")) return { fixture, mode };
   } catch {
     // Argument values can contain paths or other private text.

@@ -271,18 +271,30 @@ revocation. Validate files before writing and remove staged files on failure.
 
 ### Slice 2 · Chat and direct history
 
-- **Status:** in progress
+- **Status:** merged in #338
 - **Depends on:** Slice 1, community-chat/5, chat-follow-ups/8
 - **Parity:** O2, C1, C2, C3, C6, C7
 - **Merge:** on green
 
-Picked for a build under the user's Dec 13, 2026 parity authorization.
+The offline importer carries synthetic Community Chat, Announcements, and
+direct history, including edited and removed messages, quotes, reactions,
+read positions, and direct mutes. Run
+`pnpm migration:synthetic-identities --fixture crew-history` to reconcile Chat
+and ordinary Meetup history together in a dry run.
 
-Import shared feeds and direct conversations, including edits, removed
-messages, quotes, reactions, read positions, and direct mutes. Restore order
-by source IDs within each feed or participant pair and resolve read positions
-to the greatest eligible destination sequence. Test sparse and interleaved
-IDs, same-conversation quotes, caught-up readers, and owner denial for unrelated DMs.
+Rules:
+
+- Map old message IDs by destination community and resolve authors and direct
+  participants through that community's memberships. Keep quotes inside their
+  own timeline and preserve removed messages as placeholders.
+- Assign sequences in source-ID order within each feed or direct pair.
+  Translate the effective legacy cursor, including its baseline fallback, to
+  the greatest sequence in that timeline at or below the source cursor.
+- Keep direct mutes private to their member. Use Folkstead's reaction count and
+  own-reaction flag. Write message heads without change events or alerts.
+- Write every domain present in a synthetic fixture in one destination
+  transaction. Report redacted counts for each domain, including in a dry run
+  that checks the resulting state before rolling back.
 
 ### Slice 2a · Protected message attachments and Meetup references
 

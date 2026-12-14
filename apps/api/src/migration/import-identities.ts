@@ -5,17 +5,19 @@ import { z } from "zod";
 import { usernameSchema } from "#contracts/account";
 import { createCommunitySchema, displayNameSchema } from "#contracts/community";
 import { comparableDisplayName, isPlaceholderEmail, placeholderEmail } from "#platform/api";
+import type { Database } from "#platform/api";
 import { community, membership, passkey, user } from "#platform/api/schema";
-import type { AppDatabase } from "../db/database.js";
 import { account, session } from "../db/schema/auth.js";
 import { virtueCrewIdentity } from "../db/schema/virtue-crew-import.js";
+import { writeChatHistory } from "./import-chat-history.js";
 import { prepareMeetupHistory, writeMeetupHistory } from "./import-meetups.js";
 import { importReport } from "./import-reconciliation.js";
 import type { ImportIssue } from "./import-reconciliation.js";
+import { prepareChatHistory } from "./prepare-chat-history.js";
 import { fixtureInstant } from "./synthetic-fixtures.js";
 import type { SyntheticCommunity, SyntheticMember, SyntheticReference } from "./synthetic-fixtures.js";
 
-type ReadDatabase = Pick<AppDatabase, "select">;
+type ReadDatabase = Pick<Database, "select">;
 type PreparedMember = Omit<SyntheticMember, "email"> & { emailKey: string | null };
 
 const emailSchema = z.email();
@@ -137,12 +139,16 @@ class Rollback extends Error {
 }
 
 /** Takes a built-in synthetic fixture and an isolated, already migrated destination. */
-export function importIdentities(db: AppDatabase, source: SyntheticCommunity, mode: "commit" | "dry-run") {
-  const history = source.meetupHistory && prepareMeetupHistory(source.meetupHistory, new Set(source.members.map(({ id }) => id)));
+export function importIdentities(db: Pick<Database, "transaction">, source: SyntheticCommunity, mode: "commit" | "dry-run") {
+  const memberIds = new Set(source.members.map(({ id }) => id));
+  const history = source.meetupHistory && prepareMeetupHistory(source.meetupHistory, memberIds);
+  const chat = source.chatHistory && prepareChatHistory(source.chatHistory, memberIds);
   try {
     return db.transaction((tx) => {
       const { issues, invalidReferences, members } = validate(tx, source);
-      if (issues.length > 0 || history?.duplicate) return importReport("refused", source, issues, { invalidReferences, history });
+      if (issues.length > 0 || history?.duplicate || chat?.issues.length) {
+        return importReport("refused", source, issues, { invalidReferences, history, chat });
+      }
 
       const communityId = randomUUID();
       tx.insert(community).values({
@@ -168,19 +174,21 @@ export function importIdentities(db: AppDatabase, source: SyntheticCommunity, mo
       }
 
       const meetups = history && writeMeetupHistory(tx, communityId, history);
+      const chatHistory = source.chatHistory && chat && writeChatHistory(tx, communityId, source.chatHistory, chat);
       const checked = reconcile(tx, communityId, members);
-      const evidence = { checked, history, checkedMeetups: meetups?.counts };
+      const evidence = { checked, history, checkedMeetups: meetups?.counts, chat, checkedChat: chatHistory?.counts };
       const { counts } = checked;
       if (!checked.locked || counts.communities !== 1 || counts.accounts !== members.length || counts.memberships !== members.length
-        || counts.mappings !== members.length || counts.credentials !== 0 || counts.sessions !== 0 || meetups?.matches === false) {
+        || counts.mappings !== members.length || counts.credentials !== 0 || counts.sessions !== 0
+        || meetups?.matches === false || chatHistory?.matches === false) {
         throw new Rollback(importReport("refused", source, [{ reason: "destination-mismatch" }], evidence));
       }
       if (mode === "dry-run") throw new Rollback(importReport("dry-run", source, [], evidence));
       return importReport("committed", source, [], evidence);
-    });
+    }, { behavior: "immediate" });
   } catch (error) {
     if (error instanceof Rollback) return error.report;
-    if (error instanceof Sqlite.SqliteError) return importReport("refused", source, [{ reason: "destination-write-failed" }], { history });
+    if (error instanceof Sqlite.SqliteError) return importReport("refused", source, [{ reason: "destination-write-failed" }], { history, chat });
     throw error;
   }
 }
