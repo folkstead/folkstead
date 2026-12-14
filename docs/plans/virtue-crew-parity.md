@@ -155,7 +155,7 @@ Source: `server/src/members.ts`, `client/src/setup.tsx`, `client/src/crew-inform
 | J1 | Single-use invitation links that expire after seven days, with the recipient's name kept for admins | Email-bound invitations and unbound links with seven-day expiry and an optional admin-only label | Done | [Slice 7](community-email-policy.md#slice-7--unbound-invitation-links) adds the internal path. [Slice 1](community-email-policy.md#slice-1--username-and-password-without-an-email) exposes unbound creation with the owner control. |
 | J2 | An admin creates a member without an invitation | None | Missing | [Community Admin](community-admin.md) Slice 12 (decision 22) |
 | J3 | Guided setup for name, profile, free time, and notifications; an admin can ask a member to repeat it | Display name and guidelines on joining; a usual-times reminder; a Home card and profile prompts for [required profile fields](profile-fields.md#slice-c--required) | Partial | A guided setup, once profile fields and notifications exist |
-| J4 | About pages: welcome, Crew Code, and commitment | Purpose, guidelines, and a welcome page | Partial | [Help and community pages](help-and-community-pages.md) Slice 3 |
+| J4 | About pages: welcome, Crew Code, and commitment | Purpose and guidelines alongside titled, ordered members-only pages in About | Done | [Community pages](help-and-community-pages.md#slice-3--community-pages) |
 | J5 | A notice in Crew Chat when someone joins | Join notices in Community Chat (PR #91), with the owner's switch (decision 7) | Done | [Chat follow-ups](chat-follow-ups.md#slice-9--community-time-zone-and-notice-switches) Slice 9, PR #131 |
 | J6 | Display names unique across case and Unicode spelling | Unique names | Done | [Members directory](members-directory.md) |
 | J7 | Deactivate and reactivate a member | Suspend and restore access | Done | [Community Admin](community-admin.md) Slice 2 |
@@ -301,7 +301,7 @@ Source: `client/src/help-content.tsx`, `client/src/privacy-policy.tsx`,
 | --- | --- | --- | --- | --- |
 | L1 | Help and FAQ by topic | Shared signed-in FAQ with six topics and permanent answer links, plus community-authored questions for active members | Done | [Shared Help](help-and-community-pages.md#slice-1--help) and [community questions](help-and-community-pages.md#slice-2--questions-from-the-owner) (decision 9) |
 | L2 | Privacy policy, terms, and account deletion pages, readable signed out | None | Missing | [Accounts](accounts-and-owner-access.md#terms-privacy-and-account-deletion) Slice 1. A launch prerequisite in any case |
-| L3 | A page showing the crew's expenses | None | Missing | [Help and community pages](help-and-community-pages.md) Slice 3 (decision 9) |
+| L3 | A page showing the crew's expenses | Owners can publish expenses as a members-only plain-text page | Done | [Community pages](help-and-community-pages.md#slice-3--community-pages) (decision 9) |
 | L4 | Beta notice and tagline | None | Not needed | Community wording, if wanted |
 
 ## App shell, install, and native

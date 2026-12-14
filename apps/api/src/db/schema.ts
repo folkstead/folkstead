@@ -10,7 +10,7 @@ export {
   chatCelebration, chatChange, chatDailyRoundupSettings, chatDailyTipSettings, chatFeedHead, chatMessage, chatMessageMeetup, chatMessageMention, chatMessageReport, chatMessageThread, chatMutation,
   chatPhoto, meetupPhotoReport, chatPollVote, chatReaction, chatReadPosition,
 } from "#chat/api";
-export { communityHelp } from "#communities/api";
+export { communityHelp, communityPages } from "#communities/api";
 export { invitation, invitationEnrollment } from "#invitations/api";
 export { accountUsualTimes, availableToCall } from "#usual-times/api";
 export { reply, replyMention, thread, threadMention, threadOutcome } from "#discussions/api";

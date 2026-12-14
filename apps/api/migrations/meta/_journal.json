@@ -519,6 +519,13 @@
       "when": 1797267580971,
       "tag": "0073_notification_prompts_and_tests",
       "breakpoints": true
+    },
+    {
+      "idx": 74,
+      "version": "6",
+      "when": 1797267994881,
+      "tag": "0074_community_pages",
+      "breakpoints": true
     }
   ]
 }

@@ -3,6 +3,7 @@ import { Suspense, useContext, useState } from "react";
 import { chatHistorySettingSchema } from "@folkstead/contracts/community";
 import type { Community } from "@folkstead/contracts/community";
 import { communityHelpSettingsSchema } from "@folkstead/contracts/community-help";
+import { communityPagesSettingsSchema } from "@folkstead/contracts/community-pages";
 import { areaOn } from "@folkstead/contracts/areas";
 import { featureRecords, featureSettingsSchema } from "@folkstead/contracts/features";
 import { chatReportDetailSchema, chatReportListSchema, chatReportSummarySchema } from "@folkstead/contracts/chat-reports";
@@ -34,9 +35,14 @@ export { FeaturesPage } from "./features";
 export { NavigationPage } from "./navigation";
 export { AppearancePage, CommunityDetailsPage } from "./community-settings";
 export { HelpQuestionsPage } from "./help-questions";
+export { CommunityPagesPage } from "./community-pages";
 
 export function loadHelpQuestions(communityId: string, signal: AbortSignal) {
   return api(communityPath(communityId) + "/settings/help", communityHelpSettingsSchema, { signal, cache: "no-store" }).catch(routeResourceError);
+}
+
+export function loadCommunityPages(communityId: string, signal: AbortSignal) {
+  return api(communityPath(communityId) + "/settings/pages", communityPagesSettingsSchema, { signal, cache: "no-store" }).catch(routeResourceError);
 }
 
 /** A page that does not exist answers as one. `notFound` throws, but its type does not say so. */

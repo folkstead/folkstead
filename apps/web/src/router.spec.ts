@@ -15,6 +15,8 @@ it("registers every route under its id and path", () => {
     "/secure/account/sign-in /account/sign-in",
     "/secure/account/usual-times /account/usual-times",
     "/secure/c/$slug /c/$slug",
+    "/secure/c/$slug/about /c/$slug/about",
+    "/secure/c/$slug/about/$pageId /c/$slug/about/$pageId",
     "/secure/c/$slug/admin /c/$slug/admin",
     "/secure/c/$slug/admin/ /c/$slug/admin/",
     "/secure/c/$slug/admin/activity-log /c/$slug/admin/activity-log",
@@ -22,6 +24,7 @@ it("registers every route under its id and path", () => {
     "/secure/c/$slug/admin/automatic-posts /c/$slug/admin/automatic-posts",
     "/secure/c/$slug/admin/celebrations /c/$slug/admin/celebrations",
     "/secure/c/$slug/admin/community-details /c/$slug/admin/community-details",
+    "/secure/c/$slug/admin/community-pages /c/$slug/admin/community-pages",
     "/secure/c/$slug/admin/features /c/$slug/admin/features",
     "/secure/c/$slug/admin/features/$featureId /c/$slug/admin/features/$featureId",
     "/secure/c/$slug/admin/help-questions /c/$slug/admin/help-questions",
@@ -87,6 +90,18 @@ it("keeps Help answer fragments in local sign-in destinations", () => {
     expect(next(path + "?redirect=//example.test")).toEqual({});
   }
   expect(next("//example.test/help#how-do-i-change-my-profile")).toEqual({});
+});
+
+it("retains a local About page address for sign-in", () => {
+  const { validateSearch } = router.routesById["/sign-in"].options;
+  const next = (value: string) => typeof validateSearch === "function" ? validateSearch({ next: value }) : undefined;
+  const about = "/c/sunday-table/about";
+  const page = about + "/9bb6996d-4b33-4b10-9b23-c3c068671240";
+  expect(next(about)).toEqual({ next: about });
+  expect(next(page)).toEqual({ next: page });
+  expect(next(page + "?redirect=//example.test")).toEqual({});
+  expect(next(about + "/bad-id")).toEqual({});
+  expect(next("//example.test" + page)).toEqual({});
 });
 
 it("keeps a sign-in redirect to the Features pages, and drops one that is not a feature path", () => {

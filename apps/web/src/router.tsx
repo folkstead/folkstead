@@ -4,6 +4,7 @@ import { cloneElement, useCallback, useContext, useEffect, useMemo, useRef, useS
 import { communitiesSchema, communitySchema } from "@folkstead/contracts/community";
 import type { Community } from "@folkstead/contracts/community";
 import { communityHelpSchema } from "@folkstead/contracts/community-help";
+import { communityPageIdSchema } from "@folkstead/contracts/community-pages";
 import { hasFeature } from "@folkstead/contracts/features";
 import { invitationPreviewSchema } from "#invitations/contracts";
 import { staffSessionSchema } from "@folkstead/contracts/chat-reports";
@@ -19,7 +20,7 @@ import { chatRoutes, messageMemberAction } from "#chat/web/shell";
 import { clearChatDrafts } from "#messaging/web/shell";
 import { profileRoutes } from "#profile-dates/web/shell";
 import { availableToCallSetting, usualTimesRoutes } from "#usual-times/web/shell";
-import { communitiesRoutes } from "#communities/web";
+import { communitiesRoutes, communityAboutRoutes } from "#communities/web";
 import { accountWork, areaSignInReturns, homeDownloads, startAreaParts } from "./areas";
 import type { SignInReturn } from "./areas";
 import { ReleaseUpdate } from "./changelog";
@@ -284,6 +285,10 @@ const helpReturn = /^(?:\/c\/[\w-]+)?\/help(?:#[a-z0-9-]+)?$/;
 /** Pages outside any one area that sign-in may return to. */
 const coreReturns: readonly SignInReturn[] = [
   { accepts: (destination) => helpReturn.test(destination) },
+  { accepts: (destination) => {
+    const about = /^\/c\/[\w-]+\/about(?:\/([a-f0-9-]+))?$/.exec(destination);
+    return about !== null && (about[1] === undefined || communityPageIdSchema.safeParse(about[1]).success);
+  } },
   { accepts: (destination) => /^\/(?:communities(?:\/(?:new|dashboard))?|invitations\/[\w-]+|c\/[\w-]+\/(?:home|welcome|invitations)|staff\/(?:reports|communities))$/.test(destination) },
   { accepts: (destination) => {
     const report = /^\/staff\/(?:reports|communities)\/([\w-]+)$/.exec(destination);
@@ -614,7 +619,7 @@ export const router = createRouter({
   routeTree: root.addChildren([
     signIn, signUp, forgotPassword, resetPassword, invitation,
     secure.addChildren([index, ...communitiesRoutes(secure), ...usualTimesRoutes(secure), notifications, signInSettings, help, community.addChildren([
-      home, communityHelp, legacyWelcome, ...membersRoutes(community, { messageAction: { on: (current) => hasFeature(current, "direct-messages"), part: messageMemberAction } }),
+      home, communityHelp, ...communityAboutRoutes(community), legacyWelcome, ...membersRoutes(community, { messageAction: { on: (current) => hasFeature(current, "direct-messages"), part: messageMemberAction } }),
       ...discussionRoutes(community), ...meetupRoutes(community, messageMemberAction), ...chatRoutes(community), ...profileRoutes(community, { settings: [availableToCallSetting, attendancePrivacy] }),
       communityAdmin.addChildren(communityAdminRoutes(communityAdmin)), ...legacyCommunityAdminRoutes(community),
     ]), staffArea.addChildren([staffReports, staffReport, staffCommunities, staffCommunity])]),

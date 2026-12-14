@@ -15,6 +15,7 @@ import { DailyCheckInSettings } from "./daily-check-in-settings";
 
 const adminSections = [
   { title: "Community Details", permission: "settings", icon: "info", to: "/c/$slug/admin/community-details", description: "Edit your community’s name, purpose, guidelines, and logo." },
+  { title: "Community Pages", permission: "settings", icon: "scroll", to: "/c/$slug/admin/community-pages", description: "Write and order the pages members find in About." },
   { title: "Help Questions", permission: "settings", icon: "help", to: "/c/$slug/admin/help-questions", description: "Write questions and answers for your community’s Help page." },
   { title: "Appearance", permission: "settings", icon: "palette", to: "/c/$slug/admin/appearance", description: "Preview and choose a color theme for your community." },
   { title: "Features", permission: "settings", icon: "dashboard", to: "/c/$slug/admin/features", description: "Choose which features your community uses." },

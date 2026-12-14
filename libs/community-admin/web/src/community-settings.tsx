@@ -53,14 +53,22 @@ export function useSettingsSave(path: string, savedMessage: string, discard: () 
   return { ...action, save, reload, conflict };
 }
 
-export function SettingsSave({ pending, conflict, reload, status, changed, label = "Save changes" }: ReturnType<typeof useSettingsSave> & { changed: boolean; label?: string }) {
+export function SettingsSaveFeedback({ pending, conflict, reload, status, reloadLabel = "Discard draft and reload" }: Pick<
+  ReturnType<typeof useSettingsSave>, "pending" | "conflict" | "reload" | "status"
+> & { reloadLabel?: string }) {
   return <>
     <InlineError>{status.message}</InlineError>
     {conflict && <div className="stack-tight">
       <InlineError>These settings changed while you were editing. Reload to review the latest settings.</InlineError>
-      <div><Button type="button" variant="secondary" disabled={pending} onClick={reload}>Discard draft and reload</Button></div>
+      <div><Button type="button" variant="secondary" disabled={pending} onClick={reload}>{reloadLabel}</Button></div>
     </div>}
-    <div><Button type="submit" pending={pending} disabled={conflict || !changed}>{label}</Button></div>
+  </>;
+}
+
+export function SettingsSave({ changed, label = "Save changes", ...action }: ReturnType<typeof useSettingsSave> & { changed: boolean; label?: string }) {
+  return <>
+    <SettingsSaveFeedback {...action} />
+    <div><Button type="submit" pending={action.pending} disabled={action.conflict || !changed}>{label}</Button></div>
   </>;
 }
 
