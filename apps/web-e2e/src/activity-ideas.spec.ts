@@ -39,9 +39,16 @@ test("a phone member organizes an activity idea and the desktop author sees the 
     await expect(card).toBeVisible();
     expect(await phone.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
     const interested = card.getByRole("button", { name: "I’m interested" });
+    const mark = interested.locator(".activity-idea-interest-mark");
+    await expect(mark).toBeHidden();
+    const before = await interested.boundingBox();
     await interested.focus();
     await phone.keyboard.press("Enter");
     await expect(interested).toHaveAttribute("aria-pressed", "true");
+    await expect(mark).toBeVisible();
+    const after = await interested.boundingBox();
+    expect(before).not.toBeNull();
+    expect(after).toMatchObject({ width: before?.width, height: before?.height });
     await expect(card.getByText("1 interested", { exact: true })).toBeVisible();
     await phone.keyboard.press("Tab");
     const organize = card.getByRole("button", { name: "I can organize" });

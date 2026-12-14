@@ -85,6 +85,8 @@ it("keeps interest private and permits exactly one volunteer to create a linked 
   expect([one.status, two.status].sort()).toEqual([200, 409]);
   const winner = one.ok ? first : second;
   const loser = one.ok ? second : first;
+  expect(await (one.ok ? two : one).json()).toMatchObject({ code: "ACTIVITY_IDEA_ORGANIZER_TAKEN" });
+  expect((await claim(winner, true, 1)).status).toBe(200);
   expect((await claim(loser, false, 2)).status).toBe(409);
   expect((await send(url + "/close", winner, { expectedVersion: 2 })).status).toBe(404);
   expect((await app.request(ideas(otherCommunityId) + "/" + id, { cookie: first })).status).toBe(404);
@@ -96,7 +98,9 @@ it("keeps interest private and permits exactly one volunteer to create a linked 
   };
   // The same volunteer can step back and offer again while another tab still has the original form open.
   expect((await claim(winner, false, 2)).status).toBe(200);
+  expect((await claim(winner, false, 2)).status).toBe(409);
   expect((await claim(winner, true, 3)).status).toBe(200);
+  expect((await claim(winner, true, 1)).status).toBe(409);
   expect((await send(url + "/proposal", winner, { ...schedule, expectedVersion: 2 })).status).toBe(409);
   expect(await (await app.request(meetupPath(), { cookie: author })).json()).toMatchObject({ items: [] });
   const proposal = { ...schedule, expectedVersion: 4 };
@@ -112,6 +116,7 @@ it("keeps interest private and permits exactly one volunteer to create a linked 
   expect(retried).toEqual(saved);
   if (!saved) throw new Error("Expected a saved proposal.");
   expect((await send(url + "/proposal", winner, { ...proposal, title: "Changed" }, "POST", key)).status).toBe(409);
+  expect((await send(url + "/close", author, { expectedVersion: 4 })).status).toBe(409);
   expect((await send(url + "/interest", first, { interested: false }, "PUT")).status).toBe(409);
   expect(await (await app.request(url, { cookie: second })).json()).toMatchObject({ state: "converted", meetupId: saved.id });
   expect(await (await app.request(meetupPath() + "/" + saved.id, { cookie: author })).json()).toMatchObject({
@@ -156,10 +161,14 @@ it("ranks only open ideas with interest on Home and closes an idea at its 30-day
   ]);
   expect((await priorities(first, otherCommunityId))?.gainingInterest).toBeUndefined();
   expect((await send(closedUrl + "/close", author, { expectedVersion: 1 })).status).toBe(200);
+  expect((await send(closedUrl + "/close", author, { expectedVersion: 1 })).status).toBe(200);
+  expect((await send(closedUrl + "/close", author, { expectedVersion: 2 })).status).toBe(409);
+  expect((await send(closedUrl + "/close", second, { expectedVersion: 1 })).status).toBe(404);
   expect((await send(closedUrl + "/volunteer", second, { expectedVersion: 2, volunteering: true }, "PUT")).status).toBe(409);
   app.db.update(activityIdea).set({ expiresAt: new Date() }).where(eq(activityIdea.id, id)).run();
   expect(await (await app.request(url, { cookie: first })).json()).toMatchObject({ state: "expired", canOrganize: false });
   expect((await send(url + "/interest", first, { interested: false }, "PUT")).status).toBe(409);
+  expect((await send(url + "/close", author, { expectedVersion: 1 })).status).toBe(409);
   expect((await priorities())?.gainingInterest).toBeUndefined();
 });
 

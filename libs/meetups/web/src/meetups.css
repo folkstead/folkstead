@@ -78,3 +78,4 @@
 .activity-idea { min-width: 0; overflow-wrap: anywhere; }
 .activity-idea h2 { min-width: 0; }
 .activity-idea-refresh:empty { position: absolute; }
+.activity-idea-interest[aria-pressed="false"] .activity-idea-interest-mark { visibility: hidden; }

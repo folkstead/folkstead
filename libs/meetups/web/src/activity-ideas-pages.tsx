@@ -6,7 +6,8 @@ import type { ActivityIdea } from "@folkstead/contracts/activity-idea";
 import type { Community } from "@folkstead/contracts/community";
 import { meetupWriteResultSchema } from "@folkstead/contracts/meetup";
 import { Button, Chip, EmptyState, Field, InlineError, Notice, PageHeader, Segmented } from "@folkstead/ui/controls";
-import { accessDenied, api, NoticeContext, routeResourceError, useAction, useCreateOperation, useRefreshedResource } from "#platform/web";
+import { Icon } from "@folkstead/ui/icons";
+import { accessDenied, api, ApiError, NoticeContext, routeResourceError, useAction, useCreateOperation, useRefreshedResource } from "#platform/web";
 import { ideaAncestors, ideasPath } from "./activity-ideas-links";
 
 export function loadIdeas(communityId: string, signal: AbortSignal) {
@@ -46,6 +47,7 @@ function IdeaUnavailable() {
 
 export function ActivityIdeas({ community, initial }: { community: Community; initial: ActivityIdea[] }) {
   const [view, setView] = useState<"open" | "closed">("open");
+  const [conflict, setConflict] = useState<{ ideaId: string; message: string }>();
   const resource = useRefreshedResource(initial, ideasPath(community.id), activityIdeasSchema, refreshOptions);
   const filters = useRef<HTMLDivElement>(null);
   useIdeaExpiry(resource.data, resource.refresh);
@@ -60,14 +62,19 @@ export function ActivityIdeas({ community, initial }: { community: Community; in
     <div className="stack">
       <div className="row spread meetup-toolbar">
         <div ref={filters} tabIndex={-1}>
-          <Segmented label="Idea views" value={view} options={views} onChange={setView} />
+          <Segmented label="Idea views" value={view} options={views} onChange={(next) => {
+            setConflict(undefined);
+            setView(next);
+          }} />
         </div>
         <Button variant="quiet" pending={resource.refreshing} onClick={() => void resource.refresh()}>Refresh</Button>
       </div>
+      {conflict && !items.some(({ id }) => id === conflict.ideaId) && <InlineError>{conflict.message}</InlineError>}
       <div className="stack" aria-busy={resource.refreshing}>
         <RefreshError message={resource.refreshError} />
         {items.length ? items.map((idea) => <IdeaCard key={idea.id} idea={idea} community={community} refresh={resource.refresh}
-          blocked={resource.refreshing || !!resource.refreshError} onClosed={() => {
+          blocked={resource.refreshing || !!resource.refreshError}
+          onConflict={(message) => setConflict(message ? { ideaId: idea.id, message } : undefined)} onClosed={() => {
             setView("closed");
             filters.current?.focus();
           }} />)
@@ -147,12 +154,25 @@ export function SuggestActivity({ community }: { community: Community }) {
   </>;
 }
 
-function IdeaCard({ idea, community, blocked, refresh, detail, onClosed }: {
+function ideaConflict(error: unknown, detail: boolean | undefined) {
+  if (!(error instanceof ApiError)) return undefined;
+  switch (error.code) {
+    case "ACTIVITY_IDEA_ORGANIZER_TAKEN": return "Another member has already offered to organize this idea.";
+    case "MEETUP_IDEA_STALE": return "This idea changed. Review the latest details before trying again.";
+    case "MEETUP_IDEA_UNAVAILABLE": return detail
+      ? "This idea is closed. Return to Activity Ideas to browse open ideas."
+      : "This idea is closed. Look for it under Closed.";
+    default: return undefined;
+  }
+}
+
+function IdeaCard({ idea, community, blocked, refresh, detail, onConflict, onClosed }: {
   idea: ActivityIdea;
   community: Community;
   blocked: boolean;
   refresh: () => Promise<void>;
   detail?: boolean;
+  onConflict?: (message: string) => void;
   onClosed?: () => void;
 }) {
   const { id, title, description, state, interested, version, expiresAt, canConvert, canOrganize, canClose, meetupId } = idea;
@@ -172,6 +192,7 @@ function IdeaCard({ idea, community, blocked, refresh, detail, onClosed }: {
   function update(operation: NonNullable<typeof pending>, body: object, message: string) {
     if (disabled) return;
     setPending(operation);
+    onConflict?.("");
     void action.run(async (current) => {
       const path = ideasPath(community.id, id) + "/" + operation;
       try {
@@ -181,7 +202,15 @@ function IdeaCard({ idea, community, blocked, refresh, detail, onClosed }: {
           body: JSON.stringify(body),
         });
       } catch (error) {
-        if (current()) await refresh();
+        if (current()) {
+          const conflict = ideaConflict(error, detail);
+          if (conflict) {
+            action.setStatus({ message: conflict, fields: {} });
+            onConflict?.(conflict);
+          }
+          await refresh();
+          if (conflict) return;
+        }
         throw error;
       }
       if (!current()) return;
@@ -209,9 +238,11 @@ function IdeaCard({ idea, community, blocked, refresh, detail, onClosed }: {
       <p>{canConvert ? "You offered to organize." : idea.organizerName ? idea.organizerName + " offered to organize."
         : idea.hasOrganizer ? "A member offered to organize." : "Looking for an organizer"}</p>
       <div className="row">
-        <Button type="button" variant={interested ? "primary" : "secondary"} aria-pressed={interested} aria-disabled={disabled}
+        <Button type="button" className="activity-idea-interest" variant={interested ? "primary" : "secondary"} aria-pressed={interested} aria-disabled={disabled}
           pending={action.pending && pending === "interest"} onClick={() =>
-            update("interest", { interested: !interested }, interested ? "Interest withdrawn." : "Interest saved.")}>I’m interested</Button>
+            update("interest", { interested: !interested }, interested ? "Interest withdrawn." : "Interest saved.")}>
+          <Icon name="check" size={16} className="activity-idea-interest-mark" />I’m interested
+        </Button>
         {canConvert && (disabled ? <Button disabled>Create Meetup from idea</Button>
           : <Button asChild><Link to="/c/$slug/meetups/new" params={params} search={{ idea: id }}>Create Meetup from idea</Link></Button>)}
         {(canOrganize || canConvert) && <Button type="button" variant={canConvert ? "quiet" : "secondary"} disabled={disabled}

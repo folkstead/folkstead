@@ -195,12 +195,14 @@ export class ActivityIdeasService {
       const idea = this.find(tx, actor, id);
       const now = new Date();
       this.requireOpen(idea, now);
-      if (idea.version !== expectedVersion) throw stale();
       const current = idea.organizerId;
+      // A claim can be replayed only while it is still the change at the next version.
+      if (volunteering && current === actor.id && idea.version === expectedVersion + 1) return { id };
       if (current && current !== actor.id && (!volunteering
         || (this.organizers(tx, communityId, [current]).has(current) && !this.blocks.blockedWith(tx, communityId, current).has(idea.authorId)))) {
         throw new ConflictException({ code: "ACTIVITY_IDEA_ORGANIZER_TAKEN", message: "Another member has offered to organize this idea." });
       }
+      if (idea.version !== expectedVersion) throw stale();
       const organizerId = volunteering ? actor.id : null;
       if (organizerId !== current) this.changeOpen(tx, idea, now, expectedVersion, { organizerId });
       return { id };
@@ -213,6 +215,7 @@ export class ActivityIdeasService {
       const idea = this.find(tx, actor, id);
       if (idea.authorId !== actor.id) throw missing();
       const now = new Date();
+      if (state(idea, now) === "closed" && idea.version === expectedVersion + 1) return { id };
       this.requireOpen(idea, now);
       this.changeOpen(tx, idea, now, expectedVersion, { closedAt: now });
       return { id };
