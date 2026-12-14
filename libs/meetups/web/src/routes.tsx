@@ -3,8 +3,9 @@ import type { ErrorComponentProps } from "@tanstack/react-router";
 import { useEffect } from "react";
 import { hasFeature } from "@folkstead/contracts/features";
 import { accountStorageKey, areaPages, idSearch, onDemand, RouteFailure } from "#platform/web";
-import type { CommunityParent, OwnRouter } from "#platform/web";
+import type { CommunityParent, OnDemand, OwnRouter } from "#platform/web";
 import type { MeetupView } from "./resource";
+import type { WelcomeMessageAction } from "./meetup-welcome";
 
 /** Meetups' pages, downloaded when a member first opens Meetups. A community with Meetups off never downloads them. */
 export const meetupsPages = onDemand(() => import("./meetups-pages"));
@@ -22,7 +23,7 @@ async function openPolls(community: { features: readonly string[] }) {
 const meetupViewStaleMs = 30_000;
 const meetupViewCacheMs = 5 * 60_000;
 
-export function meetupRoutes(community: CommunityParent) {
+export function meetupRoutes(community: CommunityParent, messageAction?: OnDemand<WelcomeMessageAction>) {
   const meetups = createRoute({
     getParentRoute: () => community,
     path: "/meetups",
@@ -157,7 +158,7 @@ export function meetupRoutes(community: CommunityParent) {
       const { MeetupDetails } = meetupsPages.loaded();
       const initial = meetup.useLoaderData<OwnRouter<typeof meetup>>();
       const { community: current, session } = meetup.useRouteContext<OwnRouter<typeof meetup>>();
-      return <MeetupDetails key={initial.id} community={current} initial={initial} account={accountStorageKey(session)} />;
+      return <MeetupDetails key={initial.id} community={current} initial={initial} account={accountStorageKey(session)} messageAction={messageAction} />;
     },
   });
 

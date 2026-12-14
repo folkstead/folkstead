@@ -2,7 +2,7 @@ import { Body, Controller, Get, HttpCode, Inject, Param, Patch, Post, Put, Query
 import type { Request } from "express";
 import { createOperationHeader, createOperationSchema } from "#contracts/create-operation";
 import {
-  createMeetupSchema, meetupListQuerySchema, meetupNoticeDismissalSchema, meetupRsvpSchema, meetupTransitionSchema, saveMeetupFeedbackSchema, updateMeetupSchema,
+  changeMeetupWelcomeSchema, createMeetupSchema, meetupListQuerySchema, meetupNoticeDismissalSchema, meetupRsvpSchema, meetupTransitionSchema, saveMeetupFeedbackSchema, updateMeetupSchema,
 } from "#contracts/meetup";
 import { platformAccount, SessionGuard, validation } from "#platform/api";
 import { MeetupsService } from "./meetups.service.js";
@@ -64,6 +64,11 @@ export class MeetupsController {
   @Put(":meetupId/feedback")
   saveFeedback(@Req() request: Request, @Param("id") id: string, @Param("meetupId") meetupId: string, @Body() body: unknown) {
     return this.meetups.saveFeedback(platformAccount(request).id, id, meetupId, operationKey(request), validation(saveMeetupFeedbackSchema, body));
+  }
+
+  @Put(":meetupId/welcome")
+  updateWelcome(@Req() request: Request, @Param("id") id: string, @Param("meetupId") meetupId: string, @Body() body: unknown) {
+    return this.meetups.updateWelcome(platformAccount(request).id, id, meetupId, operationKey(request), validation(changeMeetupWelcomeSchema, body));
   }
 
   @Put(":meetupId/change-notice/dismiss")

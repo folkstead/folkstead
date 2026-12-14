@@ -84,6 +84,41 @@ export const meetupFeedback = sqliteTable("meetup_feedback", {
   foreignKey({ columns: [table.communityId, table.authorId], foreignColumns: [membership.communityId, membership.id] }),
 ]);
 
+export const meetupWelcomeOffer = sqliteTable("meetup_welcome_offer", {
+  id: text("id").primaryKey(),
+  communityId: text("community_id").notNull(),
+  meetupId: text("meetup_id").notNull(),
+  memberId: text("member_id").notNull(),
+  proposalRevision: integer("proposal_revision").notNull(),
+}, (table) => [
+  unique("meetup_welcome_offer_member").on(table.communityId, table.meetupId, table.memberId),
+  index("meetup_welcome_offer_access").on(table.communityId, table.memberId),
+  foreignKey({ columns: [table.communityId, table.meetupId], foreignColumns: [meetup.communityId, meetup.id] }).onDelete("cascade"),
+  foreignKey({ columns: [table.communityId, table.memberId], foreignColumns: [membership.communityId, membership.id] }),
+]);
+
+export const meetupWelcomeRequest = sqliteTable("meetup_welcome_request", {
+  id: text("id").primaryKey(),
+  communityId: text("community_id").notNull(),
+  meetupId: text("meetup_id").notNull(),
+  requesterId: text("requester_id").notNull(),
+  volunteerId: text("volunteer_id").notNull(),
+  proposalRevision: integer("proposal_revision").notNull(),
+  status: text("status", { enum: ["pending", "accepted", "declined", "ended"] }).notNull(),
+  createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
+}, (table) => [
+  check("meetup_welcome_different_members", sql`${table.requesterId} <> ${table.volunteerId}`),
+  uniqueIndex("meetup_welcome_active_request").on(table.communityId, table.meetupId, table.requesterId)
+    .where(sql`${table.status} in ('pending', 'accepted')`),
+  uniqueIndex("meetup_welcome_accepted_request").on(table.communityId, table.meetupId, table.volunteerId)
+    .where(sql`${table.status} = 'accepted'`),
+  index("meetup_welcome_requester").on(table.communityId, table.requesterId, table.meetupId),
+  index("meetup_welcome_volunteer").on(table.communityId, table.volunteerId, table.meetupId),
+  foreignKey({ columns: [table.communityId, table.meetupId], foreignColumns: [meetup.communityId, meetup.id] }).onDelete("cascade"),
+  foreignKey({ columns: [table.communityId, table.requesterId], foreignColumns: [membership.communityId, membership.id] }),
+  foreignKey({ columns: [table.communityId, table.volunteerId], foreignColumns: [membership.communityId, membership.id] }),
+]);
+
 export const meetupChangeNotice = sqliteTable("meetup_change_notice", {
   communityId: text("community_id").notNull(),
   meetupId: text("meetup_id").notNull(),
