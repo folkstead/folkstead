@@ -4,13 +4,16 @@
 > implementation worker owns each test and implementation cycle. The coordinator
 > owns integration, Git, the pull request, and CI.
 
-**Status:** complete
+**Status:** active
 
 The first slice and the additional widgets have shipped. Per-field sharing and
 Selected Members shipped through [Community Admin](community-admin.md) Slices 7
 and 8, and the Choice type, limited to multiple selection, was added for
 [Community Admin Slice 9](community-admin.md#slice-9--community-visible-fields).
 Number and yes/no remain candidates with no plan.
+
+The December 2026 follow-ups cover generic demo profiles and read-only
+membership facts in the member bio.
 
 **Goal:** A community owner can offer and arrange several Profile Dates, and
 members can record and share each date independently within that community.
@@ -565,3 +568,130 @@ continuing. Tasks run in order because later layers consume earlier contracts.
   start and verify a worktree-local stack using fake fixtures. Keep it available
   through CI and hands-on testing. Hand off the URL and a short two-community
   checklist. Merge requires explicit approval of the tested revision.
+
+## Decisions for the profile follow-ups
+
+1. Use everyday profile examples in the demo. Virtue Crew can inform the
+   layout and common fields. Keep recovery-related items out of the demo
+   (Dec 14, 2026).
+2. Derive the join date and last activity from community membership data.
+   Members control which facts appear in their bio from Privacy
+   (Dec 14, 2026).
+3. Show Member since by default with an opt-out. Keep Last active opt-in and
+   display it in broad ranges on the shared bio (Dec 14, 2026).
+
+## Slice D: Refresh demo profile fields
+
+- **Status:** proposed
+- **Parity:** D2
+
+**Outcome** All nine demo communities have familiar optional profile fields.
+Owners can still demonstrate community-specific fields and member sharing
+using the same editor. Apply decision 1 to demo fixtures.
+
+**Changes for members** Start with an About section containing About Me,
+Interests, Town or Region, and Website, using the existing Text and Link
+fields. Use fictional examples with a mix of shared, private, and blank
+values. Keep Birthday under Dates, using month and day and the existing
+sharing choices. Keep Social Group 1's Volunteer interests and Preferred
+contact together with its other About fields, and keep Samba 1's nested
+First Parade. Remove the editable Joined definition from the demo fixtures.
+Use First Game for Rummikub's existing celebration example, with the same
+consent and timing behavior.
+
+Fresh demos and an explicit **Reset and reseed** get the new examples.
+**Seed examples** continues to fill missing settings on recognized fixtures
+and preserve saved layouts and values. An existing editable Joined field
+can remain in a saved layout until the owner archives it or resets the demo.
+Keep ordinary community creation and production data outside this seed change.
+
+**Reference** Carry forward the optional introduction and separate sharing
+controls. Folkstead's demo uses generic location and interests and keeps the
+fields configurable per community.
+[Virtue Crew profile editor](https://github.com/octadecimal/virtue-crew/blob/59f08a4f1139973cdc8a1db63acb170598594282/client/src/profile.tsx#L201-L240).
+
+**Verify** Check all nine fresh layouts, sample values and audiences, Social
+Group 1's choices, Samba 1's nested date, and the seeded celebration's single
+consented post. Reseed an edited sandbox and confirm its settings survive.
+Reset a disposable sandbox and confirm the refreshed fields in Edit Profile
+and Admin → Profile Fields.
+
+## Slice E: Show Member since on the bio
+
+- **Status:** proposed
+- **Parity:** D2
+
+**Outcome** Active community members can see when a person joined their
+community unless that person hides it, as specified in decisions 2 and 3.
+
+**Changes for members** Show a read-only “Member since March 2026” line in
+the bio header near the person's name and badges. Use the current membership's
+creation date in the community's time zone. A restored membership keeps its
+date. A new membership takes its own date. In Edit Profile → Privacy, add
+“Show when I joined this community,” with a short explanation of who can see
+the month and year. The member's own shared bio follows that setting too.
+
+Store the preference per community membership. The server omits hidden
+facts from the shared profile response for every viewer, including community
+admins viewing a bio. Return the month and year alone. Keep facts outside
+the owner-configured field layout, profile entry writes, required fields,
+celebrations, the directory listing, and Chat sender cards. Keep Edit Profile
+available and avoid the empty state when a fact is the only shared content.
+
+Use a single core Privacy section and keep the existing, feature-dependent
+attendance setting and its `#privacy` link working when Meetups is available.
+Follow the existing settings behavior for pending saves, stale changes, errors,
+and save confirmation.
+
+**Reference** Virtue Crew separates About and Privacy and presents a
+read-only member bio. Folkstead adds a membership fact and an independent
+community preference.
+[Virtue Crew profile editor](https://github.com/octadecimal/virtue-crew/blob/59f08a4f1139973cdc8a1db63acb170598594282/client/src/profile.tsx#L201-L240) ·
+[Member bio](https://github.com/octadecimal/virtue-crew/blob/59f08a4f1139973cdc8a1db63acb170598594282/client/src/crew-profile.tsx#L63).
+
+**Verify** Check default visibility for existing and new memberships, opt-out
+and restoration, the viewer's own preview, and two communities with different
+dates and preferences. Confirm outsiders, suspended memberships, and viewers
+blocked by existing profile access rules cannot retrieve the fact. Verify the
+facts-only and empty states, Edit Profile, long names at phone width, and a
+single Privacy section with Meetups on or off.
+
+## Slice F: Show Last active on the bio
+
+- **Status:** proposed
+- **Depends on:** Slice E, community-admin/15
+- **Parity:** A5, D2
+
+**Outcome** A person can share how recently they used this community, as
+specified in decisions 2 and 3.
+
+**Changes for members** Add “Show when I was last active here” to the same
+Privacy section, off by default. For an opted-in member with recorded activity,
+show “Active today,” “Active in the past week,” “Active in the past month,”
+or “Active over a month ago” in the bio header. These ranges use the
+community's current calendar day, with the week and month ranges defined
+as the preceding 6 and 29 days inclusive. Omit the fact when activity is
+unknown. The server returns only the permitted range.
+
+Reuse the community-scoped activity date from
+[Community Admin Slice 15](community-admin.md#slice-15--last-active).
+Keep global sign-in time, live presence, and activity in other communities
+out of the bio. The choice is independent of Member since and controls the
+bio. Owner and eligible admin access to the date through Member Access follows
+decision 51. Explain the two audiences in Privacy and update the applicable
+privacy policy wording. When this slice ships, record the opt-in peer bio
+exception alongside decision 51 and link it from the relevant parity rows.
+
+**Reference** Carry forward community activity reporting. Virtue Crew
+projects the activity date to admins. Folkstead also offers the member
+an explicit choice to show a broad range in their own community bio.
+[Virtue Crew activity reporting](https://github.com/octadecimal/virtue-crew/blob/59f08a4f1139973cdc8a1db63acb170598594282/server/src/auth.ts#L575-L595) ·
+[Admin projection](https://github.com/octadecimal/virtue-crew/blob/59f08a4f1139973cdc8a1db63acb170598594282/server/src/members.ts#L176-L189).
+
+**Verify** Check independent defaults, opt-in, opt-out, unknown dates, and each
+range boundary in the community's time zone. Use two accounts and two
+communities to prove activity and consent stay scoped to their membership.
+Confirm the shared profile API omits hidden values and never supplies the
+underlying last-active date, including when an admin opens the bio. Confirm
+Member Access still returns its authorized date. Verify both facts fit at
+phone width and use fictional opt-ins in the demo to exercise the display.
