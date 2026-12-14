@@ -18,7 +18,20 @@
   /* Space: n × 4px, matching Tailwind's spacing numbers */
   --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px; --space-5: 20px;
   --space-6: 24px; --space-8: 32px; --space-10: 40px; --space-12: 48px;
+  --field-gap: 6px;
   --content-max: 60rem;
+
+  /* Type roles: size, line height, and weight stay together across screens. */
+  --type-page-size: clamp(1.75rem, 1.4rem + 1.6vw, 2.125rem);
+  --type-page-line: 1.15; --type-page-weight: 700;
+  --type-featured-size: 1.5rem; --type-featured-line: 1.3; --type-featured-weight: 700;
+  --type-section-size: 1.25rem; --type-section-line: 1.3; --type-section-weight: 700;
+  --type-item-size: 1.0625rem; --type-item-line: 1.35; --type-item-weight: 600;
+  --type-body-size: 1rem; --type-body-line: 1.55; --type-body-weight: 400;
+  --type-label-size: .875rem; --type-label-line: 1.4; --type-label-weight: 600;
+  --type-support-size: .875rem; --type-support-line: 1.5; --type-support-weight: 400;
+  --type-meta-size: .8125rem; --type-meta-line: 1.5; --type-meta-weight: 400;
+  --type-caption-size: .75rem; --type-caption-line: 1.4; --type-caption-weight: 600;
 
   /* Shape */
   --radius-sm: 6px;

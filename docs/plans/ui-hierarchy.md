@@ -107,30 +107,22 @@ Record results and any deliberate exceptions in each PR.
 
 ### Slice 1: Shared type and spacing
 
-- **Status:** in progress
+- **Status:** merged in #297
 - **Merge:** on green
 
-Picked for a build by the user on 2026-12-13.
+Shared controls and the [style guide](../ui-style-guide.md#typography) now
+use the same type scale and spacing. A browser journey checks the featured
+event titles, section headings, linked community names and row spacing.
 
-**Outcome** Encode the table in `libs/ui/src/tokens.css`, apply it in
-`controls.css` and update the guide together. Preserve heading weight through
-links. Map shared headings, rows, labels, dialogs, notices, hints, metadata and
-skeletons to roles. Preserve compact navigation exceptions. Document when
-helper text belongs beside the input.
+Rules:
 
-Apply the featured title role immediately to Home's event title (including
-its skeleton) and the linked next confirmed meetup h3. Replace both local
-20px overrides so the titles stay larger than the new section headings.
-Keep the Your Communities card h2 at item weight and size (17px/600) and
-let its link inherit both. Slice 2 owns the panel styling and category labels.
-
-**Changes for members** Sections stand apart from list items, and a heading
-keeps its emphasis when it opens a link.
-
-**Verify** Compare linked and plain headings, a long field error and a loading
-panel. Check computed sizes and contrast in community-themes and display-mode.
-Compare both featured titles against adjacent sections and check linked
-Your Communities cards. Smoke-test a detail page, Chat and a form.
+- Choose heading levels for the document outline. Use shared type roles
+  for emphasis and let links inherit the heading's size and weight.
+- Give loading titles the same role as the loaded content. Keep field-specific
+  instructions and errors with the input.
+- Use the featured role (24px/700) for the next event on Home and Meetups,
+  the section role (20px/700) for groups and the item role (17px/600) for
+  Your Communities card headings. Keep 4px between a row title and its detail.
 
 ### Slice 2: Home and community dashboards
 

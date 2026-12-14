@@ -67,20 +67,28 @@ Use tokens by role. Do not write literal colors in feature styles.
 Use the system sans for interface text and the brand wordmark, and the heading
 face for page titles and mark initials only. Use weights 400, 600, and 700.
 
-| Role | Element or class | Size | Weight |
+| Role | Element or class | Size / line height | Weight |
 | --- | --- | --- | --- |
 | Brand wordmark | `.brand` | 1.1875rem, system sans, tracking -0.025em | 700 |
-| Page title | `h1` | 1.75–2.125rem, heading face | 700 |
-| Section title | `h2` | 1.125rem | 700 |
-| Item title | `h3` | 1rem | 600 |
-| Body | `p` | 1rem, line height 1.55 | 400 |
-| Supporting text | `.hint` | 0.875rem, muted | 400 |
-| Meta, such as times and counts | `.meta` | 0.8125rem, muted | 400 |
-| Eyebrow | `.eyebrow` | 0.8125rem, accent | 600 |
-| Field label, button, tab | | 0.875–0.9375rem | 600 |
+| Page title | `h1` | 1.75–2.125rem / 1.15, heading face | 700 |
+| Featured title | Next event on Home and Meetups | 1.5rem / 1.3 | 700 |
+| Section title | `h2` | 1.25rem / 1.3 | 700 |
+| Item title | `h3`, `.item-title` | 1.0625rem / 1.35 | 600 |
+| Body | `p`, prose and essential facts | 1rem / 1.55 | 400 |
+| Label | Field name or compact category | 0.875rem / 1.4 | 600 |
+| Supporting text | `.hint` | 0.875rem / 1.5, muted | 400 |
+| Metadata | `.meta`, with tabular digits in time columns | 0.8125rem / 1.5, muted | 400 |
+| Caption | `.caption` for short counts and dividers | 0.75rem / 1.4 | 600 |
+| Eyebrow and notice status | `.eyebrow`, `.notice-status` | 0.8125rem, accent | 600 |
+| Button and back link | `.button`, `.back-link` | 0.9375rem | 600 |
+| Compact status and count chips | `.chip`, `.unread-count` | 0.75rem / 1.2 and 1 respectively | 600 |
+| Tab | Segmented switch or community navigation | 0.875–0.9375rem before the header shrinks | 600 |
 
-- Use one `h1` per page, `h2` for sections, and `h3` for items in a list.
-  Follow the order; do not pick a level for its size.
+- Use one `h1` per page and choose subsequent heading levels for the document
+  outline. Links inherit the heading's size and weight.
+- Choose the visual role for the content. A community card on Your Communities
+  uses an `h2` with item type. The next confirmed event on Meetups uses an
+  `h3` with featured type. Use the same role for a title and its skeleton.
 - Keep prose under about 65 characters per line.
 - Do not transform the case of names or content supplied by members or owners.
 - Keep text at 0.75rem or larger. Only bottom-bar labels may be smaller.
@@ -92,9 +100,10 @@ face for page titles and mark initials only. Use weights 400, 600, and 700.
   `--space-12`).
 - Page content is one centered column up to `--content-max`, with 20px
   gutters (14px on phones) that respect device safe areas.
-- Leave 24px between the page header and content, 16px between panels and
-  between fields, 6px between a label and its control, and 8px between
-  controls in a row. Panels pad 20px (16px on narrow phones).
+- Leave 24px after the page header and 16px between panels or fields.
+  Use 8–12px within a group, 8px between controls in a row, 6px between a
+  label and its control, and 4px between an item title and its detail.
+  Panels pad 20px (16px on narrow phones).
 - Use two breakpoints. Phones are 620px wide or less: the bottom bar replaces
   the tabs, the header shows icons only, and two columns become one. Narrow
   phones are 440px or less: panels tighten and rows stack. A feature may add
@@ -169,8 +178,10 @@ need the same thing.
 - **Links.** Inline links are accent-colored and underlined. A title that
   links to its item drops the underline until hover or focus.
 - **Fields.** Use `Field` so the label, hint, and error stay associated with
-  the control. Labels sit above controls. Put the hint under the control and
-  the error under the hint. Mark optional fields in the label.
+  the control. Put the label above the control and mark optional fields there.
+  Put instructions needed to answer one field, such as a required format or
+  who can see the answer, directly below that input. Put errors below the hint.
+  Keep guidance for the whole form in its introduction.
 - **Back link.** Use `BackLink` for the way back to a parent page: a chevron
   and "Back to" plus the destination's name in Title Case, such as "Back to
   Meetups". It sits above the page header, in supporting text color, with a
