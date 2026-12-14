@@ -208,71 +208,27 @@ The `master` run reuses the merge queue's verdict (Option B, #159, fixed in
 
 ### 14. Run plan mockups through docs-only CI
 
-- **Status:** in progress
-- **Merge:** on green
+- **Status:** merged in #283
 
-Picked for a build by the user on 2026-12-13.
+Lowercase standalone HTML under `docs/plans/mockups/` joins the docs-only CI
+allowlist and is ignored when scoping pull request journeys. Other HTML and
+separate assets retain their existing checks; required statuses, Hygiene,
+merge-group bases, and release and deployment rules remain unchanged.
 
-**Outcome** A pull request containing Markdown, documentation images, and
-single-file HTML plan mockups reaches green CI in about 20 seconds under normal runner
-availability. Aim for a median of 25 seconds or less in both PR and merge-queue
-workflow runs. The subsequent `master` push still builds and deploys a release
-under the existing rules. The push after #277 took about two minutes and is
-outside this timing target.
-
-[PR #277](https://github.com/folkstead/folkstead/pull/277/files) changed two
-Markdown files and one HTML mockup. The HTML triggered lint, type checks, unit
-tests, build, browser shards, and the production release job. The
-[PR run took 120 seconds](https://github.com/folkstead/folkstead/actions/runs/49226357758)
-and its [merge-queue run took 113 seconds](https://github.com/folkstead/folkstead/actions/runs/49227002811).
-Comparable Markdown-only runs took 20 seconds on the PR and 22 seconds in the
-merge queue. [PR baseline](https://github.com/folkstead/folkstead/actions/runs/49225533196) ·
-[Queue baseline](https://github.com/folkstead/folkstead/actions/runs/49225623518)
-
-- Add `docs/plans/mockups/**/*.html` to the existing docs-only diff allowlist
-  in `.github/workflows/ci.yml`. Apply the same exclusion in
-  `apps/web-e2e/scope-journeys.ts` so a mockup alongside a scoped feature change
-  does not force every PR journey to run. The exclusion covers lowercase
-  `.html` mockups with inline CSS and JavaScript. Linked images in the existing
-  docs formats remain eligible. Separate CSS, JavaScript, data, and fonts keep
-  the usual checks. Update the workflow and journey scoping comments.
-- Keep the Hygiene job and both required statuses, `CI` and `Production
-  release`. Keep filtering at job level so the workflow always reports the
-  required statuses. For a docs-only PR or merge
-  group, run whitespace and conflict marker checks, Upshot plan validation,
-  and the existing Conventional Commit checks. Report lint, type checks, unit
-  tests, build, browser journeys, and `Production release` as skipped. Keep
-  the workflow triggers and required check names.
-- Classify the diff from each merge-group event's `base_sha` to its checked-out
-  head. Any runtime, tooling, workflow, or other non-allowlisted change in
-  that diff triggers full queue checks and release verification. Folkstead's
-  ALLGREEN queue requires checks to pass for each queued entry. Keep
-  protected-branch push behavior, exact-commit queue verdict reuse, and
-  production release and deployment rules.
-
-**Verify**
-
-- Exercise the production path filters with Git fixtures for #277's file mix,
-  Markdown only, mockup only, and a feature change with a mockup. Include app
-  HTML, HTML outside the mockup directory, uppercase or alternate HTML
-  extensions, sibling assets outside the allowlist, and renames across the
-  allowlist boundary. Verify both filters agree on the documentation paths,
-  mixed feature PRs can still scope their journeys, and a failure in Hygiene
-  blocks `CI`.
-- On the first qualifying PR and merge group after rollout, confirm `CI`
-  succeeds, `Production release` reports skipped, and the merge queue accepts
-  the required statuses. When a docs-only entry follows a code entry, inspect
-  the actual event base and head and confirm the code entry runs all four
-  shards and release verification. On the first qualifying `master` push,
-  confirm the exact-commit queue verdict skips checks and journeys when found,
-  that the uncached production release succeeds, and that the deploy job
-  follows the existing enablement and current-head checks.
-- Compare workflow creation to completion across the next ten docs-only PR
-  runs and ten docs-only merge-group runs, including the first run with a
-  mockup for each event when available. Record the timings in the slice's
-  rollout notes and track time spent waiting to enter the queue separately.
-  Use the median to decide whether runner startup or the summary job warrants
-  follow-up. Timing is a rollout metric.
+**Rollout follow-up:** On the first qualifying PR and merge group, verify `CI`
+succeeds, `Production release` is skipped, and the queue accepts both statuses.
+When a docs-only entry follows code, inspect the event base and head and verify
+all four shards and release verification run for the code entry. On the first
+qualifying `master` push, confirm exact-commit queue verdict reuse, uncached
+production release, and existing deploy enablement and current-head checks.
+Compare creation-to-completion times for the next ten docs-only PR runs and ten
+merge-group runs, including the first mockup run of each where available;
+record queue wait separately and use the median (target 25 seconds or less)
+to decide whether runner startup or the summary job needs follow-up. Baselines:
+[#277 PR](https://github.com/folkstead/folkstead/actions/runs/49226357758),
+[#277 queue](https://github.com/folkstead/folkstead/actions/runs/49227002811),
+[Markdown PR](https://github.com/folkstead/folkstead/actions/runs/49225533196),
+and [Markdown queue](https://github.com/folkstead/folkstead/actions/runs/49225623518).
 
 ## Order
 
