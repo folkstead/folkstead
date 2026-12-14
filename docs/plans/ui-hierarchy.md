@@ -126,36 +126,24 @@ Rules:
 
 ### Slice 2: Home and community dashboards
 
-- **Status:** in progress
+- **Status:** merged in #306
 - **Depends on:** Slice 1
 - **Merge:** on green
 
-Picked for a build by the user on 2026-12-13.
+Home now emphasizes the event name and start time. Meetups
+and the Appearance sample share the same featured treatment. Dashboard rows
+and community cards keep community names visible alongside their details.
 
-Mockup: [Home comparison, Proposed selected](mockups/ui-hierarchy/2.html)
+Rules:
 
-**Outcome** Apply Decision 1 to Community Home. Keep the focusable Next Meetup
-h2 and its id. Use a decorative bare 18px calendar there only. Update the
-guide's icon exceptions and retain the tiles on all other Home panel headings.
-Render the loaded event name as an h3 below that h2. Give its time foreground
-body text and match both skeleton lines to their loaded sizes without creating
-an empty heading. Keep the existing actions.
-
-Own the shared Home and Meetups featured rule, the Admin Appearance sample
-and the guide's featured surface row together. Replace the 3px stripe with
-a 1px primary top edge on secondary fill. Use the primary 14px/600 label
-for Next Meetup and Next Confirmed Meetup. Keep the latter text-only.
-Align title, time and count in dashboard rows and Your Communities cards.
-Retain community identity on every cross-community result.
-
-**Changes for members** The next event is easy to spot. Reply and unread rows
-remain compact and show which community they belong to where needed.
-
-**Verify** Run home-meetup-updates and dashboard journeys. Dismiss the final
-update and check focus. Check the loaded heading outline, loading height,
-Meetups list and Appearance preview in both modes with meetups and community-admin.
-Compare no event, a long event and several communities
-with similar names. Keep the mockup's comparison controls out of the app.
+- Use `.featured-surface` for the secondary fill and 1px primary top edge,
+  `.featured-label` for the category and `.featured-title` for the event name.
+- Keep Home's Next Meetup h2 as the focus target after the last dismissal.
+  Only this heading has a bare 18px calendar. Next Confirmed Meetup stays
+  text only. Use an h3 for a loaded event and match both loading lines to
+  the title and body-sized time.
+- Keep the community name and mark on cross-community rows, tabular times
+  in the agenda and 4px between titles and details.
 
 ### Slice 3: Shell and account journeys
 
