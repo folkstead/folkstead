@@ -1,7 +1,7 @@
 import { createECDH, randomBytes, randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, expect, it, vi } from "vitest";
-import { createMeetupSchema, meetupCancellationPreviewSchema, meetupWriteResultSchema } from "#contracts/meetup";
+import { meetupCancellationPreviewSchema, meetupSeriesProposalPreviewSchema, meetupWriteResultSchema } from "#contracts/meetup";
 import { meetupBallotWriteResultSchema } from "#meetups/contracts";
 import { meetup, meetupRsvp, meetupSeries, meetupSeriesRule } from "#meetups/api/schema";
 import { openDirectFixture } from "../testing/direct-messages.js";
@@ -83,20 +83,34 @@ it("does not backfill alerts when a saved synthetic series date is replayed", as
   }
 });
 
-it("keeps internal series saves quiet while explicit replies and confirmation honor device consent", async () => {
-  await optIn("owner", { meetupReplies: true, meetupReminders: true });
+it("sends one initial invitation per opted-in member and keeps series refill quiet", async () => {
+  await optIn("owner", { meetupInvitations: true, meetupReplies: true, meetupReminders: true });
   await optIn("alice", { meetupInvitations: true, meetupChanges: true, meetupReminders: true });
   await optIn("bob", { meetupInvitations: true });
   const communityId = f.communityId;
   const owner = f.member("owner");
   const firstStart = new Date(Math.floor(Date.now() / 60_000) * 60_000 + 7_200_000);
-  const input = createMeetupSchema.parse(proposal(firstStart, "Standing garden walk"));
+  const input = { ...proposal(firstStart, "Standing garden walk"), frequency: "daily", endDate: null };
   const key = randomUUID();
-  const create = () => f.app.meetups().createSeries(owner.accountId, communityId, key, input, { frequency: "daily", endDate: null });
-  const events = () => f.app.db.select().from(meetupPushEvent).where(eq(meetupPushEvent.communityId, communityId))
+  const preview = await write("owner", meetupPath() + "/series/preview", input);
+  expect(preview.status).toBe(200);
+  const { revision: proposalRevision } = meetupSeriesProposalPreviewSchema.parse(await preview.json());
+  const create = async () => {
+    const response = await write("owner", meetupPath() + "/series", { ...input, revision: proposalRevision }, "POST", key);
+    expect(response.status).toBe(201);
+    return meetupWriteResultSchema.parse(await response.json());
+  };
+  const allEvents = () => f.app.db.select().from(meetupPushEvent).where(eq(meetupPushEvent.communityId, communityId))
     .orderBy(meetupPushEvent.kind).all();
-  const first = create();
-  expect(create()).toEqual(first);
+  const events = () => allEvents().filter(({ kind }) => kind !== "proposed");
+  const invitations = () => allEvents().filter(({ kind }) => kind === "proposed");
+  expect(allEvents()).toEqual([]);
+  const first = await create();
+  expect(await create()).toEqual(first);
+  expect(invitations().map(({ meetupId, recipientId }) => [meetupId, recipientId])).toEqual(expect.arrayContaining([
+    [first.id, f.member("alice").id], [first.id, f.member("bob").id],
+  ]));
+  expect(invitations()).toHaveLength(2);
   expect(events()).toEqual([]);
   const row = f.app.db.select().from(meetup).where(eq(meetup.id, first.id)).get();
   if (!row?.seriesId) throw new Error("Expected first series date");
@@ -134,7 +148,7 @@ it("keeps internal series saves quiet while explicit replies and confirmation ho
   f.app.db.update(meetup).set({ startAt: new Date(firstStart.getTime() - 86_400_000) }).where(eq(meetup.id, current.id)).run();
   await f.app.restart();
   expect(dates().map(({ seriesOrdinal }) => seriesOrdinal)).toEqual([0, 1, 2, 3]);
-  expect(create()).toEqual(first);
+  expect(await create()).toEqual(first);
   expect((await share()).status).toBe(201);
   expect(await (await reply()).json()).toEqual({ id });
   expect(await (await confirm()).json()).toEqual({ id });
@@ -150,7 +164,9 @@ it("keeps internal series saves quiet while explicit replies and confirmation ho
   const { expectedVersion, revision } = meetupCancellationPreviewSchema.parse(await reviewed.json());
   expect((await write("owner", cancelPath + "/cancel", { scope: "future", expectedVersion, revision })).status).toBe(200);
   expect(events().filter(({ kind }) => kind === "cancelled")).toMatchObject([{ meetupId: id, recipientId: aliceId }]);
-  expect(events().some(({ kind }) => kind === "reminder" || kind === "proposed")).toBe(false);
+  expect(events().some(({ kind }) => kind === "reminder")).toBe(false);
+  expect(invitations()).toHaveLength(2);
+  expect(invitations().every(({ meetupId }) => meetupId === first.id)).toBe(true);
   expect(dates().map(({ seriesOrdinal, status }) => [seriesOrdinal, status])).toEqual([
     [0, "cancelled"], [1, "proposed"], [2, "cancelled"], [3, "cancelled"],
   ]);

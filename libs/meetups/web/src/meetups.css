@@ -54,6 +54,17 @@
 .meetup-review, .meetup-page-error { margin-bottom: var(--space-4); }
 .meetup-edit-impact { list-style: none; padding: 0; }
 .meetup-edit-impact > li { border-block-start: 1px solid var(--border); padding-block-start: var(--space-3); }
+.meetup-proposal-review { margin-bottom: 0; }
+.meetup-proposal-dates { list-style: none; margin: 0; padding: 0; }
+.meetup-proposal-dates > li {
+  display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between;
+  gap: var(--space-1) var(--space-3); padding-block: var(--space-2); border-block-start: 1px solid var(--border);
+}
+.meetup-proposal-dates .hint { flex-basis: 100%; }
+.meetup-proposal-expand { justify-self: start; }
+@media (max-width: 440px) {
+  .meetup-proposal-dates > li, .row.meetup-proposal-actions { display: grid; }
+}
 .meetup-form { max-width: 680px; }
 .meetup-fieldset { min-width: 0; }
 .meetup-fieldset > legend, .decline-reasons > legend, .meetup-facts dt, .meetup-comparison dt {
