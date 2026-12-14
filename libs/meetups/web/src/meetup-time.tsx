@@ -1,4 +1,5 @@
-import type { MeetupSummary } from "@folkstead/contracts/meetup";
+import { meetupTimeOptions } from "@folkstead/contracts/meetup";
+import type { MeetupDetail, MeetupSummary } from "@folkstead/contracts/meetup";
 import { Chip } from "@folkstead/ui/controls";
 import { localZone } from "#platform/web";
 
@@ -40,8 +41,27 @@ export function MeetupTime({ meetup }: { meetup: Pick<MeetupSummary, "startAt" |
   return <p><time dateTime={meetup.startAt}>{timeRange(meetup, localZone())}</time></p>;
 }
 
-export function meetupCompleted(meetup: Pick<MeetupSummary, "startAt" | "durationMinutes" | "status">) {
-  return meetup.status === "confirmed" && Date.parse(meetup.startAt) + meetup.durationMinutes * 60_000 <= Date.now();
+export function meetupCompleted(meetup: Pick<MeetupSummary, "startAt" | "durationMinutes" | "status">, now = Date.now()) {
+  return meetup.status === "confirmed" && Date.parse(meetup.startAt) + meetup.durationMinutes * 60_000 <= now;
+}
+
+type NextMeetupSource = Pick<MeetupDetail, "startAt" | "durationMinutes" | "status" | "planningZone" | "viewerIsOrganizer">;
+
+/** Suggest the same wall time a week later, leaving any offset choice to the form. */
+export function nextMeetupTime(source: NextMeetupSource, now = Date.now()) {
+  if (!source.viewerIsOrganizer || !meetupCompleted(source, now)) return undefined;
+
+  const { startAt, planningZone } = source;
+  // Read the local fields as UTC temporarily to do calendar arithmetic without applying an offset.
+  const next = new Date(wallTime(startAt, planningZone) + ":00.000Z");
+  next.setUTCDate(next.getUTCDate() + 7);
+  const localStart = next.toISOString().slice(0, 16);
+  const options = meetupTimeOptions(localStart, planningZone);
+  // A skipped time has no instant. Keep the wall time for the form to flag if it is still ahead.
+  const future = options.length
+    ? options.some((option) => Date.parse(option.startAt) > now)
+    : localStart > wallTime(new Date(now).toISOString(), planningZone);
+  return future ? { localStart, planningZone } : undefined;
 }
 
 export function MeetupStatus({ meetup }: { meetup: Pick<MeetupSummary, "startAt" | "durationMinutes" | "status" | "mode"> }) {

@@ -114,6 +114,8 @@ export const meetupSummarySchema = z.object({
 });
 
 export const meetupDetailSchema = meetupSummarySchema.extend({
+  /** Present only when the viewer organized this Meetup. */
+  viewerIsOrganizer: z.literal(true).optional(),
   description: z.string(),
   location: z.string(),
   meetingUrl: z.string(),

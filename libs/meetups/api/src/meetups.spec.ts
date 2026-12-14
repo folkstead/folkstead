@@ -186,7 +186,10 @@ it("validates participation details, HTTPS links, missing wall times and explici
 
 it("allows active members to propose while limiting confirmation and schedule edits to the organizer", async () => {
   const url = await propose(online, participant);
-  expect(await details(url)).toMatchObject({ canEdit: true, canReschedule: false, canConfirm: false, canCancel: true, canJoin: false });
+  const ownerView = await details(url);
+  expect(ownerView).toMatchObject({ canEdit: true, canReschedule: false, canConfirm: false, canCancel: true, canJoin: false });
+  expect(ownerView).not.toHaveProperty("viewerIsOrganizer");
+  expect(await details(url, participant)).toMatchObject({ viewerIsOrganizer: true });
   expect((await send("POST", url + "/confirm", { expectedVersion: 1 })).status).toBe(409);
   expect((await send("PATCH", url, { ...online, durationMinutes: 120, expectedVersion: 1 })).status).toBe(409);
   expect((await send("PATCH", url, { ...online, title: "Corrected", expectedVersion: 1 })).status).toBe(200);
@@ -197,6 +200,7 @@ it("allows active members to propose while limiting confirmation and schedule ed
 
 it("counts active replies and lists attendance by default and keeps it community-local", async () => {
   const url = await propose(hybrid);
+  expect(await details(url, participant)).not.toHaveProperty("viewerIsOrganizer");
   expect((await send("PUT", url + "/rsvp", reply)).status).toBe(409);
   expect((await send("PUT", url + "/rsvp", reply, participant)).status).toBe(400);
   expect((await send("PUT", url + "/rsvp", { ...reply, participationMode: "online" }, participant)).status).toBe(200);

@@ -689,7 +689,7 @@ no key or room address reaches a member who may not join.
 
 - **Status:** in progress
 - **Parity:** M9
-- **Merge:** after testing
+- **Merge:** on green
 
 Picked for a build by the user on 2026-12-13.
 

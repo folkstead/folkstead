@@ -9,7 +9,7 @@ import { Button, Field, InlineError, PageHeader } from "@folkstead/ui/controls";
 import { meetupAncestors } from "./meetup-ancestors";
 import { NoticeContext } from "#platform/web";
 import { SuggestedTimes } from "#usual-times/web";
-import { MeetupStatus, MeetupTime, modeLabels, wallTime } from "./meetup-time";
+import { MeetupStatus, MeetupTime, modeLabels, nextMeetupTime, wallTime } from "./meetup-time";
 import { meetupPath, useMeetupResource, useMeetupWrite } from "./resource";
 import { resolvedOffset, timeProblem, WhichTimeField } from "./time-choice";
 
@@ -18,13 +18,17 @@ type Draft = Omit<CreateMeetup, "durationMinutes" | "utcOffsetMinutes"> & {
   utcOffsetMinutes: number | null;
 };
 
-/** A new Meetup starts in the community's zone; editing keeps the Meetup's own. */
+/** Use the community zone for a new draft without a suggested time. */
 function makeDraft(communityZone: string, meetup?: MeetupDetail, source?: MeetupDetail): Draft {
-  if (!meetup) return {
-    title: source?.title ?? "", description: source?.description ?? "", localStart: "", planningZone: communityZone, utcOffsetMinutes: null,
-    durationMinutes: String(source?.durationMinutes ?? 60), mode: source?.mode ?? "in-person", location: "", meetingUrl: "",
-    arrivalNote: source?.arrivalNote ?? "",
-  };
+  if (!meetup) {
+    const suggested = source && nextMeetupTime(source);
+    return {
+      title: source?.title ?? "", description: source?.description ?? "",
+      localStart: suggested?.localStart ?? "", planningZone: suggested?.planningZone ?? communityZone, utcOffsetMinutes: null,
+      durationMinutes: String(source?.durationMinutes ?? 60), mode: source?.mode ?? "in-person", location: "", meetingUrl: "",
+      arrivalNote: source?.arrivalNote ?? "",
+    };
+  }
   const { title, description, planningZone, startAt, durationMinutes, mode, location, meetingUrl, arrivalNote } = meetup;
   const localStart = wallTime(startAt, planningZone);
   const utcOffsetMinutes = meetupTimeOptions(localStart, planningZone)
@@ -55,7 +59,7 @@ export function EditMeetup({ community, initial }: { community: Community; initi
 export function MeetupForm({ community, latest, source, refresh, refreshing = false, refreshError = "", denyAccess }: {
   community: Community;
   latest?: MeetupDetail;
-  /** A completed Meetup whose title, description, duration, and mode seed a new proposal. */
+  /** A completed Meetup that seeds a new proposal. */
   source?: MeetupDetail;
   refresh?: () => Promise<void>;
   refreshing?: boolean;
