@@ -512,7 +512,9 @@ it("on restart skips elapsed and reserved ordinals while keeping historical card
   });
   expect(app.db.select().from(meetupRsvp).where(eq(meetupRsvp.meetupId, first.id)).all()).toEqual(historicalRsvp);
   expect(app.db.select().from(chatMessageMeetup).where(eq(chatMessageMeetup.messageId, message.id)).all()).toEqual(shares);
-  expect(app.db.select().from(virtueCrewMeetup).where(eq(virtueCrewMeetup.meetupId, first.id)).get()).toEqual(inheritedLink);
+  expect(app.db.select().from(virtueCrewMeetup).where(eq(virtueCrewMeetup.meetupId, first.id)).get()).toEqual({
+    ...inheritedLink, seriesAdjusted: null,
+  });
   expect(app.db.select().from(meetupChangeNotice).all()).toEqual(beforeNotices);
   expect(app.db.select().from(pushJob).all()).toEqual(beforePush);
   await app.restart();

@@ -46,7 +46,7 @@ function seedLegacyMeetups(db: Database, communityId: string, history: Synthetic
       VALUES (${meetupId}, ${communityId}, ${organizerId}, ${`virtue-crew:${sourceId}`}, 'virtue-crew-import',
         ${source.title}, ${source.description ?? ""}, ${details.startAt.getTime()}, ${source.planningTimeZone}, ${source.durationMinutes},
         ${details.mode}, ${location}, '', ${details.status}, ${source.proposalVersion + 1}, ${details.createdAt.getTime()}, ${fixtureInstant.getTime()})`);
-    db.insert(virtueCrewMeetup).values({ communityId, sourceId, meetupId }).run();
+    db.run(sql`INSERT INTO virtue_crew_import_meetup (community_id, source_id, meetup_id) VALUES (${communityId}, ${sourceId}, ${meetupId})`);
   }
   for (const reply of replies) {
     const memberId = members.get(reply.memberId);
@@ -97,7 +97,8 @@ function existingRows(db: Database, communityId: string) {
     quickInviteEvents: db.select().from(quickInvitePushEvent).all(),
     recovery: db.select().from(communityPasswordReset).all(),
     activity: db.select().from(communityActivity).all(),
-    meetups: db.select().from(virtueCrewMeetup).where(eq(virtueCrewMeetup.communityId, communityId)).all(),
+    meetups: db.select({ sourceId: virtueCrewMeetup.sourceId, meetupId: virtueCrewMeetup.meetupId })
+      .from(virtueCrewMeetup).where(eq(virtueCrewMeetup.communityId, communityId)).all(),
     replies: db.select().from(meetupRsvp).where(eq(meetupRsvp.communityId, communityId)).all(),
   };
 }

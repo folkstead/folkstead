@@ -1,9 +1,39 @@
+import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, test } from "@playwright/test";
 import Sqlite from "better-sqlite3";
+import { z } from "zod";
 import { createCommunityWithApi, inviteWithApi, joinWithApi, signUp } from "./fixtures.js";
+
+test("opens saved imported occurrences by ordinary Meetup links and browses their actual date order", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 800 });
+  await signUp(page, "imported-series-viewer@example.test");
+  const output = execFileSync(process.execPath, ["--import", "tsx", "apps/api/src/testing/import-meetup-series-browser-fixture.ts"], {
+    encoding: "utf8", timeout: 15_000, env: { ...process.env, TSX_TSCONFIG_PATH: "apps/api/tsconfig.json" },
+  });
+  const { slug, ids: [first, cancelled, adjusted] } = z.object({
+    slug: z.string(), ids: z.tuple([z.uuid(), z.uuid(), z.uuid()]),
+  }).parse(JSON.parse(output));
+  const path = `/c/${slug}/meetups`;
+  await page.goto(`${path}/${first}`);
+  const details = page.getByRole("region", { name: "Meetup details" });
+  await expect(details.getByText("Completed", { exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Synthetic Sunday Series", exact: true })).toBeVisible();
+  await page.getByRole("link", { name: "View series dates" }).click();
+  const dates = page.getByRole("list", { name: "Series dates" }).getByRole("link");
+  await expect(dates).toHaveCount(3);
+  await expect(dates.nth(0)).toHaveAttribute("href", `${path}/${adjusted}`);
+  await expect(dates.nth(1)).toHaveAttribute("href", `${path}/${first}`);
+  await expect(dates.nth(2)).toHaveAttribute("href", `${path}/${cancelled}`);
+  await dates.nth(0).click();
+  await expect(page.getByRole("heading", { name: "Synthetic Adjusted Date", exact: true })).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Synthetic Adjusted Date", exact: true })).toBeVisible();
+  await page.goto(`${path}/${cancelled}`);
+  await expect(details.getByText("Cancelled", { exact: true })).toBeVisible();
+});
 
 test("reviews and proposes a standing schedule at phone width and confirms its dates separately", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 800 });

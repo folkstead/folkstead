@@ -161,7 +161,7 @@ export function importIdentities(
   try {
     return db.transaction((tx) => {
       const { issues, invalidReferences, members } = validate(tx, source);
-      if (issues.length > 0 || history?.duplicate || chat?.issues.length) {
+      if (issues.length > 0 || history?.invalid || chat?.issues.length) {
         return importReport("refused", source, issues, { ...prepared, invalidReferences });
       }
 

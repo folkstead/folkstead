@@ -13,6 +13,7 @@ export type { QuickInviteAlerts, QuickInviteEvent } from "./quick-invite-alerts.
 export type { MeetupAlert, MeetupAlerts } from "./meetup-alerts.js";
 export { attendanceShown } from "./attendance-sharing.js";
 export { AttendanceNotices } from "./attendance-notices.js";
+export { formatSeriesLocalStart, loadMeetupSeriesSchedule, nextMeetupSeriesSlot, projectMeetupSeries, projectedSeriesOrdinalAt } from "./meetup-series.js";
 export type { AttendanceChange } from "./attendance-notices.js";
 export { MEETUP_CHAT } from "./meetup-chat.js";
 export type { MeetupChat } from "./meetup-chat.js";

@@ -540,6 +540,13 @@
       "when": 1797274017137,
       "tag": "0076_member_last_active",
       "breakpoints": true
+    },
+    {
+      "idx": 77,
+      "version": "6",
+      "when": 1797280283862,
+      "tag": "0077_virtue_crew_meetup_series",
+      "breakpoints": true
     }
   ]
 }

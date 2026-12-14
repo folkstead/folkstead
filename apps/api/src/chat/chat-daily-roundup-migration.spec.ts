@@ -82,7 +82,9 @@ it("adds the roundup without rewriting populated Chat, polls, tips or Quick Invi
     expect(db.select().from(quickInvite).all()).toMatchObject([{ id: "invite", title: "Seed swap", place: "Patio" }]);
     expect(db.select().from(chatDailyTipSettings).all()).toEqual([{ communityId: "garden", tips: ["Say hello"], revision: 2 }]);
     expect(db.select().from(chatDailyRoundupSettings).all()).toEqual([]);
-    expect(db.select().from(virtueCrewMeetup).all()).toEqual([{ communityId: "garden", sourceId: 1, meetupId: "meetup" }]);
+    expect(db.select().from(virtueCrewMeetup).all()).toEqual([
+      { communityId: "garden", sourceId: 1, meetupId: "meetup", seriesAdjusted: null },
+    ]);
     expect(db.select().from(virtueCrewMessage).all()).toEqual([{
       communityId: "garden", sourceId: 2, messageId: "message", feed: "community", conversationId: null,
     }]);
