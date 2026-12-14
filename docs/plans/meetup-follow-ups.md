@@ -448,8 +448,10 @@ Yes kept. An outsider gets the unavailable page. Covered by
 
 - **Status:** proposed
 - **Depends on:** Slice 8
-- **Gates:** mockup review of the details page section
 - **Parity:** M12
+
+Use the **Welcome buddies** scene in the [Meetup workflow mockup](mockups/meetup-follow-ups/9.html)
+selected on Dec 14, 2026 under the user's delegated design approval.
 
 Reference: [`meetup-welcome.ts`](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/server/src/meetup-welcome.ts).
 
@@ -576,9 +578,10 @@ empty. Covered by `apps/api/src/meetups/meetup-feedback.spec.ts`,
 ## 11. Quick invites
 
 - **Status:** proposed
-- **Depends on:** shipped Meetups
-- **Gates:** mockup review of the page and the card
+- **Depends on:** meetups-and-chat/1
 - **Parity:** P3, H6, C13
+
+Use the **Quick invites** scene in the [selected mockup](mockups/meetup-follow-ups/9.html).
 
 Closes only the quick invite part of C13.
 
@@ -607,9 +610,10 @@ expiry, history, isolation, and the Chat card after cancellation.
 ## 12. Activity ideas
 
 - **Status:** proposed
-- **Depends on:** shipped Meetups
-- **Gates:** mockup review of the page
+- **Depends on:** meetups-and-chat/1
 - **Parity:** P4, H5
+
+Use the **Activity ideas** scene in the [selected mockup](mockups/meetup-follow-ups/9.html).
 
 Reference: [`activity-ideas.ts`](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/server/src/activity-ideas.ts).
 
@@ -632,11 +636,11 @@ links once, expiry at 30 days, and isolation.
 ## 13. Shared Meetup photos
 
 - **Status:** proposed
-- **Depends on:** [Chat
-  follow-ups](chat-follow-ups.md#slice-1--photos-in-community-chat) Slice 1
-  protected uploads
-- **Gates:** mockup review of the photo section
+- **Depends on:** chat-follow-ups/1
 - **Parity:** M11, S2, C13
+
+Use the **Shared photos** scene in the [selected mockup](mockups/meetup-follow-ups/9.html).
+Reuse the protected uploads from Chat follow-ups Slice 1.
 
 Closes only the photo part of C13.
 
