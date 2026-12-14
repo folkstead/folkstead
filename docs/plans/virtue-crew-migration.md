@@ -70,7 +70,7 @@ the parity row that must exist first.
 | --- | --- | --- |
 | `members` (login) | Platform account | Username, optional email, and password. Needs A1 |
 | `members` (Google link) | Google sign-in on the account | Needs A2 |
-| `members` (profile) | Community membership and profile | Display name carries over; display names are unique in both |
+| `members` (profile) | Community membership and profile | Display name carries over; display names are unique in both. Use a verified historical join date for Member since when available. Omit that fact if the date is unknown instead of displaying the import timestamp. Keep Last active unknown unless supported by community activity evidence. |
 | `members` (operator, admin flags) | Owner and admin roles | Needs AD1 |
 | `members` (inactive) | Suspended membership | |
 | Bio, phone, email, Meetup areas | Profile fields | Text, Phone, Email, and Choice fields the import creates for the community. Needs D2 to D4 |
@@ -336,15 +336,25 @@ alerts from imported history.
 
 ### Slice 2b · Shared feed mutes
 
-- **Status:** in progress
+- **Status:** merged in #349
 - **Depends on:** Slice 2, notifications/2
 - **Parity:** O2, C14
 - **Merge:** on green
 
-Picked for a build under the user's Dec 13, 2026 parity authorization.
+The offline Chat importer restores the Community Chat and Announcements mutes
+from a built-in fixture. Run
+`pnpm migration:synthetic-identities --fixture chat-history` to check the two
+feed counts in a dry run, or use `crew-history` to check both histories in one
+transaction.
 
-Import Community Chat and Announcements mutes. Verify that each setting
-applies only to the imported membership and corresponding feed.
+Rules:
+
+- Map legacy Crew Chat self-pairs and Announcements mute rows to independent
+  flags on the imported community membership. Direct mutes retain their
+  separate conversation and member scope. [Legacy mute storage](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/server/src/chat.ts#L585-L608)
+- Reconcile each membership's flags before committing and report counts per
+  feed. Refuse duplicate or unmapped mutes and roll back the whole import if a
+  preference write conflicts or the stored flags differ.
 
 ### Slice 3 · Ordinary Meetups and replies
 

@@ -20,6 +20,8 @@ import { quietMessagePhotos } from "#messaging/api";
 import { MeetupPhotosController } from "./meetup-photos.controller.js";
 import { MeetupPhotosService } from "./meetup-photos.service.js";
 import { MeetupPhotosShareable } from "./meetup-photos-shareable.js";
+import { MEETUP_ALERTS } from "./meetup-alerts.js";
+import type { MeetupAlerts } from "./meetup-alerts.js";
 import { MeetupsShareable } from "./meetups-shareable.js";
 
 @Module({
@@ -38,11 +40,13 @@ export class MeetupsModule {
     db: Database, auth: SessionAuth, meetupChat: DynamicModule, members: DynamicModule, scheduled: DynamicModule = ScheduledPostsModule.register(db),
     attendanceNoticeDelayMs = defaultAttendanceNoticeDelayMs, quickInviteAlerts: QuickInviteAlerts = () => undefined,
     photos: DynamicModule = quietMessagePhotos(),
+    meetupAlerts: MeetupAlerts = () => undefined,
   ): DynamicModule {
     return {
       module: MeetupsModule,
       imports: [meetupChat, members, scheduled, photos],
-      providers: [{ provide: QUICK_INVITE_ALERTS, useValue: quickInviteAlerts }, { provide: DATABASE, useValue: db }, { provide: AUTH, useValue: auth }, { provide: ATTENDANCE_NOTICE_DELAY_MS, useValue: attendanceNoticeDelayMs }],
+      providers: [{ provide: QUICK_INVITE_ALERTS, useValue: quickInviteAlerts }, { provide: MEETUP_ALERTS, useValue: meetupAlerts },
+        { provide: DATABASE, useValue: db }, { provide: AUTH, useValue: auth }, { provide: ATTENDANCE_NOTICE_DELAY_MS, useValue: attendanceNoticeDelayMs }],
     };
   }
 }

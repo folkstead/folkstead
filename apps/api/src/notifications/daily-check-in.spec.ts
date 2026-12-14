@@ -118,6 +118,7 @@ it("forecasts an hour without early delivery and catches up across its boundary 
   })).status).toBe(200);
   expect(await (await f.app.request(`${devicePath}/categories`, { cookie })).json()).toEqual({
     directMessages: false, quickInvites: true, communityChat: true, announcements: true, reactions: true,
+    meetupInvitations: false, meetupChanges: false, meetupReplies: false, meetupReminders: false, meetupReminderMinutes: 60,
   });
   const saved = await f.app.request(`${devicePath}/status`, { cookie, json: { endpoint: opted.endpoint, timeZone: "UTC" } });
   expect(await saved.json()).toMatchObject({ on: true, checkInTimes: null, timing: { pausedUntil: "2026-12-14T14:08:00.000Z" } });

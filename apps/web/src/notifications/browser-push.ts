@@ -1,5 +1,5 @@
-import { noNotificationCategories, notificationCategoriesSchema, notificationDeviceSchema, notificationDeviceStatusSchema, notificationKeySchema } from "@folkstead/contracts/notifications";
-import type { NotificationCategories, NotificationDeviceStatus, NotificationSubscription } from "@folkstead/contracts/notifications";
+import { defaultMeetupReminderMinutes, noNotificationCategories, notificationDeviceCategoriesSchema, notificationDeviceSchema, notificationDeviceStatusSchema, notificationKeySchema } from "@folkstead/contracts/notifications";
+import type { MeetupReminderMinutes, NotificationCategories, NotificationDeviceStatus, NotificationSubscription } from "@folkstead/contracts/notifications";
 import { api, ApiError, isNative, jsonPost, localZone } from "#platform/web";
 
 const workerPath = "/notification-worker.js";
@@ -13,6 +13,7 @@ type AvailablePush = BrowserDevice & {
   registration: ServiceWorkerRegistration;
   publicKey: string;
   categories: NotificationCategories;
+  meetupReminderMinutes: MeetupReminderMinutes;
 };
 
 export function browserPushAvailability() {
@@ -88,13 +89,13 @@ export async function loadBrowserPush(signal: AbortSignal): Promise<AvailablePus
     registerWorker(signal), api("/api/notifications/key", notificationKeySchema, { signal }),
   ]);
   const device = await confirmedSubscription(await registration.pushManager.getSubscription(), signal);
-  const categories = device.on
-    ? await api(`${pushDevicePath}/categories`, notificationCategoriesSchema, { signal })
-    : noNotificationCategories;
-  return { availability, registration, publicKey, ...device, categories };
+  const { meetupReminderMinutes, ...categories } = device.on
+    ? await api(`${pushDevicePath}/categories`, notificationDeviceCategoriesSchema, { signal })
+    : { ...noNotificationCategories, meetupReminderMinutes: defaultMeetupReminderMinutes };
+  return { availability, registration, publicKey, ...device, categories, meetupReminderMinutes };
 }
 
-export async function turnPushOn(current: AvailablePush, choices: Pick<NotificationSubscription, "categories" | "checkInTimes">) {
+export async function turnPushOn(current: AvailablePush, choices: Pick<NotificationSubscription, "categories" | "checkInTimes" | "meetupReminderMinutes">) {
   const subscribe = () => current.registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: current.publicKey });
   const save = (subscription: PushSubscription) => api(pushDevicePath, notificationDeviceSchema, {
     ...jsonPost({ ...subscription.toJSON(), ...choices, timeZone: localZone() }), method: "PUT",

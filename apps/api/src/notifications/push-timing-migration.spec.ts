@@ -8,25 +8,26 @@ import { expect, it } from "vitest";
 import { z } from "zod";
 import { openDatabase } from "../db/database.js";
 import { session } from "../db/schema/auth.js";
-import { chatPushEvent, dailyCheckIn, dailyCheckInOccurrence, notificationPreference, pushDevice, pushJob, quickInvitePushEvent } from "../db/schema/notifications.js";
+import { chatPushEvent, dailyCheckIn, dailyCheckInOccurrence, meetupPushEvent, notificationPreference, pushDevice, pushJob, quickInvitePushEvent } from "../db/schema/notifications.js";
 
 const migrationsFolder = "apps/api/migrations";
 const triggers = (sqlite: Sqlite.Database) => sqlite.prepare(
   "SELECT name, sql FROM sqlite_schema WHERE type = 'trigger' ORDER BY name",
 ).all();
 
-it.each(["fresh", "before-timing", "before-chat-categories", "before-check-ins"] as const)("keeps device and queue integrity on %s", (mode) => {
+it.each(["fresh", "before-timing", "before-chat-categories", "before-check-ins", "before-meetup-alerts"] as const)("keeps device and queue integrity on %s", (mode) => {
   const directory = mkdtempSync(join(tmpdir(), "folkstead-push-timing-"));
   const path = join(directory, "device.sqlite");
   let priorTriggers: unknown[] | undefined;
-  const chatWasAvailable = mode === "before-check-ins";
+  const checkInsWereAvailable = mode === "before-meetup-alerts";
+  const chatWasAvailable = checkInsWereAvailable || mode === "before-check-ins";
   const quickInvitesWereAvailable = chatWasAvailable || mode === "before-chat-categories";
   try {
     if (mode !== "fresh") {
       const journal = z.object({ entries: z.array(z.object({ tag: z.string() })) });
       const { entries } = journal.parse(JSON.parse(readFileSync(join(migrationsFolder, "meta/_journal.json"), "utf8")));
-      const target = mode === "before-timing" ? "_device_notification_timing"
-        : chatWasAvailable ? "_daily_check_ins" : "_chat_notification_categories";
+      const target = mode === "before-timing" ? "_device_notification_timing" : mode === "before-chat-categories"
+        ? "_chat_notification_categories" : mode === "before-check-ins" ? "_daily_check_ins" : "_meetup_notifications";
       const migration = entries.findIndex(({ tag }) => tag.endsWith(target));
       expect(migration).toBeGreaterThan(0);
       const sqlite = new Sqlite(path);
@@ -45,6 +46,7 @@ it.each(["fresh", "before-timing", "before-chat-categories", "before-check-ins"]
           priorTriggers = triggers(sqlite);
         }
         if (chatWasAvailable) seedPriorReferences(sqlite);
+        if (checkInsWereAvailable) seedPriorCheckIn(sqlite);
       } finally {
         sqlite.close();
       }
@@ -64,19 +66,28 @@ it.each(["fresh", "before-timing", "before-chat-categories", "before-check-ins"]
         directMessages: true, quickInvites: quickInvitesWereAvailable,
         timeZone: quickInvitesWereAvailable ? "UTC" : null, timingRevision: quickInvitesWereAvailable ? 3 : 0,
         communityChat: chatWasAvailable, announcements: chatWasAvailable, reactions: chatWasAvailable,
-        checkInFirst: null, checkInSecond: null, checkInSince: null,
+        checkInFirst: checkInsWereAvailable ? "09:15" : null, checkInSecond: checkInsWereAvailable ? "19:45" : null,
+        checkInSince: checkInsWereAvailable ? new Date(1_000) : null,
+        meetupInvitations: false, meetupChanges: false, meetupReplies: false, meetupReminders: false, meetupReminderMinutes: 60,
       });
       expect(database.db.select().from(notificationPreference).get()).toMatchObject({
         muted: true, detail: "names", chatMuted: chatWasAvailable, announcementsMuted: chatWasAvailable,
       });
       const priorJobs = [{ id: "job", category: "direct-message", messageId: "message" }];
+      if (checkInsWereAvailable) priorJobs.push({ id: "job-check-in", category: "daily-check-in", messageId: "check-in-before" });
       if (chatWasAvailable) priorJobs.push(
         { id: "job-chat", category: "community-chat", messageId: "chat-before" },
         { id: "job-invite", category: "quick-invite", messageId: "invite-before" },
       );
-      expect(jobs()).toEqual(priorJobs);
-      expect(database.db.select().from(dailyCheckIn).all()).toEqual([]);
-      expect(database.db.select().from(dailyCheckInOccurrence).all()).toEqual([]);
+      expect(jobs()).toEqual(priorJobs.sort((a, b) => a.id.localeCompare(b.id)));
+      expect(database.db.select().from(dailyCheckIn).all()).toEqual(checkInsWereAvailable ? [{
+        communityId: "garden", title: "Garden check-in", message: "How is your garden today?", enabledSince: new Date(1_000),
+      }] : []);
+      expect(database.db.select().from(dailyCheckInOccurrence).all()).toEqual(checkInsWereAvailable ? [{
+        id: "check-in-before", sessionId: "session", communityId: "garden", recipientId: "recipient", deviceId: "device",
+        localDate: "1970-01-01", slot: 0, dueAt: new Date(3_600_000), timeZone: "UTC", timingRevision: 3, issued: true, displayed: false,
+      }] : []);
+      expect(database.db.select().from(meetupPushEvent).all()).toEqual([]);
       const scope = { communityId: "garden", recipientId: "recipient", actorId: "sender", deviceId: "device", expiresAt: new Date(3_600_000) };
       if (chatWasAvailable) {
         expect(database.db.select().from(chatPushEvent).all()).toEqual([{
@@ -112,6 +123,7 @@ it.each(["fresh", "before-timing", "before-chat-categories", "before-check-ins"]
       expect(jobs()).toEqual([]);
       expect(database.db.select().from(chatPushEvent).all()).toEqual([]);
       expect(database.db.select().from(quickInvitePushEvent).all()).toEqual([]);
+      expect(database.db.select().from(dailyCheckInOccurrence).all()).toEqual([]);
     } finally {
       database.close();
     }
@@ -153,5 +165,17 @@ function seedPriorReferences(sqlite: Sqlite.Database) {
     INSERT INTO push_job (id, category, community_id, recipient_id, actor_id, device_id, message_id, expires_at, available_at)
       VALUES ('job-chat', 'community-chat', 'garden', 'recipient', 'sender', 'device', 'chat-before', 3600000, 0),
              ('job-invite', 'quick-invite', 'garden', 'recipient', 'sender', 'device', 'invite-before', 3600000, 0);
+  `);
+}
+
+function seedPriorCheckIn(sqlite: Sqlite.Database) {
+  sqlite.exec(`
+    UPDATE push_device SET check_in_first = '09:15', check_in_second = '19:45', check_in_since = 1000;
+    INSERT INTO daily_check_in (community_id, title, message, enabled_since)
+      VALUES ('garden', 'Garden check-in', 'How is your garden today?', 1000);
+    INSERT INTO daily_check_in_occurrence (id, session_id, community_id, recipient_id, device_id, local_date, slot, due_at, time_zone, timing_revision, issued)
+      VALUES ('check-in-before', 'session', 'garden', 'recipient', 'device', '1970-01-01', 0, 3600000, 'UTC', 3, 1);
+    INSERT INTO push_job (id, category, community_id, recipient_id, actor_id, device_id, message_id, expires_at, available_at)
+      VALUES ('job-check-in', 'daily-check-in', 'garden', 'recipient', 'recipient', 'device', 'check-in-before', 3660000, 3600000);
   `);
 }

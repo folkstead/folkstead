@@ -95,6 +95,23 @@ describe("notification worker", () => {
     expect(await notificationToShow({ ...push, kind: "daily-check-in" }, session, away)).toBeUndefined();
   });
 
+  it("opens Meetup and ballot alerts only with a confirmed session and a scoped destination", async () => {
+    const payload = { ...push, kind: "meetup", timingRevision: 3 };
+    const meetup = `/c/sunday-table/meetups/${push.messageId}`;
+    const ballot = `/c/sunday-table/meetups/ballots/${push.messageId}`;
+    for (const path of [meetup, ballot]) {
+      const confirmed = () => Promise.resolve({ ...alert, path });
+      const notice = await notificationToShow(payload, confirmed, away);
+      expect(notice?.title).toBe(alert.title);
+      expect(await notificationDestination(notice?.data, confirmed)).toBe(path);
+      expect(await notificationToShow(payload, confirmed, (focused) => Promise.resolve(focused === path))).toBeUndefined();
+    }
+    expect(await notificationToShow(payload, lookup, away)).toBeUndefined();
+    expect(await notificationToShow(payload, () => Promise.resolve(undefined), away)).toBeUndefined();
+    expect(await notificationDestination(payload, () => Promise.resolve(undefined))).toBe("/");
+    expect(await notificationDestination(payload, () => Promise.resolve<false>(false))).toBeUndefined();
+  });
+
   it("drops invalid push ids and destinations outside the direct conversation route", async () => {
     expect(await notificationToShow({ ...push, deviceId: "../session" }, lookup, away)).toBeUndefined();
     for (const path of ["//example.test/", "/c/sunday-table/chat", "/c/sunday-table/chat/messages/../home", alert.path + "\n"]) {
