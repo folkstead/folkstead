@@ -271,9 +271,12 @@ revocation. Validate files before writing and remove staged files on failure.
 
 ### Slice 2 · Chat and direct history
 
-- **Status:** proposed
+- **Status:** in progress
 - **Depends on:** Slice 1, community-chat/5, chat-follow-ups/8
 - **Parity:** O2, C1, C2, C3, C6, C7
+- **Merge:** on green
+
+Picked for a build under the user's Dec 13, 2026 parity authorization.
 
 Import shared feeds and direct conversations, including edits, removed
 messages, quotes, reactions, read positions, and direct mutes. Restore order
@@ -302,9 +305,12 @@ applies only to the imported membership and corresponding feed.
 
 ### Slice 3 · Ordinary Meetups and replies
 
-- **Status:** proposed
+- **Status:** in progress
 - **Depends on:** Slice 1, meetups-and-chat/1, meetup-follow-ups/17
 - **Parity:** O2, M1
+- **Merge:** on green
+
+Picked for a build under the user's Dec 13, 2026 parity authorization.
 
 Import ordinary Meetups and explicit replies. Preserve original instants,
 planning zones, duration, status, and links. Translate legacy zero-based
