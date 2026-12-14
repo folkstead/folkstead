@@ -2,12 +2,16 @@ import { parseArgs } from "node:util";
 import { openDatabase } from "../db/database.js";
 import { importIdentities } from "./import-identities.js";
 import { crewDemoFixture, identityFixture } from "./synthetic-fixtures.js";
+import { meetupCrewDemoFixture, meetupHistoryFixture } from "./synthetic-meetups.js";
 
-function options(): { fixture: "identities" | "crew-demo"; mode: "commit" | "dry-run" } | undefined {
+const fixtures = { identities: identityFixture, "crew-demo": crewDemoFixture, meetups: meetupHistoryFixture, "meetups-crew-demo": meetupCrewDemoFixture };
+
+function options(): { fixture: keyof typeof fixtures; mode: "commit" | "dry-run" } | undefined {
   try {
     const { values } = parseArgs({ options: { fixture: { type: "string" }, mode: { type: "string" } } });
     const { fixture = "identities", mode = "dry-run" } = values;
-    if ((fixture === "identities" || fixture === "crew-demo") && (mode === "commit" || mode === "dry-run")) return { fixture, mode };
+    if ((fixture === "identities" || fixture === "crew-demo" || fixture === "meetups" || fixture === "meetups-crew-demo")
+      && (mode === "commit" || mode === "dry-run")) return { fixture, mode };
   } catch {
     // Argument values can contain paths or other private text.
   }
@@ -22,7 +26,7 @@ function main() {
   try {
     const storage = openDatabase(":memory:");
     try {
-      const source = parsed.fixture === "identities" ? identityFixture() : crewDemoFixture();
+      const source = fixtures[parsed.fixture]();
       const report = importIdentities(storage.db, source, parsed.mode);
       console.log(JSON.stringify(report));
       return report.outcome === "refused" ? 1 : 0;
