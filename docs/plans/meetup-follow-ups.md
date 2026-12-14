@@ -866,22 +866,28 @@ Rules:
 
 ### Slice 22 · Create a standing schedule
 
-- **Status:** in progress
+- **Status:** merged in #354
 - **Depends on:** Slice 21
 - **Parity:** M9
 - **Merge:** on green
 
-Picked for a build by the user on Dec 13, 2026.
+Organizers can propose a daily or weekly Meetup series in the usual proposal
+form, review dates before saving, and confirm or download a calendar file for
+each saved Meetup. Members RSVP to each date separately.
 
-Add Repeat to the proposal form, defaulting to **Does not repeat**. Offer
-**Daily** and **Weekly**, and let the organizer select **Never** or an inclusive
-end date. Default to the community time zone. Review the next three dates with
-an option to see the eight-week projection, including any adjusted times.
-Render the selected layout before building the form. Verify that a retry makes
-one series and that each saved Meetup can be opened and confirmed separately.
-Connect invitations and coalesced change notices to Notifications when those
-categories exist. Refilling dates and attaching existing dates to a series must
-never generate an invitation burst.
+Rules:
+
+- Proposals default to **Does not repeat** and use the community time zone.
+  A daily or weekly series can run indefinitely or through an inclusive end date.
+- Show the next three dates with an option to expand to the first eight weeks.
+  Explain clock changes in the planning zone. Changes to the draft clear the
+  review, and **Keep editing** returns keyboard focus to **Repeat**.
+- Recheck the member- and community-scoped review in the save transaction. Save
+  the series, rule, first Meetup, and creation receipt together. Retrying the
+  same proposal returns the original saved Meetup.
+- The explicit proposal can send one invitation per opted-in member. Refill
+  and attaching existing dates stay quiet. Changes and cancellations use the
+  existing Meetup notification categories and consent rules.
 
 ### Slice 23 · Import synthetic series
 
