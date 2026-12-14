@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "3be7343d-063b-4c3e-9a4c-2696b3dbd514",
+  "id": "ab3a31fb-904b-4e7a-9788-2ff2e25b1e78",
   "prevId": "c4024bb4-761d-49a7-9622-3e4534e329ae",
   "tables": {
     "community_logo": {
@@ -4972,6 +4972,51 @@
       "uniqueConstraints": {},
       "checkConstraints": {}
     },
+    "chat_daily_tip_settings": {
+      "name": "chat_daily_tip_settings",
+      "columns": {
+        "community_id": {
+          "name": "community_id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "tips": {
+          "name": "tips",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "revision": {
+          "name": "revision",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "chat_daily_tip_settings_community_id_community_id_fk": {
+          "name": "chat_daily_tip_settings_community_id_community_id_fk",
+          "tableFrom": "chat_daily_tip_settings",
+          "tableTo": "community",
+          "columnsFrom": [
+            "community_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
     "chat_feed_head": {
       "name": "chat_feed_head",
       "columns": {
@@ -5179,6 +5224,13 @@
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
+        },
+        "daily_tip_day": {
+          "name": "daily_tip_day",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
         }
       },
       "indexes": {
@@ -5247,6 +5299,15 @@
           ],
           "isUnique": true,
           "where": "\"chat_message\".\"notice_kind\" = 'meetup-attendance' and \"chat_message\".\"removed_at\" is null"
+        },
+        "chat_message_daily_tip_day": {
+          "name": "chat_message_daily_tip_day",
+          "columns": [
+            "community_id",
+            "daily_tip_day"
+          ],
+          "isUnique": true,
+          "where": "\"chat_message\".\"daily_tip_day\" is not null"
         },
         "chat_message_community_feed_id": {
           "name": "chat_message_community_feed_id",
@@ -6540,21 +6601,7 @@
           "name": "email",
           "type": "text",
           "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "recipient_label": {
-          "name": "recipient_label",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "operation_id": {
-          "name": "operation_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
+          "notNull": true,
           "autoincrement": false
         },
         "token_hash": {
@@ -6616,14 +6663,6 @@
             "email"
           ],
           "isUnique": false
-        },
-        "invitation_community_operation": {
-          "name": "invitation_community_operation",
-          "columns": [
-            "community_id",
-            "operation_id"
-          ],
-          "isUnique": true
         }
       },
       "foreignKeys": {
@@ -6643,12 +6682,7 @@
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
-      "checkConstraints": {
-        "invitation_recipient_kind": {
-          "name": "invitation_recipient_kind",
-          "value": "\n    (\"invitation\".\"email\" is not null and \"invitation\".\"recipient_label\" is null and \"invitation\".\"operation_id\" is null)\n    or (\"invitation\".\"email\" is null and \"invitation\".\"operation_id\" is not null and \"invitation\".\"delivery_status\" = 'not_requested')\n  "
-        }
-      }
+      "checkConstraints": {}
     },
     "invitation_enrollment": {
       "name": "invitation_enrollment",

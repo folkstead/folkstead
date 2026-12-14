@@ -4,7 +4,7 @@ export * from "./schema/auth.js";
 export * from "./schema/staff.js";
 export * from "./schema/notifications.js";
 export {
-  chatCelebration, chatChange, chatFeedHead, chatMessage, chatMessageMeetup, chatMessageMention, chatMessageReport, chatMessageThread, chatModerationAction, chatMutation,
+  chatCelebration, chatChange, chatDailyTipSettings, chatFeedHead, chatMessage, chatMessageMeetup, chatMessageMention, chatMessageReport, chatMessageThread, chatModerationAction, chatMutation,
   chatPhoto, chatReaction, chatReadPosition,
 } from "#chat/api";
 export { invitation, invitationEnrollment } from "#invitations/api";

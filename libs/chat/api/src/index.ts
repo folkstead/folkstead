@@ -16,6 +16,6 @@ export {
 } from "./chat-report-records.js";
 export type { JoinedReport, ReportDatabase, ReportRecord } from "./chat-report-records.js";
 export {
-  chatCelebration, chatChange, chatFeedHead, chatMessage, chatMessageMeetup, chatMessageMention, chatMessageReport, chatMessageThread, chatModerationAction,
+  chatCelebration, chatChange, chatDailyTipSettings, chatFeedHead, chatMessage, chatMessageMeetup, chatMessageMention, chatMessageReport, chatMessageThread, chatModerationAction,
   chatMutation, chatPhoto, chatReaction, chatReadPosition,
 } from "./schema.js";

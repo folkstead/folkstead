@@ -194,7 +194,7 @@ export class CommunitiesService {
 
   private saveFeature(accountId: string, id: string, featureId: string, { mode, expectedMode }: UpdateFeature): FeatureSetting {
     return this.db.transaction((tx) => {
-      const { community: current } = this.memberships.require(accountId, id, "settings");
+      const { community: current } = this.memberships.require(accountId, id, featureId === "daily-tip" ? "owner" : "settings");
       const feature = featureIdSchema.safeParse(featureId);
       if (!feature.success) throw missingCommunity();
       // Staff hold this feature back: the owner cannot change it at all, and the stored choice stays as it was.
@@ -246,12 +246,14 @@ export class CommunitiesService {
   }
 
   updateTimeZone(accountId: string, id: string, { timeZone, expectedTimeZone }: UpdateCommunityTimeZone): Community {
-    return this.db.transaction((tx) => {
+    const updated = this.db.transaction((tx) => {
       const access = this.memberships.require(accountId, id, "settings");
       if (access.community.timeZone === timeZone) return project(access);
       if (access.community.timeZone !== expectedTimeZone) throw settingsConflict();
       const updated = tx.update(community).set({ timeZone }).where(eq(community.id, id)).returning().get();
       return project({ ...access, community: updated });
     }, { behavior: "immediate" });
+    this.scheduled.arm();
+    return updated;
   }
 }
