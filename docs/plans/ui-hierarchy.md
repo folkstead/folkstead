@@ -248,7 +248,8 @@ and update dialog share version headings and readable release notes.
 Rules:
 
 - Keep member names and invitation addresses in foreground item type. Let long
-  names, addresses and actions wrap. On cancellation, return focus to Revoke.
+  names, addresses and actions wrap. On cancellation, return focus to Revoke
+  or to Refresh invitations when the list is stale.
 - Show the community and feed on Staff reports. Keep dates on a separate
   metadata line and explain what resolving a report does beside the controls.
 - Use an h2 for each release dialog and an h3 for each version. Keep release

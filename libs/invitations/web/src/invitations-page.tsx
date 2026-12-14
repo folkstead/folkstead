@@ -68,6 +68,7 @@ export function InvitationsPage({ community, initial, setNotice }: {
   const confirmationId = useId();
   const invitationHeading = useRef<HTMLHeadingElement>(null);
   const revokeTrigger = useRef<HTMLButtonElement | null>(null);
+  const refreshButton = useRef<HTMLButtonElement>(null);
   // A route read can finish after a mutation has already started a newer list read.
   const current = refreshed && refreshed.sequence > initial.sequence ? refreshed : initial;
   const invitations = current.rows;
@@ -241,7 +242,7 @@ export function InvitationsPage({ community, initial, setNotice }: {
                       <Button type="button" variant="danger" aria-describedby={confirmationId + "-copy"} disabled={pending || stale} onClick={() => revoke(invitation)}>Confirm revocation</Button>
                       <Button type="button" variant="quiet" aria-describedby={confirmationId + "-copy"} disabled={pending} autoFocus onClick={() => {
                         setConfirmation(undefined);
-                        revokeTrigger.current?.focus();
+                        (stale ? refreshButton : revokeTrigger).current?.focus();
                       }}>Cancel</Button>
                     </div>
                   </div>}
@@ -250,7 +251,7 @@ export function InvitationsPage({ community, initial, setNotice }: {
             </ul>
           ) : <p className="hint">No invitations yet.</p>}
           <InlineError>{errorMessage}</InlineError>
-          {stale && <Button type="button" variant="secondary" disabled={pending} onClick={() => void run(refresh)}>Refresh invitations</Button>}
+          {stale && <Button ref={refreshButton} type="button" variant="secondary" disabled={pending} onClick={() => void run(refresh)}>Refresh invitations</Button>}
           <p>Only invited people can join. Only active members can read community discussions.</p>
         </section>
         <CommunityPreview name={community.name} purpose={community.purpose} theme={community.theme} logo={communityLogo(community)} />
