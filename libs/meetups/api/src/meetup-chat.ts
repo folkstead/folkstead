@@ -17,6 +17,7 @@ export interface MeetupChat {
   meetupChanged(tx: Transaction, communityId: string, meetupId: string, now: Date): boolean;
   /** A proposal or an Activity Idea was added or withdrawn. True when it changed a live roundup. */
   roundupChanged(tx: Transaction, communityId: string, now: Date): boolean;
+  meetupPhotoChanged(tx: Transaction, communityId: string, photoId: string): boolean;
   /**
    * A member turned "Show my name on Meetups I'm attending" on or off. Updates that member's published attendance notices in
    * this community to match (and the same transaction commits the setting). True when any notice changed (wake live clients).

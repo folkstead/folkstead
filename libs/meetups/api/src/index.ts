@@ -4,6 +4,7 @@ export { MeetupsModule } from "./meetups.module.js";
 export { activityIdeasLifecycle } from "./activity-ideas-lifecycle.js";
 export { MeetupsAreaSource } from "./meetups-area-source.js";
 export { MeetupsService } from "./meetups.service.js";
+export { MeetupPhotosShareable } from "./meetup-photos-shareable.js";
 export { MeetupsShareable } from "./meetups-shareable.js";
 export { quickInviteLifecycle } from "./quick-invite-lifecycle.js";
 export { QuickInviteShareable, visibleQuickInvites } from "./quick-invites.service.js";
@@ -15,6 +16,6 @@ export { MEETUP_CHAT } from "./meetup-chat.js";
 export type { MeetupChat } from "./meetup-chat.js";
 export {
   activityIdea, activityIdeaInterest, meetup, meetupAttendanceSharing, meetupBallot, meetupBallotMutation, meetupBallotOption, meetupBallotResponse, meetupBallotSelection, meetupChangeNotice,
-  meetupFeedback, meetupMutation, meetupRsvp, meetupWelcomeOffer, meetupWelcomeRequest, quickInvite, quickInviteInterest, quickInviteMutation,
+  meetupFeedback, meetupMutation, meetupPhoto, meetupRsvp, meetupWelcomeOffer, meetupWelcomeRequest, quickInvite, quickInviteInterest, quickInviteMutation,
   meetupSeries, meetupSeriesCancellation, meetupSeriesRule,
 } from "./schema.js";

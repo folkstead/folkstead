@@ -366,6 +366,12 @@ export class ChatService {
         if (!sharing) throw new NotFoundException({ code: "CHAT_SHARE_UNAVAILABLE" });
         sharing.requireShareable(tx, { accountId, community: member.community }, input.threadId);
       }
+      if (input.meetupPhotoId) {
+        if (feed !== "community") throw new BadRequestException({ code: "CHAT_MEETUP_PHOTO_NOT_ALLOWED" });
+        const sharing = chatShareable(this.shareables, "meetup-photo");
+        if (!sharing) throw new NotFoundException({ code: "CHAT_SHARE_UNAVAILABLE" });
+        sharing.requireShareable(tx, { accountId, community: member.community }, input.meetupPhotoId);
+      }
       if (input.quoteMessageId) {
         const quote = tx.select().from(chatMessage).where(and(
           eq(chatMessage.communityId, communityId), eq(chatMessage.feed, feed), eq(chatMessage.id, input.quoteMessageId), visible(floors), postsShown(member.community),
@@ -380,6 +386,7 @@ export class ChatService {
         id: randomUUID(), communityId, feed, authorId: member.id, createOperationKey: operationKey,
         createFingerprint: requestFingerprint, sequence: nextSequence, body: input.poll?.question ?? (input.body || null),
         ...(input.poll ? { poll: newChatPoll(input.poll) } : {}),
+        meetupPhotoId: input.meetupPhotoId ?? null,
         ...(input.quoteMessageId ? { quoteMessageId: input.quoteMessageId } : {}), createdAt: now, updatedAt: now,
       }).returning().get();
       if (input.photoId) claimPhoto(tx, feed, communityId, member.id, input.photoId, row.id);
@@ -398,7 +405,7 @@ export class ChatService {
 
   edit(accountId: string, communityId: string, feed: ChatFeed, messageId: string, input: EditChatMessage): ChatMessage {
     return this.mutate(accountId, communityId, feed, messageId, "edit", input, (tx, member, row) => {
-      if (row.authorId !== member.id || row.poll) throw missingMessage();
+      if (row.authorId !== member.id || row.poll || row.meetupPhotoId) throw missingMessage();
       const now = new Date();
       // Resolved again from the new text; the old text of each member mentioned before still resolves while they are active.
       const spans = resolveMentions(tx, {
@@ -619,7 +626,8 @@ export class ChatService {
       ? chatShareable(this.shareables, "quick-invite")?.shared(db, { accountId: member.accountId, community: member.community }, row.quickInviteId)
         ?? { status: "unavailable" as const }
       : undefined;
-    const author = quickInvite?.status === "unavailable" ? null : messageAuthor(db, row);
+    const meetupPhoto = row.meetupPhotoId && !row.removedAt ? this.sharedMeetupPhoto(db, member, row.meetupPhotoId) : undefined;
+    const author = quickInvite?.status === "unavailable" || meetupPhoto?.available === false ? null : messageAuthor(db, row);
     const quoteRow = !row.removedAt && row.quoteMessageId ? db.select().from(chatMessage).where(and(
       eq(chatMessage.communityId, row.communityId), eq(chatMessage.feed, row.feed), eq(chatMessage.id, row.quoteMessageId), visible(floors),
       postsShown(member.community),
@@ -647,16 +655,17 @@ export class ChatService {
       updatedAt: row.updatedAt.toISOString(),
       author,
       isOwn,
-      edited: row.version > 1 && !row.removedAt && !quickInvite,
+      edited: row.version > 1 && !row.removedAt && !quickInvite && !meetupPhoto,
       removed: row.removedAt !== null,
       quote: row.removedAt ? null : row.quoteMessageId ? {
         messageId: row.quoteMessageId,
         version: quoteRow?.version ?? 1,
         body: quoteBody,
-        edited: (quoteRow?.version ?? 1) > 1 && !quoteRow?.removedAt,
+        edited: (quoteRow?.version ?? 1) > 1 && !quoteRow?.removedAt && !quoteRow?.meetupPhotoId,
         unavailable: quoteBody === null,
       } : null,
       ...(quickInvite ? { quickInvite } : {}),
+      ...(meetupPhoto ? { meetupPhoto } : {}),
       meetup: attachment ? this.sharedMeetup(db, member, attachment.meetupId) : null,
       thread: threadAttachment ? this.sharedThread(db, member, threadAttachment.threadId) : null,
       photo: photoShown ? photo : null,
@@ -681,6 +690,10 @@ export class ChatService {
   }
 
   // A shared topic as this viewer reads it now, or the plain "no longer available" form when it is gone, its feature is off, or nothing implements it.
+  private sharedMeetupPhoto(db: ReadDatabase, member: Member, id: string) {
+    return chatShareable(this.shareables, "meetup-photo")?.shared(db, { accountId: member.accountId, community: member.community }, id) ?? { available: false as const };
+  }
+
   private sharedThread(db: ReadDatabase, member: Member, threadId: string): SharedThread {
     const found = chatShareable(this.shareables, "thread")?.shared(db, { accountId: member.accountId, community: member.community }, threadId) ?? null;
     return found ? { available: true, ...found } : { available: false };
@@ -788,6 +801,7 @@ export class ChatService {
   // What a quote of a message without text reads, or null when nothing of it can be shown: a photo alone that its switch hides.
   private attachmentQuote(db: ReadDatabase, member: Member, row: typeof chatMessage.$inferSelect) {
     if (row.quickInviteId) return "Quick invite";
+    if (row.meetupPhotoId) return this.sharedMeetupPhoto(db, member, row.meetupPhotoId).available ? "Shared a Meetup photo" : null;
     if (row.cardKind) {
       const { author, notice } = this.celebrationOf(db, row);
       return "Celebrating " + (author?.displayName ?? "Former member") + ": " + celebrationMilestoneLabel(notice.milestone);

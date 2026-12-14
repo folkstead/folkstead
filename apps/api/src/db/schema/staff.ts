@@ -1,5 +1,5 @@
 import { sqliteTable, integer, text, index } from "drizzle-orm/sqlite-core";
-import { chatMessageReport } from "#chat/api/schema";
+import { chatMessageReport, meetupPhotoReport } from "#chat/api/schema";
 import { community, user } from "#platform/api/schema";
 import { directMessageReport } from "#direct-messages/api/schema";
 
@@ -8,6 +8,7 @@ export const staffAccessLog = sqliteTable("staff_access_log", {
   id: text("id").primaryKey(),
   staffAccountId: text("staff_account_id").notNull().references(() => user.id),
   reportId: text("report_id").references(() => chatMessageReport.id),
+  meetupPhotoReportId: text("meetup_photo_report_id").references(() => meetupPhotoReport.id),
   directReportId: text("direct_report_id").references(() => directMessageReport.id),
   action: text("action", { enum: ["list", "view", "resolve"] }).notNull(),
   createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),

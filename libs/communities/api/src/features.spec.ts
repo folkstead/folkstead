@@ -24,7 +24,7 @@ const change = (json: object, id = communityId, cookie = owner, feature = "membe
   app.request(path(id, feature), { method: "PATCH", cookie, json });
 const directory = { id: "members-directory" };
 const availableToCall = { id: "available-to-call", mode: "off" };
-const meetupIds = ["meetups", "find-a-time", "meetup-feedback", "attendee-names"];
+const meetupIds = ["meetups", "find-a-time", "meetup-feedback", "meetup-photos", "attendee-names"];
 // Chat and its sub-features that are on by default.
 const chatIds = ["chat", "announcements", "direct-messages", "direct-message-photos", "chat-photos", "join-notices", "attendance-notices"];
 const discussions = [

@@ -8,7 +8,7 @@ export * from "./schema/virtue-crew-import.js";
 export * from "./schema/virtue-crew-meetups.js";
 export {
   chatCelebration, chatChange, chatDailyRoundupSettings, chatDailyTipSettings, chatFeedHead, chatMessage, chatMessageMeetup, chatMessageMention, chatMessageReport, chatMessageThread, chatMutation,
-  chatPhoto, chatPollVote, chatReaction, chatReadPosition,
+  chatPhoto, meetupPhotoReport, chatPollVote, chatReaction, chatReadPosition,
 } from "#chat/api";
 export { communityHelp } from "#communities/api";
 export { invitation, invitationEnrollment } from "#invitations/api";
@@ -20,7 +20,7 @@ export {
 } from "#direct-messages/api";
 export {
   activityIdea, activityIdeaInterest, meetup, meetupAttendanceSharing, meetupBallot, meetupBallotMutation, meetupBallotOption, meetupBallotResponse, meetupBallotSelection, meetupChangeNotice,
-  meetupFeedback, meetupMutation, meetupRsvp, meetupWelcomeOffer, meetupWelcomeRequest, quickInvite, quickInviteInterest, quickInviteMutation,
+  meetupFeedback, meetupMutation, meetupPhoto, meetupRsvp, meetupWelcomeOffer, meetupWelcomeRequest, quickInvite, quickInviteInterest, quickInviteMutation,
   meetupSeries, meetupSeriesCancellation, meetupSeriesRule,
 } from "#meetups/api";
 export {

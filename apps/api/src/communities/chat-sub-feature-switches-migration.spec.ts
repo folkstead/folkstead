@@ -49,7 +49,7 @@ const before: readonly Before[] = [
 ];
 
 const defaults: FeatureId[] = [
-  "members-directory", "discussions", "discussion-photos", "meetups", "find-a-time", "meetup-feedback", "attendee-names",
+  "members-directory", "discussions", "discussion-photos", "meetups", "find-a-time", "meetup-feedback", "meetup-photos", "attendee-names",
   "chat", "announcements", "direct-messages", "direct-message-photos", "chat-photos", "join-notices", "attendance-notices",
 ];
 

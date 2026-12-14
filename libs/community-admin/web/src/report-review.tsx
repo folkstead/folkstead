@@ -33,7 +33,7 @@ const reportedName = (report: ChatReportItem) => report.reportedDisplayName ?? "
 function ReportAttribution({ report }: { report: ReviewedReport }) {
   return <>
     <p className="hint">{report.communityName ? report.communityName + " · " : ""}{feedLabel(report)}</p>
-    <p className="meta">Sent <time dateTime={report.submittedAt}>{formatDay(report.submittedAt)}</time> · {report.expired
+    <p className="meta">{report.feed === "meetup-photo" ? "Reported" : "Sent"} <time dateTime={report.submittedAt}>{formatDay(report.submittedAt)}</time> · {report.expired
       ? "Evidence expired"
       : <>Expires <time dateTime={report.expiresAt}>{formatDay(report.expiresAt)}</time></>}</p>
   </>;
@@ -64,7 +64,7 @@ export function ReportList<T extends ReviewedReport>({ initial, loadMore, link }
       setPending(false);
     }
   }
-  if (pages.items.length === 0) return <EmptyState title="No reports">Reports about messages will appear here.</EmptyState>;
+  if (pages.items.length === 0) return <EmptyState title="No reports">Reports about messages and photos will appear here.</EmptyState>;
   return <section aria-label="Reports" aria-busy={pending} className="stack">
     <ul className="panel item-rows report-rows">
       {pages.items.map((report) => <li key={report.id}>{link(report, <>
@@ -100,6 +100,7 @@ export function ReportDetailView<T extends ReviewedReport>({ initial, path, sche
   const headingId = useId();
   const legendId = useId();
   const evidence = report.evidence;
+  const photoReport = report.feed === "meetup-photo";
 
   useEffect(() => {
     // The form that had focus is gone; the outcome heading takes it so the result is announced.
@@ -143,17 +144,17 @@ export function ReportDetailView<T extends ReviewedReport>({ initial, path, sche
   return <div className="stack report-review">
     <section className="panel stack" aria-labelledby={headingId}>
       <div className="stack-tight">
-        <h2 id={headingId}>Reported Message</h2>
+        <h2 id={headingId}>{photoReport ? "Reported Photo" : "Reported Message"}</h2>
         <ReportAttribution report={report} />
       </div>
-      <p>Reported by <strong>{reporterName(report)}</strong> about a message from <strong>{reportedName(report)}</strong>.</p>
+      <p>Reported by <strong>{reporterName(report)}</strong> about {photoReport ? "a photo from" : "a message from"} <strong>{reportedName(report)}</strong>.</p>
       {evidence && !report.expired
         ? <>
           {evidence.text && <blockquote className="chat-report-quote reading-text">{evidence.text}</blockquote>}
           {evidence.photo && <img className="chat-report-photo" src={chatPhotoUrl(path)} alt="The reported photo" width={evidence.photo.width} height={evidence.photo.height} />}
-          {evidence.attachment && <p>Shared {evidence.attachment.kind === "meetup" ? "Meetup" : "discussion"}: {evidence.attachment.title}</p>}
+          {evidence.attachment && <p>{evidence.attachment.kind === "meetup-photo" ? "Meetup" : evidence.attachment.kind === "meetup" ? "Shared Meetup" : "Shared discussion"}: {evidence.attachment.title}</p>}
         </>
-        : <p>The reported text expired on {formatDay(report.expiresAt)} and is no longer available.</p>}
+        : <p>{photoReport ? "The photo evidence" : "The reported text"} expired on {formatDay(report.expiresAt)} and is no longer available.</p>}
       <div className="stack-tight">
         <h3>Reason</h3>
         {report.reason ? <p className="reading-text">{report.reason}</p> : <p className="hint">No reason was given.</p>}
@@ -164,7 +165,7 @@ export function ReportDetailView<T extends ReviewedReport>({ initial, path, sche
       ? <section className="panel stack" aria-labelledby={headingId + "-resolved"}>
         <h2 id={headingId + "-resolved"} ref={status} tabIndex={-1}>Resolved</h2>
         <div className="stack-tight">
-          <p><strong className="item-title">{report.outcome ? outcomeLabels[report.outcome] : "Resolved"}</strong></p>
+          <p><strong className="item-title">{report.outcome === "message-removed" && photoReport ? "Photo removed" : report.outcome ? outcomeLabels[report.outcome] : "Resolved"}</strong></p>
           {report.resolvedAt && <p className="meta">Resolved <time dateTime={report.resolvedAt}>{formatDay(report.resolvedAt)}</time></p>}
         </div>
         {report.note && <p className="reading-text">{report.note}</p>}
@@ -172,14 +173,14 @@ export function ReportDetailView<T extends ReviewedReport>({ initial, path, sche
       </section>
       : <form className="panel form-stack" aria-labelledby={headingId + "-resolve"} aria-busy={pending} onSubmit={(event) => { event.preventDefault(); void resolve(); }}>
         <h2 id={headingId + "-resolve"}>Resolve Report</h2>
-        <p>Resolving a report records the outcome only. It doesn’t remove the message or change anyone’s access.</p>
+        <p>Resolving a report records the outcome only. It doesn’t remove the {photoReport ? "photo" : "message"} or change anyone’s access.</p>
         {guidance}
         <fieldset className="theme-field" disabled={pending} aria-labelledby={legendId}>
           <legend id={legendId}>Outcome</legend>
           <div className="stack-tight">
             {(typeof outcomes === "function" ? outcomes(report) : outcomes).map((option) => <label key={option.value} className="check check-row">
               <input type="radio" name="outcome" value={option.value} checked={outcome === option.value} onChange={() => setOutcome(option.value)} />
-              <span>{option.label}</span>
+              <span>{photoReport && option.value === "message-removed" ? "Photo removed" : option.label}</span>
             </label>)}
           </div>
         </fieldset>

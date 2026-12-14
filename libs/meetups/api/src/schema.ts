@@ -58,6 +58,7 @@ export const meetup = sqliteTable("meetup", {
   location: text("location").notNull(),
   meetingUrl: text("meeting_url").notNull(),
   arrivalNote: text("arrival_note").notNull().default(""),
+  photosOpen: integer("photos_open", { mode: "boolean" }).notNull().default(true),
   status: text("status", { enum: ["proposed", "confirmed", "cancelled"] }).notNull().default("proposed"),
   version: integer("version").notNull().default(1),
   proposalRevision: integer("proposal_revision").notNull().default(1),
@@ -75,6 +76,20 @@ export const meetup = sqliteTable("meetup", {
   check("meetup_series_identity", sql`(${table.seriesId} is null and ${table.seriesOrdinal} is null) or
     (${table.seriesId} is not null and ${table.seriesOrdinal} is not null and
       ${table.seriesOrdinal} >= 0 and ${table.seriesOrdinal} = cast(${table.seriesOrdinal} as integer))`),
+]);
+
+// The upload id is also the claim id in the protected photo store.
+export const meetupPhoto = sqliteTable("meetup_photo", {
+  id: text("id").primaryKey(),
+  communityId: text("community_id").notNull(),
+  meetupId: text("meetup_id").notNull(),
+  uploaderId: text("uploader_id").notNull(),
+  createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
+  removedAt: integer("removed_at", { mode: "timestamp_ms" }),
+}, (table) => [
+  foreignKey({ columns: [table.communityId, table.meetupId], foreignColumns: [meetup.communityId, meetup.id] }).onDelete("cascade"),
+  foreignKey({ columns: [table.communityId, table.uploaderId], foreignColumns: [membership.communityId, membership.id] }),
+  index("meetup_photo_gallery").on(table.communityId, table.meetupId, table.createdAt, table.id),
 ]);
 
 export const meetupRsvp = sqliteTable("meetup_rsvp", {

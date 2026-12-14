@@ -90,3 +90,27 @@
 .activity-idea h2 { min-width: 0; }
 .activity-idea-refresh:empty { position: absolute; }
 .activity-idea-interest[aria-pressed="false"] .activity-idea-interest-mark { visibility: hidden; }
+
+.meetup-photo-gallery { grid-column: 1 / -1; scroll-margin-top: var(--space-4); }
+.meetup-photo-heading { justify-content: space-between; }
+.meetup-photo-skeleton { width: min(100%, 22rem); height: 5rem; }
+.meetup-photo-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(9rem, 45%), 1fr));
+  gap: var(--space-3);
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.meetup-photo-grid li, .meetup-photo-grid figure { min-width: 0; margin: 0; }
+.meetup-photo-grid figcaption { overflow-wrap: anywhere; font-size: .875rem; }
+.meetup-photo-thumb { aspect-ratio: 4 / 3; margin-top: 0; }
+.meetup-photo-upload-preview { width: min(100%, 22rem); max-height: 14rem; object-fit: contain; background: var(--muted); border-radius: var(--radius-md); }
+.meetup-photo-actions {
+  flex: none;
+  max-height: 58%;
+  overflow: auto;
+  padding: var(--space-3) var(--space-4) max(var(--space-3), env(safe-area-inset-bottom, 0px));
+}
+.meetup-photo-actions textarea { color: var(--foreground); background: var(--background); }
+.meetup-photo-actions .button { background: transparent; }

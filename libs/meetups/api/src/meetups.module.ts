@@ -16,13 +16,17 @@ import { QuickInvitesController } from "./quick-invites.controller.js";
 import { QuickInviteShareable, QuickInvitesService } from "./quick-invites.service.js";
 import { QUICK_INVITE_ALERTS } from "./quick-invite-alerts.js";
 import type { QuickInviteAlerts } from "./quick-invite-alerts.js";
+import { quietMessagePhotos } from "#messaging/api";
+import { MeetupPhotosController } from "./meetup-photos.controller.js";
+import { MeetupPhotosService } from "./meetup-photos.service.js";
+import { MeetupPhotosShareable } from "./meetup-photos-shareable.js";
 import { MeetupsShareable } from "./meetups-shareable.js";
 
 @Module({
-  controllers: [QuickInvitesController, ActivityIdeasController, AttendanceSharingController, MeetupsController, MeetupBallotsController],
-  providers: [QuickInvitesService, QuickInviteShareable, SessionGuard, MembershipGuard, ActivityIdeasService, MeetupsService, MeetupBallotsService, AttendanceSharingService, AttendanceNotices, MeetupsAreaSource, MeetupsShareable],
+  controllers: [MeetupPhotosController, QuickInvitesController, ActivityIdeasController, AttendanceSharingController, MeetupsController, MeetupBallotsController],
+  providers: [MeetupPhotosService, MeetupPhotosShareable, QuickInvitesService, QuickInviteShareable, SessionGuard, MembershipGuard, ActivityIdeasService, MeetupsService, MeetupBallotsService, AttendanceSharingService, AttendanceNotices, MeetupsAreaSource, MeetupsShareable],
   // Core reads Meetups' Home data through MeetupsAreaSource; Chat shares a Meetup through MeetupsShareable.
-  exports: [QuickInviteShareable, MeetupsService, MeetupsAreaSource, MeetupsShareable, AttendanceNotices],
+  exports: [MeetupPhotosShareable, QuickInviteShareable, MeetupsService, MeetupsAreaSource, MeetupsShareable, AttendanceNotices],
 })
 export class MeetupsModule {
   /**
@@ -33,10 +37,11 @@ export class MeetupsModule {
   static register(
     db: Database, auth: SessionAuth, meetupChat: DynamicModule, members: DynamicModule, scheduled: DynamicModule = ScheduledPostsModule.register(db),
     attendanceNoticeDelayMs = defaultAttendanceNoticeDelayMs, quickInviteAlerts: QuickInviteAlerts = () => undefined,
+    photos: DynamicModule = quietMessagePhotos(),
   ): DynamicModule {
     return {
       module: MeetupsModule,
-      imports: [meetupChat, members, scheduled],
+      imports: [meetupChat, members, scheduled, photos],
       providers: [{ provide: QUICK_INVITE_ALERTS, useValue: quickInviteAlerts }, { provide: DATABASE, useValue: db }, { provide: AUTH, useValue: auth }, { provide: ATTENDANCE_NOTICE_DELAY_MS, useValue: attendanceNoticeDelayMs }],
     };
   }

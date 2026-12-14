@@ -4,8 +4,9 @@ import { celebrationMilestoneLabel, chatQuoteExcerptLength } from "@folkstead/co
 import type { ChatMessage } from "@folkstead/contracts/chat";
 import { messageExcerpt } from "@folkstead/contracts/message-markdown";
 
-export function attachmentQuote(message: Pick<ChatMessage, "thread" | "photo" | "notice" | "author" | "quickInvite">) {
+export function attachmentQuote(message: Pick<ChatMessage, "thread" | "photo" | "notice" | "author" | "quickInvite" | "meetupPhoto">) {
   if (message.quickInvite) return "Quick invite";
+  if (message.meetupPhoto) return message.meetupPhoto.available ? "Shared a Meetup photo" : "This photo is unavailable.";
   if (message.notice?.kind === "celebration") {
     return "Celebrating " + (message.author?.displayName ?? "Former member") + ": " + celebrationMilestoneLabel(message.notice.milestone);
   }
@@ -96,12 +97,13 @@ export function mergeMessages(current: ChatMessage[], incoming: ChatMessage[], s
     const quote = loaded.quote;
     const source = quote && sources.get(quote.messageId);
     if (source && quote && source.version > quote.version) {
+      const unavailable = source.removed || source.meetupPhoto?.available === false;
       merged.set(id, { ...loaded, quote: {
         messageId: source.id,
         version: source.version,
-        body: source.removed ? null : source.body === null ? attachmentQuote(source) : messageExcerpt(source.body, chatQuoteExcerptLength),
+        body: unavailable ? null : source.body === null ? attachmentQuote(source) : messageExcerpt(source.body, chatQuoteExcerptLength),
         edited: source.edited,
-        unavailable: source.removed,
+        unavailable,
       } });
     }
   }

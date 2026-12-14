@@ -96,8 +96,10 @@ export class StaffReportsService {
 
   private log(tx: ReportDatabase, staffAccountId: string, report: ReportRecord | null, action: "list" | "view" | "resolve", createdAt: Date) {
     const direct = report?.feed === "direct";
+    const meetupPhoto = report?.feed === "meetup-photo";
     tx.insert(staffAccessLog).values({
-      id: randomUUID(), staffAccountId, reportId: report && !direct ? report.id : null, directReportId: report && direct ? report.id : null, action, createdAt,
+      id: randomUUID(), staffAccountId, reportId: report && !direct && !meetupPhoto ? report.id : null,
+      directReportId: report && direct ? report.id : null, meetupPhotoReportId: report && meetupPhoto ? report.id : null, action, createdAt,
     }).run();
   }
 }

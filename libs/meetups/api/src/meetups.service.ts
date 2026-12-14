@@ -20,6 +20,7 @@ import { community, communityLogo, membership, user } from "#platform/api/schema
 import { meetup, meetupAttendanceSharing, meetupChangeNotice, meetupFeedback, meetupMutation, meetupRsvp } from "./schema.js";
 import { attendanceShown } from "./attendance-sharing.js";
 import { AttendanceNotices } from "./attendance-notices.js";
+import { MeetupPhotosService } from "./meetup-photos.service.js";
 import { MEETUP_CHAT } from "./meetup-chat.js";
 import type { MeetupChat } from "./meetup-chat.js";
 import { ActivityIdeasService } from "./activity-ideas.service.js";
@@ -158,6 +159,7 @@ export class MeetupsService {
     @Inject(MemberVisibility) private readonly visibility: MemberVisibility,
     @Inject(AttendanceNotices) private readonly attendance: AttendanceNotices,
     @Inject(ActivityIdeasService) private readonly ideas: ActivityIdeasService,
+    @Inject(MeetupPhotosService) private readonly photos: MeetupPhotosService,
   ) {}
 
   // The active member and the community's row, once Meetups (or the sub-feature named, which a Meetups switch also covers) is on there.
@@ -473,6 +475,7 @@ export class MeetupsService {
           if (!canAct) throw unavailable();
           if (change.action === "cancel") {
             endWelcome(tx, row);
+            this.photos.withdraw(tx, communityId, id, now);
             this.recordNotices(tx, row, { kind: "cancelled" }, version);
             withdrawn = this.attendance.withdrawAll(tx, communityId, id, now);
             if (actor.id !== row.organizerId) recordCommunityActivity(tx, {
@@ -487,6 +490,7 @@ export class MeetupsService {
     }, { behavior: "immediate" });
     if (result.changed) this.chat.wake(communityId);
     if (result.pending) this.attendance.arm();
+    if (change.action === "cancel") void this.photos.sweep();
     return { id };
   }
 

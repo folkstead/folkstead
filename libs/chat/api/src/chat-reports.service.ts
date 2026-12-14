@@ -14,7 +14,8 @@ import {
   reportReceipt, requireReportCapacity, requireUnusedReportOperation, resolveReport,
 } from "./chat-report-records.js";
 import type { ReportDatabase } from "./chat-report-records.js";
-import { APP_CONFIG, missingCommunity, DATABASE } from "#platform/api";
+import { meetup, meetupPhoto } from "#meetups/api/schema";
+import { APP_CONFIG, featureEnabled, missingCommunity, DATABASE } from "#platform/api";
 import { fingerprint, pollEvidence } from "#messaging/api";
 import { ChatService } from "./chat.service.js";
 
@@ -122,13 +123,16 @@ export class ChatReportsService {
   // The reported photo, for the eligible reviewer until the evidence expires.
   async evidencePhoto(accountId: string, communityId: string, reportId: string) {
     this.purge();
-    const photo = this.db.transaction((tx) => {
+    const access = () => this.db.transaction((tx) => {
       const found = findReport(tx, communityReports(communityId, this.reviewer(tx, accountId, communityId)), reportId);
       if (!found?.report.evidencePhotoId || isExpired(found.report.expiresAt, new Date())) throw photoNotFound();
-      return tx.select().from(chatPhoto).where(eq(chatPhoto.id, found.report.evidencePhotoId)).get();
+      return tx.select().from(chatPhoto).where(and(eq(chatPhoto.communityId, communityId), eq(chatPhoto.id, found.report.evidencePhotoId))).get();
     });
+    const photo = access();
     if (!photo) throw photoNotFound();
-    return this.photoFiles.read(photo.communityId, photo.storageKey);
+    const image = await this.photoFiles.read(photo.communityId, photo.storageKey);
+    if (access()?.id !== photo.id) throw photoNotFound();
+    return image;
   }
 
   resolve(accountId: string, communityId: string, reportId: string, operationKey: string, input: ResolveChatReport): ChatReportDetail {
@@ -154,6 +158,16 @@ export class ChatReportsService {
     const { feed, messageId } = found.report;
     // A direct message is private to its conversation, so reviewers get no live state or link for it.
     if (feed === "direct") return { ...projectReport(found, new Date()), liveMessage: null };
+    if (feed === "meetup-photo") {
+      const now = new Date();
+      const evidence = projectReport(found, now);
+      const photo = !evidence.expired && featureEnabled(reviewer.community, "meetup-photos") ? tx.select({
+        id: meetupPhoto.id, meetupId: meetupPhoto.meetupId, removedAt: meetupPhoto.removedAt, startAt: meetup.startAt,
+      }).from(meetupPhoto).innerJoin(meetup, and(eq(meetup.communityId, meetupPhoto.communityId), eq(meetup.id, meetupPhoto.meetupId)))
+        .where(and(eq(meetupPhoto.communityId, reviewer.communityId), eq(meetupPhoto.id, messageId), eq(meetup.status, "confirmed"))).get() : undefined;
+      const moderationPhoto = photo && !photo.removedAt && photo.startAt <= now ? { id: photo.id, meetupId: photo.meetupId } : undefined;
+      return { ...evidence, liveMessage: null, ...(moderationPhoto ? { moderationPhoto } : {}) };
+    }
     const live = this.chat.visibleMessage(tx, reviewer, feed, messageId);
     return {
       ...projectReport(found, new Date()),

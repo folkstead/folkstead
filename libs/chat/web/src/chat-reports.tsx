@@ -222,7 +222,7 @@ export function MyReportsPage({ community, initial, navigate }: {
             <div className="stack-tight">
               <strong>{chatReportFeedLabels[report.feed]}</strong>
               <span className="hint">Sent {formatDay(report.submittedAt)} · Expires {formatDay(report.expiresAt)}</span>
-              {report.feed !== "direct" && (report.feed !== "announcements" || hasFeature(community, "announcements")) && <a href={chatContextUrl(community.slug, report.feed, report.messageId)} onClick={link}>View message in Chat</a>}
+              {report.feed !== "direct" && report.feed !== "meetup-photo" && (report.feed !== "announcements" || hasFeature(community, "announcements")) && <a href={chatContextUrl(community.slug, report.feed, report.messageId)} onClick={link}>View message in Chat</a>}
             </div>
             <Chip tone={report.status === "resolved" ? "success" : undefined}>{report.status === "resolved" ? "Resolved" : "Open"}</Chip>
           </div>
