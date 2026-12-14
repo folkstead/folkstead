@@ -687,25 +687,23 @@ no key or room address reaches a member who may not join.
 
 ## 15. Recurring Meetups
 
-- **Status:** in progress
+- **Status:** merged in #284
 - **Parity:** M9
 - **Merge:** on green
 
-Picked for a build by the user on 2026-12-13.
+[Meet again](#4-meet-again) suggests one editable date for the organizer of
+a completed Meetup. Only submitting the proposal creates a new Meetup.
 
-Carried by decision 17, design not started. The user wants a simpler approach
-than Virtue Crew's and asked to explore it later.
+Rules:
 
-Reference: [`meetup-series.ts`](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/server/src/meetup-series.ts).
-
-Virtue Crew has daily and weekly series that create dated Meetups eight weeks
-ahead, with edits to one date or to every later date. The design to explore
-starts from [Meet again](#4-meet-again): after a Meetup ends, offer the
-organizer the next one a week later with one tap, and only add standing series
-if that falls short.
-
-Whatever is built must be able to receive Virtue Crew's existing series; see
-the [migration plan](virtue-crew-migration.md).
+- Suggest the same local time seven days after the original start in its
+  planning zone. Ask the organizer to correct a skipped time or choose an
+  occurrence when the clocks repeat a time.
+- Leave the date blank for other members and when the suggested start has
+  passed. Always ask for fresh joining details and start with no replies.
+- Standing schedules, changes to one or all following dates, and
+  [importing existing series](virtue-crew-migration.md#meetups-and-plans)
+  remain open under M9. See [Virtue Crew's series rules](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/server/src/meetup-series.ts).
 
 ## Slices 16 and 17: RSVP clarity and attendance sharing
 
