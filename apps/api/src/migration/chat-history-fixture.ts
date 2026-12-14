@@ -28,6 +28,7 @@ export interface SyntheticChatHistory {
   readCursors: readonly SyntheticReadCursor[];
   reactions: readonly { messageId: number; memberId: number; emoji: string }[];
   directMutes: readonly { memberId: number; peerId: number }[];
+  sharedFeedMutes?: Readonly<Record<ChatFeed, readonly number[]>>;
 }
 
 export function chatHistoryFixture(variant: "first" | "second" = "first"): SyntheticCommunity & { chatHistory: SyntheticChatHistory } {
@@ -69,6 +70,7 @@ function history(): SyntheticChatHistory {
       { messageId: 44, memberId: 1, emoji: "🙏" },
     ],
     directMutes: [{ memberId: 7, peerId: 10 }],
+    sharedFeedMutes: { community: [4, 10], announcements: [7, 10] },
   };
 }
 
