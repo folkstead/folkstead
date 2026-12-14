@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
-import { createCommunity, invite, join, post, signUp } from "./fixtures.js";
+import { breadcrumbLink, createCommunity, invite, join, post, signUp } from "./fixtures.js";
 
 function rowFor(page: Page, title: string) {
   return page.getByRole("article").filter({ has: page.getByRole("link", { name: title, exact: true }) });
@@ -34,7 +34,7 @@ test("a reply moves its discussion to the top and Refresh keeps the draft and fo
     await expect(rowFor(page, "Older topic")).toContainText("No replies yet · Started");
 
     await reply(page, "Older topic", "First reply.");
-    await page.getByRole("link", { name: "Discussions", exact: true }).click();
+    await (await breadcrumbLink(page, "Back to Discussions")).click();
     await expect(page.getByRole("article").first()).toContainText("Older topic");
     await expect(page.getByRole("article").first()).toContainText(/1 reply · Last reply/);
 

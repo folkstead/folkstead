@@ -5,7 +5,8 @@ import { z } from "zod";
 import type { Community } from "@folkstead/contracts/community";
 import { arrivalNoteMaxLength, createMeetupSchema, meetupDetailSchema, meetupModeSchema, meetupTimeOptions, updateMeetupSchema } from "@folkstead/contracts/meetup";
 import type { CreateMeetup, MeetupDetail } from "@folkstead/contracts/meetup";
-import { BackLink, Button, Field, InlineError, PageHeader } from "@folkstead/ui/controls";
+import { Button, Field, InlineError, PageHeader } from "@folkstead/ui/controls";
+import { meetupAncestors } from "./meetup-ancestors";
 import { NoticeContext } from "#platform/web";
 import { SuggestedTimes } from "#usual-times/web";
 import { MeetupStatus, MeetupTime, modeLabels, wallTime } from "./meetup-time";
@@ -69,7 +70,6 @@ export function MeetupForm({ community, latest, source, refresh, refreshing = fa
   const notice = useContext(NoticeContext);
   const params = { slug: community.slug };
   const editing = !!latest;
-  const back = latest ?? source;
   const stale = latest?.version !== base.version;
   const canEdit = latest?.canEdit ?? true;
   const canReschedule = latest?.canReschedule ?? true;
@@ -149,13 +149,10 @@ export function MeetupForm({ community, latest, source, refresh, refreshing = fa
 
   return (
     <>
-      <div className="page-toolbar">
-        <BackLink>{back
-          ? <Link to="/c/$slug/meetups/$meetupId" params={{ ...params, meetupId: back.id }}>Back to Meetup</Link>
-          : <Link to="/c/$slug/meetups" params={params} search={{ view: "upcoming" }}>Back to Meetups</Link>}</BackLink>
-        {refresh && <Button variant="quiet" pending={refreshing} onClick={() => void refresh()}>Refresh</Button>}
-      </div>
-      <PageHeader eyebrow={community.name} title={editing ? "Edit Meetup" : "Propose a Meetup"}>
+      {refresh && <div className="page-toolbar">
+        <Button variant="quiet" pending={refreshing} onClick={() => void refresh()}>Refresh</Button>
+      </div>}
+      <PageHeader eyebrow={community.name} title={editing ? "Edit Meetup" : "Propose a Meetup"} ancestors={meetupAncestors(community.slug, latest ?? source)}>
         Meetup details are visible to members of {community.name}.
       </PageHeader>
       <InlineError className="meetup-page-error">{refreshError}</InlineError>

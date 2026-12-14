@@ -6,7 +6,8 @@ import type { Community } from "@folkstead/contracts/community";
 import { meetupModeSchema, meetupTimeOptions } from "@folkstead/contracts/meetup";
 import type { CreateMeetup } from "@folkstead/contracts/meetup";
 import { createMeetupBallotSchema, meetupBallotMaxOptions } from "#meetups/contracts";
-import { BackLink, Button, Field, InlineError, PageHeader } from "@folkstead/ui/controls";
+import { Button, Field, InlineError, PageHeader } from "@folkstead/ui/controls";
+import { meetupAncestors } from "./meetup-ancestors";
 import { NoticeContext } from "#platform/web";
 import { SuggestedTimes } from "#usual-times/web";
 import { modeLabels } from "./meetup-time";
@@ -123,8 +124,7 @@ export function BallotForm({ community }: { community: Community }) {
 
   return (
     <>
-      <BackLink><Link to="/c/$slug/meetups" params={params} search={{ view: "upcoming" }}>Back to Meetups</Link></BackLink>
-      <PageHeader eyebrow={community.name} title="Find a Time">
+      <PageHeader eyebrow={community.name} title="Find a Time" ancestors={meetupAncestors(community.slug)}>
         Offer two or three times. Members choose every time that works for them.
       </PageHeader>
       <form ref={form} className="panel form-stack meetup-form" onSubmit={submit} aria-busy={action.pending} data-release-editing={unsaved || undefined} noValidate>

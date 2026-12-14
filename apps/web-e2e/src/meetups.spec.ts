@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import { expect, test, type Page } from "@playwright/test";
 import { communitiesSchema } from "../../../libs/contracts/src/community.js";
 import { meetupWriteResultSchema } from "../../../libs/contracts/src/meetup.js";
-import { backLink, createCommunity, goToYourCommunities, invite, join, signUp } from "./fixtures.js";
+import { breadcrumbLink, createCommunity, goToYourCommunities, invite, join, signUp } from "./fixtures.js";
 
 const calendarLabel = "Download calendar file";
 
@@ -191,7 +191,7 @@ test("members propose, reply, confirm, revise and cancel a scoped hybrid meetup"
     await expect(page.getByRole("radio", { name: "Maybe", exact: true })).toBeChecked();
     await expect(page.getByLabel("How will you join?", { exact: true })).toHaveValue("in-person");
     await expect(page).toHaveTitle(/^Hybrid garden planning · .+ · Folkstead$/);
-    await (await backLink(page, "Back to Meetups")).click();
+    await (await breadcrumbLink(page, "Back to Meetups")).click();
     await page.getByRole("button", { name: "Refresh", exact: true }).click();
     await page.setViewportSize({ width: 390, height: 844 });
     await expect(page.getByRole("heading", { name: "Meetups", exact: true })).toBeVisible();
@@ -221,7 +221,7 @@ test("members propose, reply, confirm, revise and cancel a scoped hybrid meetup"
     await page.getByLabel("How will you join?", { exact: true }).selectOption("in-person");
     await page.getByRole("button", { name: "Save RSVP", exact: true }).click();
     await expect(page.getByText("RSVP saved.", { exact: true })).toBeVisible();
-    await (await backLink(page, "Back to Meetups")).click();
+    await (await breadcrumbLink(page, "Back to Meetups")).click();
     await expect(changes.getByText("Schedule updated", { exact: true })).toBeVisible();
     await expect(changes.getByText("No new RSVP is needed.", { exact: true })).toBeVisible();
     await changes.getByRole("link", { name: "Hybrid garden planning", exact: true }).click();

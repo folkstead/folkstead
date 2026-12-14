@@ -7,7 +7,7 @@ import { featureRecords, featureSettingsSchema } from "@folkstead/contracts/feat
 import { chatReportDetailSchema, chatReportListSchema, chatReportSummarySchema } from "@folkstead/contracts/chat-reports";
 import { celebrationSettingsSchema, profileDateSettingsSchema } from "#profile-dates/contracts";
 import type { ProfileDateSettings } from "#profile-dates/contracts";
-import { BackLink, Button, PageHeader, Spinner } from "@folkstead/ui/controls";
+import { Button, PageHeader, Spinner } from "@folkstead/ui/controls";
 import { api, communityPath, NoticeContext, routeResourceError } from "#platform/web";
 import { ProfileDateSettingsPage } from "#profile-dates/web";
 import { InvitationsPage, requestInvitations } from "#invitations/web";
@@ -57,10 +57,9 @@ export async function loadFeature(communityId: string, featureId: string, signal
 
 export function SingleFeaturePage({ community, feature }: { community: Community; feature: Awaited<ReturnType<typeof loadFeature>> }) {
   const { record, mode, ancestorOff, ancestorLocked, locked, needs } = feature;
-  return <>
-    <BackLink><Link to="/c/$slug/admin/features" params={{ slug: community.slug }}>Back to Features</Link></BackLink>
+  return <AdminSection slug={community.slug} parent={{ label: "Features", link: <Link to="/c/$slug/admin/features" params={{ slug: community.slug }} /> }}>
     <FeaturePage key={record.id} community={community} record={record} mode={mode} {...(ancestorOff ? { ancestorOff } : {})} {...(ancestorLocked ? { ancestorLocked } : {})} {...(locked ? { locked } : {})} {...(needs ? { needs } : {})} />
-  </>;
+  </AdminSection>;
 }
 
 export async function loadPrivacyAndAccess(communityId: string, signal: AbortSignal) {

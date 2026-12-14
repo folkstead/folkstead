@@ -99,16 +99,17 @@ test("text and keyboard focus stay readable in every palette and mode", async ({
       expectReadable(colors, mode === "Dark" ? "dark" : "light");
       primaries.push(colors.primary ?? "");
 
-      const back = page.getByRole("link", { name: "Back to Admin", exact: true });
+      const back = page.getByRole("navigation", { name: "Breadcrumb", exact: true }).getByRole("link", { name: "Back to Admin", exact: true });
       await back.focus();
       await page.keyboard.press("Shift+Tab");
       await page.keyboard.press("Tab");
       await expect(back).toBeFocused();
       const link = await outline(back);
+      const headerColors = await tokens(root(page));
       expect(link.style).not.toBe("none");
       expect(link.width).toBeGreaterThanOrEqual(2);
-      expect(link.color).toBe(colors.ring);
-      expect(contrast(link.color, colors.background)).toBeGreaterThanOrEqual(3);
+      expect(link.color).toBe(headerColors.ring);
+      expect(contrast(link.color, headerColors.background)).toBeGreaterThanOrEqual(3);
 
       const radio = page.getByRole("radio", { name: theme, exact: true });
       await radio.focus();

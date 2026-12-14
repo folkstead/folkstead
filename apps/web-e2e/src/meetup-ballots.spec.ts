@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import { communitiesSchema } from "../../../libs/contracts/src/community.js";
-import { createCommunity, invite, join, signUp } from "./fixtures.js";
+import { breadcrumbLink, createCommunity, invite, join, setFeature, signUp } from "./fixtures.js";
 
 async function noHorizontalOverflow(page: Page) {
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
@@ -94,7 +94,7 @@ test("a member finds a time with a ballot, members choose, and the organizer pro
     await expect(boxes.nth(2)).not.toBeChecked();
     await expect(voter.getByText("You chose 2 times.", { exact: true })).toBeVisible();
     await noHorizontalOverflow(voter);
-    await voter.getByRole("link", { name: "Back to Meetups", exact: true }).click();
+    await (await breadcrumbLink(voter, "Back to Meetups")).click();
     await expect(voter.getByRole("region", { name: "Finding a Time", exact: true }).getByRole("link", { name: /Garden supper/ })).toContainText("You chose 2 times");
 
     // The organizer sees totals, never names, and nobody can vote on their own ballot.
@@ -149,6 +149,7 @@ test("a member finds a time with a ballot, members choose, and the organizer pro
 
     // The create page and its errors fit a phone, including a repeated wall time.
     await voter.goto(ballotPath.replace(/\/ballots\/[0-9a-f-]{36}$/, "/find-a-time"));
+    await expect(await breadcrumbLink(voter, "Back to Meetups")).toHaveAttribute("href", /\/meetups\?view=upcoming$/);
     await voter.getByLabel("Planning zone", { exact: true }).fill("America/Los_Angeles");
     await voter.getByRole("button", { name: "Add a third time", exact: true }).click();
     await voter.getByLabel("First time", { exact: true }).fill("2030-11-03T01:30");
@@ -172,6 +173,11 @@ test("a member finds a time with a ballot, members choose, and the organizer pro
     await expect(outsider.getByRole("heading", { name: "This page is unavailable.", exact: true })).toBeVisible();
     expect((await outsider.request.get(`/api/communities/${elsewhere.id}/meetup-ballots/${ballotId}`)).status()).toBe(404);
     expect((await outsider.request.get(`/api/communities/${community.id}/meetup-ballots/${ballotId}`)).status()).toBe(404);
+
+    await setFeature(page, community.slug, "Find a Time", "Off");
+    await voter.goto(ballotPath);
+    await expect(voter.getByRole("heading", { name: "This page is unavailable.", exact: true })).toBeVisible();
+    await expect(voter.getByRole("navigation", { name: "Breadcrumb", exact: true })).toHaveCount(0);
     expect(errors).toEqual([]);
   } finally {
     await Promise.all([organizerContext.close(), voterContext.close(), outsiderContext.close()]);

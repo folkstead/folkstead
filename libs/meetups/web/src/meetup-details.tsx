@@ -4,7 +4,7 @@ import type { Community } from "@folkstead/contracts/community";
 import { hasFeature } from "@folkstead/contracts/features";
 import { meetupAnswerSchema, meetupDetailSchema, meetupTransitionSchema, sharedMeetupSchema } from "@folkstead/contracts/meetup";
 import type { MeetupDetail } from "@folkstead/contracts/meetup";
-import { BackLink, Button, InlineError, Notice, PageHeader } from "@folkstead/ui/controls";
+import { Button, InlineError, Notice, PageHeader } from "@folkstead/ui/controls";
 import { Icon } from "@folkstead/ui/icons";
 import { isNative, NoticeContext, urls } from "#platform/web";
 import { stageChatMeetup } from "#messaging/web/shell";
@@ -15,6 +15,7 @@ import { meetupPath, useMeetupResource, useMeetupWrite } from "./resource";
 import { UsualTimesReminderLine } from "#usual-times/web";
 import { MeetupFeedbackPanel } from "./meetup-feedback";
 import { RsvpControls } from "./rsvp-controls";
+import { meetupAncestors } from "./meetup-ancestors";
 
 type Transition = "confirm" | "cancel";
 
@@ -95,10 +96,9 @@ export function MeetupDetails({ community, initial, account }: { community: Comm
   return (
     <>
       <div className="page-toolbar">
-        <BackLink><Link to="/c/$slug/meetups" params={{ slug: community.slug }} search={{ view: "upcoming" }}>Back to Meetups</Link></BackLink>
         <Button variant="quiet" pending={refreshing} onClick={() => void refresh()}>Refresh</Button>
       </div>
-      <PageHeader eyebrow={community.name} title={meetup.title} />
+      <PageHeader eyebrow={community.name} title={meetup.title} ancestors={meetupAncestors(community.slug)} />
       <InlineError className="meetup-page-error">{refreshError}</InlineError>
       <div className="layout">
         <section className="panel stack meetup-info" aria-label="Meetup details">

@@ -154,12 +154,12 @@ it("lists the Admin sections as linked rows with the community as the eyebrow", 
   expect(container.querySelector("h1")?.textContent).toBe("Admin");
 });
 
-it("gives Admin pages a back link with a decorative chevron", async () => {
+it("gives Admin pages a breadcrumb link with a decorative chevron", async () => {
   mockAdmin();
   await visit("/c/sunday-table/admin/privacy-and-access");
-  const back = container.querySelector("main a.back-link");
-  expect(back?.textContent).toBe("Back to Admin");
-  expect(back?.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
+  const back = container.querySelector('nav[aria-label="Breadcrumb"] a');
+  expect(back?.textContent).toBe("Admin");
+  expect(back?.parentElement?.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
   expect(container.querySelector(".eyebrow")?.textContent).toBe("Sunday Table");
   const headings = Array.from(container.querySelectorAll(".panel-heading"), (heading) => [heading.querySelector("h2")?.textContent, heading.querySelector(".icon-tile")?.getAttribute("data-icon")]);
   expect(headings).toEqual([["Joining the Community", "users"], ["Community Visibility", "shield"], ["Chat History", "chat"], ["Direct Messages and Photos", "chat"], ["Profile Fields", "calendar"]]);
@@ -297,21 +297,21 @@ function mockFeatures(mode: "on" | "off", locked?: "release" | "plan") {
   });
 }
 
-it("opens the Features page from the owner’s routes with its own back link", async () => {
+it("opens the Features page from the owner’s routes with a breadcrumb to Admin", async () => {
   mockFeatures("off");
   await visit("/c/sunday-table/admin/features");
   expect(container.querySelector("h1")?.textContent).toBe("Features");
-  expect(container.querySelector(".back-link")?.textContent).toBe("Back to Admin");
+  expect(container.querySelector('nav[aria-label="Breadcrumb"] a')?.textContent).toBe("Admin");
   const row = container.querySelector("a[href='/c/sunday-table/admin/features/members-directory']");
   expect(row?.textContent).toContain("Members Directory");
   expect(row?.textContent).toContain("Off");
 });
 
-it("opens a feature page with one back link to Features", async () => {
+it("opens a feature page with links to Admin and Features", async () => {
   mockFeatures("off");
   await visit("/c/sunday-table/admin/features/members-directory");
   expect(container.querySelector("h1")?.textContent).toBe("Members Directory");
-  expect(Array.from(container.querySelectorAll(".back-link"), (link) => link.textContent)).toEqual(["Back to Features"]);
+  expect(Array.from(container.querySelectorAll('nav[aria-label="Breadcrumb"] a'), (link) => link.textContent)).toEqual(["Admin", "Features"]);
   expect(container.querySelector<HTMLInputElement>("input[value=off]")?.checked).toBe(true);
 });
 
@@ -328,7 +328,7 @@ it("shows a locked feature as locked on the list and on its own page, with no fo
   expect(container.textContent).toContain("Members Directory is locked.");
   expect(container.textContent).toContain("Coming soon");
   expect(container.querySelector("form")).toBeNull();
-  expect(container.querySelector(".back-link")?.textContent).toBe("Back to Features");
+  expect(container.querySelector('nav[aria-label="Breadcrumb"] a:last-child[href$="/features"]')?.textContent).toBe("Features");
 });
 
 it("shows the unavailable page for a feature that does not exist", async () => {

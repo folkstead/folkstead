@@ -1,8 +1,8 @@
 import { Slot, Slottable } from "@radix-ui/react-slot";
-import { forwardRef, useContext, useEffect, useId, useRef, useState } from "react";
+import { forwardRef, useContext, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import type { ComponentProps, ComponentPropsWithoutRef, ReactNode } from "react";
-import { PageSampleContext, PageTitleContext, compactBarHeight } from "./page-title";
-import type { PageTitleHandoff } from "./page-title";
+import { PageAncestorsContext, PageSampleContext, PageTitleContext, StickyHeightContext, compactBarHeight } from "./page-title";
+import type { PageAncestor, PageTitleHandoff } from "./page-title";
 
 type ButtonProps = ComponentPropsWithoutRef<"button"> & {
   variant?: "primary" | "secondary" | "quiet" | "danger";
@@ -177,6 +177,7 @@ interface PageHeaderProps {
   actions?: ReactNode;
   /** Opts in to showing the first action as an icon button in the phone bar once the title has scrolled under it. */
   barAction?: "plus" | undefined;
+  ancestors?: readonly PageAncestor[];
 }
 
 /** The page title, plus the community eyebrow and the product name, as the browser's document title. */
@@ -185,37 +186,44 @@ function documentTitle(title: string, eyebrow: string | undefined) {
 }
 
 /** Every routed page renders one PageHeader, which also names the page for the browser and assistive technology. */
-export function PageHeader({ eyebrow, title, children, actions, barAction }: PageHeaderProps) {
+export function PageHeader({ eyebrow, title, children, actions, barAction, ancestors: ownAncestors }: PageHeaderProps) {
   const sample = useContext(PageSampleContext);
   const report = useContext(PageTitleContext);
+  const inheritedAncestors = useContext(PageAncestorsContext);
+  const ancestors = ownAncestors ?? inheritedAncestors;
+  const stickyHeight = useContext(StickyHeightContext);
+  const cutoff = ancestors?.length ? stickyHeight : compactBarHeight;
   const titleRef = useRef<HTMLHeadingElement>(null);
   const actionsRef = useRef<HTMLDivElement>(null);
   const offersAction = barAction !== undefined && Boolean(actions);
   useEffect(() => {
     if (!sample) document.title = documentTitle(title, eyebrow);
   }, [sample, title, eyebrow]);
-  useEffect(() => {
+  useLayoutEffect(() => {
+    if (!sample && report) return () => report(undefined);
+  }, [sample, report]);
+  useLayoutEffect(() => {
     const heading = titleRef.current;
-    if (sample || !report || !heading || typeof IntersectionObserver === "undefined") return;
+    if (sample || !report || !heading) return;
+    if (typeof IntersectionObserver === "undefined" && !ancestors?.length) return;
     const firstAction = () => actionsRef.current?.querySelector<HTMLElement>("a, button");
     const send = (hidden: boolean) => {
       const label = offersAction ? firstAction()?.textContent?.trim() : undefined;
       const handoff: PageTitleHandoff = { title, hidden };
       if (label) handoff.action = { label, activate: () => firstAction()?.click() };
+      if (ancestors?.length) handoff.ancestors = ancestors;
       report(handoff);
     };
-    send(false);
-    // The bar covers the top of the viewport, so the title counts as gone once it is entirely above that line.
+    send(Boolean(ancestors?.length && heading.getBoundingClientRect().bottom <= cutoff));
+    if (typeof IntersectionObserver === "undefined") return;
+    // A title entirely covered by the sticky header and tabs moves into the trail.
     const observer = new IntersectionObserver((entries) => {
       const latest = entries[entries.length - 1];
-      if (latest) send(!latest.isIntersecting && latest.boundingClientRect.bottom <= compactBarHeight);
-    }, { rootMargin: `-${compactBarHeight}px 0px 0px 0px` });
+      if (latest) send(latest.boundingClientRect.bottom <= cutoff);
+    }, { rootMargin: `-${cutoff}px 0px 0px 0px` });
     observer.observe(heading);
-    return () => {
-      observer.disconnect();
-      report(undefined);
-    };
-  }, [sample, report, title, offersAction]);
+    return () => observer.disconnect();
+  }, [sample, report, title, offersAction, ancestors, cutoff]);
   const intro = (
     <section className="intro">
       {eyebrow && <p className="eyebrow">{eyebrow}</p>}

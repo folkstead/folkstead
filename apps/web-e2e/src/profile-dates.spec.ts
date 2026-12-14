@@ -1,6 +1,30 @@
 import { expect, test } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
-import { backLink, createCommunity, fillDate, goToYourCommunities, inSampleView, invite, join, saveInspector, saveSettings, signIn, signOut, signUp } from "./fixtures.js";
+import { breadcrumbLink, createCommunity, createCommunityWithApi, fillDate, goToYourCommunities, inSampleView, invite, join, saveInspector, saveSettings, signIn, signOut, signUp } from "./fixtures.js";
+
+test("Profile Fields clears its Admin trail when an in-place save or reload loses access", async ({ page }) => {
+  await signUp(page, "profile-fields-unavailable@example.test");
+  const community = await createCommunityWithApi(page, "Profile Fields Unavailable", "Owner");
+  const path = `/c/${community.slug}/admin/profile-fields`;
+  const apiPath = `**/api/communities/${community.id}/profile-dates/settings`;
+  const header = page.getByRole("banner");
+  for (const conflict of [false, true]) {
+    await page.setViewportSize({ width: conflict ? 390 : 1280, height: 760 });
+    await page.goto(path);
+    await expect(await breadcrumbLink(page, "Back to Admin")).toHaveAttribute("href", `/c/${community.slug}/admin`);
+    await page.getByRole("button", { name: "Add date", exact: true }).click();
+    const inspector = page.getByRole("dialog");
+    await inspector.getByLabel("Field name", { exact: true }).fill("Birthday");
+    await page.route(apiPath, (route) => route.fulfill({ status: conflict && route.request().method() === "PUT" ? 409 : 404, json: {} }));
+    await inspector.getByRole("button", { name: "Add field", exact: true }).click();
+    if (conflict) await inspector.getByRole("button", { name: "Discard draft and reload", exact: true }).click();
+    await expect(page.getByRole("heading", { name: "This page is unavailable.", level: 1 })).toBeVisible();
+    await expect(header.getByRole("navigation", { name: "Breadcrumb" })).toHaveCount(0);
+    await expect(header.getByRole("link", { name: "folkstead", exact: true })).toHaveAttribute("href", "/communities");
+    await expect(page).toHaveURL(path);
+    await page.unroute(apiPath);
+  }
+});
 
 async function dragWidget(page: Page, source: Locator, target: Locator, expectDropTarget = true) {
   const from = await source.boundingBox();
@@ -127,6 +151,7 @@ test("owners arrange profile dates and members share them independently within e
     const recovery = page.getByRole("region", { name: "Recovery", exact: true });
     const addToRecovery = recovery.getByRole("button", { name: "Add widget to Recovery", exact: true });
     const addDateToRecovery = recovery.getByRole("button", { name: "Date", exact: true });
+    await expect(addToRecovery).toBeEnabled();
     await addToRecovery.press("Enter");
     await expect(addDateToRecovery).toBeFocused();
     await addDateToRecovery.press("Escape");
@@ -164,7 +189,7 @@ test("owners arrange profile dates and members share them independently within e
     await expect(member.getByRole("link", { name: "North owner Owner", exact: true })).toBeVisible();
     await member.getByRole("link", { name: "North member (You)", exact: true }).click();
     await expect(member.getByRole("heading", { name: "North member", exact: true })).toBeVisible();
-    await (await backLink(member, "Back to Members")).click();
+    await (await breadcrumbLink(member, "Back to Members")).click();
     await expect(member.getByRole("heading", { name: "Members", level: 1 })).toBeVisible();
     await member.getByRole("link", { name: "Profile", exact: true }).click();
     await expect(member.getByRole("heading", { name: "Milestones", level: 2 })).toBeVisible();

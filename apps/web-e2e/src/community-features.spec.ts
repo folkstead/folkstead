@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
-import { backLink, createCommunityWithApi, inviteWithApi, joinWithApi, signUp } from "./fixtures.js";
+import { breadcrumbLink, createCommunityWithApi, inviteWithApi, joinWithApi, signUp, waitForRouteToSettle } from "./fixtures.js";
 
 const sizes = [
   { name: "320px", viewport: { width: 320, height: 640 }, narrow: true },
@@ -42,6 +42,8 @@ for (const { name, viewport, narrow } of sizes) {
       const profileLink = member.getByRole("link", { name: /Olive Owner/ });
       const profilePath = await profileLink.getAttribute("href");
       expect(profilePath).toMatch(new RegExp(`^/c/${slug}/members/[0-9a-f-]+$`));
+      await profileLink.click();
+      await expect(await breadcrumbLink(member, "Back to Members")).toHaveAttribute("href", `/c/${slug}/members`);
 
       // The owner finds the switch under Admin, then Features.
       await owner.goto(`/c/${slug}/admin`);
@@ -54,7 +56,7 @@ for (const { name, viewport, narrow } of sizes) {
       if (narrow) expect(await noSidewaysScroll(owner)).toBe(true);
       await row.click();
       await expect(owner.getByRole("heading", { name: "Members Directory", exact: true, level: 1 })).toBeVisible();
-      await (await backLink(owner, "Back to Features")).waitFor();
+      await (await breadcrumbLink(owner, "Back to Features")).waitFor();
       if (narrow) expect(await noSidewaysScroll(owner)).toBe(true);
 
       // Off asks first, names what members lose, and saves nothing until confirmed.
@@ -94,7 +96,15 @@ for (const { name, viewport, narrow } of sizes) {
       await expect(member.getByRole("heading", { name: "This page is unavailable.", exact: true })).toBeVisible();
       await member.goto(profilePath ?? "");
       await expect(member.getByRole("heading", { name: "Olive Owner", level: 1 })).toBeVisible();
-      await expect(member.getByRole("link", { name: "Back to Members", exact: true })).toHaveCount(0);
+      await expect(member.getByRole("navigation", { name: "Breadcrumb", exact: true })).toHaveCount(0);
+      const header = member.getByRole("banner");
+      await expect(header.getByRole("link", { name: "folkstead", exact: true })).toHaveAttribute("href", "/communities");
+      if (narrow) {
+        await member.addStyleTag({ content: "main > :last-child::after { content: ''; display: block; height: 1600px; }" });
+        await waitForRouteToSettle(member);
+        await member.evaluate(() => window.scrollTo(0, 400));
+        await expect(header.locator(".topbar-title")).toHaveText("Olive Owner");
+      }
       await member.goto(`/c/${slug}/chat/messages/new`);
       await expect(member.getByText("Olive Owner", { exact: true }).first()).toBeVisible();
 

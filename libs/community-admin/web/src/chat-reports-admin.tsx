@@ -3,9 +3,10 @@ import { chatReportDetailSchema, chatReportListSchema } from "@folkstead/contrac
 import type { ChatReportDetail, ChatReportList } from "@folkstead/contracts/chat-reports";
 import type { Community } from "@folkstead/contracts/community";
 import { hasFeature } from "@folkstead/contracts/features";
-import { BackLink, PageHeader } from "@folkstead/ui/controls";
+import { PageHeader } from "@folkstead/ui/controls";
 import { api, communityPath } from "#platform/web";
 import { ReportDetailView, ReportList, directOwnerOutcomes, ownerOutcomes } from "./report-review";
+import { AdminSection } from "./community-admin";
 
 const reportsPath = (community: Community) => communityPath(community.id) + "/chat/reports";
 
@@ -38,12 +39,11 @@ function MessageLink({ community, report }: { community: Community; report: Chat
 }
 
 export function CommunityReportPage({ community, initial }: { community: Community; initial: ChatReportDetail }) {
-  return <>
-    <BackLink><Link to="/c/$slug/admin/reports" params={{ slug: community.slug }}>Back to Reports</Link></BackLink>
+  return <AdminSection slug={community.slug} parent={{ label: "Reports", link: <Link to="/c/$slug/admin/reports" params={{ slug: community.slug }} /> }}>
     <PageHeader eyebrow={community.name} title="Report Details" />
     <ReportDetailView key={initial.id} initial={initial} path={reportsPath(community) + "/" + encodeURIComponent(initial.id)}
       schema={chatReportDetailSchema} outcomes={(report) => report.feed === "direct" ? directOwnerOutcomes : ownerOutcomes}
       messageLink={(report) => <MessageLink community={community} report={report} />}
       guidance={<p className="hint">{initial.feed === "direct" || !inChat(community, initial) ? "To act, go to " : "To act, open the message in Chat or go to "}<Link to="/c/$slug/admin/members-and-invitations" params={{ slug: community.slug }}>Members &amp; Invitations</Link>, then come back to record what you decided.</p>} />
-  </>;
+  </AdminSection>;
 }

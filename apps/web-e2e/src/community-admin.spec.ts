@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import sharp from "sharp";
-import { backLink, createCommunity, goToYourCommunities, signIn, signOut, signUp } from "./fixtures.js";
+import { breadcrumbLink, createCommunity, goToYourCommunities, signIn, signOut, signUp } from "./fixtures.js";
 
 test("owners manage community settings without publishing drafts or changing community links", async ({ page }) => {
   // Each repeat of this journey (--repeat-each) gets its own account and community, so the community link is known.
@@ -30,7 +30,7 @@ test("owners manage community settings without publishing drafts or changing com
   await page.getByRole("radio", { name: "Ink", exact: true }).check();
   await expect(preview).toHaveAttribute("data-theme", "ink");
   await expect(frame).toHaveAttribute("data-theme", "clay");
-  await (await backLink(page, "Back to Admin")).click();
+  await (await breadcrumbLink(page, "Back to Admin")).click();
   await main.getByRole("link", { name: "Appearance", exact: true }).click();
   await expect(page.getByRole("radio", { name: "Clay", exact: true })).toBeChecked();
   await page.getByRole("radio", { name: "Ink", exact: true }).check();
@@ -58,7 +58,7 @@ test("owners manage community settings without publishing drafts or changing com
     await otherTab.close();
   }
 
-  await (await backLink(page, "Back to Admin")).click();
+  await (await breadcrumbLink(page, "Back to Admin")).click();
   await main.getByRole("link", { name: "Community Details", exact: true }).click();
   await page.getByLabel("Community name", { exact: true }).fill("New " + name);
   await page.getByLabel("Community purpose", { exact: true }).fill("Share meals and learn from each other.");
@@ -102,12 +102,12 @@ test("owners manage community settings without publishing drafts or changing com
   await expect(page.getByLabel("Community guidelines", { exact: true })).toHaveValue("Ask before sharing someone’s story.");
   await expect(page).toHaveURL(new RegExp(admin + "/community-details$"));
 
-  await (await backLink(page, "Back to Admin")).click();
+  await (await breadcrumbLink(page, "Back to Admin")).click();
   await main.getByRole("link", { name: "Privacy & Access", exact: true }).click();
   await expect(page.getByText(/members can share an individual date with members they select or with all community members, when the field allows it/i)).toBeVisible();
   await main.getByRole("link", { name: "Profile Fields", exact: true }).click();
   await expect(page.getByRole("button", { name: "Add date", exact: true })).toBeVisible();
-  await (await backLink(page, "Back to Admin")).click();
+  await (await breadcrumbLink(page, "Back to Admin")).click();
   await main.getByRole("link", { name: "Privacy & Access", exact: true }).click();
   await expect(page.getByText(/archiving a field clears its existing sharing choices/i)).toBeVisible();
   await main.getByRole("link", { name: "Members & Invitations", exact: true }).click();
