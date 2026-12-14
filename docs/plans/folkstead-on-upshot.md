@@ -44,7 +44,7 @@ declared under `## Slice fields` in [the planning index](../plans.md) (#264).
    `npx github:octadecimal/upshot#<sha> plans check|status|ready`. The pin is a
    current `main` commit until the user tags `v2.0.0`, then moves to the tag.
    Any Folkstead-only check Upshot lacks is kept, or shown to be covered
-   (user, Dec 14, 2026).
+   (user, Dec 14, 2026). The move to the tag is replaced by Decision 8.
 3. Branch names drop the `dh/` prefix and use Upshot's exact names:
    `plan-<subject>`, `<plan>-<id>`, and `build-<plan>` (user, Dec 14, 2026).
 4. `AGENTS.md` defers to Upshot for the plan handoff, the build pick, the
@@ -62,6 +62,13 @@ declared under `## Slice fields` in [the planning index](../plans.md) (#264).
    Upshot's plan format and stays for its history; its unbuilt `show` slice
    becomes `not kept`. `docs/plan-template.md` is deleted, since Upshot's
    template replaces it (user, Dec 14, 2026).
+8. The pin is always a full 40-character commit SHA, never a tag, because a
+   tag can move (Upshot's Decision 58, confirmed by the user in
+   octadecimal/upshot#44). It lives in one place, a `package.json` script
+   named `upshot`, which `AGENTS.md` and CI call without repeating the SHA, as
+   Upshot's `docs/adopting.md`, "3. The pinned command and CI", describes.
+   After the user tags 2.0.0, a one-line change moves the pin to the commit
+   the tag points at (Dec 14, 2026).
 
 ## Slices
 
@@ -150,25 +157,53 @@ slice here merges `after testing`, the proof is still owed: the build's
 Finish PR leaves this plan `active` and says so, and the next `on green`
 slice any `upshot-build` run merges supplies it.
 
-### Slice 3: Pin to the v2.0.0 tag
+### Slice 3: Pin in one place
 
 - **Status:** proposed
-- **Depends on:** Slice 1
-- **Gates:** the user tags `v2.0.0` on `octadecimal/upshot`
+- **Depends on:** Slice 2
+
+**Outcome** The Upshot pin lives only in a `package.json` script, at a current
+`main` commit, and everyone runs the plan tools through it.
+
+The slice covers:
+
+- Add `"upshot": "npx --yes github:octadecimal/upshot#<full sha>"` to
+  `package.json` scripts, at the head of `octadecimal/upshot` `main` when the
+  slice is built (`4977ddc74dd3d32cdc83183dfe3e95ca057890e0` on Dec 14, 2026,
+  with all 21 Upshot 2.0 slices merged), per Decision 8.
+- The Hygiene step runs the script before any install, and `AGENTS.md` names
+  the script command, such as `npm run upshot -- plans check`, with no SHA in
+  either. Slice 1's rule that the SHA lives in `AGENTS.md` and `ci.yml` is
+  replaced: the SHA appears only in `package.json`.
+- Confirm that the command runs in a fresh checkout before `pnpm install`,
+  with the `packageManager` field present, on the CI runner and locally on
+  Windows. If `npm run` refuses in this pnpm repository, use `pnpm upshot` and
+  name that in `AGENTS.md` instead.
+
+**Verify** Hygiene passes with the script. `plans check`, `plans status`, and
+`plans ready --all` run locally through it. A search finds the SHA only in
+`package.json`.
+
+### Slice 4: Pin to the 2.0.0 commit
+
+- **Status:** proposed
+- **Depends on:** Slice 3
+- **Gates:** the user tags 2.0.0 on `octadecimal/upshot`
 
 **Outcome** Folkstead runs the released Upshot plan tools.
 
-The slice moves the pin in `AGENTS.md` and `ci.yml` from the `main` commit to
-`v2.0.0` (Decision 2), and nothing else.
+The slice replaces the SHA in the `package.json` `upshot` script with the full
+commit SHA that the 2.0.0 tag points at (Decision 8), and nothing else. The
+pin stays a SHA, not the tag.
 
-**Verify** Hygiene passes with the tag, and `plans check` passes locally with
-the same command.
+**Verify** Hygiene passes at the new pin, and `plans check` passes locally
+through the script.
 
 ## Considered and set aside
 
-- **Keeping `pnpm plans:*` as aliases for the pinned command.** One more place
-  to hold the pin, and the Hygiene job installs no dependencies, so CI could
-  not use the alias anyway.
+- **Keeping `pnpm plans:*` as aliases for the pinned command.** Set aside in
+  Slice 1, then replaced by Decision 8's single `upshot` script, since a
+  script runs without installing dependencies.
 - **Upshot as a pinned dev dependency.** The lockfile would hold the pin, but
   Hygiene would need a full install to check Markdown.
 - **A separate slice for the merge-queue proof.** Any real `on green` slice
