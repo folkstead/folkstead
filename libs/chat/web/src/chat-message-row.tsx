@@ -25,24 +25,24 @@ type ChatCardProps = {
 function ChatMeetupCard({ meetup, slug, navigate, id }: ChatCardProps & { meetup: SharedMeetup }) {
   return <div className="chat-card" id={id}>
     <span className="chat-card-kind">Meetup</span>
-    <a href={`/c/${encodeURIComponent(slug)}/meetups/${encodeURIComponent(meetup.id)}`} onClick={clientLink(navigate)}>{meetup.title}</a>
+    <a className="item-title" href={`/c/${encodeURIComponent(slug)}/meetups/${encodeURIComponent(meetup.id)}`} onClick={clientLink(navigate)}>{meetup.title}</a>
     <MeetupTime meetup={meetup} />
     <MeetupStatus meetup={meetup} />
   </div>;
 }
 
 function ChatMessageMeetup({ meetup, ...props }: ChatCardProps & { meetup: SharedMeetupCard }) {
-  if (!meetup.available) return <p className="chat-gone" id={props.id}>This meetup is no longer available.</p>;
+  if (!meetup.available) return <p className="hint chat-gone" id={props.id}>This meetup is no longer available.</p>;
   return <ChatMeetupCard meetup={meetup} {...props} />;
 }
 
 function ChatThreadCard({ thread, slug, navigate, id }: ChatCardProps & { thread: SharedThread }) {
   if (!thread.available) {
-    return <p className="chat-gone" id={id}>This discussion is no longer available.</p>;
+    return <p className="hint chat-gone" id={id}>This discussion is no longer available.</p>;
   }
   return <div className="chat-card" id={id}>
     <span className="chat-card-kind">Discussion</span>
-    <a href={`/c/${encodeURIComponent(slug)}/conversations/${encodeURIComponent(thread.id)}`} onClick={clientLink(navigate)}>{thread.title}</a>
+    <a className="item-title" href={`/c/${encodeURIComponent(slug)}/conversations/${encodeURIComponent(thread.id)}`} onClick={clientLink(navigate)}>{thread.title}</a>
   </div>;
 }
 
@@ -86,7 +86,7 @@ export function ChatMessageRow({ message, community, source, navigate, highlight
   const name = message.author?.displayName ?? "Former member";
   const markers = <>{message.edited && !message.removed && <span className="meta"> · Edited</span>}{message.pinned && !message.removed && <span className="meta"> · Pinned</span>}</>;
   const owner = community.membership.role === "owner";
-  const quotation = message.quote && <blockquote className="chat-quote"><a href={source.messageUrl(message.quote.messageId)} onClick={clientLink(navigate)}>
+  const quotation = message.quote && <blockquote className="hint chat-quote"><a href={source.messageUrl(message.quote.messageId)} onClick={clientLink(navigate)}>
     <p>{message.quote.unavailable ? "Original message unavailable" : message.quote.body}</p>
     {message.quote.edited && !message.quote.unavailable && <span className="meta">Edited</span>}
   </a></blockquote>;
@@ -113,7 +113,7 @@ export function ChatMessageRow({ message, community, source, navigate, highlight
     </p>}
     {!grouped && quotation}
     {!message.removed && message.photo && <ChatPhoto message={message} photo={message.photo} messagePath={source.base + "/messages/" + encodeURIComponent(message.id)} name={name} />}
-    {!message.removed && message.photoHidden && !message.body && <p className="chat-gone">This photo is no longer available.</p>}
+    {!message.removed && message.photoHidden && !message.body && <p className="hint chat-gone">This photo is no longer available.</p>}
     {message.removed ? <p className="reading-text">Message removed</p> : message.body && <MessageText body={message.body} mentions={message.mentions} />}
     {!message.removed && message.meetup && <ChatMessageMeetup meetup={message.meetup} slug={community.slug} navigate={navigate} />}
     {!message.removed && message.thread && <ChatThreadCard thread={message.thread} slug={community.slug} navigate={navigate} />}
@@ -140,7 +140,7 @@ export function ChatCelebrationRow({ message, community, source, navigate, highl
     parseMessage={source.parse.message} shareLink={urls.share(source.messageUrl(message.id))} fallbackText={attachmentQuote(message)}
     canPost={source.canPost} canReact={source.canReact} canPin={false} canRemove={false} report={undefined} mentions={undefined}
     highlighted={highlighted} grouped={false} onReply={onReply} onChanged={onChanged}>
-    {message.quote && <blockquote className="chat-quote"><a href={source.messageUrl(message.quote.messageId)} onClick={clientLink(navigate)}>
+    {message.quote && <blockquote className="hint chat-quote"><a href={source.messageUrl(message.quote.messageId)} onClick={clientLink(navigate)}>
       <p>{message.quote.unavailable ? "Original message unavailable" : message.quote.body}</p>
     </a></blockquote>}
     <p className="chat-message-meta"><span className="avatar" aria-hidden="true"><Icon name="sparkles" size={16} /></span><span className="author">Celebration</span></p>

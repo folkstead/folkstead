@@ -67,7 +67,7 @@ export function AppearancePage({ community }: { community: Community }) {
   return <>
     <PageHeader eyebrow={community.name} title="Appearance">Choose your community’s theme.</PageHeader>
     <div className="layout">
-      <form className="panel form-stack" aria-busy={action.pending} data-release-editing={(!!draft && draft.theme !== draft.expectedTheme) || action.pending || undefined} onSubmit={(event) => {
+      <form className="panel form-stack appearance-settings" aria-busy={action.pending} data-release-editing={(!!draft && draft.theme !== draft.expectedTheme) || action.pending || undefined} onSubmit={(event) => {
         event.preventDefault();
         if (draft) action.save(draft);
       }}>
@@ -104,7 +104,7 @@ export function ChatHistoryForm({ community, chatHistory }: { community: Communi
         </label>)}
       </div>
     </fieldset>
-    <p className="hint">Changing this applies to people who join from now on. Current members keep the history they can already read.</p>
+    <p>Changing this applies to people who join from now on. Current members keep the history they can already read.</p>
     <SettingsSave {...action} changed={changed} />
   </form>;
 }
@@ -134,7 +134,7 @@ export function MilestoneCelebrationsForm({ community, settings }: { community: 
       </>,
     }} />
     {noFields && <p className="hint">Add a full date under Profile Fields to celebrate it.</p>}
-    <p className="hint">Changing the date clears members’ choices for the old one.</p>
+    <p>Changing the date clears members’ choices for the old one.</p>
     <SettingsSave {...action} changed={changed} />
   </form>;
 }

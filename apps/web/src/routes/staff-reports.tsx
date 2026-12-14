@@ -36,6 +36,6 @@ export function StaffReportPage({ initial }: { initial: StaffChatReportItem }) {
     <PageHeader title="Report Details" />
     <ReportDetailView key={initial.id} initial={initial} path={"/api/staff/chat-reports/" + encodeURIComponent(initial.id)}
       schema={staffChatReportItemSchema} outcomes={staffOutcomes} messageLink={() => null}
-      guidance={<p className="hint">{staffNote}</p>} />
+      guidance={<p>{staffNote}</p>} />
   </>;
 }

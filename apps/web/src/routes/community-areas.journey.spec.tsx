@@ -32,7 +32,7 @@ const texts = (selector: string) => Array.from(container.querySelectorAll(select
 const desktopTabs = () => texts('nav[aria-label="Community"] a');
 const phoneTabs = () => texts('nav[aria-label="Community mobile"] > a');
 const moreTabs = () => texts(".community-more-menu a");
-const moreExists = () => button("More") !== undefined;
+const withHelp = (tabs: string[]) => [...tabs, "Help"];
 
 function mockCommunity(unread?: Handler, extra: Handler = () => Response.json({})) {
   return mockApi((path, options) => path === "/api/communities/" + first.slug ? Response.json(first) : extra(path, options), unread);
@@ -42,29 +42,29 @@ describe("the tab bars", () => {
   it("show every tab to an owner, with the first three in the phone bar and the rest under More", async () => {
     mockCommunity();
     await visitAreas(communityAreas, "/c/sunday-table/home");
-    expect(desktopTabs()).toEqual(labels);
+    expect(desktopTabs()).toEqual(withHelp(labels));
     expect(phoneTabs()).toEqual(labels.slice(0, 3));
     await interact(() => button("More")?.click());
-    expect(moreTabs()).toEqual(labels.slice(3));
-    expect(Array.from(container.querySelectorAll(".community-more-menu a"), (link) => link.querySelector("svg[aria-hidden='true']") !== null)).toEqual(labels.slice(3).map(() => true));
+    expect(moreTabs()).toEqual(withHelp(labels.slice(3)));
+    expect(Array.from(container.querySelectorAll(".community-more-menu a"), (link) => link.querySelector("svg[aria-hidden='true']") !== null)).toEqual(withHelp(labels.slice(3)).map(() => true));
   });
 
   it.each([["Meetups", "meetups"], ["Chat", "chat"], ["Discussions", "discussions"], ["Members", "members"]] as const)("have no %s tab, anywhere, when that area is off", async (label, area) => {
     mockCommunity();
     await visitAreas(without(area), "/c/sunday-table/home");
     const remaining = labels.filter((name) => name !== label);
-    expect(desktopTabs()).toEqual(remaining);
+    expect(desktopTabs()).toEqual(withHelp(remaining));
     expect(phoneTabs()).toEqual(remaining.slice(0, 3));
     await interact(() => button("More")?.click());
-    expect(moreTabs()).toEqual(remaining.slice(3));
+    expect(moreTabs()).toEqual(withHelp(remaining.slice(3)));
   });
 
   it("give a member no Admin tab", async () => {
     mockCommunity();
     await visitAreas(communityAreas, "/c/sunday-table/home", member);
-    expect(desktopTabs()).toEqual(labels.slice(0, -1));
+    expect(desktopTabs()).toEqual(withHelp(labels.slice(0, -1)));
     await interact(() => button("More")?.click());
-    expect(moreTabs()).toEqual(labels.slice(3, -1));
+    expect(moreTabs()).toEqual(withHelp(labels.slice(3, -1)));
   });
 
   describe("with the owner's order", () => {
@@ -74,24 +74,24 @@ describe("the tab bars", () => {
     it("follow it in both bars, with Home first and Admin last", async () => {
       mockCommunity();
       await visitAreas(communityAreas, "/c/sunday-table/home", { tabOrder });
-      expect(desktopTabs()).toEqual(arranged);
+      expect(desktopTabs()).toEqual(withHelp(arranged));
       expect(phoneTabs()).toEqual(["Home", "Profile", "Members"]);
       await interact(() => button("More")?.click());
-      expect(moreTabs()).toEqual(["Chat", "Meetups", "Discussions", "Admin"]);
+      expect(moreTabs()).toEqual(["Chat", "Meetups", "Discussions", "Admin", "Help"]);
     });
 
     it("show a member the same order with no Admin", async () => {
       mockCommunity();
       await visitAreas(communityAreas, "/c/sunday-table/home", { ...member, tabOrder });
-      expect(desktopTabs()).toEqual(arranged.slice(0, -1));
+      expect(desktopTabs()).toEqual(withHelp(arranged.slice(0, -1)));
       await interact(() => button("More")?.click());
-      expect(moreTabs()).toEqual(["Chat", "Meetups", "Discussions"]);
+      expect(moreTabs()).toEqual(["Chat", "Meetups", "Discussions", "Help"]);
     });
 
     it("keep Home first and Admin last even when the order names them", async () => {
       mockCommunity();
       await visitAreas(communityAreas, "/c/sunday-table/home", { tabOrder: ["admin", "chat", "home"] });
-      expect(desktopTabs()).toEqual(["Home", "Chat", "Meetups", "Discussions", "Members", "Profile", "Admin"]);
+      expect(desktopTabs()).toEqual(["Home", "Chat", "Meetups", "Discussions", "Members", "Profile", "Admin", "Help"]);
     });
 
     it("show the Profile icon on the phone bar", async () => {
@@ -102,12 +102,13 @@ describe("the tab bars", () => {
     });
   });
 
-  it("leave out More when every tab fits in the phone bar", async () => {
+  it("keep Help under More when every community tab fits in the phone bar", async () => {
     mockCommunity();
     await visitAreas(without("discussions", "members", "profile", "admin"), "/c/sunday-table/home");
-    expect(desktopTabs()).toEqual(["Home", "Meetups", "Chat"]);
+    expect(desktopTabs()).toEqual(["Home", "Meetups", "Chat", "Help"]);
     expect(phoneTabs()).toEqual(["Home", "Meetups", "Chat"]);
-    expect(moreExists()).toBe(false);
+    await interact(() => button("More")?.click());
+    expect(moreTabs()).toEqual(["Help"]);
   });
 
   it("mark Home only on its own page, and More for a page under it", async () => {

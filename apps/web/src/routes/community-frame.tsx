@@ -47,8 +47,8 @@ export function CommunityFrame({ community, areas = communityAreas }: { communit
   const barTabs = tabs.slice(0, phoneBarTabs);
   const moreTabs = tabs.slice(phoneBarTabs);
   const sectionArea = areaForPath(section, areas);
-  // More is marked for the pages under it, for Invitations (reached from Admin and Home), and for an area's page that has no tab here, such as a member's profile with the directory off.
-  const secondaryActive = section === "invitations" || moreTabs.some(({ path }) => path === section)
+  // More is marked for Help, Invitations, secondary tabs, and area pages without a tab.
+  const secondaryActive = section === "help" || section === "invitations" || moreTabs.some(({ path }) => path === section)
     || (sectionArea !== undefined && !tabs.some(({ area }) => area === sectionArea.id));
   const onCount = useCallback((area: AreaId, count: number) => {
     setCounts((current) => current[area] === count ? current : { ...current, [area]: count });
@@ -78,12 +78,13 @@ export function CommunityFrame({ community, areas = communityAreas }: { communit
       {tabs.map((tab) => count(tab) > 0 && <span key={tab.area} className="sr-only" id={`${unreadId}-${tab.area}`}>{count(tab)} unread in {tab.label}</span>)}
       <nav className="community-nav" aria-label="Community" ref={tabsRef}>
         {tabs.map((tab) => <TabLink key={tab.area} tab={tab} params={params} describedBy={describedBy(tab)}>{tab.label}{badge(tab)}</TabLink>)}
+        <Link to="/c/$slug/help" params={params}>Help</Link>
       </nav>
       <nav className="community-mobile-nav" aria-label="Community mobile">
         {barTabs.map((tab) => <TabLink key={tab.area} tab={tab} params={params} describedBy={describedBy(tab)}>
           <TabIcon tab={tab} /><span>{tab.label}</span>{badge(tab)}
         </TabLink>)}
-        {moreTabs.length > 0 && <div
+        <div
           className="community-mobile-more"
           ref={moreRef}
           onBlur={(event) => {
@@ -98,8 +99,9 @@ export function CommunityFrame({ community, areas = communityAreas }: { communit
           </button>
           {moreOpen && <div className="community-more-menu" id="community-more-menu">
             {moreTabs.map((tab) => <TabLink key={tab.area} tab={tab} params={params} onClick={closeMore}><TabIcon tab={tab} /><span>{tab.label}</span></TabLink>)}
+            <Link to="/c/$slug/help" params={params} onClick={closeMore}><Icon name="help" size={19} /> <span>Help</span></Link>
           </div>}
-        </div>}
+        </div>
       </nav>
       <Outlet key={community.id} />
       {/* After the page, so the page's own requests and streams start first, as they did when this work was in the frame itself. */}

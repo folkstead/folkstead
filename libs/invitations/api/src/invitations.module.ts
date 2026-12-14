@@ -12,6 +12,7 @@ interface InvitationsConfig {
 @Module({
   controllers: [InvitationsController],
   providers: [SessionGuard, MembershipGuard, InvitationsService],
+  exports: [InvitationsService],
 })
 export class InvitationsModule {
   /**
