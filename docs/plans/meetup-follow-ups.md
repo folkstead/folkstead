@@ -622,37 +622,27 @@ Rules:
 
 ## 13. Shared Meetup photos
 
-- **Status:** in progress
+- **Status:** merged in #342
 - **Depends on:** chat-follow-ups/1
 - **Parity:** M11, S2, C13
 - **Merge:** on green
 
-Picked for a build by the user on Dec 13, 2026.
+Invited members can upload, view, report, and share Meetup photos into
+Community Chat after a confirmed Meetup starts. The organizer can close
+uploads while keeping the gallery available. Owners can hide Meetup photos
+through Features.
 
-Use the **Shared photos** scene in the [selected mockup](mockups/meetup-follow-ups/9.html).
-Reuse the protected uploads from Chat follow-ups Slice 1.
+Rules:
 
-Closes only the photo part of C13.
-
-Reference: [`meetup-photos.ts`](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/server/src/meetup-photos.ts).
-
-**Outcome** Once a confirmed Meetup has started, members who were invited can
-add photos to it and see each other's.
-
-- Uses the protected uploads, limits, and viewer from
-  [Chat follow-ups](chat-follow-ups.md#protected-uploads).
-- Each upload asks the member to confirm they have permission from the people
-  in the photo.
-- The uploader removes their own photo. The organizer, the owner, and admins
-  can remove any, and the organizer can close uploads.
-- A member can report a photo. Reports follow
-  [member reporting](community-chat.md#slice-4--member-reporting), with the
-  photo as evidence for 30 days.
-- A member can share a Meetup photo into Community Chat as a card.
-- The owner can turn Meetup photos off for the community.
-
-**Verify** No uploads before the start; the permission step; removal by each
-role; the report path; isolation; and a retry that uploads once.
+- An ordinary Meetup invites active members whose current community membership
+  began by the confirmed start, including its active organizer. Gallery, report
+  preview, protected content, and Chat use the same invitation rule.
+- Each upload requires permission from recognizable people. A retry reuses the
+  same upload, and the protected photo store strips metadata.
+- The uploader, organizer, owner, and admins can remove a photo. Removal enters
+  Activity Log, and the moderation permission grants removal of the exact photo.
+- Existing report audiences can read evidence for 30 days after submission,
+  even after the live photo is removed or the feature is turned off.
 
 ## 14. Video rooms
 

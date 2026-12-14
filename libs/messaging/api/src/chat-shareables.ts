@@ -1,6 +1,7 @@
 import type { DynamicModule } from "@nestjs/common";
 import { Module } from "@nestjs/common";
 import type { QuickInviteChat } from "#contracts/quick-invite";
+import type { MeetupPhotoCard } from "#contracts/meetup-photo";
 import type { SharedMeetup } from "#contracts/meetup";
 import type { Database } from "#platform/api";
 import type { community } from "#platform/api/schema";
@@ -14,6 +15,7 @@ export const CHAT_SHAREABLES = Symbol("chat-shareables");
 export interface ChatShareKinds {
   thread: { id: string; title: string };
   meetup: SharedMeetup;
+  "meetup-photo": Extract<MeetupPhotoCard, { available: true }>;
   "quick-invite": QuickInviteChat;
 }
 export type ChatShareKind = keyof ChatShareKinds;

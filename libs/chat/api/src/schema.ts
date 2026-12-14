@@ -52,6 +52,7 @@ export const chatMessage = sqliteTable("chat_message", {
   noticeShared: integer("notice_shared", { mode: "boolean" }),
   // Keep the reference when the invite is removed, so the feed can still show an unavailable card.
   quickInviteId: text("quick_invite_id"),
+  meetupPhotoId: text("meetup_photo_id"),
   // A celebration card is a message-like entry that members can react to and reply to. The notice columns stay null, because
   // SQLite cannot change the notice shape check without rebuilding the table; this column carries its own check instead.
   cardKind: text("card_kind", { enum: ["celebration"] }),
@@ -68,6 +69,7 @@ export const chatMessage = sqliteTable("chat_message", {
   uniqueIndex("chat_message_create_operation").on(table.communityId, table.feed, table.authorId, table.createOperationKey),
   index("chat_message_timeline").on(table.communityId, table.feed, table.sequence),
   index("chat_message_quote").on(table.communityId, table.feed, table.quoteMessageId),
+  index("chat_message_meetup_photo").on(table.communityId, table.meetupPhotoId).where(sql`${table.meetupPhotoId} is not null`),
   uniqueIndex("chat_message_quick_invite").on(table.communityId, table.quickInviteId)
     .where(sql`${table.quickInviteId} is not null`),
   index("chat_message_pins").on(table.communityId, table.feed, table.pinnedAt, table.id),
@@ -149,7 +151,7 @@ export const chatPhoto = sqliteTable("chat_photo", {
   width: integer("width").notNull(),
   height: integer("height").notNull(),
   // Where the photo was uploaded for: a message claims only a photo staged for its own place.
-  place: text("place", { enum: ["community", "announcements", "direct", "discussion"] }).notNull().default("community"),
+  place: text("place", { enum: ["community", "announcements", "direct", "discussion", "meetup"] }).notNull().default("community"),
   messageId: text("message_id"),
   createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
   // The file goes once the photo is discarded (its message removed, or never sent) and no report needs it any longer.
@@ -285,6 +287,41 @@ export const chatMessageReport = sqliteTable("chat_message_report", {
   index("chat_message_report_review").on(table.communityId, table.submittedAt, table.id),
   index("chat_message_report_reporter").on(table.communityId, table.reporterId, table.submittedAt),
   index("chat_message_report_expiry").on(table.expiresAt),
+]);
+
+// A report about a gallery upload rather than a message. It shares the moderation queue and retains the same protected image.
+export const meetupPhotoReport = sqliteTable("meetup_photo_report", {
+  id: text("id").primaryKey(),
+  communityId: text("community_id").notNull(),
+  photoId: text("photo_id").notNull(),
+  reporterId: text("reporter_id").notNull(),
+  reportedId: text("reported_id").notNull(),
+  audience: text("audience", { enum: ["owners", "moderators", "staff"] }).notNull(),
+  operationKey: text("operation_key").notNull(),
+  fingerprint: text("fingerprint").notNull(),
+  meetupTitle: text("meetup_title"),
+  evidencePhotoId: text("evidence_photo_id").references(() => chatPhoto.id),
+  reason: text("reason"),
+  submittedAt: integer("submitted_at", { mode: "timestamp_ms" }).notNull(),
+  expiresAt: integer("expires_at", { mode: "timestamp_ms" }).notNull(),
+  status: text("status", { enum: ["open", "resolved"] }).notNull().default("open"),
+  version: integer("version").notNull().default(1),
+  outcome: text("outcome", { enum: ["no-action", "message-removed", "member-action", "community-suspended", "account-suspended"] }),
+  note: text("note"),
+  resolvedAt: integer("resolved_at", { mode: "timestamp_ms" }),
+  resolverId: text("resolver_id"),
+  resolvedByStaffId: text("resolved_by_staff_id").references(() => user.id),
+  resolveOperationKey: text("resolve_operation_key"),
+  resolveFingerprint: text("resolve_fingerprint"),
+}, (table) => [
+  foreignKey({ columns: [table.communityId, table.reporterId], foreignColumns: [membership.communityId, membership.id] }),
+  foreignKey({ columns: [table.communityId, table.reportedId], foreignColumns: [membership.communityId, membership.id] }),
+  foreignKey({ columns: [table.communityId, table.resolverId], foreignColumns: [membership.communityId, membership.id] }),
+  uniqueIndex("meetup_photo_report_operation").on(table.communityId, table.reporterId, table.operationKey),
+  uniqueIndex("meetup_photo_report_open").on(table.communityId, table.photoId, table.reporterId).where(sql`${table.status} = 'open'`),
+  index("meetup_photo_report_review").on(table.communityId, table.submittedAt, table.id),
+  index("meetup_photo_report_reporter").on(table.communityId, table.reporterId, table.submittedAt),
+  index("meetup_photo_report_expiry").on(table.expiresAt),
 ]);
 
 // Saved mention spans, one row per span, written with the text they belong to. `member_id` null on a chat message

@@ -34,15 +34,18 @@ export const createChatMessageSchema = z.object({
   body: z.string().trim().max(2_000).default(""),
   quoteMessageId: z.uuid().optional(),
   meetupId: z.uuid().optional(),
+  meetupPhotoId: z.uuid().optional(),
   threadId: z.uuid().optional(),
   photoId: z.uuid().optional(),
   poll: createChatPollSchema.optional(),
-}).refine(({ meetupId, threadId, photoId, poll }) => [meetupId, threadId, photoId, poll].filter((item) => item !== undefined).length <= 1, {
+}).refine(({ meetupId, meetupPhotoId, threadId, photoId, poll }) => [meetupId, meetupPhotoId, threadId, photoId, poll].filter((item) => item !== undefined).length <= 1, {
   path: ["threadId"], message: "A message can have one attachment.",
-}).refine(({ body, meetupId, threadId, photoId, poll }) => body.length > 0 || [meetupId, threadId, photoId, poll].some((item) => item !== undefined), {
+}).refine(({ body, meetupId, meetupPhotoId, threadId, photoId, poll }) => body.length > 0 || [meetupId, meetupPhotoId, threadId, photoId, poll].some((item) => item !== undefined), {
   path: ["body"], message: "Enter a message or attach a photo or Meetup.",
 }).refine(({ body, poll }) => !poll || !body, {
   path: ["body"], message: "Enter the question in the poll.",
+}).refine(({ body, meetupPhotoId, quoteMessageId }) => !meetupPhotoId || (!body && !quoteMessageId), {
+  path: ["meetupPhotoId"], message: "Send a Meetup photo as its own card.",
 });
 export type CreateChatMessage = z.infer<typeof createChatMessageSchema>;
 

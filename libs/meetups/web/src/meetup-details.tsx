@@ -14,6 +14,7 @@ import { answerLabels, declineReasonLabels, meetupCompleted, MeetupStatus, Meetu
 import { useDeviceCalendar } from "./device-calendar/use-device-calendar";
 import { meetupPath, useMeetupResource, useMeetupWrite } from "./resource";
 import { UsualTimesReminderLine } from "#usual-times/web";
+import { MeetupPhotosPanel } from "./meetup-photos";
 import { MeetupFeedbackPanel } from "./meetup-feedback";
 import { MeetupWelcomePanel } from "./meetup-welcome";
 import type { MeetupMessageAction } from "./meetup-welcome";
@@ -37,6 +38,7 @@ export function MeetupDetails({ community, initial, account, messageAction }: {
   const notice = useContext(NoticeContext);
   const router = useRouter();
   const calendarHint = useId();
+  const [galleryRefresh, setGalleryRefresh] = useState(0);
   const [expiredStart, setExpiredStart] = useState<number>();
   const [answeredRsvps, setAnsweredRsvps] = useState(0);
   const phone = useDeviceCalendar(account, community, meetup, unavailable, refresh);
@@ -101,7 +103,7 @@ export function MeetupDetails({ community, initial, account, messageAction }: {
   return (
     <>
       <div className="page-toolbar">
-        <Button variant="quiet" pending={refreshing} onClick={() => void refresh()}>Refresh</Button>
+        <Button variant="quiet" pending={refreshing} onClick={() => { void refresh(); setGalleryRefresh((current) => current + 1); }}>Refresh</Button>
       </div>
       <PageHeader eyebrow={community.name} title={meetup.title} ancestors={meetupAncestors(community.slug)} />
       <InlineError className="meetup-page-error">{refreshError}</InlineError>
@@ -232,6 +234,8 @@ export function MeetupDetails({ community, initial, account, messageAction }: {
           messageAction={hasFeature(community, "direct-messages") ? messageAction : undefined} />}
         {feedbackOn && meetup.feedback && <MeetupFeedbackPanel feedback={meetup.feedback} meetup={meetup} path={path} refreshing={refreshing} refresh={refresh}
           refreshError={refreshError} denyAccess={denyAccess} />}
+        {hasFeature(community, "meetup-photos") && meetup.status === "confirmed" && <MeetupPhotosPanel
+          key={community.id + "/" + meetup.id} community={community} meetup={meetup} upcoming={upcoming} refreshRevision={galleryRefresh} />}
       </div>
     </>
   );

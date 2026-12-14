@@ -1,5 +1,5 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
-import type { ClipboardEvent, MouseEvent, PointerEvent } from "react";
+import type { ClipboardEvent, MouseEvent, PointerEvent, ReactNode } from "react";
 import { chatPhotoHourlyLimit, chatPhotoMaxBytes } from "@folkstead/contracts/chat";
 import { chatPhotosOffCode, chatPhotoUploadSchema } from "@folkstead/contracts/chat";
 import type { ChatPhoto as StoredPhoto, ChatPhotoUpload } from "@folkstead/contracts/chat";
@@ -12,9 +12,9 @@ import { api, ApiError, formatPostedAt, urls } from "#platform/web";
  */
 
 /** Where a photo is being added; each place has its own owner switch and so its own wording when it is off. */
-export type PhotoPlace = "chat" | "direct" | "discussion";
+export type PhotoPlace = "chat" | "direct" | "discussion" | "meetup";
 
-const placeNames: Record<PhotoPlace, string> = { chat: "Community Chat", direct: "direct messages", discussion: "Discussions" };
+const placeNames: Record<PhotoPlace, string> = { chat: "Community Chat", direct: "direct messages", discussion: "Discussions", meetup: "Meetups" };
 const photoTypes = new Set(["image/jpeg", "image/png", "image/webp"]);
 const photoTooLarge = "This photo is too large. Choose one under 8 MB.";
 const notAPhoto = "This file is not a photo. Choose a JPEG, PNG, or WebP image.";
@@ -67,8 +67,8 @@ const keepInside = (event: PointerEvent) => event.stopPropagation();
 /** What the bubble and viewer read of the post that holds the photo: its caption and when it was posted. */
 type PhotoPost = { body: string | null; createdAt: string };
 
-function PhotoViewer({ message, name, src, photo, onClose }: {
-  message: PhotoPost; name: string; src: string; photo: StoredPhoto; onClose: () => void;
+export function PhotoViewer({ message, name, src, photo, onClose, children }: {
+  message: PhotoPost; name: string; src: string; photo: StoredPhoto; onClose: () => void; children?: ReactNode;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const descriptionId = useId();
@@ -98,14 +98,18 @@ function PhotoViewer({ message, name, src, photo, onClose }: {
     </div>
     <div className="chat-photo-stage"><img src={src} alt="" width={photo.width} height={photo.height} draggable={false} /></div>
     {message.body && <p className="chat-photo-caption reading-text" id={descriptionId}>{message.body}</p>}
+    {children}
   </dialog>;
 }
 
 /** A post's photo: a button that fills the bubble at its stored proportions and opens the photo full size. */
 export function ChatPhoto({ message, photo, messagePath, name }: { message: PhotoPost; photo: StoredPhoto; messagePath: string; name: string }) {
+  return <ProtectedPhoto message={message} photo={photo} src={chatPhotoUrl(messagePath)} name={name} />;
+}
+
+export function ProtectedPhoto({ message, photo, src, name }: { message: PhotoPost; photo: StoredPhoto; src: string; name: string }) {
   const [open, setOpen] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
-  const src = chatPhotoUrl(messagePath);
   return <>
     <button type="button" ref={trigger} className="chat-photo" data-hold-through aria-haspopup="dialog"
       aria-label={"Photo from " + name + (message.body ? ": " + excerpt(message.body) : "") + ". Open full size"}

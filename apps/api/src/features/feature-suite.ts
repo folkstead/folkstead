@@ -350,6 +350,11 @@ export const featureSuite: readonly FeatureSuiteEntry[] = [
     ],
   },
   {
+    id: "meetup-photos",
+    records: upcomingMeetup,
+    endpoints: [{ method: "GET", path: (world) => meetupsPath(world) + "/" + world.records["meetupId"] + "/photos" }],
+  },
+  {
     id: "attendee-names",
     endpoints: [
       { method: "GET", path: sharingPath },

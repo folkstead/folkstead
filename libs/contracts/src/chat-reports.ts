@@ -16,7 +16,7 @@ export const chatReportMineLimit = 50;
 
 // Where the reported message was: one of the shared feeds, or a direct message. A direct-message report
 // carries only that message's text; reviewers never get its conversation or a link to it.
-export const chatReportFeedSchema = z.enum([...chatFeedSchema.options, "direct"]);
+export const chatReportFeedSchema = z.enum([...chatFeedSchema.options, "direct", "meetup-photo"]);
 export type ChatReportFeed = z.infer<typeof chatReportFeedSchema>;
 
 export const chatReportStatusSchema = z.enum(["open", "resolved"]);
@@ -57,7 +57,7 @@ export type ChatReportMine = z.infer<typeof chatReportMineSchema>;
 
 export const chatReportEvidenceSchema = z.strictObject({
   text: z.string().nullable(),
-  attachment: z.strictObject({ kind: z.enum(["meetup", "discussion"]), title: z.string() }).nullable(),
+  attachment: z.strictObject({ kind: z.enum(["meetup", "discussion", "meetup-photo"]), title: z.string() }).nullable(),
   // The reported photo, readable by reviewers from the report's photo route until the evidence expires.
   photo: z.strictObject({ width: z.number().int().positive(), height: z.number().int().positive() }).nullable().optional(),
 });
@@ -95,6 +95,7 @@ export const chatReportDetailSchema = z.strictObject({
   ...reportFields,
   // Null for a direct-message report: reviewers get no live state or link for it.
   liveMessage: z.strictObject({ feed: chatFeedSchema, messageId: z.uuid(), state: z.enum(["available", "removed", "unavailable"]) }).nullable(),
+  moderationPhoto: z.strictObject({ id: z.uuid(), meetupId: z.uuid() }).optional(),
 });
 export type ChatReportDetail = z.infer<typeof chatReportDetailSchema>;
 
@@ -139,4 +140,4 @@ export const staffSessionSchema = z.strictObject({ staff: z.boolean() });
 export type StaffSession = z.infer<typeof staffSessionSchema>;
 
 /** What a reviewer and a reporter read for where the message was. */
-export const chatReportFeedLabels: Record<ChatReportFeed, string> = { community: "Community Chat", announcements: "Announcements", direct: "Direct message" };
+export const chatReportFeedLabels: Record<ChatReportFeed, string> = { community: "Community Chat", announcements: "Announcements", direct: "Direct message", "meetup-photo": "Meetup photo" };

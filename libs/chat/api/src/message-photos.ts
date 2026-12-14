@@ -1,11 +1,12 @@
 import { Inject, Injectable, Module } from "@nestjs/common";
 import type { DynamicModule } from "@nestjs/common";
-import { MESSAGE_PHOTOS } from "#messaging/api";
-import type { MessagePhotos, PhotoPlace } from "#messaging/api";
+import { MEETUP_PHOTO_REPORTS, MESSAGE_PHOTOS } from "#messaging/api";
+import type { MessagePhotos, PhotoPlace, PhotoPublication } from "#messaging/api";
 import type { Database } from "#platform/api";
 import { APP_CONFIG, DATABASE } from "#platform/api";
 import { ChatPhotoFiles } from "./chat-photo-files.js";
 import { claimedPhoto, claimPhoto, livePhoto, releasePhoto } from "./chat-photo-records.js";
+import { MeetupPhotoReportsService } from "./meetup-photo-reports.js";
 import { ChatPhotosService } from "./chat-photos.service.js";
 
 type Transaction = Parameters<Parameters<Database["transaction"]>[0]>[0];
@@ -19,8 +20,8 @@ export class ChatMessagePhotos implements MessagePhotos {
     @Inject(ChatPhotosService) private readonly store: ChatPhotosService,
   ) {}
 
-  upload(communityId: string, place: PhotoPlace, operationKey: string, data: unknown, authorize: (db: ReadDatabase) => { id: string }) {
-    return this.store.upload(communityId, place, operationKey, data, authorize);
+  upload(communityId: string, place: PhotoPlace, operationKey: string, data: unknown, authorize: (db: ReadDatabase) => { id: string }, publication?: PhotoPublication) {
+    return this.store.upload(communityId, place, operationKey, data, authorize, publication);
   }
 
   read(communityId: string, message: (db: ReadDatabase) => string | undefined) {
@@ -54,18 +55,20 @@ export class ChatMessagePhotos implements MessagePhotos {
 
 interface PhotoConfig {
   databasePath: string;
+  staffEmails?: readonly string[];
 }
 
 /** Provides `MESSAGE_PHOTOS`. Direct Messages and Discussions import it; the app passes the same module to both. */
 @Module({
-  providers: [ChatPhotoFiles, ChatPhotosService, ChatMessagePhotos, { provide: MESSAGE_PHOTOS, useExisting: ChatMessagePhotos }],
-  exports: [MESSAGE_PHOTOS],
+  providers: [ChatPhotoFiles, ChatPhotosService, ChatMessagePhotos, MeetupPhotoReportsService,
+    { provide: MESSAGE_PHOTOS, useExisting: ChatMessagePhotos }, { provide: MEETUP_PHOTO_REPORTS, useExisting: MeetupPhotoReportsService }],
+  exports: [MESSAGE_PHOTOS, MEETUP_PHOTO_REPORTS],
 })
 export class MessagePhotosModule {
   static register(db: Database, config: PhotoConfig): DynamicModule {
     return {
       module: MessagePhotosModule,
-      providers: [{ provide: DATABASE, useValue: db }, { provide: APP_CONFIG, useValue: config }],
+      providers: [{ provide: DATABASE, useValue: db }, { provide: APP_CONFIG, useValue: { staffEmails: [], ...config } }],
     };
   }
 }

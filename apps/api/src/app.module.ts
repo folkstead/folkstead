@@ -27,7 +27,7 @@ import { profilePhotoMaxBytes } from "#contracts/profile-photo";
 import { communityHelpBodyLimit } from "#contracts/community-help";
 import { openDatabase } from "./db/database.js";
 import { InvitationsModule } from "#invitations/api";
-import { activityIdeasLifecycle, MeetupsAreaSource, MeetupsModule, MeetupsShareable, quickInviteLifecycle, QuickInviteShareable } from "#meetups/api";
+import { activityIdeasLifecycle, MeetupsAreaSource, MeetupsModule, MeetupPhotosShareable, MeetupsShareable, quickInviteLifecycle, QuickInviteShareable } from "#meetups/api";
 import { profileDatesLifecycle, ProfileDatesModule } from "#profile-dates/api";
 import { availableToCallBadge, availableToCallLifecycle, UsualTimesModule } from "#usual-times/api";
 import { MembersModule } from "#members/api";
@@ -103,10 +103,10 @@ class AppModule {
     const push = pushDevices.availability() === "available"
       ? testPush ?? (config.webPush === "web" ? webPushProvider(config.origin) : syntheticPushProvider)
       : undefined;
-    const meetups = MeetupsModule.register(database.db, auth, chatPosts, members, scheduled, config.attendanceNoticeDelayMs, push && queueQuickInvitePush(pushFocus));
+    const meetups = MeetupsModule.register(database.db, auth, chatPosts, members, scheduled, config.attendanceNoticeDelayMs, push && queueQuickInvitePush(pushFocus), photos);
     const directMessages = DirectMessagesModule.register(database.db, auth, photos, push && queueDirectMessagePush(pushFocus));
     // What a Chat message can carry is listed here, not imported by Chat.
-    const shareables = chatShareablesFrom([conversations, meetups], [DiscussionsShareable, MeetupsShareable, QuickInviteShareable]);
+    const shareables = chatShareablesFrom([conversations, meetups], [DiscussionsShareable, MeetupsShareable, QuickInviteShareable, MeetupPhotosShareable]);
     const chat = ChatModule.register(database.db, auth, config, shareables, scheduled, members);
     // Core reads Home, unread totals, and the Communities Dashboard through the areas' sources; the same module objects are reused so Nest builds each once.
     const areaSources = areaSourcesFrom([chat, meetups], [ChatAreaSource, MeetupsAreaSource]);
@@ -160,7 +160,7 @@ export async function createApp(config: AppConfig, mail: MailService, inbox?: Te
       if (request.method === "OPTIONS" && request.get("access-control-request-method")) {
         response.set({
           "Access-Control-Allow-Methods": "GET, HEAD, POST, PUT, PATCH, DELETE",
-          "Access-Control-Allow-Headers": "content-type, idempotency-key, x-expected-logo-version, " + accountHeader,
+          "Access-Control-Allow-Headers": "content-type, idempotency-key, x-expected-logo-version, x-photo-consent, " + accountHeader,
           "Access-Control-Max-Age": "600",
         });
         response.status(204).end();
@@ -208,7 +208,7 @@ export async function createApp(config: AppConfig, mail: MailService, inbox?: Te
     });
   };
   // Photos in Community Chat and Announcements, in a direct message, and on a Discussion topic or reply.
-  server.post(["/api/communities/:id/chat/:feed/photos", "/api/communities/:id/direct-messages/:conversationId/photos", "/api/communities/:id/threads/photos"], photoUpload);
+  server.post(["/api/communities/:id/chat/:feed/photos", "/api/communities/:id/direct-messages/:conversationId/photos", "/api/communities/:id/threads/photos", "/api/communities/:id/meetups/:meetupId/photos"], photoUpload);
 
   const rawProfilePhoto = express.raw({ type: () => true, limit: profilePhotoMaxBytes, inflate: false });
   server.put("/api/communities/:id/members/me/photo", (request, response, next) => {

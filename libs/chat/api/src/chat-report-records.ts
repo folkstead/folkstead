@@ -9,7 +9,7 @@ import type { ChatReportItem, ChatReportListQuery, ChatReportPreview, ChatReport
 import type { CommunityRole } from "#contracts/community";
 import type { Database } from "#platform/api";
 import { directMessageReport } from "#direct-messages/api";
-import { chatMessageReport, chatPhoto } from "./schema.js";
+import { chatMessageReport, chatPhoto, meetupPhotoReport } from "./schema.js";
 import { activeCommunityMember } from "#platform/api";
 import { community, membership, user } from "#platform/api/schema";
 import { fingerprint } from "#messaging/api";
@@ -47,7 +47,11 @@ export function purgeExpiredChatReports(db: ReportDatabase, now = new Date()) {
       or(isNotNull(directMessageReport.evidenceText), isNotNull(directMessageReport.evidencePhotoId), isNotNull(directMessageReport.reason),
         isNotNull(directMessageReport.note)),
     )).run().changes;
-  return shared + direct;
+  const meetup = db.update(meetupPhotoReport).set({ meetupTitle: null, evidencePhotoId: null, reason: null, note: null })
+    .where(and(lte(meetupPhotoReport.expiresAt, now),
+      or(isNotNull(meetupPhotoReport.meetupTitle), isNotNull(meetupPhotoReport.evidencePhotoId), isNotNull(meetupPhotoReport.reason), isNotNull(meetupPhotoReport.note)),
+    )).run().changes;
+  return shared + direct + meetup;
 }
 
 const names = {
@@ -98,11 +102,34 @@ function directReportQuery(db: ReadDatabase) {
     .innerJoin(reporter, and(eq(reporter.communityId, table.communityId), eq(reporter.id, table.reporterId)))
     .innerJoin(reported, and(eq(reported.communityId, table.communityId), eq(reported.id, table.reportedId)));
 }
-export type JoinedReport = ReturnType<ReturnType<typeof sharedReportQuery>["all"]>[number] | ReturnType<ReturnType<typeof directReportQuery>["all"]>[number];
+function meetupPhotoReportQuery(db: ReadDatabase) {
+  const table = meetupPhotoReport;
+  return db.select({
+    report: {
+      id: table.id, communityId: table.communityId, feed: sql<"meetup-photo">`'meetup-photo'`, messageId: table.photoId, messageVersion: sql<number>`1`,
+      reportedId: table.reportedId, version: table.version, submittedAt: table.submittedAt, expiresAt: table.expiresAt, status: table.status,
+      outcome: table.outcome, note: table.note, resolvedAt: table.resolvedAt, reason: table.reason, evidenceText: sql<null>`null`,
+      attachmentKind: sql<"meetup-photo">`'meetup-photo'`, attachmentTitle: table.meetupTitle, evidencePhotoId: table.evidencePhotoId,
+      resolveOperationKey: table.resolveOperationKey, resolveFingerprint: table.resolveFingerprint,
+    },
+    photoWidth: chatPhoto.width,
+    photoHeight: chatPhoto.height,
+    ...names,
+  }).from(table)
+    .leftJoin(chatPhoto, and(eq(chatPhoto.id, table.evidencePhotoId), eq(chatPhoto.communityId, table.communityId)))
+    .innerJoin(community, eq(community.id, table.communityId))
+    .innerJoin(reporter, and(eq(reporter.communityId, table.communityId), eq(reporter.id, table.reporterId)))
+    .innerJoin(reported, and(eq(reported.communityId, table.communityId), eq(reported.id, table.reportedId)));
+}
+
+export type JoinedReport =
+  | ReturnType<ReturnType<typeof sharedReportQuery>["all"]>[number]
+  | ReturnType<ReturnType<typeof directReportQuery>["all"]>[number]
+  | ReturnType<ReturnType<typeof meetupPhotoReportQuery>["all"]>[number];
 export type ReportRecord = JoinedReport["report"];
 
 // Which reports a reviewer may read, as one condition per table.
-export interface ReportScope { shared: SQL | undefined; direct: SQL | undefined }
+export interface ReportScope { shared: SQL | undefined; direct: SQL | undefined; meetupPhoto: SQL | undefined }
 
 // Preserve the audience promised for older reports and always exclude the subject.
 export function communityReports(communityId: string, reviewer: { id: string; role: CommunityRole }): ReportScope {
@@ -110,17 +137,19 @@ export function communityReports(communityId: string, reviewer: { id: string; ro
   return {
     shared: and(eq(chatMessageReport.communityId, communityId), inArray(chatMessageReport.audience, audiences), ne(chatMessageReport.reportedId, reviewer.id)),
     direct: and(eq(directMessageReport.communityId, communityId), inArray(directMessageReport.audience, audiences), ne(directMessageReport.reportedId, reviewer.id)),
+    meetupPhoto: and(eq(meetupPhotoReport.communityId, communityId), inArray(meetupPhotoReport.audience, audiences), ne(meetupPhotoReport.reportedId, reviewer.id)),
   };
 }
 
 // Reports disclosed as going to platform staff, whatever the community's owners are now.
 export function staffReports(): ReportScope {
-  return { shared: eq(chatMessageReport.audience, "staff"), direct: eq(directMessageReport.audience, "staff") };
+  return { shared: eq(chatMessageReport.audience, "staff"), direct: eq(directMessageReport.audience, "staff"), meetupPhoto: eq(meetupPhotoReport.audience, "staff") };
 }
 
 export function findReport(db: ReadDatabase, scope: ReportScope, reportId: string): JoinedReport | undefined {
   return sharedReportQuery(db).where(and(eq(chatMessageReport.id, reportId), scope.shared)).get()
-    ?? directReportQuery(db).where(and(eq(directMessageReport.id, reportId), scope.direct)).get();
+    ?? directReportQuery(db).where(and(eq(directMessageReport.id, reportId), scope.direct)).get()
+    ?? meetupPhotoReportQuery(db).where(and(eq(meetupPhotoReport.id, reportId), scope.meetupPhoto)).get();
 }
 
 export function openReportCount(db: ReadDatabase, scope: ReportScope, now: Date) {
@@ -130,7 +159,10 @@ export function openReportCount(db: ReadDatabase, scope: ReportScope, now: Date)
   const direct = db.select({ value: count() }).from(directMessageReport).where(and(
     scope.direct, eq(directMessageReport.status, "open"), gt(directMessageReport.expiresAt, now),
   )).get()?.value ?? 0;
-  return shared + direct;
+  const meetup = db.select({ value: count() }).from(meetupPhotoReport).where(and(
+    scope.meetupPhoto, eq(meetupPhotoReport.status, "open"), gt(meetupPhotoReport.expiresAt, now),
+  )).get()?.value ?? 0;
+  return shared + direct + meetup;
 }
 
 const cursorSchema = z.strictObject({
@@ -168,7 +200,9 @@ export function reportPage(db: ReadDatabase, scope: ReportScope, name: "owner" |
     .orderBy(desc(chatMessageReport.submittedAt), desc(chatMessageReport.id)).limit(query.limit + 1).all();
   const direct = directReportQuery(db).where(and(scope.direct, olderThan(directMessageReport.submittedAt, directMessageReport.id, cursor)))
     .orderBy(desc(directMessageReport.submittedAt), desc(directMessageReport.id)).limit(query.limit + 1).all();
-  const rows: JoinedReport[] = [...shared, ...direct].sort((left, right) => newestFirst(left.report, right.report));
+  const meetup = meetupPhotoReportQuery(db).where(and(scope.meetupPhoto, olderThan(meetupPhotoReport.submittedAt, meetupPhotoReport.id, cursor)))
+    .orderBy(desc(meetupPhotoReport.submittedAt), desc(meetupPhotoReport.id)).limit(query.limit + 1).all();
+  const rows: JoinedReport[] = [...shared, ...direct, ...meetup].sort((left, right) => newestFirst(left.report, right.report));
   const items = rows.slice(0, query.limit);
   const last = items.at(-1);
   const next = rows.length > query.limit && last
@@ -191,7 +225,13 @@ export function reporterReceipts(db: ReadDatabase, communityId: string, reporter
   }).from(directMessageReport)
     .where(and(eq(directMessageReport.communityId, communityId), eq(directMessageReport.reporterId, reporterId)))
     .orderBy(desc(directMessageReport.submittedAt), desc(directMessageReport.id)).limit(limit).all();
-  return [...shared, ...direct].sort(newestFirst).slice(0, limit).map(reportReceipt);
+  const meetup = db.select({
+    id: meetupPhotoReport.id, feed: sql<"meetup-photo">`'meetup-photo'`, messageId: meetupPhotoReport.photoId, status: meetupPhotoReport.status,
+    submittedAt: meetupPhotoReport.submittedAt, expiresAt: meetupPhotoReport.expiresAt,
+  }).from(meetupPhotoReport)
+    .where(and(eq(meetupPhotoReport.communityId, communityId), eq(meetupPhotoReport.reporterId, reporterId)))
+    .orderBy(desc(meetupPhotoReport.submittedAt), desc(meetupPhotoReport.id)).limit(limit).all();
+  return [...shared, ...direct, ...meetup].sort(newestFirst).slice(0, limit).map(reportReceipt);
 }
 
 export function reportReceipt(report: Pick<ReportRecord, "id" | "feed" | "messageId" | "status" | "submittedAt" | "expiresAt">): ChatReportReceipt {
@@ -222,7 +262,10 @@ export function requireReportCapacity(db: ReadDatabase, communityId: string, rep
   const direct = db.select({ value: count() }).from(directMessageReport).where(and(
     eq(directMessageReport.communityId, communityId), eq(directMessageReport.reporterId, reporterId), gt(directMessageReport.submittedAt, since),
   )).get()?.value ?? 0;
-  if (shared + direct >= chatReportDailyLimit) throw new HttpException({ code: "CHAT_REPORT_RATE_LIMITED" }, HttpStatus.TOO_MANY_REQUESTS);
+  const meetup = db.select({ value: count() }).from(meetupPhotoReport).where(and(
+    eq(meetupPhotoReport.communityId, communityId), eq(meetupPhotoReport.reporterId, reporterId), gt(meetupPhotoReport.submittedAt, since),
+  )).get()?.value ?? 0;
+  if (shared + direct + meetup >= chatReportDailyLimit) throw new HttpException({ code: "CHAT_REPORT_RATE_LIMITED" }, HttpStatus.TOO_MANY_REQUESTS);
 }
 
 // An operation key names one report submission, whichever kind of message it was about.
@@ -231,6 +274,8 @@ export function requireUnusedReportOperation(db: ReadDatabase, communityId: stri
     eq(chatMessageReport.communityId, communityId), eq(chatMessageReport.reporterId, reporterId), eq(chatMessageReport.operationKey, operationKey),
   )).get() ?? db.select({ id: directMessageReport.id }).from(directMessageReport).where(and(
     eq(directMessageReport.communityId, communityId), eq(directMessageReport.reporterId, reporterId), eq(directMessageReport.operationKey, operationKey),
+  )).get() ?? db.select({ id: meetupPhotoReport.id }).from(meetupPhotoReport).where(and(
+    eq(meetupPhotoReport.communityId, communityId), eq(meetupPhotoReport.reporterId, reporterId), eq(meetupPhotoReport.operationKey, operationKey),
   )).get();
   if (used) throw new ConflictException({ code: "CREATE_OPERATION_CONFLICT" });
 }
@@ -288,6 +333,7 @@ export function resolveReport(
     resolvedByStaffId: "staffAccountId" in resolver ? resolver.staffAccountId : null,
     resolveOperationKey: operationKey, resolveFingerprint: requestFingerprint,
   };
-  if (report.feed === "direct") tx.update(directMessageReport).set(values).where(eq(directMessageReport.id, report.id)).run();
+  if (report.feed === "meetup-photo") tx.update(meetupPhotoReport).set(values).where(eq(meetupPhotoReport.id, report.id)).run();
+  else if (report.feed === "direct") tx.update(directMessageReport).set(values).where(eq(directMessageReport.id, report.id)).run();
   else tx.update(chatMessageReport).set(values).where(eq(chatMessageReport.id, report.id)).run();
 }

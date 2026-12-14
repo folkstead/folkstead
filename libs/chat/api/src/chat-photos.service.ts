@@ -4,7 +4,7 @@ import { and, eq } from "drizzle-orm";
 import { chatPhotoMaxBytes, chatPhotoMaxSide } from "#chat/contracts";
 import type { ChatPhotoUpload } from "#contracts/chat";
 import { isPhotosOff } from "#messaging/api";
-import type { PhotoPlace } from "#messaging/api";
+import type { PhotoPlace, PhotoPublication } from "#messaging/api";
 import type { Database } from "#platform/api";
 import { chatPhoto } from "./schema.js";
 import { ChatPhotoFiles, photoNotFound } from "./chat-photo-files.js";
@@ -50,44 +50,58 @@ export class ChatPhotosService {
   // that says photos are off. The operation key makes a retry return the same photo.
   async upload(
     communityId: string, place: PhotoPlace, operationKey: string, data: unknown, access: (db: ReadDatabase) => { id: string },
+    publication?: PhotoPublication,
   ): Promise<ChatPhotoUpload> {
     const authorize = (db: ReadDatabase) => hidden(() => access(db));
     const member = authorize(this.db);
     if (!Buffer.isBuffer(data) || data.length === 0) throw invalidPhoto();
     if (data.length > chatPhotoMaxBytes) throw new PayloadTooLargeException({ code: "CHAT_PHOTO_TOO_LARGE" });
-    const fingerprint = createHash("sha256").update(data).digest("hex");
-    const replay = () => {
-      const original = this.db.select().from(chatPhoto).where(and(
+    const digest = createHash("sha256");
+    if (publication) digest.update(publication.scope).update("\0");
+    const fingerprint = digest.update(data).digest("hex");
+    const replay = (db: ReadDatabase) => {
+      const original = db.select().from(chatPhoto).where(and(
         eq(chatPhoto.communityId, communityId), eq(chatPhoto.uploaderId, member.id), eq(chatPhoto.operationKey, operationKey),
       )).get();
       if (original && (original.fingerprint !== fingerprint || original.place !== place)) throw new ConflictException({ code: "CREATE_OPERATION_CONFLICT" });
+      if (original) {
+        authorize(db);
+        publication?.replay(db, original.id);
+      }
       return original;
     };
-    const original = replay();
+    const original = replay(this.db);
     if (original) return { id: original.id, width: original.width, height: original.height };
     requireUploadCapacity(this.db, communityId, member.id, new Date());
     const { encoded, width, height } = await encode(data);
     // Uploads nobody sent are cleared as new ones arrive, so a long-running server leaves no orphans.
     await this.files.sweep();
     const storageKey = await this.files.store(communityId, encoded);
+    let committed = false;
     try {
-      return this.db.transaction((tx) => {
+      const result = this.db.transaction((tx) => {
         const current = authorize(tx);
         const now = new Date();
+        const previous = publication ? replay(tx) : undefined;
+        if (previous) return { row: previous, inserted: false };
         requireUploadCapacity(tx, communityId, current.id, now);
         const row = tx.insert(chatPhoto).values({
           id: randomUUID(), communityId, uploaderId: current.id, operationKey, fingerprint, storageKey, width, height, place, createdAt: now,
         }).returning().get();
-        return { id: row.id, width: row.width, height: row.height };
+        publication?.publish(tx, current.id, row.id, now);
+        return { row, inserted: true };
       }, { behavior: "immediate" });
+      committed = result.inserted;
+      return { id: result.row.id, width: result.row.width, height: result.row.height };
     } catch (error) {
-      await this.files.discard(communityId, storageKey);
       // A concurrent retry stored the same photo first.
       if (isUniqueViolation(error)) {
-        const raced = replay();
+        const raced = replay(this.db);
         if (raced) return { id: raced.id, width: raced.width, height: raced.height };
       }
       throw error;
+    } finally {
+      if (!committed) await this.files.discard(communityId, storageKey);
     }
   }
 

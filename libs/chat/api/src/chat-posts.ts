@@ -1,7 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { Inject, Injectable, Module } from "@nestjs/common";
 import type { DynamicModule } from "@nestjs/common";
-import { and, eq, isNull, ne, sql } from "drizzle-orm";
+import { and, eq, inArray, isNull, ne, sql } from "drizzle-orm";
+import { meetupPhoto } from "#meetups/api/schema";
 import { MEETUP_CHAT } from "#meetups/api";
 import type { MeetupChat } from "#meetups/api";
 import type { Database } from "#platform/api";
@@ -56,12 +57,26 @@ export class ChatMeetupLink implements MeetupChat {
     for (const message of [...messages, ...notices]) {
       recordChatChange(tx, { communityId, feed: "community", kind: "meetup-updated", ...message });
     }
+    const photos = tx.select({ id: meetupPhoto.id }).from(meetupPhoto)
+      .where(and(eq(meetupPhoto.communityId, communityId), eq(meetupPhoto.meetupId, meetupId)));
+    const cards = tx.select({ messageId: chatMessage.id, messageVersion: chatMessage.version }).from(chatMessage)
+      .where(and(eq(chatMessage.communityId, communityId), eq(chatMessage.feed, "community"),
+        inArray(chatMessage.meetupPhotoId, photos), isNull(chatMessage.removedAt))).all();
+    for (const card of cards) recordChatChange(tx, { communityId, feed: "community", kind: "meetup-updated", ...card });
     const roundupChanged = this.roundupChanged(tx, communityId, now);
-    return roundupChanged || messages.length + notices.length > 0;
+    return roundupChanged || messages.length + notices.length + cards.length > 0;
   }
 
   roundupChanged(tx: Transaction, communityId: string, now: Date) {
     return refreshDailyRoundup(tx, communityId, now);
+  }
+
+  meetupPhotoChanged(tx: Transaction, communityId: string, photoId: string) {
+    const cards = tx.update(chatMessage).set({ version: sql`${chatMessage.version} + 1` })
+      .where(and(eq(chatMessage.communityId, communityId), eq(chatMessage.feed, "community"), eq(chatMessage.meetupPhotoId, photoId), isNull(chatMessage.removedAt)))
+      .returning({ messageId: chatMessage.id, messageVersion: chatMessage.version }).all();
+    for (const card of cards) recordChatChange(tx, { communityId, feed: "community", kind: "meetup-updated", ...card });
+    return cards.length > 0;
   }
 
   attendanceSharingChanged(tx: Transaction, communityId: string, memberId: string, shown: boolean, now: Date) {

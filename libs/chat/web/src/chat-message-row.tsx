@@ -1,6 +1,7 @@
 import type { ChatMeetupCard as SharedMeetupCard, ChatMessage, SharedThread } from "@folkstead/contracts/chat";
 import { canAdminister } from "@folkstead/contracts/community";
 import type { Community } from "@folkstead/contracts/community";
+import { meetupPhotoContentPath } from "@folkstead/contracts/meetup-photo";
 import type { SharedMeetup } from "@folkstead/contracts/meetup";
 import { Avatar } from "@folkstead/ui/controls";
 import { memberPhoto, urls } from "#platform/web";
@@ -9,7 +10,7 @@ import { celebrationMilestoneLabel } from "@folkstead/contracts/chat";
 import { Icon } from "@folkstead/ui/icons";
 import { MessageBubble } from "./chat-message";
 import { ChatQuickInviteCard } from "./chat-quick-invite";
-import { ChatPhoto } from "#messaging/web";
+import { ChatPhoto, ProtectedPhoto } from "#messaging/web";
 import { ReportMessageForm } from "./chat-reports";
 import { SenderCard } from "./sender-card";
 import { clientLink } from "./chat-links";
@@ -90,7 +91,7 @@ export function ChatMessageRow({ message, community, source, navigate, highlight
   if (message.notice?.kind === "celebration") {
     return <ChatCelebrationRow message={message} community={community} source={source} navigate={navigate} highlighted={highlighted} onReply={onReply} onChanged={onChanged} />;
   }
-  const name = message.author?.displayName ?? "Former member";
+  const name = message.author?.displayName ?? (message.meetupPhoto?.available === false ? "Meetup photo" : "Former member");
   const markers = <>{message.edited && !message.removed && <span className="meta"> · Edited</span>}{message.pinned && !message.removed && <span className="meta"> · Pinned</span>}</>;
   const { role } = community.membership;
   const moderator = canAdminister(role);
@@ -127,6 +128,15 @@ export function ChatMessageRow({ message, community, source, navigate, highlight
       ? <ChatPollCard messageId={message.id} question={message.body} poll={message.poll} source={source} onChanged={onChanged} />
       : <MessageText body={message.body} mentions={message.mentions} />)}
     {!message.removed && message.quickInvite && <ChatQuickInviteCard card={message.quickInvite} community={community} navigate={navigate} />}
+    {!message.removed && message.meetupPhoto && <div className="chat-card">
+      <span className="chat-card-kind">Meetup photo</span>
+      {message.meetupPhoto.available ? <>
+        <ProtectedPhoto name={name} message={message} photo={message.meetupPhoto}
+          src={urls.api(meetupPhotoContentPath(community.id, message.meetupPhoto.meetupId, message.meetupPhoto.id))} />
+        <a className="item-title" href={`/c/${encodeURIComponent(community.slug)}/meetups/${message.meetupPhoto.meetupId}#meetup-photos`}
+          onClick={clientLink(navigate)}>{message.meetupPhoto.title}</a>
+      </> : <p className="hint">This photo is unavailable.</p>}
+    </div>}
     {!message.removed && message.meetup && <ChatMessageMeetup meetup={message.meetup} slug={community.slug} navigate={navigate} />}
     {!message.removed && message.thread && <ChatThreadCard thread={message.thread} slug={community.slug} navigate={navigate} />}
   </MessageBubble>;

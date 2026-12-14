@@ -26,7 +26,7 @@ beforeAll(async () => {
 });
 afterAll(async () => f?.close());
 
-type Feature = "meetups" | "find-a-time" | "meetup-feedback" | "attendee-names";
+type Feature = "meetups" | "find-a-time" | "meetup-feedback" | "meetup-photos" | "attendee-names";
 const meetupsOf = (id: string) => `/api/communities/${id}/meetups`;
 const ballotsOf = (id: string) => `/api/communities/${id}/meetup-ballots`;
 const sharingOf = (id: string) => `/api/communities/${id}/attendance-sharing/me`;
@@ -177,14 +177,14 @@ it.each(both)("hides every Meetups endpoint while Meetups is %s, and returns eve
   await whileOff(how, a, "meetups", async () => {
     await expectUnavailable(a, meetupId);
     const features = await featuresOf(a);
-    for (const feature of ["meetups", "find-a-time", "meetup-feedback", "attendee-names"] as const) expect(features).not.toContain(feature);
+    for (const feature of ["meetups", "find-a-time", "meetup-feedback", "meetup-photos", "attendee-names"] as const) expect(features).not.toContain(feature);
     const tabs = communityTabs(communitySchema.parse(await (await f.app.request(`/api/communities/${slugOf(a)}`, { cookie: f.cookies.alice })).json())).map(({ area }) => area);
     expect(tabs).not.toContain("meetups");
   });
   const detail = await detailOf(a, meetupId, "carol");
   expect(detail).toMatchObject({ title: "Kept " + _name, counts: { yes: 1, maybe: 0, no: 0 } });
   expect(detail.attendees.map(({ displayName }) => displayName)).toEqual(["Bob"]);
-  expect(await featuresOf(a)).toEqual(expect.arrayContaining(["meetups", "find-a-time", "meetup-feedback", "attendee-names"]));
+  expect(await featuresOf(a)).toEqual(expect.arrayContaining(["meetups", "find-a-time", "meetup-feedback", "meetup-photos", "attendee-names"]));
 });
 
 it.each(both)("posts no delayed attendance notice that comes due while Meetups is %s, and settles its due time", async (_name, how) => {
@@ -300,7 +300,7 @@ it("skips a community with Meetups off on the Communities Dashboard and on Home"
   expect((await dashboard()).parsed.upcoming.map(({ id }) => id)).toContain(inA);
 });
 
-it.each(["meetups", "find-a-time", "meetup-feedback", "attendee-names"] as const)("keeps %s in one community to itself, and a Meetup cannot cross communities", async (feature) => {
+it.each(["meetups", "find-a-time", "meetup-feedback", "meetup-photos", "attendee-names"] as const)("keeps %s in one community to itself, and a Meetup cannot cross communities", async (feature) => {
   const inA = await plan(a, "alice", { title: "Only in A " + feature });
   const inB = await plan(b, "alice", { title: "Only in B " + feature });
   const cardInB = chatMessageSchema.parse(await (await call("alice", { path: chatOf(b) + "/messages", json: { meetupId: inB } })).json());

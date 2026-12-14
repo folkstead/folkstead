@@ -158,7 +158,9 @@ it("upgrades populated Meetup history and related records with access triggers i
         .toMatchObject({ version: 3, proposal_revision: 2, answer: "yes" });
       expect(sqlite.prepare("SELECT * FROM meetup_feedback WHERE meetup_id = 'existing'").get())
         .toMatchObject({ body: "Nice walk" });
-      expect(relatedRecords(sqlite)).toEqual(saved);
+      expect(relatedRecords(sqlite)).toMatchObject(saved);
+      expect(sqlite.prepare("SELECT meetup_photo_id FROM chat_message WHERE id IN ('chat-poll', 'meetup-card')").all())
+        .toEqual([{ meetup_photo_id: null }, { meetup_photo_id: null }]);
       expect(triggers(sqlite)).toEqual(expect.arrayContaining(savedTriggers));
       expectWelcomeTriggers(sqlite);
       expect(sqlite.pragma("foreign_key_check")).toEqual([]);

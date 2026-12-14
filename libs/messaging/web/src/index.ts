@@ -8,5 +8,5 @@ export type { ChatDraftAttachment, ChatDraftPhoto, ChatSendAttempt } from "./dra
 export { useMentionSuggestions } from "./mention-suggestions";
 export type { MentionInputProps } from "./mention-suggestions";
 export { MessageText } from "./message-text";
-export { ChatPhoto, chatPhotoUrl, PhotoDraftCard, PhotoPicker, photoFileProblem, photoRefusal, pickedImage, useFormPhoto } from "./message-photo";
+export { ChatPhoto, chatPhotoUrl, PhotoDraftCard, PhotoPicker, PhotoViewer, ProtectedPhoto, photoFileProblem, photoRefusal, pickedImage, useFormPhoto } from "./message-photo";
 export type { FormPhoto, FormPhotoField, PhotoPlace } from "./message-photo";

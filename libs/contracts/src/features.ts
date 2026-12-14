@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-export const featureIds = ["members-directory", "available-to-call", "discussions", "discussion-photos", "meetups", "find-a-time", "meetup-feedback", "attendee-names", "chat", "announcements", "direct-messages", "direct-message-photos", "chat-photos", "join-notices", "attendance-notices", "celebrations", "daily-tip", "daily-roundup"] as const;
+export const featureIds = ["members-directory", "available-to-call", "discussions", "discussion-photos", "meetups", "find-a-time", "meetup-feedback", "meetup-photos", "attendee-names", "chat", "announcements", "direct-messages", "direct-message-photos", "chat-photos", "join-notices", "attendance-notices", "celebrations", "daily-tip", "daily-roundup"] as const;
 export type FeatureId = (typeof featureIds)[number];
 export const featureIdSchema = z.enum(featureIds);
 export const featureModeSchema = z.enum(["on", "off"]);
@@ -131,6 +131,17 @@ export const featureRecords: readonly FeatureRecord[] = [{
   title: "Private Feedback",
   summary: "After a meetup, someone who replied can send the organizer a private note.",
   whenOff: "Members can’t send or read private feedback. Notes already sent are kept.",
+}, {
+  id: "meetup-photos",
+  parent: "meetups",
+  group: "main",
+  default: "on",
+  plans: "all",
+  requires: [],
+  contributes: {},
+  title: "Meetup Photos",
+  summary: "Invited members can share photos once a confirmed meetup starts.",
+  whenOff: "Meetup photos are hidden in Meetups and Community Chat. Existing reports stay available for review.",
 }, {
   id: "attendee-names",
   parent: "meetups",
