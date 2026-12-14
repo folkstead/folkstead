@@ -181,7 +181,7 @@ Source: `server/src/meetups.ts`, `server/src/meetup-series.ts`, `client/src/meet
 | ID | Virtue Crew capability | Folkstead today | State | Gap or next step |
 | --- | --- | --- | --- | --- |
 | M1 | Propose, reply Yes, Maybe, or No, and confirm; replies bound to the proposal revision | Same | Done | [Meetups and Chat](meetups-and-chat.md) |
-| M2 | Organizer or admin edits and removes a Meetup | Organizers, owners, and admins can edit and cancel; rescheduling is organizer-only | Done | [Community Admin](community-admin.md#slice-10--admin-role) Slice 10 |
+| M2 | Organizer or admin edits and removes a Meetup | Organizers, owners, and admins can edit and cancel. Only organizers can reschedule | Done | [Community Admin](community-admin.md#slice-10--admin-role) Slice 10 |
 | M3 | In person or virtual | In person, online, or hybrid | Done | |
 | M4 | A private video room per Meetup that opens 15 minutes early | Organizer pastes a meeting link | Missing | [Meetup follow-ups](meetup-follow-ups.md) Slice 14 (decisions 2, 25, and 41) |
 | M5 | Optional description and a location name and address | Description and location | Done | |

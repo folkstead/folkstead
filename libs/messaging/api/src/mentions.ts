@@ -11,7 +11,7 @@ import { membership, user } from "#platform/api/schema";
 
 type ReadDatabase = Pick<Database, "select">;
 
-/** Where a body is posted. `@everyone` is allowed only in the first two, and only for the owner. */
+/** Where a body is posted. Owners and admins can use `@everyone` in the shared Chat feeds. */
 export type MentionPlace = "community" | "announcements" | "discussion";
 
 /** A mention span as saved: `[start, end)` in the stored body, and the member (null for everyone). */
@@ -48,7 +48,7 @@ function endsWord(following: string, length: number) {
  * is matched, at a word boundary and longest name first, against this community's active members, comparing names
  * the way unique display names are compared. A name shared by two active members is ambiguous and stays plain
  * text, as does anything that matches no active member of this community. `@everyone` is reserved: it resolves for
- * the owner in Community Chat and Announcements and is rejected everywhere else. `previous` carries the text of an
+ * owners and admins in Community Chat and Announcements. `previous` carries the text of an
  * edited message's earlier mentions so that editing never drops a member who has been renamed since.
  */
 export function resolveMentions(db: ReadDatabase, input: {

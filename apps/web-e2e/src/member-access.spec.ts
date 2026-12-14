@@ -20,7 +20,7 @@ test("owners suspend and restore a member from Admin", async ({ page }) => {
   await expect(access.getByText("Member", { exact: true })).toBeVisible();
   await access.getByRole("button", { name: "Manage Neighbor", exact: true }).click();
   await access.getByRole("button", { name: "Suspend access", exact: true }).click();
-  await expect(access.getByText("Suspend Neighbor’s access to Access Circle?", { exact: true })).toBeVisible();
+  await expect(access.getByRole("heading", { name: "Suspend Neighbor’s access to Access Circle?", exact: true })).toBeFocused();
   await access.getByRole("button", { name: "Confirm suspension", exact: true }).click();
   await expect(page.getByText("Neighbor’s access suspended.", { exact: true })).toBeVisible();
 
@@ -76,7 +76,7 @@ test("owners delegate Admin access and limit what an admin sees", async ({ page,
     const access = page.getByRole("region", { name: "Member Access", exact: true });
     await access.getByRole("button", { name: "Manage Maya Brooks" }).click();
     await access.getByRole("button", { name: "Make admin" }).click();
-    await expect(access.getByRole("heading", { name: "Make Maya Brooks an admin?" })).toBeVisible();
+    await expect(access.getByRole("heading", { name: "Make Maya Brooks an admin?", exact: true })).toBeFocused();
     await access.getByRole("button", { name: "Make admin" }).click();
     await expect(page.getByText("Maya Brooks is now an admin.", { exact: true })).toBeVisible();
     await access.getByRole("button", { name: "Admins", exact: true }).click();
@@ -113,6 +113,7 @@ test("owners delegate Admin access and limit what an admin sees", async ({ page,
     await expect(adminAccess).toBeVisible();
     await access.getByRole("button", { name: "Manage Maya Brooks" }).click();
     await access.getByRole("button", { name: "Remove admin" }).click();
+    await expect(access.getByRole("heading", { name: "Remove Maya Brooks as an admin?", exact: true })).toBeFocused();
     await access.getByRole("button", { name: "Remove admin" }).click();
     await expect(page.getByText("Maya Brooks is now a member.", { exact: true })).toBeVisible();
     await admin.getByRole("textbox", { name: /email address/i }).fill("new-neighbor@example.test");

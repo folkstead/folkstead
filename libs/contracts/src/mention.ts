@@ -3,7 +3,7 @@ import { z } from "zod";
 /** The reserved mention word: `@everyone` is never a member's name, whatever the case. */
 export const everyoneMention = "everyone";
 /** Shown inline under the message field when anyone but the owner (or a Discussion) writes `@everyone`. */
-export const everyoneMentionError = "Only the owner can mention everyone.";
+export const everyoneMentionError = "Only the owner and admins can mention everyone in Community Chat and Announcements.";
 /** A suggestion list is short; the composer narrows it by typing. */
 export const mentionSuggestionLimit = 8;
 export const mentionQueryMaxLength = 60;
