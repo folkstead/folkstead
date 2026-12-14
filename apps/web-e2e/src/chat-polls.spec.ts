@@ -32,6 +32,7 @@ test("members create and vote on polls across Chat feeds and direct messages wit
   const phone = await browser.newContext({ viewport: { width: 320, height: 720 }, isMobile: true, hasTouch: true, reducedMotion: "reduce" });
   try {
     const member = await phone.newPage();
+    for (const page of [owner, member]) page.setDefaultTimeout(15_000);
     const email = "poll-voter@example.test";
     await signUp(owner, "poll-owner@example.test");
     await createCommunity(owner, "Poll Garden", "Garden owner");
@@ -48,6 +49,12 @@ test("members create and vote on polls across Chat feeds and direct messages wit
     await expect(dialog.getByLabel("Option 3", { exact: true })).toBeFocused();
     await dialog.getByRole("button", { name: "Remove option 3" }).press("Enter");
     await expect(dialog.getByLabel("Option 2", { exact: true })).toBeFocused();
+    await dialog.getByRole("button", { name: "Add option" }).press("Enter");
+    await dialog.getByRole("button", { name: "Add option" }).press("Enter");
+    for (let remaining = 4; remaining > 2; remaining--) {
+      await dialog.getByRole("button", { name: "Remove option 2" }).press("Enter");
+      await expect(dialog.getByLabel("Option 1", { exact: true })).toBeFocused();
+    }
     await member.keyboard.press("Escape");
     await expect(dialog).toBeHidden();
     await expect(member.getByRole("button", { name: "Chat actions", exact: true })).toBeFocused();
@@ -91,7 +98,9 @@ test("members create and vote on polls across Chat feeds and direct messages wit
 
     await owner.getByRole("link", { name: "New message", exact: true }).click();
     await owner.getByRole("button", { name: "Garden member", exact: true }).click();
+    await expect(owner.getByRole("heading", { name: "Garden member", exact: true })).toBeVisible();
     await member.goto(new URL(owner.url()).pathname);
+    await expect(member.getByRole("heading", { name: "Garden owner", exact: true })).toBeVisible();
     const direct = "What should I bring for the two of us?";
     await postPoll(owner, direct, true);
     await choice(member, direct, "Carrots").press("Enter");

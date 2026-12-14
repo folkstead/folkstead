@@ -24,7 +24,7 @@ export function CreatePollDialog({ existingAttachment, onClose, onCreate }: {
   const [error, setError] = useState("");
   const operation = useCreateOperation();
 
-  useLayoutEffect(() => { focusedOption.current?.focus(); }, [focusId]);
+  useLayoutEffect(() => { focusedOption.current?.focus(); }, [focusId, options.length]);
 
   function close() {
     if (!inFlight.current) onClose();
