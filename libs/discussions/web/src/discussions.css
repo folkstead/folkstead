@@ -3,11 +3,13 @@
 .discussion-list-heading h2 { margin-bottom: 0; }
 .discussion-list-heading .button { min-height: 44px; min-width: 44px; }
 .discussion-list > .hint:first-of-type { margin-top: 0; }
+.discussion-list > .item-rows { margin-block-start: var(--space-2); }
 .discussion-row :is(.nowrap, time) { white-space: nowrap; }
 .discussion-activity { display: inline-block; max-width: 100%; }
 .discussion-row { display: grid; grid-template-columns: 36px minmax(0, 1fr); column-gap: var(--space-3); row-gap: var(--space-1); padding-block: var(--space-3); overflow-wrap: anywhere; }
 .discussion-row > .avatar { grid-row: 1 / span 3; margin-top: 4px; }
 .discussion-row > :not(.avatar) { grid-column: 2; margin: 0; }
+@media (hover: hover) and (pointer: fine) { .discussion-row.linked-card:hover { box-shadow: none; } }
 .discussion-excerpt { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 .discussion-excerpt, .post > .message-text { color: var(--foreground); font-size: var(--type-body-size); line-height: var(--type-body-line); font-weight: var(--type-body-weight); }
 .discussion-list > .hint, .discussion-list > div:not(.discussion-list-heading) { margin-top: var(--space-3); }

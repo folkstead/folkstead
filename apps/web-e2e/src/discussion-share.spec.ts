@@ -1,12 +1,14 @@
 import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
-import type { BrowserContext, Page } from "@playwright/test";
+import type { BrowserContext, Locator, Page } from "@playwright/test";
 import { communitiesSchema } from "../../../libs/contracts/src/community.js";
 import { meetupWriteResultSchema } from "../../../libs/contracts/src/meetup.js";
 import { memberAccessListSchema } from "#members/contracts";
 import { createCommunity, invite, join, openMessageActions, post, signUp } from "./fixtures.js";
 
 const longTitle = "Planning the long garden discussion ".repeat(4).slice(0, 119) + "!";
+const longTopic = "How should we plan the garden? ".repeat(10).trim();
+const longReply = "I can bring seedlings and help label the seed packets. ".repeat(6).trim();
 
 async function openChat(page: Page) {
   await page.getByRole("link", { name: "Chat", exact: true }).click();
@@ -25,7 +27,7 @@ async function phoneMember(browser: { newContext: (options: object) => Promise<B
   return browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
 }
 
-async function scenario(page: Page, member: Page, label: string, title = longTitle) {
+async function scenario(page: Page, member: Page, label: string, title = longTitle, body = "How should we plan the garden?") {
   const community = "Share " + label;
   const memberEmail = `share-${label.toLowerCase()}-member@example.test`;
   await signUp(page, `share-${label.toLowerCase()}-owner@example.test`);
@@ -33,8 +35,17 @@ async function scenario(page: Page, member: Page, label: string, title = longTit
   const invitation = await invite(page, memberEmail);
   await signUp(member, memberEmail, new URL(invitation).pathname);
   await join(member, community, label + " member");
-  await post(page, title, "How should we plan the garden?");
+  await post(page, title, body);
   return { community, topicUrl: new URL(page.url()).pathname };
+}
+
+async function expectFullPost(post: Locator, content: string, excerptHeight: number) {
+  await expect(post).toHaveText(content);
+  await expect(post).toHaveCSS("font-size", "16px");
+  await expect(post).toHaveCSS("-webkit-line-clamp", "none");
+  const { clientHeight, scrollHeight } = await post.evaluate(element => ({ clientHeight: element.clientHeight, scrollHeight: element.scrollHeight }));
+  expect(clientHeight).toBeGreaterThan(excerptHeight);
+  expect(scrollHeight).toBe(clientHeight);
 }
 
 test("two sessions share a discussion, open it from Chat, and reply", async ({ page, browser }) => {
@@ -42,7 +53,7 @@ test("two sessions share a discussion, open it from Chat, and reply", async ({ p
   const context = await phoneMember(browser);
   try {
     const member = await context.newPage();
-    const { topicUrl } = await scenario(page, member, "Alpha");
+    const { topicUrl } = await scenario(page, member, "Alpha", longTitle, longTopic);
     await openChat(member);
 
     const share = page.getByRole("button", { name: "Share in Community Chat", exact: true });
@@ -58,13 +69,25 @@ test("two sessions share a discussion, open it from Chat, and reply", async ({ p
     await page.getByRole("link", { name: "Discussions", exact: true }).click();
     const heading = page.getByRole("heading", { name: longTitle, exact: true });
     const discussion = page.getByRole("article").filter({ has: heading });
-    const excerpt = discussion.getByText("How should we plan the garden?", { exact: true });
+    const excerpt = discussion.getByText(longTopic, { exact: true });
     await expect(excerpt).toHaveCSS("font-size", "16px");
     await expect(excerpt).toHaveCSS("-webkit-line-clamp", "2");
+    const { clientHeight: excerptHeight, scrollHeight } = await excerpt.evaluate(element => ({ clientHeight: element.clientHeight, scrollHeight: element.scrollHeight }));
+    expect(scrollHeight).toBeGreaterThan(excerptHeight);
     await expect(discussion).toHaveCSS("row-gap", "4px");
-    await expect(heading.getByRole("link")).toHaveCSS("font-size", "17px");
     await expect(discussion.getByText("Alpha owner", { exact: true })).toHaveCSS("font-weight", "400");
-    await heading.getByRole("link").click();
+    const titleLink = heading.getByRole("link");
+    await expect(titleLink).toHaveCSS("font-size", "17px");
+    await discussion.hover();
+    await expect(discussion).toHaveCSS("box-shadow", "none");
+    await page.getByRole("button", { name: "Refresh", exact: true }).focus();
+    await page.keyboard.press("Tab");
+    await expect(titleLink).toBeFocused();
+    expect(await titleLink.evaluate(element => {
+      const ring = getComputedStyle(element, "::after");
+      return { inset: ring.inset, outline: ring.outlineStyle };
+    })).toEqual({ inset: "0px", outline: "solid" });
+    await titleLink.press("Enter");
     await page.getByRole("button", { name: "Share in Community Chat", exact: true }).click();
     await page.getByLabel("Message (optional)", { exact: true }).fill("Worth a read");
     await page.getByRole("button", { name: "Send", exact: true }).click();
@@ -82,15 +105,14 @@ test("two sessions share a discussion, open it from Chat, and reply", async ({ p
     await link.focus();
     await link.press("Enter");
     await expect(member.getByRole("heading", { name: longTitle, exact: true })).toBeVisible();
-    const body = member.getByText("How should we plan the garden?", { exact: true });
-    await expect(body).toHaveCSS("font-size", "16px");
-    await expect(body).toHaveCSS("-webkit-line-clamp", "none");
-    await member.getByLabel("Reply to this discussion").fill("I can bring seedlings.");
+    await expectFullPost(member.locator("article.post > .message-text"), longTopic, excerptHeight);
+    await member.getByLabel("Reply to this discussion").fill(longReply);
     await member.getByRole("button", { name: "Reply", exact: true }).click();
     await expect(member.getByText("Reply posted.", { exact: true })).toBeVisible();
     await expect(member.getByLabel("Reply to this discussion")).toBeFocused();
+    await expectFullPost(member.locator(".reply-list .post > .message-text"), longReply, excerptHeight);
     await page.goto(topicUrl);
-    await expect(page.getByText("I can bring seedlings.", { exact: true })).toBeVisible();
+    await expect(page.getByText(longReply, { exact: true })).toBeVisible();
 
     await member.getByRole("button", { name: "Share in Community Chat", exact: true }).click();
     const send = member.getByRole("button", { name: "Send", exact: true });
