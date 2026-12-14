@@ -104,7 +104,7 @@ export const meetupWelcomeRequest = sqliteTable("meetup_welcome_request", {
   requesterId: text("requester_id").notNull(),
   volunteerId: text("volunteer_id").notNull(),
   proposalRevision: integer("proposal_revision").notNull(),
-  status: text("status", { enum: ["pending", "accepted", "declined", "ended"] }).notNull(),
+  status: text("status", { enum: ["pending", "accepted", "declined", "ended", "requester-cancelled", "volunteer-withdrew", "superseded"] }).notNull(),
   createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
 }, (table) => [
   check("meetup_welcome_different_members", sql`${table.requesterId} <> ${table.volunteerId}`),

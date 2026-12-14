@@ -16,7 +16,7 @@ type Props = {
   community: Community;
   proposalRevision: number;
   expiresAt: number;
-  hasArrivalNote: boolean;
+  arrivalNoteAvailable: boolean;
   path: string;
   refreshing: boolean;
   refresh: () => Promise<void>;
@@ -27,7 +27,7 @@ type Props = {
 
 type WelcomeChange<Input = ChangeMeetupWelcome> = Input extends ChangeMeetupWelcome ? Omit<Input, "proposalRevision"> : never;
 
-export function MeetupWelcomePanel({ welcome, community, proposalRevision, expiresAt, hasArrivalNote, path, refreshing,
+export function MeetupWelcomePanel({ welcome, community, proposalRevision, expiresAt, arrivalNoteAvailable, path, refreshing,
   refresh, refreshError, denyAccess, messageAction }: Props) {
   const [choice, setChoice] = useState<string>();
   const [confirming, setConfirming] = useState<"stop" | { requestId: string }>();
@@ -83,6 +83,7 @@ export function MeetupWelcomePanel({ welcome, community, proposalRevision, expir
   const waiting = greeting?.status === "pending";
   const cancelLabel = waiting ? "Cancel request" : "Cancel greeting";
   const confirmingGreeting = confirming !== undefined && confirming !== "stop" && confirming.requestId === greeting?.id;
+  const withdrawsOffer = greeting?.status === "accepted" && greeting.role === "volunteer";
   const showEnded = ended && !greeting && incoming.length === 0;
   const messageLabel = greeting ? `Message ${greeting.displayName}` : "";
 
@@ -91,7 +92,7 @@ export function MeetupWelcomePanel({ welcome, community, proposalRevision, expir
     <h2 id={headingId} ref={heading} tabIndex={-1}>Welcome Buddies</h2>
     {showEnded && <Notice role="status">
       <strong>{volunteering ? "A greeting request ended." : "Your greeting is no longer arranged."}</strong>
-      {!volunteering && hasArrivalNote && <p>Use the arrival note to find the group{canParticipate ? " or ask someone else." : "."}</p>}
+      {!volunteering && arrivalNoteAvailable && <p>Use the arrival note to find the group{canParticipate ? " or ask someone else." : "."}</p>}
     </Notice>}
     {greeting ? <div className="stack-tight">
       <div className="row">
@@ -110,7 +111,8 @@ export function MeetupWelcomePanel({ welcome, community, proposalRevision, expir
           onClick={() => ask({ requestId: greeting.id })}>{cancelLabel}</Button>
       </div>
       {confirmingGreeting && <Notice className="stack-tight">
-        <p>Cancel the {waiting ? "request" : "greeting"} with {greeting.displayName}? Your RSVP stays the same.</p>
+        <p>Cancel the {waiting ? "request" : "greeting"} with {greeting.displayName}?
+          {withdrawsOffer && " This also withdraws your offer to greet someone."} Your RSVP stays the same.</p>
         <div className="row">
           <Button ref={confirmButton} type="button" variant="danger" disabled={busy} pending={action.pending && saving?.action === "cancel"}
             onClick={() => save({ action: "cancel", requestId: greeting.id }, waiting ? "Request cancelled." : "Greeting cancelled.")}>Yes, cancel</Button>
@@ -146,7 +148,7 @@ export function MeetupWelcomePanel({ welcome, community, proposalRevision, expir
         </div>
       </Notice>}
     </div> : canParticipate && <>
-      {volunteers.length === 0 ? <p>No volunteers are available right now.{hasArrivalNote && " The arrival note can help you find the group."}</p> : <>
+      {volunteers.length === 0 ? <p>No volunteers are available right now.{arrivalNoteAvailable && " The arrival note can help you find the group."}</p> : <>
         <fieldset className="meetup-welcome-picker" disabled={busy}>
           <legend>Who would you like to greet you?</legend>
           <div className="meetup-welcome-choices">

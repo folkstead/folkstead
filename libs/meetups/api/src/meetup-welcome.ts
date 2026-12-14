@@ -50,6 +50,14 @@ function peer(request: Request, memberId: string) {
   return request.requesterId === memberId ? request.volunteerId : request.requesterId;
 }
 
+function receivesEndedNotice(request: Request, viewerId: string) {
+  if (request.status === "ended") return true;
+  if (request.requesterId === viewerId) {
+    return request.status === "declined" || request.status === "volunteer-withdrew" || request.status === "superseded";
+  }
+  return request.status === "requester-cancelled";
+}
+
 function offers(db: Reader, row: Meetup, condition?: SQL) {
   return db.select().from(meetupWelcomeOffer).where(and(offerScope(row), eq(meetupWelcomeOffer.proposalRevision, row.proposalRevision), condition));
 }
@@ -61,7 +69,7 @@ export function welcomeFor(db: Reader, visibility: MemberVisibility, row: Meetup
   const mine = db.select().from(meetupWelcomeRequest).where(and(requestScope(row), participates(viewerId)))
     .orderBy(asc(meetupWelcomeRequest.createdAt), asc(meetupWelcomeRequest.id)).all();
   if (!canParticipate && mine.length === 0) return null;
-  const ended = mine.some((entry) => entry.status === "ended" || (entry.status === "declined" && entry.requesterId === viewerId));
+  const ended = mine.some((entry) => receivesEndedNotice(entry, viewerId));
   const state: MeetupWelcome = { canParticipate, volunteering: false, volunteers: [], incoming: [], greeting: null, ended };
   if (!canParticipate) return ended ? state : null;
 
@@ -110,7 +118,7 @@ export function endWelcome(tx: Transaction, row: Meetup, memberId?: string) {
 
 function endOffer(tx: Transaction, row: Meetup, memberId: string) {
   tx.delete(meetupWelcomeOffer).where(and(offerScope(row), eq(meetupWelcomeOffer.memberId, memberId))).run();
-  tx.update(meetupWelcomeRequest).set({ status: "ended" }).where(and(
+  tx.update(meetupWelcomeRequest).set({ status: "volunteer-withdrew" }).where(and(
     requestScope(row), activeRequests(), eq(meetupWelcomeRequest.volunteerId, memberId),
   )).run();
 }
@@ -161,12 +169,12 @@ export function changeWelcome(tx: Transaction, visibility: MemberVisibility, row
   if (input.action === "cancel") {
     if (isVolunteer && entry.status === "pending") return false;
     if (isVolunteer) endOffer(tx, row, memberId);
-    else tx.update(meetupWelcomeRequest).set({ status: "ended" }).where(target).run();
+    else tx.update(meetupWelcomeRequest).set({ status: "requester-cancelled" }).where(target).run();
     return true;
   }
   if (!isVolunteer || !ownOffer || entry.status !== "pending") return false;
   tx.update(meetupWelcomeRequest).set({ status: input.action === "accept" ? "accepted" : "declined" }).where(target).run();
-  if (input.action === "accept") tx.update(meetupWelcomeRequest).set({ status: "ended" }).where(and(
+  if (input.action === "accept") tx.update(meetupWelcomeRequest).set({ status: "superseded" }).where(and(
     requestScope(row), eq(meetupWelcomeRequest.volunteerId, memberId), eq(meetupWelcomeRequest.status, "pending"),
   )).run();
   return true;

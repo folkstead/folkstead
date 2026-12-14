@@ -72,6 +72,16 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1280, height: 900 
       await mae.getByRole("button", { name: "Refresh", exact: true }).click();
       await expect(panel(mae)).toContainText("Tess asked for a greeting");
       if (viewport.width === 1280) {
+        await panel(tess).getByRole("button", { name: "Cancel request" }).click();
+        await panel(tess).getByRole("button", { name: "Yes, cancel" }).click();
+        await expect(panel(tess).getByRole("button", { name: "Send request" })).toBeVisible();
+        await expect(panel(tess)).not.toContainText("Your greeting is no longer arranged.");
+        await mae.getByRole("button", { name: "Refresh", exact: true }).click();
+        await expect(panel(mae)).toContainText("A greeting request ended.");
+        await panel(tess).getByRole("radio", { name: "Mae" }).check();
+        await send.click();
+        await expect(panel(tess)).toContainText("Waiting for a reply");
+        await mae.getByRole("button", { name: "Refresh", exact: true }).click();
         await panel(mae).getByRole("button", { name: "Decline Tess’s request" }).click();
         await expect(panel(mae)).toContainText("No requests yet.");
         await tess.getByRole("button", { name: "Refresh", exact: true }).click();
@@ -85,10 +95,14 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1280, height: 900 
       } else {
         await panel(mae).getByRole("button", { name: "Accept Tess’s request" }).click();
         await expect(panel(mae)).toContainText("Greeting arranged");
+        await panel(mae).getByRole("button", { name: "Cancel greeting" }).click();
+        await expect(panel(mae)).toContainText("This also withdraws your offer to greet someone.");
+        await panel(mae).getByRole("button", { name: "Keep it" }).click();
         await tess.getByRole("button", { name: "Refresh", exact: true }).click();
         await expect(panel(tess)).toContainText("Mae will greet you.");
         await panel(tess).getByRole("button", { name: "Message Mae" }).click();
         await expect(tess).toHaveURL(/\/chat\/messages\/[a-f0-9-]+$/);
+        await expect(tess.getByLabel("Message", { exact: true })).toHaveAttribute("placeholder", "Message Mae");
         const conversation = new URL(tess.url()).pathname.split("/").at(-1);
         const block = `/api/communities/${community.id}/direct-messages/${conversation}/block`;
         expect((await tess.request.put(block, { headers: headers() })).status()).toBe(200);

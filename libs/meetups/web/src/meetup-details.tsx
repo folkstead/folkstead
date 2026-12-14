@@ -226,7 +226,8 @@ export function MeetupDetails({ community, initial, account, messageAction }: {
           <UsualTimesReminderLine check={answeredRsvps} />
         </section>
         {meetup.welcome && <MeetupWelcomePanel key={meetup.proposalRevision} welcome={meetup.welcome} community={community}
-          proposalRevision={meetup.proposalRevision} expiresAt={start + meetup.durationMinutes * 60_000} hasArrivalNote={!!meetup.arrivalNote}
+          proposalRevision={meetup.proposalRevision} expiresAt={start + meetup.durationMinutes * 60_000}
+          arrivalNoteAvailable={meetup.status === "confirmed" && meetup.mode !== "online" && !!meetup.arrivalNote}
           path={path} refreshing={refreshing} refresh={refresh} refreshError={refreshError} denyAccess={denyAccess}
           messageAction={hasFeature(community, "direct-messages") ? messageAction : undefined} />}
         {feedbackOn && meetup.feedback && <MeetupFeedbackPanel feedback={meetup.feedback} meetup={meetup} path={path} refreshing={refreshing} refresh={refresh}

@@ -119,6 +119,27 @@ describe("arrival note", () => {
   });
 });
 
+describe("Welcome Buddies", () => {
+  it.each(["confirmed", "cancelled", "proposed"] as const)("only suggests the arrival note for a confirmed Meetup (%s)", async (status) => {
+    await show({ ...meetup, status, arrivalNote: "Look for the blue flag.", welcome: {
+      canParticipate: false, volunteering: false, volunteers: [], incoming: [], greeting: null, ended: true,
+    } });
+    expect(text()).toContain("Your greeting is no longer arranged.");
+    expect(text()).toContain("Look for the blue flag.");
+    expect(text().includes("Use the arrival note to find the group.")).toBe(status === "confirmed");
+  });
+
+  it.each(["volunteer", "requester"] as const)("explains whether cancellation withdraws the offer for the %s", async (role) => {
+    await show({ ...meetup, welcome: {
+      canParticipate: true, volunteering: role === "volunteer", volunteers: [], incoming: [], ended: false,
+      greeting: { id: meetup.id, status: "accepted", role, membershipId: community.id, displayName: "Mae" },
+    } });
+    await tap("Cancel greeting");
+    expect(text()).toContain("Your RSVP stays the same.");
+    expect(text().includes("This also withdraws your offer to greet someone.")).toBe(role === "volunteer");
+  });
+});
+
 describe("private feedback", () => {
   it("leaves the panel out unless the Meetup carries feedback", async () => {
     await show();

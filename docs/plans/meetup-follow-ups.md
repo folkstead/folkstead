@@ -463,6 +463,10 @@ Rules:
 - A new time or place, cancellation, a changed RSVP, a block, or loss of access
   ends the request and leaves a private notice without a name or reason.
   Restoring access or removing a block does not revive it.
+- Incoming requests and ended notices are delivered privately in Meetup details.
+  When someone cancels a greeting or withdraws an offer, only the counterpart
+  sees the ended notice. Arrival guidance applies to a confirmed Meetup that
+  still has a place to go.
 - An arrival-note-only edit preserves both the RSVP and the greeting.
 
 ## 10. Private feedback

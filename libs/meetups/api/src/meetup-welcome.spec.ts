@@ -126,6 +126,10 @@ it("shares names only at the chosen step and accepts just one competing request"
   expect((await detail(url, "Mae")).welcome?.greeting).toMatchObject({ role: "volunteer", status: "accepted", displayName: accepted });
   expect((await detail(url, accepted)).welcome?.greeting?.status).toBe("accepted");
   expect((await detail(url, ended)).welcome).toMatchObject({ greeting: null, ended: true });
+  const acceptedId = accepted === "Tess" ? first : second;
+  expect((await change(url, "Mae", { action: "cancel", requestId: acceptedId })).status).toBe(200);
+  expect((await detail(url, "Mae")).welcome).toMatchObject({ greeting: null, volunteering: false, ended: false });
+  expect((await detail(url, accepted)).welcome).toMatchObject({ greeting: null, volunteers: [], ended: true });
   expect((await detail(url, "Mae")).arrivalNote).toBe(schedule.arrivalNote);
 });
 
@@ -142,11 +146,36 @@ it("keeps community identities independent and gives retries the original outcom
   expect((await change(url, "Tess", { action: "cancel", requestId }, key)).status).toBe(200);
   expect((await change(url, "Tess", { action: "cancel", requestId }, key)).status).toBe(200);
   expect((await change(url, "Tess", { action: "request", offerId, shareName: true }, key)).status).toBe(409);
+  expect((await detail(url, "Tess")).welcome).toMatchObject({ greeting: null, ended: false });
   expect((await detail(url, "Mae")).welcome).toMatchObject({ volunteering: true, incoming: [], ended: true });
   expect((await change(url, "Mae", { action: "stop" })).status).toBe(200);
   const nextOffer = await volunteer(url);
   expect(nextOffer).not.toBe(offerId);
   expect((await change(url, "Tess", { action: "request", offerId, shareName: true })).status).toBe(409);
+});
+
+it("tells the requesters when their volunteer steps back without showing that notice to the volunteer", async () => {
+  const { url } = await create();
+  const offerId = await volunteer(url);
+  await request(url, "Tess", offerId);
+  await request(url, "Cal", offerId);
+  expect((await change(url, "Mae", { action: "stop" })).status).toBe(200);
+  expect((await detail(url, "Mae")).welcome).toMatchObject({ greeting: null, volunteering: false, incoming: [], ended: false });
+  for (const who of ["Tess", "Cal"] as const) {
+    expect((await detail(url, who)).welcome).toMatchObject({ greeting: null, volunteers: [], ended: true });
+  }
+});
+
+it("keeps a greeting ended after the volunteer's email is verified again", async () => {
+  const { url } = await create();
+  const offerId = await volunteer(url);
+  const requestId = await request(url, "Tess", offerId);
+  expect((await change(url, "Mae", { action: "accept", requestId })).status).toBe(200);
+  const account = eq(user.id, person("Mae").accountId);
+  app.db.update(user).set({ emailVerified: false }).where(account).run();
+  app.db.update(user).set({ emailVerified: true }).where(account).run();
+  expect((await detail(url, "Tess")).welcome).toMatchObject({ greeting: null, volunteers: [], ended: true });
+  expect((await detail(url, "Mae")).welcome).toMatchObject({ greeting: null, volunteering: false });
 });
 
 it("keeps the greeting through an arrival note edit and ends it on a changed RSVP or location", async () => {
