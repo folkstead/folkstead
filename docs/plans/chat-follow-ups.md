@@ -504,8 +504,11 @@ offered it. At phone width the list fits without horizontal scrolling.
 
 ### Slice 6 · Polls
 
-- **Status:** proposed
+- **Status:** in progress
 - **Parity:** C10
+- **Merge:** on green
+
+Picked for a build by the user on Dec 13, 2026.
 
 Use the [poll mockup](mockups/chat-follow-ups/6.html) selected on Dec 14, 2026
 under the user's delegated design approval. The slice defines the supported
@@ -755,9 +758,12 @@ radios fit without horizontal scrolling.
 
 ### Slice 10 · Daily roundup
 
-- **Status:** proposed
+- **Status:** in progress
 - **Depends on:** Slice 9
 - **Parity:** C15
+- **Merge:** on green
+
+Picked for a build by the user on Dec 13, 2026.
 
 Use the **Daily roundup** scene in the [selected mockup](mockups/chat-follow-ups/6.html).
 It shows the changing, empty, and past day states.

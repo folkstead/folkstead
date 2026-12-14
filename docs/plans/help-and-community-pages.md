@@ -87,8 +87,11 @@ The slice covers:
 
 ### Slice 3 · Community pages
 
-- **Status:** proposed
+- **Status:** in progress
 - **Parity:** J4, L3
+- **Merge:** on green
+
+Picked for a build by the user on Dec 13, 2026.
 
 Use the **About** scene in the [selected mockup](mockups/chat-follow-ups/6.html).
 It shows reading as a member and ordering pages as the owner.
