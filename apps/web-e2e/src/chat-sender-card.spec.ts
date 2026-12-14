@@ -48,6 +48,7 @@ test("a member opens another member's card from Community Chat and follows it to
 
     await openChat(b);
     const trigger = b.getByRole("button", { name: "View profile for Ana Author", exact: true });
+    expect((await trigger.boundingBox())?.height).toBeGreaterThanOrEqual(44);
     await trigger.click();
     const card = b.getByRole("dialog", { name: "Ana Author", exact: true });
     await expect(card).toBeVisible();
