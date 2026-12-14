@@ -891,23 +891,35 @@ Rules:
 
 ### Slice 23 · Import synthetic series
 
-- **Status:** in progress
+- **Status:** merged in #359
 - **Depends on:** Slice 22, virtue-crew-migration/3
 - **Parity:** M9, O2
 - **Merge:** on green
 
-Picked for a build under the user's Dec 13, 2026 parity authorization.
+The offline `meetup-series` fixture reconciles two series, four rules, two
+cancelled ordinals, four saved Meetups, and five explicit replies. The member
+journeys cover standing proposals, independent replies, following-date edits,
+cancellation, and past imported dates opened from their mapped Meetup UUIDs.
 
-Import series, rule ranges, cancelled or adjusted ordinals, and saved Meetup
-dates in the same synthetic data path used for ordinary Meetups. Preserve
-actual start times, planning zone, end date, generation cursor, stop ordinal,
-replies, and old-to-new series and Meetup links. Missing legacy frequency maps
-to weekly. Report missing joining details and carry no old provider rooms.
+Rules:
 
-Reconcile counts and links before refill. Exercise sparse source ordinals 0,
-2, and 4, later rule changes, cancelled ordinal 2, and a stop at 4. Check
-eligible unsaved dates and retained RSVP revisions without outbound work.
-M9 closes when the member flow and synthetic import both pass.
+- Convert Virtue Crew's exclusive upper rule bounds into starting ordinals.
+  Keep the first local date, planning zone, daily or weekly cadence, wall-time
+  precision, inclusive local end date, generation cursor, and exclusive stop.
+  Missing frequency means weekly. Folkstead uses the imported cursor as the
+  lower bound and skips saved, cancelled, and elapsed dates.
+  [Legacy rule and generation source](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/server/src/meetup-series.ts#L41-L160)
+- Keep saved ordinals, actual UTC starts, status, and adjustment evidence,
+  even when dates cross in time or a saved date sits at the stop. Bind replies
+  at their original relative proposal revision. A deletion that left only an
+  ordinal reservation supplies no Meetup ID or reply to recover.
+  [Legacy cancellation and saved dates](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/server/src/meetups.ts#L1271-L1307)
+- Map series and saved Meetup IDs within the destination community. Reconcile
+  counts and links in the same transaction as identity and reply writes.
+  Report missing joining details by source ID and leave provider rooms behind.
+  Imported accounts stay staged, and the fixture writes no outbound work.
+  Account claims, real-data rehearsal, and redirects require separate
+  authorization.
 
 ## Later candidates and boundaries
 
