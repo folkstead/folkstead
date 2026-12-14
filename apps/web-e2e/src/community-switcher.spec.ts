@@ -68,6 +68,14 @@ test("a member of two communities switches between them from the header on deskt
   try {
     const member = await memberContext.newPage();
     const outsider = await outsiderContext.newPage();
+    const renderWarnings: string[] = [];
+    member.on("console", (message) => {
+      if (message.type() === "error" && message.text().includes("Cannot update a component") && message.text().includes("while rendering")) {
+        renderWarnings.push(message.text());
+      }
+    });
+    const composer = member.getByLabel("Message", { exact: true });
+    const chatFeeds = member.getByRole("navigation", { name: "Chat feeds" });
     const memberEmail = "switcher-member@example.test";
     await signUp(page, "switcher-owner@example.test");
     await createCommunity(page, north, "North owner");
@@ -90,6 +98,7 @@ test("a member of two communities switches between them from the header on deskt
     // Desktop: from the top of Announcements in one community to the top of Chat in the other, with an unread count.
     await member.goto(`/c/${southSlug}/chat/announcements`);
     await expect(member.getByRole("heading", { name: "Chat", exact: true })).toBeVisible();
+    await expect(chatFeeds.getByRole("group", { name: "Direct Messages" })).toBeVisible();
     const origin = new URL(page.url()).origin;
     const posted = await page.request.post(`/api/communities/${northCommunity.id}/chat/community/messages`, {
       headers: { origin, "idempotency-key": randomUUID() },
@@ -137,6 +146,8 @@ test("a member of two communities switches between them from the header on deskt
     // A short name does not shrink the pill.
     expect(Math.round((await trigger.boundingBox())?.width ?? 0)).toBe(288);
     await expect(member.getByText("Fresh news from the north.", { exact: true })).toBeVisible();
+    await expect(chatFeeds.getByRole("group", { name: "Direct Messages" })).toBeVisible();
+    await composer.fill("Unsent desktop draft in North");
 
     // Reading the message cleared its count; the current community is marked, and the way back is one more choice.
     const again = await openCommunitySwitcher(member);
@@ -145,6 +156,7 @@ test("a member of two communities switches between them from the header on deskt
     await expect(again.locator(".unread-count")).toHaveCount(0);
     await again.getByRole("link", { name: south, exact: true }).click();
     await expect(member).toHaveURL(new RegExp(`/c/${southSlug}/chat$`));
+    await expect(composer).toHaveValue("");
 
     // The account menu keeps identity and sign out; communities moved to the switcher.
     const account = await openAccountMenu(member);
@@ -164,6 +176,8 @@ test("a member of two communities switches between them from the header on deskt
 
     // Phone: the header stays on one row with a very long name, and the list opens as a sheet above the bottom bar.
     await member.setViewportSize({ width: 360, height: 740 });
+    await expect(chatFeeds.getByRole("link", { name: /^Direct Messages/ })).toBeVisible();
+    await composer.fill("Unsent phone draft in South");
     await expect(trigger).toBeVisible();
     expect(await fitsHorizontally(member)).toBe(true);
     const header = member.getByRole("banner");
@@ -220,6 +234,8 @@ test("a member of two communities switches between them from the header on deskt
     await openCommunitySwitcher(member);
     await sheetNorth.click();
     await expect(member).toHaveURL(new RegExp(`/c/${northSlug}/chat$`));
+    await expect(composer).toHaveValue("");
+    expect(renderWarnings).toEqual([]);
     await expect(member.locator("#community-switcher-menu")).toHaveCount(0);
     await expect(trigger).toHaveAccessibleName(`${north}, switch community`);
     expect(await fitsHorizontally(member)).toBe(true);

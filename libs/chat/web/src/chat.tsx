@@ -10,7 +10,7 @@ import { Button, EmptyState, InlineError, PageHeader, Spinner } from "@folkstead
 import { api, ApiError, communityPath, NoticeContext, openEventStream } from "#platform/web";
 import { ChatActionsHint } from "./chat-message";
 import { clientLink, feedUrl } from "./chat-links";
-import { chatAttachment, chatOutbound, chatReply, chatScopeGeneration, enterChatCommunity, isActiveChatCommunity, MessageText, photoRefusal, releaseAttachment, saveChatAttachment, saveChatDraft, saveChatOutbound, subscribeChatAttempt } from "#messaging/web";
+import { ChatCommunityScope, chatAttachment, chatOutbound, chatReply, chatScopeGeneration, isActiveChatCommunity, MessageText, photoRefusal, releaseAttachment, saveChatAttachment, saveChatDraft, saveChatOutbound, subscribeChatAttempt } from "#messaging/web";
 import { ChatRail, NewMessageLink } from "./chat-rail";
 import type { RailSelection } from "./chat-rail";
 import { useChatScroll } from "./chat-scroll";
@@ -67,15 +67,20 @@ export type ThreadSource = {
 };
 
 
-/** The timeline, composer, and message actions for one thread, whether a shared feed or a direct conversation. */
-export function ChatThread({ community, source, initial, contextMessageId, navigate }: {
+type ChatThreadProps = {
   community: Community;
   source: ThreadSource;
   initial: ChatPage;
   contextMessageId: string | undefined;
   navigate?: ((url: string) => void) | undefined;
-}) {
-  enterChatCommunity(community.id);
+};
+
+/** The timeline, composer, and message actions for a shared feed or a direct conversation. */
+export function ChatThread(props: ChatThreadProps) {
+  return <ChatCommunityScope communityId={props.community.id}><ScopedChatThread {...props} /></ChatCommunityScope>;
+}
+
+function ScopedChatThread({ community, source, initial, contextMessageId, navigate }: ChatThreadProps) {
   const scopeGeneration = chatScopeGeneration();
   const key = community.id + ":" + initial.viewerMembershipId + ":" + source.scope;
   const base = source.base;
