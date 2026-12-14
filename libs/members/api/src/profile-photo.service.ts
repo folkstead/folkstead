@@ -6,7 +6,7 @@ import { profilePhotoMaxBytes, profilePhotoSide } from "#contracts/profile-photo
 import type { ProfilePhoto, ProfilePhotoCrop } from "#contracts/profile-photo";
 import { activeCommunityMember, APP_CONFIG, CommunityPhotoFiles, DATABASE, encodePhoto, MembershipGuard, missingCommunity, photoVersion, recordCommunityActivity } from "#platform/api";
 import type { Database } from "#platform/api";
-import { memberPhoto, memberPhotoRemoval, membership, user } from "#platform/api/schema";
+import { memberPhoto, memberPhotoRemoval, memberReminder, membership, user } from "#platform/api/schema";
 
 type Transaction = Parameters<Parameters<Database["transaction"]>[0]>[0];
 
@@ -89,7 +89,13 @@ export class ProfilePhotoService {
         const replaced = tx.select({ storageKey: memberPhoto.storageKey }).from(memberPhoto).where(eq(memberPhoto.membershipId, membershipId)).get()?.storageKey;
         const values = { communityId, storageKey, operationKey, fingerprint, updatedAt: new Date() };
         tx.insert(memberPhoto).values({ membershipId, ...values }).onConflictDoUpdate({ target: memberPhoto.membershipId, set: values }).run();
-        if (!seeding) recordCommunityActivity(tx, { communityId, kind: "photo-changed", actorId: membershipId, subjectId: membershipId }, values.updatedAt);
+        if (!seeding) {
+          recordCommunityActivity(tx, { communityId, kind: "photo-changed", actorId: membershipId, subjectId: membershipId }, values.updatedAt);
+          tx.update(memberReminder).set({ pending: false }).where(and(
+            eq(memberReminder.communityId, communityId), eq(memberReminder.membershipId, membershipId),
+            eq(memberReminder.kind, "profile-photo"), eq(memberReminder.pending, true),
+          )).run();
+        }
         return { photoVersion: photoVersion(storageKey), replaced, stored: true };
       }, { behavior: "immediate" });
       if (!result.stored) {

@@ -1,4 +1,6 @@
-import { sqliteTable, text, integer, foreignKey } from "drizzle-orm/sqlite-core";
+import { sql } from "drizzle-orm";
+import { sqliteTable, text, integer, foreignKey, check, primaryKey, uniqueIndex } from "drizzle-orm/sqlite-core";
+import { memberReminderKinds } from "#contracts/member-reminders";
 import { community, membership } from "./core.js";
 
 export const communityLogo = sqliteTable("community_logo", {
@@ -24,3 +26,17 @@ export const memberPhotoRemoval = sqliteTable("member_photo_removal", {
   storageKey: text("storage_key").primaryKey(),
   communityId: text("community_id").notNull().references(() => community.id),
 });
+
+// One pending row per kind and membership. Inactive rows remember request keys so retries cannot reopen a task.
+export const memberReminder = sqliteTable("member_reminder", {
+  communityId: text("community_id").notNull(),
+  membershipId: text("membership_id").notNull(),
+  id: text("id").notNull(),
+  kind: text("kind", { enum: memberReminderKinds }).notNull(),
+  pending: integer("pending", { mode: "boolean" }).notNull(),
+}, (table) => [
+  primaryKey({ columns: [table.membershipId, table.communityId, table.id] }),
+  foreignKey({ columns: [table.communityId, table.membershipId], foreignColumns: [membership.communityId, membership.id] }).onDelete("cascade"),
+  check("member_reminder_kind", sql`${table.kind} IN ('profile-photo', 'usual-times')`),
+  uniqueIndex("member_reminder_pending").on(table.membershipId, table.communityId, table.kind).where(sql`${table.pending} = 1`),
+]);

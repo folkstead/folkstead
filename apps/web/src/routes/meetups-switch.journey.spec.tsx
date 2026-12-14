@@ -33,11 +33,11 @@ it("removes the Meetups tab and cards from Home, and asks for nothing, while Mee
   expect(container.querySelector("#community-home-next, #community-home-replies, .community-home-updates")).toBeNull();
 });
 
-it("makes no Home request while Meetups is off and no other enabled area needs data", async () => {
+it("loads the shared Home response for personal reminders with optional data cards off", async () => {
   const fetcher = mockCommunity([]);
   await visitAreas(communityAreas.filter(({ id }) => id !== "chat"), "/c/sunday-table/home", { features: [] });
   expect(container.querySelector("h1")?.textContent).toBe("Home");
-  expect(requested(fetcher, "/home")).toBe(false);
+  expect(requested(fetcher, "/home")).toBe(true);
 });
 
 it.each([

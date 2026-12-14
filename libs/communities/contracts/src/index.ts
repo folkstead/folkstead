@@ -2,6 +2,7 @@
 import { z } from "zod";
 import { communityLogoVersionSchema, communityThemeSchema } from "#contracts/community";
 import { meetupSummarySchema } from "#contracts/meetup";
+import { memberReminderSchema } from "#contracts/member-reminders";
 
 export const dashboardMeetupLimit = 5;
 
@@ -34,7 +35,10 @@ export const communityUnreadTotalsSchema = z.array(z.strictObject({
 }));
 
 /** Home for one community: one entry of data for each enabled area that contributes. The web reads each entry with that area's own schema. */
-export const communityHomeSchema = z.strictObject({ areas: z.array(z.strictObject({ id: z.string(), data: z.unknown() })) });
+export const communityHomeSchema = z.strictObject({
+  areas: z.array(z.strictObject({ id: z.string(), data: z.unknown() })),
+  reminders: z.array(memberReminderSchema).optional(),
+});
 
 export type CommunityHome = z.infer<typeof communityHomeSchema>;
 export type CommunityUnreadTotals = z.infer<typeof communityUnreadTotalsSchema>;

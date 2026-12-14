@@ -6,7 +6,7 @@ import { MESSAGE_PHOTOS } from "#messaging/api";
 import type { MessagePhotos } from "#messaging/api";
 import { activeCommunityMember, findActivePlatformAccount, MemberBadges, MemberLifecycle, MembershipGuard, missingCommunity, DATABASE, photoVersion, recordCommunityActivity, requireFeature } from "#platform/api";
 import type { Database, FeatureRow } from "#platform/api";
-import { memberPhoto, membership, user } from "#platform/api/schema";
+import { memberPhoto, memberReminder, membership, user } from "#platform/api/schema";
 import { ProfilePhotoService } from "./profile-photo.service.js";
 
 @Injectable()
@@ -108,6 +108,9 @@ export class MembersService {
       )).run();
       if (!updated.changes) throw new ConflictException({ code: "MEMBER_ACCESS_STALE" });
       if (input.status === "suspended") {
+        tx.update(memberReminder).set({ pending: false }).where(and(
+          eq(memberReminder.communityId, communityId), eq(memberReminder.membershipId, membershipId), eq(memberReminder.pending, true),
+        )).run();
         // What each part of the app withdraws from a suspended member, such as the dates shared with them, in this transaction.
         this.lifecycle.suspended(tx, { communityId, membershipId });
       }
@@ -159,6 +162,9 @@ export class MembersService {
         communityId, actorId: actor.id, subjectId: membershipId, kind: "member-removed", reason: memberRemovalReasonLabels[input.reason],
       });
       const photo = this.photos.queueRemoval(tx, communityId, membershipId);
+      tx.delete(memberReminder).where(and(
+        eq(memberReminder.communityId, communityId), eq(memberReminder.membershipId, membershipId),
+      )).run();
       this.lifecycle.removed(tx, { communityId, membershipId });
       tx.update(membership).set({
         accountId: null, displayName: "Former member", role: "member", status: "revoked", createdAt: new Date(0),

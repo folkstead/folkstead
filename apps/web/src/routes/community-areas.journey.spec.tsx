@@ -222,10 +222,10 @@ describe("Home", () => {
     expect(container.querySelector("aside .row")).toBeNull();
   });
 
-  it("makes no request, and omits the grouped panel, when no enabled area has data to show", async () => {
+  it("asks for personal reminders and omits the grouped panel when no enabled area has data to show", async () => {
     const fetcher = mockHome([]);
     await visitAreas(without("meetups", "chat"), "/c/sunday-table/home");
-    expect(homeRequests(fetcher)).toEqual([]);
+    expect(homeRequests(fetcher)).toHaveLength(1);
     expect(container.querySelector("h1")?.textContent).toBe("Home");
     expect(container.querySelector(".stack > .panel-groups")).toBeNull();
     expect(container.textContent).toContain("Go to Discussions");
