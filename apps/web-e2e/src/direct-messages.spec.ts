@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import { communitiesSchema } from "../../../libs/contracts/src/community.js";
 import { directConversationListSchema } from "#direct-messages/contracts";
-import { createCommunity, invite, join, openMessageActions, setFeature, signUp } from "./fixtures.js";
+import { createCommunity, expectUnclippedFocusRing, invite, join, openMessageActions, setFeature, signUp } from "./fixtures.js";
 
 const unavailablePage = "This page is unavailable.";
 const cannotSend = "You can’t send messages in this conversation.";
@@ -54,10 +54,11 @@ test("two members message each other privately, with mute, block, reports, and a
     for (const current of [page, aspen, birch, outsider]) current.on("pageerror", (error) => errors.push(error.message));
 
     const communityName = "Direct Garden";
+    const ownerName = "GardenOwnerWithAnUnbrokenDisplayNameForTheRecipientPicker";
     const aspenEmail = "dm-aspen@example.test";
     const birchEmail = "dm-birch@example.test";
     await signUp(page, "dm-owner@example.test");
-    await createCommunity(page, communityName, "Garden owner");
+    await createCommunity(page, communityName, ownerName);
     const community = communitiesSchema.parse(await (await page.request.get("/api/me/communities")).json()).find((item) => item.name === communityName);
     if (!community) throw new Error("Expected the direct messages community");
     for (const [context, email, name] of [[aspen, aspenEmail, "Aspen"], [birch, birchEmail, "Birch"]] as const) {
@@ -83,12 +84,17 @@ test("two members message each other privately, with mute, block, reports, and a
     await newMessage.focus();
     await newMessage.press("Enter");
     await expect(aspen.getByRole("heading", { name: "New Message", level: 2 })).toBeFocused();
-    await aspen.getByLabel("Find a member").fill("bir");
+    const filter = aspen.getByLabel("Find a member");
+    const ownerOption = aspen.getByRole("button", { name: ownerName, exact: true });
+    await expect(ownerOption).toBeVisible();
+    await aspen.keyboard.press("Tab");
+    await expectUnclippedFocusRing(filter, ".chat-dm-picker");
+    await filter.fill("bir");
     await expect(aspen.getByRole("button", { name: "Birch" })).toBeVisible();
     await expect(aspen.getByRole("button", { name: "Aspen" })).toHaveCount(0);
-    await expect(aspen.getByRole("button", { name: "Garden owner" })).toHaveCount(0);
+    await expect(ownerOption).toHaveCount(0);
     await expectNoOverflow(aspen, 390);
-    await aspen.getByLabel("Find a member").press("Tab");
+    await filter.press("Tab");
     await expect(aspen.getByRole("button", { name: "Birch" })).toBeFocused();
     await aspen.keyboard.press("Enter");
     await expect(aspen.getByRole("heading", { name: "Birch", level: 2 })).toBeVisible();
@@ -169,7 +175,19 @@ test("two members message each other privately, with mute, block, reports, and a
     await expect(birch.getByText("Conversation unmuted.", { exact: true })).toBeVisible();
 
     // Aspen posts in Community Chat, then sees the badge on the Messages tab at the narrowest phone width.
-    await aspen.getByRole("link", { name: "Back to Direct Messages" }).click();
+    const back = aspen.getByRole("link", { name: "Back to Direct Messages" });
+    const conversationActions = aspen.getByRole("button", { name: "Conversation actions", exact: true });
+    await conversationActions.press("Shift+Tab");
+    await expectUnclippedFocusRing(back, ".chat-panel");
+    await aspen.keyboard.press("Tab");
+    await expectUnclippedFocusRing(conversationActions, ".chat-panel");
+    await aspen.keyboard.press("Shift+Tab");
+    await expect(back).toBeFocused();
+    await aspen.keyboard.press("Enter");
+    const conversation = aspen.getByRole("list", { name: "Conversations" }).getByRole("link", { name: /^Birch/ });
+    await expect(conversation).toBeVisible();
+    await newMessage.press("Tab");
+    await expectUnclippedFocusRing(conversation, ".chat-dm-list");
     await openChat(aspen);
     await sendAs(aspen, "Still here in the open chat.");
     await sendAs(birch, "Replying while you read Community Chat.");
