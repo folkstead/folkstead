@@ -106,7 +106,7 @@ the parity row that must exist first.
 | Virtue Crew | Folkstead | Notes |
 | --- | --- | --- |
 | `meetups`, `meetup_rsvps` | Meetups and replies | Past and upcoming |
-| `meetup_series` and its rules and cancellations | Recurring Meetups | Needs M9, whose design is still open |
+| `meetup_series` and its rules and cancellations | Recurring Meetups | [Meetup follow-ups](meetup-follow-ups.md#slice-23--import-synthetic-series) Slice 23 extends the ordinary Meetup and reply importer. Reconcile synthetic fixtures before considering real data. |
 | Video rooms | Not carried | Upcoming virtual Meetups get a room or link when M4 exists |
 | `meetup_photos` | Meetup photos | Needs M11 |
 | `meetup_welcome_*` | Welcome buddies | Needs M12 |
@@ -241,5 +241,6 @@ Source inspected, not run, and no Virtue Crew data was read.
 
 ## Open questions
 
-- The design of recurring Meetups, which decides how series are imported.
+- Resolve any series mapping differences found by the synthetic import before
+  preparing a real-data rehearsal.
 - The old Android app (decision 27).

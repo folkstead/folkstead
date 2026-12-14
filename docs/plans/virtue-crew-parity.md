@@ -188,7 +188,7 @@ Source: `server/src/meetups.ts`, `server/src/meetup-series.ts`, `client/src/meet
 | M6 | Attendee names shown only with consent | One per-community privacy setting, on by default, applied to every reply ([Meetup follow-ups](meetup-follow-ups.md#17-attendance-sharing-from-privacy-settings) Slice 17) | Done | |
 | M7 | Suggested times from saved free time, nearby days, and a fit for each invitee | Usual times, suggested times with counts, and decline reasons with totals for the organizer | Partial | [Meeting slot discovery](meeting-slot-discovery.md) Slices 2–3. Suggestions use usual times, not exact hours (decision 3) |
 | M8 | Propose another time and keep the Yes replies that still fit | Edit with change notices | Partial | *Check* how replies carry over a time change |
-| M9 | Weekly and daily series with this-date or future changes | Meet again suggests one editable date a week later for the organizer | Partial | [Meetup follow-ups, Slice 15](meetup-follow-ups.md#15-recurring-meetups) covers one proposal. Standing schedules, changes to one or all following dates, and [importing series, rules and cancellations](virtue-crew-migration.md#meetups-and-plans) remain open (decision 17). |
+| M9 | Weekly and daily series with this-date or future changes | Meet again suggests one editable date a week later for the organizer | Partial | [Meetup follow-ups](meetup-follow-ups.md#standing-meetup-schedules) Slices 18–23 cover standing schedules, edit scopes, and synthetic import (decision 17). |
 | M10 | Add to Google Calendar or download a calendar file | Calendar download and phone calendar | Done | *Check* the Google Calendar link |
 | M11 | Shared Meetup photos with consent, removal, and reporting | None | Missing | [Meetup follow-ups](meetup-follow-ups.md) Slice 13 |
 | M12 | Welcome buddies: an arrival note, a volunteer, and requests | Arrival note on in-person and hybrid Meetups | Partial | Arrival note done in [Meetup follow-ups](meetup-follow-ups.md#8-arrival-note) Slice 8 (PR #128). Volunteers and requests remain: Slice 9 |
@@ -377,11 +377,11 @@ about production data handling as part of readiness for a real-data rehearsal.
   permitted notification status in the [member list](community-admin.md#slice-15--last-active).
   Verify Android sign-in, app links, and back navigation in the [native app](native-app-and-calendar.md)
   with the sign-in and push slices.
-- **H4 and M9, remaining design choices.** Review Home in use before deciding
-  whether its existing summaries can cover recent activity. For recurring
-  Meetups, test the one-date flow with organizers and inventory the synthetic
-  series cases a receiving model must handle. Closing either with a changed
-  outcome requires a recorded decision.
+- **H4 and M9, member outcomes.** Review Home in use before deciding whether
+  its existing summaries can cover recent activity. Test the one-date flow and
+  standing schedules with organizers, and verify imported series with the
+  synthetic fixtures. Closing either row with a changed outcome requires a
+  recorded decision.
 - **M4, optional video.** Keep organizer-supplied links as the default. Take
   the cost decision before enabling Daily rooms (decisions 25 and 41).
   Optional managed rooms remain in scope for cutover. For existing virtual
