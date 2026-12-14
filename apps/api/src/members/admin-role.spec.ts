@@ -83,7 +83,7 @@ it("applies roles and independently configurable permissions only within the mem
   expect((await request(owner, rolePath(peerId), { role: "admin", expectedAccessVersion: 0 })).status).toBe(200);
   const initial = await request(owner, settings);
   expect(initial.status).toBe(200);
-  expect(await initial.json()).toEqual({ announcements: true, settings: true, profileFields: true, activityLog: true });
+  expect(await initial.json()).toEqual({ announcements: true, settings: true, profileFields: true, activityLog: true, removeMembers: true });
   expect((await request(admin, settings)).status).toBe(404);
   expect((await request(admin, settings, { permission: "settings", allowed: false, expectedAllowed: true })).status).toBe(404);
 
@@ -138,7 +138,7 @@ it("applies roles and independently configurable permissions only within the mem
   expect((await request(admin, announcements)).status).toBe(200);
   expect((await postAnnouncement(owner)).status).toBe(201);
   expect((await permission("activityLog", false)).status).toBe(200);
-  expect(await (await request(owner, settings)).json()).toEqual({ announcements: false, settings: false, profileFields: false, activityLog: false });
+  expect(await (await request(owner, settings)).json()).toEqual({ announcements: false, settings: false, profileFields: false, activityLog: false, removeMembers: true });
   expect((await request(admin, "/members/access")).status).toBe(200);
   expect((await request(owner, profileFields)).status).toBe(200);
   for (const key of ["announcements", "settings", "profileFields", "activityLog"]) {

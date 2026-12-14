@@ -2,6 +2,7 @@
 // core's AUTOMATIC_POSTS), their tables, and the MeetupChat interface through which Community Chat follows a Meetup's changes.
 export { MeetupsModule } from "./meetups.module.js";
 export { activityIdeasLifecycle } from "./activity-ideas-lifecycle.js";
+export { meetupMemberLifecycle } from "./meetup-member-lifecycle.js";
 export { MeetupsAreaSource } from "./meetups-area-source.js";
 export { MeetupsService } from "./meetups.service.js";
 export { MeetupPhotosShareable } from "./meetup-photos-shareable.js";

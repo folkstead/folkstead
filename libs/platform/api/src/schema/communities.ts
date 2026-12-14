@@ -18,3 +18,9 @@ export const memberPhoto = sqliteTable("member_photo", {
   fingerprint: text("fingerprint").notNull(),
   updatedAt: integer("updated_at", { mode: "timestamp_ms" }).notNull(),
 });
+
+// A committed deletion removes the photo row first. This queue survives process and filesystem failures.
+export const memberPhotoRemoval = sqliteTable("member_photo_removal", {
+  storageKey: text("storage_key").primaryKey(),
+  communityId: text("community_id").notNull().references(() => community.id),
+});

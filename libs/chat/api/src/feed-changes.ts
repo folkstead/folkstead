@@ -1,9 +1,9 @@
 import { EventEmitter } from "node:events";
 import { Injectable, Module } from "@nestjs/common";
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, isNull, sql } from "drizzle-orm";
 import type { ChatFeed } from "#contracts/chat";
 import type { Database } from "#platform/api";
-import { chatChange, chatFeedHead } from "./schema.js";
+import { chatChange, chatFeedHead, chatMessage } from "./schema.js";
 
 type Transaction = Parameters<Parameters<Database["transaction"]>[0]>[0];
 
@@ -17,6 +17,14 @@ export function recordChatChange(
     .returning({ cursor: chatFeedHead.changeHead }).get();
   if (!head) throw new Error("Missing chat feed head");
   tx.insert(chatChange).values({ ...event, cursor: head.cursor }).run();
+}
+
+export function recordMeetupPhotoChange(tx: Transaction, communityId: string, photoId: string) {
+  const cards = tx.update(chatMessage).set({ version: sql`${chatMessage.version} + 1` })
+    .where(and(eq(chatMessage.communityId, communityId), eq(chatMessage.feed, "community"), eq(chatMessage.meetupPhotoId, photoId), isNull(chatMessage.removedAt)))
+    .returning({ messageId: chatMessage.id, messageVersion: chatMessage.version }).all();
+  for (const card of cards) recordChatChange(tx, { communityId, feed: "community", kind: "meetup-updated", ...card });
+  return cards.length > 0;
 }
 
 /** Reserves the next message sequence in a feed, creating the feed head on first use. */

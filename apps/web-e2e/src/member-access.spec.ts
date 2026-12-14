@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { communitySwitcherButton, createCommunity, invite, join, signIn, signOut, signUp } from "./fixtures.js";
+import { communitySwitcherButton, createCommunity, createCommunityWithApi, invite, inviteWithApi, join, joinWithApi, post, signIn, signOut, signUp } from "./fixtures.js";
 
 test("owners suspend and restore a member from Admin", async ({ page }) => {
   const ownerEmail = "member-access-owner@example.test";
@@ -159,5 +159,57 @@ test("owners delegate Admin access and limit what an admin sees", async ({ page,
     await expect(admin.getByRole("heading", { name: "This page is unavailable.", exact: true })).toBeVisible();
   } finally {
     await other.close();
+  }
+});
+
+test("permanent removal asks for a reason and keeps shared history and other memberships", async ({ page, browser, baseURL }) => {
+  if (!baseURL) throw new Error("Missing journey base URL");
+  const guestEmail = "remove-for-good-guest@example.test";
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signUp(page, "remove-for-good-owner@example.test");
+  const circle = await createCommunityWithApi(page, "Removal Circle", "Circle Owner");
+  const other = await createCommunityWithApi(page, "Staying Circle", "Other Owner");
+  const guestContext = await browser.newContext({ baseURL });
+  try {
+    const guest = await guestContext.newPage();
+    await signUp(guest, guestEmail);
+    await joinWithApi(guest, await inviteWithApi(page, circle.id, guestEmail), "Guest Neighbor");
+    await joinWithApi(guest, await inviteWithApi(page, other.id, guestEmail), "Staying Neighbor");
+    await guest.goto("/c/removal-circle/home");
+    await post(guest, "Shared after removal", "This discussion stays readable.");
+    const topic = new URL(guest.url()).pathname;
+    await page.goto("/c/removal-circle/admin/members-and-invitations");
+    const access = page.getByRole("region", { name: "Member Access", exact: true });
+    await access.getByRole("button", { name: "Manage Guest Neighbor" }).click();
+    const remove = access.getByRole("button", { name: "Remove for good", exact: true });
+    const confirm = access.getByRole("heading", { name: "Remove Guest Neighbor from Removal Circle for good?" });
+    await remove.click();
+    await expect(confirm).toBeFocused();
+    await expect(access.getByText(/Shared posts will show “Former member\.”/)).toBeVisible();
+    await expect(remove).toBeDisabled();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+    await access.getByRole("button", { name: "Cancel", exact: true }).click();
+    await expect(access.getByRole("button", { name: "Close actions for Guest Neighbor" })).toBeFocused();
+    await remove.click();
+    await access.getByRole("combobox", { name: "Reason", exact: true }).selectOption("member-request");
+    await remove.click();
+    await expect(page.getByText("Guest Neighbor was removed from Removal Circle.", { exact: true })).toBeVisible();
+    await expect(access.getByText("Guest Neighbor", { exact: true })).toHaveCount(0);
+
+    await page.goto("/c/removal-circle/admin/activity-log");
+    await page.getByRole("searchbox", { name: "Display name", exact: true }).fill("Guest Neighbor");
+    await page.getByRole("button", { name: "Search", exact: true }).click();
+    const removal = page.getByRole("listitem").filter({ hasText: "Member removed for good" });
+    await expect(removal).toContainText("At the member’s request");
+    await page.goto(topic);
+    await expect(page.getByText("Former member", { exact: true })).toBeVisible();
+    await expect(page.getByText("This discussion stays readable.", { exact: true })).toBeVisible();
+
+    await guest.goto("/c/removal-circle/home");
+    await expect(guest.getByRole("heading", { name: "This page is unavailable.", exact: true })).toBeVisible();
+    await guest.goto("/c/staying-circle/home");
+    await expect(guest.getByText("Welcome, Staying Neighbor.", { exact: true })).toBeVisible();
+  } finally {
+    await guestContext.close();
   }
 });

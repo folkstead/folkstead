@@ -27,10 +27,11 @@ import { profilePhotoMaxBytes } from "#contracts/profile-photo";
 import { communityHelpBodyLimit } from "#contracts/community-help";
 import { openDatabase } from "./db/database.js";
 import { InvitationsModule } from "#invitations/api";
-import { activityIdeasLifecycle, MeetupsAreaSource, MeetupsModule, MeetupPhotosShareable, MeetupsShareable, quickInviteLifecycle, QuickInviteShareable } from "#meetups/api";
+import { activityIdeasLifecycle, meetupMemberLifecycle, MeetupsAreaSource, MeetupsModule, MeetupPhotosShareable, MeetupsShareable, quickInviteLifecycle, QuickInviteShareable } from "#meetups/api";
 import { profileDatesLifecycle, ProfileDatesModule } from "#profile-dates/api";
 import { availableToCallBadge, availableToCallLifecycle, UsualTimesModule } from "#usual-times/api";
-import { MembersModule } from "#members/api";
+import { MembersModule, ProfilePhotoService } from "#members/api";
+import { memberRemovalLifecycle } from "./members/member-removal-lifecycle.js";
 import type { TestInbox } from "./mail/mail.service.js";
 import { ChatAreaSource, ChatFeedWakeupsModule, chatLifecycle, ChatModule, ChatPhotoFiles, ChatPostsModule, MessagePhotosModule, purgeExpiredChatReports } from "#chat/api";
 import { StaffModule } from "./staff/staff.module.js";
@@ -38,7 +39,7 @@ import type { MailService } from "#platform/api";
 import type { Database } from "#platform/api";
 import { user } from "#platform/api/schema";
 import { APP_CONFIG, AUTH, MAIL, SessionGuard, platformAccount, readPlatformSession, MembershipGuard, DATABASE, memberExtensions, ScheduledPostsModule, validation } from "#platform/api";
-import { DirectMessagesModule, directMessageBlocks } from "#direct-messages/api";
+import { DirectMessagesModule, directMessageBlocks, directMessageLifecycle } from "#direct-messages/api";
 import { NotificationPreferences } from "./notifications/notification-preferences.js";
 import { NotificationsController } from "./notifications/notifications.controller.js";
 import { PushDevices } from "./notifications/push-devices.js";
@@ -91,7 +92,11 @@ class AppModule {
     testPush?: PushProvider,
   ): DynamicModule {
     // What features add to members, bound once: who blocks whom, the badges beside a name, and what a feature does when a member's access changes.
-    const members = memberExtensions({ blocks: directMessageBlocks, badges: [availableToCallBadge], lifecycle: [profileDatesLifecycle, availableToCallLifecycle, chatLifecycle, activityIdeasLifecycle, quickInviteLifecycle] });
+    const members = memberExtensions({
+      blocks: directMessageBlocks, badges: [availableToCallBadge],
+      lifecycle: [profileDatesLifecycle, availableToCallLifecycle, chatLifecycle, directMessageLifecycle, activityIdeasLifecycle,
+        meetupMemberLifecycle, quickInviteLifecycle, memberRemovalLifecycle],
+    });
     // Chat implements the automatic posts (join notices, attendance notices, celebrations) and MEETUP_CHAT. The one scheduled-posts
     // timer brings the automatic posts with it to the features whose posts come due later.
     const chatPosts = ChatPostsModule.register();
@@ -117,7 +122,7 @@ class AppModule {
         directMessages, StaffModule.register(database.db, auth, config, scheduled),
         UsualTimesModule.register(database.db, auth), ProfileDatesModule.register(database.db, auth, members, scheduled),
         communities, InvitationsModule.register(database.db, auth, config, mail, communities, members, chatPosts),
-        MembersModule.register(database.db, auth, config, members)],
+        MembersModule.register(database.db, auth, config, members, photos)],
       controllers: [PlatformController, NotificationsController, ActivityLogController, InvitationEnrollmentController, CommunityPasswordResetController],
       providers: [
         { provide: APP_CONFIG, useValue: config },
@@ -284,13 +289,20 @@ export async function createApp(config: AppConfig, mail: MailService, inbox?: Te
       });
     }
     // Photo files that a restart or restore left behind after their photos were discarded.
-    await app.get(ChatPhotoFiles, { strict: false }).sweep();
+    const sharedPhotoFiles = app.get(ChatPhotoFiles, { strict: false });
+    const profilePhotos = app.get(ProfilePhotoService, { strict: false });
+    const sweepPhotos = () => Promise.all([sharedPhotoFiles.sweep(), profilePhotos.sweepRemoved()]);
+    await sweepPhotos();
+    let photoCleanup = Promise.resolve();
     const activityCleanup = setInterval(() => {
       try {
         purgeCommunityActivity(database.db);
       } catch {
         console.error("Folkstead could not prune expired community activity.");
       }
+      photoCleanup = photoCleanup.then(async () => { await sweepPhotos(); }).catch(() => {
+        console.error("Folkstead could not check for photo files awaiting removal.");
+      });
     }, 60 * 60 * 1_000).unref();
     return {
       app,
@@ -300,6 +312,7 @@ export async function createApp(config: AppConfig, mail: MailService, inbox?: Te
       async close() {
         clearInterval(activityCleanup);
         await app.close();
+        await photoCleanup;
         await flushMail();
         database.close();
       },

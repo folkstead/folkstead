@@ -11,6 +11,7 @@ const permissions: ReadonlyArray<{ key: AdminPermission; label: string }> = [
   { key: "settings", label: "Edit community settings" },
   { key: "profileFields", label: "Manage profile fields" },
   { key: "activityLog", label: "See the activity log" },
+  { key: "removeMembers", label: "Remove members for good" },
 ];
 
 export function AdminPermissionsPanel({ community, setNotice }: { community: Community; setNotice: (text: string) => void }) {

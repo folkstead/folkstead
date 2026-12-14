@@ -12,6 +12,7 @@ export const adminPermissionsSchema = z.strictObject({
   settings: z.boolean(),
   profileFields: z.boolean(),
   activityLog: z.boolean(),
+  removeMembers: z.boolean(),
 });
 export type AdminPermissions = z.infer<typeof adminPermissionsSchema>;
 export type AdminPermission = keyof AdminPermissions;

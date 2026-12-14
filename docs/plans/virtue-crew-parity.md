@@ -275,7 +275,7 @@ Source: `server/src/message-reports.ts`, `server/src/admin-activity.ts`.
 | S1 | Report a message; admins review a snapshot | Current community reviewers see reports disclosed to them. Staff review reports about the only owner | Done | Chat Slice 4 and [Community Admin](community-admin.md#slice-10--admin-role) Slice 10 |
 | S2 | Report a Meetup photo | Photo reports in the existing moderation queue, with protected evidence for 30 days | Done | [Meetup follow-ups](meetup-follow-ups.md#13-shared-meetup-photos) Slice 13 |
 | S3 | Evidence kept for 90 days | 30 days | Different by design | 30 days stays (decision 10) |
-| S4 | An admin activity log, searchable, kept 90 days | Admin activity for membership, profile changes, roles, suspensions, Chat, Announcement, and Meetup photo removals, and admin Meetup cancellations. Exact current or former name search with 90-day retention | Partial | [Activity Log](community-admin.md#slice-11--activity-log) and [Shared Meetup photos](meetup-follow-ups.md#13-shared-meetup-photos). Permanent member removal is covered by [Community Admin Slice 13](community-admin.md#slice-13--remove-a-member-for-good). |
+| S4 | An admin activity log, searchable, kept 90 days | Admin activity for membership, profile changes, roles, suspensions, permanent member removal, Chat, Announcement, and Meetup photo removals, and admin Meetup cancellations. Exact current or former name search with 90-day retention | Done | [Activity Log](community-admin.md#slice-11--activity-log), [permanent member removal](community-admin.md#slice-13--remove-a-member-for-good), and [Shared Meetup photos](meetup-follow-ups.md#13-shared-meetup-photos). |
 
 ## Administration
 
@@ -285,7 +285,7 @@ Source: `client/src/admin.tsx`, `server/src/members.ts`, `server/src/root-admin.
 | --- | --- | --- | --- | --- |
 | AD1 | Several admins, plus one operator | One owner can appoint several community admins and configure their delegated permissions | Done | [Community Admin](community-admin.md#slice-10--admin-role) Slice 10 (decisions 5 and 21). [Synthetic migration](virtue-crew-migration.md#slice-1--offline-synthetic-identities-and-reconciliation) verifies operator and admin mapping (decision 29). Community Admin Slice 11 adds the Activity Log |
 | AD2 | Users list with last sign-in, schedule status, terms acceptance, and notification settings | Member access list | Partial | [Community Admin](community-admin.md) Slice 15, [Accounts](accounts-and-owner-access.md#terms-privacy-and-account-deletion) Slice 2, and notifications |
-| AD3 | The operator permanently deletes a member | None | Missing | [Community Admin](community-admin.md) Slice 13 (decision 22) |
+| AD3 | The operator permanently deletes a member | The owner or a delegated admin permanently removes a membership, local profile, and settings. The account and other memberships stay, and shared posts show “Former member.” | Done | [Community Admin](community-admin.md#slice-13--remove-a-member-for-good) Slice 13 (decisions 22 and 50) |
 | AD4 | Manage and revoke invitations | Same | Done | |
 | AD5 | Review reports | Same | Done | |
 | AD6 | Send a member a reminder, such as to add a bio | None | Missing | [Community Admin](community-admin.md) Slice 14 (decision 22) |

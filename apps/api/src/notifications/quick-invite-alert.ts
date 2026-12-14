@@ -90,7 +90,7 @@ export function queueQuickInvitePush(focus: PushFocus): QuickInviteAlerts {
           eq(quickInviteInterest.memberId, membership.id))),
     );
     const recipients = tx.select({
-      id: membership.id, accountId: membership.accountId, deviceId: pushDevice.id, timeZone: pushDevice.timeZone,
+      id: membership.id, accountId: pushDevice.accountId, deviceId: pushDevice.id, timeZone: pushDevice.timeZone,
       quietFrom: pushDevice.quietFrom, quietUntil: pushDevice.quietUntil, pausedUntil: pushDevice.pausedUntil,
     })
       .from(pushDevice)

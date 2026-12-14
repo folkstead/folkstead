@@ -322,7 +322,7 @@ describe("Features under Chat", () => {
       ...community,
       membership: {
         displayName: "North", role: "admin",
-        adminPermissions: { settings: true, announcements: true, profileFields: true, activityLog: true },
+        adminPermissions: { settings: true, announcements: true, profileFields: true, activityLog: true, removeMembers: true },
       },
     };
     await show(<FeaturesPage community={admin} settings={realSettings()} />);

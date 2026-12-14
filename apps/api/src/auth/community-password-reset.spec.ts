@@ -22,7 +22,7 @@ const acceptance = { displayName: "Willow", guidelines: "Be kind", guidelinesAcc
 let app: TestApp;
 let owner: Person;
 let communityId: string;
-let member: typeof membership.$inferSelect;
+let member: typeof membership.$inferSelect & { accountId: string };
 const delivered: PushDelivery[] = [];
 
 beforeEach(async () => {
@@ -39,8 +39,8 @@ beforeEach(async () => {
   } });
   expect(joined.status).toBe(201);
   const row = app.db.select().from(membership).where(eq(membership.displayName, acceptance.displayName)).get();
-  if (!row) throw new Error("Expected admitted member");
-  member = row;
+  if (!row?.accountId) throw new Error("Expected admitted member");
+  member = { ...row, accountId: row.accountId };
 });
 
 afterEach(async () => app?.close());

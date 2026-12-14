@@ -27,7 +27,6 @@ export const journeysOutsideFeature: Readonly<Record<string, readonly string[]>>
   discussions: [
     "available-to-call.spec.ts",
     "community-themes.spec.ts",
-    "member-access.spec.ts",
     "member-names.spec.ts",
     "profile-contacts.spec.ts",
     "profile-dates.spec.ts",

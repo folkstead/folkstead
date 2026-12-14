@@ -1,16 +1,18 @@
-import { readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import Sqlite from "better-sqlite3";
 import { asc, eq } from "drizzle-orm";
-import { drizzle } from "drizzle-orm/better-sqlite3";
-import { migrate } from "drizzle-orm/better-sqlite3/migrator";
 import { readMigrationFiles } from "drizzle-orm/migrator";
 import { expect, it } from "vitest";
 import { z } from "zod";
 import { chatDailyRoundupSettings, chatDailyTipSettings, chatMessage, chatPollVote } from "#chat/api";
 import { quickInvite } from "#meetups/api";
 import { communityActivity } from "#platform/api/schema";
+import { openDatabase } from "../db/database.js";
 import { virtueCrewMeetup, virtueCrewMessage } from "../db/schema.js";
+
+const triggers = (sqlite: Sqlite.Database) => sqlite.prepare("SELECT name, sql FROM sqlite_master WHERE type = 'trigger' ORDER BY name").all();
 
 it("adds the roundup without rewriting populated Chat, polls, tips or Quick Invites", () => {
   const migrationsFolder = "apps/api/migrations";
@@ -18,7 +20,10 @@ it("adds the roundup without rewriting populated Chat, polls, tips or Quick Invi
   const { entries } = journal.parse(JSON.parse(readFileSync(join(migrationsFolder, "meta/_journal.json"), "utf8")));
   const upgradeIndex = entries.findIndex(({ tag }) => tag.endsWith("_chat_daily_roundup"));
   expect(upgradeIndex).toBeGreaterThan(0);
-  const sqlite = new Sqlite(":memory:");
+  const directory = mkdtempSync(join(tmpdir(), "folkstead-roundup-upgrade-"));
+  const path = join(directory, "before-roundup.sqlite");
+  const sqlite = new Sqlite(path);
+  let upgraded: ReturnType<typeof openDatabase> | undefined;
   try {
     sqlite.pragma("foreign_keys = ON");
     sqlite.exec("CREATE TABLE __drizzle_migrations (id SERIAL PRIMARY KEY, hash text NOT NULL, created_at numeric)");
@@ -55,11 +60,11 @@ it("adds the roundup without rewriting populated Chat, polls, tips or Quick Invi
       INSERT INTO virtue_crew_import_meetup (community_id, source_id, meetup_id) VALUES ('garden', 1, 'meetup');
       INSERT INTO virtue_crew_import_message (community_id, source_id, message_id, feed) VALUES ('garden', 2, 'message', 'community');
     `);
-    const triggers = sqlite.prepare("SELECT name, sql FROM sqlite_master WHERE type = 'trigger' ORDER BY name");
-    const priorTriggers = triggers.all();
+    const priorTriggers = triggers(sqlite);
     expect(priorTriggers.length).toBeGreaterThan(0);
-    const db = drizzle(sqlite);
-    migrate(db, { migrationsFolder });
+    sqlite.close();
+    upgraded = openDatabase(path);
+    const { db } = upgraded;
     const columns = { body: chatMessage.body, notice: chatMessage.noticeKind, tipDay: chatMessage.dailyTipDay,
       roundupDay: chatMessage.dailyRoundupDay, roundup: chatMessage.dailyRoundup, endsAt: chatMessage.dailyRoundupEndsAt };
     expect(db.select(columns).from(chatMessage).orderBy(asc(chatMessage.sequence)).all()).toEqual([
@@ -81,13 +86,15 @@ it("adds the roundup without rewriting populated Chat, polls, tips or Quick Invi
     expect(db.select().from(virtueCrewMessage).all()).toEqual([{
       communityId: "garden", sourceId: 2, messageId: "message", feed: "community", conversationId: null,
     }]);
-    expect(triggers.all()).toEqual(expect.arrayContaining(priorTriggers));
-    sqlite.exec("UPDATE membership SET display_name = 'New name' WHERE id = 'member'");
+    expect(triggers(db.$client)).toEqual(expect.arrayContaining(priorTriggers));
+    db.$client.exec("UPDATE membership SET display_name = 'New name' WHERE id = 'member'");
     expect(db.select().from(communityActivity).all()).toMatchObject([{
       kind: "name-changed", subjectName: "New name", previousName: "Owner",
     }]);
-    expect(sqlite.pragma("foreign_key_check")).toEqual([]);
+    expect(db.$client.pragma("foreign_key_check")).toEqual([]);
   } finally {
-    sqlite.close();
+    if (sqlite.open) sqlite.close();
+    upgraded?.close();
+    rmSync(directory, { recursive: true, force: true });
   }
 });

@@ -3,7 +3,7 @@ import type { Request } from "express";
 import { BadRequestException } from "@nestjs/common";
 import { createOperationHeader, createOperationSchema } from "#contracts/create-operation";
 import { profilePhotoCropSchema } from "#contracts/profile-photo";
-import { updateMemberAccessSchema, updateMemberRoleSchema } from "#members/contracts";
+import { removeMembershipSchema, updateMemberAccessSchema, updateMemberRoleSchema } from "#members/contracts";
 import { platformAccount, SessionGuard, validation } from "#platform/api";
 import { MembersService } from "./members.service.js";
 import { ProfilePhotoService } from "./profile-photo.service.js";
@@ -68,9 +68,15 @@ export class MembersController {
     await this.photos.remove(platformAccount(request).id, id);
   }
 
-  // Private: only the viewer's own browser may keep it. Access is checked on every request.
+  @Delete(":membershipId")
+  @HttpCode(204)
+  async remove(@Req() request: Request, @Param("id") id: string, @Param("membershipId") membershipId: string, @Body() body: unknown) {
+    await this.members.remove(platformAccount(request).id, id, membershipId, validation(removeMembershipSchema, body));
+  }
+
+  // Revalidate before reuse so a cached photo cannot bypass a membership change.
   @Get(":membershipId/photo")
-  @Header("Cache-Control", "private, max-age=300")
+  @Header("Cache-Control", "private, no-cache")
   async photo(@Req() request: Request, @Param("id") id: string, @Param("membershipId") membershipId: string) {
     return new StreamableFile(await this.photos.read(platformAccount(request).id, id, membershipId), { type: "image/webp" });
   }

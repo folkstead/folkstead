@@ -7,7 +7,7 @@ import { activityPageSchema } from "#contracts/activity-log";
 import { chatChangesSchema, chatMessageSchema, chatPageSchema } from "#contracts/chat";
 import { chatReportDetailSchema, chatReportPreviewSchema, chatReportReceiptSchema } from "#contracts/chat-reports";
 import { chatPhoto, meetup, meetupPhotoReport } from "../db/schema.js";
-import { membership, user } from "#platform/api/schema";
+import { membership } from "#platform/api/schema";
 import { openDirectFixture } from "../testing/direct-messages.js";
 import type { DirectFixture, DirectName } from "../testing/direct-messages.js";
 
@@ -187,15 +187,11 @@ it("withdraws a former member’s uploads and denies a new membership for an acc
   const original = fixture.member("carol");
   const photo = photoSchema.parse(await (await upload("carol", randomUUID())).json());
   const keep = photoSchema.parse(await (await upload("bob", randomUUID())).json());
-  const replacedEmail = "meetup-photos-former-fixture@example.test";
-  await app.register(replacedEmail);
-  const tombstone = app.db.select({ id: user.id }).from(user).where(eq(user.email, replacedEmail)).get();
-  if (!tombstone) throw new Error("Missing synthetic former-member account");
-  app.db.transaction((tx) => {
-    app.memberLifecycle().left(tx, { communityId, membershipId: original.id });
-    // Simulate the detached history identity from permanent member removal on a base with a required account id.
-    tx.update(membership).set({ status: "revoked", accountId: tombstone.id }).where(eq(membership.id, original.id)).run();
-  });
+  expect((await app.request(`/api/communities/${communityId}/members/${original.id}`, {
+    cookie: cookies.owner, method: "DELETE", json: { reason: "member-request", expectedAccessVersion: original.accessVersion },
+  })).status).toBe(204);
+  expect(app.db.select().from(membership).where(eq(membership.id, original.id)).get())
+    .toMatchObject({ accountId: null, displayName: "Former member", status: "revoked" });
   expect((await call("alice", `/${photo.id}/content`)).status).toBe(404);
   expect((await call("carol", `/${keep.id}/content`)).status).toBe(404);
   expect((await app.request(`/api/communities/${communityId}/invitations`, {
