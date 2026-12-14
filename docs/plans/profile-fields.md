@@ -595,9 +595,11 @@ fields. Use fictional examples with a mix of shared, private, and blank
 values. Keep Birthday under Dates, using month and day and the existing
 sharing choices. Keep Social Group 1's Volunteer interests and Preferred
 contact together with its other About fields, and keep Samba 1's nested
-First Parade. Remove the editable Joined definition from the demo fixtures.
-Use First Game for Rummikub's existing celebration example, with the same
-consent and timing behavior.
+First Parade. In Social Group 1, use the existing Home town sample values for
+Town or Region. Replace the editable Joined fixture with varied community
+membership creation dates. Keep each date on or after the community's
+creation and consistent with seeded activity and join notices. Use First Game
+for Rummikub's existing celebration example, with the same consent and timing.
 
 Fresh demos and an explicit **Reset and reseed** get the new examples.
 **Seed examples** continues to fill missing settings on recognized fixtures
@@ -610,15 +612,17 @@ controls. Folkstead's demo uses generic location and interests and keeps the
 fields configurable per community.
 [Virtue Crew profile editor](https://github.com/octadecimal/virtue-crew/blob/59f08a4f1139973cdc8a1db63acb170598594282/client/src/profile.tsx#L201-L240).
 
-**Verify** Check all nine fresh layouts, sample values and audiences, Social
-Group 1's choices, Samba 1's nested date, and the seeded celebration's single
-consented post. Reseed an edited sandbox and confirm its settings survive.
+**Verify** Check all nine fresh layouts, sample values and audiences, distinct
+membership months, Social Group 1's choices, Samba 1's nested date, and the
+seeded celebration's single consented post. Reseed an edited sandbox and
+confirm its settings survive.
 Reset a disposable sandbox and confirm the refreshed fields in Edit Profile
 and Admin → Profile Fields.
 
 ## Slice E: Show Member since on the bio
 
 - **Status:** proposed
+- **Depends on:** Slice D
 - **Parity:** D2
 
 **Outcome** Active community members can see when a person joined their
@@ -627,7 +631,9 @@ community unless that person hides it, as specified in decisions 2 and 3.
 **Changes for members** Show a read-only “Member since March 2026” line in
 the bio header near the person's name and badges. Use the current membership's
 creation date in the community's time zone. A restored membership keeps its
-date. A new membership takes its own date. In Edit Profile → Privacy, add
+date. A new membership takes its own date. For a future historical import,
+follow the [migration mapping](virtue-crew-migration.md#people-and-access)
+for verified and unknown join dates. In Edit Profile → Privacy, add
 “Show when I joined this community,” with a short explanation of who can see
 the month and year. The member's own shared bio follows that setting too.
 
@@ -641,7 +647,8 @@ available and avoid the empty state when a fact is the only shared content.
 Use a single core Privacy section and keep the existing, feature-dependent
 attendance setting and its `#privacy` link working when Meetups is available.
 Follow the existing settings behavior for pending saves, stale changes, errors,
-and save confirmation.
+and save confirmation. Seed a few fictional opt-outs in the demo. Document
+the default and opt-out in the [Privacy Policy plan](accounts-and-owner-access.md#slice-1--terms-privacy-and-deletion-pages).
 
 **Reference** Virtue Crew separates About and Privacy and presents a
 read-only member bio. Folkstead adds a membership fact and an independent
@@ -667,19 +674,22 @@ specified in decisions 2 and 3.
 
 **Changes for members** Add “Show when I was last active here” to the same
 Privacy section, off by default. For an opted-in member with recorded activity,
-show “Active today,” “Active in the past week,” “Active in the past month,”
-or “Active over a month ago” in the bio header. These ranges use the
-community's current calendar day, with the week and month ranges defined
-as the preceding 6 and 29 days inclusive. Omit the fact when activity is
-unknown. The server returns only the permitted range.
+show “Active in the past week,” “Active in the past month,” or “Active 30 or
+more days ago” in the bio header. Compute the day difference in the community
+time zone. Use 0–6 days for the week, 7–29 days for the month, and 30 or
+more days for older activity. Omit the fact when activity is unknown. The
+server returns only the permitted range.
 
 Reuse the community-scoped activity date from
 [Community Admin Slice 15](community-admin.md#slice-15--last-active).
+The input must be a community-local date or an instant that can be projected
+to that calendar. Verify its semantics before using it in the bio.
 Keep global sign-in time, live presence, and activity in other communities
 out of the bio. The choice is independent of Member since and controls the
 bio. Owner and eligible admin access to the date through Member Access follows
-decision 51. Explain the two audiences in Privacy and update the applicable
-privacy policy wording. When this slice ships, record the opt-in peer bio
+decision 51. Explain the two audiences in Privacy and document them in the
+[Privacy Policy plan](accounts-and-owner-access.md#slice-1--terms-privacy-and-deletion-pages).
+When this slice ships, record the opt-in peer bio
 exception alongside decision 51 and link it from the relevant parity rows.
 
 **Reference** Carry forward community activity reporting. Virtue Crew
