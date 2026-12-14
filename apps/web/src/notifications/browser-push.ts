@@ -16,11 +16,17 @@ type AvailablePush = BrowserDevice & {
   meetupReminderMinutes: MeetupReminderMinutes;
 };
 
+export function isIOSBrowser() {
+  return /iPad|iPhone|iPod/i.test(navigator.userAgent) || (/Mac/i.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+}
+
+export function isInstalledWebApp() {
+  return window.matchMedia?.("(display-mode: standalone)").matches || ("standalone" in navigator && navigator.standalone === true);
+}
+
 export function browserPushAvailability() {
   if (isNative) return "android";
-  const ios = /iPad|iPhone|iPod/i.test(navigator.userAgent) || (/Mac/i.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
-  const installed = window.matchMedia?.("(display-mode: standalone)").matches || ("standalone" in navigator && navigator.standalone === true);
-  if (ios && !installed) return "ios";
+  if (isIOSBrowser() && !isInstalledWebApp()) return "ios";
   if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) return "unsupported";
   return Notification.permission === "denied" ? "blocked" : "available";
 }

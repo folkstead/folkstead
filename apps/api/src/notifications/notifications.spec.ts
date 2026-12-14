@@ -8,12 +8,12 @@ import { importedMessageFingerprint, noNotificationCategories, notificationTimin
 import { quickInviteSchema } from "#contracts/quick-invite";
 import { directMessage } from "#direct-messages/api";
 import { placeholderEmail } from "#platform/api";
-import { user } from "#platform/api/schema";
+import { community, communityActivity, membership, user } from "#platform/api/schema";
 import { session } from "../db/schema/auth.js";
 import { openDirectFixture } from "../testing/direct-messages.js";
 import type { DirectFixture } from "../testing/direct-messages.js";
 import { openTestApp } from "../testing/test-app.js";
-import { chatPushEvent, notificationLimit, notificationPreference, pushDevice, pushJob } from "../db/schema/notifications.js";
+import { chatPushEvent, dailyCheckIn, notificationLimit, notificationPreference, notificationPrompt, notificationTest, pushDevice, pushJob } from "../db/schema/notifications.js";
 import type { PushDelivery, PushResult } from "./push-provider.js";
 
 let f: DirectFixture;
@@ -37,6 +37,9 @@ beforeEach(() => {
   f.app.db.delete(pushDevice).run();
   f.app.db.delete(notificationPreference).run();
   f.app.db.delete(notificationLimit).run();
+  f.app.db.delete(notificationPrompt).run();
+  f.app.db.delete(notificationTest).run();
+  f.app.db.delete(dailyCheckIn).run();
   delivered.length = 0;
   dispatchState.length = 0;
   outcome = { status: 201 };
@@ -299,6 +302,199 @@ function timing(cookie: string, endpoint: string, change: object, timeZone = "Am
 function deviceStatus(cookie: string, endpoint: string, timeZone?: string) {
   return write(cookie, `${devicePath}/status`, { endpoint, timeZone }, "POST");
 }
+
+it("claims the weekly notification prompt once across sessions of the same member", async () => {
+  const first = f.cookies.alice;
+  const second = await f.app.signIn(f.email("alice"));
+  const claim = (cookie: string, id = f.communityId) => write(cookie, `${prefs(id)}/prompt`, {}, "POST");
+  expect((await claim(f.cookies.staff)).status).toBe(404);
+  const competing = await Promise.all([claim(first), claim(second)]);
+  expect(competing.map(({ status }) => status)).toEqual([200, 200]);
+  expect(await Promise.all(competing.map((response) => response.text()))).toEqual(expect.arrayContaining(['{"show":true}', '{"show":false}']));
+  expect(await (await claim(second)).json()).toEqual({ show: false });
+  f.app.db.update(notificationPrompt).set({ claimedAt: new Date(Date.now() - 7 * 24 * 3_600_000) }).run();
+  expect(await (await claim(second)).json()).toEqual({ show: true });
+  await registerDevice(first);
+  expect(await (await claim(second, f.otherCommunityId)).json()).toEqual({ show: false });
+});
+
+function queueTest(cookie = f.cookies.owner, memberId = f.member("alice").id) {
+  return write(cookie, `${prefs()}/test`, { memberId }, "POST");
+}
+
+it("scopes reachability and one test cooldown across Chat, Meetup, and Check-in devices", async () => {
+  const member = f.member("alice");
+  const cookie = f.cookies.alice;
+  const second = await f.app.signIn(f.email("alice"));
+  const find = (id = f.communityId, viewer = f.cookies.owner) => f.app.request(`${prefs(id)}/reachability`, { cookie: viewer });
+  const status = async (reachable: boolean) => {
+    expect(await (await find()).json()).toEqual({ availability: "synthetic", members: reachable ? [{ id: member.id, name: "Alice" }] : [] });
+  };
+  const prior = f.app.db.select().from(community).where(eq(community.id, f.communityId)).get();
+  if (!prior) throw new Error("Expected a community");
+  const featureChoices = (next: Record<string, "off">) => f.app.db.update(community)
+    .set({ featureSwitches: JSON.stringify(next) }).where(eq(community.id, f.communityId)).run();
+  const checkIn = (enabled: boolean) => write(f.cookies.owner, `${prefs()}/check-ins`, { enabled, title: "Say hello", message: "How are you today?" });
+  const audit = () => f.app.db.select().from(communityActivity).where(eq(communityActivity.communityId, f.communityId)).all();
+  const before = audit();
+  const device = browserSubscription();
+  const checkInDevice = browserSubscription();
+  const futureClock = (hours: number) => new Date(Date.now() + hours * 3_600_000).toISOString().slice(11, 16);
+  try {
+    expect((await write(cookie, devicePath, { ...device, categories: { ...noNotificationCategories, communityChat: true, meetupChanges: true } })).status).toBe(200);
+    expect((await write(second, devicePath, { ...checkInDevice, timeZone: "UTC", categories: noNotificationCategories,
+      checkInTimes: [futureClock(4), futureClock(8)] })).status).toBe(200);
+    expect((await checkIn(true)).status).toBe(200);
+    await status(true);
+    expect(await (await write(second, `${prefs()}/prompt`, {}, "POST")).json()).toEqual({ show: false });
+    expect((await find(f.otherCommunityId)).status).toBe(404);
+    expect(await (await find(f.otherCommunityId, f.cookies.other)).json()).toEqual({ availability: "synthetic", members: [
+      { id: f.member("alice", f.otherCommunityId).id, name: "Alice elsewhere" },
+    ] });
+
+    expect((await write(cookie, `${prefs()}/preferences`, { chatMuted: true })).status).toBe(200);
+    featureChoices({ meetups: "off" });
+    await status(true);
+    expect(await (await queueTest()).json()).toEqual({ status: "queued" });
+    expect((await checkIn(false)).status).toBe(200);
+    await status(false);
+    await f.app.deliverPush();
+    expect(delivered).toEqual([]);
+
+    featureChoices({});
+    await status(true);
+    expect(await (await queueTest()).json()).toEqual({ status: "recent" });
+    featureChoices({ meetups: "off" });
+    await status(false);
+    expect((await write(cookie, `${prefs()}/preferences`, { chatMuted: false })).status).toBe(200);
+    await status(true);
+    expect(await (await queueTest()).json()).toEqual({ status: "recent" });
+    expect(audit()).toEqual(before);
+  } finally {
+    f.app.db.update(community).set({ featureSwitches: prior.featureSwitches }).where(eq(community.id, f.communityId)).run();
+  }
+});
+
+it("scopes synthetic test reachability and deduplicates competing admin requests", async () => {
+  const alice = f.member("alice");
+  const path = `${prefs()}/reachability`;
+  const send = (cookie: string, id = alice.id) => write(cookie, `${prefs()}/test`, { memberId: id }, "POST");
+  const list = (cookie: string) => f.app.request(path, { cookie });
+  expect((await list(f.cookies.staff)).status).toBe(404);
+  expect((await list(f.cookies.bob)).status).toBe(404);
+  expect((await send(f.cookies.owner, f.member("alice", f.otherCommunityId).id)).status).toBe(404);
+  await registerDevice(f.cookies.alice);
+  await registerDevice(await f.app.signIn(f.email("alice")));
+  f.app.db.update(membership).set({ role: "admin" }).where(eq(membership.id, f.member("bob").id)).run();
+  try {
+    expect(await (await list(f.cookies.bob)).json()).toEqual({ availability: "synthetic", members: [{ id: alice.id, name: "Alice" }] });
+    const responses = await Promise.all([send(f.cookies.owner), send(f.cookies.bob)]);
+    expect(responses.map(({ status }) => status)).toEqual([200, 200]);
+    expect(await Promise.all(responses.map((response) => response.text()))).toEqual(expect.arrayContaining(['{"status":"queued"}', '{"status":"recent"}']));
+    await f.app.deliverPush();
+    expect(delivered).toHaveLength(1);
+    expect(await (await send(f.cookies.bob)).json()).toEqual({ status: "recent" });
+  } finally {
+    f.app.db.update(membership).set({ role: "member" }).where(eq(membership.id, f.member("bob").id)).run();
+  }
+});
+
+it("retries the same synthetic test and lets only the targeted session display it once with current privacy", async () => {
+  const cookie = f.cookies.alice;
+  const other = await f.app.signIn(f.email("alice"));
+  const { endpoint } = await registerDevice(cookie);
+  expect(await (await queueTest()).json()).toEqual({ status: "queued" });
+  const now = new Date();
+  outcome = { status: 503 };
+  await f.app.deliverPush(now);
+  expect(delivered).toHaveLength(1);
+  const [first] = delivered;
+  if (!first) throw new Error("Expected a synthetic test");
+  expect(first.device.endpoint).toBe(endpoint);
+  expect(first.payload).toMatchObject({ kind: "test", timingRevision: 0 });
+  outcome = { status: 201 };
+  const retry = new Date(now.getTime() + 15_000);
+  await Promise.all([f.app.deliverPush(retry), f.app.deliverPush(retry)]);
+  expect(delivered.map(({ payload }) => payload)).toEqual([first.payload, first.payload]);
+  const { deviceId, messageId, timingRevision } = first.payload;
+  const path = `${devicePath}/${deviceId}/tests/${messageId}?timingRevision=${timingRevision}`;
+  expect((await write(other, path, {}, "POST")).status).toBe(404);
+  expect((await f.app.request(path, { cookie })).status).toBe(404);
+  await write(f.cookies.owner, `${prefs()}/limit`, { limit: "private" });
+  const displays = await Promise.all([write(cookie, path, {}, "POST"), write(cookie, path, {}, "POST")]);
+  expect(displays.map(({ status }) => status).sort()).toEqual([200, 404]);
+  const displayed = displays.find(({ ok }) => ok);
+  expect(await displayed?.json()).toEqual({ title: "Folkstead", body: "New activity", path: "/c/direct-community/home" });
+  expect((await f.app.request(path, { cookie })).status).toBe(200);
+  expect((await timing(cookie, endpoint, { pauseHours: 1 })).status).toBe(200);
+  expect((await timing(cookie, endpoint, { pauseHours: null })).status).toBe(200);
+  expect((await f.app.request(path, { cookie })).status).toBe(404);
+});
+
+it.each(["muted", "paused", "quiet", "membership revoked", "signed out", "category off", "feature off", "admin demoted"])(
+  "drops a queued synthetic test when the recipient or sender becomes ineligible (%s)", async (cause) => {
+    const cookie = f.cookies.alice;
+    const signIn = cause === "signed out" ? await f.app.signIn(f.email("alice")) : cookie;
+    const device = await registerDevice(signIn);
+    const alice = f.member("alice");
+    const admin = f.member("bob");
+    const current = f.app.db.select().from(community).where(eq(community.id, f.communityId)).get();
+    if (!current) throw new Error("Expected a community");
+    const role = (value: "admin" | "member") => f.app.db.update(membership).set({ role: value }).where(eq(membership.id, admin.id)).run();
+    const list = () => f.app.request(`${prefs()}/reachability`, { cookie: f.cookies.owner });
+    role("admin");
+    try {
+      expect(await (await queueTest(f.cookies.bob)).json()).toEqual({ status: "queued" });
+      switch (cause) {
+        case "muted":
+          await write(cookie, `${prefs()}/preferences`, { muted: true });
+          expect(await (await list()).json()).toMatchObject({ members: [] });
+          await write(cookie, `${prefs()}/preferences`, { muted: false });
+          break;
+        case "paused":
+          expect((await timing(signIn, device.endpoint, { pauseHours: 1 })).status).toBe(200);
+          break;
+        case "quiet":
+          // The only minute outside this window is one hour in the future.
+          const next = new Date(Date.now() + 3_600_000);
+          const until = next.toISOString().slice(11, 16);
+          const from = new Date(next.getTime() + 60_000).toISOString().slice(11, 16);
+          expect((await timing(signIn, device.endpoint, { quietHours: { from, until } }, "UTC")).status).toBe(200);
+          break;
+        case "membership revoked":
+          f.setStatus("alice", "revoked");
+          break;
+        case "signed out":
+          expect((await write(signIn, "/api/auth/sign-out", {}, "POST")).status).toBe(200);
+          break;
+        case "category off":
+          expect((await write(signIn, devicePath, { ...device, categories: { directMessages: false, quickInvites: false } })).status).toBe(200);
+          break;
+        case "feature off":
+          f.app.db.update(community).set({ featureSwitches: JSON.stringify({ "direct-messages": "off" }) }).where(eq(community.id, current.id)).run();
+          break;
+        case "admin demoted":
+          role("member");
+          expect((await queueTest(f.cookies.bob)).status).toBe(404);
+          break;
+      }
+      if (cause !== "muted" && cause !== "admin demoted") {
+        const reachability = await list();
+        expect(await reachability.json()).toEqual({ availability: "synthetic", members: [] });
+      }
+      await f.app.deliverPush();
+      expect(delivered).toEqual([]);
+      expect(f.app.db.select().from(pushJob).all()).toHaveLength(0);
+      if (cause !== "membership revoked" && cause !== "admin demoted" && cause !== "muted") {
+        expect(await (await queueTest()).json()).toEqual({ status: "unreachable" });
+      }
+    } finally {
+      role("member");
+      f.app.db.update(membership).set({ status: "active" }).where(eq(membership.id, alice.id)).run();
+      f.app.db.update(community).set({ featureSwitches: current.featureSwitches }).where(eq(community.id, current.id)).run();
+    }
+  },
+);
 
 it("pauses only the current device and rejects references already sent before the pause", async () => {
   const cookie = f.cookies.alice;

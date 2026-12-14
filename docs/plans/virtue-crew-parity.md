@@ -249,8 +249,8 @@ Source: `server/src/notifications.ts`, `server/src/fcm.ts`,
 | N3 | Categories for Chat, mentions, direct messages, reactions, Announcements, Meetup invitations and reminders, quick invites, check-ins, and personal reminders | Direct messages, Quick Invites, Community Chat, Announcements, Reactions, Daily Check-ins, and [Meetup invitations, changes, replies, and reminders](notifications.md#slice-3--meetups) | Partial | [Notifications](notifications.md) Slices 1–3 and 7. Quick invites joined in [Meetup follow-ups](meetup-follow-ups.md#11-quick-invites) Slice 11. Mentions and personal reminders join with their features |
 | N4 | Quiet hours, pause, and timing per device | Quiet hours use the device clock; pause alerts for one or 24 hours | Done | [Notifications](notifications.md#slice-4--quiet-hours-and-pause) Slice 4 ([#331](https://github.com/folkstead/folkstead/pull/331)) |
 | N5 | Grouped alerts, no message text in the payload, and no alert for the conversation in focus | Direct messages stay quiet on the device in focus. Detail defaults to Full and the owner or member can reduce it to Names or Private | Partial | [Notifications](notifications.md) Slice 2 adds grouping for Community Chat |
-| N6 | Prompts to turn on notifications and to install the app | None | Missing | [Notifications](notifications.md) Slice 5 |
-| N7 | An admin sends a test notification or a reminder to a member | None | Missing | Test notification in [Notifications](notifications.md) Slice 5; reminders with AD6 |
+| N6 | Prompts to turn on notifications and to install the app | Weekly Home prompt across devices, browser install action, and iPhone and iPad Home Screen guidance | Done | [Notifications](notifications.md#slice-5--prompts-and-owner-tools) |
+| N7 | An admin sends a test notification or a reminder to a member | Community-scoped reachability and synthetic test notifications for owners and admins | Partial | [Notifications](notifications.md#slice-5--prompts-and-owner-tools) covers tests. Member reminders remain with AD6. |
 
 ## Profiles and directory
 
@@ -311,7 +311,7 @@ Source: `client/src/main.tsx`, `client/src/native.ts`, `client/android/`.
 | ID | Virtue Crew capability | Folkstead today | State | Gap or next step |
 | --- | --- | --- | --- | --- |
 | X1 | Responsive shell, phone bottom bar, skip link, and save confirmation | Same | Done | [Reference findings](reference-findings.md) |
-| X2 | Installable web app | Manifest | Partial | The install prompt, and a service worker for push |
+| X2 | Installable web app | Manifest, notification service worker, browser install action, and iPhone and iPad Home Screen guidance | Done | [Notifications](notifications.md#slice-5--prompts-and-owner-tools) |
 | X3 | Android app with Google sign-in, push, app links, and the back button | Android foundation and phone calendar | Partial | [Native app](native-app-and-calendar.md) |
 | X4 | The crew's own app name and icon | Folkstead's | Different by design | A community inside Folkstead (decision 8) |
 | X5 | The crew's visual identity | Curated themes and a logo | Partial | Confirm a theme is close enough |
