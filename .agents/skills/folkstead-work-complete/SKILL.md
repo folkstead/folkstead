@@ -16,7 +16,7 @@ If the PR or tested revision is ambiguous, ask only for the missing fact.
    the current thread which revision the user tested and approved, separately from
    whether it satisfies the merge gates. Record both tested and current SHAs when
    carrying approval across a base-only update under repository policy.
-2. Use `waypoint:waypoint-complete` for current-head CI, review, branch protection,
+2. Use `upshot:upshot-deliver` for current-head CI, review, branch protection,
    merge, and safe cleanup. Preserve local edits, preview data and unrelated
    processes. If the tested behavior changed, obtain renewed testing and approval.
    If only checks or reviews are pending, use the host's PR watch to resume on a

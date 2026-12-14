@@ -9,7 +9,7 @@ This thread is the **coordinator**. It runs each slice in its own
 implementation thread or, for small slices only contributors see, as a subagent
 (step 5), then monitors, unblocks, and sequences them. It never implements slice
 code itself. Its own docs PRs (the status PR and the Finish PR) use the branch
-`dh/build-<plan>`, or `dh/build-batch` across several plans. Use `waypoint:using-waypoint` throughout.
+`dh/build-<plan>`, or `dh/build-batch` across several plans. Use `upshot:upshot-start` throughout.
 
 Name the coordinator thread with `t3_thread_update` (`action: "rename"`), using
 the plan's `#` heading as written. Skip this when the T3 thread tools are
@@ -176,7 +176,7 @@ without this conversation. Open it with the slice's reference and ask for a
    and the deployment limit. When the slice has a "Changes for members"
    paragraph, the PR states it at the top and the merge report repeats it.
    Approved mockups are in `docs/plans/mockups/<plan>/`, linked from the slice.
-2. Instructions to use `waypoint:using-waypoint` and the Waypoint workflow, with
+2. Instructions to use `upshot:upshot-start` and the Upshot workflow, with
    shared workers under the model-routing policy and TDD.
 3. The documents to read and the slice's confirmed decisions, quoted or
    precisely referenced, plus explicit out-of-scope items, including the other

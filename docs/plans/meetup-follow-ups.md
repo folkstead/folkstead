@@ -6,7 +6,7 @@ Slices 1 to 6, 8, and 10 have shipped; Slice 7 was not kept. Slices 9 and 11 to
 15, carried from Virtue Crew on Dec 12, 2026, are proposed. Slices 16 and 17,
 requested on Dec 12, 2026, have shipped.
 
-> **Execution**  Use `waypoint:executing-plans` for coupled tasks within a slice.
+> **Execution**  Use `upshot:upshot-tasks` for coupled tasks within a slice.
 > Implementation workers own focused red/green cycles. The coordinator owns Git,
 > integration, PRs, and CI.
 
