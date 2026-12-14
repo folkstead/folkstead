@@ -75,3 +75,7 @@ explicit dependencies. Rules for writing plans and recording status live in
 | [Community Chat](plans/community-chat.md) | Reviewing message search, pins, the compact layout, or the message bubbles and action sheet, or planning history access, member reporting, or direct messages |
 | [Chat follow-up slices](plans/chat-follow-ups.md) | Planning the community time zone or Chat notice switches, photos, profile photos, formatting, mentions, polls, Chat sounds, reactions, the daily roundup and tip, Profile Date celebrations, or sender profile cards |
 | [Discussions](plans/discussions.md) | Reviewing the Discussions experience, planning Chat sharing, or evaluating the pilot |
+
+## Slice fields
+
+- **Parity:** `^[A-Z]{1,2}\d+(, [A-Z]{1,2}\d+)*$`
