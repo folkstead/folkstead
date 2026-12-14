@@ -22,8 +22,9 @@ unavailable.
 
 ## 1. Choose the slices
 
-Read `AGENTS.md` and `docs/plans.md`. Run `pnpm plans:ready --all` and
-`pnpm plans:status --json` (with a plan name, `pnpm plans:status <plan> --json`).
+Read `AGENTS.md` and `docs/plans.md`. Run `plans ready --all` and
+`plans status --json` (with a plan name, `plans status <plan> --json`) with
+the pinned command in `AGENTS.md`.
 Sort the open slices into three groups:
 
 - **Ready:** authorized, no gates, every dependency merged.
@@ -88,7 +89,7 @@ docs-only PR that sets each chosen slice's `- **Status:**` item to
 `in progress`, adds or updates its `- **Merge:**` item with the policy from
 above, records the user's pick in the paragraph after its field list (for
 example "Authorized by the user on Dec 13, 2026, at build start"), and changes
-nothing else. Then `plans:status` on `master` shows every
+nothing else. Then `plans status` on `master` shows every
 thread what is being built. The user's pick approves merging this PR: add it to
 the merge queue (`gh pr merge --squash --auto`) once its checks pass. Launch the
 slice threads only after it merges, so each slice branch starts from the
@@ -188,7 +189,7 @@ without this conversation. Open it with the slice's reference and ask for a
    push that marks the PR ready replace the section's text with its summary as
    the [plan status format](../../../docs/plans/plan-status-format.md#slice-7-slices-summarize-themselves)
    describes, listing under "Promote" in the PR body any rule for the whole
-   plan or beyond. Also to run `pnpm plans:check` and update any affected
+   plan or beyond. Also to run `plans check` with the pinned command in `AGENTS.md` and update any affected
    Virtue Crew parity row.
    `docs/plans.md` carries no status; a slice edits it only to add a plan.
 5. Engineering constraints: community scoping, strict TypeScript with no `any`,

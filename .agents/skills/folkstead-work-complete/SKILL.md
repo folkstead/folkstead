@@ -29,7 +29,7 @@ If the PR or tested revision is ambiguous, ask only for the missing fact.
    summarize any merged slice whose section still holds its full text (see
    `docs/plans/plan-status-format.md`, Slice 7), and,
    if the plan as a whole changed state, its own `**Status:**` line, then run
-   `pnpm plans:check`; the index carries no status. Record implementation, merge and CI only from
+   `plans check` with the pinned command in `AGENTS.md`; the index carries no status. Record implementation, merge and CI only from
    observed evidence. Keep unapproved follow-ups proposed. If the plan edits
    would change the approved PR head, carry them as a separate documentation
    patch for the next PR. Preserve existing edits and follow the repository's PR
