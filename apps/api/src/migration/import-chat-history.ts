@@ -51,7 +51,7 @@ export function writeChatHistory(tx: Transaction, communityId: string, source: S
       const row = {
         id: destinationId, communityId, authorId: membershipIdFor(source.authorId), sequence, quoteMessageId,
         createOperationKey: destinationId, createFingerprint: "synthetic-import",
-        body: source.removedAt ? null : source.body,
+        body: !source.removedAt && source.body.trim() ? source.body : null,
         version: 1 + Number(source.editedAt !== undefined) + Number(source.removedAt !== undefined),
         reactionRevision: source.removedAt ? 0 : reactions.size,
         createdAt: source.createdAt, updatedAt: source.removedAt ?? source.editedAt ?? source.createdAt,

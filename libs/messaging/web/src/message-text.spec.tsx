@@ -95,6 +95,8 @@ describe("MessageText safety", () => {
     "[a](vbscript:x)",
     "[a](/relative)",
     "[a](//evil.example/x)",
+    "[a](/c/synthetic-crew/meetups/../../admin)",
+    "[a](/c/synthetic-crew/meetups/405a1877-a1bd-4c1d-8fe4-08e00a97219f?next=//evil.example)",
     "<javascript:alert(1)>",
     "[a][ref]\n\n[ref]: javascript:alert(1)",
     "**[a](javascript:alert(1))**",
@@ -106,6 +108,11 @@ describe("MessageText safety", () => {
 
   it("keeps the label of a rejected link as text", () => {
     expect(render("**[click](javascript:alert(1))**").querySelector("strong")?.textContent).toBe("click");
+  });
+
+  it("renders a scoped Meetup link from imported message history", () => {
+    const path = "/c/synthetic-crew/meetups/405a1877-a1bd-4c1d-8fe4-08e00a97219f";
+    expect(render(`[View Meetup](${path})`).querySelector("a")?.getAttribute("href")).toBe(path);
   });
 
   it("opens good links in a new tab without a referrer or opener", () => {

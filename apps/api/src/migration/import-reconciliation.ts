@@ -6,6 +6,9 @@ import type { MeetupDestinationCounts, prepareMeetupHistory } from "./import-mee
 import type { PreparedProfiles } from "./prepare-profiles.js";
 import { profileReport } from "./profile-reconciliation.js";
 import type { ProfileDestinationCounts } from "./write-profiles.js";
+import type { PreparedProtectedHistory } from "./prepare-protected-history.js";
+import { emptyProtectedDestination } from "./write-protected-history.js";
+import type { ProtectedDestination } from "./write-protected-history.js";
 
 type SourceKind = ReferenceKind | "members" | "passwords" | "googleLinks" | "terms" | "meetups";
 
@@ -63,6 +66,8 @@ interface ImportEvidence {
   checkedMeetups?: MeetupDestinationCounts | undefined;
   chat?: ReturnType<typeof prepareChatHistory> | undefined;
   checkedChat?: ReturnType<typeof countChatHistory> | undefined;
+  preparedProtection?: PreparedProtectedHistory | undefined;
+  checkedProtection?: ProtectedDestination | undefined;
   invalidReferences?: ReadonlySet<SyntheticReference>;
   profiles?: PreparedProfiles | undefined;
   checkedProfiles?: ProfileDestinationCounts | undefined;
@@ -72,7 +77,8 @@ const emptyDestination: DestinationCounts = { communities: 0, accounts: 0, membe
 const emptyMeetups: MeetupDestinationCounts = { meetups: 0, meetupMappings: 0, meetupReplies: 0, meetupAttendanceNoticesDue: 0 };
 
 export function importReport(outcome: "committed" | "dry-run" | "refused", source: SyntheticCommunity, issues: ImportIssue[], evidence: ImportEvidence = {}) {
-  const { checked, invalidReferences, history, checkedMeetups, chat, checkedChat, profiles, checkedProfiles } = evidence;
+  const { checked, invalidReferences, history, checkedMeetups, chat, checkedChat,
+    profiles, checkedProfiles, preparedProtection, checkedProtection } = evidence;
   const chatReport = source.chatHistory && chat && chatHistoryReport(outcome, source.chatHistory, chat, checkedChat);
   const profile = profiles && profileReport(outcome, profiles, checkedProfiles);
   const acceptedMeetups = outcome === "refused" ? emptyMeetups : checkedMeetups ?? emptyMeetups;
@@ -82,15 +88,29 @@ export function importReport(outcome: "committed" | "dry-run" | "refused", sourc
     meetupReplies: disposition(acceptedMeetups.meetupReplies, history.omittedReplies,
       source.meetupHistory.replies.length - acceptedMeetups.meetupReplies - history.omittedReplies),
   } : {};
+  const acceptedProtection = outcome === "refused" ? emptyProtectedDestination : checkedProtection ?? emptyProtectedDestination;
+  const protectionCounts = preparedProtection && (() => {
+    const counts = (kind: keyof typeof preparedProtection.totals) => disposition(
+      acceptedProtection[kind], preparedProtection.omitted[kind],
+      preparedProtection.totals[kind] - acceptedProtection[kind] - preparedProtection.omitted[kind],
+    );
+    return {
+      messagePhotos: counts("messagePhotos"),
+      meetupLinks: counts("meetupLinks"),
+      attendanceNotices: { ...counts("attendanceNotices"), redacted: acceptedProtection.redactedAttendanceNotices },
+    };
+  })();
   return {
     outcome,
     counts: { ...sourceCounts(source, outcome === "refused" ? 0 : checked?.counts.mappings ?? 0, invalidReferences),
-      ...meetupCounts, ...chatReport?.counts, ...profile?.counts },
-    issues: [...issues, ...(history?.issues ?? []), ...(chatReport?.issues ?? []), ...(profile?.issues ?? [])],
+      ...meetupCounts, ...chatReport?.counts, ...profile?.counts, ...protectionCounts },
+    issues: [...issues, ...(history?.issues ?? []), ...(chatReport?.issues ?? []), ...(profile?.issues ?? []), ...(preparedProtection?.issues ?? [])],
     ...(outcome === "committed" && checked ? { communityId: checked.communityId } : {}),
     checkedDestination: { ...(checked?.counts ?? emptyDestination), ...(history && (checkedMeetups ?? emptyMeetups)),
-      ...chatReport?.checkedDestination, ...profile?.checkedDestination },
+      ...chatReport?.checkedDestination, ...profile?.checkedDestination,
+      ...(preparedProtection && (checkedProtection ?? emptyProtectedDestination)) },
     destination: { ...(outcome === "committed" && checked ? checked.counts : emptyDestination),
-      ...(history && (outcome === "committed" ? acceptedMeetups : emptyMeetups)), ...chatReport?.destination, ...profile?.destination },
+      ...(history && (outcome === "committed" ? acceptedMeetups : emptyMeetups)), ...chatReport?.destination, ...profile?.destination,
+      ...(preparedProtection && (outcome === "committed" ? acceptedProtection : emptyProtectedDestination)) },
   };
 }

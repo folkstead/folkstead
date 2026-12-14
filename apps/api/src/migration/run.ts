@@ -4,8 +4,10 @@ import { join } from "node:path";
 import { parseArgs } from "node:util";
 import { openDatabase } from "../db/database.js";
 import { chatHistoryFixture, crewHistoryFixture } from "./chat-history-fixture.js";
+import { crewMediaFixture } from "./crew-media-fixture.js";
 import { importIdentities } from "./import-identities.js";
-import { importProfiles } from "./import-profiles.js";
+import { importSyntheticMedia } from "./import-synthetic-media.js";
+import { protectedHistoryFixture } from "./protected-history-fixture.js";
 import { crewDemoFixture, identityFixture } from "./synthetic-fixtures.js";
 import { meetupCrewDemoFixture, meetupHistoryFixture } from "./synthetic-meetups.js";
 import { profileHistoryFixture } from "./synthetic-profiles.js";
@@ -14,27 +16,28 @@ const fixtures = {
   identities: identityFixture, "crew-demo": crewDemoFixture, meetups: meetupHistoryFixture, "meetups-crew-demo": meetupCrewDemoFixture,
   "chat-history": chatHistoryFixture, "crew-history": crewHistoryFixture,
 };
+const mediaFixtures = { profiles: profileHistoryFixture, "protected-history": protectedHistoryFixture, "crew-media": crewMediaFixture };
 
-function options(): { fixture: keyof typeof fixtures | "profiles"; mode: "commit" | "dry-run" } | undefined {
+function options(): { fixture: keyof typeof fixtures | keyof typeof mediaFixtures; mode: "commit" | "dry-run" } | undefined {
   try {
     const { values } = parseArgs({ options: { fixture: { type: "string" }, mode: { type: "string" } } });
     const { fixture = "identities", mode = "dry-run" } = values;
     if ((fixture === "identities" || fixture === "crew-demo" || fixture === "meetups" || fixture === "meetups-crew-demo"
-      || fixture === "chat-history" || fixture === "crew-history" || fixture === "profiles")
+      || fixture === "chat-history" || fixture === "crew-history" || fixture === "profiles"
+      || fixture === "protected-history" || fixture === "crew-media")
       && (mode === "commit" || mode === "dry-run")) return { fixture, mode };
   } catch {
     // Argument values can contain paths or other private text.
   }
 }
 
-async function profiles(mode: "commit" | "dry-run") {
-  const directory = await mkdtemp(join(tmpdir(), "folkstead-synthetic-profiles-"));
+async function runMediaFixture(fixture: keyof typeof mediaFixtures, mode: "commit" | "dry-run") {
+  const directory = await mkdtemp(join(tmpdir(), "folkstead-synthetic-media-"));
   try {
-    const databasePath = join(directory, "synthetic.sqlite");
-    const storage = openDatabase(databasePath);
+    const path = join(directory, "fixture.sqlite");
+    const storage = openDatabase(path);
     try {
-      const fixture = await profileHistoryFixture();
-      return await importProfiles(storage.db, databasePath, fixture.source, fixture.profiles, mode);
+      return await importSyntheticMedia(storage.db, path, await mediaFixtures[fixture](), mode);
     } finally {
       storage.close();
     }
@@ -50,20 +53,19 @@ async function main() {
     return 2;
   }
   try {
-    if (parsed.fixture === "profiles") {
-      const report = await profiles(parsed.mode);
-      console.log(JSON.stringify(report));
-      return report.outcome === "refused" ? 1 : 0;
+    const { fixture, mode } = parsed;
+    let report: ReturnType<typeof importIdentities>;
+    if (fixture === "profiles" || fixture === "protected-history" || fixture === "crew-media") report = await runMediaFixture(fixture, mode);
+    else {
+      const storage = openDatabase(":memory:");
+      try {
+        report = importIdentities(storage.db, fixtures[fixture](), mode);
+      } finally {
+        storage.close();
+      }
     }
-    const storage = openDatabase(":memory:");
-    try {
-      const source = fixtures[parsed.fixture]();
-      const report = importIdentities(storage.db, source, parsed.mode);
-      console.log(JSON.stringify(report));
-      return report.outcome === "refused" ? 1 : 0;
-    } finally {
-      storage.close();
-    }
+    console.log(JSON.stringify(report));
+    return report.outcome === "refused" ? 1 : 0;
   } catch {
     console.error(JSON.stringify({ outcome: "refused", issues: [{ reason: "destination-unavailable" }] }));
     return 1;

@@ -36,7 +36,7 @@ function validInstant(instant: Date, since: Date) {
   return Number.isFinite(instant.getTime()) && instant >= since;
 }
 
-export function prepareChatHistory(source: SyntheticChatHistory, memberIds: ReadonlySet<number>) {
+export function prepareChatHistory(source: SyntheticChatHistory, memberIds: ReadonlySet<number>, contentIds?: ReadonlySet<number>) {
   const issues: ChatHistoryIssue[] = [];
   const groups = new Map<string, HistoryGroup>();
   const indexed = new Map<number, PreparedMessage>();
@@ -62,7 +62,7 @@ export function prepareChatHistory(source: SyntheticChatHistory, memberIds: Read
     if (!validId(row.id) || !memberIn(row.scope, row.authorId) || !Number.isFinite(row.createdAt.getTime())
       || (row.editedAt && !validInstant(row.editedAt, row.createdAt))
       || (row.removedAt && !validInstant(row.removedAt, row.editedAt ?? row.createdAt))
-      || (!row.removedAt && row.body.trim().length === 0)) {
+      || (!row.removedAt && row.body.trim().length === 0 && !contentIds?.has(row.id))) {
       messageIssue("invalid-message", row.id);
       continue;
     }
