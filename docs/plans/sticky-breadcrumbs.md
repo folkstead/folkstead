@@ -57,27 +57,37 @@ passes beneath the sticky header and, on desktop, the docked tabs.
   as the current title comes into the header. Keep **Your Communities**
   reachable through the switcher. Use `--font-sans` for the full trail and keep
   the full page heading as the document's single `h1`. Apply Decisions 1–3.
-- Adopt the trail for Meetup details, edit and proposal flows, Discussion
-  topics, member profiles, and nested Community Admin. For example, **Meetups ›
-  A Walk by the River › Edit Meetup** and **Admin › Features › Discussions**
-  show useful ancestors at desktop width. The phone edit flow can label its
-  parent **Meetup** when the actual meetup title is too long, with an accessible
-  link name that identifies the destination.
+- Adopt the trail for Meetup details, edits and proposals, the **Find a Time**
+  form and ballot detail, Discussion topics, member profiles, and nested
+  Community Admin. **Find a Time** and ballot detail both lead up to **Meetups**
+  when Find a Time is available. On desktop, **Meetups › A Walk by the River ›
+  Edit Meetup** and **Admin › Features › Discussions** show the full hierarchy.
+  On phones, use **Meetup** as the visible parent label when the destination is
+  a specific meetup, including proposals based on an existing meetup. Include
+  the meetup's full title in the link's accessible name.
 - Use each feature's canonical parent links from the authorized page and its
   existing route and resource state. A proposal linked to a source meetup uses
   that parent only when the source was resolved in the current community. Keep
   existing parent destinations and their intentional search state. Omit
-  unavailable links such as **Members** when the directory is disabled.
-  Clear old context on route, community, or account changes and when the page
-  becomes unavailable. Titles and links should come from the content the
-  member can see. Breadcrumbs work after a direct load with empty history.
+  unavailable links such as **Members** when the directory is disabled. When
+  no eligible parent remains, omit the breadcrumb landmark, show the regular
+  brand link to **Your Communities**, and use the standard phone title handoff
+  with the existing serif title. Clear old context on route, community, or
+  account changes and when a refresh makes the current page unavailable in
+  place. Titles and links come from the content the member can see. Breadcrumbs
+  work after a direct load with empty history.
 - Keep the parent link mounted and focusable through the scroll transition.
   Use a breadcrumb landmark with ordinary links and a current-page label.
-  Let long text truncate within the row and keep the full accessible name.
-  Use the occupied sticky height for the heading handoff and anchor clearance,
-  including wrapped desktop tabs. First verify the one-row design at narrow
-  widths and zoom. Use a second sticky row only where needed to preserve a
-  recognizable parent, usable title, and 44px touch targets for the controls.
+  Keep the full accessible name when text truncates. On desktop, shorten the
+  community switcher name and truncate any long resource ancestor before
+  reducing the current label. On phones, compact the switcher to its mark and
+  chevron and keep the short parent label visible before truncating the current
+  label. Use the occupied sticky height for the heading handoff and anchor
+  clearance, including wrapped desktop tabs. Use a second sticky row only at
+  widths or zoom levels where these reductions still cannot fit the parent
+  label, at least `8ch` for a longer current title, and 44px touch targets
+  without horizontal overflow. If needed, verify the clearance with both rows
+  present.
 - Replace an in-page **Back to** link only when the sticky link offers the same
   destination and purpose. Preserve form cancel actions, navigation guards,
   browser history, route announcements, and the account and community menus.
@@ -88,10 +98,15 @@ passes beneath the sticky header and, on desktop, the docked tabs.
 affected features. Open a Meetup edit and a nested Admin page directly, follow
 each desktop ancestor and the nearest phone parent, then check browser Back.
 At 320 and 390px, compare top and scrolled states with a long title and
-community name. Test the 620px breakpoint and desktop zoom with wrapped tabs.
-Check touch targets, keyboard focus without scroll jumps, switcher and account
-menus, and anchors landing below the header. Turn off the directory and open
-an accessible member profile to confirm the **Members** link is absent. Switch
-communities and visit an unavailable page to confirm the old trail clears.
-Run the affected Chat and top-level header regressions as well as the fast
-checks and build.
+community name. Open a long-title Meetup edit directly at 621px, 1280px and
+under desktop zoom with wrapped tabs. Confirm both ancestors are operable and
+the switcher and account controls fit. Check touch targets, keyboard focus
+without scroll jumps, and anchors landing below the header. With Find a Time
+enabled, open a ballot directly and follow **Meetups**. With it disabled,
+confirm the unavailable ballot has no trail. Turn off the directory and open
+an accessible member profile on desktop and phone. Confirm the regular brand
+link and phone title treatment return, and the breadcrumb landmark is absent.
+Refresh Meetup details and edit in place after their resource becomes
+unavailable and confirm stale titles and links disappear on desktop and phone.
+Check that switching communities clears the old trail too. Run the affected
+Chat and top-level header regressions as well as the fast checks and build.
