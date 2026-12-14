@@ -131,16 +131,21 @@ the parity row that must exist first.
 ### Signing in
 
 Virtue Crew stores passwords as `scrypt$salt$key` with its own parameters
-(`server/src/credentials.ts`). Folkstead's sign-in library hashes differently,
-so the stored values cannot be copied as they are. The proposed approach:
+(`server/src/credentials.ts`). Folkstead's default password verifier uses a
+different format. The [synthetic spike](community-email-policy.md#username-and-password-spike)
+on Dec 13, 2026 verified legacy and native passwords through the configured
+Better Auth verifier. It rejected wrong passwords and malformed legacy hashes.
+The verifier receives the stored hash and candidate password, so account
+selection and a safe rehash must happen in the integration.
 
 - Import each hash unchanged and mark the account as migrated.
 - On a migrated member's first sign-in, check the password against the old
-  format. When it matches, store it again in Folkstead's format and drop the
-  old one.
-- Whether the sign-in library allows a second verifier is to be confirmed when
-  this slice is planned. If it does not, every member gets a one-time link, as
-  decision 13 allows.
+  format. When it matches, replace only the credential that still has the
+  verified old hash. An intervening reset must win over rehashing. Verify the
+  new hash works and the old hash is removed.
+- Keep one-time setup links for unsupported credentials under decision 13.
+  Approve and rehearse a way to verify the member's identity when they lack a
+  verified address before relying on this fallback.
 - Members who signed in only with Google sign in with Google.
 
 ### Matching existing Folkstead accounts
