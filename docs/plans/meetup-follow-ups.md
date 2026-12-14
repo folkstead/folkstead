@@ -841,24 +841,28 @@ Rules:
 
 ### Slice 21 · Review changes to following dates
 
-- **Status:** in progress
+- **Status:** merged in #353
 - **Depends on:** Slice 20
 - **Parity:** M9
 - **Merge:** on green
 
-Picked for a build by the user on Dec 13, 2026.
+Organizers can edit this date or this and following meetups, and review
+affected dates, overwritten exceptions, RSVPs that need to be renewed, and
+cancellations before applying.
 
-Offer the same edit scopes for supported details, time, and end-date changes.
-Review affected dates, any overridden exceptions, impact on replies, and
-cancellations before applying. Apply following changes by immutable ordinal to
-dates that have yet to start. Preserve earlier dates, unrelated exceptions, and
-cancelled ordinals. Reject collisions with projected or saved dates and reject
-a stale review after affected details or replies change. Reuse existing
-revision-bound RSVP and change notice rules. Photos, buddies, and room details
-stay with their individual Meetups.
+Rules:
 
-Verify transaction rollback, stale previews, DST, dates whose order crosses,
-and isolated updates in two communities.
+- Use the same scope control as cancellation. Title, description, location,
+  arrival note, start time, duration, and the inclusive series end date can
+  change across following dates. Participation mode, planning zone, and
+  meeting links are edited one date at a time.
+- Apply by immutable ordinal to dates that have yet to start. Preserve
+  earlier dates, already-cancelled ordinals, unrelated exceptions, and the
+  links for saved dates. Photos, buddies, and room details belong to each
+  Meetup and follow its existing lifecycle.
+- Recheck the review and collisions in the write transaction. Use the
+  existing RSVP revisions and notices for each changed date. Undo the whole
+  write on failure, and replay a successful retry without extra notices.
 
 ### Slice 22 · Create a standing schedule
 

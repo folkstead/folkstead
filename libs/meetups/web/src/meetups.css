@@ -52,6 +52,8 @@
 .meetup-rsvp-status { margin-top: var(--space-2); }
 .meetup-rsvp-status strong, .meetup-saved-reply strong { font-weight: var(--type-label-weight); }
 .meetup-review, .meetup-page-error { margin-bottom: var(--space-4); }
+.meetup-edit-impact { list-style: none; padding: 0; }
+.meetup-edit-impact > li { border-block-start: 1px solid var(--border); padding-block-start: var(--space-3); }
 .meetup-form { max-width: 680px; }
 .meetup-fieldset { min-width: 0; }
 .meetup-fieldset > legend, .decline-reasons > legend, .meetup-facts dt, .meetup-comparison dt {

@@ -98,3 +98,81 @@ test("members browse series dates and organizers and admins cancel at phone widt
     await Promise.all([memberContext.close(), adminContext.close()]);
   }
 });
+
+test("organizers review one date and following edits with replies and cancellations", async ({ browser, page }) => {
+  const viewport = { width: 390, height: 844 };
+  await page.setViewportSize(viewport);
+  const memberContext = await browser.newContext({ viewport });
+  try {
+    const member = await memberContext.newPage();
+    await signUp(page, "book-editor@example.test");
+    const community = await createCommunityWithApi(page, "Book edits", "Book editor");
+    const invitation = await inviteWithApi(page, community.id, "book-edit-reader@example.test");
+    await signUp(member, "book-edit-reader@example.test");
+    await joinWithApi(member, invitation, "Book reader");
+    const { firstId, seriesId, title } = seedSeries(community.id);
+    const path = `/c/${community.slug}/meetups`;
+    const first = path + "/" + firstId;
+    const dates = path + "/series/" + seriesId;
+    await page.goto(first);
+    await page.getByRole("link", { name: "Edit meetup" }).click();
+    await expect(page.getByRole("radio", { name: "Only this meetup" })).toBeChecked();
+    await page.getByRole("textbox", { name: "Title", exact: true }).fill("Book club with a guest speaker");
+    await page.getByRole("button", { name: "Review changes" }).click();
+    const review = page.getByRole("region", { name: "Review Meetup Changes" });
+    await expect(review.getByRole("listitem")).toHaveCount(1);
+    await page.getByRole("button", { name: "Apply changes" }).click();
+    await expect(page).toHaveURL(new RegExp("/" + firstId + "$"));
+    await expect(page.getByRole("heading", { name: "Book club with a guest speaker" })).toBeVisible();
+
+    const saveReply = async (index: number) => {
+      await member.goto(dates);
+      await member.getByRole("list", { name: "Series dates" }).getByRole("link", { name: new RegExp(title) }).nth(index).click();
+      await member.getByRole("radio", { name: "No", exact: true }).check();
+      await member.getByRole("button", { name: "Save RSVP" }).click();
+      await expect(member.getByText("Your reply: No", { exact: true })).toBeVisible();
+      return member.url();
+    };
+    const kept = await saveReply(1);
+    const cancelled = await saveReply(2);
+
+    await page.getByRole("link", { name: "Edit meetup" }).click();
+    await page.getByRole("radio", { name: "This and following meetups" }).check();
+    const field = page.getByLabel("Date and time");
+    const original = new Date(await field.inputValue() + ":00.000Z");
+    const changed = new Date(original.getTime() + 60 * 60_000).toISOString().slice(0, 16);
+    const end = new Date(original.getTime() + 7 * 86_400_000).toISOString().slice(0, 10);
+    await field.fill(changed);
+    await page.getByLabel("Series ends").selectOption("date");
+    await page.getByLabel("End date").fill(end);
+    await page.getByRole("button", { name: "Review changes" }).click();
+    await expect(review.getByText("1 saved meetup will be cancelled.", { exact: true })).toBeVisible();
+    await expect(review.getByText("1 reply needs to be renewed.", { exact: true }).first()).toBeVisible();
+    const list = review.getByRole("list", { name: "Affected dates" });
+    if (!(await list.isVisible())) await review.getByText(/Review affected dates/).click();
+    await expect(list.getByText("Previously", { exact: true }).first()).toBeVisible();
+    await expect(list.getByText("Will be cancelled", { exact: true })).toBeVisible();
+    for (const width of [320, 390, 1280]) {
+      await page.setViewportSize({ ...viewport, width });
+      expect(await page.locator("body").evaluate((body) => body.scrollWidth)).toBeLessThanOrEqual(width);
+    }
+    await member.goto(kept);
+    await member.getByRole("radio", { name: "Yes", exact: true }).check();
+    await member.getByRole("button", { name: "Save RSVP", exact: true }).click();
+    await expect(member.getByText("Your reply: Yes · In person", { exact: true })).toBeVisible();
+    await page.getByRole("button", { name: "Apply changes" }).click();
+    await expect(page.getByText("This meetup has changed. Review the latest details before trying again.")).toBeVisible();
+    await page.getByRole("button", { name: "Review changes again" }).click();
+    await page.getByRole("button", { name: "Review changes" }).click();
+    await expect(review.getByText("1 saved meetup will be cancelled.", { exact: true })).toBeVisible();
+    await page.getByRole("button", { name: "Apply changes" }).click();
+    await expect(page).toHaveURL(new RegExp("/" + firstId + "$"));
+    await member.goto(kept);
+    await expect(member.getByRole("region", { name: "Meetup details" }).getByText("Proposed", { exact: true })).toBeVisible();
+    await expect(member.getByText(/^Your reply:/)).toHaveCount(0);
+    await member.goto(cancelled);
+    await expect(member.getByRole("region", { name: "Meetup details" }).getByText("Cancelled", { exact: true })).toBeVisible();
+  } finally {
+    await memberContext.close();
+  }
+});

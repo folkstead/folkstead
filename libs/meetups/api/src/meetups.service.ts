@@ -9,7 +9,8 @@ import { dashboardMeetupLimit } from "#communities/contracts";
 import type { CommunitiesDashboard } from "#communities/contracts";
 import { meetupNoticeChangeSchema, meetupTimeOptions, parseProjectedMeetupDate } from "#contracts/meetup";
 import type {
-  ChangeMeetupWelcome, CreateMeetup, MeetupCancellation, MeetupChangeField, MeetupChangeNotice, MeetupDetail, MeetupListQuery, MeetupNoticeChange, MeetupUpdateChange,
+  ApplyMeetupSeriesEdit, ChangeMeetupWelcome, CreateMeetup, MeetupCancellation, MeetupChangeField, MeetupChangeNotice, MeetupDetail, MeetupListQuery, MeetupNoticeChange,
+  MeetupSeriesEdit, MeetupSeriesEditPreview, MeetupUpdateChange,
   MeetupRsvp, MeetupSummary, MeetupTransition, SaveMeetupFeedback, UpdateMeetup,
 } from "#contracts/meetup";
 import { dashboardCommunityColumns, projectDashboardCommunity } from "#communities/api";
@@ -22,6 +23,7 @@ import { community, communityLogo, membership, user } from "#platform/api/schema
 import { meetup, meetupAttendanceSharing, meetupChangeNotice, meetupFeedback, meetupMutation, meetupRsvp, meetupSeries, meetupSeriesRule } from "./schema.js";
 import { activeSeries, projectedMeetupSeriesDate, projectedMeetupSeriesDates, refillMeetupSeries, savedMeetupSeriesDate, useMeetupSeriesDate } from "./meetup-series-dates.js";
 import { loadMeetupSeriesSchedule } from "./meetup-series.js";
+import { planSeriesEdit } from "./meetup-series-edit.js";
 import { attendanceShown } from "./attendance-sharing.js";
 import { AttendanceNotices } from "./attendance-notices.js";
 import { MeetupPhotosService } from "./meetup-photos.service.js";
@@ -77,6 +79,7 @@ export type ProposalDetails = ReturnType<typeof schedule>;
 
 type Change =
   | { action: "edit"; input: UpdateMeetup }
+  | { action: "series-edit"; input: ApplyMeetupSeriesEdit }
   | { action: "confirm"; input: MeetupTransition }
   | { action: "cancel"; input: MeetupCancellation }
   | { action: "rsvp"; input: MeetupRsvp };
@@ -125,7 +128,7 @@ function noticeTime({ startAt, planningZone }: Pick<MeetupRow, "startAt" | "plan
   return { startAt: startAt.toISOString(), planningZone };
 }
 
-function describeUpdate(row: MeetupRow, details: ReturnType<typeof schedule>): MeetupUpdateChange | undefined {
+function describeUpdate(row: DateRow, details: ProposalDetails): MeetupUpdateChange | undefined {
   const fields: MeetupChangeField[] = [];
   const moved = row.startAt.getTime() !== details.startAt.getTime();
   const zoneChanged = row.planningZone !== details.planningZone;
@@ -354,6 +357,42 @@ export class MeetupsService {
     });
   }
 
+  seriesEditPreview(accountId: string, communityId: string, id: string, input: MeetupSeriesEdit): MeetupSeriesEditPreview {
+    return this.db.transaction((tx) => {
+      const { membership: actor } = this.access(accountId, communityId);
+      const now = new Date();
+      const target = parseProjectedMeetupDate(id);
+      const saved = target ? savedMeetupSeriesDate(tx, communityId, target) : this.find(tx, communityId, id);
+      const row = saved ?? (target && projectedMeetupSeriesDate(tx, communityId, target, now));
+      if (!row) throw stale();
+      if (saved && target) useMeetupSeriesDate(tx, communityId, target, now, saved);
+      const { revision, dates, changedRules } = this.seriesEditPlan(tx, actor, row, input, now);
+      return { revision, dates, ruleChanged: changedRules.length > 0 };
+    });
+  }
+
+  private seriesEditPlan(tx: Transaction, actor: MeetupMember, row: DateRow, input: MeetupSeriesEdit, now: Date) {
+    const { communityId, seriesId, seriesOrdinal } = row;
+    const allowed = permissions(row, actor, now);
+    if (!allowed.canEdit || row.startAt <= now || seriesId === null || seriesOrdinal === null) throw unavailable();
+    if (row.version !== input.edit.expectedVersion) throw stale();
+    const series = loadMeetupSeriesSchedule(tx, communityId, seriesId);
+    const rule = series?.rules.findLast(({ fromOrdinal }) => fromOrdinal <= seriesOrdinal);
+    if (!series || !rule || (input.scope === "future" && (!rule.template || !activeSeries(tx, communityId, seriesId)
+      || seriesOrdinal >= (series.stopBeforeOrdinal ?? Infinity)))) throw unavailable();
+    if (input.endDate !== undefined && (!allowed.canReschedule || series.stopBeforeOrdinal !== null)) throw unavailable();
+    const details = schedule(input.edit, timeChoice(input.edit));
+    this.validateDateEdit(tx, actor, row, details, now);
+    const review = planSeriesEdit(tx, series, row, input, details, now);
+    for (const entry of review.writes) if (entry.details) this.validateDateEdit(tx, actor, entry.row, entry.details, now);
+    const revision = fingerprint({
+      input, seriesId, seriesOrdinal, stop: series.stopBeforeOrdinal,
+      rules: input.scope === "future" ? series.rules.filter(({ fromOrdinal }) => fromOrdinal >= rule.fromOrdinal) : undefined,
+      dates: review.snapshot,
+    });
+    return { ...review, revision };
+  }
+
   private organizerName(tx: Transaction, communityId: string, organizerId: string) {
     return tx.select({ displayName: membership.displayName }).from(membership)
       .innerJoin(user, eq(user.id, membership.accountId))
@@ -428,6 +467,11 @@ export class MeetupsService {
         : undefined;
       const own = responses.find(({ memberId }) => memberId === actor.id);
       const sourceIdea = saved && this.ideas.source(tx, actor, saved.id);
+      const allowed = permissions(row, actor, now);
+      const series = allowed.canEdit && row.startAt > now && row.seriesId !== null && row.seriesOrdinal !== null
+        ? loadMeetupSeriesSchedule(tx, communityId, row.seriesId) : undefined;
+      const ordinal = row.seriesOrdinal;
+      const rule = ordinal === null ? undefined : series?.rules.findLast(({ fromOrdinal }) => fromOrdinal <= ordinal);
       return {
         ...summary(row, this.organizerName(tx, communityId, row.organizerId)),
         ...(sourceIdea ? { sourceIdea } : {}),
@@ -450,7 +494,11 @@ export class MeetupsService {
           version: own?.version ?? 0,
         },
         ownAttendanceShown: attendanceShown(tx, communityId, actor.id),
-        ...permissions(row, actor, now),
+        ...allowed,
+        ...(series && rule && ordinal !== null ? { seriesEdit: {
+          endDate: rule.endDate, stopped: series.stopBeforeOrdinal !== null, planningZone: series.planningZone,
+          canEditFollowing: !!rule.template && ordinal < (series.stopBeforeOrdinal ?? Infinity) && !!activeSeries(tx, communityId, series.id),
+        } } : {}),
         feedback: saved && featureEnabled(access, "meetup-feedback") ? feedbackFor(tx, this.visibility, saved, actor.id, now) : null,
         welcome: saved ? welcomeFor(tx, this.visibility, saved, actor.id, own?.answer === "yes" && own.participationMode === "in-person", now) : null,
       };
@@ -562,6 +610,7 @@ export class MeetupsService {
       let notice = { changed: false, pending: false };
       // A reschedule or cancellation ends every earlier Yes, so its attendance notices go with it.
       let withdrawn = false;
+      let cancelled = false;
       let changedMeetups = [row];
       if (change.action === "rsvp") {
         if (row.proposalRevision !== change.input.proposalRevision) throw stale();
@@ -579,36 +628,39 @@ export class MeetupsService {
         }, now);
         this.alert(tx, { communityId, id, actorId: actor.id, now, kind: "reply", answerChanged: (previous?.answer ?? null) !== change.input.answer });
       } else {
-        if (row.version !== change.input.expectedVersion) throw stale();
+        if (row.version !== (change.action === "series-edit" ? change.input.edit.expectedVersion : change.input.expectedVersion)) throw stale();
         const rowScope = and(eq(meetup.communityId, communityId), eq(meetup.id, id));
         const version = { version: row.version + 1, updatedAt: now };
         if (change.action === "edit") {
-          if (!allowed.canEdit) throw unavailable();
           const details = schedule(change.input, choice);
-          const update = describeUpdate(row, details);
-          if (update?.fields.some((field) => field === "start" || field === "planning-zone" || field === "duration") && hasFeedback(tx, row)) {
-            throw inputError("localStart", "This meetup has private feedback, so its time can’t change. Use Meet again to plan another meetup.");
+          this.validateDateEdit(tx, actor, row, details, now);
+          const moved = row.startAt.getTime() !== details.startAt.getTime();
+          if (moved && row.seriesId !== null) {
+            const series = loadMeetupSeriesSchedule(tx, communityId, row.seriesId);
+            if (series) planSeriesEdit(tx, series, row, { scope: "one", edit: change.input }, details, now);
           }
-          // An arrival note alone is a notice-only change: replies, status and attendance notices stay.
-          const needsFreshReplies = update?.fields.some((field) => field !== "arrival-note");
-          if (update) {
-            if (!allowed.canReschedule) throw unavailable();
-            if (details.startAt <= now) throw inputError("localStart", "Choose a future start time.");
-            this.recordNotices(tx, row, update, version);
+          withdrawn = this.editDate(tx, actor, row, details, now);
+          if (row.seriesId !== null && moved) refillMeetupSeries(tx, communityId, row.seriesId, now);
+        } else if (change.action === "series-edit") {
+          const { revision, ...input } = change.input;
+          const review = this.seriesEditPlan(tx, actor, row, input, now);
+          if (review.revision !== revision) throw stale();
+          for (const rule of review.changedRules) {
+            tx.insert(meetupSeriesRule).values(rule).onConflictDoUpdate({
+              target: [meetupSeriesRule.communityId, meetupSeriesRule.seriesId, meetupSeriesRule.fromOrdinal],
+              set: { localStart: rule.localStart, durationMinutes: rule.durationMinutes, endDate: rule.endDate, template: rule.template },
+            }).run();
           }
-          if (needsFreshReplies) {
-            endWelcome(tx, row);
-            withdrawn = this.attendance.withdrawAll(tx, communityId, id, now);
-            tx.update(meetup).set({ ...details, ...version, proposalRevision: row.proposalRevision + 1, status: "proposed" }).where(rowScope).run();
-          } else if (update) {
-            tx.update(meetup).set({ title: details.title, description: details.description, arrivalNote: details.arrivalNote, ...version }).where(rowScope).run();
-          } else {
-            tx.update(meetup).set({ title: details.title, description: details.description, ...version }).where(rowScope).run();
+          changedMeetups = review.writes.map(({ row }) => row);
+          for (const entry of review.writes) {
+            if (entry.details) {
+              withdrawn = this.editDate(tx, actor, entry.row, entry.details, now) || withdrawn;
+            } else {
+              withdrawn = this.cancelDate(tx, actor, entry.row, now) || withdrawn;
+              cancelled = true;
+            }
           }
-          if (update || row.title !== details.title || row.description !== details.description) {
-            this.alert(tx, { communityId, id, actorId: actor.id, now, kind: "updated", previousProposalRevision: row.proposalRevision });
-          }
-          if (row.seriesId !== null && update?.fields.includes("start")) refillMeetupSeries(tx, communityId, row.seriesId, now);
+          refillMeetupSeries(tx, communityId, review.schedule.id, now);
         } else if (change.action === "confirm") {
           if (!allowed.canConfirm) throw unavailable();
           tx.update(meetup).set({ ...version, status: "confirmed" }).where(rowScope).run();
@@ -632,12 +684,48 @@ export class MeetupsService {
       if (change.action === "rsvp") return { id, ...notice };
       let changed = withdrawn;
       for (const date of changedMeetups) changed = this.chat.meetupChanged(tx, communityId, date.id, now) || changed;
-      return { id, changed, pending: false };
+      return { id, changed, pending: false, cancelled };
     }, { behavior: "immediate" });
     if (result.changed) this.chat.wake(communityId);
     if (result.pending) this.attendance.arm();
-    if (change.action === "cancel") void this.photos.sweep();
+    if (change.action === "cancel" || result.cancelled) void this.photos.sweep();
     return { id: result.id };
+  }
+
+  private validateDateEdit(tx: Transaction, actor: MeetupMember, row: DateRow, details: ProposalDetails, now: Date) {
+    const allowed = permissions(row, actor, now);
+    if (!allowed.canEdit) throw unavailable();
+    const update = describeUpdate(row, details);
+    if (!update) return;
+    if (update.fields.some((field) => field === "start" || field === "planning-zone" || field === "duration")
+      && "createdAt" in row && hasFeedback(tx, row)) {
+      throw inputError("localStart", "This meetup has private feedback, so its time can’t change. Use Meet again to plan another meetup.");
+    }
+    if (!allowed.canReschedule) throw unavailable();
+    if (details.startAt <= now) throw inputError("localStart", "Choose a future start time.");
+  }
+
+  private editDate(tx: Transaction, actor: MeetupMember, row: MeetupRow, details: ProposalDetails, now: Date) {
+    const { communityId, id } = row;
+    const version = { version: row.version + 1, updatedAt: now };
+    const rowScope = and(eq(meetup.communityId, communityId), eq(meetup.id, id));
+    const update = describeUpdate(row, details);
+    // An arrival note alone is a notice-only change: replies, status and attendance notices stay.
+    const needsFreshReplies = update?.fields.some((field) => field !== "arrival-note");
+    if (update) this.recordNotices(tx, row, update, version);
+    let withdrawn = false;
+    if (needsFreshReplies) {
+      endWelcome(tx, row);
+      withdrawn = this.attendance.withdrawAll(tx, communityId, id, now);
+      tx.update(meetup).set({ ...details, ...version, proposalRevision: row.proposalRevision + 1, status: "proposed" }).where(rowScope).run();
+    } else {
+      const { title, description, arrivalNote } = details;
+      tx.update(meetup).set({ title, description, arrivalNote, ...version }).where(rowScope).run();
+    }
+    if (update || row.title !== details.title || row.description !== details.description) {
+      this.alert(tx, { communityId, id, actorId: actor.id, now, kind: "updated", previousProposalRevision: row.proposalRevision });
+    }
+    return withdrawn;
   }
 
   private cancelDate(tx: Transaction, actor: MeetupMember, row: MeetupRow, now: Date) {
