@@ -48,8 +48,11 @@ Each slice is one PR with a user-visible outcome.
 
 ### Slice 1 · Help
 
-- **Status:** proposed
+- **Status:** in progress
 - **Parity:** L1
+- **Merge:** on green
+
+Picked for a build by the user on Dec 13, 2026.
 
 Closes most of L1. Use the [Help wording](#help) approved on Dec 14, 2026.
 
@@ -64,9 +67,12 @@ user approves it.
 
 ### Slice 2 · Questions from the owner
 
-- **Status:** proposed
+- **Status:** in progress
 - **Depends on:** Slice 1
 - **Parity:** L1
+- **Merge:** on green
+
+Picked for a build by the user on Dec 13, 2026.
 
 The slice covers:
 
