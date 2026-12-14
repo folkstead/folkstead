@@ -24,6 +24,14 @@ criteria. [Meetups and Chat](meetups-and-chat.md) records the shipped baseline.
 starts with the named slice, verifies it in a local preview, and targets a green
 PR. Hands-on testing and explicit merge approval apply separately to each PR.
 
+## Decisions
+
+1. **Meet again** suggests one editable date to the organizer of a completed
+   Meetup, at the same local time one week after the original start. Leave
+   the date blank for other members and when the suggested start has passed.
+   Standing schedules, edits to one or all following dates, and series
+   migration remain open under M9 ([PR #284](https://github.com/folkstead/folkstead/pull/284)).
+
 ## Order
 
 Each slice's `Depends on:` field lists what it needs. The order is a priority

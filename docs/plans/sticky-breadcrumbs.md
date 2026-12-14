@@ -1,9 +1,8 @@
 # Sticky breadcrumbs
 
-**Status:** proposed
+**Status:** complete
 
-The approved header mockup informs this proposal. The implementation slice is
-awaiting authorization.
+The sticky header now shows parent navigation on supported nested community pages.
 
 [Planning index](../plans.md)
 
@@ -35,6 +34,8 @@ link and from the bottom of a long page at desktop and phone widths.
    (user, Dec 13, 2026).
 3. Use the Folkstead wordmark's font family throughout the breadcrumb, including
    the current page label (user, Dec 13, 2026).
+4. Pages with sticky breadcrumbs supply canonical parent links from the
+   currently visible resource and feature state ([PR #285](https://github.com/folkstead/folkstead/pull/285)).
 
 ## Slices
 
