@@ -82,11 +82,10 @@ test("joins with a username and later verifies an email for a second community",
     await expect(member.getByText(/Check your email for a verification link/)).toBeVisible();
     const verificationLink = await emailLink(member, email, "Verify your Folkstead email");
     await signOut(member);
+    await expect(member).toHaveURL((url) => url.pathname === "/sign-in");
     await member.goto(verificationLink);
-    await expect(member.getByRole("heading", { name: "Your people are here." })).toBeVisible();
-    const verificationSignIn = new URL(member.url());
-    expect(verificationSignIn.searchParams.get("next")).toBe("/account/sign-in");
-    expect(verificationSignIn.hash).toMatch(/^#verifyEmail=/);
+    await expect(member).toHaveURL((url) => url.pathname === "/sign-in"
+      && url.searchParams.get("next") === "/account/sign-in" && /^#verifyEmail=/.test(url.hash));
     await signIn(member, "gardener-private");
     await member.getByRole("button", { name: "Verify email", exact: true }).click();
     await expect(member.getByText("Email verified.", { exact: true })).toBeVisible();
