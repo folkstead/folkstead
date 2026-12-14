@@ -4,9 +4,10 @@ import { and, asc, eq, exists, gt, lt, lte, or } from "drizzle-orm";
 import type { DirectMessagePush } from "#direct-messages/api";
 import type { Database } from "#platform/api";
 import { membership } from "#platform/api/schema";
-import { chatPushEvent, dailyCheckInOccurrence, pushDevice, pushJob, quickInvitePushEvent } from "../db/schema/notifications.js";
+import { chatPushEvent, dailyCheckInOccurrence, meetupPushEvent, pushDevice, pushJob, quickInvitePushEvent } from "../db/schema/notifications.js";
 import { eligibleChatEvent } from "./chat-alert.js";
 import { createCheckInForecast, eligibleDailyCheckIn, queueDailyCheckIns } from "./daily-check-in.js";
+import { findMeetupAlert } from "./meetup-alert-source.js";
 import { eligibleQuickInvite } from "./quick-invite-alert.js";
 import { eligibleDirectMessage } from "./direct-message-alert.js";
 import { activePushSession, prunePushDevices, readPushIdentity } from "./push-devices.js";
@@ -84,6 +85,7 @@ export class PushQueue implements OnApplicationBootstrap, OnModuleDestroy {
       prunePushDevices(tx, started);
       tx.delete(quickInvitePushEvent).where(lte(quickInvitePushEvent.expiresAt, started)).run();
       tx.delete(chatPushEvent).where(lte(chatPushEvent.expiresAt, started)).run();
+      tx.delete(meetupPushEvent).where(lte(meetupPushEvent.expiresAt, started)).run();
       tx.delete(pushJob).where(or(lte(pushJob.expiresAt, started), and(eq(pushJob.attempts, maxAttempts), lte(pushJob.availableAt, started)))).run();
       if (minute !== this.lastCheckInMinute) queueDailyCheckIns(tx, started, this.checkInForecast);
     }, { behavior: "immediate" });
@@ -113,8 +115,9 @@ export class PushQueue implements OnApplicationBootstrap, OnModuleDestroy {
       )).orderBy(asc(pushJob.availableAt), asc(pushJob.id)).limit(1).get();
       if (!pending) return;
       const device = tx.select().from(pushDevice).where(and(eq(pushDevice.id, pending.deviceId), exists(activePushSession(tx, now)))).get();
-      const kind = pending.category === "direct-message" ? undefined
-        : pending.category === "daily-check-in" || pending.category === "quick-invite" ? pending.category : "chat";
+      const category = pending.category;
+      const kind = category === "direct-message" ? undefined
+        : category === "daily-check-in" || category === "quick-invite" || category === "meetup" ? category : "chat";
       const source = device && this.source(tx, device, pending, now);
       if (!device || !source || timingSuppresses(device, now) || timingSuppresses(device, pending.availableAt)
         || (kind !== "daily-check-in" && this.focus.focused(device.id, source.path, now))) {
@@ -144,6 +147,8 @@ export class PushQueue implements OnApplicationBootstrap, OnModuleDestroy {
         return device.directMessages && eligibleDirectMessage(db, device.accountId, job.messageId, job);
       case "quick-invite":
         return device.quickInvites && eligibleQuickInvite(db, device.accountId, job.messageId, device.id, now);
+      case "meetup":
+        return findMeetupAlert(db, device, job.messageId, now);
       case "daily-check-in": {
         const source = eligibleDailyCheckIn(db, device, job.messageId, now);
         return source && !source.occurrence.displayed && source.occurrence.communityId === job.communityId

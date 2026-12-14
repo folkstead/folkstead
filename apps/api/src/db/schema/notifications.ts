@@ -1,10 +1,10 @@
 import { check, foreignKey, index, integer, sqliteTable, text, unique, uniqueIndex } from "drizzle-orm/sqlite-core";
 import { sql } from "drizzle-orm";
 import { chatEmojis } from "#contracts/chat";
-import { chatPushCategories, notificationDetails } from "#contracts/notifications";
-import type { ChatNotificationPlace } from "#contracts/notifications";
+import { chatPushCategories, defaultMeetupReminderMinutes, notificationDetails } from "#contracts/notifications";
+import type { ChatNotificationPlace, MeetupReminderMinutes } from "#contracts/notifications";
 import { community, membership, user } from "#platform/api/schema";
-import { quickInvite } from "#meetups/api/schema";
+import { meetup, meetupBallot, quickInvite } from "#meetups/api/schema";
 import { session } from "./auth.js";
 
 export const notificationLimit = sqliteTable("notification_limit", {
@@ -48,7 +48,13 @@ export const pushDevice = sqliteTable("push_device", {
   checkInFirst: text("check_in_first"),
   checkInSecond: text("check_in_second"),
   checkInSince: integer("check_in_since", { mode: "timestamp_ms" }),
-}, (table) => [index("push_device_account").on(table.accountId), uniqueIndex("push_device_session").on(table.sessionId)]);
+  meetupInvitations: integer("meetup_invitations", { mode: "boolean" }).notNull().default(false),
+  meetupChanges: integer("meetup_changes", { mode: "boolean" }).notNull().default(false),
+  meetupReplies: integer("meetup_replies", { mode: "boolean" }).notNull().default(false),
+  meetupReminders: integer("meetup_reminders", { mode: "boolean" }).notNull().default(false),
+  meetupReminderMinutes: integer("meetup_reminder_minutes").$type<MeetupReminderMinutes>().notNull().default(defaultMeetupReminderMinutes),
+}, (table) => [index("push_device_account").on(table.accountId), uniqueIndex("push_device_session").on(table.sessionId),
+  check("push_device_meetup_reminder_minutes", sql`${table.meetupReminderMinutes} in (15, 30, 60)`)]);
 
 export const dailyCheckInOccurrence = sqliteTable("daily_check_in_occurrence", {
   id: text("id").primaryKey(),
@@ -80,7 +86,7 @@ export const openChatWindow = sql`"category" = 'community-chat' AND "attempts" =
 
 export const pushJob = sqliteTable("push_job", {
   id: text("id").primaryKey(),
-  category: text("category", { enum: ["direct-message", "quick-invite", "daily-check-in", ...chatPushCategories] }).notNull(),
+  category: text("category", { enum: ["direct-message", "quick-invite", "daily-check-in", "meetup", ...chatPushCategories] }).notNull(),
   communityId: text("community_id").notNull(),
   recipientId: text("recipient_id").notNull(),
   actorId: text("actor_id").notNull(),
@@ -140,4 +146,32 @@ export const quickInvitePushEvent = sqliteTable("quick_invite_push_event", {
   foreignKey({ columns: [table.communityId, table.actorId], foreignColumns: [membership.communityId, membership.id] }).onDelete("cascade"),
   index("quick_invite_push_by_actor").on(table.communityId, table.inviteId, table.actorId),
   index("quick_invite_push_expiry").on(table.expiresAt),
+]);
+
+export const meetupPushEvent = sqliteTable("meetup_push_event", {
+  id: text("id").primaryKey(),
+  communityId: text("community_id").notNull(),
+  meetupId: text("meetup_id"),
+  ballotId: text("ballot_id"),
+  actorId: text("actor_id").notNull(),
+  recipientId: text("recipient_id").notNull(),
+  deviceId: text("device_id").notNull().references(() => pushDevice.id, { onDelete: "cascade" }),
+  kind: text("kind", { enum: ["proposed", "ballot", "confirmed", "updated", "cancelled", "reply", "reminder"] }).notNull(),
+  proposalRevision: integer("proposal_revision").notNull(),
+  meetupVersion: integer("meetup_version").notNull(),
+  replyActors: text("reply_actors", { mode: "json" }).$type<string[]>(),
+  dueAt: integer("due_at", { mode: "timestamp_ms" }).notNull(),
+  expiresAt: integer("expires_at", { mode: "timestamp_ms" }).notNull(),
+  revoked: integer("revoked", { mode: "boolean" }).notNull().default(false),
+}, (table) => [
+  foreignKey({ columns: [table.communityId, table.meetupId], foreignColumns: [meetup.communityId, meetup.id] }).onDelete("cascade"),
+  foreignKey({ columns: [table.communityId, table.ballotId], foreignColumns: [meetupBallot.communityId, meetupBallot.id] }).onDelete("cascade"),
+  foreignKey({ columns: [table.communityId, table.recipientId], foreignColumns: [membership.communityId, membership.id] }).onDelete("cascade"),
+  foreignKey({ columns: [table.communityId, table.actorId], foreignColumns: [membership.communityId, membership.id] }).onDelete("cascade"),
+  check("meetup_push_subject", sql`(${table.meetupId} is not null and ${table.ballotId} is null and ${table.kind} <> 'ballot')
+    or (${table.meetupId} is null and ${table.ballotId} is not null and ${table.kind} = 'ballot')`),
+  index("meetup_push_by_meetup").on(table.communityId, table.meetupId, table.kind),
+  index("meetup_push_by_device").on(table.deviceId, table.kind),
+  index("meetup_push_expiry").on(table.expiresAt),
+  uniqueIndex("meetup_push_reminder_once").on(table.deviceId, table.meetupId, table.proposalRevision).where(sql`${table.kind} = 'reminder'`),
 ]);

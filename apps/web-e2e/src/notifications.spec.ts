@@ -49,6 +49,14 @@ test("saves owner wording and keeps daily check-ins separate on each device at p
   const chat = device.getByRole("switch", { name: "Community Chat" });
   await chat.click();
   await expect(chat).toBeChecked();
+  const reminders = device.getByRole("switch", { name: "Meetup reminders" });
+  await reminders.click();
+  const lead = device.getByLabel("Remind me", { exact: true });
+  await lead.selectOption("30");
+  await expect(page.getByRole("status").filter({ hasText: "Meetup reminder timing saved." })).toBeVisible();
+  await page.reload();
+  await expect(lead).toHaveValue("30");
+  await expect(chat).toBeChecked();
   await expect(panel.getByLabel("Second check-in")).toHaveValue("19:45");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
 
@@ -68,6 +76,7 @@ test("saves owner wording and keeps daily check-ins separate on each device at p
   await panel.getByRole("button", { name: "Save check-ins" }).click();
   await expect(page.getByRole("status").filter({ hasText: "Daily check-ins turned off on this device." })).toBeVisible();
   await expect(chat).toBeChecked();
+  await expect(lead).toHaveValue("30");
   await expect(device.getByRole("region", { name: "Notification Timing" })).toBeVisible();
 });
 
@@ -277,5 +286,32 @@ test("autosaves quiet hours and pauses on this device at phone width", async ({ 
   await quiet.click();
   await expect(from).toHaveCount(0);
   await expect(quiet).not.toBeChecked();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+});
+
+test("opts into Meetup categories and saves the reminder lead time at phone width", async ({ page }) => {
+  await stubBrowserPush(page);
+  await page.setViewportSize({ width: 320, height: 840 });
+  await signUp(page, "meetup-notification-timing@example.test", "/account/notifications");
+  const device = page.getByRole("region", { name: "This Device" });
+  const reminders = device.getByRole("switch", { name: "Meetup reminders" });
+  const lead = device.getByLabel("Remind me", { exact: true });
+  await expect(reminders).toBeEnabled();
+  await expect(lead).toHaveCount(0);
+  for (const name of ["Meetup invitations", "Meetup changes", "Replies to your Meetup", "Meetup reminders"]) {
+    const category = device.getByRole("switch", { name, exact: true });
+    await expect(category).not.toBeChecked();
+    await category.click();
+    await expect(category).toBeChecked();
+  }
+  await expect(device.getByRole("switch", { name: "Direct messages" })).not.toBeChecked();
+  await expect(lead).toHaveValue("60");
+  await lead.selectOption("15");
+  await expect(page.getByRole("status").filter({ hasText: "Meetup reminder timing saved." })).toBeVisible();
+  await page.reload();
+  await expect(lead).toHaveValue("15");
+  await reminders.click();
+  await expect(lead).toHaveCount(0);
+  await expect(device.getByRole("switch", { name: "Meetup invitations" })).toBeChecked();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
 });

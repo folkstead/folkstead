@@ -1,8 +1,8 @@
 /// <reference lib="webworker" />
 
-import { isCheckInNotificationPath, isDirectNotificationPath, isFeedNotificationPath, isNotificationId, isQuickInviteNotificationPath } from "@folkstead/contracts/notification-path";
+import { isCheckInNotificationPath, isDirectNotificationPath, isFeedNotificationPath, isMeetupNotificationPath, isNotificationId, isQuickInviteNotificationPath } from "@folkstead/contracts/notification-path";
 
-interface Target { deviceId: string; messageId: string; timingRevision?: number; kind?: "quick-invite" | "chat" | "daily-check-in" }
+interface Target { deviceId: string; messageId: string; timingRevision?: number; kind?: "quick-invite" | "chat" | "daily-check-in" | "meetup" }
 interface Alert { path: string; title: string; body: string }
 /** False means the server denied the current session or message. Undefined means it could not be reached. */
 type Lookup = (target: Target, intent?: "display" | "open") => Promise<Alert | false | undefined>;
@@ -12,7 +12,7 @@ function targetFrom(value: unknown): Target | undefined {
   if (!isNotificationId(value.deviceId) || !isNotificationId(value.messageId)) return;
   const { deviceId, messageId } = value;
   const kind = "kind" in value ? value.kind : undefined;
-  if (kind !== undefined && kind !== "quick-invite" && kind !== "chat" && kind !== "daily-check-in") return;
+  if (kind !== undefined && kind !== "quick-invite" && kind !== "chat" && kind !== "daily-check-in" && kind !== "meetup") return;
   const timingRevision = "timingRevision" in value ? value.timingRevision : undefined;
   if (typeof timingRevision === "number" && Number.isSafeInteger(timingRevision) && timingRevision >= 0) {
     return { deviceId, messageId, timingRevision, ...(kind ? { kind } : {}) };
@@ -23,6 +23,7 @@ function targetFrom(value: unknown): Target | undefined {
 function addressFor(target: Target, path: unknown): path is string {
   if (target.kind === "quick-invite") return isQuickInviteNotificationPath(path);
   if (target.kind === "daily-check-in") return isCheckInNotificationPath(path);
+  if (target.kind === "meetup") return isMeetupNotificationPath(path);
   return isDirectNotificationPath(path) || (target.kind === "chat" && isFeedNotificationPath(path));
 }
 
@@ -35,7 +36,8 @@ async function checkAlert(target: Target, intent?: "display" | "open") {
     const query = new URLSearchParams({ timeZone: new Intl.DateTimeFormat().resolvedOptions().timeZone });
     if (timingRevision !== undefined) query.set("timingRevision", String(timingRevision));
     if (intent) query.set("intent", intent);
-    const route = kind === "chat" ? "chat" : kind === "quick-invite" ? "quick-invites" : kind === "daily-check-in" ? "check-ins" : "messages";
+    const route = kind === "chat" ? "chat" : kind === "quick-invite" ? "quick-invites"
+      : kind === "daily-check-in" ? "check-ins" : kind === "meetup" ? "meetups" : "messages";
     const response = await fetch(`/api/notifications/device/${deviceId}/${route}/${messageId}?${query}`, {
       method: kind === "daily-check-in" && intent === "display" ? "POST" : "GET",
       cache: "no-store", credentials: "same-origin", redirect: "error", signal: controller.signal,

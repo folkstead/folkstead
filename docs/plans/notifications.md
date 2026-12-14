@@ -210,21 +210,28 @@ Rules:
 
 ### Slice 3 · Meetups
 
-- **Status:** in progress
+- **Status:** merged in #344
 - **Depends on:** Slice 1
 - **Parity:** N3
 - **Merge:** on green
 
-Picked for a build by the user on Dec 13, 2026.
+Members can turn on four Meetup alert categories on each device. A confirmed
+Meetup they said Yes to can remind them 15, 30, or 60 minutes before it starts,
+with 60 minutes as the default.
 
-The slice covers:
+Rules:
 
-- Invitations, changes, replies to the organizer, and a reminder before a
-  confirmed Meetup starts.
-- Reminders are scheduled when a Meetup is confirmed and rescheduled or
-  cancelled with it.
-- Each member chooses how far ahead the reminder arrives, from a short list
-  with one default. Confirmed by the user on Dec 11, 2026.
+- New Meetups and open time ballots can alert active members. Changes go to
+  members who replied, and replies group into one alert per Meetup and
+  organizer device within ten seconds.
+- A reminder belongs to the current proposal revision. A new time or
+  cancellation invalidates its earlier reminder, and only a current Yes
+  qualifies. Changing the lead time moves a reminder that is still scheduled.
+- Queue references only. Enforce community scope, membership, device consent
+  and timing during delivery and authenticated lookup. Use the stricter privacy
+  choice and keep grouped replies anonymous.
+- Replaying synthetic imports or already saved series dates creates no
+  notification jobs.
 
 ### Slice 4 · Quiet hours and pause
 
