@@ -87,8 +87,10 @@ face for page titles and mark initials only. Use weights 400, 600, and 700.
 - Use one `h1` per page and choose subsequent heading levels for the document
   outline. Links inherit the heading's size and weight.
 - Choose the visual role for the content. A community card on Your Communities
-  uses an `h2` with item type. The next confirmed event on Meetups uses an
-  `h3` with featured type. Use the same role for a title and its skeleton.
+  uses an `h2` with item type. On Home and Meetups, use the primary label
+  style for the category `h2` and featured type for the event `h3`. On Home,
+  show the start time in foreground body text. Match both skeleton lines
+  to the loaded type roles and reserve the `h3` for a real event name.
 - Keep prose under about 65 characters per line.
 - Do not transform the case of names or content supplied by members or owners.
 - Keep text at 0.75rem or larger. Only bottom-bar labels may be smaller.
@@ -128,7 +130,7 @@ face for page titles and mark initials only. Use weights 400, 600, and 700.
 | --- | --- | --- |
 | Canvas | The page | `background`, no edge |
 | Panel | A group read together | `card`, hairline edge, `--elevation-1`, 16px radius |
-| Featured panel | The one thing to notice, or a preview | `secondary`, accent top edge, no shadow |
+| Featured panel | The one thing to notice, or a preview | `secondary`, 1px `primary` top edge, no shadow |
 | Inset | A sub-group inside a panel | `muted` or `secondary`, 10px radius, no edge |
 | Notice | A change or a decision the member should not miss | Tone surface (`secondary` or `destructive-surface`), hairline tone edge, 10px radius, no shadow |
 | Floating | Menus and dialogs | `popover`, hairline edge, `--elevation-3` |
@@ -241,8 +243,9 @@ need the same thing.
   beside a settings row (large) or, through `PanelHeading`, a panel heading
   (small). Icons are `aria-hidden` and never replace the text. Do not add them
   to buttons, the desktop community tabs, member lists, or community cards. The
-  one exception is the community switcher's three platform links, which carry
-  bare 20px muted icons with no tile. See
+  community switcher's three platform links carry bare 20px muted icons.
+  On Home, give only **Next Meetup** a bare 18px calendar and keep the other
+  panel heading tiles. **Next Confirmed Meetup** on Meetups is text only. See
   [Card icons](plans/visual-foundation.md#card-icons).
 - **Avatars and marks.** People are circles. Communities are rounded squares.
   Fall back to the first letter of the name. Use the large avatar beside a

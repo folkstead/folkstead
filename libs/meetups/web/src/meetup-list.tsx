@@ -16,9 +16,9 @@ import type { MeetupPage, MeetupView } from "./resource";
 
 function MeetupCard({ meetup, slug, featured = false }: { meetup: MeetupListSummary; slug: string; featured?: boolean }) {
   return (
-    <article className={featured ? "panel linked-card meetup-card meetup-next" : "panel linked-card meetup-card"}>
+    <article className={featured ? "panel featured-surface linked-card meetup-card meetup-next" : "panel linked-card meetup-card"}>
       <div className="meetup-card-heading">
-        <h3><Link to="/c/$slug/meetups/$meetupId" params={{ slug, meetupId: meetup.id }}>{meetup.title}</Link></h3>
+        <h3 className={featured ? "featured-title" : undefined}><Link to="/c/$slug/meetups/$meetupId" params={{ slug, meetupId: meetup.id }}>{meetup.title}</Link></h3>
         <MeetupStatus meetup={meetup} />
       </div>
       <MeetupTime meetup={meetup} />
@@ -137,7 +137,7 @@ function MeetupViewList({ community, view, resource, ballots, stale, focusViews 
           }} />)}
       </section>}
       {nextConfirmed && <section className="stack meetup-group" aria-labelledby="next-confirmed-heading">
-        <h2 id="next-confirmed-heading">Next Confirmed Meetup</h2>
+        <h2 className="featured-label" id="next-confirmed-heading">Next Confirmed Meetup</h2>
         <MeetupCard meetup={nextConfirmed} slug={community.slug} featured />
       </section>}
       {needsReply.length > 0 && <section className="stack meetup-group" aria-labelledby="needs-reply-heading">

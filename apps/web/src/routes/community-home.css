@@ -3,9 +3,8 @@
 .community-home-header .mark { margin: 0; }
 .community-home-header .intro { margin-bottom: 0; min-width: 0; }
 .community-home { grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: var(--space-4); overflow-wrap: anywhere; }
-.community-home-next, .meetup-next { background: var(--secondary); border: 1px solid color-mix(in srgb, var(--primary) 16%, transparent); border-top: 3px solid var(--primary); box-shadow: none; }
-.community-home-next .icon-tile, .meetup-next .icon-tile { background: var(--card); }
+.community-home-next-label { display: flex; align-items: center; gap: var(--space-2); }
+.community-home-next-label > svg { flex: none; }
 .community-home-updates { display: grid; gap: var(--space-3); }
 .community-home-updates h2 { margin-bottom: var(--space-1); }
-.community-home-event-title { font-size: var(--type-featured-size); font-weight: var(--type-featured-weight); line-height: var(--type-featured-line); margin: var(--space-2) 0 var(--space-1); }
 .community-home-actions { margin-top: var(--space-4); }

@@ -29,9 +29,9 @@ export function AppearancePreview({ community, theme }: { community: Community; 
         </div>
         <div className="appearance-sample-body" aria-hidden="true">
           <div className="appearance-sample-tabs"><span data-current="">Home</span><span>Meetups</span><span>Chat</span></div>
-          <div className="appearance-sample-featured">
-            <span className="eyebrow">Highlight</span>
-            <strong>The next thing to notice</strong>
+          <div className="featured-surface appearance-sample-featured stack-tight">
+            <span className="featured-label">Highlight</span>
+            <strong className="featured-title">The next thing to notice</strong>
             <span className="hint">Supporting text sits here.</span>
           </div>
           <div className="appearance-sample-card">

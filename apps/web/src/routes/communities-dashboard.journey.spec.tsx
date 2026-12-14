@@ -59,8 +59,8 @@ it("groups dashboard meetups by local day with count pills, themed marks, and a 
     expect(first.getAttribute("href")).toBe("/c/sunday-table/meetups/5f0f2bd5-8f0e-4a41-9d7c-6c1b7d2c3a11");
     expect(first.querySelector("time")?.getAttribute("datetime")).toBe(upcoming[0]?.startAt);
     expect(first.querySelector("time")?.textContent).toMatch(/^6:30\sPM$/);
-    expect(first.querySelector(".dashboard-row-title")?.textContent).toBe("Garden swap 1");
-    expect(first.querySelector(".hint")?.textContent).toBe("Sunday Table");
+    expect(first.querySelector(".item-title")?.textContent).toBe("Garden swap 1");
+    expect(first.querySelector(".dashboard-row-body .meta")?.textContent).toBe("Sunday Table");
     expect(first.querySelector(".community-mark")?.getAttribute("data-theme")).toBe("clay");
     expect(first.querySelector(".mark")?.textContent).toBe("S");
     const grove = section("upcoming-meetups").querySelector('a[href^="/c/morning-grove/"] .community-mark');
@@ -139,7 +139,7 @@ it("builds the dashboard skeleton from the real row markup, with the list limit 
   const section = (id: string) => `section[aria-labelledby=${id}]`;
   const skeleton = rows(section("upcoming-meetups") + " [role=status]");
   expect(skeleton).toHaveLength(5);
-  expect(skeleton[0]).toEqual(["dashboard-time", "community-mark", "dashboard-row-body"]);
+  expect(skeleton[0]).toEqual(["dashboard-time meta", "community-mark", "dashboard-row-body"]);
   // Nothing is remembered for the unread lists, so their skeleton shows the typical number of rows.
   expect(rows(section("unread-announcements") + " [role=status]")).toHaveLength(3);
   expect(container.querySelectorAll(section("upcoming-meetups") + " [role=status] .skeleton[data-shape=inline]")).toHaveLength(15);

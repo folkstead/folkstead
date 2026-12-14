@@ -149,7 +149,7 @@ test("members propose, reply, confirm, revise and cancel a scoped hybrid meetup"
     await expect(nextMeetup.locator("time")).toHaveText(/6:30\s*PM$/);
     await expect(nextMeetup).not.toContainText(/garden-call|Community garden gate/);
     await nextMeetup.getByRole("link", { name: "View meetup, Hybrid garden planning" }).click();
-    await expect(member.getByRole("heading", { name: "Hybrid garden planning", exact: true })).toBeVisible();
+    await expect(member.getByRole("heading", { name: "Hybrid garden planning", level: 1, exact: true })).toBeVisible();
 
     const failedRefresh = Promise.withResolvers<void>();
     await member.route(`**/api/communities/*/meetups/${meetupId}`, async (route) => {
