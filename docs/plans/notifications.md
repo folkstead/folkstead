@@ -167,9 +167,9 @@ Rules:
 - Register one endpoint per account session. A new endpoint replaces the old
   registration and its queued jobs. The browser retires the old subscription
   when the sign-in changes. The hosted demo disables device alerts.
-- Enqueue references only, check eligibility again when sending, and discard
-  suppressed jobs. Direct messages are ungrouped and stay quiet on a device
-  with the conversation in focus.
+- Enqueue references only, check eligibility again when claiming a job, and
+  discard suppressed jobs. Commit the claim before sending. Direct messages
+  are ungrouped and stay quiet on a device with the conversation in focus.
 - Full detail previews up to 160 characters of plain text. Names shows the
   community and sender, and Private shows only Folkstead and “New activity”.
 - The worker confirms the device's session and access before showing details

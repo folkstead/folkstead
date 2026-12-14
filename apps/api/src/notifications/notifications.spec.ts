@@ -11,11 +11,16 @@ import type { PushDelivery, PushResult } from "./push-provider.js";
 
 let f: DirectFixture;
 const delivered: PushDelivery[] = [];
+const dispatchState: Array<{ inTransaction: boolean; attempts: number | undefined }> = [];
 let outcome: PushResult = { status: 201 };
+let failSynchronously = false;
 
 beforeAll(async () => {
   f = await openDirectFixture("push", { push: (delivery) => {
     delivered.push(delivery);
+    dispatchState.push({ inTransaction: f.app.db.$client.inTransaction, attempts: f.app.db.select({ attempts: pushJob.attempts })
+      .from(pushJob).where(eq(pushJob.id, delivery.id)).get()?.attempts });
+    if (failSynchronously) throw new Error("Synthetic provider failed before returning a promise");
     return Promise.resolve(outcome);
   } });
 });
@@ -25,7 +30,9 @@ beforeEach(() => {
   f.app.db.delete(notificationPreference).run();
   f.app.db.delete(notificationLimit).run();
   delivered.length = 0;
+  dispatchState.length = 0;
   outcome = { status: 201 };
+  failSynchronously = false;
 });
 
 describe("notification privacy", () => {
@@ -276,6 +283,25 @@ it("persists its identity and retries a job up to four times with one notificati
   for (const delay of [20_000, 50_000, 110_000, 230_000]) await f.app.deliverPush(new Date(now + delay));
   expect(delivered).toHaveLength(4);
   expect(new Set(delivered.map(({ payload }) => payload.tag)).size).toBe(1);
+  expect(f.app.db.select().from(pushJob).all()).toEqual([]);
+});
+
+it("commits the claim before calling the provider and retries a synchronous failure", async () => {
+  await registerDevice(f.cookies.alice);
+  const conversation = await f.between("bob", "alice");
+  await f.message(await f.send("bob", conversation, "Commit before dispatch"));
+  const now = Date.now();
+  await f.app.deliverPush(new Date(now));
+  expect(dispatchState).toEqual([{ inTransaction: false, attempts: 1 }]);
+
+  await f.message(await f.send("bob", conversation, "Retry after synchronous failure"));
+  failSynchronously = true;
+  const retryFrom = Date.now();
+  await f.app.deliverPush(new Date(retryFrom));
+  expect(f.app.db.select({ attempts: pushJob.attempts }).from(pushJob).all()).toEqual([{ attempts: 1 }]);
+  failSynchronously = false;
+  await f.app.deliverPush(new Date(retryFrom + 15_000));
+  expect(dispatchState).toEqual([{ inTransaction: false, attempts: 1 }, { inTransaction: false, attempts: 1 }, { inTransaction: false, attempts: 2 }]);
   expect(f.app.db.select().from(pushJob).all()).toEqual([]);
 });
 

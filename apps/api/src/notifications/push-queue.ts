@@ -8,12 +8,13 @@ import { pushDevice, pushJob } from "../db/schema/notifications.js";
 import { directMessageAlert, eligibleDirectMessage } from "./direct-message-alert.js";
 import { activePushSession, prunePushDevices, readPushIdentity } from "./push-devices.js";
 import type { PushFocus } from "./push-focus.js";
-import type { PushProvider, PushResult } from "./push-provider.js";
+import type { PushDelivery, PushProvider, PushResult } from "./push-provider.js";
 
 const maxAttempts = 4;
 const leaseMs = 30_000;
 const jobLifetimeMs = 3_600_000;
 type Job = typeof pushJob.$inferSelect;
+type Claim = { kind: "discarded" } | { kind: "claimed"; job: Job; delivery: PushDelivery };
 
 export function queueDirectMessagePush(focus: PushFocus): DirectMessagePush {
   return (tx, reference, now) => {
@@ -78,17 +79,22 @@ export class PushQueue implements OnApplicationBootstrap, OnModuleDestroy {
     // Use a bounded batch. A busy inbox or slow provider should leave time for other API work.
     const provider = this.provider;
     for (let count = 0; count < 20 && !this.closed; count++) {
-      const next = this.startOne(at ?? new Date(), provider);
+      const next = this.claimOne(at ?? new Date());
       if (!next) return;
-      if (next.kind === "sending") {
-        const result = await next.request.catch(() => ({ status: 0 }));
-        this.finish(next.job, result, at ?? new Date());
+      if (next.kind === "discarded") continue;
+      let result: PushResult;
+      try {
+        // The lease has committed. Start the provider immediately, without yielding after the eligibility check.
+        result = await provider(next.delivery);
+      } catch {
+        result = { status: 0 };
       }
+      this.finish(next.job, result, at ?? new Date());
     }
   }
 
-  private startOne(now: Date, provider: PushProvider) {
-    return this.db.transaction((tx) => {
+  private claimOne(now: Date): Claim | undefined {
+    return this.db.transaction<Claim | undefined>((tx) => {
       const pending = tx.select().from(pushJob).where(and(
         lte(pushJob.availableAt, now), gt(pushJob.expiresAt, now), lt(pushJob.attempts, maxAttempts),
       )).orderBy(asc(pushJob.availableAt), asc(pushJob.id)).limit(1).get();
@@ -97,19 +103,20 @@ export class PushQueue implements OnApplicationBootstrap, OnModuleDestroy {
       const source = device && eligibleDirectMessage(tx, device.accountId, pending.messageId, pending);
       if (!device || !source || this.focus.focused(device.id, source.path, now)) {
         tx.delete(pushJob).where(eq(pushJob.id, pending.id)).run();
-        return { kind: "discarded" } as const;
+        return { kind: "discarded" };
       }
       const job = tx.update(pushJob).set({
         attempts: pending.attempts + 1, version: pending.version + 1, availableAt: new Date(now.getTime() + leaseMs),
       }).where(and(eq(pushJob.id, pending.id), eq(pushJob.version, pending.version))).returning().get();
-      if (!job) return { kind: "discarded" } as const;
+      if (!job) return { kind: "discarded" };
       const { title, body } = directMessageAlert(source);
       const identity = readPushIdentity(tx);
       const ttl = Math.ceil((job.expiresAt.getTime() - now.getTime()) / 1_000);
       const { endpoint, p256dh, auth } = device;
-      // Begin the request under the same serialization as the eligibility and lease checks. No DB lock is held while waiting for I/O.
-      const request = provider({ device: { endpoint, p256dh, auth }, identity, id: job.id, payload: { deviceId: device.id, messageId: job.messageId, title, body, tag: job.id }, ttl });
-      return { kind: "sending", job, request } as const;
+      return { kind: "claimed", job, delivery: {
+        device: { endpoint, p256dh, auth }, identity, id: job.id,
+        payload: { deviceId: device.id, messageId: job.messageId, title, body, tag: job.id }, ttl,
+      } };
     }, { behavior: "immediate" });
   }
 
