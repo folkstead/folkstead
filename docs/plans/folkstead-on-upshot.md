@@ -115,33 +115,23 @@ Rules:
 
 ### Slice 3: Pin in one place
 
-- **Status:** in progress
+- **Status:** merged in #271
 - **Depends on:** Slice 2
 - **Merge:** on green
 
-Picked for a build by the user on Dec 14, 2026.
+The Upshot pin lives only in the `upshot` script in `package.json`, at
+`octadecimal/upshot` `main` `4977ddc7`. `AGENTS.md` names
+`npm run upshot -- plans check|status|ready`, and CI's Hygiene step runs
+`npm run upshot -- plans check` before any install. `npm run` works in this
+pnpm repository despite the `packageManager` field, in a fresh checkout with
+no `node_modules`, on Windows and on the CI runner.
 
-**Outcome** The Upshot pin lives only in a `package.json` script, at a current
-`main` commit, and everyone runs the plan tools through it.
+Rules:
 
-The slice covers:
-
-- Add `"upshot": "npx --yes github:octadecimal/upshot#<full sha>"` to
-  `package.json` scripts, at the head of `octadecimal/upshot` `main` when the
-  slice is built (`4977ddc74dd3d32cdc83183dfe3e95ca057890e0` on Dec 14, 2026,
-  with all 21 Upshot 2.0 slices merged), per Decision 8.
-- The Hygiene step runs the script before any install, and `AGENTS.md` names
-  the script command, such as `npm run upshot -- plans check`, with no SHA in
-  either. Slice 1's rule that the SHA lives in `AGENTS.md` and `ci.yml` is
-  replaced: the SHA appears only in `package.json`.
-- Confirm that the command runs in a fresh checkout before `pnpm install`,
-  with the `packageManager` field present, on the CI runner and locally on
-  Windows. If `npm run` refuses in this pnpm repository, use `pnpm upshot` and
-  name that in `AGENTS.md` instead.
-
-**Verify** Hygiene passes with the script. `plans check`, `plans status`, and
-`plans ready --all` run locally through it. A search finds the SHA only in
-`package.json`.
+- The pin is a full 40-character commit SHA, never a tag, and appears only in
+  the `upshot` script in `package.json`; this replaces Slice 1's rule. Every
+  other file runs `npm run upshot -- plans <command>`.
+- Move the pin by editing that one script, then run `plans check` locally.
 
 ### Slice 4: Pin to the 2.0.0 commit
 
