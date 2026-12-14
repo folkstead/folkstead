@@ -67,51 +67,22 @@ declared under `## Slice fields` in [the planning index](../plans.md) (#264).
 
 ### Slice 1: Upshot plan tools in CI
 
-- **Status:** in progress
+- **Status:** merged in #267
 - **Merge:** after testing
 
-Picked for a build by the user on Dec 14, 2026.
+CI's Hygiene job and contributors check plans with Upshot's pinned command,
+`npx -y github:octadecimal/upshot#<sha> plans check|status|ready`, pinned to
+`octadecimal/upshot` `main` at `fac4c6be`. Folkstead's plan tools, their tests,
+and the `pnpm plans:*` scripts are gone; the `tools` Nx project stays. On the
+pinned commit, a lone `Parity: m12`, a bad `Merge` value, and the old
+`Status: proposed` line each fail with the plan and line, and the runner
+fetches the `github:` spec without the HTTPS tarball fallback.
 
-**Outcome** CI's Hygiene job and every contributor check plans with Upshot's
-pinned command, and Folkstead's own plan tools are gone.
+Rules:
 
-The slice covers:
-
-- Replace the Hygiene step `node tools/check-plan-status.ts` with
-  `npx -y github:octadecimal/upshot#<sha> plans check`, pinned to the current
-  `main` commit of `octadecimal/upshot` (Decision 2). The step already runs
-  after `actions/setup-node` with `.node-version` (24.19.0), whose bundled npm
-  is 11, which the command needs.
-- Delete `tools/plan-status.ts`, `tools/plan-queries.ts`,
-  `tools/plan-query.ts`, `tools/check-plan-status.ts`, and their tests
-  `tools/plan-status.spec.ts` and `tools/plan-query.spec.ts`. The `tools` Nx
-  project stays for its other tools.
-- Remove the `plans:check`, `plans:status`, and `plans:ready` scripts from
-  `package.json`.
-- Replace every `pnpm plans:*` mention with the pinned command in the files
-  that still use it until Slice 2: `AGENTS.md`, `docs/plans.md`, both
-  `folkstead-build` and `folkstead-work-complete` skill files, and
-  `docs/plan-template.md`. The pin is written in `AGENTS.md` and `ci.yml`
-  only; moving it is a two-line change.
-- Folkstead's checks against Upshot's: Upshot checks every rule the Folkstead
-  tool does (field list, states, `Merge` values, ids, duplicates,
-  dependencies, slice tables, index rows, and the old one-line `Status:`
-  form). The `Parity` row-id rule is the declared pattern in `docs/plans.md`,
-  which Upshot applies to each item. The slice confirms this coverage on the
-  pinned commit, not on a local checkout.
-
-Risk: locally, npm fetched the `github:` spec over SSH. If the CI runner cannot
-fetch it that way, pin the same commit through its HTTPS tarball,
-`https://codeload.github.com/octadecimal/upshot/tar.gz/<sha>`, and use that
-form everywhere.
-
-**Verify** On the PR, the Hygiene job runs the pinned command and passes.
-Locally, three separate fixtures each fail the pinned `plans check` with
-Upshot's message naming the plan and line: a slice whose only bad field is
-`Parity: m12`, a slice whose only bad field is a `Merge` value, and a slice
-with the old `Status: proposed` line. A slice that puts several bad fields
-together proves only the first. `plans status` and `plans ready --all` run locally with the pinned
-command. Lint, type checks, and unit tests pass with the tools removed.
+- The pin's SHA is written only in `AGENTS.md` and
+  `.github/workflows/ci.yml`; every other file says "the pinned command in
+  `AGENTS.md`".
 
 ### Slice 2: One set of instructions
 
