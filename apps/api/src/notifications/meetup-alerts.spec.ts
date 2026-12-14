@@ -1,7 +1,7 @@
 import { createECDH, randomBytes, randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, expect, it, vi } from "vitest";
-import { createMeetupSchema, meetupWriteResultSchema } from "#contracts/meetup";
+import { createMeetupSchema, meetupCancellationPreviewSchema, meetupWriteResultSchema } from "#contracts/meetup";
 import { meetupBallotWriteResultSchema } from "#meetups/contracts";
 import { meetup, meetupRsvp, meetupSeries, meetupSeriesRule } from "#meetups/api/schema";
 import { openDirectFixture } from "../testing/direct-messages.js";
@@ -140,6 +140,20 @@ it("keeps internal series saves quiet while explicit replies and confirmation ho
   expect(await (await confirm()).json()).toEqual({ id });
   expect((await write("alice", url + "/rsvp", { ...answer, expectedRsvpVersion: 1 }, "PUT")).status).toBe(200);
   expect(events()).toEqual(explicit);
+
+  expect((await write("bob", url + "/rsvp", { ...answer, answer: "no", participationMode: null }, "PUT")).status).toBe(200);
+  const currentDate = dates().find(({ seriesOrdinal }) => seriesOrdinal === 2);
+  if (!currentDate) throw new Error("Expected the refilled date");
+  const cancelPath = `${meetupPath()}/${currentDate.id}`;
+  const reviewed = await f.app.request(cancelPath + "/cancel-preview", { cookie: f.cookies.owner });
+  expect(reviewed.status).toBe(200);
+  const { expectedVersion, revision } = meetupCancellationPreviewSchema.parse(await reviewed.json());
+  expect((await write("owner", cancelPath + "/cancel", { scope: "future", expectedVersion, revision })).status).toBe(200);
+  expect(events().filter(({ kind }) => kind === "cancelled")).toMatchObject([{ meetupId: id, recipientId: aliceId }]);
+  expect(events().some(({ kind }) => kind === "reminder" || kind === "proposed")).toBe(false);
+  expect(dates().map(({ seriesOrdinal, status }) => [seriesOrdinal, status])).toEqual([
+    [0, "cancelled"], [1, "proposed"], [2, "cancelled"], [3, "cancelled"],
+  ]);
 });
 
 it("delivers one reference-only invitation to each opted-in active member, and rechecks access at lookup", async () => {

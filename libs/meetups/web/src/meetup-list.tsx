@@ -31,6 +31,7 @@ function MeetupCard({ meetup, slug, featured = false }: { meetup: MeetupListSumm
       )}
       {meetup.ownAnswer && <p className="meetup-saved-reply">Your reply: <strong>{answerLabels[meetup.ownAnswer]}</strong></p>}
       <p className="meta">{meetup.organizerDisplayName ? "Organized by " + meetup.organizerDisplayName : "Organizer unavailable"}</p>
+      {meetup.seriesId && <p><Link to="/c/$slug/meetups/series/$seriesId" params={{ slug, seriesId: meetup.seriesId }}>View series dates</Link></p>}
     </article>
   );
 }

@@ -2,7 +2,7 @@ import { Body, Controller, Get, HttpCode, Inject, Param, Patch, Post, Put, Query
 import type { Request } from "express";
 import { createOperationHeader, createOperationSchema } from "#contracts/create-operation";
 import {
-  changeMeetupWelcomeSchema, createMeetupSchema, meetupListQuerySchema, meetupNoticeDismissalSchema, meetupRsvpSchema, meetupTransitionSchema, saveMeetupFeedbackSchema, updateMeetupSchema,
+  changeMeetupWelcomeSchema, createMeetupSchema, meetupCancellationSchema, meetupListQuerySchema, meetupNoticeDismissalSchema, meetupRsvpSchema, meetupTransitionSchema, saveMeetupFeedbackSchema, updateMeetupSchema,
 } from "#contracts/meetup";
 import { platformAccount, SessionGuard, validation } from "#platform/api";
 import { MeetupsService } from "./meetups.service.js";
@@ -31,6 +31,16 @@ export class MeetupsController {
     return this.meetups.detail(platformAccount(request).id, id, meetupId);
   }
 
+  @Get("series/:seriesId")
+  seriesDates(@Req() request: Request, @Param("id") id: string, @Param("seriesId") seriesId: string) {
+    return this.meetups.seriesDates(platformAccount(request).id, id, seriesId);
+  }
+
+  @Get(":meetupId/cancel-preview")
+  cancellationPreview(@Req() request: Request, @Param("id") id: string, @Param("meetupId") meetupId: string) {
+    return this.meetups.cancellationPreview(platformAccount(request).id, id, meetupId);
+  }
+
   @Patch(":meetupId")
   edit(@Req() request: Request, @Param("id") id: string, @Param("meetupId") meetupId: string, @Body() body: unknown) {
     return this.meetups.change(platformAccount(request).id, id, meetupId, operationKey(request), {
@@ -50,7 +60,7 @@ export class MeetupsController {
   @HttpCode(200)
   cancel(@Req() request: Request, @Param("id") id: string, @Param("meetupId") meetupId: string, @Body() body: unknown) {
     return this.meetups.change(platformAccount(request).id, id, meetupId, operationKey(request), {
-      action: "cancel", input: validation(meetupTransitionSchema, body),
+      action: "cancel", input: validation(meetupCancellationSchema, body),
     });
   }
 

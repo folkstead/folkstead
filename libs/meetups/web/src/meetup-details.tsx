@@ -2,11 +2,11 @@ import { Link, useRouter } from "@tanstack/react-router";
 import { useContext, useEffect, useId, useState } from "react";
 import type { Community } from "@folkstead/contracts/community";
 import { hasFeature } from "@folkstead/contracts/features";
-import { meetupAnswerSchema, meetupDetailSchema, meetupTransitionSchema, sharedMeetupSchema } from "@folkstead/contracts/meetup";
-import type { MeetupDetail } from "@folkstead/contracts/meetup";
+import { meetupAnswerSchema, meetupCancellationPreviewSchema, meetupDetailSchema, meetupShareDraftSchema } from "@folkstead/contracts/meetup";
+import type { MeetupCancellation, MeetupDetail } from "@folkstead/contracts/meetup";
 import { Button, InlineError, Notice, PageHeader } from "@folkstead/ui/controls";
 import { Icon } from "@folkstead/ui/icons";
-import { isNative, NoticeContext, urls } from "#platform/web";
+import { api, isNative, NoticeContext, urls, useLoad } from "#platform/web";
 import type { OnDemand } from "#platform/web";
 import { stageChatMeetup } from "#messaging/web/shell";
 import { formatMeetupCalendar } from "./meetup-calendar";
@@ -32,8 +32,8 @@ export function MeetupDetails({ community, initial, account, messageAction }: {
   // Sharing leads into Chat, so it goes with Chat.
   const chatOn = hasFeature(community, "chat");
   const { data: meetup, unavailable, refresh, refreshing, refreshError, denyAccess } = useMeetupResource(initial, path, meetupDetailSchema);
-  const [cancelling, setCancelling] = useState<{ version: number }>();
-  const [attempt, setAttempt] = useState<{ transition: Transition; version: number }>();
+  const [cancelling, setCancelling] = useState<{ version: number; following: boolean }>();
+  const [attempt, setAttempt] = useState<{ transition: Transition; version: number; following: boolean }>();
   const action = useMeetupWrite(denyAccess);
   const notice = useContext(NoticeContext);
   const router = useRouter();
@@ -46,6 +46,12 @@ export function MeetupDetails({ community, initial, account, messageAction }: {
   const writeBlocked = action.pending || refreshing || !!refreshError;
   const start = Date.parse(meetup.startAt);
   const upcoming = expiredStart !== start && start > Date.now();
+  const reviewingFollowing = cancelling?.following === true && meetup.canCancelFollowing === true;
+  const preview = useLoad((signal) => api(path + "/cancel-preview", meetupCancellationPreviewSchema, { signal }), {
+    key: reviewingFollowing ? path : "", revision: meetup.version, enabled: reviewingFollowing, refreshOnFocus: true,
+  });
+  const reviewed = preview.state.status === "ready" && !preview.reloading && preview.state.data.expectedVersion === cancelling?.version
+    ? preview.state.data : undefined;
   // A blob download does nothing in the native WebView; adding to the phone's calendar replaces it there.
   const showCalendar = !isNative && meetup.status === "confirmed" && upcoming;
   const showPhoneAdd = isNative && !phone.linked && meetup.status === "confirmed" && upcoming;
@@ -59,6 +65,11 @@ export function MeetupDetails({ community, initial, account, messageAction }: {
   const showReasons = reasons !== null && meetup.counts.no > 0;
   const timeLeads = reasons !== null && reasons.time > reasons.place && reasons.time > reasons.notThisTime;
   const joinUrl = /^https:\/\//i.test(meetup.meetingUrl) && meetup.canJoin ? meetup.meetingUrl : undefined;
+
+  useEffect(() => {
+    if (meetup.id === initial.id) return;
+    void router.navigate({ to: "/c/$slug/meetups/$meetupId", params: { slug: community.slug, meetupId: meetup.id }, replace: true });
+  }, [community.slug, initial.id, meetup.id, router]);
 
   useEffect(() => {
     if (meetup.status !== "confirmed" || start <= Date.now()) return;
@@ -84,14 +95,20 @@ export function MeetupDetails({ community, initial, account, messageAction }: {
     window.setTimeout(() => URL.revokeObjectURL(link.href), 1_000);
   }
 
-  function change(transition: Transition, expectedVersion: number) {
+  async function showSavedDate(id: string) {
+    if (id === initial.id) await refresh();
+    else await router.navigate({ to: "/c/$slug/meetups/$meetupId", params: { slug: community.slug, meetupId: id }, replace: true });
+  }
+
+  function change(transition: Transition, input: MeetupCancellation) {
     if (writeBlocked) return;
-    setAttempt({ transition, version: expectedVersion });
-    void action.write(path + "/" + transition, "POST", meetupTransitionSchema.parse({ expectedVersion }), async () => {
+    const following = "scope" in input;
+    setAttempt({ transition, version: input.expectedVersion, following });
+    void action.write(path + "/" + transition, "POST", input, async (id) => {
       setAttempt(undefined);
       setCancelling(undefined);
-      notice(transition === "confirm" ? "Meetup confirmed." : "Meetup cancelled.");
-      await refresh();
+      notice(transition === "confirm" ? "Meetup confirmed." : following ? "Meetups cancelled." : "Meetup cancelled.");
+      await showSavedDate(id);
     }, async () => {
       setAttempt(undefined);
       setCancelling(undefined);
@@ -136,9 +153,11 @@ export function MeetupDetails({ community, initial, account, messageAction }: {
           <div className="stack-tight">
             <div className="row">
               {chatOn && <Button type="button" variant="secondary" disabled={writeBlocked} onClick={() => {
-                stageChatMeetup(community.id, sharedMeetupSchema.parse(meetup));
+                stageChatMeetup(community.id, meetupShareDraftSchema.parse(meetup));
                 void router.navigate({ to: "/c/$slug/chat", params: { slug: community.slug } });
               }}>Share in Community Chat</Button>}
+              {meetup.seriesId && <Button asChild variant="secondary"><Link to="/c/$slug/meetups/series/$seriesId"
+                params={{ slug: community.slug, seriesId: meetup.seriesId }}>View series dates</Link></Button>}
               {meetupCompleted(meetup) && <Button asChild variant="secondary"><Link to="/c/$slug/meetups/new" params={{ slug: community.slug }}
                 search={{ from: meetup.id }}>Meet again</Link></Button>}
               {showCalendar && <Button type="button" variant="secondary" aria-describedby={calendarHint} disabled={calendarBlocked}
@@ -169,21 +188,43 @@ export function MeetupDetails({ community, initial, account, messageAction }: {
               <div className="row">
                 {meetup.canEdit && <Button asChild variant="secondary"><Link to="/c/$slug/meetups/$meetupId/edit" params={params}>Edit meetup</Link></Button>}
                 {meetup.canConfirm && <Button type="button" disabled={writeBlocked || action.conflict || action.uncertain || !!cancelling}
-                  onClick={() => change("confirm", meetup.version)}>Confirm meetup</Button>}
+                  onClick={() => change("confirm", { expectedVersion: meetup.version })}>Confirm meetup</Button>}
                 {meetup.canCancel && <Button type="button" variant="danger" disabled={writeBlocked || action.conflict || action.uncertain || !!cancelling}
-                  onClick={() => setCancelling({ version: meetup.version })}>Cancel meetup</Button>}
+                  onClick={() => setCancelling({ version: meetup.version, following: false })}>Cancel meetup</Button>}
               </div>
               {cancelling && <Notice tone="danger">
-                <p>Cancel this meetup? Members can still see it, and RSVPs and online joining will close.</p>
+                {meetup.canCancelFollowing && <fieldset className="meetup-fieldset stack-tight" disabled={action.pending || action.uncertain}>
+                  <legend>Which meetups do you want to cancel?</legend>
+                  {[false, true].map((following) => <label key={String(following)} className="meetup-welcome-choice">
+                    <input type="radio" name="cancellation-scope" checked={cancelling.following === following}
+                      onChange={() => setCancelling({ ...cancelling, following })} />
+                    {following ? "This and following meetups" : "Only this meetup"}
+                  </label>)}
+                </fieldset>}
+                {cancelling.following ? <>
+                  <p>Cancel the affected dates and stop the series from repeating from this date in its original schedule. Members can still open dates that were saved.</p>
+                  {reviewed && <details className="stack-tight">
+                    <summary>Review affected dates</summary>
+                    <ul className="stack-tight">{reviewed.dates.map((date) => <li key={date.id}><MeetupTime meetup={date} /></li>)}</ul>
+                  </details>}
+                  {preview.state.status === "error" && <div className="stack-tight">
+                    <InlineError>We couldn’t load the affected dates.</InlineError>
+                    <div><Button type="button" variant="secondary" disabled={preview.reloading} onClick={preview.reload}>Try again</Button></div>
+                  </div>}
+                </> : <p>Cancel this meetup? Members can still see it, and RSVPs and online joining will close.</p>}
                 {cancellationStale && <p className="hint">Review the updated meetup. Choose Cancel meetup again if you still want to cancel.</p>}
                 <div className="row">
-                  <Button type="button" variant="danger" disabled={writeBlocked || !meetup.canCancel || cancellationStale || action.conflict || action.uncertain}
-                    onClick={() => change("cancel", cancelling.version)}>Yes, cancel meetup</Button>
+                  <Button type="button" variant="danger" pending={action.pending || (reviewingFollowing && (preview.state.status === "loading" || preview.reloading))}
+                    disabled={writeBlocked || !meetup.canCancel || cancellationStale || action.conflict || action.uncertain || (cancelling.following && !reviewed)}
+                    onClick={() => {
+                      if (!cancelling.following) change("cancel", { expectedVersion: cancelling.version });
+                      else if (reviewed) change("cancel", { scope: "future", expectedVersion: cancelling.version, revision: reviewed.revision });
+                    }}>{cancelling.following ? "Cancel dates and stop repeating" : "Yes, cancel meetup"}</Button>
                   <Button type="button" variant="secondary" disabled={action.pending} onClick={() => setCancelling(undefined)}>Keep meetup</Button>
                 </div>
               </Notice>}
               <InlineError>{action.status.message}</InlineError>
-              {action.conflict && stale && <div><Button type="button" variant="secondary" disabled={writeBlocked} onClick={() => {
+              {action.conflict && (stale || attempt?.following) && <div><Button type="button" variant="secondary" disabled={writeBlocked} onClick={() => {
                 setCancelling(undefined);
                 setAttempt(undefined);
                 action.acknowledge();
@@ -224,7 +265,7 @@ export function MeetupDetails({ community, initial, account, messageAction }: {
             ))}</ul>}
           </div>
           <RsvpControls meetup={meetup} slug={community.slug} namesOn={namesOn} path={path} refreshing={refreshing} refresh={refresh} refreshError={refreshError} denyAccess={denyAccess}
-            onAnswered={() => setAnsweredRsvps((count) => count + 1)} />
+            onSaved={showSavedDate} onAnswered={() => setAnsweredRsvps((count) => count + 1)} />
           <UsualTimesReminderLine check={answeredRsvps} />
         </section>
         {meetup.welcome && <MeetupWelcomePanel key={meetup.proposalRevision} welcome={meetup.welcome} community={community}
