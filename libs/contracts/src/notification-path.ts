@@ -30,8 +30,8 @@ export function isDirectNotificationPath(value: unknown): value is string {
   return typeof value === "string" && directPath.exec(value)?.[0] === value;
 }
 
-const checkInPath = /^\/c\/[a-z0-9]+(?:-[a-z0-9]+)*\/home$/;
+const communityHomePath = /^\/c\/[a-z0-9]+(?:-[a-z0-9]+)*\/home$/;
 
-export function isCheckInNotificationPath(value: unknown): value is string {
-  return typeof value === "string" && checkInPath.exec(value)?.[0] === value;
+export function isCommunityHomeNotificationPath(value: unknown): value is string {
+  return typeof value === "string" && communityHomePath.exec(value)?.[0] === value;
 }

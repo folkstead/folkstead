@@ -135,3 +135,11 @@ export const notificationFocusSchema = notificationEndpointSchema.extend({
   path: z.string().max(350).refine(isNotificationPath).nullable(),
 });
 export type NotificationSubscription = z.infer<typeof notificationSubscriptionSchema>;
+
+export const notificationPromptSchema = z.object({ show: z.boolean() });
+export const notificationReachabilitySchema = z.object({
+  availability: z.enum(["synthetic", "available", "hosted-demo", "unavailable"]),
+  members: z.array(z.object({ id: z.uuid(), name: z.string() })),
+});
+export const notificationTestInputSchema = z.strictObject({ memberId: z.uuid() });
+export const notificationTestResultSchema = z.object({ status: z.enum(["queued", "recent", "unreachable"]) });

@@ -10,7 +10,7 @@ import { DeviceTiming } from "./device-timing";
 
 const guidance = {
   blocked: ["Notifications are blocked", "Allow notifications for Folkstead in your browser or device settings, then check again."],
-  ios: ["Open Folkstead from your Home Screen", "On your iPhone or iPad, open Folkstead in Safari, tap Share, then Add to Home Screen. Open the new icon and sign in to turn on notifications."],
+  ios: ["Open Folkstead from your Home Screen", "In Safari, tap Share, then Add to Home Screen. If you see Open as Web App, leave it on. Open the new icon and sign in to turn on notifications."],
   android: ["Notifications aren’t available in the Android app yet.", "Open Folkstead in a supported browser to get alerts on this device."],
   unsupported: ["This browser can’t receive notifications.", "Open Folkstead in a browser that supports notifications."],
   "hosted-demo": ["Notifications are off in the hosted demo.", "This demo can’t send alerts to your device."],

@@ -256,20 +256,25 @@ Rules:
 
 ### Slice 5 · Prompts and owner tools
 
-- **Status:** in progress
+- **Status:** merged in #346
 - **Depends on:** Slice 1
 - **Parity:** N6, N7, X2
 - **Merge:** on green
 
-Picked for a build by the user on Dec 13, 2026.
+Home offers a weekly notification opt-in and web app installation guidance.
+Owners and admins can see who can receive notifications in their community
+and queue a synthetic test.
 
-The admin role, once it exists, gets the same tools.
+Rules:
 
-- A prompt to turn notifications on, at most once a week for each member, shown
-  on one device only and never during onboarding.
-- A prompt to install the web app, where the browser supports it.
-- The owner sees which members can be reached, and can send a test
-  notification to a member who has notifications on.
+- A membership can claim the opt-in prompt once every seven days across all
+  devices, after enrollment. Dismissing it from the keyboard returns focus to Home.
+- Use the browser's install action when offered. On iPhone and iPad, show
+  Home Screen instructions in Safari.
+- Owners and admins can see only community-local reachability. A synthetic test
+  uses one eligible device per recipient per hour through the existing queue.
+- Check current authority, membership, session, settings, timing, and privacy
+  before test delivery and display. A retry cannot claim display twice.
 
 ### Slice 6 · Android push
 

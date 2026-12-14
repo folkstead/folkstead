@@ -7,20 +7,24 @@ import { readMigrationFiles } from "drizzle-orm/migrator";
 import { expect, it } from "vitest";
 import { z } from "zod";
 import { meetupSeriesRule } from "#meetups/api/schema";
+import { communityActivity } from "#platform/api/schema";
 import { openDatabase } from "../db/database.js";
 import { session } from "../db/schema/auth.js";
-import { chatPushEvent, dailyCheckIn, dailyCheckInOccurrence, meetupPushEvent, notificationPreference, pushDevice, pushJob, quickInvitePushEvent } from "../db/schema/notifications.js";
+import { chatPushEvent, dailyCheckIn, dailyCheckInOccurrence, meetupPushEvent, notificationPreference, notificationPrompt, notificationTest, pushDevice, pushJob, quickInvitePushEvent } from "../db/schema/notifications.js";
 
 const migrationsFolder = "apps/api/migrations";
+const seriesTemplate = { title: "Reading group", description: "", mode: "in-person", location: "Library", meetingUrl: "", arrivalNote: "By the entrance" };
+const auditEntry = { id: 1, communityId: "garden", createdAt: new Date(180_000), kind: "name-changed", actorId: "sender", actorName: "Bob",
+  subjectId: "sender", subjectName: "Bob", previousName: "Robert", reason: null };
 const triggers = (sqlite: Sqlite.Database) => sqlite.prepare(
   "SELECT name, sql FROM sqlite_schema WHERE type = 'trigger' ORDER BY name",
 ).all();
 
-it.each(["fresh", "before-timing", "before-chat-categories", "before-check-ins", "before-meetup-alerts", "before-series-templates"] as const)("keeps device and queue integrity on %s", (mode) => {
+it.each(["fresh", "before-timing", "before-chat-categories", "before-check-ins", "before-meetup-alerts", "before-series-templates", "before-prompts"] as const)("keeps device and queue integrity on %s", (mode) => {
   const directory = mkdtempSync(join(tmpdir(), "folkstead-push-timing-"));
   const path = join(directory, "device.sqlite");
   let priorTriggers: unknown[] | undefined;
-  const meetupAlertsWereAvailable = mode === "before-series-templates";
+  const meetupAlertsWereAvailable = mode === "before-series-templates" || mode === "before-prompts";
   const checkInsWereAvailable = meetupAlertsWereAvailable || mode === "before-meetup-alerts";
   const chatWasAvailable = checkInsWereAvailable || mode === "before-check-ins";
   const quickInvitesWereAvailable = chatWasAvailable || mode === "before-chat-categories";
@@ -34,6 +38,7 @@ it.each(["fresh", "before-timing", "before-chat-categories", "before-check-ins",
         "before-check-ins": "_daily_check_ins",
         "before-meetup-alerts": "_meetup_notifications",
         "before-series-templates": "_meetup_series_templates",
+        "before-prompts": "_notification_prompts_and_tests",
       }[mode];
       const migration = entries.findIndex(({ tag }) => tag.endsWith(target));
       expect(migration).toBeGreaterThan(0);
@@ -55,6 +60,11 @@ it.each(["fresh", "before-timing", "before-chat-categories", "before-check-ins",
         if (chatWasAvailable) seedPriorReferences(sqlite);
         if (checkInsWereAvailable) seedPriorCheckIn(sqlite);
         if (meetupAlertsWereAvailable) seedPriorMeetupAlert(sqlite);
+        if (mode === "before-prompts") {
+          sqlite.prepare("UPDATE meetup_series_rule SET template = ?").run(JSON.stringify(seriesTemplate));
+          sqlite.prepare(`INSERT INTO community_activity (id, community_id, created_at, kind, actor_id, actor_name, subject_id, subject_name, previous_name)
+            VALUES (1, 'garden', 180000, 'name-changed', 'sender', 'Bob', 'sender', 'Bob', 'Robert')`).run();
+        }
       } finally {
         sqlite.close();
       }
@@ -104,8 +114,9 @@ it.each(["fresh", "before-timing", "before-chat-categories", "before-check-ins",
       }] : []);
       if (meetupAlertsWereAvailable) expect(database.db.select().from(meetupSeriesRule).all()).toEqual([{
         communityId: "garden", seriesId: "series", fromOrdinal: 0, localStart: "1970-01-01T01:00", frequency: "daily",
-        durationMinutes: 60, endDate: null, template: null,
+        durationMinutes: 60, endDate: null, template: mode === "before-prompts" ? seriesTemplate : null,
       }]);
+      if (mode === "before-prompts") expect(database.db.select().from(communityActivity).all()).toEqual([auditEntry]);
       if (chatWasAvailable) {
         expect(database.db.select().from(chatPushEvent).all()).toEqual([{
           ...scope, id: "chat-before", place: "community", category: "community-chat", messageId: "post", timingRevision: 3, emoji: null,
@@ -128,6 +139,9 @@ it.each(["fresh", "before-timing", "before-chat-categories", "before-check-ins",
         id: "chat-event", communityId: "garden", messageId: "message", deviceId: "device", recipientId: "recipient", actorId: "sender",
         place: "community", category: "community-chat", timingRevision: 0, expiresAt: new Date(3_600_000),
       }).run();
+      database.db.insert(notificationPrompt).values({ memberId: "recipient", claimedAt: new Date(0) }).run();
+      database.db.insert(notificationTest).values({ id: "test", communityId: "garden", recipientId: "recipient", actorId: "sender",
+        actorVersion: 0, recipientVersion: 0, deviceId: "device", timingRevision: 0, expiresAt: new Date(3_600_000) }).run();
       const timing = { timeZone: "America/Los_Angeles", quietFrom: "22:00", quietUntil: "08:00", pausedUntil: new Date(3_600_000), timingRevision: 1 };
       database.db.update(pushDevice).set(timing).where(eq(pushDevice.id, "device")).run();
       expect(read()).toMatchObject(timing);
@@ -142,6 +156,8 @@ it.each(["fresh", "before-timing", "before-chat-categories", "before-check-ins",
       expect(database.db.select().from(quickInvitePushEvent).all()).toEqual([]);
       expect(database.db.select().from(dailyCheckInOccurrence).all()).toEqual([]);
       expect(database.db.select().from(meetupPushEvent).all()).toEqual([]);
+      expect(database.db.select().from(notificationPrompt).get()).toMatchObject({ memberId: "recipient", claimedAt: new Date(0) });
+      expect(database.db.select().from(notificationTest).get()).toMatchObject({ id: "test", deviceId: null });
     } finally {
       database.close();
     }

@@ -7,7 +7,7 @@ import { DATABASE, MembershipGuard } from "#platform/api";
 import type { Database } from "#platform/api";
 import { activeCommunityAccount } from "#platform/api";
 import { community, membership, user } from "#platform/api/schema";
-import { chatPushEvent, dailyCheckIn, notificationLimit, notificationPreference } from "../db/schema/notifications.js";
+import { chatPushEvent, dailyCheckIn, notificationLimit, notificationPreference, notificationTest } from "../db/schema/notifications.js";
 import { deleteChatEvents } from "./chat-push-events.js";
 
 @Injectable()
@@ -86,8 +86,10 @@ export class NotificationPreferences {
       if (chatMuted) mutedFeeds.push("community");
       if (announcementsMuted) mutedFeeds.push("announcements");
       const recipient = eq(chatPushEvent.recipientId, member.id);
-      if (muted) deleteChatEvents(tx, recipient);
-      else if (mutedFeeds.length) deleteChatEvents(tx, recipient, inArray(chatPushEvent.place, mutedFeeds));
+      if (muted) {
+        deleteChatEvents(tx, recipient);
+        tx.update(notificationTest).set({ deviceId: null }).where(eq(notificationTest.recipientId, member.id)).run();
+      } else if (mutedFeeds.length) deleteChatEvents(tx, recipient, inArray(chatPushEvent.place, mutedFeeds));
       return { ...saved, limit: before.limit };
     }, { behavior: "immediate" });
   }

@@ -1,7 +1,7 @@
 import { createECDH, randomBytes } from "node:crypto";
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
-import { createCommunity, createCommunityWithApi, signIn, signUp } from "./fixtures.js";
+import { createCommunity, createCommunityWithApi, inviteWithApi, join, signIn, signUp } from "./fixtures.js";
 
 const subscriptionKey = "synthetic-push-subscription";
 
@@ -112,6 +112,109 @@ async function stubBrowserPush(page: Page) {
     }) });
   }, { subscription, subscriptionKey });
 }
+
+test("prompts after joining, claims once across browsers, and queues only a synthetic admin test", async ({ page, browser }) => {
+  const email = "notification-prompt-member@example.test";
+  const name = "Notification Prompt Table";
+  await signUp(page, "notification-prompt-owner@example.test");
+  const community = await createCommunityWithApi(page, name, "Sam");
+  const home = `/c/${community.slug}/home`;
+  const invitation = await inviteWithApi(page, community.id, email);
+  const memberContext = await browser.newContext({ viewport: { width: 320, height: 840 } });
+  const second = await browser.newContext();
+  try {
+    const member = await memberContext.newPage();
+    await stubBrowserPush(member);
+    await signUp(member, email);
+    await member.goto(invitation);
+    const prompt = member.getByRole("group", { name: "Turn on notifications" });
+    await expect(member.getByRole("button", { name: "Join community" })).toBeVisible();
+    await expect(prompt).toHaveCount(0);
+    await join(member, name, "Riley");
+    await expect(prompt).toBeVisible();
+    const dismiss = prompt.getByRole("button", { name: "Not now" });
+    await dismiss.focus();
+    await dismiss.press("Enter");
+    await expect(prompt).toHaveCount(0);
+    await expect(member.getByRole("heading", { name: "Home", exact: true })).toBeFocused();
+
+    const other = await second.newPage();
+    await stubBrowserPush(other);
+    await other.goto("/sign-in");
+    await signIn(other, email);
+    await expect(other).toHaveURL(/\/communities$/);
+    await other.bringToFront();
+    const [claimed] = await Promise.all([
+      other.waitForResponse((response) => response.url().endsWith("/notifications/prompt"), { timeout: 10_000 }),
+      other.goto(home),
+    ]);
+    expect(await claimed.json()).toEqual({ show: false });
+    await expect(other.getByRole("group", { name: "Turn on notifications" })).toHaveCount(0);
+
+    await member.goto("/account/notifications");
+    const direct = member.getByRole("switch", { name: "Direct messages" });
+    await expect(direct).toBeEnabled();
+    await direct.click();
+    await expect(direct).toBeChecked();
+
+    await page.setViewportSize({ width: 320, height: 840 });
+    await page.goto(`/c/${community.slug}/admin/members-and-invitations`);
+    const tools = page.getByRole("region", { name: "Notification Tools" });
+    const recipient = tools.getByLabel("Members who can receive notifications");
+    await recipient.selectOption({ label: "Riley" });
+    const testButton = tools.getByRole("button", { name: "Send test notification" });
+    await testButton.click();
+    await expect(page.getByRole("status").filter({ hasText: "Test notification queued." })).toBeVisible();
+    await testButton.click();
+    await expect(tools.getByRole("alert")).toContainText("A test was already queued");
+
+    await member.getByRole("button", { name: "1 hour", exact: true }).click();
+    await expect(member.getByRole("status").filter({ hasText: "Notifications paused." })).toBeVisible();
+    await page.reload();
+    await expect(tools.getByText("No members can receive notifications from this community right now.")).toBeVisible();
+  } finally {
+    await second.close();
+    await memberContext.close();
+  }
+});
+
+test("offers the captured browser install action after sign-in", async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(Notification, "permission", { get: () => "denied" });
+  });
+  await signUp(page, "notification-install@example.test");
+  const community = await createCommunityWithApi(page, "Install Table", "Sam");
+  const home = `/c/${community.slug}/home`;
+  await page.goto(home);
+  const install = page.getByRole("group", { name: "Install Folkstead" });
+  await page.evaluate(() => {
+    const event = new Event("beforeinstallprompt", { cancelable: true });
+    Object.assign(event, { prompt: () => {
+      document.body.dataset.installRequested = "true";
+      return Promise.resolve({ outcome: "accepted" });
+    } });
+    window.dispatchEvent(event);
+  });
+  await install.getByRole("button", { name: "Install Folkstead" }).click();
+  await expect(page.locator("body")).toHaveAttribute("data-install-requested", "true");
+  await expect(install).toHaveCount(0);
+});
+
+test("shows iPhone Home Screen installation guidance without claiming notification opt-in", async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "userAgent", { get: () => "Mozilla/5.0 (iPhone) AppleWebKit Safari" });
+  });
+  await signUp(page, "notification-ios-install@example.test");
+  const community = await createCommunityWithApi(page, "Home Screen Table", "Sam");
+  await page.goto(`/c/${community.slug}/home`);
+  const install = page.getByRole("group", { name: "Install Folkstead" });
+  await expect(install).toContainText("Add to Home Screen");
+  await expect(install.getByRole("button", { name: "Install Folkstead" })).toHaveCount(0);
+  await expect(page.getByRole("group", { name: "Turn on notifications" })).toHaveCount(0);
+  await install.getByRole("button", { name: "Not now" }).click();
+  await page.reload();
+  await expect(install).toHaveCount(0);
+});
 
 test("opts in on one browser, preserves community choices, and turns off device alerts", async ({ page }) => {
   await stubBrowserPush(page);

@@ -2,7 +2,7 @@ import { Body, Controller, Delete, Get, Header, HttpCode, Inject, NotFoundExcept
 import type { Request } from "express";
 import { eq } from "drizzle-orm";
 import { isNotificationId } from "#contracts/notification-path";
-import { dailyCheckInSchema, notificationDeviceStatusInputSchema, notificationEndpointSchema, notificationFocusSchema, notificationLimitSchema, notificationLookupSchema, notificationPreferencesUpdateSchema, notificationSubscriptionSchema, notificationTimingUpdateSchema } from "#contracts/notifications";
+import { dailyCheckInSchema, notificationDeviceStatusInputSchema, notificationEndpointSchema, notificationFocusSchema, notificationLimitSchema, notificationLookupSchema, notificationPreferencesUpdateSchema, notificationSubscriptionSchema, notificationTestInputSchema, notificationTimingUpdateSchema } from "#contracts/notifications";
 import { DATABASE, platformAccount, SessionGuard, validation } from "#platform/api";
 import type { Database } from "#platform/api";
 import { dailyCheckInOccurrence } from "../db/schema/notifications.js";
@@ -12,10 +12,10 @@ import { eligibleQuickInvite, quickInviteAlert } from "./quick-invite-alert.js";
 import { findMeetupAlert, meetupAlert } from "./meetup-alert-source.js";
 import { directMessageAlert, eligibleDirectMessage } from "./direct-message-alert.js";
 import { NotificationPreferences } from "./notification-preferences.js";
+import { NotificationTools } from "./notification-tools.js";
 import type { DeviceAccount } from "./push-devices.js";
 import { PushDevices } from "./push-devices.js";
 import { PushFocus } from "./push-focus.js";
-import { quietHoursAt, timingSuppresses } from "./push-timing.js";
 
 @Controller("api")
 @UseGuards(SessionGuard)
@@ -25,6 +25,7 @@ export class NotificationsController {
     @Inject(PushDevices) private readonly devices: PushDevices,
     @Inject(PushFocus) private readonly focus: PushFocus,
     @Inject(DATABASE) private readonly db: Database,
+    @Inject(NotificationTools) private readonly tools: NotificationTools,
   ) {}
 
   @Get("notifications")
@@ -140,11 +141,45 @@ export class NotificationsController {
 
   private lookupDevice(account: DeviceAccount, deviceId: string, query: unknown, now: Date, legacyRevision?: number, matchTimeZone = false) {
     const { timingRevision = legacyRevision, timeZone, intent } = validation(notificationLookupSchema, query);
-    const device = isNotificationId(deviceId) && this.devices.activeDevice(account, { id: deviceId }, now);
-    if (!device || device.timingRevision !== timingRevision || timingSuppresses(device, now)) return;
-    if (matchTimeZone && (!timeZone || timeZone !== device.timeZone)) return;
-    if (timeZone && timeZone !== device.timeZone && quietHoursAt(device, now, timeZone)) return;
+    const device = isNotificationId(deviceId) && this.devices.lookup(account, deviceId, now, timingRevision, timeZone);
+    if (!device || (matchTimeZone && (!timeZone || timeZone !== device.timeZone))) return;
     return { ...device, intent };
+  }
+
+  @Post("communities/:id/notifications/prompt")
+  @HttpCode(200)
+  prompt(@Req() request: Request, @Param("id") id: string) {
+    return this.tools.claimPrompt(platformAccount(request).id, id);
+  }
+
+  @Get("communities/:id/notifications/reachability")
+  reachability(@Req() request: Request, @Param("id") id: string) {
+    return this.tools.reachability(platformAccount(request).id, id);
+  }
+
+  @Post("communities/:id/notifications/test")
+  @HttpCode(200)
+  queueTest(@Req() request: Request, @Param("id") id: string, @Body() body: unknown) {
+    return this.tools.queueTest(platformAccount(request).id, id, validation(notificationTestInputSchema, body).memberId);
+  }
+
+  @Get("notifications/device/:deviceId/tests/:testId")
+  @Header("Cache-Control", "private, no-store")
+  testDestination(@Req() request: Request, @Param("deviceId") deviceId: string, @Param("testId") testId: string, @Query() query: unknown) {
+    return this.testAlert(request, deviceId, testId, query, false);
+  }
+
+  @Post("notifications/device/:deviceId/tests/:testId")
+  @HttpCode(200)
+  @Header("Cache-Control", "private, no-store")
+  displayTest(@Req() request: Request, @Param("deviceId") deviceId: string, @Param("testId") testId: string, @Query() query: unknown) {
+    return this.testAlert(request, deviceId, testId, query, true);
+  }
+
+  private testAlert(request: Request, deviceId: string, testId: string, query: unknown, display: boolean) {
+    const { timingRevision, timeZone } = validation(notificationLookupSchema, query);
+    if (!isNotificationId(deviceId) || !isNotificationId(testId)) throw new NotFoundException({ code: "NOTIFICATION_NOT_FOUND" });
+    return this.tools.testAlert(platformAccount(request), deviceId, testId, display, timingRevision, timeZone);
   }
 
   @Get("communities/:id/notifications/preferences")

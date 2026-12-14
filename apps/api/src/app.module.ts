@@ -45,6 +45,7 @@ import { NotificationsController } from "./notifications/notifications.controlle
 import { PushDevices } from "./notifications/push-devices.js";
 import { PushFocus } from "./notifications/push-focus.js";
 import { syntheticPushProvider, webPushProvider } from "./notifications/push-provider.js";
+import { NotificationTools } from "./notifications/notification-tools.js";
 import type { PushProvider } from "./notifications/push-provider.js";
 import { queueQuickInvitePush } from "./notifications/quick-invite-alert.js";
 import { queueChatPostPush, queueReactionPush } from "./notifications/chat-alert.js";
@@ -138,9 +139,10 @@ class AppModule {
         MembershipGuard,
         InvitationEnrollment,
         NotificationPreferences,
+        NotificationTools,
         { provide: PushDevices, useValue: pushDevices },
         { provide: PushFocus, useValue: pushFocus },
-        { provide: PushQueue, useValue: new PushQueue(database.db, pushFocus, push, testPush === undefined) },
+        { provide: PushQueue, useValue: new PushQueue(database.db, pushFocus, push, testPush === undefined, pushDevices.syntheticTests()) },
       ],
     };
   }

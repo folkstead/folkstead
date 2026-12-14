@@ -11,6 +11,7 @@ import { accessDenied, api, communityLogo, communityPath, CommunityMark } from "
 import type { HomeEntry, HomeLoad } from "#platform/web";
 import { requiredProfileCard } from "#profile-dates/web/shell";
 import { areaWeb, homeDownloads, homeParts } from "../areas";
+import { HomeNotificationPrompts } from "../notifications/home-notification-prompts";
 
 type HomeRead = { status: "loading" | "retrying" | "error" | "checking-access" | "access-error" } | { status: "ready"; entries: readonly HomeEntry[] };
 
@@ -55,6 +56,7 @@ export function CommunityHomePage({ community, accountId, areas = communityAreas
   const [load, setLoad] = useState<HomeRead>(needsData ? { status: "loading" } : { status: "ready", entries: [] });
   const [retry, setRetry] = useState<{ recheckAccess: boolean }>();
   const nextHeading = useRef<HTMLHeadingElement>(null);
+  const homeHeader = useRef<HTMLDivElement>(null);
   const [refreshError, setRefreshError] = useState(false);
   const loaded = useRef(false);
   const { id, slug } = community;
@@ -167,7 +169,7 @@ export function CommunityHomePage({ community, accountId, areas = communityAreas
 
   return (
     <>
-      <div className="community-home-header">
+      <div className="community-home-header" ref={homeHeader}>
         <CommunityMark name={community.name} logo={communityLogo(community)} />
         <PageHeader eyebrow={community.name} title="Home">Welcome, {community.membership.displayName}.</PageHeader>
       </div>
@@ -185,6 +187,7 @@ export function CommunityHomePage({ community, accountId, areas = communityAreas
             <Button variant="quiet" onClick={parts.retry}>Try again</Button>
           </div>}
           {RequiredProfileCard && <RequiredProfileCard community={community} />}
+          <HomeNotificationPrompts communityId={id} restoreFocus={() => homeHeader.current?.querySelector("h1")?.focus()} />
           {main}
           {grouped.length > 0 && <div className="panel stack panel-groups">{grouped}</div>}
         </div>
