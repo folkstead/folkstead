@@ -91,7 +91,7 @@ export function communityPasswordRecovery(db: Database) {
           if (used.changes !== 1) throw unavailable();
           tx.update(account).set({ password, updatedAt: now }).where(eq(account.id, credentialId)).run();
           tx.update(user).set({ passwordResetNotice: randomUUID() }).where(eq(user.id, accountId)).run();
-          // Device registrations and their queued jobs are deleted by the session's foreign-key cascades.
+          // Session deletion cascades to devices, their queued jobs and their delivered Quick Invite references.
           tx.delete(session).where(eq(session.userId, accountId)).run();
         }, { behavior: "immediate" });
         return ctx.json({ status: true as const });

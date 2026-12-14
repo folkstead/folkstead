@@ -1,12 +1,15 @@
-import { createHash, randomBytes, randomUUID } from "node:crypto";
+import { createECDH, createHash, randomBytes, randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { z } from "zod";
 import { activityPageSchema } from "#contracts/activity-log";
 import { accountSessionSchema } from "#contracts/account";
+import { quickInviteSchema } from "#contracts/quick-invite";
+import { directConversationSchema } from "#direct-messages/contracts";
 import { communityActivity, membership, passkey, user } from "#platform/api/schema";
 import { communityPasswordReset, session } from "../db/schema/auth.js";
-import { pushDevice, pushJob } from "../db/schema/notifications.js";
+import { pushDevice, pushJob, quickInvitePushEvent } from "../db/schema/notifications.js";
+import type { PushDelivery } from "../notifications/push-provider.js";
 import { addMember, createCommunity, createPerson } from "../testing/community-world.js";
 import type { Person } from "../testing/community-world.js";
 import { openTestApp } from "../testing/test-app.js";
@@ -20,9 +23,14 @@ let app: TestApp;
 let owner: Person;
 let communityId: string;
 let member: typeof membership.$inferSelect;
+const delivered: PushDelivery[] = [];
 
 beforeEach(async () => {
-  app = await openTestApp();
+  delivered.length = 0;
+  app = await openTestApp({ push: (delivery) => {
+    delivered.push(delivery);
+    return Promise.resolve({ status: 201 });
+  } });
   owner = await createPerson(app, "recovery-owner@example.test");
   communityId = await createCommunity(app, owner, "Recovery Garden");
   const path = await invite(communityId);
@@ -79,15 +87,6 @@ async function cookieFor(password: string) {
 
 it("issues a 24-hour link that works once and ends existing sessions", async () => {
   const oldCookies = [await cookieFor(oldPassword), await cookieFor(oldPassword)];
-  const expiresAt = new Date(Date.now() + 120_000);
-  for (const oldSession of app.db.select().from(session).where(eq(session.userId, member.accountId)).all()) {
-    const deviceId = randomUUID();
-    app.db.insert(pushDevice).values({ id: deviceId, accountId: member.accountId, sessionId: oldSession.id,
-      endpoint: "https://push.example.test/" + deviceId, p256dh: "synthetic", auth: "synthetic", expiresAt }).run();
-    app.db.insert(pushJob).values({ id: randomUUID(), communityId, actorId: member.id, recipientId: member.id,
-      category: "direct-message", messageId: "synthetic-message", deviceId, expiresAt, availableAt: new Date() }).run();
-  }
-  expect(app.db.select().from(pushJob).all()).toHaveLength(2);
   const first = await tokenFrom(await issue());
   const token = await tokenFrom(await issue());
   expect(token).not.toBe(first);
@@ -112,8 +111,6 @@ it("issues a 24-hour link that works once and ends existing sessions", async () 
   expect(results.map(({ status }) => status).sort()).toEqual([200, 400]);
   expect(results.every((response) => response.headers.getSetCookie().length === 0)).toBe(true);
   for (const cookie of oldCookies) expect((await app.request("/api/session", { cookie })).status).toBe(401);
-  expect(app.db.select().from(pushDevice).all()).toEqual([]);
-  expect(app.db.select().from(pushJob).all()).toEqual([]);
   expect((await signIn(oldPassword)).status).toBe(401);
   const cookie = await cookieFor(newPassword);
   const currentSession = async (cookie: string) => accountSessionSchema.parse(await (await app.request("/api/session", { cookie })).json());
@@ -125,6 +122,111 @@ it("issues a 24-hour link that works once and ends existing sessions", async () 
   expect((await acknowledge(cookie)).status).toBe(200);
   expect((await currentSession(cookie)).passwordResetNotice).toBeUndefined();
   expect(app.inbox.messages).toHaveLength(0);
+});
+
+it("retires both notification categories on all old devices and keeps unrelated device timing and lookups scoped", async () => {
+  const oldCookies = [await cookieFor(oldPassword), await cookieFor(oldPassword)] as const;
+  const neighbor = await createPerson(app, "neighbor-notifications@example.test");
+  const neighborId = addMember(app, communityId, neighbor, "Neighbor");
+  const devicePath = "/api/notifications/device";
+  const categories = { directMessages: true, quickInvites: true };
+  async function registerDevice(cookie: string) {
+    const endpoint = "https://updates.push.services.mozilla.com/wpush/v2/" + randomBytes(32).toString("base64url");
+    const key = createECDH("prime256v1");
+    expect((await app.request(devicePath, { cookie, method: "PUT", json: {
+      endpoint, expirationTime: null, keys: { p256dh: key.generateKeys().toString("base64url"), auth: randomBytes(16).toString("base64url") },
+      categories, timeZone: "UTC",
+    } })).status).toBe(200);
+    return endpoint;
+  }
+  const oldEndpoints = await Promise.all(oldCookies.map(registerDevice));
+  const retainedEndpoint = await registerDevice(neighbor.cookie);
+  const initialTime = Date.now();
+  const timeAt = (minutes: number) => new Date(initialTime + minutes * 60_000);
+  const clockAt = (minutes: number) => timeAt(minutes).toISOString().slice(11, 16);
+  const quietHours = { from: clockAt(2), until: clockAt(4) };
+  expect((await app.request(devicePath + "/timing", { cookie: neighbor.cookie, method: "PUT", json: {
+    endpoint: retainedEndpoint, timeZone: "UTC", quietHours,
+  } })).status).toBe(200);
+
+  const directPath = `/api/communities/${communityId}/direct-messages`;
+  async function conversationWith(memberId: string) {
+    const response = await app.request(directPath, { cookie: owner.cookie, headers: { "idempotency-key": randomUUID() }, json: { memberId } });
+    expect(response.status).toBe(200);
+    return directConversationSchema.parse(await response.json()).id;
+  }
+  const direct = [await conversationWith(member.id), await conversationWith(neighborId)];
+  async function sendBoth(label: string) {
+    for (const id of direct) {
+      expect((await app.request(`${directPath}/${id}/messages`, { cookie: owner.cookie,
+        headers: { "idempotency-key": randomUUID() }, json: { body: label + " private message" } })).status).toBe(201);
+    }
+    const invite = await app.request(`/api/communities/${communityId}/meetups/quick-invites`, { cookie: owner.cookie,
+      headers: { "idempotency-key": randomUUID() }, json: {
+        title: label + " Quick Invite", startAt: timeAt(60).toISOString(), mode: "online", place: "", address: "",
+      } });
+    expect(invite.status).toBe(201);
+    return quickInviteSchema.parse(await invite.json());
+  }
+  function lookup({ payload }: PushDelivery, cookie: string) {
+    const kind = payload.kind === "quick-invite" ? "quick-invites" : "messages";
+    return app.request(`${devicePath}/${payload.deviceId}/${kind}/${payload.messageId}?timingRevision=${payload.timingRevision}&timeZone=UTC`, { cookie });
+  }
+
+  try {
+    vi.setSystemTime(initialTime);
+    await sendBoth("Before reset");
+    await app.deliverPush();
+    expect(delivered).toHaveLength(6);
+    const oldRefs = delivered.filter(({ device }) => oldEndpoints.includes(device.endpoint));
+    const neighborRefs = delivered.filter(({ device }) => device.endpoint === retainedEndpoint);
+    expect(neighborRefs).toHaveLength(2);
+    expect(oldRefs).toHaveLength(4);
+    for (const ref of neighborRefs) {
+      expect((await lookup(ref, neighbor.cookie)).status).toBe(200);
+      expect((await lookup(ref, oldCookies[0])).status).toBe(404);
+    }
+    expect(JSON.stringify(delivered.map(({ payload }) => payload))).not.toContain("Before reset");
+    delivered.length = 0;
+    await sendBoth("Queued before reset");
+    const queued = app.db.select().from(pushJob).all();
+    expect(queued).toHaveLength(6);
+    const original = app.db.select().from(pushDevice).where(eq(pushDevice.endpoint, retainedEndpoint)).get();
+    if (!original) throw new Error("Expected the unrelated device to be registered");
+
+    expect((await redeem(await tokenFrom(await issue()))).status).toBe(200);
+    for (const cookie of oldCookies) expect((await app.request("/api/session", { cookie })).status).toBe(401);
+    expect((await app.request("/api/session", { cookie: neighbor.cookie })).status).toBe(200);
+    expect(app.db.select().from(session).where(eq(session.userId, member.accountId)).all()).toEqual([]);
+    expect(app.db.select().from(pushDevice).all()).toEqual([original]);
+    expect(app.db.select().from(pushJob).all()).toEqual(queued.filter(({ deviceId }) => deviceId === original.id));
+    const events = app.db.select().from(quickInvitePushEvent).all();
+    expect(events).toHaveLength(2);
+    expect(events.every(({ deviceId }) => deviceId === original.id)).toBe(true);
+    const newCookie = await cookieFor(newPassword);
+    for (const ref of oldRefs) {
+      expect((await lookup(ref, oldCookies[0])).status).toBe(401);
+      expect((await lookup(ref, newCookie)).status).toBe(404);
+    }
+
+    vi.setSystemTime(timeAt(3));
+    for (const ref of neighborRefs) expect((await lookup(ref, neighbor.cookie)).status).toBe(404);
+    await app.deliverPush();
+    await sendBoth("During quiet hours");
+    expect(delivered).toEqual([]);
+    expect(app.db.select().from(pushJob).all()).toEqual([]);
+    expect(app.db.select().from(pushDevice).all()).toEqual([original]);
+
+    vi.setSystemTime(timeAt(5));
+    for (const ref of neighborRefs) expect((await lookup(ref, neighbor.cookie)).status).toBe(200);
+    await sendBoth("After quiet hours");
+    await app.deliverPush();
+    expect(delivered.map(({ device, payload }) => ({ endpoint: device.endpoint, kind: payload.kind ?? "direct-message" })))
+      .toEqual(expect.arrayContaining([{ endpoint: retainedEndpoint, kind: "direct-message" }, { endpoint: retainedEndpoint, kind: "quick-invite" }]));
+    expect(delivered).toHaveLength(2);
+  } finally {
+    vi.useRealTimers();
+  }
 });
 
 it("refuses a username sign-in that verified the old password before the reset committed", async () => {
