@@ -20,7 +20,8 @@ const testAuth: SessionAuth = {
   api: {
     getSession: ({ headers }) => {
       const value = (headers.get("cookie") ?? "").split(/;\s*/).find((part) => part.startsWith(sessionCookie + "="));
-      return Promise.resolve(value ? { user: { id: value.slice(sessionCookie.length + 1) } } : null);
+      const id = value?.slice(sessionCookie.length + 1);
+      return Promise.resolve(id ? { user: { id }, session: { id } } : null);
     },
   },
 };

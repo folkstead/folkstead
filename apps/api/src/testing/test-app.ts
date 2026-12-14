@@ -14,6 +14,8 @@ import { AUTH, MemberLifecycle, ScheduledPosts } from "#platform/api";
 import { CelebrationPosts } from "#profile-dates/api";
 import { user } from "#platform/api/schema";
 import { createMailService, openLocalInbox } from "../mail/mail.service.js";
+import type { PushProvider } from "../notifications/push-provider.js";
+import { PushQueue } from "../notifications/push-queue.js";
 
 interface RequestOptions {
   method?: string;
@@ -24,7 +26,7 @@ interface RequestOptions {
   signal?: AbortSignal;
 }
 
-export async function openTestApp(options: { demo?: boolean; local?: boolean; nativeOrigins?: readonly string[]; staffEmails?: readonly string[]; attendanceNoticeDelayMs?: number } = {}) {
+export async function openTestApp(options: { demo?: boolean; local?: boolean; push?: PushProvider; nativeOrigins?: readonly string[]; staffEmails?: readonly string[]; attendanceNoticeDelayMs?: number } = {}) {
   const directory = mkdtempSync(join(tmpdir(), "folkstead-api-"));
   const origin = "http://127.0.0.1:5173";
   const inbox = await openLocalInbox();
@@ -32,7 +34,7 @@ export async function openTestApp(options: { demo?: boolean; local?: boolean; na
   let mailUnavailable = false;
   const secret = randomBytes(32).toString("hex");
   const start = () => createApp(
-    { origin, databasePath: join(directory, "test.sqlite"), secret, local: options.local ?? true, nativeOrigins: options.nativeOrigins ?? [], staffEmails: options.staffEmails ?? [], ...(options.attendanceNoticeDelayMs === undefined ? {} : { attendanceNoticeDelayMs: options.attendanceNoticeDelayMs }), ...(options.demo ? { demo: { cookiePrefix: "folkstead-demo-test" } } : {}) },
+    { origin, databasePath: join(directory, "test.sqlite"), secret, local: options.local ?? true, nativeOrigins: options.nativeOrigins ?? [], staffEmails: options.staffEmails ?? [], ...(options.attendanceNoticeDelayMs === undefined ? {} : { attendanceNoticeDelayMs: options.attendanceNoticeDelayMs }), ...(options.demo ? { demo: { cookiePrefix: "folkstead-demo-test" } } : {}), ...(options.push ? { webPush: "synthetic" } : {}) },
     {
       async send(message) {
         if (mailUnavailable) throw new Error("Local test transport unavailable");
@@ -41,6 +43,7 @@ export async function openTestApp(options: { demo?: boolean; local?: boolean; na
       close: () => transport.close(),
     },
     inbox,
+    options.push,
   );
   let runtime = await start();
   await runtime.app.listen(0, "127.0.0.1");
@@ -87,6 +90,7 @@ export async function openTestApp(options: { demo?: boolean; local?: boolean; na
     // Publishes the attendance notices due at `now` without waiting for the timer.
     attendanceNotices() { return runtime.app.get(AttendanceNotices, { strict: false }); },
     publishDueAttendance(now?: Date) { return runtime.app.get(AttendanceNotices, { strict: false }).publishDue(now); },
+    deliverPush(now?: Date) { return runtime.app.get(PushQueue, { strict: false }).drain(now); },
     // Every area source core reads Home and unread totals through.
     areaSources() { return runtime.app.get<symbol, readonly AreaSource[]>(AREA_SOURCES, { strict: false }); },
     // What features do when a member leaves, is suspended, or deletes their account; the callers of those flows do not exist yet.

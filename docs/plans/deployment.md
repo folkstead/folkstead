@@ -56,9 +56,10 @@ Intentional differences:
   migrations from its working directory, the active release.
 - **Activator.** Uses the absolute releases path and removes only release-named
   directories inside it.
-- **Egress.** Allows SMTPS (TCP 465) instead of HTTPS, because Folkstead only sends
-  mail. The test also blocks the metadata server, Virtue Crew's port, and Caddy's
-  admin API, and checks that either app's policy reload keeps the other's table.
+- **Egress.** The policy allows public IPv4 SMTPS (TCP 465) and HTTPS (TCP 443)
+  for Web Push. The API restricts push endpoints to supported browser services.
+  The test blocks the metadata server, Virtue Crew's port, and Caddy's admin
+  API, and checks that either app's policy reload keeps the other's table.
 - **Unit.** Adds a 300 MB memory limit, a V8 heap cap, and more sandboxing, and
   makes Virtue Crew's directories inaccessible. Secrets live in `/etc/folkstead/app.env`.
 - **Backups.** Run at half past each hour, clear of Virtue Crew's. Archives also
@@ -74,7 +75,7 @@ Intentional differences:
   archive. Folkstead's Playwright suite targets development servers, so the
   release check is a TypeScript smoke test.
 - **Not needed.** Virtue Crew's root admin verifier, daily jobs, Google sign-in,
-  push egress, and Android links.
+  and Android links.
 
 ## Public demo mode
 

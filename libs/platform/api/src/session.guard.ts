@@ -15,13 +15,14 @@ export const AUTH = Symbol("auth");
 /** What the session guard needs from authentication: the session a request's cookies name. */
 export interface SessionAuth {
   api: {
-    getSession(context: { headers: Headers; query: { disableCookieCache: boolean; disableRefresh: boolean } }): Promise<{ user: { id: string } } | null>;
+    getSession(context: { headers: Headers; query: { disableCookieCache: boolean; disableRefresh: boolean } }): Promise<{ user: { id: string }; session: { id: string } } | null>;
   };
 }
 
 interface PlatformAccount {
   id: string;
   email: string;
+  sessionId: string;
 }
 
 type PlatformSession =
@@ -36,7 +37,7 @@ export async function readPlatformSession(auth: SessionAuth, db: Database, heade
   if (!session) return { status: "anonymous" };
   const account = db.select().from(user).where(eq(user.id, session.user.id)).get();
   if (!account?.emailVerified || account.status !== "active") return { status: "inactive" };
-  return { status: "active", account: { id: account.id, email: account.email } };
+  return { status: "active", account: { id: account.id, email: account.email, sessionId: session.session.id } };
 }
 
 const accounts = new WeakMap<Request, PlatformAccount>();

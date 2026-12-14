@@ -15,6 +15,8 @@ import type { MessagePhotos } from "#messaging/api";
 import type { Database, FeatureRow } from "#platform/api";
 import { activeCommunityMember, missingCommunity, DATABASE, featureEnabled, requireFeature } from "#platform/api";
 import { community, membership, user } from "#platform/api/schema";
+import { DIRECT_MESSAGE_PUSH } from "./direct-message-push.js";
+import type { DirectMessagePush } from "./direct-message-push.js";
 import { directBlock, directConversation, directMessage, directMessageChange, directMessageReaction, directMutation, directMute, directReadPosition } from "./schema.js";
 
 type ReadDatabase = Pick<Database, "select">;
@@ -147,6 +149,7 @@ export class DirectMessagesService {
     @Inject(DirectMessageWakeups) private readonly wakeups: DirectMessageWakeups,
     @Inject(ChatArrivals) private readonly arrivals: ChatArrivals,
     @Inject(MESSAGE_PHOTOS) private readonly photos: MessagePhotos,
+    @Inject(DIRECT_MESSAGE_PUSH) private readonly push: DirectMessagePush,
   ) {}
 
   subscribe(communityId: string, memberId: string, listener: (conversationId: string) => void) {
@@ -351,6 +354,7 @@ export class DirectMessagesService {
       }).returning().get();
       if (input.photoId) this.photos.claim(tx, "direct", communityId, member.id, input.photoId, row.id);
       recordChange(tx, conversation, "created", row);
+      this.push(tx, { communityId, recipientId: participant.otherId, actorId: member.id, messageId: row.id }, now);
       return { message: this.project(tx, member, row), participant };
     }, { behavior: "immediate" });
     if (result.participant) {

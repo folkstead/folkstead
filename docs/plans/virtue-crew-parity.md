@@ -244,11 +244,11 @@ Source: `server/src/notifications.ts`, `server/src/fcm.ts`,
 
 | ID | Virtue Crew capability | Folkstead today | State | Gap or next step |
 | --- | --- | --- | --- | --- |
-| N1 | Web Push, opted in per device | None | Missing | [Notifications](notifications.md) Slice 1, proposed |
+| N1 | Web Push, opted in per device | Direct-message alerts opt in on the current browser session | Done | [Notifications](notifications.md#slice-1--notifications-on-this-device-for-direct-messages) Slice 1 |
 | N2 | Android push, and a tap opens the right page | Android app without push | Missing | [Notifications](notifications.md) Slice 6 |
 | N3 | Categories for Chat, mentions, direct messages, reactions, Announcements, Meetup invitations and reminders, quick invites, check-ins, and personal reminders | None | Missing | [Notifications](notifications.md) Slices 1–3 and 7. Mentions, quick invites, and personal reminders join with their features |
 | N4 | Quiet hours, pause, and timing per device | None | Missing | [Notifications](notifications.md) Slice 4 |
-| N5 | Grouped alerts, no message text in the payload, and no alert for the conversation in focus | None | Missing | [Notifications](notifications.md) Slices 1–2. Detail is full by default and the owner or member can reduce it, by the user's decision |
+| N5 | Grouped alerts, no message text in the payload, and no alert for the conversation in focus | Direct messages stay quiet on the device in focus. Detail defaults to Full and the owner or member can reduce it to Names or Private | Partial | [Notifications](notifications.md) Slice 2 adds grouping for Community Chat |
 | N6 | Prompts to turn on notifications and to install the app | None | Missing | [Notifications](notifications.md) Slice 5 |
 | N7 | An admin sends a test notification or a reminder to a member | None | Missing | Test notification in [Notifications](notifications.md) Slice 5; reminders with AD6 |
 

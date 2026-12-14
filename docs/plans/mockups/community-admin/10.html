@@ -1,0 +1,567 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Folkstead · Member access and notifications · Design review 1</title>
+<style>
+/* Folkstead design tokens. Roles are documented in docs/ui-style-guide.md. */
+
+/*
+ * Mode and palette are two independent attributes:
+ *   data-mode="light|dark"       neutrals, elevation, color-scheme. On <html> it is the viewer's
+ *                                display mode (apps/web/src/display-mode.ts). On any other element
+ *                                it starts a nested scope, such as the Admin > Appearance preview.
+ *   data-theme="<palette>"       the four accent tokens of one community palette.
+ * A nested mode scope must carry data-theme on the same element and set its own background and
+ * color. data-theme on a descendant of a nested scope is not supported.
+ */
+:root {
+  /* Type */
+  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  --font-heading: "Iowan Old Style", "Palatino Linotype", Palatino, "URW Palladio L", P052, ui-serif, Georgia, serif;
+
+  /* Space: n × 4px, matching Tailwind's spacing numbers */
+  --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px; --space-5: 20px;
+  --space-6: 24px; --space-8: 32px; --space-10: 40px; --space-12: 48px;
+  --content-max: 60rem;
+
+  /* Shape */
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 16px;
+  --radius-full: 999px;
+
+  /* Media viewer: a dark surface in light and dark mode alike, so a photo is judged on a neutral ground */
+  --media-surface: #11120f;
+  --media-foreground: #f1efe8;
+
+  /* Motion */
+  --duration-fast: 120ms;
+  --duration-base: 180ms;
+  --duration-slow: 280ms;
+  --ease-standard: cubic-bezier(.2, .8, .2, 1);
+  --loading-delay: 200ms; /* Spinners and skeletons stay hidden this long, so fast responses never flash. */
+}
+
+/* Light neutrals, shared by every palette. */
+:root, [data-mode="light"] {
+  color-scheme: light;
+  --background: #f6f3ec;
+  --foreground: #27251f;
+  --card: #fffdf9;
+  --popover: #fffdf9;
+  --raised: #fffdf9;
+  --field: #ffffff;
+  --muted: #efebe1;
+  --muted-foreground: #5c574b;
+  --border: #e0d9ca;
+  --border-strong: #8d8775;
+  --destructive: #a12a28;
+  --destructive-surface: #fbebe8;
+  --success: #285641;
+  --warning: #9a6700;
+  --success-surface: #e4f0e6;
+  --shadow-color: 60 45 20;
+  --elevation-1: 0 1px 2px rgb(var(--shadow-color) / 6%);
+  --elevation-2: 0 1px 2px rgb(var(--shadow-color) / 6%), 0 3px 8px rgb(var(--shadow-color) / 5%);
+  --elevation-3: 0 2px 6px rgb(var(--shadow-color) / 8%), 0 10px 28px rgb(var(--shadow-color) / 14%);
+}
+
+/* Dark neutrals, shared by every palette. */
+[data-mode="dark"] {
+  color-scheme: dark;
+  --background: #151713;
+  --foreground: #e9e7de;
+  --card: #1e211c;
+  --popover: #262a23;
+  --raised: #343a30;
+  --field: #171a15;
+  --muted: #262a23;
+  --muted-foreground: #adb0a2;
+  --border: #343a30;
+  --border-strong: #737a69;
+  --destructive: #ff9a8f;
+  --destructive-surface: #3a1f1c;
+  --success: #8fd3ad;
+  --warning: #e3b341;
+  --success-surface: #1c3226;
+  --shadow-color: 0 0 0;
+  --elevation-1: 0 1px 2px rgb(0 0 0 / 30%);
+  --elevation-2: 0 1px 2px rgb(0 0 0 / 30%), 0 3px 8px rgb(0 0 0 / 22%);
+  --elevation-3: 0 2px 6px rgb(0 0 0 / 35%), 0 12px 32px rgb(0 0 0 / 45%);
+}
+
+/*
+ * Community palettes, light. The platform shell and signed-out pages use Grove.
+ * The last selector in each list keeps a light preview scope light inside a dark page:
+ * it must outrank the two-attribute dark selectors below. Saved light values are unchanged.
+ */
+:root, [data-theme="grove"], [data-mode] [data-theme="grove"][data-mode="light"] {
+  --primary: #38563c; --primary-foreground: #ffffff; --secondary: #e6eedf; --ring: #4c7251;
+}
+[data-theme="clay"], [data-mode] [data-theme="clay"][data-mode="light"] {
+  --primary: #794635; --primary-foreground: #ffffff; --secondary: #f4e4d8; --ring: #89503d;
+}
+[data-theme="ink"], [data-mode] [data-theme="ink"][data-mode="light"] {
+  --primary: #364961; --primary-foreground: #ffffff; --secondary: #e3eaf3; --ring: #46627b;
+}
+[data-theme="tide"], [data-mode] [data-theme="tide"][data-mode="light"] {
+  --primary: #1f5a5b; --primary-foreground: #ffffff; --secondary: #dcefed; --ring: #2c6d6e;
+}
+[data-theme="plum"], [data-mode] [data-theme="plum"][data-mode="light"] {
+  --primary: #5b3d6b; --primary-foreground: #ffffff; --secondary: #efe4f3; --ring: #6e4b80;
+}
+[data-theme="berry"], [data-mode] [data-theme="berry"][data-mode="light"] {
+  --primary: #7a2f4d; --primary-foreground: #ffffff; --secondary: #f6e1e8; --ring: #8c3a5b;
+}
+[data-theme="ochre"], [data-mode] [data-theme="ochre"][data-mode="light"] {
+  --primary: #6b4f12; --primary-foreground: #ffffff; --secondary: #f5ebcf; --ring: #7d5d18;
+}
+[data-theme="olive"], [data-mode] [data-theme="olive"][data-mode="light"] {
+  --primary: #4f5a1e; --primary-foreground: #ffffff; --secondary: #ecefd6; --ring: #5f6c26;
+}
+[data-theme="slate"], [data-mode] [data-theme="slate"][data-mode="light"] {
+  --primary: #45484f; --primary-foreground: #ffffff; --secondary: #e7e8ea; --ring: #575b63;
+}
+
+/* Community palettes, dark: inside a dark page, or on a dark preview scope. */
+[data-mode="dark"], [data-mode="dark"] [data-theme="grove"], [data-theme="grove"][data-mode="dark"] {
+  --primary: #9fcca3; --primary-foreground: #132316; --secondary: #27332a; --ring: #8fc596;
+}
+[data-mode="dark"] [data-theme="clay"], [data-theme="clay"][data-mode="dark"] {
+  --primary: #e4a78c; --primary-foreground: #2c150c; --secondary: #382a23; --ring: #dc9878;
+}
+[data-mode="dark"] [data-theme="ink"], [data-theme="ink"][data-mode="dark"] {
+  --primary: #a8c3e4; --primary-foreground: #111e30; --secondary: #252f3d; --ring: #93b4dc;
+}
+[data-mode="dark"] [data-theme="tide"], [data-theme="tide"][data-mode="dark"] {
+  --primary: #8fd0cc; --primary-foreground: #0e2423; --secondary: #21332f; --ring: #7cc6c1;
+}
+[data-mode="dark"] [data-theme="plum"], [data-theme="plum"][data-mode="dark"] {
+  --primary: #cfaee0; --primary-foreground: #24142d; --secondary: #322839; --ring: #c29cd6;
+}
+[data-mode="dark"] [data-theme="berry"], [data-theme="berry"][data-mode="dark"] {
+  --primary: #eba5bf; --primary-foreground: #2e0f1c; --secondary: #3a2530; --ring: #e292b0;
+}
+[data-mode="dark"] [data-theme="ochre"], [data-theme="ochre"][data-mode="dark"] {
+  --primary: #e3c27a; --primary-foreground: #261b05; --secondary: #36301f; --ring: #d9b563;
+}
+[data-mode="dark"] [data-theme="olive"], [data-theme="olive"][data-mode="dark"] {
+  --primary: #c3cf8a; --primary-foreground: #1c2108; --secondary: #2e3220; --ring: #b5c374;
+}
+[data-mode="dark"] [data-theme="slate"], [data-theme="slate"][data-mode="dark"] {
+  --primary: #c2c6cf; --primary-foreground: #1a1c21; --secondary: #2c2f33; --ring: #b1b6c1;
+}
+
+/* Lets Tailwind utilities use the same colours (bg-card, text-muted-foreground, border-border …). */
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-popover: var(--popover);
+  --color-raised: var(--raised);
+  --color-field: var(--field);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-ring: var(--ring);
+  --color-destructive: var(--destructive);
+  --color-destructive-surface: var(--destructive-surface);
+  --color-success: var(--success);
+  --color-success-surface: var(--success-surface);
+}
+
+*{box-sizing:border-box}
+body,h1,h2,h3,p,ul,fieldset{margin:0;padding:0}
+body{height:100vh;height:100dvh;display:flex;flex-direction:column;font:400 16px/1.45 var(--font-sans);background:#dcded9;color:var(--foreground);-webkit-font-smoothing:antialiased}
+button,select,input{font:inherit;color:inherit;cursor:pointer;accent-color:var(--primary)}
+button,select{min-height:44px;min-width:44px;max-width:100%;border:1px solid transparent;background:none;padding:8px 12px;border-radius:10px;font-size:15px;font-weight:600;line-height:1.3}
+button{display:inline-flex;align-items:center;justify-content:center;gap:8px;color:var(--primary);overflow-wrap:anywhere}
+button:hover{background:var(--muted)}
+:focus-visible{outline:3px solid var(--ring);outline-offset:2px}
+[hidden]{display:none!important}
+svg{height:20px;width:20px;flex:none;vertical-align:middle}
+.review{background:#222c29;color:#f7faf7;flex:none;padding:8px 16px;display:flex;gap:8px 16px;justify-content:center;align-items:center;flex-wrap:wrap;font-size:13px;--ring:#dbeadd;--primary:#f7faf7;--muted:#394641}
+.review strong{font-size:14px;line-height:1.2}
+.review small{font-size:12px;color:#c1cec7;display:block;margin-top:3px}
+.review nav,.review .tools{display:flex;align-items:center;gap:4px;min-width:0}
+.review button,.review select{font-size:14px;padding:8px 12px;border-radius:8px}
+.review button[aria-pressed=true]{background:#f0f5ee;color:#22382b}
+.review select{border:1px solid #65706b;background:#293532;color:white;color-scheme:dark;min-width:0}
+.review .tools{gap:8px}
+.review .tools button{padding:6px}
+.review .tools select{flex:1}
+.review nav button{flex:1 1 auto}
+@media(max-width:900px){
+.review{padding:6px 10px;gap:4px 10px}.review .review-name{display:none}.review nav{width:100%;max-width:510px}.review button,.review select{font-size:13px;padding:5px 8px}.review .tools{max-width:100%}
+}
+@media(max-width:500px){.review .tools{width:100%}.review nav button{flex:1 1 0}.review button,.review select{font-size:13px;padding:4px}}
+#frame{width:100%;max-width:100%;margin:auto;min-height:0;flex:1;position:relative;display:flex;flex-direction:column;container-type:inline-size;background:var(--background);color:var(--foreground);box-shadow:0 3px 24px #2234281a}
+#shell{display:flex;flex-direction:column;flex:1;min-height:0}
+.wrap{width:min(100%,calc(var(--content-max) + 40px));margin:auto;padding-inline:20px}
+header{border-bottom:1px solid var(--border);background:var(--background);flex:none}
+.bar,.row,.brand,.pill,.identity,.heading,.settings,.top,.pair,.account,.community{display:flex;align-items:center;gap:12px;min-width:0}
+.bar{min-height:68px;gap:24px}
+.brand{gap:10px;font-size:19px;font-weight:700;letter-spacing:-.025em}
+.brand svg,.mark{height:28px;width:28px}
+.mark,.avatar,.tile{display:inline-grid;place-items:center;flex:none;background:var(--secondary);color:var(--primary);font-weight:600}
+.mark{background:var(--primary);color:var(--primary-foreground);border-radius:8px;font:700 17px var(--font-heading)}
+.pill{flex:0 1 18rem;min-width:0;border:1px solid var(--border);background:var(--card);padding:6px 10px;border-radius:999px;min-height:44px;font-size:15px;font-weight:600;gap:8px}
+.pill span:not(.mark){white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1}
+.pill svg,.settings>svg,.nav{color:var(--muted-foreground)}
+.account{margin-left:auto;gap:4px;position:relative;flex:none}
+.account button{color:var(--foreground);padding:8px}
+.account .menu{position:absolute;right:0;top:calc(100% + 6px);padding:12px;width:min(260px,90cqw);z-index:3;background:var(--popover);border-radius:12px;box-shadow:var(--elevation-3);border:1px solid var(--border)}
+.menu button{display:flex;width:100%;justify-content:start;margin-top:8px}
+.nav{display:flex;gap:24px;font-size:15px;font-weight:600;align-items:center;flex-wrap:wrap}
+.nav>*{padding:12px 0;border-radius:0;border-bottom:3px solid transparent;min-height:44px}
+.nav button{border-bottom-color:var(--primary)}
+#scroll{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;scroll-padding:12px}
+main{padding-block:28px 48px;overflow-wrap:anywhere}
+main:focus{outline:none}
+.back{color:var(--muted-foreground);padding:0;gap:4px;margin:0 0 6px -3px}
+.back svg{width:16px}
+main:has(.back){padding-top:10px}
+.top{justify-content:space-between;flex-wrap:wrap;align-items:end;margin-bottom:24px}
+.top>div{min-width:0}
+h1{font:700 clamp(28px,1.4rem + 1.6cqw,34px)/1.15 var(--font-heading);letter-spacing:-.01em;text-wrap:balance}
+h2{font-size:18px;font-weight:700;line-height:1.3}
+h3{font-size:16px;font-weight:600;line-height:1.35}
+p{line-height:1.55;max-width:65ch}
+.top p{color:var(--muted-foreground);margin-top:8px}
+.eyebrow{color:var(--primary);font-weight:600;font-size:13px;margin-bottom:6px}
+.hint,.meta{color:var(--muted-foreground);font-weight:400;font-size:14px;line-height:1.5}
+.meta{font-size:13px}
+.stack,.tight,.setting{display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}
+.tight{gap:4px}
+.panel{border:1px solid var(--border);border-radius:16px;background:var(--card);box-shadow:var(--elevation-1);padding:20px}
+.row{gap:8px;flex-wrap:wrap}
+.spread{justify-content:space-between}
+.secondary,select{background:var(--card);border-color:var(--border-strong);color:var(--foreground)}
+.primary,.primary:hover{background:var(--primary);color:var(--primary-foreground)}
+.danger{color:var(--destructive);border-color:color-mix(in srgb,var(--destructive) 45%,transparent)}
+.danger:hover{background:var(--destructive-surface)}
+.chip,.count{display:inline-block;border-radius:999px;font-size:13px;font-weight:600;line-height:1.45;padding:3px 10px;background:var(--muted);color:var(--muted-foreground)}
+.chip.good{color:var(--success);background:var(--success-surface)}
+.chip.bad{color:var(--destructive);background:var(--destructive-surface)}
+.count{background:var(--primary);color:var(--primary-foreground);padding:1px 7px;margin-left:6px}
+.avatar{height:40px;width:40px;border-radius:50%;font:700 18px var(--font-heading)}
+.tile{background:var(--secondary);color:var(--primary);border-radius:10px;width:40px;height:40px}
+.heading{gap:10px}.heading .tile{width:32px;height:32px;border-radius:8px}
+.identity{flex:1 1 160px}.identity strong{font-weight:600}
+.identity .hint{display:block}
+li{list-style:none}
+li+li,.divide{border-top:1px solid var(--border)}
+li{padding:12px 0}li:first-child{padding-top:0}li:last-child{padding-bottom:0}
+.seg{display:flex;background:var(--muted);border-radius:12px;padding:4px;gap:4px;width:fit-content;max-width:100%}
+.seg button{color:var(--muted-foreground);font-size:14px;flex:auto}
+.seg button[aria-pressed=true]{background:var(--raised);color:var(--foreground);box-shadow:var(--elevation-1);border-radius:8px}
+.settings{width:100%;text-align:left;padding:14px 0;color:var(--foreground);font-size:16px;gap:14px}
+.settings>span:nth-child(2){flex:1}
+.settings .hint{display:block;margin-top:3px}
+.list{padding-block:6px}
+.list li{padding:0}
+.inset,.sample{padding:16px;border-radius:10px;background:var(--muted);gap:10px}
+.confirm{margin-top:12px}
+.confirm.warn{background:var(--destructive-surface)}
+.sample{background:var(--secondary);border-top:3px solid var(--primary);display:flex;align-items:start;gap:12px}
+.sample .tile{background:var(--card)}
+.meta+.sample{margin-top:6px}
+.sample strong{font-size:15px}
+.check{display:flex;gap:12px;align-items:center;min-height:44px;font-size:15px;font-weight:600;cursor:pointer}
+.check input{width:20px;height:20px;flex:none;margin:0}
+.check .hint{display:block;margin-top:3px}
+.choice{display:flex;align-items:center;gap:12px;justify-content:space-between;min-height:48px}
+.choice input{appearance:none;width:42px;height:24px;background:var(--border-strong);border:1px solid var(--border-strong);border-radius:99px;margin:0;padding:3px;flex:none}
+.choice input:before{content:'';display:block;width:16px;height:16px;border-radius:50%;background:var(--card)}
+.choice input:checked{background:var(--primary);border-color:var(--primary)}
+.choice input:checked:before{background:var(--primary-foreground);transform:translateX(18px)}
+.choice input:focus-visible{outline-offset:4px}
+label.choice{cursor:pointer;font-size:15px;font-weight:600}
+.choice .hint{display:block;margin-top:4px}
+fieldset{border:0;min-width:0}
+legend,.label{font-size:14px;font-weight:600}
+select{font-size:16px;padding-inline:12px;min-width:124px;font-weight:400;background:var(--field)}
+.divide{padding-top:14px}
+.community .mark{width:38px;height:38px;border-radius:10px;font-size:20px}
+.pair{justify-content:space-between;gap:16px;flex-wrap:wrap}
+.pair>.tight{flex:1 1 180px}
+.pair .choice{min-height:44px}
+.group>li{padding:20px 0}
+.group>li:first-child{padding-top:0}.group>li:last-child{padding-bottom:0}
+.group .setting{gap:12px}
+#toast{position:absolute;bottom:86px;max-width:90%;align-self:center;padding:12px 18px;color:var(--background);background:var(--foreground);box-shadow:var(--elevation-3);font-size:14px;border-radius:12px;z-index:4;pointer-events:none}
+.mobile{display:none}
+@container(max-width:760px){.nav{gap:14px;font-size:14px}.bar{gap:14px}}
+@container(max-width:620px){
+.wrap{padding-inline:max(14px,env(safe-area-inset-left)) max(14px,env(safe-area-inset-right))}
+.brand,.nav,.eyebrow,.desktop{display:none}.bar{min-height:60px;gap:8px}.pill{flex:1}
+.mobile{display:flex;justify-content:space-around;border-top:1px solid var(--border);background:var(--card);padding-bottom:env(safe-area-inset-bottom);flex:none}
+.mobile>*{display:grid;place-items:center;gap:3px;padding:8px 2px;flex:1;border-top:3px solid transparent;font-size:12px;font-weight:600;color:var(--muted-foreground)}
+.mobile button{border-top-color:var(--primary);color:var(--primary);border-radius:0}
+main{padding-block:20px 28px}
+.pair{gap:8px}
+.top{align-items:start;flex-direction:column}
+.settings{gap:10px}
+}
+@container(max-width:440px){
+.panel{padding:16px}.list{padding-block:4px}.seg{width:100%}.seg button{padding:6px 4px;font-size:13px}
+.identity{flex:1 1 110px;gap:8px}.avatar{width:34px;height:34px}
+.person>.row{margin-inline-start:auto}.person .chip{font-size:12px;padding:3px 7px}
+.person>.row:has(button){width:100%;justify-content:space-between}
+.person>.row:has(button) .chip{margin-left:42px}
+.sample,.inset{padding:12px}.sample .tile{display:none}
+.group .pair>.tight{flex-basis:100%}.group select{width:100%}
+.community{gap:8px}.community .mark{width:32px;height:32px}
+.setting>.pair:first-child{align-items:center;gap:2px 8px}
+.setting>.pair:first-child .community{flex:1 1 120px}
+.settings .tile{width:32px;height:32px}.settings>svg{width:16px}
+}
+@media(forced-colors:active){.choice input{appearance:auto}.choice input:before{display:none}}
+</style>
+</head>
+<body>
+<aside class="review" aria-label="Design review controls">
+<div class="review-name"><strong>Design review · 01</strong><small>Sample data only</small></div>
+<nav aria-label="Review screens">
+<button data-view="owner">Owner access</button>
+<button data-view="admin">Admin view</button>
+<button data-view="notifications">Notifications</button>
+</nav>
+<div class="tools">
+<select id="scenario" aria-label="Sample scenario"></select>
+<select id="size" aria-label="Preview width"><option value="">Fit width</option><option value="390">390 px</option><option value="320">320 px</option></select>
+<button id="reset" title="Reset sample data" aria-label="Reset sample data">Reset</button>
+</div>
+</aside>
+<div id="frame"><div id="shell"></div><div id="toast" role="status" hidden></div></div>
+<script>
+(() => {
+'use strict';
+const $=id=>document.getElementById(id);
+const paths={
+  users:'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2 M9 3a4 4 0 1 0 0 8 4 4 0 1 0 0-8 M17 4a4 4 0 0 1 0 7.5 M22 21v-2a4 4 0 0 0-3-3.9',
+  down:'m6 9 6 6 6-6',right:'m9 6 6 6-6 6',left:'m15 6-6 6 6 6',
+  moon:'M21 13a9 9 0 0 1-10-10A9.1 9.1 0 1 0 21 13Z',
+  sun:'M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5M12 7a5 5 0 1 0 0 10 5 5 0 1 0 0-10',
+  person:'M4 21v-2a5 5 0 0 1 5-5h6a5 5 0 0 1 5 5v2M12 3a4 4 0 1 0 0 8 4 4 0 1 0 0-8',
+  home:'m3 10 9-8 9 8v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1Zm6 11v-8h6v8',
+  calendar:'M4 5h16a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1ZM8 3v5m8-5v5M3 11h18',
+  chat:'M21 14a4 4 0 0 1-4 4H9l-6 4V7a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4ZM8 9h8m-8 4h5',
+  more:'M4 12h.1m7.9 0h.1m7.9 0h.1',
+  bell:'M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4',
+  shield:'M12 2 3.5 6v5q0 7 8.5 11 8.5-4 8.5-11V6ZM8.5 12l2.5 2.5 5-5',
+  list:'M9 6h12M9 12h12M9 18h12M3 6h1m-1 6h1m-1 6h1',
+  flag:'M5 22V4c5-5 9 4 15-1v11c-6 5-10-4-15 1',
+  info:'M12 2a10 10 0 1 0 0 20 10 10 0 1 0 0-20M12 11v5m0-9v.5',
+  palette:'M13 21a9.5 9.5 0 1 1 8-11c.6 5-3 6-6 5-3-.5-3 2-2 3 1 2 1 3 0 3ZM7 11h.1M10 7h.1M15 8h.1',
+  dashboard:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
+  compass:'M12 2a10 10 0 1 0 0 20 10 10 0 1 0 0-20M16 8l-2 6-6 2 2-6Z',
+  clock:'M12 2a10 10 0 1 0 0 20 10 10 0 1 0 0-20M12 6v6l4 2'
+};
+const icon=name=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${name==='more'?4:1.8}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${paths[name]}"/></svg>`;
+const tile=name=>`<span class="tile">${icon(name)}</span>`;
+const heading=(name,title)=>`<div class="heading">${tile(name)}<h2>${title}</h2></div>`;
+const btn=(label,action,style='',extra='')=>`<button data-act="${action}" class="${style}" ${extra}>${label}</button>`;
+const check=(id,title,on,hint='',name='')=>`<label class="choice"><span>${title}${hint?`<span class="hint">${hint}</span>`:''}</span><input id="${id}" type="checkbox" role="switch" ${name?`aria-label="${name}"`:''} ${on?'checked':''}></label>`;
+const mark=(name,theme='grove')=>`<span class="mark" data-theme="${theme}" aria-hidden="true">${name[0]}</span>`;
+const pill=(label,tone='')=>`<span class="chip ${tone}">${label}</span>`;
+const group='Cedar Street Garden';
+const levels=['Full','Names','Private'];
+const powers=['Post announcements','Edit community settings','Manage profile fields','See the activity log'];
+const initialPeople=[['Robin Chen','Owner'],['Maya Brooks','Admin'],['Eli Patel','Admin'],['June Rivera','Member'],['Alexandra Morgan-Williams','Member'],['Tom Lee','Member',true]];
+const scenes={
+ owner:[['members','Member list'],['permissions','Admin permissions'],['limit','Privacy & Access'],['home','Admin page']],
+ admin:[['home','Admin page'],['members','Member list'],['limited','Core access only'],['defaults','All four allowed']],
+ notifications:[['ask','First visit'],['on','Allowed · on'],['off','Allowed · off'],['denied','Blocked'],['ios','iPhone or iPad'],['android','Android app'],['unavailable','Unsupported'],['demo','Hosted demo']]
+};
+let view,page,people,clubs,allow,device,sounds,filter,expanded,confirming,menu,toastTimer,actor;
+function reset(){
+ people=initialPeople.map(([name,role,suspended=false])=>({name,role,suspended}));
+ clubs=[{name:group,theme:'grove',limit:0,choice:0,muted:false,from:'June',text:'I saved you a tray of basil seedlings.'},{name:'Riverbend Sunday Walkers',theme:'tide',limit:1,choice:0,muted:false,from:'Sam',text:'Meet at the footbridge?'},{name:'North End Book Exchange',theme:'plum',limit:0,choice:2,muted:true,from:'Ari',text:'The new books are here.'}];
+ allow=[true,true,true,true]; device='ask';sounds=true;actor=1;go('owner','members');
+}
+function flash(text){
+ clearTimeout(toastTimer);$('toast').textContent=text;$('toast').hidden=false;
+ toastTimer=setTimeout(()=>$('toast').hidden=true,2400);
+}
+function go(next,where){
+ view=next;page=where??(view==='owner'?'members':view==='admin'?'home':'notifications');
+ filter='Active';expanded=-1;confirming='';menu=false;$('toast').hidden=true;
+ if(view==='admin'&&people[actor].role!=='Admin'){const other=people.findIndex(p=>p.role==='Admin');if(other!==-1)actor=other}
+ render('',true);
+}
+function top(title,desc,back=false,action=''){
+ return `${back?btn(icon('left')+'Back to Admin','home','back'):''}<div class="top"><div>${view!=='notifications'?`<div class="eyebrow">${group}</div>`:''}<h1>${title}</h1><p>${desc}</p></div>${action}</div>`;
+}
+function shell(){
+ const community=view!=='notifications',owner=view==='owner',permitted=owner||people[actor].role==='Admin';
+ const me=owner||!community?people[0]:people[actor];
+ const brand=`<div class="brand"><svg viewBox="0 0 80 80" aria-hidden="true"><rect width="80" height="80" rx="20" fill="var(--primary)"/><path d="M18 42 L40 22 L62 42 M24 37 V62 H56 V37" fill="none" stroke="var(--primary-foreground)" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><rect x="35" y="47" width="10" height="15" rx="3" fill="var(--primary-foreground)"/><circle cx="40" cy="36" r="3.5" fill="var(--primary-foreground)"/></svg>folkstead</div>`;
+ const tabs=community?`<div class="wrap nav"><span>Home</span><span>Meetups</span><span>Chat</span><span>Discussions</span><span>Members</span><span>Profile</span>${permitted?btn('Admin','home','','aria-current="page"'):''}</div>`:'';
+ const mobile=community?`<div class="mobile"><span>${icon('home')}Home</span><span>${icon('calendar')}Meetups</span><span>${icon('chat')}Chat</span>${permitted?btn(icon('more')+'More','more','','aria-label="More, Admin selected"'):'<span>More</span>'}</div>`:'';
+ const nav=`<header><div class="wrap bar">${brand}<div class="pill">${community?mark(group):''}<span>${community?group:'Communities'}</span>${icon('down')}</div><div class="account">${btn(icon($('frame').dataset.mode==='dark'?'sun':'moon'),'mode','','aria-label="Change display mode"')}${btn(icon('person')+'<span class="desktop">Account</span>'+icon('down'),'account','',`aria-label="Account" aria-expanded="${menu}"`)}${menu?`<div class="menu"><strong>${me.name}</strong><p class="hint">${community?me.role+' · '+group:'Your account'}</p>${btn(icon('bell')+'Notifications','notify')}</div>`:''}</div></div>${tabs}</header>`;
+ const content=!community?notifications():!permitted?top('Admin access ended.',`You no longer have admin access to ${group}.`):page==='home'?adminHome():page==='limit'?privacy():members();
+ return `${nav}<div id="scroll"><main class="wrap" tabindex="-1">${content}</main></div>${mobile}`;
+}
+function adminHome(){
+ const owner=view==='owner';
+ const entries=[
+ ['info','Community Details','Edit the community’s name, purpose, guidelines, and logo.',allow[1]],
+ ['palette','Appearance','Preview and choose a color theme.',allow[1]],
+ ['dashboard','Features','Choose which features the community uses.',allow[1]],
+ ['compass','Navigation','Choose the order of community tabs.',allow[1]],
+ ['shield','Privacy & Access',owner?'Set notification detail and review sharing rules.':'Review joining and sharing rules.',allow[1],owner?'limit':'example'],
+ ['chat','Celebrations','Choose which date Community Chat celebrates.',allow[1]],
+ ['users','Members & Invitations',owner?'Appoint admins, manage member access, and review invitations.':'Suspend or restore members, invite people, and revoke invitations.',true,'members'],
+ ['list','Profile Fields','Set up profile fields and sharing options.',allow[2]],
+ ['flag','Reports','Review reports and remove messages in Chat.',true],
+ ['clock','Activity Log','Review recent activity in this community.',allow[3],'log']
+ ];
+ const rows=entries.filter(e=>owner||e[3]).map(([symbol,title,desc,,dest])=>`<li>${btn(`${tile(symbol)}<span>${title}${title==='Reports'?'<span class="count" aria-label="2 open reports">2</span>':''}<span class="hint">${desc}</span></span>${icon('right')}`,dest||'example','settings')}</li>`).join('');
+ return top('Admin',owner?'Manage this community’s settings.':`You’re an admin for ${group}.`)+`<div class="stack">${owner?'':`<div class="row">${pill(people[actor].name+' · Admin','good')}<p class="hint">You can edit or cancel any Meetup${allow[0]?' and post announcements in Chat':''}.</p></div>`}<nav class="panel list" aria-label="Admin sections"><ul>${rows}</ul></nav></div>`;
+}
+function permissions(){
+ return `<section class="panel stack">${heading('shield','Admin Permissions')}<p class="hint">These choices apply to every admin in ${group}. Only you can change them or appoint admins.</p><ul>${powers.map((name,i)=>`<li>${check('power'+i,name,allow[i])}</li>`).join('')}</ul><div class="inset tight"><h3>Always allowed</h3><p class="hint">Admins can suspend and restore members, manage invitations, review reports, remove messages, and edit or cancel any Meetup. They can mention everyone in Chat when mentions are available.</p></div><p class="hint">Only you can change another admin’s access, transfer ownership, close the community, or enable paid features.</p></section>`;
+}
+function confirmation(i){
+ const person=people[i],name=person.name;
+ const copy={
+ make:[`Make ${name} an admin?`,`${name} can manage members, invitations, reports, and Meetups in ${group}. Your admin permissions apply.`, 'Make admin'],
+ remove:[`Remove ${name} as an admin?`,`${name} stays a member of ${group} and loses admin access on their next request.`,'Remove admin'],
+ suspend:[`Suspend ${name}’s access to ${group}?`,`${person.role==='Admin'?'This also removes the admin role. ':''}Their profile and posts are kept. Dates shared with them through Selected Members must be shared again after restoration.`,'Confirm suspension'],
+ restore:[`Restore ${name}’s access?`,`${name} returns to ${group} as a member. Saved sharing choices resume where permitted.`,'Confirm restoration']
+ }[confirming];
+ const danger=['suspend','remove'].includes(confirming);
+ return `<div class="inset stack confirm ${danger?'warn':''}"><h3>${copy[0]}</h3><p class="hint">${copy[1]}</p><div class="row">${btn(copy[2],'confirm',danger?'danger':'primary')}${btn('Cancel','cancel')}</div></div>`;
+}
+function memberRow(p,i){
+ const self=i===(view==='owner'?0:actor),owner=view==='owner';
+ const allowed=!self&&p.role!=='Owner'&&(owner||p.role==='Member');
+ const expandedHere=expanded===i&&allowed;
+ const actions=p.suspended?btn('Restore access','restore','secondary'):(owner?(p.role==='Admin'?btn('Remove admin','remove','danger'):btn('Make admin','make','secondary')):'')+btn('Suspend access','suspend','danger');
+ return `<li><div class="row person spread"><div class="identity"><span class="avatar" aria-hidden="true">${p.name[0]}</span><div><strong>${p.name}</strong>${self?' <span class="meta">You</span>':''}<span class="hint">${p.role}</span></div></div><div class="row">${pill(p.suspended?'Suspended':'Active',p.suspended?'bad':'good')}${allowed?btn(expandedHere?'Close':'Manage','person'+i,'secondary',`aria-expanded="${expandedHere}" aria-label="${expandedHere?'Close actions for':'Manage'} ${p.name}"`):''}</div></div>${expandedHere?(confirming?confirmation(i):`<div class="inset confirm row">${actions}</div>`):''}</li>`;
+}
+function members(){
+ const owner=view==='owner';
+ const visible=people.map((p,i)=>[p,i]).filter(([p])=>filter==='Suspended'?p.suspended:filter==='Admins'?p.role==='Admin':!p.suspended);
+ return top('Members & Invitations','Invite people and manage member access.',true,btn('View member directory','example','secondary'))+`<div class="stack">${owner&&page==='permissions'?permissions():''}
+ <section class="panel stack"><div class="row spread"><h2>Member Access</h2>${owner?btn(page==='permissions'?'Hide permissions':'Admin permissions','permissions','secondary',`aria-expanded="${page==='permissions'}"`):''}</div>
+ <p class="hint">${owner?'You can appoint admins and change access here. Changes apply only to '+group+'.':'You can suspend and restore members. Only the owner can change an admin’s access.'}</p>
+ <div class="seg" role="group" aria-label="Member access views">${['Active','Admins','Suspended'].map(f=>btn(f,'filter'+f,'',`aria-pressed="${filter===f}"`)).join('')}</div>
+ ${visible.length?`<ul>${visible.map(([p,i])=>memberRow(p,i)).join('')}</ul>`:'<p class="hint">No members in this view.</p>'}</section>
+ <section class="panel stack"><div class="row spread"><h2>Invite People</h2>${btn('Create invitation','example','secondary')}</div><div class="divide tight"><h2>Invitations</h2><div class="row spread"><div class="tight"><strong>Jules R.</strong><span class="hint">Pending · Expires in 5 days</span></div>${btn('Revoke invitation','example','danger')}</div></div></section></div>`;
+}
+function preview(club,level){
+ const title=level===2?'Folkstead':club.name;
+ const text=level===2?'New activity':level===1?'New message from '+club.from:`${club.from}: “${club.text}”`;
+ return `<div><p class="meta">Sample notification</p><div class="sample">${tile('bell')}<div class="tight"><strong>${title}</strong><span>${text}</span></div></div></div>`;
+}
+function privacy(){
+ return top('Privacy & Access','Choose what members can share and what appears on their devices.',true)+`<section class="panel stack">${heading('shield','Notification Detail')}<p>Choose the most detail alerts from ${group} can show. Members can choose less on all their devices.</p>
+ <fieldset class="tight"><legend>Maximum detail</legend>${levels.map((label,i)=>`<label class="check"><input type="radio" id="limit${i}" name="limit" ${i===clubs[0].limit?'checked':''}><span>${label}<span class="hint">${['Community, sender, and a message preview','Community and sender only','Folkstead and “New activity” only'][i]}</span></span></label>`).join('')}</fieldset>${preview(clubs[0],clubs[0].limit)}</section>`;
+}
+function preferences(c,i){
+ const level=Math.max(c.limit,c.choice);
+ const explanation=['Community, sender, and a message preview.','Community and sender only.','Only “Folkstead” and “New activity”.'][level];
+ return `<li><div class="setting"><div class="pair"><div class="community">${mark(c.name,c.theme)}<h3>${c.name}</h3></div>${check('mute'+i,'Mute',c.muted,'','Mute '+c.name+' on all devices')}</div>
+ ${c.muted?`<div class="inset tight"><strong>Muted on all devices</strong><p class="hint">Your ${levels[level]} detail setting applies when you unmute this community.</p></div>`:`<div class="pair"><div class="tight"><label class="label" for="level${i}">Notification detail</label><p class="hint" id="hint${i}">${c.limit?'The owner limits alerts to '+levels[c.limit]+'. ':''}${explanation}</p></div><select id="level${i}" aria-label="${c.name} notification detail" aria-describedby="hint${i}">${levels.map((l,n)=>`<option value="${n}" ${n<c.limit?'disabled':''} ${n===level?'selected':''}>${l}</option>`).join('')}</select></div>${preview(c,level)}`}</div></li>`;
+}
+function notifications(){
+ const reasons={denied:['Notifications are blocked','Allow notifications for Folkstead in your browser or device settings, then check again.'],ios:['Open Folkstead from your Home Screen','On your iPhone or iPad, open Folkstead in Safari, tap Share, then Add to Home Screen. Open the new icon and sign in to turn on notifications.'],android:['Notifications aren’t available in the Android app yet.','Open Folkstead in a supported browser to get alerts on this device.'],unavailable:['This browser can’t receive notifications.','Open Folkstead in a browser that supports notifications.'],demo:['Notifications are off in the hosted demo.','This demo can’t send alerts to your device.']};
+ const reason=reasons[device];
+ const control=reason?`<div class="inset tight"><h3>${reason[0]}</h3><p class="hint">${reason[1]}</p>${device==='denied'?`<div>${btn('Check again','retry','secondary')}</div>`:''}</div>`:
+ `${check('dm','Direct messages',device==='on','Get an alert when someone messages you and you’re away from that conversation.')}
+ ${device==='prompt'?`<div class="inset stack"><h3>Sample browser request</h3><p>Allow Folkstead to send notifications?</p><div class="row">${btn('Allow','allow','primary')}${btn('Block','deny','secondary')}${btn('Not now','dismiss')}</div></div>`:`<p class="hint">${device==='ask'?'Your browser will ask for permission when you turn this on.':device==='on'?'Alerts stop when you sign out on this device.':'Direct message alerts are off on this device.'} Muted conversations stay quiet.</p>`}`;
+ return top('Notifications','Choose which alerts reach this device and what they show.')+`<div class="stack"><section class="panel stack"><div class="row spread">${heading('bell','This Device')}${pill(reason?device==='denied'?'Blocked':'Unavailable':device==='on'?'On':'Off',device==='on'?'good':'')}</div>${control}</section>
+ <section class="panel stack">${heading('users','Your Communities')}<p class="hint">Mute a community or choose what appears on your lock screen. These settings apply to all your devices, even if alerts are off here.</p><ul class="group">${clubs.map(preferences).join('')}</ul></section>
+ <section class="panel stack">${heading('chat','Chat Sounds')}<p class="hint">Play a short tone when messages arrive while Folkstead is open on this device. Muted conversations stay quiet.</p><fieldset><legend>Chat sounds</legend><div class="row">${['On','Off'].map((l,i)=>`<label class="check"><input type="radio" name="sound" id="sound${i}" ${sounds===(i===0)?'checked':''}>${l}</label>`).join('')}</div></fieldset><div>${btn('Play sound','sound','secondary')}</div></section></div>`;
+}
+function render(focus='',start=false){
+ const pos=$('scroll')?.scrollTop||0;
+ $('shell').innerHTML=shell();
+ $('scroll').scrollTop=start?0:pos;
+ document.querySelectorAll('[data-view]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.view===view)));
+ $('scenario').innerHTML=scenes[view].map(([v,label])=>`<option value="${v}">${label}</option>`).join('');
+ $('scenario').value=view==='notifications'?(device==='prompt'?'ask':device):page;
+ const el=focus?document.querySelector(focus):null;
+ if(el){el.focus({preventScroll:true});el.scrollIntoView?.({block:'nearest'})}
+}
+function changeRole(){
+ const person=people[expanded];
+ if(!person||person.role==='Owner'||(view==='admin'&&(person.role==='Admin'||confirming==='make'||confirming==='remove')))return;
+ person.role=confirming==='make'?'Admin':'Member';
+ person.suspended=confirming==='suspend';
+ const result=({make:'is now an admin.',remove:'is now a member.',suspend:'has been suspended.',restore:'has access again.'})[confirming];
+ const id=expanded;
+ filter=person.suspended?'Suspended':'Active';confirming='';expanded=-1;
+ render(`[data-act="person${id}"]`);flash(`${person.name} ${result}`);
+}
+function act(a){
+ const focus=`[data-act="${a}"]`;
+ if(['home','members','limit'].includes(a))return go(view,a);
+ if(a==='notify')return go('notifications');
+ if(a==='more')return go(view,'home');
+ if(a==='mode'){$('frame').dataset.mode=$('frame').dataset.mode==='dark'?'light':'dark';return render(focus)}
+ if(a==='account'){menu=!menu;return render(focus)}
+ if(a==='example'||a==='sound'||a==='log')return flash(a==='log'?'Activity Log is shown for context in the next slice.':a==='sound'?'Sound playback is off in this mockup.':'This destination is outside the design review.');
+ if(a==='permissions')return go('owner',page==='permissions'?'members':'permissions');
+ if(a.startsWith('filter')){filter=a.slice(6);expanded=-1;confirming='';return render(focus)}
+ if(a.startsWith('person')){const id=Number(a.slice(6));expanded=expanded===id?-1:id;confirming='';return render(focus)}
+ if(['make','remove','suspend','restore'].includes(a)){confirming=a;return render('[data-act="confirm"]')}
+ if(a==='cancel'){const prev=confirming;confirming='';return render(`[data-act="${prev}"]`)}
+ if(a==='confirm')return changeRole();
+ if(a==='retry')return flash('Still blocked. Choose Allowed in the review controls to simulate a permission change.');
+ if(['allow','deny','dismiss'].includes(a)){device=a==='allow'?'on':a==='deny'?'denied':'ask';render(device==='denied'?'[data-act="retry"]':'#dm');if(device==='on')flash('Direct message alerts turned on.')}
+}
+document.addEventListener('click',e=>{
+ const b=e.target.closest('button');
+ if(menu&&!e.target.closest('.account')){menu=false;document.querySelector('.menu')?.remove();document.querySelector('[data-act="account"]')?.setAttribute('aria-expanded','false')}
+ if(!b)return;
+ if(b.dataset.view)return go(b.dataset.view);
+ if(b.id==='reset'){reset();return flash('Sample data reset.')}
+ if(b.dataset.act)act(b.dataset.act);
+});
+document.addEventListener('keydown',e=>{
+ if(e.key!=='Escape')return;
+ if(menu){menu=false;render('[data-act="account"]')}
+ else if(confirming)act('cancel');
+ else if(device==='prompt'&&view==='notifications')act('dismiss');
+ else if(expanded!==-1)act('person'+expanded);
+});
+document.addEventListener('change',e=>{
+ const {id,value,checked}=e.target;
+ const i=Number(id.slice(-1));
+ if(id==='size'){$('frame').style.width=value?value+'px':'100%';return}
+ if(id==='scenario'){
+  if(view==='notifications'){device=value;go(view)}
+  else if(view==='admin'&&['limited','defaults'].includes(value)){allow.fill(value==='defaults');go(view);flash(value==='limited'?'Sample owner turned all four permissions off.':'Sample owner enabled all four permissions.')}
+  else go(view,value);
+  return;
+ }
+ if(id==='dm'){
+  device=checked?(device==='ask'?'prompt':'on'):'off';
+  render(device==='prompt'?'[data-act="allow"]':'#dm');
+  if(device!=='prompt')flash(device==='on'?'Direct message alerts turned on.':'Direct message alerts turned off.');return;
+ }
+ if(id.startsWith('power'))allow[i]=checked;
+ else if(id.startsWith('limit'))clubs[0].limit=i;
+ else if(id.startsWith('mute'))clubs[i].muted=checked;
+ else if(id.startsWith('level'))clubs[i].choice=Number(value);
+ else if(id.startsWith('sound'))sounds=i===0;
+ else return;
+ render('#'+id);flash(id.startsWith('power')?'Admin permissions saved.':id.startsWith('mute')?clubs[i].name+(checked?' muted on all devices.':' unmuted on all devices.'):'Settings saved.');
+});
+reset();
+
+})();
+</script>
+</body>
+</html>
