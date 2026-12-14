@@ -1,11 +1,11 @@
 /* Shared content preview: a type label, then the title as the link to its source. */
-.chat-card { display: grid; gap: 2px; padding: var(--space-2) var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--card); overflow-wrap: anywhere; }
-.chat-card-kind { color: var(--muted-foreground); font-size: .75rem; font-weight: 600; }
-.chat-card > a { display: inline-flex; align-items: center; width: fit-content; max-width: 100%; min-height: 44px; font-weight: 600; text-decoration-line: none; }
+.chat-card { display: grid; gap: var(--space-1); padding: var(--space-2) var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--card); overflow-wrap: anywhere; }
+.chat-card-kind { color: var(--muted-foreground); font-size: var(--type-label-size); line-height: var(--type-label-line); font-weight: var(--type-label-weight); }
+.chat-card > a { display: inline-flex; align-items: center; width: fit-content; max-width: 100%; min-height: 44px; text-decoration-line: none; }
 .chat-card > a:hover, .chat-card > a:focus-visible { text-decoration-line: underline; }
 .chat-card p { margin: 0; }
 .chat-celebration-member { display: flex; align-items: center; gap: var(--space-2); margin: 0; }
-.chat-gone { margin: 0; color: var(--muted-foreground); font-size: .875rem; }
+.chat-gone { margin: 0; }
 .chat-composer .chat-card { border-color: transparent; background: var(--muted); }
 
 /* Composer: one attachment with its remove action, or the choice between two. */

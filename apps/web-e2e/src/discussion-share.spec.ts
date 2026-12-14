@@ -56,7 +56,15 @@ test("two sessions share a discussion, open it from Chat, and reply", async ({ p
     await expect(member.getByRole("link", { name: longTitle, exact: true })).toHaveCount(0);
 
     await page.getByRole("link", { name: "Discussions", exact: true }).click();
-    await page.getByRole("link", { name: longTitle, exact: true }).click();
+    const heading = page.getByRole("heading", { name: longTitle, exact: true });
+    const discussion = page.getByRole("article").filter({ has: heading });
+    const excerpt = discussion.getByText("How should we plan the garden?", { exact: true });
+    await expect(excerpt).toHaveCSS("font-size", "16px");
+    await expect(excerpt).toHaveCSS("-webkit-line-clamp", "2");
+    await expect(discussion).toHaveCSS("row-gap", "4px");
+    await expect(heading.getByRole("link")).toHaveCSS("font-size", "17px");
+    await expect(discussion.getByText("Alpha owner", { exact: true })).toHaveCSS("font-weight", "400");
+    await heading.getByRole("link").click();
     await page.getByRole("button", { name: "Share in Community Chat", exact: true }).click();
     await page.getByLabel("Message (optional)", { exact: true }).fill("Worth a read");
     await page.getByRole("button", { name: "Send", exact: true }).click();
@@ -65,12 +73,18 @@ test("two sessions share a discussion, open it from Chat, and reply", async ({ p
     const row = shareRow(member, longTitle);
     await expect(row.getByText("Discussion", { exact: true })).toBeVisible();
     await expect(row.getByText("Worth a read", { exact: true })).toBeVisible();
+    await expect(row.getByText("Discussion", { exact: true })).toHaveCSS("font-size", "14px");
+    await expect(link).toHaveCSS("font-size", "17px");
+    expect((await link.boundingBox())?.height).toBeGreaterThanOrEqual(44);
     await expect(link).toHaveAttribute("href", topicUrl);
     expect(await member.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
 
     await link.focus();
     await link.press("Enter");
     await expect(member.getByRole("heading", { name: longTitle, exact: true })).toBeVisible();
+    const body = member.getByText("How should we plan the garden?", { exact: true });
+    await expect(body).toHaveCSS("font-size", "16px");
+    await expect(body).toHaveCSS("-webkit-line-clamp", "none");
     await member.getByLabel("Reply to this discussion").fill("I can bring seedlings.");
     await member.getByRole("button", { name: "Reply", exact: true }).click();
     await expect(member.getByText("Reply posted.", { exact: true })).toBeVisible();
@@ -101,7 +115,20 @@ test("a lost send response retries a discussion share once and keeps the later d
     const nav = member.getByRole("navigation", { name: "Community mobile", exact: true });
     await nav.getByRole("button", { name: "More", exact: true }).click();
     await nav.getByRole("link", { name: "Discussions", exact: true }).click();
-    await member.getByRole("link", { name: title, exact: true }).click();
+    const titleLink = member.getByRole("link", { name: title, exact: true });
+    const discussion = member.getByRole("article").filter({ has: titleLink });
+    const excerpt = discussion.getByText("How should we plan the garden?", { exact: true });
+    await excerpt.scrollIntoViewIfNeeded();
+    const titleBottom = await titleLink.evaluate(link => {
+      const text = document.createRange();
+      text.selectNodeContents(link);
+      return text.getBoundingClientRect().bottom;
+    });
+    const [metadataBox, excerptBox] = await Promise.all([discussion.locator(".meta").boundingBox(), excerpt.boundingBox()]);
+    if (!metadataBox || !excerptBox) throw new Error("Expected the discussion metadata and excerpt");
+    expect(metadataBox.y - titleBottom).toBeLessThanOrEqual(8);
+    await expect(discussion.locator("time")).toHaveCSS("white-space", "nowrap");
+    await member.touchscreen.tap(excerptBox.x + excerptBox.width / 2, excerptBox.y + excerptBox.height / 2);
     let lost = false;
     await member.route("**/api/communities/*/chat/community/messages", async (route) => {
       if (lost || route.request().method() !== "POST") { await route.continue(); return; }
