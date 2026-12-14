@@ -21,6 +21,7 @@ import { attendanceShown } from "./attendance-sharing.js";
 import { AttendanceNotices } from "./attendance-notices.js";
 import { MEETUP_CHAT } from "./meetup-chat.js";
 import type { MeetupChat } from "./meetup-chat.js";
+import { ActivityIdeasService } from "./activity-ideas.service.js";
 
 const pageSize = 20;
 const minute = 60_000;
@@ -155,6 +156,7 @@ export class MeetupsService {
     @Inject(MEETUP_CHAT) private readonly chat: MeetupChat,
     @Inject(MemberVisibility) private readonly visibility: MemberVisibility,
     @Inject(AttendanceNotices) private readonly attendance: AttendanceNotices,
+    @Inject(ActivityIdeasService) private readonly ideas: ActivityIdeasService,
   ) {}
 
   // The active member and the community's row, once Meetups (or the sub-feature named, which a Meetups switch also covers) is on there.
@@ -271,11 +273,13 @@ export class MeetupsService {
       .limit(limit)
       .all()
       .map(({ row }) => ({ id: row.id, title: row.title, startAt: row.startAt.toISOString() }));
+    const gainingInterest = this.ideas.priorities(tx, actor, now);
     return {
       nextConfirmed: select(upcomingConfirmed(now), 1)[0] ?? null,
       needsReply: select(upcomingNeedsReply(now, actor.id), 3),
       // Home shows the notices Upcoming shows. listNotices is their only query.
       changeNotices: this.listNotices(tx, actor, now),
+      ...(gainingInterest.length ? { gainingInterest } : {}),
     };
   }
 
@@ -321,8 +325,10 @@ export class MeetupsService {
           .where(and(eq(membership.communityId, communityId), ne(membership.id, row.organizerId), activeCommunityMember())).get()?.total
         : undefined;
       const own = responses.find(({ memberId }) => memberId === actor.id);
+      const sourceIdea = this.ideas.source(tx, actor, id);
       return {
         ...summary(row, organizer?.displayName ?? null),
+        ...(sourceIdea ? { sourceIdea } : {}),
         ...(viewerIsOrganizer ? { viewerIsOrganizer: true } : {}),
         description: row.description,
         location: row.location,
@@ -353,15 +359,29 @@ export class MeetupsService {
     const choice = timeChoice(input);
     return this.db.transaction((tx) => {
       const { membership: actor } = this.access(accountId, communityId);
-      const original = tx.select({ id: meetup.id, fingerprint: meetup.createFingerprint }).from(meetup).where(and(
-        eq(meetup.communityId, communityId), eq(meetup.organizerId, actor.id), eq(meetup.createOperationKey, operationKey),
-      )).get();
-      if (original) {
-        if (original.fingerprint !== originalFingerprint) throw operationConflict();
-        return { id: original.id };
-      }
-      return { id: this.insertProposal(tx, communityId, actor.id, operationKey, originalFingerprint, schedule(input, choice)) };
+      const original = this.originalProposal(tx, actor, operationKey, originalFingerprint);
+      return { id: original ?? this.insertProposal(tx, communityId, actor.id, operationKey, originalFingerprint, schedule(input, choice)) };
     }, { behavior: "immediate" });
+  }
+
+  createFromIdea(accountId: string, communityId: string, ideaId: string, operationKey: string, expectedVersion: number, input: CreateMeetup) {
+    const proposalFingerprint = fingerprint({ ideaId, input });
+    return this.db.transaction((tx) => {
+      const { membership: actor } = this.access(accountId, communityId);
+      const original = this.originalProposal(tx, actor, operationKey, proposalFingerprint);
+      const id = this.ideas.conversion(tx, actor, ideaId, expectedVersion, () =>
+        original ?? this.insertProposal(tx, communityId, actor.id, operationKey, proposalFingerprint, schedule(input, timeChoice(input))));
+      if (original && original !== id) throw operationConflict();
+      return { id };
+    }, { behavior: "immediate" });
+  }
+
+  private originalProposal(tx: Transaction, actor: MeetupMember, operationKey: string, requestFingerprint: string) {
+    const original = tx.select({ id: meetup.id, fingerprint: meetup.createFingerprint }).from(meetup).where(and(
+      eq(meetup.communityId, actor.communityId), eq(meetup.organizerId, actor.id), eq(meetup.createOperationKey, operationKey),
+    )).get();
+    if (original && original.fingerprint !== requestFingerprint) throw operationConflict();
+    return original?.id;
   }
 
   /** Inserts a Proposed Meetup inside the caller's transaction. Callers verify membership and retry protection. */

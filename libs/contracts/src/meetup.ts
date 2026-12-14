@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { activityIdeaLinkSchema, activityIdeaPrioritySchema } from "./activity-idea.js";
 
 export const meetupModeSchema = z.enum(["in-person", "online", "hybrid"]);
 export const meetupParticipationModeSchema = z.enum(["in-person", "online"]);
@@ -141,6 +142,7 @@ export const meetupDetailSchema = meetupSummarySchema.extend({
   canRsvp: z.boolean(),
   canJoin: z.boolean(),
   feedback: meetupFeedbackSchema.nullable(),
+  sourceIdea: activityIdeaLinkSchema.optional(),
 });
 
 export const sharedMeetupSchema = meetupSummarySchema.omit({ organizerDisplayName: true }).extend({ version: versionSchema });
@@ -165,6 +167,7 @@ export const meetupPrioritiesSchema = z.strictObject({
   nextConfirmed: meetupPrioritySchema.nullable(),
   needsReply: z.array(meetupPrioritySchema).max(3),
   changeNotices: z.array(meetupChangeNoticeSchema),
+  gainingInterest: z.array(activityIdeaPrioritySchema).max(3).optional(),
 });
 export const meetupPageSchema = z.object({
   items: z.array(meetupListSummarySchema), nextCursor: z.uuid().nullable(),

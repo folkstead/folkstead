@@ -156,6 +156,6 @@ export function memberExtensions({ blocks = noBlocks, badges = [], lifecycle = [
       MemberBadges,
       MemberLifecycle,
     ],
-    exports: [MemberVisibility, MemberBadges, MemberLifecycle],
+    exports: [MEMBER_BLOCKS, MemberVisibility, MemberBadges, MemberLifecycle],
   };
 }

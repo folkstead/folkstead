@@ -176,3 +176,37 @@ export const meetupBallotMutation = sqliteTable("meetup_ballot_mutation", {
   foreignKey({ columns: [table.communityId, table.ballotId], foreignColumns: [meetupBallot.communityId, meetupBallot.id] }),
   foreignKey({ columns: [table.communityId, table.memberId], foreignColumns: [membership.communityId, membership.id] }),
 ]);
+export const activityIdea = sqliteTable("activity_idea", {
+  id: text("id").primaryKey(),
+  communityId: text("community_id").notNull(),
+  authorId: text("author_id").notNull(),
+  organizerId: text("organizer_id"),
+  title: text("title").notNull(),
+  description: text("description").notNull(),
+  version: integer("version").notNull().default(1),
+  createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
+  expiresAt: integer("expires_at", { mode: "timestamp_ms" }).notNull(),
+  closedAt: integer("closed_at", { mode: "timestamp_ms" }),
+  meetupId: text("meetup_id"),
+  createOperationKey: text("create_operation_key").notNull(),
+  createFingerprint: text("create_fingerprint").notNull(),
+}, (table) => [
+  unique("activity_idea_community_id").on(table.communityId, table.id),
+  foreignKey({ columns: [table.communityId, table.authorId], foreignColumns: [membership.communityId, membership.id] }),
+  foreignKey({ columns: [table.communityId, table.organizerId], foreignColumns: [membership.communityId, membership.id] }),
+  foreignKey({ columns: [table.communityId, table.meetupId], foreignColumns: [meetup.communityId, meetup.id] }),
+  uniqueIndex("activity_idea_create_operation").on(table.communityId, table.authorId, table.createOperationKey),
+  uniqueIndex("activity_idea_meetup").on(table.communityId, table.meetupId),
+  index("activity_idea_expiry").on(table.communityId, table.closedAt, table.expiresAt),
+]);
+
+export const activityIdeaInterest = sqliteTable("activity_idea_interest", {
+  communityId: text("community_id").notNull(),
+  ideaId: text("idea_id").notNull(),
+  memberId: text("member_id").notNull(),
+}, (table) => [
+  primaryKey({ columns: [table.communityId, table.ideaId, table.memberId] }),
+  foreignKey({ columns: [table.communityId, table.ideaId], foreignColumns: [activityIdea.communityId, activityIdea.id] }).onDelete("cascade"),
+  foreignKey({ columns: [table.communityId, table.memberId], foreignColumns: [membership.communityId, membership.id] }),
+  index("activity_idea_interest_member").on(table.communityId, table.memberId),
+]);

@@ -1,0 +1,246 @@
+import { Link, useRouter } from "@tanstack/react-router";
+import { useContext, useEffect, useRef, useState } from "react";
+import type { FormEvent } from "react";
+import { activityIdeasSchema, activityIdeaSchema } from "@folkstead/contracts/activity-idea";
+import type { ActivityIdea } from "@folkstead/contracts/activity-idea";
+import type { Community } from "@folkstead/contracts/community";
+import { meetupWriteResultSchema } from "@folkstead/contracts/meetup";
+import { Button, Chip, EmptyState, Field, InlineError, Notice, PageHeader, Segmented } from "@folkstead/ui/controls";
+import { accessDenied, api, NoticeContext, routeResourceError, useAction, useCreateOperation, useRefreshedResource } from "#platform/web";
+import { ideaAncestors, ideasPath } from "./activity-ideas-links";
+
+export function loadIdeas(communityId: string, signal: AbortSignal) {
+  return api(ideasPath(communityId), activityIdeasSchema, { signal }).catch(routeResourceError);
+}
+
+export function loadIdea(communityId: string, id: string, signal: AbortSignal) {
+  return api(ideasPath(communityId, id), activityIdeaSchema, { signal }).catch(routeResourceError);
+}
+
+const refreshOptions = { failureMessage: "We couldn’t refresh activity ideas. Try refreshing again." };
+const views = [{ value: "open", label: "Open" }, { value: "closed", label: "Closed" }] as const;
+const closedLabels = { closed: "Closed by author", expired: "Expired", converted: "Meetup proposed" };
+
+function useIdeaExpiry(ideas: readonly ActivityIdea[], refresh: () => Promise<void>) {
+  const next = ideas.reduce((earliest, idea) => idea.state === "open" ? Math.min(earliest, Date.parse(idea.expiresAt)) : earliest, Infinity);
+  const refreshRef = useRef(refresh);
+  useEffect(() => { refreshRef.current = refresh; });
+  useEffect(() => {
+    if (!Number.isFinite(next)) return;
+    let timer = 0;
+    function schedule() {
+      const left = next - Date.now();
+      timer = window.setTimeout(() => {
+        if (Date.now() < next) schedule();
+        else void refreshRef.current();
+      }, Math.min(Math.max(left, 0), 2_147_483_647));
+    }
+    schedule();
+    return () => window.clearTimeout(timer);
+  }, [next]);
+}
+
+function IdeaUnavailable() {
+  return <PageHeader title="This page is unavailable.">It may have been removed, or you may not have access to it.</PageHeader>;
+}
+
+export function ActivityIdeas({ community, initial }: { community: Community; initial: ActivityIdea[] }) {
+  const [view, setView] = useState<"open" | "closed">("open");
+  const resource = useRefreshedResource(initial, ideasPath(community.id), activityIdeasSchema, refreshOptions);
+  const filters = useRef<HTMLDivElement>(null);
+  useIdeaExpiry(resource.data, resource.refresh);
+  if (resource.unavailable) return <IdeaUnavailable />;
+  const items = resource.data.filter((idea) => (idea.state === "open") === (view === "open"));
+
+  return <>
+    <PageHeader eyebrow={community.name} title="Activity Ideas" ancestors={ideaAncestors(community.slug)} barAction="plus"
+      actions={<Button asChild><Link to="/c/$slug/meetups/ideas/new" params={{ slug: community.slug }}>Suggest an activity</Link></Button>}>
+      Only the interest count is shared. RSVP separately when an idea becomes a meetup.
+    </PageHeader>
+    <div className="stack">
+      <div className="row spread meetup-toolbar">
+        <div ref={filters} tabIndex={-1}>
+          <Segmented label="Idea views" value={view} options={views} onChange={setView} />
+        </div>
+        <Button variant="quiet" pending={resource.refreshing} onClick={() => void resource.refresh()}>Refresh</Button>
+      </div>
+      <div className="stack" aria-busy={resource.refreshing}>
+        <RefreshError message={resource.refreshError} />
+        {items.length ? items.map((idea) => <IdeaCard key={idea.id} idea={idea} community={community} refresh={resource.refresh}
+          blocked={resource.refreshing || !!resource.refreshError} onClosed={() => {
+            setView("closed");
+            filters.current?.focus();
+          }} />)
+          : <EmptyState title={view === "open" ? "No open ideas" : "No closed ideas"}>
+            {view === "open" ? "Suggest an activity to see who’s interested." : "Closed and expired ideas appear here."}
+          </EmptyState>}
+      </div>
+    </div>
+  </>;
+}
+
+export function ActivityIdeaDetails({ community, initial }: { community: Community; initial: ActivityIdea }) {
+  const resource = useRefreshedResource(initial, ideasPath(community.id, initial.id), activityIdeaSchema, refreshOptions);
+  useIdeaExpiry([resource.data], resource.refresh);
+  if (resource.unavailable) return <IdeaUnavailable />;
+  return <>
+    <PageHeader title={resource.data.title} eyebrow={community.name} ancestors={ideaAncestors(community.slug, true)} />
+    <div className="stack">
+      <div className="page-toolbar">
+        <Button variant="quiet" pending={resource.refreshing} onClick={() => void resource.refresh()}>Refresh</Button>
+      </div>
+      <RefreshError message={resource.refreshError} />
+      <IdeaCard detail idea={resource.data} community={community} refresh={resource.refresh} blocked={resource.refreshing || !!resource.refreshError} />
+    </div>
+  </>;
+}
+
+function RefreshError({ message }: { message: string }) {
+  return <p role="status" className="hint activity-idea-refresh">{message}</p>;
+}
+
+export function SuggestActivity({ community }: { community: Community }) {
+  const router = useRouter();
+  const notice = useContext(NoticeContext);
+  const action = useAction();
+  const operation = useCreateOperation();
+  const [title, setTitle] = useState("");
+  const [description, setDescription] = useState("");
+  const params = { slug: community.slug };
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!title.trim()) {
+      action.setStatus({ message: "Check the highlighted fields.", fields: { title: ["Enter a title."] } });
+      return;
+    }
+    const path = ideasPath(community.id);
+    void action.run(async (current) => {
+      try {
+        const { id } = await api(path, meetupWriteResultSchema, operation.request({ title: title.trim(), description: description.trim() }));
+        operation.complete();
+        if (!current()) return;
+        notice("Idea posted.");
+        await router.navigate({ to: "/c/$slug/meetups/ideas/$ideaId", params: { ...params, ideaId: id }, replace: true });
+      } catch (error) {
+        if (current() && accessDenied(error)) await router.invalidate();
+        else throw error;
+      }
+    });
+  }
+  return <>
+    <PageHeader title="Suggest an Activity" eyebrow={community.name} ancestors={ideaAncestors(community.slug, true)} />
+    <form className="panel form-stack meetup-form" onSubmit={submit} aria-busy={action.pending}
+      data-release-editing={Boolean(title || description) || action.pending || undefined} noValidate>
+      <Field label="Title" error={action.status.fields.title?.[0]} controlProps={{
+        value: title, maxLength: 120, required: true, disabled: action.pending, onChange: (event) => setTitle(event.target.value),
+      }} />
+      <Field as="textarea" label="Description (optional)" error={action.status.fields.description?.[0]} controlProps={{
+        value: description, maxLength: 3_000, rows: 4, disabled: action.pending, onChange: (event) => setDescription(event.target.value),
+      }} />
+      <p className="hint">Members of {community.name} can see your idea. It closes after 30 days, when you close it, or when it becomes a meetup.</p>
+      <InlineError>{action.status.message}</InlineError>
+      <div className="row">
+        <Button type="submit" pending={action.pending}>Post idea</Button>
+        <Button asChild variant="quiet"><Link to="/c/$slug/meetups/ideas" params={params}>Cancel</Link></Button>
+      </div>
+    </form>
+  </>;
+}
+
+function IdeaCard({ idea, community, blocked, refresh, detail, onClosed }: {
+  idea: ActivityIdea;
+  community: Community;
+  blocked: boolean;
+  refresh: () => Promise<void>;
+  detail?: boolean;
+  onClosed?: () => void;
+}) {
+  const { id, title, description, state, interested, version, expiresAt, canConvert, canOrganize, canClose, meetupId } = idea;
+  const params = { slug: community.slug };
+  const notice = useContext(NoticeContext);
+  const action = useAction();
+  const [pending, setPending] = useState<"interest" | "volunteer" | "close">();
+  const [closingVersion, setClosingVersion] = useState<number>();
+  const heading = useRef<HTMLElement>(null);
+  const keepOpen = useRef<HTMLButtonElement>(null);
+  const close = useRef<HTMLButtonElement>(null);
+  const open = state === "open";
+  const disabled = blocked || action.pending;
+  const confirmClose = canClose && closingVersion === version;
+  useEffect(() => { if (confirmClose) keepOpen.current?.focus(); }, [confirmClose]);
+
+  function update(operation: NonNullable<typeof pending>, body: object, message: string) {
+    if (disabled) return;
+    setPending(operation);
+    void action.run(async (current) => {
+      const path = ideasPath(community.id, id) + "/" + operation;
+      try {
+        await api(path, meetupWriteResultSchema, {
+          method: operation === "close" ? "POST" : "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        });
+      } catch (error) {
+        if (current()) await refresh();
+        throw error;
+      }
+      if (!current()) return;
+      notice(message);
+      if (operation !== "interest") heading.current?.focus();
+      if (operation === "close") {
+        setClosingVersion(undefined);
+        onClosed?.();
+      }
+      await refresh();
+    });
+  }
+
+  const expiry = new Date(expiresAt);
+  return <article className="panel stack-tight activity-idea" aria-label={title} aria-busy={action.pending} tabIndex={-1} ref={heading}>
+    <div className="row spread">
+      {!detail && <h2><Link to="/c/$slug/meetups/ideas/$ideaId" params={{ ...params, ideaId: id }}>{title}</Link></h2>}
+      <Chip role="status">{idea.interestCount} interested</Chip>
+    </div>
+    {description && <p className="reading-text">{description}</p>}
+    <p className="meta">Suggested by {canClose ? "you" : idea.authorName}{open && <>
+      {" · Closes "}<time dateTime={expiresAt}>{expiry.toLocaleDateString(undefined, { month: "short", day: "numeric" })}</time>
+    </>}</p>
+    {open ? <>
+      <p>{canConvert ? "You offered to organize." : idea.organizerName ? idea.organizerName + " offered to organize."
+        : idea.hasOrganizer ? "A member offered to organize." : "Looking for an organizer"}</p>
+      <div className="row">
+        <Button type="button" variant={interested ? "primary" : "secondary"} aria-pressed={interested} aria-disabled={disabled}
+          pending={action.pending && pending === "interest"} onClick={() =>
+            update("interest", { interested: !interested }, interested ? "Interest withdrawn." : "Interest saved.")}>I’m interested</Button>
+        {canConvert && (disabled ? <Button disabled>Create Meetup from idea</Button>
+          : <Button asChild><Link to="/c/$slug/meetups/new" params={params} search={{ idea: id }}>Create Meetup from idea</Link></Button>)}
+        {(canOrganize || canConvert) && <Button type="button" variant={canConvert ? "quiet" : "secondary"} disabled={disabled}
+          pending={action.pending && pending === "volunteer"} onClick={() =>
+            update("volunteer", { volunteering: !canConvert, expectedVersion: version }, canConvert ? "You stepped back." : "You offered to organize.")}>
+          {canConvert ? "Step back" : "I can organize"}
+        </Button>}
+        {canClose && <Button type="button" variant="quiet" ref={close} disabled={disabled || confirmClose}
+          onClick={() => setClosingVersion(version)}>Close idea</Button>}
+      </div>
+      {confirmClose && <Notice className="stack-tight">
+        <p>Close “{title}”? Members won’t be able to offer to organize or show interest.</p>
+        <div className="row">
+          <Button variant="quiet" ref={keepOpen} disabled={disabled} onClick={() => {
+            setClosingVersion(undefined);
+            window.requestAnimationFrame(() => close.current?.focus());
+          }}>Keep open</Button>
+          <Button variant="danger" disabled={disabled} pending={action.pending && pending === "close"}
+            onClick={() => update("close", { expectedVersion: closingVersion }, "Idea closed.")}>Close idea</Button>
+        </div>
+      </Notice>}
+    </> : <>
+      <div><Chip>{closedLabels[state]}</Chip></div>
+      {state === "expired" && <p className="hint">Closed after 30 days.</p>}
+      {meetupId && <>
+        <p className="hint">Interested earlier? RSVP separately on the meetup.</p>
+        <div><Button asChild variant="secondary"><Link to="/c/$slug/meetups/$meetupId" params={{ ...params, meetupId }}>View meetup</Link></Button></div>
+      </>}
+    </>}
+    <InlineError>{action.status.message}</InlineError>
+  </article>;
+}
