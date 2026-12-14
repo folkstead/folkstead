@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { chatPageSchema } from "#contracts/chat";
 import { dailyTipListSchema } from "#contracts/daily-tips";
 import { community } from "#platform/api/schema";
@@ -14,6 +14,7 @@ let memberCookie: string;
 let communityId: string;
 let otherId: string;
 let restartId: string;
+let zoneId: string;
 
 const tipsPath = (id: string) => `/api/communities/${id}/chat/daily-tips`;
 const chatPath = (id: string) => `/api/communities/${id}/chat/community`;
@@ -28,6 +29,7 @@ beforeAll(async () => {
   communityId = await createCommunity(app, owner, "Local Tip");
   otherId = await createCommunity(app, member, "Other Tip");
   restartId = await createCommunity(app, owner, "Restart Tip");
+  zoneId = await createCommunity(app, owner, "Zone Change Tip");
   addMember(app, communityId, member, "Member");
 });
 
@@ -112,5 +114,38 @@ describe("Daily Tip", () => {
     expect(posted[0]?.notice).toMatchObject({ kind: "daily-tip" });
     await app.restart();
     expect(await messages(restartId, ownerCookie)).toEqual(posted);
+  });
+
+  it("posts when a zone change advances the local date, once per date when the owner switches back", async () => {
+    const earlier = "Pacific/Honolulu";
+    const later = "Pacific/Kiritimati";
+    const changeZone = (timeZone: string, expectedTimeZone: string) => app.request(
+      `/api/communities/${zoneId}/settings/time-zone`,
+      { method: "PATCH", cookie: ownerCookie, json: { timeZone, expectedTimeZone } },
+    );
+    expect((await changeZone(earlier, "UTC")).status).toBe(200);
+    setSwitches(app, zoneId, { "daily-tip": "on" });
+
+    // Freeze the date while leaving the scheduler's real timer and API requests running. The zones are 24 hours apart.
+    const now = new Date();
+    vi.useFakeTimers({ toFake: ["Date"], now });
+    try {
+      app.publishDueScheduledPosts(now);
+      const first = await messages(zoneId, ownerCookie);
+      expect(first).toHaveLength(1);
+      expect(first[0]?.notice?.kind).toBe("daily-tip");
+
+      expect((await changeZone(later, earlier)).status).toBe(200);
+      await expect.poll(async () => (await messages(zoneId, ownerCookie)).length).toBe(2);
+      const both = await messages(zoneId, ownerCookie);
+      expect(both[0]).toEqual(first[0]);
+      expect(both[1]?.notice?.kind).toBe("daily-tip");
+
+      expect((await changeZone(earlier, later)).status).toBe(200);
+      app.publishDueScheduledPosts(now);
+      expect(await messages(zoneId, ownerCookie)).toEqual(both);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
