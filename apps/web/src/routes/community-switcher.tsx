@@ -1,5 +1,5 @@
 import { Link, useLinkProps, useRouter, useRouterState } from "@tanstack/react-router";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { communitiesSchema } from "@folkstead/contracts/community";
 import type { Community } from "@folkstead/contracts/community";
 import { areaForPath, enabledAreas } from "@folkstead/contracts/areas";
@@ -55,6 +55,7 @@ function Switcher({ current }: { current: Community | undefined }) {
   const router = useRouter();
   const { href, pathname } = useRouterState({ select: (state) => state.location });
   const { open, setOpen, containerRef, triggerRef, onKeyDown, onBlur } = useDisclosure(href);
+  const retryRef = useRef<HTMLButtonElement>(null);
   // Preload on mount so the first open shows the list, counts, and logos without filling in; each open refreshes.
   const [opened, setOpened] = useState({ open, count: 0 });
   if (opened.open !== open) setOpened({ open, count: opened.count + (open ? 1 : 0) });
@@ -71,6 +72,10 @@ function Switcher({ current }: { current: Community | undefined }) {
       for (const community of communities) {
         const logo = communityLogo(community);
         if (logo) new Image().src = logo;
+      }
+      // The loaded list replaces the retry button. Move focus only if it is still on that button.
+      if (retryRef.current && document.activeElement === retryRef.current) {
+        triggerRef.current?.focus({ preventScroll: true });
       }
     }
     return communities;
@@ -124,8 +129,8 @@ function Switcher({ current }: { current: Community | undefined }) {
             </SkeletonList>}
             {failed && <div className="community-switcher-failure">
               <InlineError>We couldn’t load your communities.</InlineError>
-              <Button variant="secondary" pending={retrying} onClick={() => {
-                triggerRef.current?.focus({ preventScroll: true });
+              <Button ref={retryRef} variant="secondary" pending={retrying} aria-disabled={retrying || undefined} onClick={() => {
+                if (retrying) return;
                 list.reload();
                 totals.reload();
               }}>Try again</Button>

@@ -164,17 +164,19 @@ with similar names. Keep the mockup's comparison controls out of the app.
 - **Merge:** on green
 
 The shell now uses consistent type for navigation, menus and breadcrumbs.
-Account forms keep guidance close to its field and show progress inside the
-active button. Long community names wrap when creating or joining a community.
+Account pages use the shared page header, keep guidance beside each field
+and show progress inside the active button. Long community names wrap when
+creating or joining a community.
 
 Rules:
 
 - Use 15px/600 for menu destinations and resting tabs, 14px for docked tabs
   and a 17px bold serif title when the page heading scrolls off a phone.
-- Leave 4px between account titles and their details. Keep invitation
-  consequences in body text and field errors beside their controls.
-- Keep the account menu scrollable on short screens. Return focus to the
-  switcher trigger on retry so Escape still works when the list replaces it.
+- Keep the shared page header spacing. Leave 4px between a preview title
+  and its detail. Show invitation consequences in body text.
+- Keep the account menu scrollable on short screens. Keep focus on Try again
+  while the switcher retries or fails again. When the list loads, return
+  focus to the trigger only if Try again still had focus.
 
 ### Slice 4: Meetups and scheduling
 

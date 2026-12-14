@@ -2,13 +2,13 @@ import { expect, test } from "@playwright/test";
 import { communitiesSchema } from "../../../libs/contracts/src/community.js";
 import { communitySwitcherButton, createCommunity, goToYourCommunities, guidelines, invite, openCommunitySwitcher, post, signIn, signOut, signUpWithForm } from "./fixtures.js";
 
-test("account pages keep their title close to its detail and show a stable pending action", async ({ page }) => {
+test("the sign-in preview groups its detail and recovery keeps its pending action stable", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/sign-in");
-  const introduction = page.getByText("Sign in once. Choose how you show up in each community.");
-  expect(await introduction.evaluate((detail) => {
-    const title = detail.previousElementSibling;
-    return title ? detail.getBoundingClientRect().top - title.getBoundingClientRect().bottom : null;
+  const previewTitle = page.getByRole("heading", { level: 2, name: "A Community of Your Own" });
+  expect(await previewTitle.evaluate((title) => {
+    const detail = title.nextElementSibling;
+    return detail ? detail.getBoundingClientRect().top - title.getBoundingClientRect().bottom : null;
   })).toBe(4);
   await page.getByRole("link", { name: "Forgot your password?" }).click();
   await expect(page.getByRole("heading", { name: "Reset Your Password", level: 1 })).toBeVisible();
