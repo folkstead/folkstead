@@ -27,6 +27,21 @@ it("redirects a saved Welcome link to Home and keeps orientation visible while H
   expect(container.querySelector('a[href="/c/sunday-table/meetups/new"]')?.textContent).toBe("Propose a meetup");
 });
 
+it("keeps the Next Meetup heading while loading and gives the event its own subheading", async () => {
+  const pending = Promise.withResolvers<Response>();
+  const next = { id: "80e00c4e-ecd4-4cca-9348-debd9889221a", title: "Grove coffee", startAt: "2030-01-01T10:00:00Z" };
+  mockApi((path) => path === "/api/communities/" + first.slug ? Response.json(first) : pending.promise);
+  await visit("/c/sunday-table/home");
+  const panel = element('section[aria-labelledby="community-home-next"]', HTMLElement);
+  const heading = element("h2#community-home-next", HTMLHeadingElement);
+  expect(heading.textContent).toBe("Next Meetup");
+  expect(panel.querySelectorAll("h2, h3")).toHaveLength(1);
+  await interact(() => pending.resolve(Response.json(home({ ...emptyPriorities, nextConfirmed: next }))));
+  expect(panel.querySelector("h2")).toBe(heading);
+  expect(panel.querySelector("h3")?.textContent).toBe(next.title);
+  expect(panel.querySelector("time")?.dateTime).toBe(next.startAt);
+});
+
 it("aborts the pending Home request when switching communities and retries in the active community", async () => {
   const delayed = Promise.withResolvers<Response>();
   const next = { id: "80e00c4e-ecd4-4cca-9348-debd9889221a", title: "Grove coffee", startAt: "2030-01-01T10:00:00Z" };

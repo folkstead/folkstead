@@ -14,13 +14,14 @@ const sessionCookie = "folkstead-test-account";
 
 /**
  * Stands in for better-auth: a request's session is the account its test cookie names. The real session guard
- * still checks that the account exists, is verified, and is active. Sign-in itself is tested in apps/api.
+ * still checks the account's eligibility and status. Sign-in itself is tested in apps/api.
  */
 const testAuth: SessionAuth = {
   api: {
     getSession: ({ headers }) => {
       const value = (headers.get("cookie") ?? "").split(/;\s*/).find((part) => part.startsWith(sessionCookie + "="));
-      return Promise.resolve(value ? { user: { id: value.slice(sessionCookie.length + 1) } } : null);
+      const id = value?.slice(sessionCookie.length + 1);
+      return Promise.resolve(id ? { user: { id }, session: { id } } : null);
     },
   },
 };

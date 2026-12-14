@@ -15,13 +15,17 @@ export const AUTH = Symbol("auth");
 /** What the session guard needs from authentication: the session a request's cookies name. */
 export interface SessionAuth {
   api: {
-    getSession(context: { headers: Headers; query: { disableCookieCache: boolean; disableRefresh: boolean } }): Promise<{ user: { id: string } } | null>;
+    getSession(context: { headers: Headers; query: { disableCookieCache: boolean; disableRefresh: boolean } }): Promise<{ user: { id: string }; session: { id: string } } | null>;
   };
+}
+
+interface SessionAccount extends PlatformAccount {
+  sessionId: string;
 }
 
 type PlatformSession =
   | { status: "anonymous" | "inactive" }
-  | { status: "active"; account: PlatformAccount };
+  | { status: "active"; account: SessionAccount };
 
 export async function readPlatformSession(auth: SessionAuth, db: Database, headers: IncomingHttpHeaders): Promise<PlatformSession> {
   const session = await auth.api.getSession({
@@ -30,12 +34,12 @@ export async function readPlatformSession(auth: SessionAuth, db: Database, heade
   });
   if (!session) return { status: "anonymous" };
   const account = findActivePlatformAccount(db, session.user.id);
-  return account ? { status: "active", account } : { status: "inactive" };
+  return account ? { status: "active", account: { ...account, sessionId: session.session.id } } : { status: "inactive" };
 }
 
-const accounts = new WeakMap<Request, PlatformAccount>();
+const accounts = new WeakMap<Request, SessionAccount>();
 
-export function platformAccount(request: Request): PlatformAccount {
+export function platformAccount(request: Request): SessionAccount {
   const account = accounts.get(request);
   if (!account) throw new UnauthorizedException({ code: "SIGN_IN_REQUIRED" });
   return account;

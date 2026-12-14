@@ -161,7 +161,7 @@ describe("Navigation page", () => {
     expect(Array.from(bar?.children ?? [], (item) => item.tagName + item.textContent)).toEqual(["LIHome", "LIProfile", "LIMembers", "LIMore"]);
     expect(bar?.querySelector("a, button, [tabindex]")).toBeNull();
     expect(preview()).toContain("Under More: Chat, Meetups, Discussions, Help.");
-    expect(preview()).toContain("Only owners see Admin");
+    expect(preview()).toContain("Owners and admins see Admin");
   });
 
   it("previews Help under More when every community tab fits on the phone bar", async () => {

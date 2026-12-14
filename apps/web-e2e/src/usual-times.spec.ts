@@ -129,6 +129,9 @@ test("a first RSVP offers a reminder line, and times saved on the account page p
   await expectUsable(alice);
   await alice.setViewportSize({ width: 320, height: 700 });
   await expectUsable(alice);
+  await expect(alice.getByText("These times apply in every community you belong to.", { exact: true })).toHaveCSS("font-size", "16px");
+  await expect(alice.getByText("Organizers see how many members a time suits, never who.", { exact: true })).toHaveCSS("font-size", "16px");
+  await expect(monday).toHaveCSS("font-size", "14px");
   await alice.setViewportSize(phone);
 
   await alice.getByRole("button", { name: "Save times", exact: true }).click();

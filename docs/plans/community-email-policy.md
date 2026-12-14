@@ -511,7 +511,7 @@ Rules:
 
 ### Slice 6 · Community email eligibility
 
-- **Status:** in progress
+- **Status:** merged in #309
 - **Depends on:** Slice 5
 - **Parity:** A1
 - **Merge:** on green
@@ -528,7 +528,8 @@ Rules:
   Acceptance repeats the checks inside the membership and redemption transaction.
   A recipient-bound invitation always requires the matching verified address.
 - Active memberships and accounts determine member access, including Meetup
-  organizers and replies. Staged and suspended accounts remain blocked.
+  organizers, replies, and direct-message alerts. Staged and suspended accounts
+  remain blocked. Signing out retires the session's notification device.
 - Platform responses omit the internal placeholder address. Community payloads
   use the member's identity in that community.
 

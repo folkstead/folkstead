@@ -141,7 +141,7 @@ export const directMessageReport = sqliteTable("direct_message_report", {
   messageVersion: integer("message_version").notNull(),
   reporterId: text("reporter_id").notNull(),
   reportedId: text("reported_id").notNull(),
-  audience: text("audience", { enum: ["owners", "staff"] }).notNull(),
+  audience: text("audience", { enum: ["owners", "moderators", "staff"] }).notNull(),
   operationKey: text("operation_key").notNull(),
   fingerprint: text("fingerprint").notNull(),
   evidenceText: text("evidence_text"),

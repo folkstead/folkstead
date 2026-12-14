@@ -2,6 +2,7 @@ import { Link, useRouter } from "@tanstack/react-router";
 import { useEffect, useReducer, useRef, useState } from "react";
 import { communityAreas, homeCards } from "@folkstead/contracts/areas";
 import type { ResolvedArea } from "@folkstead/contracts/areas";
+import { canAdminister } from "@folkstead/contracts/community";
 import type { Community } from "@folkstead/contracts/community";
 import { Button, InlineError, PageHeader, Spinner } from "@folkstead/ui/controls";
 import { PanelHeading } from "@folkstead/ui/icons";
@@ -161,7 +162,7 @@ export function CommunityHomePage({ community, accountId, areas = communityAreas
   const main = cards("main");
   const grouped = cards("grouped");
   const aside = cards("aside");
-  const owner = role === "owner";
+  const mayInvite = canAdminister(role);
   const RequiredProfileCard = requiredProfileCard.peek();
 
   return (
@@ -196,9 +197,9 @@ export function CommunityHomePage({ community, accountId, areas = communityAreas
             <PanelHeading icon="scroll"><h2>Our Guidelines</h2></PanelHeading>
             <p className="reading-text">{community.guidelines}</p>
           </section>
-          {(aside.length > 0 || owner) && <div className="row">
+          {(aside.length > 0 || mayInvite) && <div className="row">
             {aside}
-            {owner && <Button asChild variant="quiet"><Link to="/c/$slug/invitations" params={params}>Invite someone</Link></Button>}
+            {mayInvite && <Button asChild variant="quiet"><Link to="/c/$slug/invitations" params={params}>Invite someone</Link></Button>}
           </div>}
         </aside>
       </div>

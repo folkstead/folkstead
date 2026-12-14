@@ -1,0 +1,1 @@
+ALTER TABLE `community` ADD `admin_permissions` text DEFAULT '{}' NOT NULL;

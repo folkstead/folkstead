@@ -129,25 +129,25 @@ export class InvitationsService {
   ) {}
 
   list(accountId: string, communityId: string): Invitation[] {
-    this.memberships.require(accountId, communityId, "owner");
+    this.memberships.require(accountId, communityId, "admin");
     return this.db.select().from(invitation).where(eq(invitation.communityId, communityId))
       .orderBy(desc(invitation.createdAt), desc(invitation.id)).all().map(project);
   }
 
   issue(accountId: string, communityId: string, email: string): Promise<Invitation> {
-    this.memberships.require(accountId, communityId, "owner");
+    this.memberships.require(accountId, communityId, "admin");
     const { created, token } = createInvitation(this.db, communityId, email, "pending");
     return this.deliver(created, token);
   }
 
   generate(accountId: string, communityId: string, email: string) {
-    this.memberships.require(accountId, communityId, "owner");
+    this.memberships.require(accountId, communityId, "admin");
     const { created, token } = createInvitation(this.db, communityId, email, "not_requested");
     return { invitation: project(created), url: new URL("/invitations/" + token, this.config.origin).href };
   }
 
   revoke(accountId: string, communityId: string, id: string) {
-    this.memberships.require(accountId, communityId, "owner");
+    this.memberships.require(accountId, communityId, "admin");
     this.db.transaction((tx) => {
       const where = and(eq(invitation.communityId, communityId), eq(invitation.id, id));
       const current = tx.select().from(invitation).where(where).get();
@@ -158,7 +158,7 @@ export class InvitationsService {
   }
 
   retry(accountId: string, communityId: string, id: string): Promise<Invitation> {
-    this.memberships.require(accountId, communityId, "owner");
+    this.memberships.require(accountId, communityId, "admin");
     const { created, token } = this.db.transaction((tx) => {
       const where = and(eq(invitation.communityId, communityId), eq(invitation.id, id));
       const current = tx.select().from(invitation).where(where).get();

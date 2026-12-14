@@ -348,7 +348,54 @@ describe("community switcher", () => {
     expect(rows()).toHaveLength(3);
   });
 
-  it("explains a failed load inline and retries", async () => {
+  it("keeps retry focused through another failure and returns focus when it recovers", async () => {
+    const stillUnavailable = Promise.withResolvers<Response>();
+    const retry = Promise.withResolvers<Response>();
+    let calls = 0;
+    const fetcher = mockApi((path) => {
+      if (path === listPath) {
+        if (++calls <= 2) return new Response(null, { status: 500 });
+        return calls === 3 ? stillUnavailable.promise : retry.promise;
+      }
+      return standard()(path);
+    });
+    await visit("/c/sunday-table/members");
+    await open();
+    const alert = element('#community-switcher-menu [role="alert"]', HTMLElement);
+    expect(alert.textContent).toBe("We couldn’t load your communities.");
+    expect(container.querySelectorAll("#community-switcher-menu .community-switcher-links a")).toHaveLength(3);
+    const again = element("#community-switcher-menu button", HTMLButtonElement);
+    expect(again.textContent).toBe("Try again");
+    await interact(() => {
+      again.focus();
+      again.click();
+    });
+    expect(document.activeElement === again).toBe(true);
+    expect(again.getAttribute("aria-disabled")).toBe("true");
+    expect(again.getAttribute("aria-busy")).toBe("true");
+    await interact(() => again.click());
+    expect(requests(fetcher, listPath)).toHaveLength(3);
+    await interact(() => stillUnavailable.resolve(new Response(null, { status: 500 })));
+    expect(alert.textContent).toBe("We couldn’t load your communities.");
+    expect(document.activeElement === again).toBe(true);
+    expect(again.hasAttribute("aria-disabled")).toBe(false);
+    await interact(() => again.click());
+    expect(requests(fetcher, listPath)).toHaveLength(4);
+    await interact(() => retry.resolve(Response.json(all)));
+    await act(() => Promise.resolve());
+    expect(container.querySelector('#community-switcher-menu [role="alert"]')).toBeNull();
+    expect(rows()).toHaveLength(3);
+    expect(document.activeElement).toBe(trigger());
+    await interact(() => {
+      document.activeElement?.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    });
+    expect(menu()).toBeNull();
+  });
+
+  it.each([
+    ["another menu link", "#community-switcher-menu .community-switcher-links a", true],
+    ["a control outside the menu", "button.account-trigger", false],
+  ])("does not move focus back to the switcher when a retry finishes after focus moves to %s", async (_name, selector, staysOpen) => {
     const retry = Promise.withResolvers<Response>();
     let calls = 0;
     mockApi((path) => {
@@ -357,18 +404,16 @@ describe("community switcher", () => {
     });
     await visit("/c/sunday-table/members");
     await open();
-    const alert = element('#community-switcher-menu [role="alert"]', HTMLElement);
-    expect(alert.textContent).toBe("We couldn’t load your communities.");
-    expect(container.querySelectorAll("#community-switcher-menu .community-switcher-links a")).toHaveLength(3);
-    const again = Array.from(container.querySelectorAll("#community-switcher-menu button")).find((entry) => entry.textContent === "Try again");
-    if (!(again instanceof HTMLButtonElement)) throw new Error("Missing Try again");
-    await interact(() => again.click());
-    expect(again.disabled).toBe(true);
-    expect(again.getAttribute("aria-busy")).toBe("true");
+    const again = element("#community-switcher-menu button", HTMLButtonElement);
+    await interact(() => {
+      again.focus();
+      again.click();
+    });
+    const next = element(selector, HTMLElement);
+    await interact(() => next.focus());
     await interact(() => retry.resolve(Response.json(all)));
-    await act(() => Promise.resolve());
-    expect(container.querySelector('#community-switcher-menu [role="alert"]')).toBeNull();
-    expect(rows()).toHaveLength(3);
+    expect(Boolean(menu())).toBe(staysOpen);
+    expect(document.activeElement === next).toBe(true);
   });
 
   it("shows the list without counts when the counts fail", async () => {

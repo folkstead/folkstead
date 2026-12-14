@@ -59,11 +59,12 @@ describe("production configuration", () => {
 
   it("uses the configured data directory for the hosted demo and keeps it out of ordinary mode", () => {
     const data = join(scratch, "demo");
-    const hosted = readConfig({ ...production, FOLKSTEAD_DEMO: "1", FOLKSTEAD_DATA_DIR: data });
+    const hosted = readConfig({ ...production, FOLKSTEAD_DEMO: "1", FOLKSTEAD_DATA_DIR: data, FOLKSTEAD_WEB_PUSH: "1" });
     expect(hosted.dataDirectory).toBe(data);
     expect(hosted.config.databasePath).toBe(join(data, "folkstead.sqlite"));
     expect(hosted.config.local).toBe(false);
     expect(hosted.config.demo?.cookiePrefix).toMatch(/^folkstead-demo-[0-9a-f]{16}$/);
+    expect(hosted.config.webPush).toBeUndefined();
     expect(hosted.mail).toBeUndefined();
     expect(readConfig({ ...production, FOLKSTEAD_DEMO: "1", FOLKSTEAD_DATA_DIR: data }).config.demo)
       .toEqual(hosted.config.demo);
@@ -107,6 +108,10 @@ describe("hosted demo app", () => {
     expect(entered.status).toBe(200);
     const session = entered.headers.getSetCookie().find((cookie) => cookie.startsWith("__Secure-folkstead-demo-test.session_token="));
     expect(session).toMatch(/; Secure/i);
+    if (!session) throw new Error("Expected a hosted demo session");
+    const cookie = session.split(";", 1).join("");
+    expect(await (await hosted.request("/api/notifications", { cookie })).json()).toMatchObject({ deviceAlerts: "hosted-demo" });
+    expect((await hosted.request("/api/notifications/key", { cookie })).status).toBe(404);
     expect((await hosted.request("/api/dev/inbox")).status).toBe(200);
     expect((await hosted.request("/api/dev/demo/seed", { method: "POST", headers: { origin: "https://attacker.example" } })).status).toBe(403);
   });

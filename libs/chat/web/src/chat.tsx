@@ -3,6 +3,7 @@ import type { FormEvent, ReactNode } from "react";
 import type { ZodType } from "zod";
 import { chatChangesSchema, chatMessageSchema, chatPageSchema, chatPhotosOffCode, chatPhotoUploadSchema } from "@folkstead/contracts/chat";
 import type { ChatChanges, ChatFeed, ChatMessage, ChatPage } from "@folkstead/contracts/chat";
+import { hasAdminPermission } from "@folkstead/contracts/community";
 import type { Community } from "@folkstead/contracts/community";
 import { Button, EmptyState, InlineError, PageHeader, Spinner } from "@folkstead/ui/controls";
 import { api, ApiError, communityPath, openEventStream } from "#platform/web";
@@ -51,8 +52,8 @@ export type ThreadSource = {
   sharing: boolean;
   /** Photos can be sent here at all. Whether this viewer may add one now (an owner switch, the role) comes from the page's `photosEnabled`. */
   photos: boolean;
-  /** Owners can remove other members' messages. */
-  ownerRemoval: boolean;
+  /** Community moderators can remove other members' messages. */
+  moderation: boolean;
   placeholder: string;
   /** Takes the composer's place while the member cannot send. */
   composerNotice?: ReactNode;
@@ -240,8 +241,8 @@ export function ChatThread({ community, source, initial, contextMessageId, navig
           {shown.length ? shown.map((message, index) => {
             const label = dayDivider(shown[index - 1], message, today);
             return <Fragment key={message.id}>
-              {label && <div className="chat-date-divider" role="separator" aria-label={label}>{label}</div>}
-              {!contextMessageId && message.sequence === unreadStart.current && <div className="chat-unread-divider" role="separator" aria-label="New messages">New messages</div>}
+              {label && <div className="caption chat-date-divider" role="separator" aria-label={label}>{label}</div>}
+              {!contextMessageId && message.sequence === unreadStart.current && <div className="caption chat-unread-divider" role="separator" aria-label="New messages">New messages</div>}
               {message.notice && message.notice.kind !== "celebration" ? <ChatNotice message={message} slug={community.slug} navigate={navigate} /> : <ChatMessageRow message={message} community={community} source={source} navigate={navigate}
                 highlighted={message.id === contextMessageId} grouped={groupsWithPrevious(shown[index - 1], message, contextMessageId ? null : unreadStart.current)} onReply={() => { composer.setReply(message); document.getElementById(composer.composerId)?.focus({ preventScroll: true }); }}
                 onChanged={(changed) => { if (!mounted.current) return; const prior = known.current.get(changed.id); if (!prior || prior.pinRevision !== changed.pinRevision || prior.version !== changed.version || prior.removed !== changed.removed) sync.refreshPins(); sync.updateMessages((current) => {
@@ -260,7 +261,7 @@ export function ChatThread({ community, source, initial, contextMessageId, navig
         </div>
         {(!following || hasNewer) && <Button variant="secondary" className="chat-jump" data-testid="chat-jump" aria-label="Jump to bottom"
           aria-description={unreadBelow ? `${unreadBelow} new ${unreadBelow === 1 ? "message" : "messages"}` : undefined} onClick={() => void jumpToBottom()}>
-          Jump to bottom{unreadBelow > 0 && <span className="chat-unread-badge" aria-hidden="true">{unreadBelow} new</span>}
+          Jump to bottom{unreadBelow > 0 && <span className="caption chat-unread-badge" aria-hidden="true">{unreadBelow} new</span>}
         </Button>}
         </div>
         <ChatActionsHint messages={shown.some((message) => !message.notice)} />
@@ -273,7 +274,7 @@ export function ChatThread({ community, source, initial, contextMessageId, navig
 
 const feedParse = { page: chatPageSchema, message: chatMessageSchema, changes: chatChangesSchema };
 
-/** A shared feed: Community Chat, or Announcements where only owners post. */
+/** A shared feed: Community Chat, or Announcements with delegated posting. */
 export function ChatPageView({ community, feed, initial, contextMessageId, navigate }: {
   community: Community;
   feed: ChatFeed;
@@ -291,12 +292,12 @@ export function ChatPageView({ community, feed, initial, contextMessageId, navig
     active: feed,
     messageUrl: (messageId) => feedUrl(community.slug, feed, messageId),
     parse: feedParse,
-    canPost: feed === "community" || community.membership.role === "owner",
+    canPost: feed === "community" || hasAdminPermission(community.membership, "announcements"),
     canReact: true,
     pins: true,
     sharing: feed === "community",
     photos: true,
-    ownerRemoval: true,
+    moderation: true,
     placeholder: "Message as " + community.membership.displayName,
     header: ({ pinRefresh }) => <>
       <h2>{title}</h2>

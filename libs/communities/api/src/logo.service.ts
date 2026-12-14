@@ -54,7 +54,7 @@ export class LogoService {
   ) {}
 
   async upload(accountId: string, communityId: string, data: unknown, mime: string | undefined, expectedVersion?: string) {
-    this.memberships.require(accountId, communityId, "owner");
+    this.memberships.require(accountId, communityId, "settings");
     const encoded = await encode(data, mime);
     await mkdir(this.directory, { recursive: true });
     const storageKey = randomUUID();
@@ -64,7 +64,7 @@ export class LogoService {
     try {
       await writeFile(file, encoded, { flag: "wx" });
       previous = this.db.transaction((tx) => {
-        const access = this.memberships.require(accountId, communityId, "owner");
+        const access = this.memberships.require(accountId, communityId, "settings");
         const old = tx.select({ storageKey: communityLogo.storageKey }).from(communityLogo).where(where).get();
         if (expectedVersion !== undefined && expectedVersion !== (old ? communityLogoVersion(old.storageKey) : noCommunityLogoVersion)) {
           throw new ConflictException({ code: "COMMUNITY_LOGO_CONFLICT" });

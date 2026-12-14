@@ -1,0 +1,114 @@
+import { createECDH, randomBytes } from "node:crypto";
+import { expect, test } from "@playwright/test";
+import type { Page } from "@playwright/test";
+import { createCommunity, signUp } from "./fixtures.js";
+
+const subscriptionKey = "synthetic-push-subscription";
+
+async function stubBrowserPush(page: Page) {
+  const key = createECDH("prime256v1");
+  const subscription = {
+    expirationTime: null,
+    keys: { p256dh: key.generateKeys().toString("base64url"), auth: randomBytes(16).toString("base64url") },
+  };
+  await page.addInitScript(({ subscription, subscriptionKey }) => {
+    // Keep the real worker and registration API, with a synthetic permission and provider subscription.
+    const permissionKey = "synthetic-push-permission";
+    Object.defineProperty(Notification, "permission", { get: () => localStorage.getItem(permissionKey) ?? "default" });
+    const device = (endpoint: string) => ({
+      endpoint,
+      toJSON: () => ({ ...subscription, endpoint }),
+      unsubscribe: () => {
+        if (localStorage.getItem(subscriptionKey) === endpoint) localStorage.removeItem(subscriptionKey);
+        return Promise.resolve(true);
+      },
+    });
+    Object.defineProperty(ServiceWorkerRegistration.prototype, "pushManager", { get: () => ({
+      getSubscription: () => {
+        const endpoint = localStorage.getItem(subscriptionKey);
+        return Promise.resolve(endpoint ? device(endpoint) : null);
+      },
+      subscribe: () => {
+        const endpoint = localStorage.getItem(subscriptionKey) ?? `https://updates.push.services.mozilla.com/wpush/v2/${crypto.randomUUID()}`;
+        localStorage.setItem(permissionKey, "granted");
+        localStorage.setItem(subscriptionKey, endpoint);
+        return Promise.resolve(device(endpoint));
+      },
+    }) });
+  }, { subscription, subscriptionKey });
+}
+
+test("opts in on one browser, preserves community choices, and turns off device alerts", async ({ page }) => {
+  await stubBrowserPush(page);
+  await page.setViewportSize({ width: 390, height: 840 });
+  await signUp(page, "notifications-owner@example.test");
+  const name = "Sunday Table and the Neighbors Who Bring Their Friends";
+  await createCommunity(page, name, "Sam");
+  await page.getByRole("button", { name: "Account menu", exact: true }).click();
+  await page.getByRole("link", { name: "Notifications", exact: true }).click();
+  const device = page.getByRole("region", { name: "This Device" });
+  const alerts = device.getByRole("switch", { name: "Direct messages" });
+  await expect(alerts).toBeEnabled();
+  await expect(alerts).not.toBeChecked();
+  await alerts.click();
+  await expect(alerts).toBeChecked();
+  await expect(device.getByText("Alerts stop when you sign out on this device.", { exact: false })).toBeVisible();
+  await page.reload();
+  await expect(alerts).toBeChecked();
+  await alerts.click();
+  await expect(alerts).not.toBeChecked();
+
+  const area = page.getByRole("region", { name: "Your Communities" });
+  const detail = area.getByRole("combobox", { name: `${name} notification detail` });
+  await detail.selectOption("private");
+  await expect(area.getByText("New activity", { exact: true })).toBeVisible();
+  const mute = area.getByRole("switch", { name: `Mute ${name} on all devices` });
+  await mute.click();
+  await expect(area.getByText("Muted on all devices", { exact: true })).toBeVisible();
+  await page.reload();
+  await expect(alerts).not.toBeChecked();
+  await expect(mute).toBeChecked();
+  await mute.click();
+  await expect(detail).toHaveValue("private");
+
+  for (const width of [320, 390, 1280]) {
+    await page.setViewportSize({ width, height: 840 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+  }
+  await page.goto("/c/sunday-table-and-the-neighbors-who-bring-their-friends/admin/privacy-and-access");
+  const owner = page.getByRole("region", { name: "Notification Detail" });
+  await owner.getByRole("radio", { name: "Names Community and sender only." }).click();
+  await expect(owner.getByText("New message from Sam", { exact: true })).toBeVisible();
+  await page.goto("/account/notifications");
+  await expect(detail.locator("option[value=full]")).toBeDisabled();
+  await expect(detail).toHaveValue("private");
+});
+
+test("retires the earlier browser subscription when the same browser signs in as someone else", async ({ browser, page }) => {
+  await stubBrowserPush(page);
+  const endpoint = () => page.evaluate((key) => localStorage.getItem(key), subscriptionKey);
+  await signUp(page, "notifications-first-session@example.test", "/account/notifications");
+  const alerts = page.getByRole("switch", { name: "Direct messages" });
+  await alerts.click();
+  await expect(alerts).toBeChecked();
+  const prior = await endpoint();
+  expect(prior).toBeTruthy();
+
+  const second = await browser.newContext();
+  try {
+    await signUp(await second.newPage(), "notifications-second-session@example.test");
+    // Replace the sign-in cookie, as persona entry does, while leaving the first session active.
+    await page.context().addCookies(await second.cookies());
+  } finally {
+    await second.close();
+  }
+  await page.goto("/communities");
+  await expect.poll(endpoint).toBeNull();
+  await page.goto("/account/notifications");
+  await expect(alerts).not.toBeChecked();
+  await alerts.click();
+  await expect(alerts).toBeChecked();
+  const replacement = await endpoint();
+  expect(replacement).toBeTruthy();
+  expect(replacement).not.toBe(prior);
+});

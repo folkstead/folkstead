@@ -33,7 +33,8 @@ test("a launch opens the last community, and stops once the membership ends", as
     // Once the membership ends, the next launch opens Your Communities without an error, and forgets the community.
     await page.goto("/c/launch-circle/admin/members-and-invitations");
     const access = page.getByRole("region", { name: "Member Access", exact: true });
-    await access.getByRole("button", { name: "Suspend Neighbor", exact: true }).click();
+    await access.getByRole("button", { name: "Manage Neighbor", exact: true }).click();
+    await access.getByRole("button", { name: "Suspend access", exact: true }).click();
     await access.getByRole("button", { name: "Confirm suspension", exact: true }).click();
     await expect(page.getByText("Neighbor’s access suspended.", { exact: true })).toBeVisible();
     await member.goto("/");

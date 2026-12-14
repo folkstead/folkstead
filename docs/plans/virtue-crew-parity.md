@@ -181,14 +181,14 @@ Source: `server/src/meetups.ts`, `server/src/meetup-series.ts`, `client/src/meet
 | ID | Virtue Crew capability | Folkstead today | State | Gap or next step |
 | --- | --- | --- | --- | --- |
 | M1 | Propose, reply Yes, Maybe, or No, and confirm; replies bound to the proposal revision | Same | Done | [Meetups and Chat](meetups-and-chat.md) |
-| M2 | Organizer or admin edits and removes a Meetup | Organizers and owners can edit and cancel; rescheduling is organizer-only | Partial | Verify delegated Meetup management with the [admin role](community-admin.md#slice-10--admin-role) |
+| M2 | Organizer or admin edits and removes a Meetup | Organizers, owners, and admins can edit and cancel. Only organizers can reschedule | Done | [Community Admin](community-admin.md#slice-10--admin-role) Slice 10 |
 | M3 | In person or virtual | In person, online, or hybrid | Done | |
 | M4 | A private video room per Meetup that opens 15 minutes early | Organizer pastes a meeting link | Missing | [Meetup follow-ups](meetup-follow-ups.md) Slice 14 (decisions 2, 25, and 41) |
 | M5 | Optional description and a location name and address | Description and location | Done | |
 | M6 | Attendee names shown only with consent | One per-community privacy setting, on by default, applied to every reply ([Meetup follow-ups](meetup-follow-ups.md#17-attendance-sharing-from-privacy-settings) Slice 17) | Done | |
 | M7 | Suggested times from saved free time, nearby days, and a fit for each invitee | Usual times, suggested times with counts, and decline reasons with totals for the organizer | Partial | [Meeting slot discovery](meeting-slot-discovery.md) Slices 2–3. Suggestions use usual times, not exact hours (decision 3) |
 | M8 | Propose another time and keep the Yes replies that still fit | Edit with change notices | Partial | *Check* how replies carry over a time change |
-| M9 | Weekly and daily series with this-date or future changes | Meet again suggests one editable date a week later for the organizer | Partial | [Meetup follow-ups, Slice 15](meetup-follow-ups.md#15-recurring-meetups) covers one proposal. Standing schedules, changes to one or all following dates, and [importing series, rules and cancellations](virtue-crew-migration.md#meetups-and-plans) remain open (decision 17). |
+| M9 | Weekly and daily series with this-date or future changes | Meet again suggests one editable date a week later for the organizer | Partial | [Meetup follow-ups](meetup-follow-ups.md#standing-meetup-schedules) Slices 18–23 cover standing schedules, edit scopes, and synthetic import (decision 17). |
 | M10 | Add to Google Calendar or download a calendar file | Calendar download and phone calendar | Done | *Check* the Google Calendar link |
 | M11 | Shared Meetup photos with consent, removal, and reporting | None | Missing | [Meetup follow-ups](meetup-follow-ups.md) Slice 13 |
 | M12 | Welcome buddies: an arrival note, a volunteer, and requests | Arrival note on in-person and hybrid Meetups | Partial | Arrival note done in [Meetup follow-ups](meetup-follow-ups.md#8-arrival-note) Slice 8 (PR #128). Volunteers and requests remain: Slice 9 |
@@ -219,14 +219,14 @@ Source: `server/src/chat.ts`, `client/src/chat.tsx`, `server/src/chat-polls.ts`,
 | ID | Virtue Crew capability | Folkstead today | State | Gap or next step |
 | --- | --- | --- | --- | --- |
 | C1 | Crew Chat with paged history, safe retries, and live updates | Community Chat | Done | [Community Chat](community-chat.md) |
-| C2 | Announcements written by the operator | Announcements written by the owner | Done | |
+| C2 | Announcements written by the operator | The owner and admins with permission can post announcements | Done | [Community Admin](community-admin.md#slice-10--admin-role) Slice 10 |
 | C3 | Direct messages with mute and block | Same. An owner can turn Direct Messages off, which hides conversations and keeps them | Done | Slice 5; the switch in [Community features](community-features.md#slice-10-chat-sub-features) Slice 10, [PR #243](https://github.com/folkstead/folkstead/pull/243) |
-| C4 | Edit and remove your own messages; admins remove others | Same | Done | |
+| C4 | Edit and remove your own messages; admins remove others | Same in shared Chat feeds | Done | [Community Admin](community-admin.md#slice-10--admin-role) Slice 10 |
 | C5 | Quoted replies | Same | Done | |
 | C6 | Six reactions: thumbs up, heart, laugh, celebrate, surprised, and folded hands | Like, love, laugh, celebrate, surprised, and folded hands | Done | [Chat follow-ups](chat-follow-ups.md#slice-8--three-more-reactions) Slice 8 (decision 31), PR #136; its photo double tap follows Slice 1 |
 | C7 | Resume at the first unread message; unread counts | Same | Done | |
 | C8 | Photos, including photo-only messages, captions, and a full-size view | Photos in Community Chat, direct messages, Announcements, and Discussions, with captions, a full-size view, and owner's switches on the Features page, which hide photos while off and keep them | Done | [Chat follow-ups](chat-follow-ups.md#slice-2--photos-in-direct-messages-announcements-and-discussions) Slices 1 and 2, [PR #223](https://github.com/folkstead/folkstead/pull/223); the switches in [Community features](community-features.md#slice-10-chat-sub-features) Slices 7 and 10, [PR #243](https://github.com/folkstead/folkstead/pull/243) |
-| C9 | Mentions of a member or of everyone | Mentions of a member in Community Chat, Announcements, and Discussions, with suggestions and highlighting; **@everyone** for the owner | Partial | [Chat follow-ups](chat-follow-ups.md#slice-5--mentions) Slice 5. Admins gain **@everyone** with the admin role; the Mentions notification category arrives with notifications |
+| C9 | Mentions of a member or of everyone | Mentions of a member in Community Chat, Announcements, and Discussions, with suggestions and highlighting; **@everyone** for owners and admins in Chat | Partial | [Chat follow-ups](chat-follow-ups.md#slice-5--mentions) Slice 5 and [Community Admin](community-admin.md#slice-10--admin-role) Slice 10. The Mentions notification category arrives with notifications |
 | C10 | Polls with private votes and closing | None | Missing | [Chat follow-ups](chat-follow-ups.md) Slice 6 |
 | C11 | Markdown formatting | Markdown in Chat, direct messages, Announcements, and Discussions, with plain-text summaries | Done | [Chat follow-ups](chat-follow-ups.md#slice-4--formatting) Slice 4, [PR #132](https://github.com/folkstead/folkstead/pull/132) |
 | C12 | Meetup cards in Chat | Same | Done | Slice 2 |
@@ -244,11 +244,11 @@ Source: `server/src/notifications.ts`, `server/src/fcm.ts`,
 
 | ID | Virtue Crew capability | Folkstead today | State | Gap or next step |
 | --- | --- | --- | --- | --- |
-| N1 | Web Push, opted in per device | None | Missing | [Notifications](notifications.md) Slice 1, proposed |
+| N1 | Web Push, opted in per device | Direct-message alerts opt in on the current browser session | Done | [Notifications](notifications.md#slice-1--notifications-on-this-device-for-direct-messages) Slice 1 |
 | N2 | Android push, and a tap opens the right page | Android app without push | Missing | [Notifications](notifications.md) Slice 6 |
 | N3 | Categories for Chat, mentions, direct messages, reactions, Announcements, Meetup invitations and reminders, quick invites, check-ins, and personal reminders | None | Missing | [Notifications](notifications.md) Slices 1–3 and 7. Mentions, quick invites, and personal reminders join with their features |
 | N4 | Quiet hours, pause, and timing per device | None | Missing | [Notifications](notifications.md) Slice 4 |
-| N5 | Grouped alerts, no message text in the payload, and no alert for the conversation in focus | None | Missing | [Notifications](notifications.md) Slices 1–2. Detail is full by default and the owner or member can reduce it, by the user's decision |
+| N5 | Grouped alerts, no message text in the payload, and no alert for the conversation in focus | Direct messages stay quiet on the device in focus. Detail defaults to Full and the owner or member can reduce it to Names or Private | Partial | [Notifications](notifications.md) Slice 2 adds grouping for Community Chat |
 | N6 | Prompts to turn on notifications and to install the app | None | Missing | [Notifications](notifications.md) Slice 5 |
 | N7 | An admin sends a test notification or a reminder to a member | None | Missing | Test notification in [Notifications](notifications.md) Slice 5; reminders with AD6 |
 
@@ -272,7 +272,7 @@ Source: `server/src/message-reports.ts`, `server/src/admin-activity.ts`.
 
 | ID | Virtue Crew capability | Folkstead today | State | Gap or next step |
 | --- | --- | --- | --- | --- |
-| S1 | Report a message; admins review a snapshot | Same, plus platform staff review | Done | Chat Slice 4 |
+| S1 | Report a message; admins review a snapshot | Current community reviewers see reports disclosed to them. Staff review reports about the only owner | Done | Chat Slice 4 and [Community Admin](community-admin.md#slice-10--admin-role) Slice 10 |
 | S2 | Report a Meetup photo | None | Missing | [Meetup follow-ups](meetup-follow-ups.md) Slice 13 |
 | S3 | Evidence kept for 90 days | 30 days | Different by design | 30 days stays (decision 10) |
 | S4 | An admin activity log, searchable, kept 90 days | None | Missing | [Community Admin](community-admin.md) Slice 11 (decision 38) |
@@ -283,7 +283,7 @@ Source: `client/src/admin.tsx`, `server/src/members.ts`, `server/src/root-admin.
 
 | ID | Virtue Crew capability | Folkstead today | State | Gap or next step |
 | --- | --- | --- | --- | --- |
-| AD1 | Several admins, plus one operator | One owner | Missing | [Community Admin](community-admin.md) Slice 10 (decisions 5 and 21) |
+| AD1 | Several admins, plus one operator | One owner can appoint several community admins and configure their delegated permissions | Done | [Community Admin](community-admin.md#slice-10--admin-role) Slice 10 (decisions 5 and 21). Slice 11 adds the Activity Log |
 | AD2 | Users list with last sign-in, schedule status, terms acceptance, and notification settings | Member access list | Partial | [Community Admin](community-admin.md) Slice 15, [Accounts](accounts-and-owner-access.md#terms-privacy-and-account-deletion) Slice 2, and notifications |
 | AD3 | The operator permanently deletes a member | None | Missing | [Community Admin](community-admin.md) Slice 13 (decision 22) |
 | AD4 | Manage and revoke invitations | Same | Done | |
@@ -377,11 +377,11 @@ about production data handling as part of readiness for a real-data rehearsal.
   permitted notification status in the [member list](community-admin.md#slice-15--last-active).
   Verify Android sign-in, app links, and back navigation in the [native app](native-app-and-calendar.md)
   with the sign-in and push slices.
-- **H4 and M9, remaining design choices.** Review Home in use before deciding
-  whether its existing summaries can cover recent activity. For recurring
-  Meetups, test the one-date flow with organizers and inventory the synthetic
-  series cases a receiving model must handle. Closing either with a changed
-  outcome requires a recorded decision.
+- **H4 and M9, member outcomes.** Review Home in use before deciding whether
+  its existing summaries can cover recent activity. Test the one-date flow and
+  standing schedules with organizers, and verify imported series with the
+  synthetic fixtures. Closing either row with a changed outcome requires a
+  recorded decision.
 - **M4, optional video.** Keep organizer-supplied links as the default. Take
   the cost decision before enabling Daily rooms (decisions 25 and 41).
   Optional managed rooms remain in scope for cutover. For existing virtual

@@ -147,6 +147,10 @@ test("mobile community navigation stays reachable and reserves content space", a
   await more.click();
   const members = nav.getByRole("link", { name: "Members", exact: true });
   await expect(members).toBeInViewport({ ratio: 1 });
+  await expect(members).toHaveCSS("font-size", "15px");
+  await members.press("Escape");
+  await expect(more).toBeFocused();
+  await more.press("Enter");
   await nav.getByRole("link", { name: "Profile", exact: true }).press("Enter");
   await expect(page).toHaveURL(/\/c\/mobile-garden\/profile$/);
   await expect(more).toBeFocused();

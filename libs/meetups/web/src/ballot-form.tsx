@@ -171,7 +171,7 @@ export function BallotForm({ community }: { community: Community }) {
                 setFocusName("localStart3");
               }}>Add a third time</Button></div>}
             {fieldError("options") && <InlineError>{fieldError("options")}</InlineError>}
-            <p className="hint">The organizer sees how many members can make each time, not who chose it. In a small group, totals can sometimes reveal individual choices.</p>
+            <p>The organizer sees how many members can make each time, not who chose it. In a small group, totals can sometimes reveal individual choices.</p>
           </section>
           <section className="form-stack meetup-form-group" aria-labelledby="ballot-participation-heading">
             <h2 id="ballot-participation-heading">Participation</h2>

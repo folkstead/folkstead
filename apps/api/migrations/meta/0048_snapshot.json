@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "410f4bd5-76c9-4352-b77d-d667568949e1",
+  "id": "79fa9300-de88-4885-845d-f56bae4e4698",
   "prevId": "ddb2d1af-8211-41fc-b39c-181df44f3ab2",
   "tables": {
     "community_logo": {
@@ -220,16 +220,16 @@
           "autoincrement": false,
           "default": "'UTC'"
         },
-        "email_policy": {
-          "name": "email_policy",
+        "feature_switches": {
+          "name": "feature_switches",
           "type": "text",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false,
-          "default": "'verified-email-required'"
+          "default": "'{}'"
         },
-        "feature_switches": {
-          "name": "feature_switches",
+        "admin_permissions": {
+          "name": "admin_permissions",
           "type": "text",
           "primaryKey": false,
           "notNull": true,
@@ -450,14 +450,6 @@
         },
         "email_verified": {
           "name": "email_verified",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": false
-        },
-        "email_free": {
-          "name": "email_free",
           "type": "integer",
           "primaryKey": false,
           "notNull": true,

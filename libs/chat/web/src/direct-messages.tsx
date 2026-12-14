@@ -221,7 +221,7 @@ export function DirectConversationPage({ community, initial, contextMessageId, n
     pins: false,
     sharing: false,
     photos: true,
-    ownerRemoval: false,
+    moderation: false,
     placeholder: "Message " + name,
     composerNotice: <ComposerNotice community={community} conversation={conversation} onChanged={setConversation} />,
     header: () => <ConversationHeader community={community} conversation={conversation} navigate={navigate} onChanged={setConversation} />,

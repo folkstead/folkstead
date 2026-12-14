@@ -5,8 +5,9 @@
 .admin-prose p:last-child a { display: inline-flex; align-items: center; min-height: 44px; }
 .logo-current { display: flex; align-items: center; gap: 12px; }
 .logo-current .mark { margin: 0; }
+.appearance-settings .theme-field legend { font-size: var(--type-label-size); font-weight: var(--type-label-weight); line-height: var(--type-label-line); margin-bottom: var(--field-gap); }
 .appearance-preview { display: grid; gap: var(--space-3); min-width: 0; }
-.appearance-preview-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.appearance-preview-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); }
 .appearance-preview-head h2 { margin: 0; }
 /* A nested mode scope paints its own canvas and text color; the accent top edge comes from .preview. */
 .appearance-sample { background: var(--background); color: var(--foreground); border-color: var(--border); border-top-color: var(--primary); overflow-wrap: anywhere; }
@@ -18,7 +19,7 @@
 .appearance-sample-tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--border); }
 .appearance-sample-tabs span { margin-bottom: -1px; padding: 8px 10px; border-bottom: 2px solid transparent; color: var(--muted-foreground); font-size: .875rem; font-weight: 600; }
 .appearance-sample-tabs span[data-current] { border-bottom-color: var(--primary); color: var(--primary); }
-.appearance-sample-featured { display: grid; gap: 6px; padding: 14px; border-top: 3px solid var(--primary); border-radius: var(--radius-md); background: var(--secondary); }
+.appearance-sample-featured { padding: 14px; border-radius: var(--radius-md); }
 .appearance-sample-card { display: grid; gap: 10px; padding: 14px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--card); box-shadow: var(--elevation-1); }
 .appearance-sample-link { color: var(--primary); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: .2em; }
 .appearance-sample-body .button { min-height: 36px; padding: 6px 12px; font-size: .875rem; cursor: default; }
@@ -40,12 +41,23 @@
 .navigation-list > li:first-child { border-top: 0; }
 .navigation-list > li[data-dragging] { opacity: .6; }
 .navigation-handle { display: grid; place-items: center; width: 24px; height: 44px; color: var(--muted-foreground); cursor: grab; touch-action: none; }
-.navigation-name { flex: 1 1 6rem; min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
+.navigation-name { flex: 1 1 6rem; min-width: 0; font-size: var(--type-item-size); line-height: var(--type-item-line); font-weight: var(--type-item-weight); overflow-wrap: anywhere; }
 .navigation-fixed .navigation-name { padding-inline-start: 32px; }
-.navigation-placement { color: var(--muted-foreground); font-size: .875rem; }
+.navigation-placement { color: var(--muted-foreground); font-size: var(--type-support-size); line-height: var(--type-support-line); }
 .navigation-note { flex: 1 0 100%; margin: 0 0 var(--space-2); padding-inline-start: 32px; }
 .navigation-preview { display: grid; gap: var(--space-3); min-width: 0; }
 .navigation-preview h2 { margin: 0; }
 .navigation-bar { list-style: none; margin: 0; padding: 0; display: flex; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--card); overflow: hidden; }
 .navigation-bar > li { flex: 1 1 0; min-width: 0; padding: var(--space-3) var(--space-1); text-align: center; font-size: .875rem; font-weight: 600; overflow-wrap: anywhere; }
 .navigation-bar > li:first-child { color: var(--primary); }
+.member-access h2, .report-review h2 { margin: 0; }
+.member-access p, .report-review :is(p, blockquote) { max-inline-size: 65ch; overflow-wrap: anywhere; }
+.invitation-layout .preview-title { overflow-wrap: anywhere; }
+.report-review .item-title { color: inherit; }
+
+.admin-role-summary { margin-block-end: var(--space-3); }
+.member-access-header { justify-content: space-between; }
+.member-access .segmented { max-inline-size: 100%; flex-wrap: wrap; }
+.admin-permission-options { display: grid; position: relative; gap: var(--space-1); }
+.admin-permission-options > .spinner { position: absolute; inset-block-start: var(--space-2); inset-inline-end: var(--space-2); }
+.member-rows .confirm-inset h3 { margin: 0; }

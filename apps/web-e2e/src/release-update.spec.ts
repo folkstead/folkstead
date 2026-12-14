@@ -48,8 +48,11 @@ test("a newer release waits for unsaved input and other dialogs, then refreshes 
   await expect(update).toBeVisible();
 
   // Only the newer releases, newest first, within the phone viewport.
+  await expect(update.getByRole("heading", { name: "A new version is available", level: 2 })).toBeVisible();
   await expect(update.getByRole("heading", { level: 3 })).toHaveText(["v1.11.0", "v1.10.0", "v1.2.0"]);
-  await expect(update.getByText("Release notes 0")).toBeVisible();
+  const note = update.getByText("Release notes 0", { exact: true });
+  await expect(note).toBeVisible();
+  await expect(note).toHaveCSS("font-size", "16px");
   await expect(update.getByRole("button", { name: "OK, refresh", exact: true })).toBeFocused();
   await expect(update.getByRole("region", { name: "What changed" })).not.toBeFocused();
   await expect(update.getByText("Release notes 3")).toHaveCount(0);

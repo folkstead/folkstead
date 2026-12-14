@@ -10,7 +10,7 @@ import { AdminSection } from "./community-admin";
 
 const reportsPath = (community: Community) => communityPath(community.id) + "/chat/reports";
 
-/** Owner review of the reports about other members' messages; the Admin section hides it from everyone else. */
+/** Community moderation of reports about other members' messages; the Admin section hides it from everyone else. */
 export function CommunityReportsPage({ community, initial }: { community: Community; initial: ChatReportList }) {
   const base = reportsPath(community);
   return <>
@@ -44,6 +44,6 @@ export function CommunityReportPage({ community, initial }: { community: Communi
     <ReportDetailView key={initial.id} initial={initial} path={reportsPath(community) + "/" + encodeURIComponent(initial.id)}
       schema={chatReportDetailSchema} outcomes={(report) => report.feed === "direct" ? directOwnerOutcomes : ownerOutcomes}
       messageLink={(report) => <MessageLink community={community} report={report} />}
-      guidance={<p className="hint">{initial.feed === "direct" || !inChat(community, initial) ? "To act, go to " : "To act, open the message in Chat or go to "}<Link to="/c/$slug/admin/members-and-invitations" params={{ slug: community.slug }}>Members &amp; Invitations</Link>, then come back to record what you decided.</p>} />
+      guidance={<p>{initial.feed === "direct" || !inChat(community, initial) ? "To act, go to " : "To act, open the message in Chat or go to "}<Link to="/c/$slug/admin/members-and-invitations" params={{ slug: community.slug }}>Members &amp; Invitations</Link>, then come back to record what you decided.</p>} />
   </AdminSection>;
 }

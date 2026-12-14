@@ -87,11 +87,13 @@ test("members share a date with selected members and the owner's policy controls
 
     await page.goto("/c/circle-dates/admin/members-and-invitations");
     const access = page.getByRole("region", { name: "Member Access", exact: true });
-    await access.getByRole("button", { name: "Suspend Rae Recipient", exact: true }).click();
+    await access.getByRole("button", { name: "Manage Rae Recipient", exact: true }).click();
+    await access.getByRole("button", { name: "Suspend access", exact: true }).click();
     await access.getByRole("button", { name: "Confirm suspension", exact: true }).click();
     await expect(page.getByText("Rae Recipient’s access suspended.", { exact: true })).toBeVisible();
     await access.getByRole("button", { name: "Suspended", exact: true }).click();
-    await access.getByRole("button", { name: "Restore Rae Recipient", exact: true }).click();
+    await access.getByRole("button", { name: "Manage Rae Recipient", exact: true }).click();
+    await access.getByRole("button", { name: "Restore access", exact: true }).click();
     await access.getByRole("button", { name: "Confirm restoration", exact: true }).click();
     await expect(page.getByText("Rae Recipient’s access restored.", { exact: true })).toBeVisible();
     await recipient.goto(link);

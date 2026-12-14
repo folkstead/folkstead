@@ -32,6 +32,13 @@ import { StaffModule } from "./staff/staff.module.js";
 import type { MailService } from "#platform/api";
 import { APP_CONFIG, AUTH, MAIL, SessionGuard, platformAccount, readPlatformSession, MembershipGuard, DATABASE, memberExtensions, ScheduledPostsModule } from "#platform/api";
 import { DirectMessagesModule, directMessageBlocks } from "#direct-messages/api";
+import { NotificationPreferences } from "./notifications/notification-preferences.js";
+import { NotificationsController } from "./notifications/notifications.controller.js";
+import { PushDevices } from "./notifications/push-devices.js";
+import { PushFocus } from "./notifications/push-focus.js";
+import { syntheticPushProvider, webPushProvider } from "./notifications/push-provider.js";
+import type { PushProvider } from "./notifications/push-provider.js";
+import { PushQueue, queueDirectMessagePush } from "./notifications/push-queue.js";
 
 @Controller("api")
 class PlatformController {
@@ -43,7 +50,8 @@ class PlatformController {
   @Get("session")
   @UseGuards(SessionGuard)
   session(@Req() request: Request) {
-    return platformAccount(request);
+    const { id, email } = platformAccount(request);
+    return { id, email };
   }
 }
 
@@ -54,6 +62,7 @@ class AppModule {
     config: AppConfig,
     mail: MailService,
     auth: PlatformAuth,
+    testPush?: PushProvider,
   ): DynamicModule {
     // What features add to members, bound once: who blocks whom, the badges beside a name, and what a feature does when a member's access changes.
     const members = memberExtensions({ blocks: directMessageBlocks, badges: [availableToCallBadge], lifecycle: [profileDatesLifecycle, availableToCallLifecycle, chatLifecycle] });
@@ -64,7 +73,12 @@ class AppModule {
     const meetups = MeetupsModule.register(database.db, auth, chatPosts, members, scheduled, config.attendanceNoticeDelayMs);
     const photos = MessagePhotosModule.register(database.db, config);
     const conversations = ConversationsModule.register(database.db, auth, photos);
-    const directMessages = DirectMessagesModule.register(database.db, auth, photos);
+    const pushDevices = new PushDevices(database.db, config);
+    const pushFocus = new PushFocus();
+    const push = pushDevices.availability() === "available"
+      ? testPush ?? (config.webPush === "web" ? webPushProvider(config.origin) : syntheticPushProvider)
+      : undefined;
+    const directMessages = DirectMessagesModule.register(database.db, auth, photos, push && queueDirectMessagePush(pushFocus));
     // What a Chat message can carry is listed here, not imported by Chat.
     const shareables = chatShareablesFrom([conversations, meetups], [DiscussionsShareable, MeetupsShareable]);
     const chat = ChatModule.register(database.db, auth, config, shareables);
@@ -78,7 +92,7 @@ class AppModule {
         UsualTimesModule.register(database.db, auth), ProfileDatesModule.register(database.db, auth, members, scheduled),
         communities, InvitationsModule.register(database.db, auth, config, mail, communities, members, chatPosts),
         MembersModule.register(database.db, auth, config, members)],
-      controllers: [PlatformController],
+      controllers: [PlatformController, NotificationsController],
       providers: [
         { provide: APP_CONFIG, useValue: config },
         { provide: DATABASE, useValue: database.db },
@@ -87,12 +101,16 @@ class AppModule {
         SessionGuard,
         MembershipGuard,
         InvitationEnrollment,
+        NotificationPreferences,
+        { provide: PushDevices, useValue: pushDevices },
+        { provide: PushFocus, useValue: pushFocus },
+        { provide: PushQueue, useValue: new PushQueue(database.db, pushFocus, push, testPush === undefined) },
       ],
     };
   }
 }
 
-export async function createApp(config: AppConfig, mail: MailService, inbox?: TestInbox) {
+export async function createApp(config: AppConfig, mail: MailService, inbox?: TestInbox, testPush?: PushProvider) {
   const database = openDatabase(config.databasePath);
   const adapter = new ExpressAdapter();
   const server = adapter.getInstance<ReturnType<typeof express>>();
@@ -188,7 +206,7 @@ export async function createApp(config: AppConfig, mail: MailService, inbox?: Te
       );
     });
     const app = await NestFactory.create<NestExpressApplication>(
-      AppModule.register(database, config, mail, auth),
+      AppModule.register(database, config, mail, auth, testPush),
       adapter,
       { logger: false, abortOnError: false },
     );

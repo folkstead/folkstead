@@ -29,16 +29,18 @@ it("refreshes member access without showing an older roster after a suspension",
   const app = await visit("/c/sunday-table/admin/members-and-invitations");
   rows = [active];
   await interact(() => { void app.invalidate(); });
-  expect(button("Suspend Neighbor")).toBeDefined();
+  expect(button("Manage")).toBeDefined();
 
-  await interact(() => button("Suspend Neighbor")?.click());
+  await interact(() => button("Manage")?.click());
+  await interact(() => button("Suspend access")?.click());
   delayNextRead = true;
   await interact(() => { void app.invalidate(); });
   await interact(() => button("Confirm suspension")?.click());
   await interact(() => olderRead.resolve(Response.json({ members: [active] })));
-  expect(button("Suspend Neighbor")).toBeUndefined();
+  expect(button("Manage")).toBeUndefined();
   await interact(() => button("Suspended")?.click());
-  expect(button("Restore Neighbor")).toBeDefined();
+  await interact(() => button("Manage")?.click());
+  expect(button("Restore access")).toBeDefined();
 });
 
 function mockAdmin(chatHistory: { value: string; patch?: (body: unknown) => Response } = { value: "all" }) {
@@ -46,6 +48,7 @@ function mockAdmin(chatHistory: { value: string; patch?: (body: unknown) => Resp
   return mockApi((url, options) => {
     if (url === "/api/communities/" + first.slug) return Response.json(first);
     if (url === base + "/invitations") return Response.json([]);
+    if (url === base + "/notifications/limit") return Response.json({ limit: "full" });
     if (url === base + "/settings/chat-history") {
       return options?.method === "PATCH" && chatHistory.patch ? chatHistory.patch(JSON.parse(typeof options.body === "string" ? options.body : "null")) : Response.json({ chatHistory: chatHistory.value });
     }
@@ -162,7 +165,7 @@ it("gives Admin pages a breadcrumb link with a decorative chevron", async () => 
   expect(back?.parentElement?.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
   expect(container.querySelector(".eyebrow")?.textContent).toBe("Sunday Table");
   const headings = Array.from(container.querySelectorAll(".panel-heading"), (heading) => [heading.querySelector("h2")?.textContent, heading.querySelector(".icon-tile")?.getAttribute("data-icon")]);
-  expect(headings).toEqual([["Joining the Community", "users"], ["Community Visibility", "shield"], ["Chat History", "chat"], ["Direct Messages and Photos", "chat"], ["Profile Fields", "calendar"]]);
+  expect(headings).toEqual([["Notification Detail", "shield"], ["Joining the Community", "users"], ["Community Visibility", "shield"], ["Chat History", "chat"], ["Direct Messages and Photos", "chat"], ["Profile Fields", "calendar"]]);
   expect(container.textContent).toContain("Text, Link, and Choice fields, such as Volunteer interests, are Community Visible: a member\u2019s details appear on their profile for Community Members only after they confirm, and they can save a draft first or leave the field blank.");
 });
 
@@ -198,7 +201,7 @@ const chooseHistory = (name: string) => interact(() => historyRadio(name)?.click
 it("shows the Chat history rule as a labelled radio group with its effect on current members", async () => {
   mockAdmin();
   await visit("/c/sunday-table/admin/privacy-and-access");
-  const group = element("fieldset", HTMLFieldSetElement);
+  const group = element('form[aria-labelledby="chat-history-heading"] fieldset', HTMLFieldSetElement);
   expect(group.querySelector("legend")?.textContent).toBe("Chat history for new members");
   expect(Array.from(group.querySelectorAll("label"), (label) => label.textContent?.trim())).toEqual(["All messages", afterJoin]);
   expect(historyRadio("All messages")?.checked).toBe(true);
@@ -272,16 +275,18 @@ it("shows member access as a switch with avatar rows, status chips, and an in-ro
   const row = element(".member-row", HTMLElement);
   expect(row.querySelectorAll('.avatar[aria-hidden="true"]')).toHaveLength(1);
   expect(row.querySelector('.chip[data-tone="success"]')?.textContent).toBe("Active");
-  const suspend = row.querySelector("button.button--danger");
-  expect(suspend?.textContent).toBe("Suspend Neighbor");
-  await interact(() => suspend instanceof HTMLElement ? suspend.click() : undefined);
+  const manage = row.querySelector<HTMLButtonElement>('button[aria-label="Manage Neighbor"]');
+  expect(manage?.textContent).toBe("Manage");
+  await interact(() => manage?.click());
+  await interact(() => button("Suspend access")?.click());
   const inset = element(".confirm-inset", HTMLElement);
+  expect(document.activeElement).toBe(inset.querySelector("h3"));
   expect(inset.querySelector("button.button--danger")?.textContent).toBe("Confirm suspension");
   expect(inset.querySelector("button.button--quiet")?.textContent).toBe("Cancel");
   await interact(() => button("Cancel")?.click());
-  expect(container.querySelector(".confirm-inset")).toBeNull();
-  expect(document.activeElement).toBe(suspend);
-  await interact(() => suspend instanceof HTMLElement ? suspend.click() : undefined);
+  expect(button("Confirm suspension")).toBeUndefined();
+  expect(document.activeElement).toBe(manage);
+  await interact(() => button("Suspend access")?.click());
   await interact(() => button("Confirm suspension")?.click());
   expect(container.querySelector(".toast")?.textContent).toContain("Neighbor’s access suspended.");
   expect(document.activeElement).toBe(document.getElementById("member-access-heading"));

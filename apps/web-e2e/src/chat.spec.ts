@@ -557,6 +557,17 @@ test("Markdown renders in Chat and Discussions while quotes and search results s
   await expect(link).toHaveAttribute("rel", "noopener noreferrer nofollow");
   await expect(formatted.getByRole("link")).toHaveCount(1);
   await expect(formatted.locator(".message-text")).toContainText("bad");
+  const timestamp = formatted.locator("time");
+  await expect(timestamp).toHaveCSS("font-size", "13px");
+  await expect(timestamp).toHaveCSS("font-weight", "400");
+  await expect(timestamp).toHaveCSS("font-variant-numeric", "tabular-nums");
+  const sender = formatted.getByText("Format owner", { exact: true });
+  await expect(sender).toHaveCSS("font-size", "14px");
+  await expect(sender).toHaveCSS("font-weight", "600");
+  await expect(formatted.locator(".message-text")).toHaveCSS("font-size", "16px");
+  const divider = page.getByRole("separator", { name: "Today", exact: true });
+  await expect(divider).toHaveCSS("font-size", "12px");
+  await expect(divider).toHaveCSS("font-weight", "600");
 
   await (await openMessageActions(formatted)).sheet.getByRole("button", { name: "Reply", exact: true }).click();
   await expect(page.locator(".chat-replying")).toContainText("Replying to Format owner: Bold and soft with https://example.com and bad");
@@ -564,6 +575,8 @@ test("Markdown renders in Chat and Discussions while quotes and search results s
   const quote = message(page, "Noted.").locator(".chat-quote");
   await expect(quote).toContainText("Bold and soft with https://example.com and bad");
   await expect(quote).not.toContainText("*");
+  await expect(quote.getByText("Bold and soft with https://example.com and bad")).toHaveCSS("line-height", "21px");
+  expect((await quote.getByRole("link").boundingBox())?.height).toBeGreaterThanOrEqual(44);
 
   await page.getByRole("link", { name: "Search Messages" }).click();
   await page.getByLabel("Search messages", { exact: true }).fill("bold");

@@ -126,135 +126,122 @@ Rules:
 
 ### Slice 2: Home and community dashboards
 
-- **Status:** in progress
+- **Status:** merged in #306
 - **Depends on:** Slice 1
 - **Merge:** on green
 
-Picked for a build by the user on 2026-12-13.
+Home now emphasizes the event name and start time. Meetups
+and the Appearance sample share the same featured treatment. Dashboard rows
+and community cards keep community names visible alongside their details.
 
-Mockup: [Home comparison, Proposed selected](mockups/ui-hierarchy/2.html)
+Rules:
 
-**Outcome** Apply Decision 1 to Community Home. Keep the focusable Next Meetup
-h2 and its id. Use a decorative bare 18px calendar there only. Update the
-guide's icon exceptions and retain the tiles on all other Home panel headings.
-Render the loaded event name as an h3 below that h2. Give its time foreground
-body text and match both skeleton lines to their loaded sizes without creating
-an empty heading. Keep the existing actions.
-
-Own the shared Home and Meetups featured rule, the Admin Appearance sample
-and the guide's featured surface row together. Replace the 3px stripe with
-a 1px primary top edge on secondary fill. Use the primary 14px/600 label
-for Next Meetup and Next Confirmed Meetup. Keep the latter text-only.
-Align title, time and count in dashboard rows and Your Communities cards.
-Retain community identity on every cross-community result.
-
-**Changes for members** The next event is easy to spot. Reply and unread rows
-remain compact and show which community they belong to where needed.
-
-**Verify** Run home-meetup-updates and dashboard journeys. Dismiss the final
-update and check focus. Check the loaded heading outline, loading height,
-Meetups list and Appearance preview in both modes with meetups and community-admin.
-Compare no event, a long event and several communities
-with similar names. Keep the mockup's comparison controls out of the app.
+- Use `.featured-surface` for the secondary fill and 1px primary top edge,
+  `.featured-label` for the category and `.featured-title` for the event name.
+- Keep Home's Next Meetup h2 as the focus target after the last dismissal.
+  Only this heading has a bare 18px calendar. Next Confirmed Meetup stays
+  text only. Use an h3 for a loaded event and match both loading lines to
+  the title and body-sized time.
+- Keep the community name and mark on cross-community rows, tabular times
+  in the agenda and 4px between titles and details.
 
 ### Slice 3: Shell and account journeys
 
-- **Status:** in progress
+- **Status:** merged in #307
 - **Depends on:** Slice 1
 - **Merge:** on green
 
-Picked for a build by the user on 2026-12-13.
+The shell now uses consistent type for navigation, menus and breadcrumbs.
+Account pages use the shared page header, keep guidance beside each field
+and show progress inside the active button. Long community names wrap when
+creating or joining a community.
 
-**Outcome** Align shell, switcher, menus, sticky title, breadcrumbs, tabs and
-phone bar in the web app. Apply shared page and form roles to sign-in, recovery,
-invitations, onboarding, community creation and notification settings.
-Slice 4 owns Usual Times, including its account route.
-Keep compact chrome distinct from page content and errors beside their fields.
+Rules:
 
-**Changes for members** Location and primary action remain clear through sign-in,
-joining and switching communities.
-
-**Verify** Run first-community, sticky-header and mobile-nav. Scroll a wrapped
-title past the header and back, follow a parent, open More and return focus.
-Check a failed invitation and a slow submit without releasing stale actions.
+- Use 15px/600 for menu destinations and resting tabs, 14px for docked tabs
+  and a 17px bold serif title when the page heading scrolls off a phone.
+- Keep the shared page header spacing. Leave 4px between a preview title
+  and its detail. Show invitation consequences in body text.
+- Keep the account menu scrollable on short screens. Keep focus on Try again
+  while the switcher retries or fails again. When the list loads, return
+  focus to the trigger only if Try again still had focus.
 
 ### Slice 4: Meetups and scheduling
 
-- **Status:** in progress
+- **Status:** merged in #313
 - **Depends on:** Slice 2
 - **Merge:** on green
 
-Picked for a build by the user on 2026-12-13.
+Meetup details and ballots now put the time or duration before the
+description. Saved replies stand out from organizer credits. Usual Times
+explains who can see availability before the grid.
 
-**Outcome** Preserve the featured treatment from Slices 1 and 2. Align
-ordinary cards, detail, organizer, time zone, location, status, reply controls,
-editor, ballots, availability and feedback in Meetups and Usual Times. Keep
-time and response state readable above ancillary notes. Preserve current defaults.
+Rules:
 
-**Changes for members** The same event has consistent emphasis on Home and
-Meetups. People can distinguish when it starts from who organized it.
-
-**Verify** Run meetups, meetup-ballots and usual-times. Check a long hybrid
-location, changed proposal, selected reply and organizer view across time zones.
+- Keep ordinary event titles and times 4px apart, even when status wraps.
+  Match the featured title and time on Home and Meetups.
+- Use tabular digits for times on ordinary cards, in details, in ballots
+  and in schedule comparisons.
+- Show the saved reply in foreground body text before organizer metadata.
+  Keep it distinct from an unsaved selection and the event status chip.
+- Keep account-wide scope and privacy guidance together above Usual Times.
+  Give day and time buttons the same visible control edge as individual slots.
 
 ### Slice 5: Chat and discussions
 
-- **Status:** in progress
+- **Status:** merged in #310
 - **Depends on:** Slice 1
 - **Merge:** on green
 
-Picked for a build by the user on 2026-12-13.
+Chat now distinguishes senders, messages, quotes, shared items and timestamps
+while keeping its compact header and composer. The whole discussion row opens
+the topic, with activity just below the title and a two-line excerpt.
 
-**Outcome** Keep Chat's dedicated header, timeline and composer compact.
-Separate sender, message, quoted text, attachment, time and delivery state.
-Apply item, excerpt and attribution roles to discussion lists and full body
-type to topics and replies. Keep existing preview clamps confined to previews.
+Rules:
 
-**Changes for members** Messages lead over timestamps. An unread marker, failed
-send or topic outcome remains distinguishable without relying on color.
-
-**Verify** Run Chat and discussion journeys. Check a long quote, photo, unread
-boundary, retry, keyboard-open phone composer and return to the scroll position.
-Switch community with a draft and check isolation.
+- Use label type for Chat senders and shared item kinds, item type for linked
+  titles, support type for quotes, metadata for times and captions for dividers.
+- Keep discussion activity 4px below the title. Use body type for excerpts,
+  messages, topics, outcomes and replies. Limit lines only in previews.
+- Keep sender and quote targets at least 44px tall and failed sends readable
+  alongside Retry and Discard.
 
 ### Slice 6: Members and profiles
 
-- **Status:** in progress
+- **Status:** merged in #308
 - **Depends on:** Slice 1
 - **Merge:** on green
 
-Picked for a build by the user on 2026-12-13.
+Directory names now lead each row and long badges wrap on phones. Profiles
+group photos, field values and sharing choices with their controls. Both date
+selectors point to the same validation error.
 
-**Outcome** Align directory names, avatars and badges, profile sections, photos,
-contact details, custom fields and date editors. Separate value, visibility,
-consent and validation. Keep field groups and their save controls together.
+Rules:
 
-**Changes for members** Names lead each row. People can tell what they are
-sharing and with whom before saving.
-
-**Verify** Run member-names, profile-contacts and profile-dates. Compare self,
-another member and a hidden field, long badges at 320px and a failed save.
+- Use item type for directory names and supporting text for “(You)”. Leave
+  24px between the complete profile header, including badges, and the first panel.
+- Keep the audience explanation with its selector and the save action with
+  its field. Keep celebration consent separate from date visibility.
 
 ### Slice 7: Administration and reading pages
 
-- **Status:** in progress
+- **Status:** merged in #305
 - **Depends on:** Slice 1
 - **Merge:** on green
 
-Picked for a build by the user on 2026-12-13.
+Admin settings and reports distinguish consequences from hints and dates.
+Owners confirm invitation revocation in the recipient's row. The changelog
+and update dialog share version headings and readable release notes.
 
-**Outcome** Align Admin landing rows, settings, invitations, moderation,
-the controls around the Appearance sample and Staff reports. Keep platform
-and community scope explicit. Use shared confirmation and danger treatments.
-Give the changelog and release notes ordered headings and prose up to 65ch.
-Future [Help and community pages](help-and-community-pages.md) remain separate.
+Rules:
 
-**Changes for members** Guidance is easier to skim. Administrators can
-distinguish a setting's current value, consequences and destructive actions.
-
-**Verify** Run community-admin, member-access, changelog and release-update.
-Check a long community name in Appearance, dialog cancellation and focus return.
-Compare administrator and ordinary member access without exposing private data.
+- Keep member names and invitation addresses in foreground item type. Let long
+  names, addresses and actions wrap. On cancellation, return focus to Revoke
+  or to Refresh invitations when the list is stale.
+- Show the community and feed on Staff reports. Keep dates on a separate
+  metadata line and explain what resolving a report does beside the controls.
+- Use an h2 for each release dialog and an h3 for each version. Keep release
+  notes in body type up to 65ch wide and match their loading placeholders.
 
 ### Slice 8: Cross-screen review
 

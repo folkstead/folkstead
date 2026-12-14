@@ -8,6 +8,7 @@ import type { MentionSuggestionsQuery } from "#contracts/mention";
 import type { DashboardUnreadCommunities } from "#communities/contracts";
 import { dashboardCommunityColumns, projectDashboardCommunity } from "#communities/api";
 import type { Database, FeatureRow } from "#platform/api";
+import { canAdminister, hasAdminPermission } from "#contracts/community";
 import { messageExcerpt } from "#contracts/message-markdown";
 import { chatMeetupQuote, chatPhotoQuote, chatThreadQuote } from "#chat/contracts";
 import { celebrationMilestoneLabel, chatQuoteExcerptLength } from "#contracts/chat";
@@ -20,7 +21,7 @@ import { ChatFeedWakeups, recordChatChange, reserveSequence } from "./feed-chang
 import { chatMentionAliases, clearChatMentions, readChatMentions, replaceChatMentions } from "./mentions.js";
 import { CHAT_SHAREABLES, chatShareable, ChatArrivals, encodePageCursor, fingerprint, mentionSuggestions, noMentions, pageCursor, requirePhotos, resolveMentions } from "#messaging/api";
 import type { AnyChatShareable } from "#messaging/api";
-import { activeCommunityMember, DATABASE, featureEnabled, photoVersion, requireFeature } from "#platform/api";
+import { activeCommunityMember, DATABASE, featureEnabled, photoVersion, requireFeature, storedAdminPermissions } from "#platform/api";
 import { community, communityLogo, memberPhoto, membership, user } from "#platform/api/schema";
 
 type ReadDatabase = Pick<Database, "select">;
@@ -54,7 +55,7 @@ function unreadMessages(
   );
 }
 
-// The active member, whatever Chat's switch says. Only the owner's report pages use it alone, so open reports stay reachable while Chat is off.
+// The active member, whatever Chat's switch says. Report review uses it alone, so open reports stay reachable while Chat is off.
 function activeMember(db: ReadDatabase, accountId: string, communityId: string): Member {
   const row = db.select({ membership, community }).from(membership).innerJoin(user, eq(user.id, membership.accountId))
     .innerJoin(community, eq(community.id, membership.communityId)).where(and(
@@ -378,7 +379,6 @@ export class ChatService {
 
   edit(accountId: string, communityId: string, feed: ChatFeed, messageId: string, input: EditChatMessage): ChatMessage {
     return this.mutate(accountId, communityId, feed, messageId, "edit", input, (tx, member, row) => {
-      this.requirePosting(member, feed);
       if (row.authorId !== member.id) throw missingMessage();
       const now = new Date();
       // Resolved again from the new text; the old text of each member mentioned before still resolves while they are active.
@@ -395,7 +395,7 @@ export class ChatService {
   async remove(accountId: string, communityId: string, feed: ChatFeed, messageId: string, input: RemoveChatMessage): Promise<ChatMessage> {
     const removed = this.mutate(accountId, communityId, feed, messageId, "remove", input, (tx, member, row) => {
       const removesOther = row.authorId !== member.id;
-      if (removesOther && member.role !== "owner") throw missingMessage();
+      if (removesOther && !canAdminister(member.role)) throw missingMessage();
       if (removesOther && !input.reason) throw new BadRequestException({ code: "MODERATION_REASON_REQUIRED" });
       const now = new Date();
       const updated = tx.update(chatMessage).set({ body: null, version: row.version + 1, updatedAt: now, removedAt: now,
@@ -526,6 +526,7 @@ export class ChatService {
       const member = requireFeedMember(tx, accountId, communityId, feed);
       const floors = historyFloors(tx, communityId, member.id);
       if (kind === "pin" && member.role !== "owner") throw missingMessage();
+      if (kind === "edit") this.requirePosting(member, feed);
       const receipt = tx.select().from(chatMutation).where(and(
         eq(chatMutation.communityId, communityId), eq(chatMutation.feed, feed),
         eq(chatMutation.memberId, member.id), eq(chatMutation.operationKey, input.operationKey),
@@ -537,7 +538,7 @@ export class ChatService {
         const replay = tx.select().from(chatMessage).where(and(
           eq(chatMessage.communityId, communityId), eq(chatMessage.feed, feed), eq(chatMessage.id, messageId),
         )).get();
-        if (!replay) throw missingMessage();
+        if (!replay || (kind === "remove" && replay.authorId !== member.id && !canAdminister(member.role))) throw missingMessage();
         return { message: this.project(tx, member, floors, replay), changed: false };
       }
       const row = tx.select().from(chatMessage).where(and(
@@ -737,9 +738,9 @@ export class ChatService {
     return photo && !meetupShared ? null : chatMeetupQuote;
   }
 
-  // Everyone posts in Community Chat; only the owner posts in Announcements.
+  // Everyone posts in Community Chat. The owner can delegate posting in Announcements.
   canPost(member: Member, feed: ChatFeed) {
-    return feed !== "announcements" || member.role === "owner";
+    return feed !== "announcements" || hasAdminPermission({ role: member.role, adminPermissions: storedAdminPermissions(member.community) }, "announcements");
   }
 
   requirePosting(member: Member, feed: ChatFeed) {

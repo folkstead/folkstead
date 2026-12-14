@@ -18,10 +18,12 @@ export function UsualTimesPage({ initial, onSignedOut }: { initial: SelfUsualTim
           if (writes.pending) return;
           writes.save(draft, (result) => { setSaved(result.slots); setDraft(result.slots); });
         }}>
+        <div className="stack-tight">
+          <p>{usualTimesCopy.scope}</p>
+          <p>{usualTimesCopy.privacy}</p>
+          <p className="hint">{usualTimesCopy.availableToCall}</p>
+        </div>
         <UsualTimesGrid value={draft} onChange={setDraft} disabled={writes.pending} />
-        <p className="hint">{usualTimesCopy.scope}</p>
-        <p className="hint">{usualTimesCopy.privacy}</p>
-        <p className="hint">{usualTimesCopy.availableToCall}</p>
         <InlineError>{writes.error}</InlineError>
         <div className="row"><Button type="submit" disabled={writes.pending}>Save times</Button></div>
       </form>

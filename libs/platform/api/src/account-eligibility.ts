@@ -1,4 +1,5 @@
 import { and, eq, or, sql } from "drizzle-orm";
+import type { AnySQLiteColumn } from "drizzle-orm/sqlite-core";
 import type { Database } from "./database.js";
 import { user } from "./schema.js";
 
@@ -12,11 +13,15 @@ export function isPlaceholderEmail(email: string) {
   return email.trim().toLowerCase().endsWith(placeholderDomain);
 }
 
-export function activePlatformAccount() {
-  return and(eq(user.status, "active"), or(
-    and(eq(user.emailVerified, true), sql`substr(lower(trim(${user.email})), ${-placeholderDomain.length}) <> ${placeholderDomain}`),
+type AccountColumns = {
+  [Key in "id" | "status" | "email" | "emailVerified" | "emailFree"]: AnySQLiteColumn<{ data: (typeof user.$inferSelect)[Key] }>;
+};
+
+export function activePlatformAccount(account: AccountColumns = user) {
+  return and(eq(account.status, "active"), or(
+    and(eq(account.emailVerified, true), sql`substr(lower(trim(${account.email})), ${-placeholderDomain.length}) <> ${placeholderDomain}`),
     // The admission marker distinguishes an email-free account from an unverified email signup.
-    and(eq(user.emailFree, true), eq(user.emailVerified, false), sql`${user.email} = ${user.id} || ${placeholderDomain}`),
+    and(eq(account.emailFree, true), eq(account.emailVerified, false), sql`${account.email} = ${account.id} || ${placeholderDomain}`),
   ));
 }
 

@@ -78,6 +78,8 @@ it("restricts policy changes to eligible owners and preserves existing access af
   settings.updateEmailPolicy(owner.accountId, communityId, optional, required);
   expect(eligible(member.accountId)).toEqual({ id: member.accountId, email: null });
 
+  app.db.update(membership).set({ role: "admin" }).where(eq(membership.id, memberId)).run();
+  expect(() => settings.updateEmailPolicy(member.accountId, communityId, optional, optional)).toThrow();
   app.db.update(membership).set({ role: "owner" }).where(eq(membership.id, memberId)).run();
   expect(() => settings.updateEmailPolicy(member.accountId, communityId, required, optional)).toThrow();
   expect(readPolicy()).toBe(optional);
