@@ -287,6 +287,13 @@ revocation. Validate files before writing and remove staged files on failure.
   denial, scoped IDs, dry-run cleanup, and rollback after a late write failure.
   [Legacy date handling](https://github.com/octadecimal/virtue-crew/blob/71c6764517b55f441280e99d41a2d116b75b2beb/server/src/members.ts#L465-L481), [legacy photo handling](https://github.com/octadecimal/virtue-crew/blob/71c6764517b55f441280e99d41a2d116b75b2beb/server/src/profile-photo.ts#L6-L37)
 
+Run `pnpm migration:synthetic-identities --fixture profiles` to reconcile
+profiles alongside Chat and ordinary Meetups. The fixture exercises private
+choices, selected and community-wide contacts, unsupported values, a block on
+an existing conversation, a block without history, and a suspended member's
+photo. The old photo resolves through the community's member mapping because
+the legacy table has one photo per member.
+
 ### Slice 2 · Chat and direct history
 
 - **Status:** merged in #338

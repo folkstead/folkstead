@@ -3,6 +3,9 @@ import type { countChatHistory } from "./chat-history-reconciliation.js";
 import type { prepareChatHistory } from "./prepare-chat-history.js";
 import type { ReferenceKind, SyntheticCommunity, SyntheticReference } from "./synthetic-fixtures.js";
 import type { MeetupDestinationCounts, prepareMeetupHistory } from "./import-meetups.js";
+import type { PreparedProfiles } from "./prepare-profiles.js";
+import { profileReport } from "./profile-reconciliation.js";
+import type { ProfileDestinationCounts } from "./write-profiles.js";
 
 type SourceKind = ReferenceKind | "members" | "passwords" | "googleLinks" | "terms" | "meetups";
 
@@ -61,14 +64,17 @@ interface ImportEvidence {
   chat?: ReturnType<typeof prepareChatHistory> | undefined;
   checkedChat?: ReturnType<typeof countChatHistory> | undefined;
   invalidReferences?: ReadonlySet<SyntheticReference>;
+  profiles?: PreparedProfiles | undefined;
+  checkedProfiles?: ProfileDestinationCounts | undefined;
 }
 
 const emptyDestination: DestinationCounts = { communities: 0, accounts: 0, memberships: 0, mappings: 0, credentials: 0, sessions: 0 };
 const emptyMeetups: MeetupDestinationCounts = { meetups: 0, meetupMappings: 0, meetupReplies: 0, meetupAttendanceNoticesDue: 0 };
 
 export function importReport(outcome: "committed" | "dry-run" | "refused", source: SyntheticCommunity, issues: ImportIssue[], evidence: ImportEvidence = {}) {
-  const { checked, invalidReferences, history, checkedMeetups, chat, checkedChat } = evidence;
+  const { checked, invalidReferences, history, checkedMeetups, chat, checkedChat, profiles, checkedProfiles } = evidence;
   const chatReport = source.chatHistory && chat && chatHistoryReport(outcome, source.chatHistory, chat, checkedChat);
+  const profile = profiles && profileReport(outcome, profiles, checkedProfiles);
   const acceptedMeetups = outcome === "refused" ? emptyMeetups : checkedMeetups ?? emptyMeetups;
   const meetupCounts = source.meetupHistory && history ? {
     meetups: disposition(acceptedMeetups.meetups, history.omittedMeetups,
@@ -78,11 +84,13 @@ export function importReport(outcome: "committed" | "dry-run" | "refused", sourc
   } : {};
   return {
     outcome,
-    counts: { ...sourceCounts(source, outcome === "refused" ? 0 : checked?.counts.mappings ?? 0, invalidReferences), ...meetupCounts, ...chatReport?.counts },
-    issues: [...issues, ...(history?.issues ?? []), ...(chatReport?.issues ?? [])],
+    counts: { ...sourceCounts(source, outcome === "refused" ? 0 : checked?.counts.mappings ?? 0, invalidReferences),
+      ...meetupCounts, ...chatReport?.counts, ...profile?.counts },
+    issues: [...issues, ...(history?.issues ?? []), ...(chatReport?.issues ?? []), ...(profile?.issues ?? [])],
     ...(outcome === "committed" && checked ? { communityId: checked.communityId } : {}),
-    checkedDestination: { ...(checked?.counts ?? emptyDestination), ...(history && (checkedMeetups ?? emptyMeetups)), ...chatReport?.checkedDestination },
+    checkedDestination: { ...(checked?.counts ?? emptyDestination), ...(history && (checkedMeetups ?? emptyMeetups)),
+      ...chatReport?.checkedDestination, ...profile?.checkedDestination },
     destination: { ...(outcome === "committed" && checked ? checked.counts : emptyDestination),
-      ...(history && (outcome === "committed" ? acceptedMeetups : emptyMeetups)), ...chatReport?.destination },
+      ...(history && (outcome === "committed" ? acceptedMeetups : emptyMeetups)), ...chatReport?.destination, ...profile?.destination },
   };
 }
