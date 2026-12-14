@@ -198,7 +198,7 @@ Source: `server/src/meetups.ts`, `server/src/meetup-series.ts`, `client/src/meet
 | M13 | Private feedback to the organizer after a Meetup | A private note to the organizer once a confirmed Meetup starts | Done | [Meetup follow-ups](meetup-follow-ups.md#10-private-feedback) Slice 10 (PR #133) |
 | M14 | Open Meetup pages update live | *Check* | Partial | Confirm what refreshes without a reload |
 
-Folkstead also has a time ballot. Both apps offer [Meet Again](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/client/src/meetups.tsx#L1158-L1160).
+Folkstead also has a time ballot and Meet again, which Virtue Crew lacks.
 
 ## Making plans
 

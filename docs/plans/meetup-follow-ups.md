@@ -701,9 +701,11 @@ Rules:
   occurrence when the clocks repeat a time.
 - Leave the date blank for other members and when the suggested start has
   passed. Always ask for fresh joining details and start with no replies.
-- Standing schedules, changes to one or all following dates, and
-  [importing existing series](virtue-crew-migration.md#meetups-and-plans)
-  remain open under M9. See [Virtue Crew's series rules](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/server/src/meetup-series.ts).
+- Standing schedules, changes to one or all following dates, and series
+  migration remain open under M9. Any future series design must be able to
+  receive [Virtue Crew's existing series](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/server/src/meetup-series.ts).
+  The [migration plan](virtue-crew-migration.md#open-questions) leaves the
+  import design open.
 
 ## Slices 16 and 17: RSVP clarity and attendance sharing
 
