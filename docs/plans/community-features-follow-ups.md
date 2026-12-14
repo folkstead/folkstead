@@ -239,27 +239,19 @@ failed.
 
 ### Slice 8: New communities stored under current zone names
 
-- **Status:** in progress
-- **Merge:** after testing
+- **Status:** merged in #282
+- **Merge:** on green
 
-Picked for a build by the user on 2026-12-13.
+The create form sends the device's current IANA time zone name. The web
+regression test verifies that a device reporting `Asia/Calcutta` sends
+`Asia/Kolkata`. The first-community browser journey passes.
 
-Found by Slice 3. The create form stores the device zone as the browser
-reports it, so a Chrome-family browser still stores a new community under an
-old name such as `Asia/Calcutta`. It shows and works correctly (decision 2);
-only the stored spelling is old.
+Rules:
 
-Reference: the same as Slice 3. Virtue Crew takes the device zone the same
-way and has no table of renamed zones.
-
-**Outcome** A new community is stored under its zone's current IANA name.
-
-- The create form sends the device zone through `currentTimeZoneName`
-  (decision 6). Nothing a member sees changes, and nothing stored is migrated.
-
-**Verify** A unit spec creates a community from a device zone of
-`Asia/Calcutta` and sends `Asia/Kolkata`. The journey that creates a
-community passes.
+- Apply `currentTimeZoneName` before validating the create form's device
+  zone (decision 6). An invalid zone still leaves the choice to the API default.
+- The change applies at creation through the form. Existing stored values
+  are read as stored.
 
 ## Considered and set aside
 

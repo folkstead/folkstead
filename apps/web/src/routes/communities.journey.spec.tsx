@@ -1,4 +1,5 @@
 import { expect, it, vi } from "vitest";
+import { currentTimeZoneName } from "@folkstead/contracts/community";
 import { container, visit, interact, element, write, submit, button, first, second, mockApi } from "../journey-harness";
 
 async function fillCreation() {
@@ -74,7 +75,7 @@ it("keeps a creation draft and blocks duplicate submissions while a request is p
   expect(creationCalls).toHaveLength(1);
   expect(creationCalls[0]?.[1]?.body).toBe(JSON.stringify({
     name: first.name, purpose: first.purpose, displayName: first.membership.displayName,
-    guidelines: first.guidelines, theme: "clay", timeZone: new Intl.DateTimeFormat().resolvedOptions().timeZone,
+    guidelines: first.guidelines, theme: "clay", timeZone: currentTimeZoneName(new Intl.DateTimeFormat().resolvedOptions().timeZone),
   }));
   await interact(() => response.resolve(Response.json({ code: "INVALID_INPUT", fieldErrors: { name: ["Choose a different name."] } }, { status: 400 })));
   expect(element("[name=name]", HTMLInputElement).value).toBe(first.name);
@@ -83,6 +84,28 @@ it("keeps a creation draft and blocks duplicate submissions while a request is p
   await interact(() => button("Continue")?.click());
   expect(element("[name=guidelines]", HTMLTextAreaElement).value).toBe(first.guidelines);
   expect(element('input[value="clay"]', HTMLInputElement).checked).toBe(true);
+});
+
+it("creates a community under the current name of the device time zone", async () => {
+  const options = new Intl.DateTimeFormat().resolvedOptions();
+  vi.spyOn(Intl.DateTimeFormat.prototype, "resolvedOptions").mockReturnValue({ ...options, timeZone: "Asia/Calcutta" });
+  const community = { ...first, timeZone: "Asia/Kolkata" };
+  const fetcher = mockApi((path) => {
+    if (path === "/api/communities") return Response.json(community, { status: 201 });
+    if (path === "/api/communities/" + first.slug) return Response.json(community);
+    return Response.json([]);
+  });
+
+  await visit("/communities/new");
+  await fillCreation();
+  await interact(submit);
+
+  const creation = fetcher.mock.calls.find(([path]) => path === "/api/communities");
+  expect(creation?.[1]?.body).toBe(JSON.stringify({
+    name: first.name, purpose: first.purpose, displayName: first.membership.displayName,
+    guidelines: first.guidelines, theme: "clay", timeZone: "Asia/Kolkata",
+  }));
+  expect(container.querySelector("h1")?.textContent).toBe("Members & Invitations");
 });
 
 it("retries a failed logo separately from creating the community", async () => {
