@@ -219,21 +219,20 @@ Switch community with a draft and check isolation.
 
 ### Slice 6: Members and profiles
 
-- **Status:** in progress
+- **Status:** merged in #308
 - **Depends on:** Slice 1
 - **Merge:** on green
 
-Picked for a build by the user on 2026-12-13.
+Directory names now lead each row and long badges wrap on phones. Profiles
+group photos, field values and sharing choices with their controls. Both date
+selectors point to the same validation error.
 
-**Outcome** Align directory names, avatars and badges, profile sections, photos,
-contact details, custom fields and date editors. Separate value, visibility,
-consent and validation. Keep field groups and their save controls together.
+Rules:
 
-**Changes for members** Names lead each row. People can tell what they are
-sharing and with whom before saving.
-
-**Verify** Run member-names, profile-contacts and profile-dates. Compare self,
-another member and a hidden field, long badges at 320px and a failed save.
+- Use item type for directory names and supporting text for “(You)”. Leave
+  24px between the complete profile header, including badges, and the first panel.
+- Keep the audience explanation with its selector and the save action with
+  its field. Keep celebration consent separate from date visibility.
 
 ### Slice 7: Administration and reading pages
 
