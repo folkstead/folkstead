@@ -1,6 +1,49 @@
 import { expect, test } from "@playwright/test";
 import { communitySwitcherButton, createCommunity, createCommunityWithApi, invite, inviteWithApi, join, joinWithApi, post, signIn, signOut, signUp } from "./fixtures.js";
 
+test("shows a date only in the community the member opened at phone width", async ({ page, browser, baseURL }) => {
+  if (!baseURL) throw new Error("Missing journey base URL");
+  const memberEmail = "last-active-browser-member@example.test";
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signUp(page, "last-active-browser-owner@example.test");
+  const west = await createCommunityWithApi(page, "Activity Garden", "Garden Owner");
+  const east = await createCommunityWithApi(page, "Activity Library", "Library Owner");
+  const westInvitation = await inviteWithApi(page, west.id, memberEmail);
+  const eastInvitation = await inviteWithApi(page, east.id, memberEmail);
+  const memberContext = await browser.newContext({ baseURL, viewport: { width: 390, height: 844 } });
+  try {
+    const member = await memberContext.newPage();
+    await signUp(member, memberEmail);
+    await joinWithApi(member, westInvitation, "Garden Neighbor");
+    await joinWithApi(member, eastInvitation, "Library Neighbor");
+    // Merely loading the summary, as a route preload can, records no activity.
+    expect((await member.request.get("/api/communities/" + east.slug)).status()).toBe(200);
+    await member.bringToFront();
+    const activity = member.waitForResponse((response) =>
+      response.url().endsWith(`/api/communities/${west.id}/members/me/activity`) && response.request().method() === "POST");
+    await member.goto(`/c/${west.slug}/home`);
+    expect((await activity).status()).toBe(204);
+    await expect(member.getByText("Welcome, Garden Neighbor.", { exact: true })).toBeVisible();
+    await expect(member.getByText("Last active", { exact: false })).toHaveCount(0);
+
+    await page.goto(`/c/${west.slug}/admin/members-and-invitations`);
+    const access = page.getByRole("region", { name: "Member Access", exact: true });
+    const gardenNeighbor = access.getByRole("listitem").filter({ hasText: "Garden Neighbor" });
+    await expect(gardenNeighbor.getByText("Last active", { exact: false })).toBeVisible();
+    await expect(gardenNeighbor.locator("time")).toHaveAttribute("datetime", /^\d{4}-\d{2}-\d{2}$/);
+    await expect(gardenNeighbor.getByRole("button", { name: "Manage Garden Neighbor" })).toBeInViewport();
+    await expect(access.getByText("Library Neighbor")).toHaveCount(0);
+
+    await page.goto(`/c/${east.slug}/admin/members-and-invitations`);
+    const libraryNeighbor = access.getByRole("listitem").filter({ hasText: "Library Neighbor" });
+    await expect(libraryNeighbor.getByText("No activity recorded", { exact: true })).toBeVisible();
+    await expect(libraryNeighbor.locator("time")).toHaveCount(0);
+    await expect(access.getByText("Garden Neighbor")).toHaveCount(0);
+  } finally {
+    await memberContext.close();
+  }
+});
+
 test("owners suspend and restore a member from Admin", async ({ page }) => {
   const ownerEmail = "member-access-owner@example.test";
   const memberEmail = "member-access-member@example.test";

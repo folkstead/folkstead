@@ -1,8 +1,8 @@
 import { Link, Outlet, createRootRoute, createRoute, createRouter, notFound, redirect, useMatch, useRouter, useRouterState } from "@tanstack/react-router";
 import type { ParsedLocation } from "@tanstack/react-router";
 import { cloneElement, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
-import { communitiesSchema, communitySchema } from "@folkstead/contracts/community";
-import type { Community } from "@folkstead/contracts/community";
+import { communitiesSchema, communityViewSchema } from "@folkstead/contracts/community";
+import type { Community, CommunityView } from "@folkstead/contracts/community";
 import { communityHelpSchema } from "@folkstead/contracts/community-help";
 import { communityPageIdSchema } from "@folkstead/contracts/community-pages";
 import { hasFeature } from "@folkstead/contracts/features";
@@ -32,6 +32,7 @@ import { usePushFocus } from "./notifications/push-focus";
 import { AuthPage, PasswordResetNotice } from "./routes/auth";
 import { loadSignInSettings, SignInSettings, verifyEmailFragment } from "./routes/sign-in-settings";
 import { CommunityFrame } from "./routes/community-frame";
+import { useCommunityActivity } from "./routes/community-activity";
 import { CommunitySwitcher } from "./routes/community-switcher";
 import { discussionRoutes } from "#discussions/web/shell";
 import { DevDemoPage } from "./routes/dev-demo";
@@ -450,11 +451,11 @@ const help = createRoute({
 const community = createRoute({
   getParentRoute: () => secure,
   path: "/c/$slug",
-  context: () => ({ verifiedCommunity: verifiedPage<Community>() }),
+  context: () => ({ verifiedCommunity: verifiedPage<CommunityView>() }),
   beforeLoad: async ({ params, location, abortController, context, preload }) => {
     const reused = context.verifiedCommunity.reuse(location, preload);
     if (reused) return { community: reused };
-    const current = await api(communityPath(params.slug), communitySchema, { signal: abortController.signal, cache: "no-store" }).catch(routeResourceError);
+    const current = await api(communityPath(params.slug), communityViewSchema, { signal: abortController.signal, cache: "no-store" }).catch(routeResourceError);
     context.verifiedCommunity.remember(location, preload, current);
     // The frame's and Home's parts for the enabled areas start downloading while the page loads.
     startAreaParts(current);
@@ -465,6 +466,7 @@ const community = createRoute({
     const storageKey = accountStorageKey(session);
     // Even when the page inside is unavailable, opening the community makes it the one a launch returns to.
     useEffect(() => rememberLastCommunity(storageKey, current.id), [storageKey, current.id]);
+    useCommunityActivity(current.id, current.timeZone, current.activityClaim);
     return <CommunityFrame key={session.id + "/" + current.id} community={current} />;
   },
 });

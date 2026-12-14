@@ -79,6 +79,8 @@ it("upgrades populated memberships without losing history, settings, or the prio
       expect(triggers(client)).toEqual(priorTriggers);
       expect(triggers(fresh.db.$client)).toEqual(priorTriggers);
       expect(client.prepare("SELECT author_id FROM chat_message").all()).toEqual([{ author_id: "garden-bea" }]);
+      expect(client.prepare("SELECT id, last_active_on FROM membership ORDER BY id").all())
+        .toEqual([{ id: "garden-al", last_active_on: null }, { id: "garden-bea", last_active_on: null }]);
       expect(client.prepare("SELECT membership_id, muted FROM notification_preference").all()).toEqual([{ membership_id: "garden-bea", muted: 1 }]);
       expect(client.prepare("SELECT id, organizer_id, series_id, series_ordinal FROM meetup").all())
         .toEqual([{ id: "walk", organizer_id: "garden-bea", series_id: "garden-series", series_ordinal: 0 }]);

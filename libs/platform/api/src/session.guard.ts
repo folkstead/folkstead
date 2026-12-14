@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import type { IncomingHttpHeaders } from "node:http";
 import { ConflictException, Inject, Injectable, UnauthorizedException } from "@nestjs/common";
 import type { CanActivate, ExecutionContext } from "@nestjs/common";
@@ -43,6 +44,11 @@ export function platformAccount(request: Request): SessionAccount {
   const account = accounts.get(request);
   if (!account) throw new UnauthorizedException({ code: "SIGN_IN_REQUIRED" });
   return account;
+}
+
+/** Binds a report to the session and membership that opened the community. */
+export function communityActivityClaim(sessionId: string, membershipId: string) {
+  return createHash("sha256").update(JSON.stringify(["community-activity", sessionId, membershipId])).digest("hex");
 }
 
 @Injectable()

@@ -630,26 +630,27 @@ Rules:
 
 ## Slice 15 · Last Active
 
-- **Status:** in progress
+- **Status:** merged in #352
 - **Depends on:** Slice 10
 - **Parity:** A5, AD2
 - **Merge:** on green
 
-Picked for a build by the user on Dec 13, 2026.
+Owners and admins see each membership’s last active date in Member Access.
+The row says “No activity recorded” until the first report from that
+community. This completes A5 and covers part of AD2.
 
-Closes only part of AD2.
+Rules:
 
-Reference: `POST auth/activity` in [`auth.ts`](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/server/src/auth.ts).
-
-**Outcome** The owner and admins can see when each member last used the
-community, to notice who has drifted away.
-
-- The member access list shows a last active date for this community only.
-- It is a date, not a time. Members are told in the Privacy Policy that
-  admins can see it, and cannot turn it off (decision 51).
-
-**Verify** That activity in one community never updates another, and that
-members cannot see each other's dates.
+- Only foreground community use reports activity. Each report is bound to
+  the active session and the membership that opened the view.
+- Store the community-local calendar date on the membership. Member Access
+  exposes the date under current admin authorization. Permanent removal clears it.
+- Before launch with real members, the published Privacy Policy must disclose
+  that Folkstead records the last community-local date a member used each
+  community, that its owner and admins can see the date in Member Access,
+  and that members cannot turn off this collection or admin access
+  (decision 51). The [planned bio setting](profile-fields.md#slice-f-show-last-active-on-the-bio)
+  controls a separate audience.
 
 ### Open questions for Slices 10 to 15
 

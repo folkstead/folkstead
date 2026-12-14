@@ -2,6 +2,7 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { preChatAlertDeviceColumns } from "../testing/pre-chat-alert-device.js";
+import { seedPreActivityIdentities, seedPreActivityMembership } from "../testing/pre-activity-membership.js";
 import Sqlite from "better-sqlite3";
 import { eq, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/better-sqlite3";
@@ -58,10 +59,12 @@ function seedExistingRows(db: AppDatabase) {
     { ...timestamps, id: "owner", name: "Owner", email: "owner@example.test", emailVerified: true },
     { ...timestamps, id: "willow", name: "Willow", username: "willow", email: "willow@folkstead.placeholder.invalid", emailFree: true },
   ]).run();
-  db.insert(membership).values([
-    { id: organizerId, accountId: "owner", communityId, displayName: "Owner", role: "owner", createdAt: fixtureInstant },
-    { id: memberId, accountId: "willow", communityId, displayName: "Willow", role: "member", createdAt: fixtureInstant },
-  ]).run();
+  seedPreActivityMembership(db, {
+    id: organizerId, accountId: "owner", communityId, displayName: "Owner", role: "owner", createdAt: fixtureInstant,
+  });
+  seedPreActivityMembership(db, {
+    id: memberId, accountId: "willow", communityId, displayName: "Willow", role: "member", createdAt: fixtureInstant,
+  });
   db.insert(account).values({ ...timestamps, id: "willow-password", accountId: "willow", userId: "willow", providerId: "credential", password: "synthetic-hash" }).run();
   db.insert(passkey).values({ id: "owner-key", userId: "owner", credentialID: "synthetic-key", publicKey: "synthetic-key", counter: 0, deviceType: "singleDevice", backedUp: false }).run();
   db.insert(session).values({ ...timestamps, id: "owner-session", userId: "owner", token: "synthetic-session", expiresAt }).run();
@@ -116,9 +119,8 @@ it("adds Meetup history to a populated database without changing prior data or o
         expect(sqlite.prepare("SELECT name FROM sqlite_schema WHERE name = 'virtue_crew_import_meetup'").get()).toBeUndefined();
         const db = drizzle(sqlite, { schema: { ...platformSchema, ...schema } });
         seedExistingRows(db);
-        const priorImport = importIdentities(db, identityFixture("second"), "commit");
-        if (!priorImport.communityId) throw new Error("Expected prior imported identities");
-        return { before: existingRows(db), priorTriggers: triggers(sqlite), priorCommunity: priorImport.communityId };
+        const priorCommunity = seedPreActivityIdentities(db, identityFixture("second"));
+        return { before: existingRows(db), priorTriggers: triggers(sqlite), priorCommunity };
       } finally {
         sqlite.close();
       }

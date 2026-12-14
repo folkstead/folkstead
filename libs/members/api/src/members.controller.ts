@@ -2,6 +2,7 @@ import { Body, Controller, Delete, Get, Header, HttpCode, Inject, Param, Patch, 
 import type { Request } from "express";
 import { BadRequestException } from "@nestjs/common";
 import { createOperationHeader, createOperationSchema } from "#contracts/create-operation";
+import { communityActivityReportSchema } from "#contracts/community";
 import { memberReminderSchema, requestMemberReminderSchema } from "#contracts/member-reminders";
 import { profilePhotoCropSchema } from "#contracts/profile-photo";
 import { removeMembershipSchema, updateMemberAccessSchema, updateMemberRoleSchema } from "#members/contracts";
@@ -36,6 +37,13 @@ export class MembersController {
   @Get("access")
   listAccess(@Req() request: Request, @Param("id") id: string) {
     return this.members.listAccess(platformAccount(request).id, id);
+  }
+
+  @Post("me/activity")
+  @HttpCode(204)
+  recordActivity(@Req() request: Request, @Param("id") id: string, @Body() body: unknown) {
+    const { activityClaim } = validation(communityActivityReportSchema, body);
+    this.members.recordActivity(platformAccount(request), id, activityClaim);
   }
 
   @Patch(":membershipId/access")
