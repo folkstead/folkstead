@@ -115,8 +115,11 @@ Rules:
 
 ### Slice 3: Pin in one place
 
-- **Status:** proposed
+- **Status:** in progress
 - **Depends on:** Slice 2
+- **Merge:** on green
+
+Picked for a build by the user on Dec 14, 2026.
 
 **Outcome** The Upshot pin lives only in a `package.json` script, at a current
 `main` commit, and everyone runs the plan tools through it.
