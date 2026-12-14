@@ -108,7 +108,7 @@ Record results and any deliberate exceptions in each PR.
 ### Slice 1: Shared type and spacing
 
 - **Status:** in progress
-- **Merge:** after testing
+- **Merge:** on green
 
 Picked for a build by the user on 2026-12-13.
 
@@ -136,7 +136,7 @@ Your Communities cards. Smoke-test a detail page, Chat and a form.
 
 - **Status:** in progress
 - **Depends on:** Slice 1
-- **Merge:** after testing
+- **Merge:** on green
 
 Picked for a build by the user on 2026-12-13.
 
@@ -169,7 +169,7 @@ with similar names. Keep the mockup's comparison controls out of the app.
 
 - **Status:** in progress
 - **Depends on:** Slice 1
-- **Merge:** after testing
+- **Merge:** on green
 
 Picked for a build by the user on 2026-12-13.
 
@@ -190,7 +190,7 @@ Check a failed invitation and a slow submit without releasing stale actions.
 
 - **Status:** in progress
 - **Depends on:** Slice 2
-- **Merge:** after testing
+- **Merge:** on green
 
 Picked for a build by the user on 2026-12-13.
 
@@ -209,7 +209,7 @@ location, changed proposal, selected reply and organizer view across time zones.
 
 - **Status:** in progress
 - **Depends on:** Slice 1
-- **Merge:** after testing
+- **Merge:** on green
 
 Picked for a build by the user on 2026-12-13.
 
@@ -229,7 +229,7 @@ Switch community with a draft and check isolation.
 
 - **Status:** in progress
 - **Depends on:** Slice 1
-- **Merge:** after testing
+- **Merge:** on green
 
 Picked for a build by the user on 2026-12-13.
 
@@ -247,7 +247,7 @@ another member and a hidden field, long badges at 320px and a failed save.
 
 - **Status:** in progress
 - **Depends on:** Slice 1
-- **Merge:** after testing
+- **Merge:** on green
 
 Picked for a build by the user on 2026-12-13.
 
@@ -268,7 +268,7 @@ Compare administrator and ordinary member access without exposing private data.
 
 - **Status:** in progress
 - **Depends on:** Slice 3, Slice 4, Slice 5, Slice 6, Slice 7
-- **Merge:** after testing
+- **Merge:** on green
 
 Picked for a build by the user on 2026-12-13.
 
