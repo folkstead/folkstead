@@ -794,30 +794,26 @@ Rules:
 
 ### Slice 19 · Save series dates as needed
 
-- **Status:** in progress
+- **Status:** merged in #345
 - **Depends on:** Slice 18
 - **Parity:** M9
 - **Merge:** on green
 
-Picked for a build by the user on Dec 13, 2026.
+Series dates become ordinary Meetups as they come up or when a member replies,
+shares, or takes a permitted management action. Organizers can explicitly RSVP
+to a series date.
 
-Save the first Meetup and promote the next outstanding date on rollover,
-startup, or cancellation. Save other dates transactionally before a first RSVP,
-share, or management action. Keep ordinary UUIDs, revisions, and operation
-receipts. Allow an explicit organizer reply on a series date. Skip elapsed
-backlog and inactive organizers. Refilling dates generates no invitations.
+Rules:
 
-Verify simultaneous first actions and retries yield one Meetup per ordinal,
-and that restart leaves historical replies and links intact. Existing one-time
-Meetups keep their organizer and RSVP behavior.
-
-The [reference materializes a date in its caller's transaction and refills the
-earliest outstanding date](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/server/src/meetup-series.ts#L176-L239).
-Folkstead uses its community-scoped Meetup rows, operation receipts, and Chat
-share transaction for those actions. It keeps joining details in each rule's
-proposal template so edits to a saved date stay with that date. Verify with
-synthetic schedules, concurrent replies and shares, and a restart on the same
-database.
+- Save the first date with its creation receipt. Save a later date in the
+  transaction that performs its first action. Concurrent actions and retries
+  use the same Meetup UUID, revisions, and receipts.
+- Refill the earliest outstanding date on startup, rollover, or cancellation.
+  Skip elapsed dates, cancelled ordinals, and inactive organizers.
+- Keep proposal details in the rule's template so changing a saved date
+  leaves other dates independent.
+- Automatic refill queues no invitations or reminders. Explicit actions
+  follow the existing Meetup notification and consent rules.
 
 ### Slice 20 · Browse dates and cancel a series
 
