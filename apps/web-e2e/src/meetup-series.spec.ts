@@ -78,7 +78,7 @@ test("members browse series dates and organizers and admins cancel at phone widt
     await page.getByRole("button", { name: "Cancel meetup", exact: true }).click();
     await expect(page.getByRole("radio", { name: "Only this meetup", exact: true })).toBeChecked();
     await page.getByRole("button", { name: "Yes, cancel meetup", exact: true }).click();
-    await expect(page.getByText("Cancelled", { exact: true })).toBeVisible();
+    await expect(page.getByRole("region", { name: "Meetup details" }).getByText("Cancelled", { exact: true })).toBeVisible();
     await expect(page.getByRole("button", { name: "Download calendar file" })).toHaveCount(0);
 
     await admin.goto(repliedUrl);
@@ -88,12 +88,12 @@ test("members browse series dates and organizers and admins cancel at phone widt
     await expect(admin.getByRole("button", { name: "Cancel dates and stop repeating", exact: true })).toBeEnabled();
     expect(await admin.locator("body").evaluate((body) => body.scrollWidth)).toBeLessThanOrEqual(viewport.width);
     await admin.getByRole("button", { name: "Cancel dates and stop repeating", exact: true }).click();
-    await expect(admin.getByText("Cancelled", { exact: true })).toBeVisible();
+    await expect(admin.getByRole("region", { name: "Meetup details" }).getByText("Cancelled", { exact: true })).toBeVisible();
     await member.goto(path + "/series/" + seriesId);
     await expect(links).toHaveCount(3);
     await links.nth(2).click();
     await expect(member).toHaveURL(repliedUrl);
-    await expect(member.getByText("Cancelled", { exact: true })).toBeVisible();
+    await expect(member.getByRole("region", { name: "Meetup details" }).getByText("Cancelled", { exact: true })).toBeVisible();
   } finally {
     await Promise.all([memberContext.close(), adminContext.close()]);
   }
