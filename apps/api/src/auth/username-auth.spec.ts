@@ -91,6 +91,9 @@ it("lets an owner offer email-free joins, preserves the selected account and kee
   const session = await app.request("/api/session", { cookie });
   expect(session.status).toBe(200);
   expect(await session.json()).toMatchObject({ email: null });
+  const outsideId = await createCommunity(app, owner, "Other Garden");
+  expect((await app.request(`/api/communities/${communityId}/home`, { cookie })).status).toBe(200);
+  expect((await app.request(`/api/communities/${outsideId}/home`, { cookie })).status).toBe(404);
   expect(await (await app.request("/api/auth/get-session", { cookie })).text()).not.toContain("placeholder.invalid");
   const roster = await app.request(`/api/communities/${communityId}/members`, { cookie: owner.cookie });
   expect(roster.status).toBe(200);
@@ -118,24 +121,49 @@ it("allocates a normalized username once and lets the losing enrollment retry wi
   expect(retried.status).toBe(201);
 });
 
-it("declines reserved addresses at email flow entry points", async () => {
-  const email = placeholderEmail(owner.accountId);
+it("accepts legacy-length hyphenated usernames after normalizing case and compatibility forms", async () => {
+  await allowEmailFreeJoins();
+  const long = "a-" + "b".repeat(30);
+  for (const [entered, normalized] of [["Ｍ－７", "m-7"], [long.toUpperCase(), long]] as const) {
+    const path = await newLink() + "/enrollment";
+    const input = registration(entered, "Member " + normalized);
+    for (const username of ["a-", long + "z"]) {
+      expect((await app.request(path, { json: { ...input, username } })).status).toBe(400);
+    }
+    expect((await app.request(path, { json: input })).status).toBe(201);
+    expect((await signIn(normalized)).status).toBe(200);
+  }
+});
+
+it("declines an admitted account's raw reserved address at email flow entry points", async () => {
+  await allowEmailFreeJoins();
+  const path = await newLink() + "/enrollment";
+  const input = registration("reserved-test", "Reserved Test");
+  expect((await app.request(path, { json: input })).status).toBe(201);
+  const cookie = sessionCookie(await signIn(input.username));
+  const { id } = z.object({ id: z.string(), email: z.null() }).parse(await (await app.request("/api/session", { cookie })).json());
+  const email = placeholderEmail(id);
+  expect(app.db.select({ email: user.email }).from(user).where(eq(user.id, id)).get()).toEqual({ email });
+  const rawEmail = email.toUpperCase();
   for (const [path, status] of [
     ["sign-up/email", 400], ["sign-in/email", 401], ["send-verification-email", 200],
     ["request-password-reset", 200], ["request-contact-email", 400],
   ] as const) {
-    const json = path === "request-contact-email" ? { email, password } : { email, password, name: "Test" };
-    const response = await app.request("/api/auth/" + path, { cookie: owner.cookie, json });
+    const json = path === "request-contact-email" ? { email: " " + rawEmail + " ", password }
+      : { email: rawEmail, password, name: "Test" };
+    const response = await app.request("/api/auth/" + path, { json });
     expect(response.status).toBe(status);
-    expect(await response.text()).not.toContain("placeholder.invalid");
+    expect(await response.text()).not.toMatch(/placeholder\.invalid/i);
+    expect(response.headers.getSetCookie()).toHaveLength(0);
   }
   const invitation = await app.request(`/api/communities/${communityId}/invitations`, { cookie: owner.cookie, json: { email } });
   expect(invitation.status).toBe(400);
   const { secret } = await app.auth().$context;
-  const token = await signJWT({ email, userId: owner.accountId }, secret, 60);
+  const token = await signJWT({ email, userId: id }, secret, 60);
   const verificationResponse = await app.request("/api/auth/verify-email?token=" + encodeURIComponent(token));
   expect(verificationResponse.status).toBe(400);
   expect(await verificationResponse.text()).not.toContain("placeholder.invalid");
+  expect(app.db.select({ verified: user.emailVerified }).from(user).where(eq(user.id, id)).get()).toEqual({ verified: false });
   expect(app.db.select().from(verification).all()).toHaveLength(0);
   expect(app.inbox.messages).toHaveLength(0);
 });

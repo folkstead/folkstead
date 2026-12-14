@@ -138,6 +138,7 @@ test("a second passkey signs in independently and can remove the lost passkey an
     await signUp(owner, "passkey-journey-owner@example.test");
     await createCommunity(owner, "Passkey Garden", "Garden owner");
     await member.goto(await inviteWithoutEmail(owner, "passkey-garden"));
+    const outside = await createCommunityWithApi(owner, "Other Passkey Garden", "Other owner");
     await fillEnrollment(member, "passkey-gardener", "Clover Gardener");
     await member.getByRole("button", { name: "Create account and join" }).click();
     await expect(member).toHaveURL(/\/c\/passkey-garden\/home$/);
@@ -172,6 +173,9 @@ test("a second passkey signs in independently and can remove the lost passkey an
     expect(verifiedBody).not.toContain("placeholder.invalid");
     expect(accountSessionSchema.parse(await (await backupContext.request.get("/api/session")).json())).toEqual(original);
     expect((await backupContext.cookies()).some((cookie) => cookie.name.endsWith(".session_token") && cookie.httpOnly)).toBe(true);
+    expect((await backupContext.request.get("/api/communities/passkey-garden")).status()).toBe(200);
+    expect((await backupContext.request.get("/api/communities/" + outside.slug)).status()).toBe(404);
+    expect((await backupContext.request.get(`/api/communities/${outside.id}/help`)).status()).toBe(404);
 
     await backup.goto("/account/sign-in");
     await backup.getByRole("button", { name: "Remove Primary key" }).click();
