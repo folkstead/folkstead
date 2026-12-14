@@ -1,9 +1,10 @@
 # UI hierarchy and consistency
 
-**Status:** complete
+**Status:** active
 
 This app-wide review follows the [visual foundation](visual-foundation.md).
 The approved Home study set the direction for the eight merged slices.
+The community-switching follow-up is proposed.
 
 [Planning index](../plans.md)
 
@@ -264,6 +265,24 @@ Rules:
   conversation rows so the surrounding panel cannot clip it.
 - Let the recipient picker shrink to the available width. Keep the full
   accessible name when a long name is shortened on screen.
+
+### Slice 9: Chat update during community switching
+
+- **Status:** proposed
+
+Switching communities can produce a development React warning that `ChatRail`
+updates while `CommunityFrame` renders. The warning was reproduced on the
+unchanged base during [shell verification #307](https://github.com/folkstead/folkstead/pull/307)
+and again in the [cross-screen review #317](https://github.com/folkstead/folkstead/pull/317).
+The cross-screen checks passed for draft, profile, and access isolation.
+
+**Outcome** Resolve the render-phase update during community switching. Preserve
+switcher navigation and each community’s Chat state and draft isolation.
+
+**Verify** With synthetic accounts, switch between two communities on desktop
+and phone with an unsent Chat draft. Confirm the target community opens at the
+expected destination, its composer excludes the prior community’s draft, and
+the React warning no longer appears.
 
 ## Considered and set aside
 
