@@ -3,7 +3,7 @@
 Copy this into `docs/plans/<descriptive-name>.md`, add one row for it to
 [the planning index](plans.md), and delete these instructions. The status
 format is defined in [plan status format](plans/plan-status-format.md);
-`pnpm plans:check` checks it.
+`plans check`, with the pinned command in `AGENTS.md`, checks it.
 
 ```markdown
 # <Plan title>
