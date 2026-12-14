@@ -256,34 +256,25 @@ Rules:
 
 ### Slice 5 · Prompts and owner tools
 
-- **Status:** in progress
+- **Status:** merged in #346
 - **Depends on:** Slice 1
 - **Parity:** N6, N7, X2
 - **Merge:** on green
 
-Picked for a build by the user on Dec 13, 2026.
+Home offers a weekly notification opt-in and web app installation guidance.
+Owners and admins can see who can receive notifications in their community
+and queue a synthetic test.
 
-Community admins get the same tools as the owner.
+Rules:
 
-- A prompt to turn notifications on, at most once a week for each member, shown
-  on one device only and never during onboarding.
-- A prompt to install the web app, where the browser supports it.
-- The owner sees which members can be reached, and can send a test
-  notification to a member who has notifications on.
-
-The weekly claim belongs to a community membership and is shared across signed-in
-devices. Home offers the prompt after enrollment. Browser installation uses the
-browser's own install action when available and Home Screen guidance on iPhone
-and iPad. Admins see reachability for the current community. A test uses one
-eligible device and the existing queue in synthetic environments. The same member
-can receive one test per hour. The queue and worker check current access, opt-in,
-mute, timing, and privacy before delivery and display.
-
-Folkstead carries over [Virtue Crew’s weekly claim and admin test](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/server/src/notifications.ts#L479-L510)
-and [Home Screen guidance](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/client/src/install-reminder.tsx#L76-L80).
-The owner tools use one eligible device to limit repeat alerts and report only
-reachability in the current community. Verify by signing in twice as the same
-member, dismissing the Home prompt, and queuing a test from Members & Invitations.
+- A membership can claim the opt-in prompt once every seven days across all
+  devices, after enrollment. Dismissing it from the keyboard returns focus to Home.
+- Use the browser's install action when offered. On iPhone and iPad, show
+  Home Screen instructions in Safari.
+- Owners and admins can see only community-local reachability. A synthetic test
+  uses one eligible device per recipient per hour through the existing queue.
+- Check current authority, membership, session, settings, timing, and privacy
+  before test delivery and display. A retry cannot claim display twice.
 
 ### Slice 6 · Android push
 
