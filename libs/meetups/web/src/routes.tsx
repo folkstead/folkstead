@@ -153,13 +153,33 @@ export function meetupRoutes(community: CommunityParent, messageAction?: OnDeman
   const meetup = createRoute({
     getParentRoute: () => community,
     path: "/meetups/$meetupId",
-    loader: async ({ context, params, abortController }) =>
-      (await areaPages(context.community, "meetups", meetupsPages)).loadMeetup(context.community.id, params.meetupId, abortController.signal),
+    loader: async ({ context, params, abortController }) => {
+      const date = await (await areaPages(context.community, "meetups", meetupsPages))
+        .loadMeetup(context.community.id, params.meetupId, abortController.signal);
+      if (date.id !== params.meetupId) redirect({ throw: true, replace: true, to: "/c/$slug/meetups/$meetupId", params: { ...params, meetupId: date.id } });
+      return date;
+    },
     component: function Meetup() {
       const { MeetupDetails } = meetupsPages.loaded();
       const initial = meetup.useLoaderData<OwnRouter<typeof meetup>>();
       const { community: current, session } = meetup.useRouteContext<OwnRouter<typeof meetup>>();
       return <MeetupDetails key={initial.id} community={current} initial={initial} account={accountStorageKey(session)} messageAction={messageAction} />;
+    },
+  });
+
+  const seriesDates = createRoute({
+    getParentRoute: () => community,
+    path: "/meetups/series/$seriesId",
+    loader: async ({ context, params, abortController }) => {
+      if (!idSearch(params.seriesId)) notFound({ throw: true });
+      return (await areaPages(context.community, "meetups", meetupsPages)).loadSeriesDates(context.community.id, params.seriesId, abortController.signal);
+    },
+    component: function SeriesDates() {
+      const { MeetupSeriesDates } = meetupsPages.loaded();
+      const { community: current } = seriesDates.useRouteContext<OwnRouter<typeof seriesDates>>();
+      const { seriesId } = seriesDates.useParams<OwnRouter<typeof seriesDates>>();
+      return <MeetupSeriesDates key={current.id + "/" + seriesId} community={current} seriesId={seriesId}
+        initial={seriesDates.useLoaderData<OwnRouter<typeof seriesDates>>()} />;
     },
   });
 
@@ -175,5 +195,5 @@ export function meetupRoutes(community: CommunityParent, messageAction?: OnDeman
     },
   });
 
-  return [meetups, newMeetup, ideas, newIdea, ideaDetails, findATime, ballot, meetup, editMeetup, ...quickInviteRoutes(community, messageAction)] as const;
+  return [meetups, newMeetup, ideas, newIdea, ideaDetails, findATime, ballot, meetup, editMeetup, seriesDates, ...quickInviteRoutes(community, messageAction)] as const;
 }

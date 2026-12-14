@@ -3,7 +3,8 @@ import { and, eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
 import { chatMessageSchema } from "#contracts/chat";
 import { communitySchema } from "#contracts/community";
-import { createMeetupSchema, meetupDetailSchema, meetupWriteResultSchema } from "#contracts/meetup";
+import { createMeetupSchema, meetupDetailSchema, meetupPageSchema, meetupWriteResultSchema } from "#contracts/meetup";
+import { z } from "zod";
 import { community, membership, user } from "#platform/api/schema";
 import {
   chatMessageMeetup, meetup, meetupChangeNotice, meetupMutation, meetupRsvp, meetupSeries, meetupSeriesCancellation, meetupSeriesRule, pushJob,
@@ -86,6 +87,106 @@ beforeAll(async () => {
   }
 });
 afterAll(async () => app?.close());
+
+it("groups crossed series dates before list limits and browses saved and projected dates without saving them", async () => {
+  const { first, target, seriesId, dates } = createSeries(startsOn(14));
+  const save = async (ordinal: number) => meetupWriteResultSchema.parse(await (await send(
+    "member", `${meetupsPath()}/${target(ordinal)}/rsvp`, no, "PUT",
+  )).json()).id;
+  const crossed = await save(2);
+  const older = await save(3);
+  const newest = await save(4);
+  for (const [id, days] of [[crossed, 10], [older, -3], [newest, -2]] as const) {
+    app.db.update(meetup).set({ startAt: startsOn(days) }).where(eq(meetup.id, id)).run();
+  }
+  const get = (path: string, person: Person = "member") => app.request(path, { cookie: account(person).cookie });
+  const upcoming = meetupPageSchema.parse(await (await get(meetupsPath())).json());
+  expect(upcoming.items.map(({ id }) => id)).toContain(crossed);
+  expect(upcoming.items.map(({ id }) => id)).not.toContain(first.id);
+  expect(upcoming.needsReply.map(({ id }) => id)).not.toContain(first.id);
+  const past = meetupPageSchema.parse(await (await get(meetupsPath() + "?view=past")).json());
+  expect(past.items.map(({ id }) => id)).toEqual([newest]);
+
+  const path = `${meetupsPath()}/series/${seriesId}`;
+  const response = await get(path);
+  expect(response.status).toBe(200);
+  const { dates: browsed } = z.object({ dates: z.array(z.object({ id: z.string() })) }).parse(await response.json());
+  expect(browsed.slice(0, 5).map(({ id }) => id)).toEqual([older, newest, crossed, first.id, target(1)]);
+  expect((await get(path, "outsider")).status).toBe(404);
+  expect((await get(`${meetupsPath(otherCommunityId)}/series/${seriesId}`)).status).toBe(404);
+  expect((await get(`${meetupsPath()}/series/${randomUUID()}`)).status).toBe(404);
+  expect(await readDetail(target(1), "member")).toMatchObject({ id: target(1), title: "Reading circle", canRsvp: true, canCancel: false });
+  expect(await readDetail(older, "member")).toMatchObject({ ownRsvp: { answer: "no" } });
+  expect(dates()).toHaveLength(4);
+});
+
+it("reviews and stops future cancellations by ordinal, preserving crossed history and rejecting stale concurrent changes", async () => {
+  const { first, target, seriesId, dates } = createSeries(startsOn(12));
+  const save = async (ordinal: number) => meetupWriteResultSchema.parse(await (await send(
+    "member", `${meetupsPath()}/${target(ordinal)}/rsvp`, no, "PUT",
+  )).json()).id;
+  const anchor = await save(1);
+  const later = await save(2);
+  const elapsed = await save(3);
+  for (const [id, days] of [[first.id, 19], [later, 11], [elapsed, -1]] as const) {
+    app.db.update(meetup).set({ startAt: startsOn(days) }).where(eq(meetup.id, id)).run();
+  }
+  const previewPath = `${meetupsPath()}/${anchor}/cancel-preview`;
+  const getPreview = (person: Person) => app.request(previewPath, { cookie: account(person).cookie });
+  const readPreview = async () => {
+    const response = await getPreview("owner");
+    expect(response.status).toBe(200);
+    return z.object({ revision: z.string(), dates: z.array(z.object({ id: z.string() })) }).parse(await response.json());
+  };
+  expect((await getPreview("member")).status).toBe(409);
+  const preview = await readPreview();
+  expect(preview.dates.slice(0, 2).map(({ id }) => id)).toEqual([later, anchor]);
+  expect(preview.dates.map(({ id }) => id)).not.toContain(first.id);
+  const cancel = (revision: string, key = randomUUID(), person: Person = "owner") => send(person,
+    `${meetupsPath()}/${anchor}/cancel`, { scope: "future", expectedVersion: 1, revision }, "POST", key);
+  expect((await cancel(preview.revision, randomUUID(), "member")).status).toBe(409);
+  expect((await send("member", `${meetupsPath()}/${later}/rsvp`, { ...no, expectedRsvpVersion: 1, answer: "maybe", participationMode: "in-person" }, "PUT")).status).toBe(200);
+  expect((await cancel(preview.revision)).status).toBe(409);
+  const latest = await readPreview();
+  const key = randomUUID();
+  const results = await Promise.all([cancel(latest.revision, key), cancel(latest.revision, key), cancel(latest.revision)]);
+  expect(results.map(({ status }) => status).sort()).toEqual([200, 200, 409]);
+  expect(app.db.select().from(meetupSeries).where(eq(meetupSeries.id, seriesId)).get()?.stopBeforeOrdinal).toBe(1);
+  expect(dates().map(({ id, status }) => [id, status])).toEqual([
+    [first.id, "proposed"], [anchor, "cancelled"], [later, "cancelled"], [elapsed, "proposed"],
+  ]);
+  expect(await readDetail(later, "member")).toMatchObject({ id: later, status: "cancelled", ownRsvp: { answer: "maybe" } });
+  expect((await send("member", `${meetupsPath()}/${target(4)}/rsvp`, no, "PUT")).status).toBe(409);
+  await app.restart();
+  expect(dates()).toHaveLength(4);
+});
+
+it("paginates grouped history without letting one series push ordinary meetups to another page", async () => {
+  const { row, seriesId } = createSeries(startsOn(18));
+  const latest = randomUUID();
+  const ordinary: string[] = Array.from({ length: 21 }, () => randomUUID());
+  const siblings: string[] = Array.from({ length: 21 }, () => randomUUID());
+  app.db.insert(meetup).values([
+    { ...row, id: latest, createOperationKey: latest, startAt: startsOn(-8), seriesOrdinal: 1 },
+    ...siblings.map((id, index) => ({ ...row, id, createOperationKey: id, startAt: startsOn(-9 - index), seriesOrdinal: 2 + index })),
+    ...ordinary.map((id, index) => ({ ...row, id, createOperationKey: id, startAt: startsOn(-30 - index), seriesId: null, seriesOrdinal: null })),
+  ]).run();
+  const get = async (cursor?: string) => meetupPageSchema.parse(await (await app.request(
+    meetupsPath() + "?view=past" + (cursor ? `&cursor=${cursor}` : ""), { cookie: account("member").cookie },
+  )).json());
+  let cursor: string | undefined;
+  const seen: string[] = [];
+  for (let index = 0; index < 4; index++) {
+    const page = await get(cursor);
+    seen.push(...page.items.map(({ id }) => id));
+    if (!page.nextCursor) break;
+    cursor = page.nextCursor;
+  }
+  expect(seen.filter((id) => ordinary.includes(id) || id === latest)).toEqual([latest, ...ordinary]);
+  expect(seen.some((id) => siblings.includes(id))).toBe(false);
+  expect(seen.slice(0, 20).some((id) => ordinary.includes(id))).toBe(true);
+  expect(app.db.select().from(meetup).where(eq(meetup.seriesId, seriesId)).all()).toHaveLength(23);
+});
 
 it("saves the initial date once and commits racing first replies, shares and management to the same UUID", async () => {
   const { first, row, dates, target, write, input, key } = createSeries();

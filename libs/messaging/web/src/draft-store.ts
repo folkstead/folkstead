@@ -1,10 +1,10 @@
 import type { ChatMessage, ChatPhotoUpload } from "@folkstead/contracts/chat";
-import type { SharedMeetup } from "@folkstead/contracts/meetup";
+import type { MeetupShareDraft } from "@folkstead/contracts/meetup";
 
 /** A chosen photo: it is uploaded once the member sends, under its own key so a retry reuses the stored upload. */
 export type ChatDraftPhoto = { kind: "photo"; file: File; previewUrl: string | undefined; uploadKey: string; uploaded?: ChatPhotoUpload };
 export type ChatDraftAttachment =
-  | { kind: "meetup"; meetup: SharedMeetup }
+  | { kind: "meetup"; meetup: MeetupShareDraft }
   | { kind: "thread"; thread: { id: string; title: string } }
   | ChatDraftPhoto;
 export type ChatSendAttempt = { body: string; quoteMessageId?: string; attachment?: ChatDraftAttachment; key: string };
@@ -97,7 +97,7 @@ function stage(communityId: string, attachment: ChatDraftAttachment) {
   staged = attachment;
 }
 
-export function stageChatMeetup(communityId: string, meetup: SharedMeetup) {
+export function stageChatMeetup(communityId: string, meetup: MeetupShareDraft) {
   stage(communityId, { kind: "meetup", meetup });
 }
 

@@ -72,6 +72,10 @@ export const meetupJoinDetailsSchema = meetupFields.pick({ mode: true, location:
 export const createMeetupSchema = meetupFields.superRefine(validateMeetupDetails);
 export const updateMeetupSchema = meetupFields.extend({ expectedVersion: versionSchema }).superRefine(validateMeetupDetails);
 export const meetupTransitionSchema = z.object({ expectedVersion: versionSchema }).strict();
+export const meetupCancellationSchema = z.union([
+  meetupTransitionSchema,
+  meetupTransitionSchema.extend({ scope: z.literal("future"), revision: z.string().regex(/^[0-9a-f]{64}$/) }),
+]);
 export const meetupNoticeDismissalSchema = z.strictObject({ version: versionSchema });
 
 const rsvpFields = z.object({
@@ -152,9 +156,12 @@ export const meetupSummarySchema = z.object({
   durationMinutes: z.int().positive(),
   planningZone: z.string(),
   organizerDisplayName: z.string().nullable(),
+  seriesId: z.uuid().optional(),
 });
 
 export const meetupDetailSchema = meetupSummarySchema.extend({
+  id: meetupActionTargetSchema,
+  canCancelFollowing: z.literal(true).optional(),
   /** Present only when the viewer organized this Meetup. */
   viewerIsOrganizer: z.literal(true).optional(),
   description: z.string(),
@@ -186,10 +193,17 @@ export const meetupDetailSchema = meetupSummarySchema.extend({
   welcome: meetupWelcomeSchema.nullable().optional(),
 });
 
-export const sharedMeetupSchema = meetupSummarySchema.omit({ organizerDisplayName: true }).extend({ version: versionSchema });
+export const sharedMeetupSchema = meetupSummarySchema.omit({ organizerDisplayName: true, seriesId: true }).extend({ version: versionSchema });
 export type SharedMeetup = z.infer<typeof sharedMeetupSchema>;
+export const meetupShareDraftSchema = sharedMeetupSchema.extend({ id: meetupActionTargetSchema });
+export type MeetupShareDraft = z.infer<typeof meetupShareDraftSchema>;
 
 export const meetupListSummarySchema = meetupSummarySchema.extend({ ownAnswer: meetupAnswerSchema.nullable() });
+const seriesDateSchema = meetupListSummarySchema.extend({ id: meetupActionTargetSchema });
+export const meetupSeriesDatesSchema = z.object({ title: z.string(), dates: z.array(seriesDateSchema) });
+export const meetupCancellationPreviewSchema = z.object({
+  revision: z.string(), expectedVersion: versionSchema, dates: z.array(seriesDateSchema),
+});
 const meetupPrioritySchema = z.strictObject({ id: z.uuid(), title: z.string(), startAt: z.iso.datetime() });
 const noticeTimeSchema = z.strictObject({ startAt: z.iso.datetime(), planningZone: planningZoneSchema });
 const meetupChangeFieldSchema = z.enum(["start", "planning-zone", "duration", "participation", "location", "meeting-link", "arrival-note"]);
@@ -221,6 +235,9 @@ export const meetupWriteResultSchema = z.object({ id: z.uuid() });
 export type CreateMeetup = z.infer<typeof createMeetupSchema>;
 export type UpdateMeetup = z.infer<typeof updateMeetupSchema>;
 export type MeetupTransition = z.infer<typeof meetupTransitionSchema>;
+export type MeetupCancellation = z.infer<typeof meetupCancellationSchema>;
+export type MeetupSeriesDate = z.infer<typeof seriesDateSchema>;
+export type MeetupSeriesDates = z.infer<typeof meetupSeriesDatesSchema>;
 export type SaveMeetupFeedback = z.infer<typeof saveMeetupFeedbackSchema>;
 export type MeetupFeedback = z.infer<typeof meetupFeedbackSchema>;
 export type ChangeMeetupWelcome = z.infer<typeof changeMeetupWelcomeSchema>;

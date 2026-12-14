@@ -17,7 +17,7 @@ function rsvpDraft(meetup: MeetupDetail): MeetupRsvp {
   return { answer, participationMode, declineReason, proposalRevision: meetup.proposalRevision, expectedRsvpVersion: version };
 }
 
-export function RsvpControls({ meetup, slug, namesOn, path, refreshing, refresh, refreshError, denyAccess, onAnswered }: {
+export function RsvpControls({ meetup, slug, namesOn, path, refreshing, refresh, refreshError, denyAccess, onSaved, onAnswered }: {
   meetup: MeetupDetail;
   /** The community the Meetup belongs to, for the link to its Privacy settings. */
   slug: string;
@@ -28,6 +28,7 @@ export function RsvpControls({ meetup, slug, namesOn, path, refreshing, refresh,
   refresh: () => Promise<void>;
   refreshError: string;
   denyAccess: () => Promise<void>;
+  onSaved?: (id: string) => Promise<void>;
   /** Called after a reply with an answer is saved, not after it is cleared. */
   onAnswered?: () => void;
 }) {
@@ -66,11 +67,12 @@ export function RsvpControls({ meetup, slug, namesOn, path, refreshing, refresh,
       declineReason: clear ? null : declineReason,
     });
     if (!draft) setDraft(current);
-    void action.write(path + "/rsvp", "PUT", input, async () => {
+    void action.write(path + "/rsvp", "PUT", input, async (id) => {
       setDraft(undefined);
       notice(clear ? "RSVP cleared." : "RSVP saved.");
       if (input.answer !== null) onAnswered?.();
-      await refresh();
+      if (onSaved) await onSaved(id);
+      else await refresh();
     }, refresh);
   }
 

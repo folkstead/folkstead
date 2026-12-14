@@ -60,6 +60,7 @@ it("registers every route under its id and path", () => {
     "/secure/c/$slug/meetups/quick-invites/$inviteId /c/$slug/meetups/quick-invites/$inviteId",
     "/secure/c/$slug/meetups/quick-invites/$inviteId/edit /c/$slug/meetups/quick-invites/$inviteId/edit",
     "/secure/c/$slug/meetups/quick-invites/new /c/$slug/meetups/quick-invites/new",
+    "/secure/c/$slug/meetups/series/$seriesId /c/$slug/meetups/series/$seriesId",
     "/secure/c/$slug/members /c/$slug/members",
     "/secure/c/$slug/members/$membershipId /c/$slug/members/$membershipId",
     "/secure/c/$slug/profile /c/$slug/profile",

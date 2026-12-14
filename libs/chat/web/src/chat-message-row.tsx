@@ -2,7 +2,7 @@ import type { ChatMeetupCard as SharedMeetupCard, ChatMessage, SharedThread } fr
 import { canAdminister } from "@folkstead/contracts/community";
 import type { Community } from "@folkstead/contracts/community";
 import { meetupPhotoContentPath } from "@folkstead/contracts/meetup-photo";
-import type { SharedMeetup } from "@folkstead/contracts/meetup";
+import type { MeetupShareDraft } from "@folkstead/contracts/meetup";
 import { Avatar } from "@folkstead/ui/controls";
 import { memberPhoto, urls } from "#platform/web";
 import { MeetupStatus, MeetupTime } from "#meetups/web/shell";
@@ -28,7 +28,7 @@ type ChatCardProps = {
   id?: string | undefined;
 };
 
-function ChatMeetupCard({ meetup, slug, navigate, id }: ChatCardProps & { meetup: SharedMeetup }) {
+function ChatMeetupCard({ meetup, slug, navigate, id }: ChatCardProps & { meetup: MeetupShareDraft }) {
   return <div className="chat-card" id={id}>
     <span className="chat-card-kind">Meetup</span>
     <a className="item-title" href={`/c/${encodeURIComponent(slug)}/meetups/${encodeURIComponent(meetup.id)}`} onClick={clientLink(navigate)}>{meetup.title}</a>

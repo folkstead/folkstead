@@ -15,6 +15,10 @@ export function meetupListPath(communityId: string, view: MeetupView, cursor?: s
   return meetupPath(communityId) + "?" + new URLSearchParams({ view, ...(cursor ? { cursor } : {}) }).toString();
 }
 
+export function meetupSeriesPath(communityId: string, seriesId: string) {
+  return meetupPath(communityId) + "/series/" + encodeURIComponent(seriesId);
+}
+
 export type MeetupPage = z.infer<typeof meetupPageSchema>;
 
 export function ballotPath(communityId: string, ballotId?: string) {

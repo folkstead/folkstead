@@ -16,7 +16,7 @@ type Schedule = NonNullable<ReturnType<typeof loadMeetupSeriesSchedule>>;
 type MeetupRow = typeof meetup.$inferSelect;
 const minute = 60_000;
 
-function activeSeries(tx: Transaction, communityId: string, seriesId: string) {
+export function activeSeries(tx: Transaction, communityId: string, seriesId: string) {
   const features = tx.select({
     featureSwitches: community.featureSwitches, featureAvailability: community.featureAvailability, plan: community.plan,
   }).from(meetupSeries)
@@ -35,17 +35,33 @@ function staleDate() {
   return new ConflictException({ code: "MEETUP_STALE", message: "Refresh the meetup and review the changes before trying again." });
 }
 
-function saveSlot(tx: Transaction, schedule: Schedule, slot: SeriesSlot, now: Date) {
+function slotDetails(schedule: Schedule, slot: SeriesSlot) {
   const rule = schedule.rules.findLast(({ fromOrdinal }) => fromOrdinal <= slot.ordinal);
   if (!rule?.template) return undefined;
-  const operationKey = `series:${schedule.id}:${slot.ordinal}`;
-  return tx.insert(meetup).values({
+  return {
     ...rule.template,
-    id: randomUUID(), communityId: schedule.communityId, organizerId: schedule.organizerId,
+    communityId: schedule.communityId, organizerId: schedule.organizerId,
     seriesId: schedule.id, seriesOrdinal: slot.ordinal, startAt: slot.startAt,
     planningZone: schedule.planningZone, durationMinutes: rule.durationMinutes,
-    createOperationKey: operationKey, createFingerprint: operationKey, createdAt: now, updatedAt: now,
-  }).returning().get();
+  };
+}
+
+function saveSlot(tx: Transaction, details: NonNullable<ReturnType<typeof slotDetails>>, now: Date) {
+  const { seriesId, seriesOrdinal } = details;
+  const operationKey = `series:${seriesId}:${seriesOrdinal}`;
+  return tx.insert(meetup).values({ ...details, id: randomUUID(), createOperationKey: operationKey,
+    createFingerprint: operationKey, createdAt: now, updatedAt: now }).returning().get();
+}
+
+function projectedDate(schedule: Schedule, slot: SeriesSlot) {
+  const details = slotDetails(schedule, slot);
+  if (!details) return undefined;
+  const id = `series:${schedule.id}:${slot.ordinal}:${slot.startAt.getTime()}:${details.durationMinutes}`;
+  return { ...details, id, status: "proposed" as const, version: 1, proposalRevision: 1 };
+}
+
+export function projectedMeetupSeriesDates(schedule: Schedule, now: Date) {
+  return projectMeetupSeries(schedule, now).map((slot) => projectedDate(schedule, slot)).filter((date) => date !== undefined);
 }
 
 export function savedMeetupSeriesDate(tx: Transaction, communityId: string, target: Target) {
@@ -56,21 +72,27 @@ export function savedMeetupSeriesDate(tx: Transaction, communityId: string, targ
 
 /** Recheck the projected time after entering the write transaction, including when another action already saved it. */
 export function useMeetupSeriesDate(tx: Transaction, communityId: string, target: Target, now: Date, saved?: MeetupRow) {
-  if (!activeSeries(tx, communityId, target.seriesId)) throw missingDate();
-  if (target.startAt <= now) throw staleDate();
   if (saved) {
-    if (saved.status === "cancelled" || saved.startAt.getTime() !== target.startAt.getTime()
+    if (!activeSeries(tx, communityId, target.seriesId)) throw missingDate();
+    if (target.startAt <= now || saved.status === "cancelled" || saved.startAt.getTime() !== target.startAt.getTime()
       || saved.durationMinutes !== target.durationMinutes) throw staleDate();
     return saved;
   }
+  const details = projectedMeetupSeriesDate(tx, communityId, target, now);
+  if (!details) throw staleDate();
+  return saveSlot(tx, details, now);
+}
+
+export function projectedMeetupSeriesDate(tx: Transaction, communityId: string, target: Target, now: Date) {
+  if (!activeSeries(tx, communityId, target.seriesId)) throw missingDate();
   const schedule = loadMeetupSeriesSchedule(tx, communityId, target.seriesId);
   if (!schedule) throw missingDate();
   const slot = projectMeetupSeries(schedule, now).find(({ ordinal }) => ordinal === target.ordinal);
   if (!slot || slot.startAt.getTime() !== target.startAt.getTime()
-    || slot.endAt.getTime() - slot.startAt.getTime() !== target.durationMinutes * minute) throw staleDate();
-  const row = saveSlot(tx, schedule, slot, now);
-  if (!row) throw missingDate();
-  return row;
+    || slot.endAt.getTime() - slot.startAt.getTime() !== target.durationMinutes * minute) return undefined;
+  const details = projectedDate(schedule, slot);
+  if (!details) throw missingDate();
+  return details;
 }
 
 /** Keep the earliest outstanding date saved, even if an action has already saved a later one. */
@@ -83,7 +105,10 @@ export function refillMeetupSeries(tx: Transaction, communityId: string, seriesI
     sql`${meetup.startAt} + ${meetup.durationMinutes} * ${minute} > ${now.getTime()}`,
   )).orderBy(meetup.startAt).get();
   const slot = nextMeetupSeriesSlot(schedule, now);
-  if (slot && (!earliestSaved || slot.startAt < earliestSaved.startAt)) saveSlot(tx, schedule, slot, now);
+  if (slot && (!earliestSaved || slot.startAt < earliestSaved.startAt)) {
+    const details = slotDetails(schedule, slot);
+    if (details) saveSlot(tx, details, now);
+  }
 }
 
 @Injectable()

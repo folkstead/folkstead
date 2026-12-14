@@ -1,9 +1,9 @@
 import { notFound } from "@tanstack/react-router";
-import { meetupDetailSchema, meetupPageSchema } from "@folkstead/contracts/meetup";
+import { meetupDetailSchema, meetupPageSchema, meetupSeriesDatesSchema } from "@folkstead/contracts/meetup";
 import { meetupBallotListSchema } from "#meetups/contracts";
 import { api, routeResourceError } from "#platform/web";
 import { meetupCompleted } from "./meetup-time";
-import { ballotPath, meetupListPath, meetupPath } from "./resource";
+import { ballotPath, meetupListPath, meetupPath, meetupSeriesPath } from "./resource";
 import type { MeetupView } from "./resource";
 
 /*
@@ -14,6 +14,7 @@ import type { MeetupView } from "./resource";
 export { MeetupDetails } from "./meetup-details";
 export { EditMeetup, MeetupForm } from "./meetup-form";
 export { MeetupList, MeetupListFailure } from "./meetup-list";
+export { MeetupSeriesDates } from "./meetup-series-dates";
 
 /** One view of the Meetups list, with the open ballots beside the upcoming view. */
 export async function loadMeetups(communityId: string, view: MeetupView, signal: AbortSignal, withBallots: boolean) {
@@ -35,4 +36,8 @@ export async function loadMeetupSource(communityId: string, from: string | undef
 
 export function loadMeetup(communityId: string, meetupId: string, signal: AbortSignal) {
   return api(meetupPath(communityId, meetupId), meetupDetailSchema, { signal }).catch(routeResourceError);
+}
+
+export function loadSeriesDates(communityId: string, seriesId: string, signal: AbortSignal) {
+  return api(meetupSeriesPath(communityId, seriesId), meetupSeriesDatesSchema, { signal }).catch(routeResourceError);
 }
