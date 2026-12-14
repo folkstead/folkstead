@@ -3,7 +3,7 @@ import { ConflictException, HttpException, HttpStatus, Inject, Injectable, NotFo
 import { and, count, eq, gt, inArray, isNull, lte } from "drizzle-orm";
 import { invitation, invitationByToken, invitationEnrollment, InvitationsService, requireInvitationRecipient, requirePendingInvitation } from "#invitations/api";
 import type { AcceptInvitation } from "#invitations/contracts";
-import { AUTH, DATABASE, isPlaceholderEmail, placeholderEmail } from "#platform/api";
+import { AUTH, DATABASE, findActivePlatformAccount, isPlaceholderEmail, placeholderEmail } from "#platform/api";
 import type { Database } from "#platform/api";
 import { user } from "#platform/api/schema";
 import { account } from "../db/schema/auth.js";
@@ -30,7 +30,7 @@ function keyHash(key: string) {
 function readEnrollment(db: Pick<Database, "select">, key: EnrollmentKey, now: Date) {
   const link = invitationByToken(db, key.invitationToken);
   const found = db.select({
-    accountId: user.id, status: user.status, email: user.email, emailVerified: user.emailVerified,
+    accountId: user.id, status: user.status,
     admittedAt: invitationEnrollment.admittedAt, passwordHash: account.password,
   }).from(invitationEnrollment)
     .innerJoin(user, eq(user.id, invitationEnrollment.accountId))
@@ -129,11 +129,11 @@ export class InvitationEnrollment {
     }, { behavior: "immediate" });
   }
 
-  // verifiedRecipientEmail comes from trusted application code after recipient
-  // verification. An invitation token alone does not prove ownership of its address.
-  async admit(key: EnrollmentKey, password: string, verifiedRecipientEmail: string, acceptance: AcceptInvitation) {
-    const email = verifiedRecipientEmail.toLowerCase();
-    if (isPlaceholderEmail(email)) throw missingEnrollment();
+  // Only trusted application code can supply a verified address. Passing null
+  // requires an unbound link and a community that allows email-free admission.
+  async admit(key: EnrollmentKey, password: string, verifiedRecipientEmail: string | null, acceptance: AcceptInvitation) {
+    const email = verifiedRecipientEmail?.toLowerCase() ?? null;
+    if (email !== null && isPlaceholderEmail(email)) throw missingEnrollment();
     const { password: passwords } = await this.auth.$context;
     const checked = readEnrollment(this.db, key, new Date());
     requireInvitationRecipient(checked.link, email);
@@ -147,14 +147,16 @@ export class InvitationEnrollment {
       requireInvitationRecipient(link, email);
       if (accountId !== checked.accountId || enrollment.passwordHash !== checked.passwordHash) throw missingEnrollment();
       if (enrollment.admittedAt) {
-        if (enrollment.status !== "active" || !enrollment.emailVerified || enrollment.email !== email) throw missingEnrollment();
+        if (findActivePlatformAccount(tx, accountId)?.email !== email) throw missingEnrollment();
         return { accountId, communityId: link.communityId, slug: link.slug };
       }
       requireStaged(enrollment, now);
-      if (tx.select({ id: user.id }).from(user).where(eq(user.email, email)).get()) {
+      if (email !== null && tx.select({ id: user.id }).from(user).where(eq(user.email, email)).get()) {
         throw new ConflictException({ code: "EMAIL_ALREADY_REGISTERED" });
       }
-      const activated = tx.update(user).set({ status: "active", email, emailVerified: true, updatedAt: now })
+      const activated = tx.update(user).set({
+        status: "active", email: email ?? placeholderEmail(accountId), emailVerified: email !== null, emailFree: email === null, updatedAt: now,
+      })
         .where(and(eq(user.id, accountId), eq(user.status, "staged"))).run();
       if (activated.changes !== 1) throw missingEnrollment();
       this.invitations.acceptInTransaction(tx, link, accountId, acceptance, now);

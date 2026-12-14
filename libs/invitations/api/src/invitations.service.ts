@@ -1,11 +1,12 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { BadGatewayException, BadRequestException, ConflictException, Inject, Injectable, NotFoundException } from "@nestjs/common";
 import { and, desc, eq, gt, isNull, ne } from "drizzle-orm";
-import type { AcceptInvitation, Invitation, InvitationPreview } from "#invitations/contracts";
+import { generateUnboundInvitationSchema } from "#invitations/contracts";
+import type { AcceptInvitation, BoundInvitation, GenerateUnboundInvitation, Invitation, InvitationPreview, UnboundInvitation } from "#invitations/contracts";
 import { accountEligibleToJoin, assertDisplayNameAvailable, CommunitiesService } from "#communities/api";
 import type { AutomaticPosts, Database, MailService } from "#platform/api";
 import { invitation } from "./schema.js";
-import { APP_CONFIG, AUTOMATIC_POSTS, featureEnabled, isPlaceholderEmail, MAIL, MemberLifecycle, MembershipGuard, DATABASE } from "#platform/api";
+import { APP_CONFIG, AUTOMATIC_POSTS, featureEnabled, isPlaceholderEmail, MAIL, MemberLifecycle, MembershipGuard, DATABASE, validation } from "#platform/api";
 import { community, membership, user } from "#platform/api/schema";
 
 const invitationLifetime = 7 * 24 * 60 * 60 * 1_000;
@@ -19,22 +20,29 @@ function missing() {
   return new NotFoundException({ code: "INVITATION_NOT_FOUND" });
 }
 
-function project(row: typeof invitation.$inferSelect): Invitation {
+function invitationDetails(row: typeof invitation.$inferSelect) {
   let status: Invitation["status"] = "pending";
   if (row.acceptedAt) status = "accepted";
   else if (row.revokedAt) status = "revoked";
   else if (row.expiresAt <= new Date()) status = "expired";
-  return { id: row.id, email: row.email, status, deliveryStatus: row.deliveryStatus, expiresAt: row.expiresAt.toISOString() };
+  return { id: row.id, status, expiresAt: row.expiresAt.toISOString() };
 }
 
-function freshInvitation(communityId: string, email: string, now: Date) {
+function projectBound(row: typeof invitation.$inferSelect, email: string): BoundInvitation {
+  return { ...invitationDetails(row), email, deliveryStatus: row.deliveryStatus };
+}
+
+function projectUnbound(row: typeof invitation.$inferSelect): UnboundInvitation {
+  return { ...invitationDetails(row), email: null, recipientLabel: row.recipientLabel, deliveryStatus: "not_requested" };
+}
+
+function freshInvitation(communityId: string, now: Date) {
   const token = randomBytes(32).toString("base64url");
   return {
     token,
     values: {
       id: randomUUID(),
       communityId,
-      email,
       tokenHash: hash(token),
       createdAt: now,
       expiresAt: new Date(now.getTime() + invitationLifetime),
@@ -74,6 +82,7 @@ export function requirePendingInvitation(link: InvitationLink, now: Date) {
 }
 
 export function requireInvitationRecipient(link: InvitationLink, verifiedEmail: string | null) {
+  if (link.email === null) return;
   if (verifiedEmail === null || isPlaceholderEmail(verifiedEmail) || link.email !== verifiedEmail.toLowerCase()) throw missing();
 }
 
@@ -104,10 +113,10 @@ function checkRecipient(db: Pick<Database, "select">, communityId: string, email
 
 function createInvitation(db: Database, communityId: string, email: string, deliveryStatus: "pending" | "not_requested") {
   const now = new Date();
-  const generated = freshInvitation(communityId, email, now);
+  const generated = freshInvitation(communityId, now);
   const created = db.transaction((tx) => {
     checkRecipient(tx, communityId, email, now);
-    return tx.insert(invitation).values({ ...generated.values, deliveryStatus }).returning().get();
+    return tx.insert(invitation).values({ ...generated.values, email, deliveryStatus }).returning().get();
   }, { behavior: "immediate" });
   return { created, token: generated.token };
 }
@@ -131,19 +140,43 @@ export class InvitationsService {
   list(accountId: string, communityId: string): Invitation[] {
     this.memberships.require(accountId, communityId, "admin");
     return this.db.select().from(invitation).where(eq(invitation.communityId, communityId))
-      .orderBy(desc(invitation.createdAt), desc(invitation.id)).all().map(project);
+      .orderBy(desc(invitation.createdAt), desc(invitation.id)).all()
+      .map((row) => row.email === null ? projectUnbound(row) : projectBound(row, row.email));
   }
 
-  issue(accountId: string, communityId: string, email: string): Promise<Invitation> {
+  issue(accountId: string, communityId: string, email: string): Promise<BoundInvitation> {
     this.memberships.require(accountId, communityId, "admin");
     const { created, token } = createInvitation(this.db, communityId, email, "pending");
-    return this.deliver(created, token);
+    return this.deliver(created, email, token);
   }
 
   generate(accountId: string, communityId: string, email: string) {
     this.memberships.require(accountId, communityId, "admin");
     const { created, token } = createInvitation(this.db, communityId, email, "not_requested");
-    return { invitation: project(created), url: new URL("/invitations/" + token, this.config.origin).href };
+    return { invitation: projectBound(created, email), url: this.linkUrl(token) };
+  }
+
+  /** Internal until the owner policy control ships. Revoke a lost link before creating one with a new operation ID. */
+  generateUnbound(accountId: string, communityId: string, input: GenerateUnboundInvitation): { invitation: UnboundInvitation; url?: string } {
+    const { operationId, recipientLabel = null } = validation(generateUnboundInvitationSchema, input);
+    return this.db.transaction((tx) => {
+      const access = this.memberships.require(accountId, communityId, "admin");
+      const previous = tx.select().from(invitation).where(and(
+        eq(invitation.communityId, communityId), eq(invitation.operationId, operationId),
+      )).get();
+      if (previous) {
+        if (previous.recipientLabel !== recipientLabel) throw new ConflictException({ code: "CREATE_OPERATION_CONFLICT" });
+        return { invitation: projectUnbound(previous) };
+      }
+      if (access.community.emailPolicy !== "no-email-required") {
+        throw new ConflictException({ code: "UNBOUND_INVITATIONS_DISABLED" });
+      }
+      const { token, values } = freshInvitation(communityId, new Date());
+      const created = tx.insert(invitation).values({
+        ...values, operationId, recipientLabel, deliveryStatus: "not_requested",
+      }).returning().get();
+      return { invitation: projectUnbound(created), url: this.linkUrl(token) };
+    }, { behavior: "immediate" });
   }
 
   revoke(accountId: string, communityId: string, id: string) {
@@ -157,22 +190,23 @@ export class InvitationsService {
     }, { behavior: "immediate" });
   }
 
-  retry(accountId: string, communityId: string, id: string): Promise<Invitation> {
+  retry(accountId: string, communityId: string, id: string): Promise<BoundInvitation> {
     this.memberships.require(accountId, communityId, "admin");
-    const { created, token } = this.db.transaction((tx) => {
+    const { created, email, token } = this.db.transaction((tx) => {
       const where = and(eq(invitation.communityId, communityId), eq(invitation.id, id));
       const current = tx.select().from(invitation).where(where).get();
       if (!current) throw missing();
       if (current.acceptedAt) throw new ConflictException({ code: "INVITATION_ALREADY_ACCEPTED" });
       if (current.revokedAt) throw new ConflictException({ code: "INVITATION_ALREADY_REVOKED" });
-      if (current.deliveryStatus === "not_requested") throw new ConflictException({ code: "INVITATION_EMAIL_NOT_REQUESTED" });
+      const { email } = current;
+      if (email === null || current.deliveryStatus === "not_requested") throw new ConflictException({ code: "INVITATION_EMAIL_NOT_REQUESTED" });
       const now = new Date();
-      checkRecipient(tx, communityId, current.email, now, current.id);
-      const { token, values } = freshInvitation(communityId, current.email, now);
+      checkRecipient(tx, communityId, email, now, current.id);
+      const { token, values } = freshInvitation(communityId, now);
       tx.update(invitation).set({ revokedAt: now }).where(where).run();
-      return { created: tx.insert(invitation).values(values).returning().get(), token };
+      return { created: tx.insert(invitation).values({ ...values, email }).returning().get(), email, token };
     }, { behavior: "immediate" });
-    return this.deliver(created, token);
+    return this.deliver(created, email, token);
   }
 
   // With Chat off or locked the preview says nothing about Chat, so the join page does not describe it.
@@ -220,19 +254,23 @@ export class InvitationsService {
     this.posts.wake(communityId);
   }
 
-  private async deliver(row: typeof invitation.$inferSelect, token: string): Promise<Invitation> {
+  private linkUrl(token: string) {
+    return new URL("/invitations/" + token, this.config.origin).href;
+  }
+
+  private async deliver(row: typeof invitation.$inferSelect, email: string, token: string): Promise<BoundInvitation> {
     const where = eq(invitation.id, row.id);
     try {
       await this.mail.send({
-        to: row.email,
+        to: email,
         subject: "Your Folkstead invitation",
-        text: new URL("/invitations/" + token, this.config.origin).href,
+        text: this.linkUrl(token),
       });
     } catch {
       this.db.update(invitation).set({ deliveryStatus: "failed" }).where(where).run();
       throw new BadGatewayException({ code: "INVITATION_DELIVERY_FAILED" });
     }
     const current = this.db.update(invitation).set({ deliveryStatus: "sent" }).where(where).returning().get();
-    return project(current);
+    return projectBound(current, email);
   }
 }
