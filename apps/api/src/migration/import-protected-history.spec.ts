@@ -140,7 +140,7 @@ it("serves imported attachments, scoped Meetup links and attendance through the 
       expect(privacy).toEqual([{ communityId: id, memberId: privateMember.memberId, shown: false }]);
       const announcements = chatPageSchema.parse(await (await app.request(feed("announcements"), { cookie: member.cookie })).json());
       expect(announcements.items.find(({ id }) => id === mapping(16).messageId)?.body)
-        .toBe(`Synthetic announcement caption\n\n[View Meetup](/c/${first.source.slug}/meetups/${meetupId(24)})`);
+        .toBe(`[View Meetup](/c/${first.source.slug}/meetups/${meetupId(24)})\n\nSynthetic announcement caption`);
       const pair = directMessagePageSchema.parse(await (await app.request(direct(conversationId), { cookie: member.cookie })).json());
       expect(pair.items.find(({ id }) => id === mapping(17).messageId)?.body)
         .toBe(`[View Meetup](/c/${first.source.slug}/meetups/${meetupId(27)})`);

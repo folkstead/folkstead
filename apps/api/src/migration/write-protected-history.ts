@@ -57,7 +57,8 @@ export function writeProtectedHistory(tx: Transaction, slug: string, preparedWri
     if (!meetupId && message.body.trim()) continue;
     // Only Community Chat has Meetup cards. Keep the other shares in their original feed or pair as links.
     const link = meetupId ? `[View Meetup](/c/${slug}/meetups/${meetupId})` : "Meetup unavailable";
-    const body = message.body.trim() ? `${message.body}\n\n${link}` : link;
+    // An unfinished Markdown code fence in the caption cannot swallow a link placed before it.
+    const body = message.body.trim() ? `${link}\n\n${message.body}` : link;
     const updated = mapping.feed
       ? tx.update(chatMessage).set({ body }).where(and(
         eq(chatMessage.communityId, communityId), eq(chatMessage.feed, mapping.feed), eq(chatMessage.id, mapping.messageId),

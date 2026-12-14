@@ -112,7 +112,7 @@ describe("MessageText safety", () => {
 
   it("renders a scoped Meetup link from imported message history", () => {
     const path = "/c/synthetic-crew/meetups/405a1877-a1bd-4c1d-8fe4-08e00a97219f";
-    expect(render(`[View Meetup](${path})`).querySelector("a")?.getAttribute("href")).toBe(path);
+    expect(render(`[View Meetup](${path})\n\n` + "```\nUnfinished code example").querySelector("a")?.getAttribute("href")).toBe(path);
   });
 
   it("opens good links in a new tab without a referrer or opener", () => {
