@@ -535,22 +535,26 @@ Rules:
 
 ### Slice 7 · Unbound invitation links
 
-- **Status:** in progress
+- **Status:** merged in #324
 - **Depends on:** Slice 6
 - **Parity:** J1, A1
 - **Merge:** on green
 
-Picked for a build by the user on Dec 13, 2026.
+Added internal unbound invitations, including admission of staged accounts
+and a private label in the invitation list. Slice 1 exposes creation when the
+owner allows joining without an email.
 
-Add the unbound, expiring, single-use invitation path with policy checks. Bind
-creation retries to a community-scoped operation identifier, store only the
-token hash, and let an authorized operator revoke and regenerate a lost link.
-Preserve recipient-bound links and verified-email recovery. The owner can
-identify the intended recipient using an optional community-private label.
-Keep the label out of recipient and member responses. Verify delegated access
-when the invitation permission ships in [Community Admin](community-admin.md#slice-10--admin-role).
-Make unbound creation available with the owner control in Slice 1.
+Rules:
 
-Verify expiry, revocation, competing acceptance, lost-response retry, and
-policy tightening after the link was issued. Check that the label appears only
-to an authorized viewer in the issuing community.
+- An owner or delegated invitation admin can generate an unbound link in an
+  email-optional community. The link expires after seven days and can be used
+  once.
+- Creation uses a community-scoped operation ID. Store only the token hash.
+  A retry identifies the same invitation. To recover a lost link, revoke it
+  and generate another with a fresh operation ID.
+- Show the optional recipient label only to the issuing community's active
+  invitation admins. Leave it out of previews, admissions, and member data.
+- Preview and acceptance use the current joining policy. Admission consumes
+  the link in the same transaction as membership creation and account
+  activation, when required. Recipient-bound links still require the
+  matching verified address.
