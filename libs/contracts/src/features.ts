@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-export const featureIds = ["members-directory", "available-to-call", "discussions", "discussion-photos", "meetups", "find-a-time", "meetup-feedback", "attendee-names", "chat", "announcements", "direct-messages", "direct-message-photos", "chat-photos", "join-notices", "attendance-notices", "celebrations", "daily-tip"] as const;
+export const featureIds = ["members-directory", "available-to-call", "discussions", "discussion-photos", "meetups", "find-a-time", "meetup-feedback", "attendee-names", "chat", "announcements", "direct-messages", "direct-message-photos", "chat-photos", "join-notices", "attendance-notices", "celebrations", "daily-tip", "daily-roundup"] as const;
 export type FeatureId = (typeof featureIds)[number];
 export const featureIdSchema = z.enum(featureIds);
 export const featureModeSchema = z.enum(["on", "off"]);
@@ -241,7 +241,22 @@ export const featureRecords: readonly FeatureRecord[] = [{
   title: "Daily Tip",
   summary: "Community Chat posts one tip a day in your community’s time zone.",
   whenOff: "Daily tips stop posting, and cards already posted are hidden.",
+}, {
+  id: "daily-roundup",
+  parent: "chat",
+  group: "main",
+  default: "off",
+  plans: "all",
+  requires: ["meetups"],
+  contributes: {},
+  title: "Daily Roundup",
+  summary: "Community Chat posts the day’s plans at the hour you choose.",
+  whenOff: "Daily roundups stop posting, and cards already posted are hidden.",
 }];
+
+export function ownerOnlyFeature(id: string) {
+  return id === "daily-tip" || id === "daily-roundup";
+}
 
 /** The owner's stored choices; a feature with none uses its record's default. */
 export type FeatureSwitches = Partial<Record<FeatureId, FeatureMode>>;

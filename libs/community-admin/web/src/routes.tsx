@@ -1,6 +1,6 @@
 import { canAdminister, hasAdminPermission } from "@folkstead/contracts/community";
 import type { AdminPermission, Community } from "@folkstead/contracts/community";
-import { hasFeature } from "@folkstead/contracts/features";
+import { hasFeature, ownerOnlyFeature } from "@folkstead/contracts/features";
 import { createRoute, notFound, redirect } from "@tanstack/react-router";
 import { areaPages, idSearch, onDemand } from "#platform/web";
 import type { CommunityAdminParent, CommunityParent, OwnRouter } from "#platform/web";
@@ -119,7 +119,7 @@ export function communityAdminRoutes(communityAdmin: CommunityAdminParent) {
     path: "/features/$featureId",
     beforeLoad: ({ context, params }) => {
       permissionGate("settings")({ context });
-      if (params.featureId === "daily-tip" && context.community.membership.role !== "owner") notFound({ throw: true });
+      if (ownerOnlyFeature(params.featureId) && context.community.membership.role !== "owner") notFound({ throw: true });
     },
     loader: async ({ context, params, abortController }) =>
       (await pages(context.community)).loadFeature(context.community.id, params.featureId, abortController.signal),

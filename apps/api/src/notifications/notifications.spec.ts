@@ -264,21 +264,26 @@ it("keeps device timing unavailable when Web Push is off", async () => {
   }
 });
 
-it("publishes a scheduled Daily Tip without queuing push for a registered member", async () => {
+it("publishes Daily Tip and Daily Roundup without queuing push for a registered member", async () => {
   await registerDevice(f.cookies.alice);
   const base = `/api/communities/${f.communityId}`;
   const feature = base + "/features/daily-tip";
+  const roundup = base + "/features/daily-roundup";
   expect((await write(f.cookies.owner, feature, { mode: "on", expectedMode: "off" }, "PATCH")).status).toBe(200);
+  expect((await write(f.cookies.owner, roundup, { mode: "on", expectedMode: "off" }, "PATCH")).status).toBe(200);
   try {
-    f.app.publishDueScheduledPosts();
+    f.app.publishDueScheduledPosts(new Date("2040-01-15T12:00:00Z"));
     const feed = await f.app.request(base + "/chat/community/messages", { cookie: f.cookies.alice });
     expect(feed.status).toBe(200);
-    expect(chatPageSchema.parse(await feed.json()).items.filter(({ notice }) => notice?.kind === "daily-tip")).toHaveLength(1);
+    const kinds = chatPageSchema.parse(await feed.json()).items.map(({ notice }) => notice?.kind);
+    expect(kinds).toContain("daily-tip");
+    expect(kinds).toContain("daily-roundup");
     expect(f.app.db.select().from(pushJob).all()).toEqual([]);
     await f.app.deliverPush();
     expect(delivered).toEqual([]);
   } finally {
     await write(f.cookies.owner, feature, { mode: "off", expectedMode: "on" }, "PATCH");
+    await write(f.cookies.owner, roundup, { mode: "off", expectedMode: "on" }, "PATCH");
   }
 });
 

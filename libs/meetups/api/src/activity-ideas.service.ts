@@ -7,6 +7,8 @@ import { activeCommunityMember, DATABASE, MEMBER_BLOCKS, MembershipGuard, requir
 import type { Database, MemberBlocks } from "#platform/api";
 import { membership, user } from "#platform/api/schema";
 import { activityIdea, activityIdeaInterest } from "./schema.js";
+import { MEETUP_CHAT } from "./meetup-chat.js";
+import type { MeetupChat } from "./meetup-chat.js";
 
 type Transaction = Parameters<Parameters<Database["transaction"]>[0]>[0];
 type Member = typeof membership.$inferSelect;
@@ -49,6 +51,7 @@ export class ActivityIdeasService {
     @Inject(DATABASE) private readonly db: Database,
     @Inject(MembershipGuard) private readonly memberships: MembershipGuard,
     @Inject(MEMBER_BLOCKS) private readonly blocks: MemberBlocks,
+    @Inject(MEETUP_CHAT) private readonly chat: MeetupChat,
   ) {}
 
   private access(accountId: string, communityId: string) {
@@ -140,14 +143,14 @@ export class ActivityIdeasService {
   }
 
   create(accountId: string, communityId: string, operationKey: string, fingerprint: string, input: Pick<Idea, "title" | "description">) {
-    return this.db.transaction((tx) => {
+    const { id, changed } = this.db.transaction((tx) => {
       const actor = this.access(accountId, communityId);
       const original = tx.select({ id: activityIdea.id, fingerprint: activityIdea.createFingerprint }).from(activityIdea).where(and(
         eq(activityIdea.communityId, communityId), eq(activityIdea.authorId, actor.id), eq(activityIdea.createOperationKey, operationKey),
       )).get();
       if (original) {
         if (original.fingerprint !== fingerprint) throw new ConflictException({ code: "ACTIVITY_IDEA_OPERATION_CONFLICT" });
-        return { id: original.id };
+        return { id: original.id, changed: false };
       }
       const id = randomUUID();
       const now = new Date();
@@ -155,8 +158,10 @@ export class ActivityIdeasService {
         ...input, id, communityId, authorId: actor.id, createdAt: now, expiresAt: new Date(now.getTime() + lifetime),
         createOperationKey: operationKey, createFingerprint: fingerprint,
       }).run();
-      return { id };
+      return { id, changed: this.chat.roundupChanged(tx, communityId, now) };
     }, { behavior: "immediate" });
+    if (changed) this.chat.wake(communityId);
+    return { id };
   }
 
   private find(tx: Transaction, actor: Member, id: string) {
@@ -210,23 +215,24 @@ export class ActivityIdeasService {
   }
 
   close(accountId: string, communityId: string, id: string, expectedVersion: number) {
-    return this.db.transaction((tx) => {
+    const changed = this.db.transaction((tx) => {
       const actor = this.access(accountId, communityId);
       const idea = this.find(tx, actor, id);
       if (idea.authorId !== actor.id) throw missing();
       const now = new Date();
-      if (state(idea, now) === "closed" && idea.version === expectedVersion + 1) return { id };
+      if (state(idea, now) === "closed" && idea.version === expectedVersion + 1) return false;
       this.requireOpen(idea, now);
       this.changeOpen(tx, idea, now, expectedVersion, { closedAt: now });
-      return { id };
+      return this.chat.roundupChanged(tx, communityId, now);
     }, { behavior: "immediate" });
+    if (changed) this.chat.wake(communityId);
+    return { id };
   }
 
-  conversion(tx: Transaction, actor: Member, id: string, expectedVersion: number, propose: () => string) {
+  conversion(tx: Transaction, actor: Member, id: string, expectedVersion: number, propose: () => string, now: Date) {
     const idea = this.find(tx, actor, id);
     if (idea.organizerId !== actor.id) throw missing();
     if (idea.meetupId) return idea.meetupId;
-    const now = new Date();
     this.requireOpen(idea, now);
     if (idea.version !== expectedVersion) throw stale();
     const meetupId = propose();

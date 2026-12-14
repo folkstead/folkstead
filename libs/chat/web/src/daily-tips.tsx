@@ -7,7 +7,7 @@ import "./daily-tips.css";
 type Navigate = ((url: string) => void) | undefined;
 
 export function DailyTipCard({ id, text, slug, navigate }: { id: string; text: string; slug: string; navigate: Navigate }) {
-  return <article className="daily-tip-card" aria-label="Daily Tip" id={"message-" + id}>
+  return <article className="chat-scheduled-card daily-tip-card" aria-label="Daily Tip" id={"message-" + id}>
     <strong>Daily Tip</strong>
     <MessageText body={text} />
     <a href={feedUrl(slug, "community") + "/daily-tips"} onClick={clientLink(navigate)}>Show all</a>

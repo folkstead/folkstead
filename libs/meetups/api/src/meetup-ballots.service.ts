@@ -13,6 +13,8 @@ import { fingerprint, inputError, MeetupsService, timeChoice } from "./meetups.s
 import { activeCommunityMember, MembershipGuard, requireFeature, DATABASE, validation } from "#platform/api";
 import { membership, user } from "#platform/api/schema";
 import type { Transaction } from "./meetups.service.js";
+import { MEETUP_CHAT } from "./meetup-chat.js";
+import type { MeetupChat } from "./meetup-chat.js";
 
 type BallotRow = typeof meetupBallot.$inferSelect;
 type OptionRow = typeof meetupBallotOption.$inferSelect;
@@ -66,6 +68,7 @@ export class MeetupBallotsService {
     @Inject(DATABASE) private readonly db: Database,
     @Inject(MembershipGuard) private readonly memberships: MembershipGuard,
     @Inject(MeetupsService) private readonly meetups: MeetupsService,
+    @Inject(MEETUP_CHAT) private readonly chat: MeetupChat,
   ) {}
 
   // The active member and the community's row, once find-a-time is on there.
@@ -185,7 +188,7 @@ export class MeetupBallotsService {
 
   change(accountId: string, communityId: string, id: string, operationKey: string, change: Change): MeetupBallotWriteResult {
     const currentFingerprint = fingerprint(change);
-    return this.db.transaction((tx) => {
+    const { meetupId, changed } = this.db.transaction((tx) => {
       const { membership: actor } = this.access(accountId, communityId);
       const row = this.find(tx, communityId, id);
       const receipt = { communityId, ballotId: id, memberId: actor.id, operationKey };
@@ -195,7 +198,7 @@ export class MeetupBallotsService {
       )).get();
       if (previous) {
         if (previous.fingerprint !== currentFingerprint) throw operationConflict();
-        return { id, meetupId: row.meetupId };
+        return { meetupId: row.meetupId, changed: false };
       }
       const now = new Date();
       const options = this.options(tx, communityId, id);
@@ -217,8 +220,10 @@ export class MeetupBallotsService {
         }
       }
       tx.insert(meetupBallotMutation).values({ ...receipt, fingerprint: currentFingerprint }).run();
-      return { id, meetupId };
+      return { meetupId, changed: change.action === "convert" && this.chat.roundupChanged(tx, communityId, now) };
     }, { behavior: "immediate" });
+    if (changed) this.chat.wake(communityId);
+    return { id, meetupId };
   }
 
   private createProposal(tx: Transaction, row: BallotRow, options: OptionRow[], input: ConvertMeetupBallot, now: Date) {
@@ -230,7 +235,7 @@ export class MeetupBallotsService {
     return this.meetups.insertProposal(tx, row.communityId, row.organizerId, row.id, fingerprint({ ballotId: row.id, ...input }), {
       title: row.title, description: row.description, startAt: option.startAt, planningZone: row.planningZone,
       durationMinutes: row.durationMinutes, mode: row.mode, location: join.location, meetingUrl: join.meetingUrl, arrivalNote: "",
-    });
+    }, now);
   }
 
   private recordVote(tx: Transaction, row: BallotRow, actor: BallotMember, options: OptionRow[], input: MeetupBallotVote, now: Date) {

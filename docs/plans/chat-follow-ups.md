@@ -761,27 +761,29 @@ radios fit without horizontal scrolling.
 
 ### Slice 10 · Daily roundup
 
-- **Status:** in progress
+- **Status:** merged in #328
 - **Depends on:** Slice 9
 - **Parity:** C15
 - **Merge:** on green
 
-Picked for a build by the user on Dec 13, 2026.
+Daily Roundup adds an optional daily agenda to Community Chat. It links the
+day’s proposed and confirmed Meetups, eligible Quick Invites, and one featured
+Activity Idea. A day with no Meetups offers a link to propose one.
 
-Use the **Daily roundup** scene in the [selected mockup](mockups/chat-follow-ups/6.html).
-It shows the changing, empty, and past day states.
+Rules:
 
-The slice covers:
-
-- A morning card in Community Chat lists the day's confirmed and proposed
-  Meetups with times and places and links to each. On a day with none it
-  offers a prompt to plan something.
-- The card follows the day's plans while they change and becomes a fixed
-  record when the day ends.
-- Off by default; the owner turns it on and picks the hour. Virtue Crew posts
-  at 8 in the morning, with an afternoon edition.
-- Quick invites and activity ideas join the card when those features exist
-  ([Meetup follow-ups](meetup-follow-ups.md) Slices 11 and 12).
+- Daily Roundup is off by default and requires Chat and Meetups. The owner
+  chooses the posting hour, which defaults to 8 a.m. in the community’s time
+  zone. There is at most one edition per local date, including on clock changes.
+- Meetup and Quick Invite edits and cancellations update the current card.
+  The agenda freezes at its original local midnight.
+- A Quick Invite must start within the community’s day and be active when
+  added. Its title and start time can stay in history. Its place and address
+  disappear when it starts.
+- The spotlight links one open Activity Idea scheduled to remain open
+  through the day. Interest and organizing stay on the idea’s page.
+- Current access rules for Quick Invites and Activity Ideas still apply in
+  archived cards. Roundups add no unread counts, sounds, or notifications.
 
 ### Slice 11 · Daily tip
 

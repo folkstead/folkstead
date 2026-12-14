@@ -3,10 +3,15 @@ import { sqliteTable, integer, text, index, unique, uniqueIndex, foreignKey, pri
 import { chatEmojis } from "#contracts/chat";
 import { pollOptionLimit } from "#contracts/chat-poll";
 import type { StoredChatPoll } from "#messaging/api";
+import type { DailyRoundupNotice } from "#contracts/daily-roundup";
 import { community, membership, user } from "#platform/api/schema";
 // The table file itself: drizzle-kit cannot load the library entry, whose Nest decorators it does not compile. Chat may
 // import Meetups because Attendance Notices, a part of Chat, requires it (libs/contracts/src/features.ts).
 import { meetup } from "#meetups/api/schema";
+
+export type StoredDailyRoundup = Omit<DailyRoundupNotice, "quickInvites"> & {
+  quickInvites: (Pick<DailyRoundupNotice["quickInvites"][number], "id" | "title" | "startAt"> & { version: number })[];
+};
 
 // The Discussions table a shared topic is a row of, named here only so the database keeps the foreign key below. Chat does
 // not import Discussions and never queries this: it reads a topic through `CHAT_SHAREABLES`. It is not exported, so
@@ -52,6 +57,9 @@ export const chatMessage = sqliteTable("chat_message", {
   cardKind: text("card_kind", { enum: ["celebration"] }),
   // The local calendar date for a Daily Tip. Its text is snapshotted in body; every other entry leaves this null.
   dailyTipDay: text("daily_tip_day"),
+  dailyRoundupDay: text("daily_roundup_day"),
+  dailyRoundupEndsAt: integer("daily_roundup_ends_at", { mode: "timestamp_ms" }),
+  dailyRoundup: text("daily_roundup", { mode: "json" }).$type<StoredDailyRoundup>(),
 }, (table) => [
   unique("chat_message_community_feed_id").on(table.communityId, table.feed, table.id),
   unique("chat_message_sequence").on(table.communityId, table.feed, table.sequence),
@@ -75,6 +83,8 @@ export const chatMessage = sqliteTable("chat_message", {
   uniqueIndex("chat_message_attendance_notice").on(table.communityId, table.authorId, table.noticeMeetupId)
     .where(sql`${table.noticeKind} = 'meetup-attendance' and ${table.removedAt} is null`),
   uniqueIndex("chat_message_daily_tip_day").on(table.communityId, table.dailyTipDay).where(sql`${table.dailyTipDay} is not null`),
+  uniqueIndex("chat_message_daily_roundup_day").on(table.communityId, table.dailyRoundupDay).where(sql`${table.dailyRoundupDay} is not null`),
+  index("chat_message_live_roundup").on(table.communityId, table.dailyRoundupEndsAt).where(sql`${table.dailyRoundupEndsAt} is not null`),
 ]);
 
 export const chatDailyTipSettings = sqliteTable("chat_daily_tip_settings", {
@@ -82,6 +92,12 @@ export const chatDailyTipSettings = sqliteTable("chat_daily_tip_settings", {
   tips: text("tips", { mode: "json" }).$type<string[]>().notNull(),
   revision: integer("revision").notNull(),
 });
+
+export const chatDailyRoundupSettings = sqliteTable("chat_daily_roundup_settings", {
+  communityId: text("community_id").primaryKey().references(() => community.id, { onDelete: "cascade" }),
+  hour: integer("hour").notNull(),
+  revision: integer("revision").notNull(),
+}, (table) => [check("chat_daily_roundup_hour", sql`${table.hour} between 0 and 23`)]);
 
 export const chatPollVote = sqliteTable("chat_poll_vote", {
   communityId: text("community_id").notNull(),

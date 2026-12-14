@@ -14,9 +14,10 @@ import { ChatReportsService } from "./chat-reports.service.js";
 import { DirectMessageReportsController } from "./direct-message-reports.controller.js";
 import { DirectMessageReportsService } from "./direct-message-reports.service.js";
 import { ChatController, ChatMentionSuggestionsController, ChatSearchController, ChatUnreadController } from "./chat.controller.js";
-import { APP_CONFIG, AUTH, SessionGuard, DATABASE, MembershipGuard, ScheduledPostsModule } from "#platform/api";
+import { APP_CONFIG, AUTH, SessionGuard, DATABASE, memberExtensions, MembershipGuard, ScheduledPostsModule } from "#platform/api";
 import { ChatService } from "./chat.service.js";
 import { DailyTips, DailyTipsController } from "./daily-tips.js";
+import { DailyRoundup, DailyRoundupSettingsController } from "./daily-roundup.js";
 
 interface ChatConfig {
   databasePath: string;
@@ -26,18 +27,19 @@ interface ChatConfig {
 @Module({
   imports: [ChatFeedWakeupsModule, ChatArrivalsModule],
   // The reports controller comes first so its fixed paths (reports/mine, reports/summary) win over the :feed routes.
-  controllers: [DailyTipsController, ChatReportsController, ChatArrivalsController, ChatController, ChatSearchController, ChatUnreadController, ChatMentionSuggestionsController,
+  controllers: [DailyTipsController, DailyRoundupSettingsController, ChatReportsController, ChatArrivalsController, ChatController, ChatSearchController, ChatUnreadController, ChatMentionSuggestionsController,
     DirectMessageReportsController],
-  providers: [SessionGuard, MembershipGuard, DailyTips, ChatService, ChatAreaSource, ChatReportsService, ChatPhotoFiles, ChatPhotosService, ChatPhotoPlaces, DirectMessageReportsService],
+  providers: [SessionGuard, MembershipGuard, DailyTips, DailyRoundup, ChatService, ChatAreaSource, ChatReportsService, ChatPhotoFiles, ChatPhotosService, ChatPhotoPlaces, DirectMessageReportsService],
   // Core reads Chat's Home data and unread counts through this.
   exports: [ChatAreaSource],
 })
 export class ChatModule {
-  static register(db: Database, auth: SessionAuth, config: ChatConfig, shareables: DynamicModule, scheduled = ScheduledPostsModule.register(db, ChatPostsModule.register())): DynamicModule {
+  static register(db: Database, auth: SessionAuth, config: ChatConfig, shareables: DynamicModule,
+    scheduled = ScheduledPostsModule.register(db, ChatPostsModule.register()), members = memberExtensions()): DynamicModule {
     // `shareables` provides CHAT_SHAREABLES, the things a message can carry: the app's list, or `quietChatShareables()` for none.
     return {
       module: ChatModule,
-      imports: [shareables, scheduled],
+      imports: [shareables, scheduled, members],
       providers: [{ provide: DATABASE, useValue: db }, { provide: AUTH, useValue: auth }, { provide: APP_CONFIG, useValue: config }],
     };
   }

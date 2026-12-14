@@ -14,7 +14,11 @@ const feeds = (page: Page) => page.getByRole("navigation", { name: "Chat feeds" 
 
 async function send(page: Page, body: string) {
   await page.getByLabel("Message", { exact: true }).fill(body);
+  // The composer renders an optimistic row. Wait for the write before navigating to another feed.
+  const sent = page.waitForResponse((response) =>
+    response.request().method() === "POST" && new URL(response.url()).pathname.endsWith("/messages"));
   await page.getByRole("button", { name: "Send", exact: true }).click();
+  expect((await sent).ok()).toBe(true);
   await expect(page.getByText(body, { exact: true })).toBeVisible();
 }
 
@@ -64,8 +68,8 @@ for (const { name, viewport, narrow } of sizes) {
       const chatRow = owner.getByRole("main").getByRole("listitem").filter({ has: owner.getByRole("link", { name: /^Chat/ }) }).first();
       await chatRow.getByRole("button", { name: /^Sub-features/ }).first().click();
       const messagesRow = chatRow.getByRole("listitem").filter({ has: owner.getByRole("link", { name: /^Direct Messages/ }) }).first();
-      await expect(chatRow.getByRole("link", { name: /^Attendance Notices/ })).toBeVisible();
-      await expect(chatRow.getByText("Needs Meetups.", { exact: false })).toBeVisible();
+      await expect(chatRow.getByRole("link", { name: /^Attendance Notices/ })).toContainText("Needs Meetups.");
+      await expect(chatRow.getByRole("link", { name: /^Daily Roundup/ })).toContainText("Needs Meetups.");
       await expect(chatRow.getByRole("link", { name: /^Celebrations/ })).toContainText("Off");
       await messagesRow.getByRole("button", { name: /^Sub-features/ }).click();
       await expect(messagesRow.getByRole("link", { name: /^Photos in Direct Messages/ })).toBeVisible();

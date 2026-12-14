@@ -29,7 +29,7 @@ const meetupIds = ["meetups", "find-a-time", "meetup-feedback", "attendee-names"
 const chatIds = ["chat", "announcements", "direct-messages", "direct-message-photos", "chat-photos", "join-notices", "attendance-notices"];
 const discussions = [
   { id: "discussions", mode: "on" }, { id: "discussion-photos", mode: "on" }, ...[...meetupIds, ...chatIds].map((id) => ({ id, mode: "on" })),
-  { id: "celebrations", mode: "off" }, { id: "daily-tip", mode: "off" },
+  { id: "celebrations", mode: "off" }, { id: "daily-tip", mode: "off" }, { id: "daily-roundup", mode: "off" },
 ];
 const rest = ["discussions", "discussion-photos", ...meetupIds, ...chatIds];
 const all = ["members-directory", ...rest];

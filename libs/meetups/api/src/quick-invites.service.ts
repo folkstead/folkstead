@@ -28,6 +28,15 @@ function status(row: Invite, now: Date) {
   return row.cancelledAt ? "cancelled" : row.startAt <= now ? "ended" : "active";
 }
 
+export function visibleQuickInvites<T extends Pick<Invite, "organizerId">>(
+  db: Read, visibility: MemberVisibility, communityId: string, viewerId: string, rows: readonly T[],
+) {
+  const organizers = visibility.visibleIds(db, {
+    communityId, viewerId, subjectIds: [...new Set(rows.map(({ organizerId }) => organizerId))],
+  });
+  return rows.filter(({ organizerId }) => organizers.has(organizerId));
+}
+
 function preview({ id, title, startAt, mode, place, address }: Invite) {
   return { id, title, startAt: startAt.toISOString(), mode, place, address };
 }
@@ -62,18 +71,12 @@ export class QuickInvitesService {
       eq(quickInvite.communityId, viewer.communityId),
       activeOnly ? and(isNull(quickInvite.cancelledAt), gt(quickInvite.startAt, now)) : undefined,
     )).orderBy(asc(quickInvite.startAt), asc(quickInvite.id)).all();
-    const visible = this.visibility.visibleIds(db, {
-      communityId: viewer.communityId, viewerId: viewer.id, subjectIds: [...new Set(rows.map((row) => row.organizerId))],
-    });
-    return rows.filter(({ organizerId }) => visible.has(organizerId));
+    return visibleQuickInvites(db, this.visibility, viewer.communityId, viewer.id, rows);
   }
 
   private visibleRow(db: Read, viewer: Viewer, id: string) {
     const row = db.select().from(quickInvite).where(and(eq(quickInvite.communityId, viewer.communityId), eq(quickInvite.id, id))).get();
-    if (!row || !this.visibility.visibleIds(db, {
-      communityId: viewer.communityId, viewerId: viewer.id, subjectIds: [row.organizerId],
-    }).has(row.organizerId)) return undefined;
-    return row;
+    return row && visibleQuickInvites(db, this.visibility, viewer.communityId, viewer.id, [row])[0];
   }
 
   private project(db: Read, viewer: Viewer, row: Invite, now: Date, includeRoster = true): QuickInvite {
@@ -162,9 +165,10 @@ export class QuickInvitesService {
       const row = tx.insert(quickInvite).values({
         ...fields(input, now), id: randomUUID(), communityId, organizerId: viewer.id, createOperationKey: operationKey, createFingerprint: hash,
       }).returning().get();
-      const wake = featureEnabled(viewer.community, "chat") && this.chat.quickInvitePosted(tx, communityId, row.id, viewer.id, now);
+      const posted = featureEnabled(viewer.community, "chat") && this.chat.quickInvitePosted(tx, communityId, row.id, viewer.id, now);
+      const roundupChanged = this.chat.roundupChanged(tx, communityId, now);
       this.alert(tx, { kind: "posted", communityId, inviteId: row.id, actorId: viewer.id, now });
-      return { invite: this.project(tx, viewer, row, now), wake };
+      return { invite: this.project(tx, viewer, row, now), wake: posted || roundupChanged };
     }, { behavior: "immediate" });
     if (result.wake) this.chat.wake(communityId);
     return result.invite;
@@ -193,8 +197,9 @@ export class QuickInvitesService {
       const updated = this.applyChange(tx, viewer, row, change, now);
       tx.insert(quickInviteMutation).values({ ...receipt, fingerprint: hash }).run();
       const wake = updated.kind !== undefined && this.chat.quickInviteChanged(tx, communityId, id);
+      const roundupChanged = (updated.kind === "updated" || updated.kind === "cancelled") && this.chat.roundupChanged(tx, communityId, now);
       if (updated.kind) this.alert(tx, { kind: updated.kind, communityId, inviteId: id, actorId: viewer.id, now });
-      return { invite: this.project(tx, viewer, updated.row, now), wake };
+      return { invite: this.project(tx, viewer, updated.row, now), wake: wake || roundupChanged };
     }, { behavior: "immediate" });
     if (result.wake) this.chat.wake(communityId);
     return result.invite;

@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { useEffect, useId, useRef, useState } from "react";
 import type { Community } from "@folkstead/contracts/community";
-import { featureLockReasons, featureModeSchema, featureRecords, featureSettingSchema, subFeatures } from "@folkstead/contracts/features";
+import { featureLockReasons, featureModeSchema, featureRecords, featureSettingSchema, ownerOnlyFeature, subFeatures } from "@folkstead/contracts/features";
 import type { FeatureLock, FeatureMode, FeatureRecordOf, FeatureSettings } from "@folkstead/contracts/features";
 import { Button, Chip, ChevronIcon, InlineError, Notice, PageHeader } from "@folkstead/ui/controls";
 import { communityPath } from "#platform/web";
@@ -95,7 +95,7 @@ function SubFeatures({ community, settings, records, list }: { community: Commun
 
 export function FeaturesPage({ community, settings, records = featureRecords }: { community: Community; settings: FeatureSettings; records?: Records }) {
   const id = useId();
-  const visible = community.membership.role === "owner" ? records : records.filter(({ id }) => id !== "daily-tip");
+  const visible = community.membership.role === "owner" ? records : records.filter(({ id }) => !ownerOnlyFeature(id));
   const sections = [
     { title: "Main Areas", list: visible.filter(({ parent, group }) => parent === null && group === "main") },
     { title: "Extras", list: visible.filter(({ parent, group }) => parent === null && group === "extra") },

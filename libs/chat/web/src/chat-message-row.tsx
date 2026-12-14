@@ -16,6 +16,7 @@ import { clientLink } from "./chat-links";
 import { MessageText } from "#messaging/web";
 import { attachmentQuote } from "./thread-messages";
 import { DailyTipCard } from "./daily-tips";
+import { DailyRoundupCard } from "./daily-roundup";
 import type { ChatDraftAttachment } from "#messaging/web";
 import type { ThreadSource } from "./chat";
 import { ChatPollCard } from "./chat-poll";
@@ -67,6 +68,7 @@ export function ChatNotice({ message, slug, navigate }: { message: ChatMessage; 
   const { notice } = message;
   if (!notice || notice.kind === "celebration") return null;
   if (notice.kind === "daily-tip") return <DailyTipCard id={message.id} text={notice.text} slug={slug} navigate={navigate} />;
+  if (notice.kind === "daily-roundup") return <DailyRoundupCard id={message.id} roundup={notice} postedAt={message.createdAt} slug={slug} navigate={navigate} />;
   const name = message.author?.displayName ?? "A member";
   return <p className="chat-join-notice" id={"message-" + message.id} data-notice={notice.kind}>
     {notice.kind === "member-joined"

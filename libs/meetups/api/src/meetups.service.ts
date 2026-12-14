@@ -359,23 +359,31 @@ export class MeetupsService {
   create(accountId: string, communityId: string, operationKey: string, input: CreateMeetup) {
     const originalFingerprint = fingerprint(input);
     const choice = timeChoice(input);
-    return this.db.transaction((tx) => {
+    const { id, changed } = this.db.transaction((tx) => {
       const { membership: actor } = this.access(accountId, communityId);
       const original = this.originalProposal(tx, actor, operationKey, originalFingerprint);
-      return { id: original ?? this.insertProposal(tx, communityId, actor.id, operationKey, originalFingerprint, schedule(input, choice)) };
+      if (original) return { id: original, changed: false };
+      const now = new Date();
+      const id = this.insertProposal(tx, communityId, actor.id, operationKey, originalFingerprint, schedule(input, choice), now);
+      return { id, changed: this.chat.roundupChanged(tx, communityId, now) };
     }, { behavior: "immediate" });
+    if (changed) this.chat.wake(communityId);
+    return { id };
   }
 
   createFromIdea(accountId: string, communityId: string, ideaId: string, operationKey: string, expectedVersion: number, input: CreateMeetup) {
     const proposalFingerprint = fingerprint({ ideaId, input });
-    return this.db.transaction((tx) => {
+    const { id, changed } = this.db.transaction((tx) => {
       const { membership: actor } = this.access(accountId, communityId);
       const original = this.originalProposal(tx, actor, operationKey, proposalFingerprint);
+      const now = new Date();
       const id = this.ideas.conversion(tx, actor, ideaId, expectedVersion, () =>
-        original ?? this.insertProposal(tx, communityId, actor.id, operationKey, proposalFingerprint, schedule(input, timeChoice(input))));
+        original ?? this.insertProposal(tx, communityId, actor.id, operationKey, proposalFingerprint, schedule(input, timeChoice(input)), now), now);
       if (original && original !== id) throw operationConflict();
-      return { id };
+      return { id, changed: this.chat.roundupChanged(tx, communityId, now) };
     }, { behavior: "immediate" });
+    if (changed) this.chat.wake(communityId);
+    return { id };
   }
 
   private originalProposal(tx: Transaction, actor: MeetupMember, operationKey: string, requestFingerprint: string) {
@@ -389,9 +397,8 @@ export class MeetupsService {
   /** Inserts a Proposed Meetup inside the caller's transaction. Callers verify membership and retry protection. */
   insertProposal(
     tx: Transaction, communityId: string, organizerId: string, operationKey: string, createFingerprint: string,
-    details: ProposalDetails,
+    details: ProposalDetails, now: Date,
   ) {
-    const now = new Date();
     if (details.startAt <= now) throw inputError("localStart", "Choose a future start time.");
     const id = randomUUID();
     tx.insert(meetup).values({
@@ -476,7 +483,7 @@ export class MeetupsService {
         }
       }
       tx.insert(meetupMutation).values({ ...receipt, fingerprint: currentFingerprint }).run();
-      return change.action === "rsvp" ? notice : { changed: this.chat.meetupChanged(tx, communityId, id) || withdrawn, pending: false };
+      return change.action === "rsvp" ? notice : { changed: this.chat.meetupChanged(tx, communityId, id, now) || withdrawn, pending: false };
     }, { behavior: "immediate" });
     if (result.changed) this.chat.wake(communityId);
     if (result.pending) this.attendance.arm();
