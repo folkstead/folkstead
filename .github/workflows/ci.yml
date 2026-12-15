@@ -63,7 +63,16 @@ jobs:
               ':(exclude,glob)docs/**/*.svg' \
               ':(exclude,glob)docs/plans/mockups/**/*.html' || diff_status=$?
             case "$diff_status" in
-              0) docs_only=true ;;
+              0)
+                # These Markdown files are included in release and web artifacts.
+                notice_status=0
+                git diff --quiet --no-renames "$base" HEAD -- LICENSE.md THIRD-PARTY-NOTICES.md || notice_status=$?
+                case "$notice_status" in
+                  0) docs_only=true ;;
+                  1) ;;
+                  *) echo "Unable to check release notices (git diff status $notice_status)." >&2; exit "$notice_status" ;;
+                esac
+                ;;
               1) ;;
               *)
                 echo "Unable to determine whether the pull request is docs-only (git diff status $diff_status)." >&2
@@ -448,7 +457,7 @@ jobs:
           set -euo pipefail
           release="$RUNNER_TEMP/release"
           mkdir -p "$release/dist" "$release/apps/api"
-          cp package.json pnpm-lock.yaml pnpm-workspace.yaml "$release/"
+          cp package.json pnpm-lock.yaml pnpm-workspace.yaml LICENSE.md THIRD-PARTY-NOTICES.md "$release/"
           cp -R dist/api dist/web "$release/dist/"
           cp -R apps/api/migrations "$release/apps/api/"
           mkdir -p "$release/apps/api/src/demo"
@@ -466,6 +475,10 @@ jobs:
           extracted="$RUNNER_TEMP/test-release"
           mkdir "$extracted"
           tar -xzf "$RUNNER_TEMP/folkstead.tar.gz" -C "$extracted"
+          for notice in LICENSE.md THIRD-PARTY-NOTICES.md; do
+            cmp "$notice" "$extracted/$notice"
+            cmp "$notice" "$extracted/dist/web/$notice"
+          done
           node deploy/gce/release-smoke.ts "$extracted"
       - name: Test release activation and rollback
         run: bash deploy/gce/test-activate-release.sh

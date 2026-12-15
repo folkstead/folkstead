@@ -21,6 +21,17 @@ const backendPort = process.env.FOLKSTEAD_API_PORT ?? "3001";
 
 const changelogId = "virtual:folkstead-changelog";
 
+function legalNotices(): Plugin {
+  return {
+    name: "folkstead-legal-notices",
+    generateBundle() {
+      for (const fileName of ["LICENSE.md", "THIRD-PARTY-NOTICES.md"]) {
+        this.emitFile({ type: "asset", fileName, source: readFileSync(new URL(`../../${fileName}`, import.meta.url)) });
+      }
+    },
+  };
+}
+
 /**
  * Reads the release history from git. It reaches the app two ways: as `virtual:folkstead-changelog`, the history the
  * app was built from, and as `/changelog.json`, which a running app polls to learn about newer releases.
@@ -101,7 +112,7 @@ export default defineConfig(({ mode }) => ({
     // the environment or a .env file: a release build cannot be repointed, and only this define can set it.
     ...(mode === "native-debug" ? { "import.meta.env.FOLKSTEAD_NATIVE_BACKEND": JSON.stringify(process.env.FOLKSTEAD_NATIVE_BACKEND ?? "http://localhost:3001") } : {}),
   },
-  plugins: [react(), tailwind(), changelog(), notificationWorker(), ...(mode === "native" || mode === "native-debug" ? [nativeViewport()] : [])],
+  plugins: [react(), tailwind(), changelog(), legalNotices(), notificationWorker(), ...(mode === "native" || mode === "native-debug" ? [nativeViewport()] : [])],
   build: {
     outDir: mode === "native" || mode === "native-debug" ? `../../dist/${mode}` : "../../dist/web", emptyOutDir: true,
     rolldownOptions: {
