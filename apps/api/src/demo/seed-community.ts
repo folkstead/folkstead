@@ -10,7 +10,8 @@ import type { Transaction } from "./demo-content.js";
  * Seeds one example community and its memberships: the first member owns it, and a suspended member is added last.
  * Returns the community's id and display name to membership for the members who can take part.
  */
-export function seedCommunity(tx: Transaction, example: DemoCommunity, accounts: ReadonlyMap<string, string>, joinedAt: Date) {
+export function seedCommunity(tx: Transaction, example: DemoCommunity, accounts: ReadonlyMap<string, string>, now: Date) {
+  const joinedAt = new Date("2018-01-01T00:00:00.000Z");
   const id = randomUUID();
   const preferred = example.community.slug;
   const slug = tx.select().from(platformSchema.community).where(eq(platformSchema.community.slug, preferred)).get() ? preferred + "-" + id : preferred;
@@ -26,7 +27,11 @@ export function seedCommunity(tx: Transaction, example: DemoCommunity, accounts:
     const accountId = accounts.get(name);
     if (!accountId) throw new Error("Unknown demo person " + name);
     const membershipId = randomUUID();
-    tx.insert(platformSchema.membership).values({ id: membershipId, communityId: id, accountId, displayName: name, role, createdAt: joinedAt, ...access }).run();
+    const index = example.members.indexOf(name);
+    const createdAt = name === "Kamila P" && example.community.slug === "rummikub"
+      ? new Date(now.getTime() - 840 * 3_600_000)
+      : new Date(joinedAt.getTime() + (index <= 0 ? 0 : (index % 10) * 90) * 24 * 3_600_000);
+    tx.insert(platformSchema.membership).values({ id: membershipId, communityId: id, accountId, displayName: name, role, createdAt, ...access }).run();
     if (!access.status) members.set(name, membershipId);
   }
   example.members.forEach((name, index) => join(name, index === 0 ? "owner" : "member"));
@@ -34,7 +39,7 @@ export function seedCommunity(tx: Transaction, example: DemoCommunity, accounts:
   for (const name of example.availableToCall ?? []) {
     const membershipId = members.get(name);
     if (!membershipId) throw new Error("Unknown demo member " + name);
-    tx.insert(schema.availableToCall).values({ communityId: id, membershipId, createdAt: joinedAt }).run();
+    tx.insert(schema.availableToCall).values({ communityId: id, membershipId, createdAt: now }).run();
   }
   return { id, members };
 }

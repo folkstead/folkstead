@@ -112,9 +112,8 @@ export function mountDemo(server: ReturnType<typeof express>, config: AppConfig,
       const now = new Date();
       const accounts = seedAccounts(tx, now, hashed);
       seededAccounts = accounts;
-      const joinedAt = new Date(now.getTime() - 60 * 24 * 3_600_000);
       for (const example of communities) {
-        const { id, members } = seedCommunity(tx, example, accounts, joinedAt);
+        const { id, members } = seedCommunity(tx, example, accounts, now);
         const fields = seedProfileFields(tx, id, example, members);
         seedContent(tx, now, id, members, fields, example.content);
         seedCelebration(tx, now, id, example, members, fields);

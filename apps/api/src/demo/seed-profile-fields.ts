@@ -15,7 +15,7 @@ export function seedProfileFields(tx: Transaction, communityId: string, { mainDa
     .onConflictDoNothing({ target: schema.profileDateSettings.communityId }).run();
   if (!result.changes) return seeded;
   const datesSectionId = randomUUID();
-  if (mainDates.length || choices.length) tx.insert(schema.profileDateSection).values({ id: datesSectionId, communityId, name: "Dates", position: 0 }).run();
+  if (mainDates.length || choices.length) tx.insert(schema.profileDateSection).values({ id: datesSectionId, communityId, name: "Dates", position: 1 }).run();
   const rows = mainDates.map((field, position) => ({
     ...field, id: randomUUID(), communityId, sectionId: datesSectionId, type: "date" as const, sharing: field.sharing ?? "selected-or-community", helpText: "", archived: false, position,
   }));
@@ -47,10 +47,10 @@ export function seedProfileFields(tx: Transaction, communityId: string, { mainDa
     }
   }
   choices.forEach((choice, index) => seedChoice(datesSectionId, mainDates.length + index, choice));
-  let sections = mainDates.length || choices.length ? 1 : 0;
+  let sections = mainDates.length || choices.length ? 2 : 1;
   if (about) {
     const aboutId = randomUUID();
-    tx.insert(schema.profileDateSection).values({ id: aboutId, communityId, name: "About", icon: "info", position: sections++ }).run();
+    tx.insert(schema.profileDateSection).values({ id: aboutId, communityId, name: "About", icon: "info", position: 0 }).run();
     let position = 0;
     for (const text of about.texts) {
       const fieldId = seedField(aboutId, position++, { type: "text", name: text.name, helpText: text.helpText, format: text.format });

@@ -68,7 +68,13 @@ function expectSeededUsualTimes(testApp: TestApp) {
 
 /** Four Samba 1 members show Available to call; one is free at every time, so the badge always appears for her. */
 async function expectSeededAvailableToCall(testApp: TestApp, cookie: string) {
-  expect(testApp.db.select().from(schema.availableToCall).all()).toHaveLength(4);
+  const preferences = testApp.db.select({ preferenceCreatedAt: schema.availableToCall.createdAt, membershipCreatedAt: platformSchema.membership.createdAt })
+    .from(schema.availableToCall).innerJoin(platformSchema.membership, and(
+      eq(platformSchema.membership.id, schema.availableToCall.membershipId),
+      eq(platformSchema.membership.communityId, schema.availableToCall.communityId),
+    )).all();
+  expect(preferences).toHaveLength(4);
+  expect(preferences.every(({ preferenceCreatedAt, membershipCreatedAt }) => preferenceCreatedAt >= membershipCreatedAt)).toBe(true);
   const rows = communitiesSchema.parse(await (await testApp.request("/api/me/communities", { cookie })).json());
   const samba = rows.find((row) => row.name === "Samba 1");
   if (!samba) throw new Error("Expected Samba 1");
@@ -100,6 +106,28 @@ it("seeds verified examples once, preserves edits, and enters normal isolated me
   const mary = await enter("mary-b");
   const rows = communitiesSchema.parse(await (await app.request("/api/me/communities", { cookie: mary })).json());
   expect(rows).toHaveLength(9);
+  for (const row of rows) {
+    const sections = app.db.select().from(schema.profileDateSection).where(eq(schema.profileDateSection.communityId, row.id)).all();
+    const about = sections.find((section) => section.name === "About");
+    expect(about?.position).toBe(0);
+    const fields = app.db.select().from(schema.profileDateField).where(eq(schema.profileDateField.communityId, row.id)).all();
+    for (const name of ["About Me", "Interests", "Town or Region", "Website"]) {
+      const field = fields.find((item) => item.name === name);
+      expect(field?.sectionId).toBe(about?.id);
+      expect(field?.sharing).toBe("community-visible");
+    }
+    expect(fields.some((field) => field.name === "Joined")).toBe(false);
+    const members = app.db.select().from(platformSchema.membership).where(eq(platformSchema.membership.communityId, row.id)).all();
+    const aboutEntries = app.db.select().from(schema.profileDateEntry).where(eq(schema.profileDateEntry.communityId, row.id)).all()
+      .filter((entry) => fields.some((field) => field.id === entry.fieldId && field.sectionId === about?.id));
+    expect(aboutEntries.some((entry) => entry.shared)).toBe(true);
+    expect(aboutEntries.some((entry) => !entry.shared)).toBe(true);
+    expect(aboutEntries.length).toBeLessThan(members.length * 4);
+    const communityRow = app.db.select().from(community).where(eq(community.id, row.id)).get();
+    if (!communityRow) throw new Error("Missing demo community");
+    expect(members.every((member) => member.createdAt >= communityRow.createdAt)).toBe(true);
+    expect(new Set(members.map((member) => member.createdAt.toISOString().slice(0, 7))).size).toBeGreaterThan(1);
+  }
   expect(rows.filter((row) => row.membership.role === "owner").map((row) => row.name).sort()).toEqual(["Rummikub", "Samba 2"]);
   await expectSeededAvailableToCall(app, mary);
   const dylanRows = communitiesSchema.parse(await (await app.request("/api/me/communities", { cookie: await enter("dylan-h") })).json());
@@ -123,11 +151,8 @@ it("seeds verified examples once, preserves edits, and enters normal isolated me
   expect(new Set(folded).size).toBe(folded.length);
   expect(directory.members.filter(({ owner }) => owner).map(({ displayName }) => displayName)).toEqual(["Mary B"]);
   const tableDates = await dateSettings(app, first.id, mary);
-  expect(tableDates.fields.map((field) => ({ name: field.name, format: field.type === "date" ? field.format : field.type }))).toEqual([
-    { name: "Birthday", format: "month-day" }, { name: "Joined", format: "full-date" },
-  ]);
-  expect(tableDates.layout.sections).toMatchObject([{ name: "Dates", icon: null, fieldIds: tableDates.fields.map(({ id }) => id), subsections: [] }]);
-  expect(tableDates.fields.map(({ sharing }) => sharing)).toEqual(["selected-or-community", "selected-or-community"]);
+  expect(tableDates.layout.sections.map(({ name }) => name)).toEqual(["About", "Dates"]);
+  expect(tableDates.fields.map(({ name }) => name)).toEqual(expect.arrayContaining(["About Me", "Interests", "Town or Region", "Website", "Birthday", "First Game"]));
   const birthday = tableDates.fields.find(({ name }) => name === "Birthday");
   if (!birthday) throw new Error("Expected Birthday field");
   const editedDates = await app.request(`/api/communities/${first.id}/profile-dates/settings`, { method: "PUT", cookie: mary, json: {
@@ -146,10 +171,10 @@ it("seeds verified examples once, preserves edits, and enters normal isolated me
   const sambaDates = await dateSettings(app, second.id, kyle);
   const firstParade = sambaDates.fields.find((field) => field.name === "First Parade" && field.type === "date" && field.format === "full-date");
   if (!firstParade) throw new Error("Expected First Parade");
-  expect(sambaDates.layout.sections).toMatchObject([{ name: "Dates" }, {
+  expect(sambaDates.layout.sections).toMatchObject([{ name: "About" }, { name: "Dates" }, {
     name: "Samba journey", icon: "star", fieldIds: [], subsections: [{ name: "Milestones", fieldIds: [firstParade.id] }],
   }]);
-  expect(sambaDates.layout.sections[0]?.fieldIds).toHaveLength(2);
+  expect(sambaDates.layout.sections[1]?.fieldIds).toHaveLength(1);
   expect(app.db.select().from(schema.profileDateEntry).all().length).toBeGreaterThan(0);
   const social = rows.find((row) => row.name === "Social Group 1");
   if (!social) throw new Error("Expected Social Group 1");
@@ -167,18 +192,17 @@ it("seeds verified examples once, preserves edits, and enters normal isolated me
     }
   })).toEqual(expect.arrayContaining([
     { name: "Birthday", type: "date", format: "month-day" },
-    { name: "Joined", type: "date", format: "full-date" },
     { name: "Volunteer interests", type: "choice", selection: "multiple", options: ["Can host", "Can drive", "Can set up", "Can bring food"] },
-    { name: "Home town", type: "text", format: "short" },
-    { name: "About me", type: "text", format: "multiline" },
+    { name: "Town or Region", type: "text", format: "short" },
+    { name: "About Me", type: "text", format: "multiline" },
     { name: "Website", type: "link" },
     { name: "Preferred contact", type: "choice", selection: "single", options: ["Chat", "Phone", "Email"] },
   ]));
   expect(socialDates.fields).toHaveLength(7);
-  const [datesSection, aboutSection] = socialDates.layout.sections;
+  const [aboutSection, datesSection] = socialDates.layout.sections;
   expect(socialDates.layout.sections).toHaveLength(2);
-  expect([datesSection?.name, namesIn(datesSection?.fieldIds ?? [])]).toEqual(["Dates", ["Birthday", "Joined", "Volunteer interests"]]);
-  expect([aboutSection?.name, namesIn(aboutSection?.fieldIds ?? [])]).toEqual(["About", ["Home town", "About me", "Website", "Preferred contact"]]);
+  expect([datesSection?.name, namesIn(datesSection?.fieldIds ?? [])]).toEqual(["Dates", ["Birthday"]]);
+  expect([aboutSection?.name, namesIn(aboutSection?.fieldIds ?? [])]).toEqual(["About", ["About Me", "Interests", "Town or Region", "Website", "Volunteer interests", "Preferred contact"]]);
   expect(volunteerPicks(app)).toEqual(seededPicks);
   expect(volunteerPicks(app, "Preferred contact")).toEqual([
     { name: "Dylan H", shared: false, options: ["Phone"] },
@@ -197,7 +221,7 @@ it("seeds verified examples once, preserves edits, and enters normal isolated me
   };
   const val = await profileOf("Val M");
   expect(val.fields.map((field) => field.name)).toEqual(
-    expect.arrayContaining(["Volunteer interests", "Home town", "About me", "Website", "Preferred contact"]));
+    expect.arrayContaining(["Volunteer interests", "Town or Region", "About Me", "Website", "Preferred contact"]));
   const about = val.fields.find((field) => field.type === "text" && field.format === "multiline");
   expect(about?.type === "text" && about.value.includes("\n")).toBe(true);
   expect(val.fields.find((field) => field.type === "link")).toMatchObject({ value: "https://example.com/val" });
@@ -311,7 +335,7 @@ it("resets created domain data, removes old logos, and rejects old invitation to
     .find((row) => row.membership.role === "owner");
   if (!fresh) throw new Error("Expected fresh owner community");
   const freshDates = await dateSettings(app, fresh.id, next);
-  expect(freshDates.fields.map(({ name }) => name)).toEqual(["Birthday", "Joined"]);
+  expect(freshDates.fields.filter(({ type }) => type === "date").map(({ name }) => name)).toEqual(["Birthday", "First Game"]);
   expect(freshDates.fields.some(({ id }) => id === birthday.id)).toBe(false);
   expect((await app.request("/api/invitations/" + token, { cookie: next })).status).toBe(404);
   expect((await app.request(base + "/threads/" + topic.id, { cookie: next })).status).toBe(404);
@@ -365,8 +389,8 @@ it("seeds beside existing sandbox accounts and communities without replacing edi
     existing.db.delete(schema.profileDateSettings).where(eq(schema.profileDateSettings.communityId, fixture.id)).run();
     expect((await existing.request("/api/dev/demo/seed", { method: "POST" })).status).toBe(200);
     expect(existing.db.select().from(user).all()).toHaveLength(26);
-    expect((await dateSettings(existing, fixture.id, demoCookie)).fields.map(({ name }) => name))
-      .toEqual(["Birthday", "Joined"]);
+    expect((await dateSettings(existing, fixture.id, demoCookie)).fields.filter(({ type }) => type === "date").map(({ name }) => name))
+      .toEqual(["Birthday", "First Game"]);
     const unrelated = existing.db.select().from(community).where(eq(community.slug, "rummikub")).get();
     if (!unrelated) throw new Error("Expected user's original community");
     expect(await dateSettings(existing, unrelated.id, cookie)).toEqual({ revision: 0, fields: [], layout: { sections: [] } });
