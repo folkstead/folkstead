@@ -52,6 +52,7 @@ export const membership = sqliteTable("membership", {
   accessVersion: integer("access_version").notNull().default(0),
   // Most recent reported calendar date in this community, with no time of day.
   lastActiveOn: text("last_active_on"),
+  showMemberSince: integer("show_member_since", { mode: "boolean" }).notNull().default(true),
   createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
 }, (table) => [
   unique("membership_account").on(table.communityId, table.accountId),

@@ -547,6 +547,13 @@
       "when": 1797280283862,
       "tag": "0077_virtue_crew_meetup_series",
       "breakpoints": true
+    },
+    {
+      "idx": 78,
+      "version": "6",
+      "when": 1797296051885,
+      "tag": "0078_member_since_sharing",
+      "breakpoints": true
     }
   ]
 }

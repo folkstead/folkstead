@@ -2,7 +2,40 @@ import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
 import { communitiesSchema } from "../../../libs/contracts/src/community.js";
 import { meetupDetailSchema, meetupWriteResultSchema } from "../../../libs/contracts/src/meetup.js";
-import { createCommunity, invite, join, signUp } from "./fixtures.js";
+import { createCommunity, hideJoinMonth, invite, join, signUp } from "./fixtures.js";
+
+test("a join month alone keeps the bio and Edit Profile usable at phone and desktop widths", async ({ page }) => {
+  const name = "AlexandraLongUnbrokenDisplayNameForTheNarrowestPhone";
+  await signUp(page, "join-month@example.test");
+  await createCommunity(page, "Join Month", name);
+  await page.goto("/c/join-month/members");
+  await page.getByRole("link", { name: new RegExp(name) }).click();
+  const bio = page.url();
+  const edit = page.getByRole("link", { name: "Edit Profile", exact: true });
+  for (const width of [320, 390, 1280]) {
+    await page.setViewportSize({ width, height: 844 });
+    await expect(page.getByRole("heading", { name, exact: true })).toBeVisible();
+    await expect(page.locator(".profile-header")).toContainText(/Member since [A-Z][a-z]+ \d{4}/);
+    await expect(page.getByText("Nothing shared with the community yet")).toHaveCount(0);
+    await expect(edit).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  }
+  await page.setViewportSize({ width: 320, height: 844 });
+  await edit.click();
+  await expect(page.getByRole("heading", { name: "Privacy", exact: true })).toHaveCount(1);
+  await hideJoinMonth(page);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await page.goto(bio);
+  await expect(page.getByText("Nothing shared with the community yet")).toBeVisible();
+  await expect(page.locator(".profile-header time")).toHaveCount(0);
+  await edit.click();
+  const sharing = page.getByRole("checkbox", { name: "Show when I joined this community" });
+  await expect(sharing).not.toBeChecked();
+  await sharing.click();
+  await expect(page.getByText("Your profile shows when you joined.")).toBeVisible();
+  await page.goto(bio);
+  await expect(page.locator(".profile-header time")).toBeVisible();
+});
 
 const sizes = [{ name: "phone", width: 390, height: 844 }, { name: "desktop", width: 1280, height: 800 }] as const;
 

@@ -279,6 +279,7 @@ export const sharedMemberProfileSchema = z.strictObject({
   displayName: displayNameSchema,
   photoVersion: photoVersionSchema.nullable(),
   isViewer: z.boolean(),
+  memberSince: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/).optional(),
   owner: z.boolean(),
   admin: z.literal(true).optional(),
   badges: z.array(memberBadgeSchema),

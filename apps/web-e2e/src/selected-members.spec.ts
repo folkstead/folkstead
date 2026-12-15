@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
-import { createCommunity, fillDate, invite, join, saveInspector, signUp } from "./fixtures.js";
+import { createCommunity, hideJoinMonth, fillDate, invite, join, saveInspector, signUp } from "./fixtures.js";
 
 const field = "Sober Date";
 const noScroll = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
@@ -51,6 +51,7 @@ test("members share a date with selected members and the owner's policy controls
     await join(recipient, "Circle Dates", "Rae Recipient");
 
     await sharer.goto("/c/circle-dates/profile");
+    await hideJoinMonth(sharer);
     const form = sharer.getByRole("form", { name: field, exact: true });
     const audience = form.getByLabel("Who can see " + field + "?", { exact: true });
     await expect(audience.locator("option")).toHaveText(["Only Me", "Selected Members"]);

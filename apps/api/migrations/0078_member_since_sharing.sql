@@ -1,0 +1,1 @@
+ALTER TABLE `membership` ADD `show_member_since` integer DEFAULT true NOT NULL;

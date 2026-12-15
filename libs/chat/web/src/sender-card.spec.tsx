@@ -122,11 +122,12 @@ it("shows only the fields the response holds and no Owner label for a member", a
   expect(card()?.querySelector(".chip")).toBeNull();
 });
 
-it("says nothing is shared when the response has no fields", async () => {
-  stubFetch(() => Response.json({ ...profile, fields: [], layout: { sections: [] } }));
+it("keeps the bio join month off the sender card when there are no shared fields", async () => {
+  stubFetch(() => Response.json({ ...profile, memberSince: "2026-03", fields: [], layout: { sections: [] } }));
   await render([message]);
   await open();
   expect(card()?.querySelector("dl")).toBeNull();
+  expect(card()?.textContent).not.toMatch(/Member since|March 2026/);
   expect(card()?.textContent).toContain("River Stone hasn’t shared any profile details with you.");
   expect(card()?.querySelector("a")?.textContent).toBe("View full profile");
 });

@@ -18,6 +18,7 @@ export { chatSearch, chatSearchQuery, idSearch, routeResourceError } from "./rou
 export { accessDenied, formText, NoticeContext, useAction, useCreateOperation, useLoad, useNotice, useOlderPages, useRefreshedResource } from "./state";
 export type { ActionStatus, LoadState } from "./state";
 export { MemberBadges } from "./member-badges";
+export { PrivacySetting } from "./privacy-setting";
 export { onDemandMemberSetting } from "./member-settings";
 export type { MemberSetting, MemberSettingPart } from "./member-settings";
 export { CommunityMark, CommunityPreview, communityLogo, memberPhoto } from "./community-mark";

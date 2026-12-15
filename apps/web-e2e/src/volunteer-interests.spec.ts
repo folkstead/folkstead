@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
-import { createCommunity, fillChoice, fillDate, invite, join, saveInspector, saveSettings, signUp } from "./fixtures.js";
+import { createCommunity, hideJoinMonth, fillChoice, fillDate, invite, join, saveInspector, saveSettings, signUp } from "./fixtures.js";
 
 const field = "Volunteer interests";
 const confirmation = "Show these choices on my profile for members of Volunteer Circle";
@@ -61,6 +61,7 @@ test("owners add a Choice field and members publish their choices only after con
 
     // 2. The audience is stated before the options, and an unconfirmed save is a private draft.
     await member.goto("/c/volunteer-circle/profile");
+    await hideJoinMonth(member);
     const form = member.getByRole("form", { name: field, exact: true });
     const group = form.getByRole("group", { name: field, exact: true });
     await expect(group).toHaveAccessibleDescription(/Community Members can see these choices once you confirm below\./);

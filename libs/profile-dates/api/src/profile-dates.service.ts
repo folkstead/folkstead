@@ -9,6 +9,7 @@ import {
 import type {
   CelebrationConsent, CelebrationSettings, ProfileChoiceSelection, ProfileDateFormat, ProfileDateSettings, ProfileDateSharing, ProfileField, ProfileSectionIcon, RequiredProfile, RequiredProfileCounts, SelfProfileDates, SharedMemberProfile, UpdateProfileDateSettings,
 } from "#profile-dates/contracts";
+import { updateMemberSharingSchema } from "#contracts/community";
 import type { Database } from "#platform/api";
 import {
   profileCelebrationConsent, profileDateEntry, profileDateField, profileDateGrant, profileDateSection, profileDateSettings, profileFieldOption,
@@ -498,10 +499,28 @@ export class ProfileDatesService {
     });
   }
 
+  memberSinceSharing(accountId: string, communityId: string) {
+    return { shown: this.memberships.require(accountId, communityId).membership.showMemberSince };
+  }
+
+  updateMemberSinceSharing(accountId: string, communityId: string, body: unknown) {
+    return this.db.transaction((tx) => {
+      const { membership: actor } = this.memberships.require(accountId, communityId);
+      const { shown, expectedShown } = validation(updateMemberSharingSchema, body);
+      if (actor.showMemberSince !== expectedShown) throw new ConflictException({ code: "MEMBER_SINCE_STALE" });
+      tx.update(membership).set({ showMemberSince: shown })
+        .where(and(eq(membership.communityId, communityId), eq(membership.id, actor.id))).run();
+      return { shown };
+    }, { behavior: "immediate" });
+  }
+
   shared(accountId: string, communityId: string, membershipId: string): SharedMemberProfile {
     return this.db.transaction((tx) => {
       const { community: viewerCommunity, membership: viewer } = this.memberships.require(accountId, communityId);
-      const subject = tx.select({ displayName: membership.displayName, role: membership.role, storageKey: memberPhoto.storageKey }).from(membership)
+      const subject = tx.select({
+        displayName: membership.displayName, role: membership.role, storageKey: memberPhoto.storageKey,
+        createdAt: membership.createdAt, showMemberSince: membership.showMemberSince,
+      }).from(membership)
         .leftJoin(memberPhoto, eq(memberPhoto.membershipId, membership.id))
         .innerJoin(user, eq(user.id, membership.accountId)).where(and(
           eq(membership.communityId, communityId), eq(membership.id, membershipId), activeCommunityMember(),
@@ -563,6 +582,9 @@ export class ProfileDatesService {
       }
       return {
         displayName: subject.displayName, photoVersion: subject.storageKey === null ? null : photoVersion(subject.storageKey), owner: subject.role === "owner", ...(subject.role === "admin" ? { admin: true } : {}), isViewer: viewer.id === membershipId, fields,
+        ...(subject.showMemberSince ? { memberSince: new Intl.DateTimeFormat("en-CA", {
+          timeZone: viewerCommunity.timeZone, month: "2-digit", year: "numeric",
+        }).format(subject.createdAt) } : {}),
         badges: this.memberBadges.for(tx, viewerCommunity, { viewerId: viewer.id, subjectIds: [membershipId], now: new Date() }).get(membershipId) ?? [],
         layout: visibleLayout(layout, new Set(fields.map(({ id }) => id))),
       };

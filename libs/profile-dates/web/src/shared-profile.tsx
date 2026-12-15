@@ -25,6 +25,8 @@ export function ProfileFieldValue({ field }: { field: SharedMemberProfile["field
         </>;
 }
 
+const monthYear = new Intl.DateTimeFormat("en-US", { month: "long", year: "numeric", timeZone: "UTC" });
+
 export function SharedProfile({ profile, communityId, membershipId, communityName, actions }: {
   profile: SharedMemberProfile;
   communityId: string;
@@ -33,15 +35,21 @@ export function SharedProfile({ profile, communityId, membershipId, communityNam
   actions?: ReactNode;
 }) {
   const dates = new Map(profile.fields.map((field) => [field.id, field]));
+  const hasContent = profile.fields.length > 0 || !!profile.memberSince;
+  const preview = profile.isViewer && hasContent
+    ? "This is what other members see." + (profile.fields.length ? " Dates you share with Selected Members appear only for the people you chose." : "")
+    : undefined;
   const selective = profile.fields.some(({ audience }) => audience === "selected-members");
   return <>
     <div className="profile-header">
       <Avatar name={profile.displayName} size="lg" photo={memberPhoto(communityId, membershipId, profile.photoVersion)} />
       <div className="profile-header-body">
-        <PageHeader eyebrow={communityName} title={profile.displayName}
-          actions={profile.fields.length > 0 || !profile.isViewer ? actions : undefined}>{profile.isViewer && profile.fields.length > 0
-          ? "This is what other members see. Dates you share with Selected Members appear only for the people you chose."
-          : undefined}</PageHeader>
+        <PageHeader eyebrow={communityName} title={profile.displayName} actions={hasContent || !profile.isViewer ? actions : undefined}>
+          {profile.memberSince ? <>
+            <span className="meta block">Member since <time dateTime={profile.memberSince}>{monthYear.format(new Date(profile.memberSince))}</time></span>
+            {preview}
+          </> : preview}
+        </PageHeader>
         {(profile.owner || profile.admin || profile.badges.length > 0) && <div className="row">
           {(profile.owner || profile.admin) && <Chip tone="accent">{profile.owner ? "Owner" : "Admin"}</Chip>}
           <MemberBadges badges={profile.badges} />
@@ -61,7 +69,7 @@ export function SharedProfile({ profile, communityId, membershipId, communityNam
         </dl>
       )} />
       {selective && <p className="hint">{profile.displayName} chose who can see dates marked “Shared with selected members.”</p>}
-    </div> : profile.isViewer
+    </div> : hasContent ? null : profile.isViewer
       ? <EmptyState title="Nothing shared with the community yet" action={actions}>
         Details you share with Community Members appear here. Dates you share with Selected Members appear only for the people you chose.
       </EmptyState>

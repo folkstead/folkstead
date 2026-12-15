@@ -8,27 +8,34 @@ import type { CommunityParent, MemberSetting, OwnRouter } from "#platform/web";
 export const profilePages = onDemand(() => import("./profile-pages"));
 
 /** The member's own profile page. Other features add panels through `settings`, in the order given; one whose feature is off is not loaded or shown. */
-export function profileRoutes(community: CommunityParent, { settings }: { settings: readonly MemberSetting[] }) {
+export function profileRoutes(community: CommunityParent, { settings, privacy }: { settings: readonly MemberSetting[]; privacy: readonly MemberSetting[] }) {
   const profile = createRoute({
     getParentRoute: () => community,
     path: "/profile",
     loader: ({ context, abortController }) => {
       const current = context.community;
       const { signal } = abortController;
-      const shown = settings.filter((setting) => setting.feature === null || hasFeature(current, setting.feature));
+      const loadPanels = (items: readonly MemberSetting[]) => Promise.all(items
+        .filter((setting) => setting.feature === null || hasFeature(current, setting.feature))
+        .map(async (setting) => ({ id: setting.id, panel: await setting.load(current, signal) })));
       return Promise.all([
         areaPages(current, "profile", profilePages).then((pages) => pages.loadOwnProfile(current.id, signal)),
-        Promise.all(shown.map(async (setting) => ({ id: setting.id, panel: await setting.load(current, signal) }))),
-      ]).then(([profile, panels]) => ({ profile, panels })).catch(routeResourceError);
+        loadPanels(settings), loadPanels(privacy),
+      ]).then(([[profile, sharing], panels, privacyPanels]) => ({ profile, sharing, panels, privacyPanels })).catch(routeResourceError);
     },
     component: function Profile() {
-      const { ProfileDateEditor } = profilePages.loaded();
+      const { ProfileDateEditor, ProfilePrivacy } = profilePages.loaded();
       const router = useRouter();
       const current = profile.useRouteContext<OwnRouter<typeof profile>>().community;
-      const { profile: initial, panels } = profile.useLoaderData<OwnRouter<typeof profile>>();
+      const { profile: initial, sharing, panels, privacyPanels } = profile.useLoaderData<OwnRouter<typeof profile>>();
       const reload = () => router.invalidate();
+      const renderPanels = (items: typeof panels) => items.map(({ id, panel }) =>
+        <Fragment key={id}>{panel({ onAccessDenied: reload })}</Fragment>);
       return <ProfileDateEditor community={current} initial={initial} onAccessDenied={reload} onPhotoChanged={reload}
-        settings={<>{panels.map(({ id, panel }) => <Fragment key={id}>{panel({ onAccessDenied: reload })}</Fragment>)}</>} />;
+        settings={<>
+          {renderPanels(panels)}
+          <ProfilePrivacy community={current} initial={sharing} onAccessDenied={reload}>{renderPanels(privacyPanels)}</ProfilePrivacy>
+        </>} />;
     },
   });
 

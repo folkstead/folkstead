@@ -25,6 +25,7 @@ export type DemoCommunity = {
   community: Pick<typeof platformSchema.community.$inferInsert, "slug" | "name" | "purpose" | "guidelines" | "theme">;
   /** Active members by display name. The owner comes first. */
   members: string[];
+  hideMemberSince?: string[];
   /** A member whose access is suspended, so Community Admin has someone to restore. */
   suspended?: string;
   /** Members who show the Available to call badge here, by display name. */
@@ -594,9 +595,9 @@ const social3: CommunityContent = {
 
 const communityExamples: DemoCommunity[] = [
   { community: { slug: "rummikub", name: "Rummikub", purpose: "Friendly tables of rummikub and tea.", guidelines: "Be kind, play fair, and help newcomers learn.", theme: "clay" },
-    members: rummikubMembers, mainDates: [birthday, firstGame], content: rummikub, celebration: { field: "First Game", member: "Dylan H" } },
+    members: rummikubMembers, hideMemberSince: ["John C", "Carol S"], mainDates: [birthday, firstGame], content: rummikub, celebration: { field: "First Game", member: "Dylan H" } },
   { community: { slug: "mahjong-1", name: "Mahjong 1", purpose: "Thursday mahjong with rotating tables.", guidelines: "Respect each table and let every player finish a turn.", theme: "ink" },
-    members: mahjong1Members, mainDates: [birthday], content: mahjong1 },
+    members: mahjong1Members, hideMemberSince: ["Dylan H"], mainDates: [birthday], content: mahjong1 },
   { community: { slug: "mahjong-2", name: "Mahjong 2", purpose: "A smaller mahjong group that meets on weekends.", guidelines: "Arrive on time and bring a dessert when you can.", theme: "tide" },
     members: mahjong2Members, mainDates: [birthday], content: mahjong2 },
   { community: { slug: "samba-1", name: "Samba 1", purpose: "Rehearsals and parades for our first samba band.", guidelines: "Show up on time, look after each other, and keep the rhythm fun.", theme: "berry" },
