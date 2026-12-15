@@ -1,10 +1,11 @@
 # UI hierarchy and consistency
 
-**Status:** active
+**Status:** complete
 
 This app-wide review follows the [visual foundation](visual-foundation.md).
-The approved Home study set the direction for the eight merged slices.
-The community-switching follow-up is proposed.
+The approved Home study set the direction for the first eight slices.
+The [community-switching follow-up](https://github.com/folkstead/folkstead/pull/356)
+completed the plan.
 
 [Planning index](../plans.md)
 

@@ -579,6 +579,14 @@ continuing. Tasks run in order because later layers consume earlier contracts.
    (Dec 14, 2026).
 3. Show Member since by default with an opt-out. Keep Last active opt-in and
    display it in broad ranges on the shared bio (Dec 14, 2026).
+4. **Seed examples** preserves saved layouts and values. **Reset and reseed**
+   refreshes disposable examples. Demo membership dates fit the community's
+   lifetime and fictional activity, and celebrations require member consent.
+   [Demo profile refresh #357](https://github.com/folkstead/folkstead/pull/357)
+5. Keep membership facts outside configurable fields. Omit hidden facts on the
+   server for every shared bio viewer, including the member, owners, and admins.
+   Keep one core Privacy section at `#privacy` regardless of optional features.
+   [Member since #360](https://github.com/folkstead/folkstead/pull/360)
 
 ## Slice D: Refresh demo profile fields
 
