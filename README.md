@@ -14,7 +14,7 @@ Each community has its own members, identity, Meetups, and conversations, all on
 ![Playwright](https://img.shields.io/badge/tested_with-Playwright-2EAD33?logo=playwright&logoColor=white)
 ![Status](https://img.shields.io/badge/status-pre--release-38563c)
 
-[Features](#features) · [Screenshots](#screenshots) · [Quick start](#quick-start) · [Architecture](#architecture) · [Roadmap](#roadmap) · [Development guide](docs/development.md)
+[Features](#features) · [Screenshots](#screenshots) · [Quick start](#quick-start) · [Architecture](#architecture) · [Roadmap](#roadmap) · [Development guide](docs/development.md) · [License](#license)
 
 <br>
 
@@ -164,3 +164,11 @@ The [planning index](docs/plans.md) lists each plan and when to read it; each pl
 ## Contributing
 
 Contributor and delivery rules are in [AGENTS.md](AGENTS.md). In short: work on a feature branch, use [Conventional Commits](https://www.conventionalcommits.org/), open a pull request, and wait for CI to pass. The [development guide](docs/development.md) covers local setup, the demo sandbox, and the full set of checks.
+
+## License
+
+Folkstead's own code is available for noncommercial use under the [PolyForm Noncommercial License 1.0.0](LICENSE.md), which also sets the terms for modification and redistribution.
+
+Commercial use can be arranged under a separate license. For inquiries, use the public contact details on [Dylan Heyes's website](https://www.dylanheyes.com/).
+
+Third-party material remains under its own terms. See the [third-party notices](THIRD-PARTY-NOTICES.md). Previously granted permissions remain in effect under their original terms.
