@@ -162,6 +162,7 @@ export function retainDirectInbox(communityId: string) {
   }
   const current = hold;
   return () => {
+    if (holds.get(communityId) !== current) return;
     current.count--;
     if (current.count > 0) return;
     current.timer = setTimeout(() => {
@@ -190,16 +191,11 @@ onChatScopeReset(() => {
   generation++;
   entries.clear();
   flights.clear();
-  for (const [communityId, hold] of holds) {
-    if (hold.count > 0) {
-      void loadDirectInbox(communityId);
-    } else {
-      // Nobody is using this stream any more, and its list belongs to the scope that just ended.
-      if (hold.timer) clearTimeout(hold.timer);
-      hold.close();
-      holds.delete(communityId);
-    }
+  // The old scope can still have holds until React runs passive cleanup.
+  for (const hold of holds.values()) {
+    if (hold.timer) clearTimeout(hold.timer);
+    hold.close();
   }
-  // A reset can happen while another component renders, so subscribers hear about it afterwards.
-  queueMicrotask(() => listeners.forEach((listener) => listener()));
+  holds.clear();
+  listeners.forEach((listener) => listener());
 });

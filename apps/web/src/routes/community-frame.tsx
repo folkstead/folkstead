@@ -7,7 +7,7 @@ import type { Community } from "@folkstead/contracts/community";
 import { UnreadCount } from "@folkstead/ui/controls";
 import { Icon } from "@folkstead/ui/icons";
 import { useOnDemand } from "#platform/web";
-import { enterChatCommunity } from "#messaging/web/shell";
+import { ChatCommunityScope } from "#messaging/web/shell";
 import { areaWeb } from "../areas";
 import { CommunityTabsRefContext } from "../sticky-height";
 
@@ -32,7 +32,6 @@ function AreaWork({ area, community, pathname }: { area: AreaId; community: Comm
 
 /** The tabs come from the areas that are on for this community; the first few fill the phone bar and the rest go under More. */
 export function CommunityFrame({ community, areas = communityAreas }: { community: Community; areas?: readonly ResolvedArea[] }) {
-  enterChatCommunity(community.id);
   const params = { slug: community.slug };
   const { href, pathname } = useRouterState({ select: (state) => state.location });
   const [moreOpen, setMoreOpen] = useState(false);
@@ -74,7 +73,7 @@ export function CommunityFrame({ community, areas = communityAreas }: { communit
   const badge = (tab: CommunityTab) => count(tab) > 0 ? <UnreadCount>{shownCount(count(tab))}</UnreadCount> : null;
 
   return (
-    <div className="community-view" data-theme={community.theme}>
+    <ChatCommunityScope communityId={community.id}><div className="community-view" data-theme={community.theme}>
       {tabs.map((tab) => count(tab) > 0 && <span key={tab.area} className="sr-only" id={`${unreadId}-${tab.area}`}>{count(tab)} unread in {tab.label}</span>)}
       <nav className="community-nav" aria-label="Community" ref={tabsRef}>
         {tabs.map((tab) => <TabLink key={tab.area} tab={tab} params={params} describedBy={describedBy(tab)}>{tab.label}{badge(tab)}</TabLink>)}
@@ -107,7 +106,7 @@ export function CommunityFrame({ community, areas = communityAreas }: { communit
       {/* After the page, so the page's own requests and streams start first, as they did when this work was in the frame itself. */}
       {enabled.map(({ id }) => <UnreadWatcher key={id} area={id} community={community} pathname={pathname} onCount={onCount} />)}
       {enabled.map(({ id }) => <AreaWork key={id} area={id} community={community} pathname={pathname} />)}
-    </div>
+    </div></ChatCommunityScope>
   );
 }
 

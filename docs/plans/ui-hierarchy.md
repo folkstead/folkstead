@@ -268,24 +268,20 @@ Rules:
 
 ### Slice 9: Chat update during community switching
 
-- **Status:** in progress
+- **Status:** merged in #356
 - **Merge:** after testing
 
-Picked for a build by the user on 2026-12-14.
+Chat clears the previous community's draft and direct-message inbox before
+the new community's Chat mounts. Switching communities from Chat still opens
+the destination's Community Chat. The desktop and phone browser journey checks
+that unsent drafts stay isolated and catches the React render-phase warning
+seen in the earlier [shell verification #307](https://github.com/folkstead/folkstead/pull/307)
+and [cross-screen review #317](https://github.com/folkstead/folkstead/pull/317).
 
-Switching communities can produce a development React warning that `ChatRail`
-updates while `CommunityFrame` renders. The warning was reproduced on the
-unchanged base during [shell verification #307](https://github.com/folkstead/folkstead/pull/307)
-and again in the [cross-screen review #317](https://github.com/folkstead/folkstead/pull/317).
-The cross-screen checks passed for draft, profile, and access isolation.
+Rules:
 
-**Outcome** Resolve the render-phase update during community switching. Preserve
-switcher navigation and each community’s Chat state and draft isolation.
-
-**Verify** With synthetic accounts, switch between two communities on desktop
-and phone with an unsent Chat draft. Confirm the target community opens at the
-expected destination, its composer excludes the prior community’s draft, and
-the React warning no longer appears.
+- Reset Chat state after React commits the community change and before the
+  destination's Chat reads drafts or subscribes to the inbox.
 
 ## Considered and set aside
 
