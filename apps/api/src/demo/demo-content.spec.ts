@@ -100,6 +100,30 @@ it("fills every community with 5 to 20 active members, the right owner, and a su
   expect([...counts.values()].every((count) => count >= 2)).toBe(true);
 });
 
+it("dates demo memberships before their seeded activity and at their join notices", () => {
+  const members = new Map(app.db.select().from(platformSchema.membership).all().map((member) => [member.id, member]));
+  const messages = app.db.select().from(schema.chatMessage).all();
+  const activity = [
+    ...messages.map(({ authorId, communityId, createdAt }) => ({ memberId: authorId, communityId, createdAt, kind: "Chat" })),
+    ...app.db.select().from(schema.thread).all().map(({ authorId, communityId, createdAt }) => ({ memberId: authorId, communityId, createdAt, kind: "Discussion" })),
+    ...app.db.select().from(schema.reply).all().map(({ authorId, communityId, createdAt }) => ({ memberId: authorId, communityId, createdAt, kind: "reply" })),
+    ...app.db.select().from(schema.meetup).all().map(({ organizerId, communityId, createdAt }) => ({ memberId: organizerId, communityId, createdAt, kind: "Meetup" })),
+  ];
+
+  for (const { memberId, communityId, createdAt, kind } of activity) {
+    const member = required(members.get(memberId), kind + " member");
+    expect(member.communityId, kind).toBe(communityId);
+    expect(member.createdAt.getTime(), kind + " by " + member.displayName).toBeLessThanOrEqual(createdAt.getTime());
+  }
+
+  const joinNotices = messages.filter(({ noticeKind }) => noticeKind === "member-joined");
+  expect(joinNotices.length).toBeGreaterThan(0);
+  for (const { authorId, createdAt } of joinNotices) {
+    const member = required(members.get(authorId), "join notice member");
+    expect(createdAt, member.displayName).toEqual(member.createdAt);
+  }
+});
+
 it("gives every persona a priority, unread chat and announcements, a change notice, and a date shared with them", { timeout: 30_000 }, async () => {
   for (const { key, name } of demoPersonas) {
     const cookie = await enter(key);
