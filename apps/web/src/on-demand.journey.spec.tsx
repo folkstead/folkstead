@@ -176,6 +176,7 @@ describe("a profile setting", () => {
       if (path === "/api/communities/" + first.slug) return Response.json({ ...first, features });
       if (path === communityApi + "/profile-dates/me") return Response.json(selfProfile);
       if (path === communityApi + "/available-to-call/me") return Response.json({ on: true, hasUsualTimes: true });
+      if (path === communityApi + "/member-since-sharing/me") return Response.json({ shown: true });
       if (path === communityApi + "/attendance-sharing/me") return Response.json({ shown: false });
       return new Response(null, { status: 404 });
     });

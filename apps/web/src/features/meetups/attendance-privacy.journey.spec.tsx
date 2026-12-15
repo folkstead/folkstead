@@ -10,6 +10,7 @@ function mockProfile(features: string[]) {
     if (url === "/api/communities/" + first.slug) return Response.json({ ...first, features });
     if (url === communityApi + "/profile-dates/me") return Response.json(selfProfile);
     if (url === communityApi + "/available-to-call/me") return Response.json({ on: true, hasUsualTimes: true });
+    if (url === communityApi + "/member-since-sharing/me") return Response.json({ shown: true });
     if (url === communityApi + "/attendance-sharing/me") return Response.json({ shown: false });
     return new Response(null, { status: 404 });
   });
@@ -17,15 +18,16 @@ function mockProfile(features: string[]) {
 const requested = (fetcher: ReturnType<typeof mockProfile>, path: string) => fetcher.mock.calls.some(([url]) => url === communityApi + path);
 const headings = () => Array.from(container.querySelectorAll("h2")).map((heading) => heading.textContent);
 
-it("leaves out and never loads the attendance setting on Edit Profile while Attendee Names is off", async () => {
-  for (const features of [["members-directory", "meetups"], ["members-directory"]]) {
+it.each([{ features: ["members-directory", "meetups"] }, { features: ["members-directory"] }])(
+  "keeps core Privacy and skips attendance while Attendee Names is off with $features", async ({ features }) => {
     const fetcher = mockProfile(features);
     await visit("/c/sunday-table/profile");
     expect(requested(fetcher, "/attendance-sharing/me")).toBe(false);
-    expect(headings()).not.toContain("Privacy");
+    expect(headings().filter((h) => h === "Privacy")).toHaveLength(1);
+    expect(container.textContent).toContain("Show when I joined this community");
     expect(container.textContent).not.toContain("Show my name on Meetups I’m attending");
-  }
-});
+  },
+);
 
 it("leaves out and never loads Available to Call on Edit Profile while the feature is off, but keeps Privacy", async () => {
   const fetcher = mockProfile(["members-directory", "meetups", "attendee-names"]);
@@ -49,13 +51,16 @@ it("shows the Privacy section on the member's own profile with the saved setting
     if (url === "/api/communities/" + first.slug) return Response.json(first);
     if (url === communityApi + "/profile-dates/me") return Response.json(selfProfile);
     if (url === communityApi + "/available-to-call/me") return Response.json({ on: false, hasUsualTimes: false });
+    if (url === communityApi + "/member-since-sharing/me") return Response.json({ shown: true });
     if (url === communityApi + "/attendance-sharing/me") return Response.json({ shown: false });
     return new Response(null, { status: 404 });
   });
   await visit("/c/sunday-table/profile#privacy");
   const section = element("section#privacy", HTMLElement);
   expect(section.querySelector("h2")?.textContent).toBe("Privacy");
-  expect(element("section#privacy input[type=checkbox]", HTMLInputElement).checked).toBe(false);
+  expect(container.querySelectorAll("section#privacy")).toHaveLength(1);
+  expect(element("section#privacy input[name=showMemberSince]", HTMLInputElement).checked).toBe(true);
+  expect(element("section#privacy input[name=showAttendance]", HTMLInputElement).checked).toBe(false);
   expect(container.textContent).toContain("Show my name on Meetups I’m attending");
   expect(fetcher.mock.calls.some(([url]) => url === communityApi + "/attendance-sharing/me")).toBe(true);
 });

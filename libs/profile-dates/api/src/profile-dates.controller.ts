@@ -66,6 +66,16 @@ export class ProfileDatesController {
     this.profileDates.changeEntry(platformAccount(request).id, id, fieldId, "clear", body);
   }
 
+  @Get("member-since-sharing/me")
+  memberSinceSharing(@Req() request: Request, @Param("id") id: string) {
+    return this.profileDates.memberSinceSharing(platformAccount(request).id, id);
+  }
+
+  @Put("member-since-sharing/me")
+  updateMemberSinceSharing(@Req() request: Request, @Param("id") id: string, @Body() body: unknown) {
+    return this.profileDates.updateMemberSinceSharing(platformAccount(request).id, id, body);
+  }
+
   @Get("members/:membershipId/profile")
   shared(@Req() request: Request, @Param("id") id: string, @Param("membershipId") membershipId: string) {
     return this.profileDates.shared(platformAccount(request).id, id, membershipId);

@@ -1,5 +1,8 @@
+import type { ReactNode } from "react";
+import { memberSharingSchema } from "@folkstead/contracts/community";
+import type { Community, MemberSharing } from "@folkstead/contracts/community";
 import { selfProfileDatesSchema } from "#profile-dates/contracts";
-import { api, communityPath } from "#platform/web";
+import { api, communityPath, PrivacySetting } from "#platform/web";
 
 /*
  * The member's own Profile page and what its route loads, downloaded when a member first opens Profile. The route in
@@ -8,7 +11,28 @@ import { api, communityPath } from "#platform/web";
 
 export { ProfileDateEditor } from "./profile-date-editor";
 
+const sharingPath = (communityId: string) => communityPath(communityId) + "/member-since-sharing/me";
+
+export function ProfilePrivacy({ community, initial, onAccessDenied, children }: {
+  community: Community;
+  initial: MemberSharing;
+  onAccessDenied: () => void | Promise<void>;
+  children: ReactNode;
+}) {
+  return <section id="privacy" className="panel stack">
+    <h2>Privacy</h2>
+    <PrivacySetting path={sharingPath(community.id)} name="showMemberSince" initial={initial} onAccessDenied={onAccessDenied}
+      label="Show when I joined this community"
+      hint={`Members of ${community.name} can see the month and year you joined on your profile.`}
+      confirmation={(shown) => shown ? "Your profile shows when you joined." : "Your join date is hidden on your profile."} />
+    {children}
+  </section>;
+}
+
 /** The member's own profile. */
 export function loadOwnProfile(communityId: string, signal: AbortSignal) {
-  return api(communityPath(communityId) + "/profile-dates/me", selfProfileDatesSchema, { signal });
+  return Promise.all([
+    api(communityPath(communityId) + "/profile-dates/me", selfProfileDatesSchema, { signal }),
+    api(sharingPath(communityId), memberSharingSchema, { signal, cache: "no-store" }),
+  ]);
 }

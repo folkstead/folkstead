@@ -39,7 +39,7 @@ beforeAll(async () => {
   firstMembershipId = randomUUID();
   app.db.insert(membership).values({
     id: firstMembershipId, communityId: firstCommunityId, accountId: memberAccountId,
-    displayName: "zoe", role: "member", createdAt: new Date(),
+    displayName: "zoe", role: "member", createdAt: new Date("2025-03-15T12:00:00Z"),
   }).run();
 });
 
@@ -49,8 +49,9 @@ it("returns only active verified members in deterministic case-insensitive order
     id: secondMembershipId, communityId: firstCommunityId, accountId: secondMemberAccountId,
     displayName: "Ada", role: "member", createdAt: new Date(),
   }).run();
+  const unverifiedId = randomUUID();
   app.db.insert(membership).values({
-    id: randomUUID(), communityId: firstCommunityId, accountId: unverifiedAccountId,
+    id: unverifiedId, communityId: firstCommunityId, accountId: unverifiedAccountId,
     displayName: "Hidden", role: "member", createdAt: new Date(),
   }).run();
   const revokedMembershipId = randomUUID();
@@ -61,6 +62,7 @@ it("returns only active verified members in deterministic case-insensitive order
   const response = await app.request(`/api/communities/${firstCommunityId}/members`, { cookie: owner });
   expect(response.status).toBe(200);
   const directory = memberDirectorySchema.parse(await response.json());
+  expect((await app.request(`/api/communities/${firstCommunityId}/members/${unverifiedId}/profile`, { cookie: owner })).status).toBe(404);
   expect(directory.viewerMembershipId).not.toBe(firstMembershipId);
   expect(directory.members.map(({ displayName }) => displayName)).toEqual(["Ada", "Organizer", "zoe"]);
   expect(directory.members.find(({ displayName }) => displayName === "Ada")?.membershipId).toBe(secondMembershipId);
@@ -111,7 +113,7 @@ it("lets owners suspend and restore ordinary members without losing profile shar
 
   const before = await app.request(`/api/communities/${firstCommunityId}/members/${firstMembershipId}/profile`, { cookie: owner });
   expect(before.status).toBe(200);
-  expect(await before.json()).toMatchObject({ fields: [{ id: fieldId, value: "02-03" }] });
+  expect(await before.json()).toMatchObject({ memberSince: "2025-03", fields: [{ id: fieldId, value: "02-03" }] });
 
   const suspended = await app.request(`/api/communities/${firstCommunityId}/members/${firstMembershipId}/access`, {
     method: "PATCH", cookie: owner, json: { status: "suspended", expectedAccessVersion: 0 },
@@ -136,7 +138,7 @@ it("lets owners suspend and restore ordinary members without losing profile shar
   expect(await restored.json()).toMatchObject({ membershipId: firstMembershipId, status: "active", accessVersion: 2 });
   const after = await app.request(`/api/communities/${firstCommunityId}/members/${firstMembershipId}/profile`, { cookie: owner });
   expect(after.status).toBe(200);
-  expect(await after.json()).toMatchObject({ fields: [{ id: fieldId, value: "02-03" }] });
+  expect(await after.json()).toMatchObject({ memberSince: "2025-03", fields: [{ id: fieldId, value: "02-03" }] });
 });
 
 it("rejects owner, revoked, cross-community, stale, and ineligible member access transitions", async () => {

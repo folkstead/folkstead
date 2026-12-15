@@ -595,50 +595,18 @@ Rules:
 
 ## Slice E: Show Member since on the bio
 
-- **Status:** in progress
+- **Status:** merged in #360
 - **Merge:** after testing
 - **Depends on:** Slice D
 - **Parity:** D2
 
-Picked for a build by the user on 2026-12-14.
+The bio header shows the month and year a member joined, using the community’s time zone. Existing and new memberships share it by default, with an independent opt-out in Edit Profile → Privacy. Restoring a membership preserves the date and choice.
 
-**Outcome** Active community members can see when a person joined their
-community unless that person hides it, as specified in decisions 2 and 3.
+Rules:
 
-**Changes for members** Show a read-only “Member since March 2026” line in
-the bio header near the person's name and badges. Use the current membership's
-creation date in the community's time zone. A restored membership keeps its
-date. A new membership takes its own date. For a future historical import,
-follow the [migration mapping](virtue-crew-migration.md#people-and-access)
-for verified and unknown join dates. In Edit Profile → Privacy, add
-“Show when I joined this community,” with a short explanation of who can see
-the month and year. The member's own shared bio follows that setting too.
-
-Store the preference per community membership. The server omits hidden
-facts from the shared profile response for every viewer, including community
-admins viewing a bio. Return the month and year alone. Keep facts outside
-the owner-configured field layout, profile entry writes, required fields,
-celebrations, the directory listing, and Chat sender cards. Keep Edit Profile
-available and avoid the empty state when a fact is the only shared content.
-
-Use a single core Privacy section and keep the existing, feature-dependent
-attendance setting and its `#privacy` link working when Meetups is available.
-Follow the existing settings behavior for pending saves, stale changes, errors,
-and save confirmation. Seed a few fictional opt-outs in the demo. Document
-the default and opt-out in the [Privacy Policy plan](accounts-and-owner-access.md#slice-1--terms-privacy-and-deletion-pages).
-
-**Reference** Virtue Crew separates About and Privacy and presents a
-read-only member bio. Folkstead adds a membership fact and an independent
-community preference.
-[Virtue Crew profile editor](https://github.com/octadecimal/virtue-crew/blob/59f08a4f1139973cdc8a1db63acb170598594282/client/src/profile.tsx#L201-L240) ·
-[Member bio](https://github.com/octadecimal/virtue-crew/blob/59f08a4f1139973cdc8a1db63acb170598594282/client/src/crew-profile.tsx#L63).
-
-**Verify** Check default visibility for existing and new memberships, opt-out
-and restoration, the viewer's own preview, and two communities with different
-dates and preferences. Confirm outsiders, suspended memberships, and viewers
-blocked by existing profile access rules cannot retrieve the fact. Verify the
-facts-only and empty states, Edit Profile, long names at phone width, and a
-single Privacy section with Meetups on or off.
+- Keep membership facts outside configured fields. The server omits hidden facts from every shared bio response, including the member’s own, owners’ and admins’ views.
+- Keep one core Privacy section at `#privacy` even when optional features are off.
+- For a [future import](virtue-crew-migration.md#people-and-access), use only verified historical join dates and omit unknown ones.
 
 ## Slice F: Show Last active on the bio
 

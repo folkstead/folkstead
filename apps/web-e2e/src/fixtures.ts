@@ -177,6 +177,15 @@ export async function join(page: Page, name: string, displayName: string) {
   await expect(page.getByText("Welcome, " + displayName + ".", { exact: true })).toBeVisible();
 }
 
+/** Keep the shared bio empty until a field is shared. Call from Edit Profile. */
+export async function hideJoinMonth(page: Page) {
+  const sharing = page.getByRole("checkbox", { name: "Show when I joined this community", exact: true });
+  await expect(sharing).toBeChecked();
+  await sharing.click();
+  await expect(page.getByText("Your join date is hidden on your profile.", { exact: true })).toBeVisible();
+  await expect(sharing).not.toBeChecked();
+}
+
 export async function post(page: Page, title: string, body: string) {
   await page.getByRole("link", { name: "Discussions", exact: true }).click();
   await page.getByLabel("Topic", { exact: true }).fill(title);

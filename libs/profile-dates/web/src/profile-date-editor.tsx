@@ -399,7 +399,7 @@ function MemberDateEditor({ community, initial, onAccessDenied, onPhotoChanged, 
           if (directory.status !== "idle") void loadDirectory();
           void action.run((isCurrent) => refresh(isCurrent));
         }}>Refresh</Button>
-    </>}>Your name here is {profile.displayName}. Nothing is shown until you choose to share it.</PageHeader>
+    </>}>Your name here is {profile.displayName}. Choose what other members can see on your profile.</PageHeader>
     <div className="stack">
       <ProfilePhotoEditor communityId={community.id} membershipId={profile.membershipId} displayName={profile.displayName}
         photoVersion={profile.photoVersion} onChanged={onPhotoChanged} onAccessDenied={() => void loseAccess()} />

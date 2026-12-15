@@ -1,5 +1,11 @@
 import { z } from "zod";
 
+/** A membership's independent privacy switches save only over the value the member saw. */
+export const memberSharingSchema = z.strictObject({ shown: z.boolean() });
+export const updateMemberSharingSchema = memberSharingSchema.extend({ expectedShown: z.boolean() });
+export type MemberSharing = z.infer<typeof memberSharingSchema>;
+export type UpdateMemberSharing = z.infer<typeof updateMemberSharingSchema>;
+
 export const displayNameSchema = z.string().trim().min(1, "Enter a name.").max(60);
 export const communityThemes = ["grove", "clay", "ink", "tide", "plum", "berry", "ochre", "olive", "slate"] as const;
 export const communityThemeSchema = z.enum(communityThemes);

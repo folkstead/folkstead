@@ -185,7 +185,7 @@ export class MembersService {
       this.lifecycle.removed(tx, { communityId, membershipId });
       tx.update(membership).set({
         accountId: null, displayName: "Former member", role: "member", status: "revoked", createdAt: new Date(0),
-        accessVersion: target.accessVersion + 1, createOperationKey: null, createRequestFingerprint: null, lastActiveOn: null,
+        accessVersion: target.accessVersion + 1, createOperationKey: null, createRequestFingerprint: null, lastActiveOn: null, showMemberSince: true,
       }).where(and(eq(membership.communityId, communityId), eq(membership.id, membershipId))).run();
       return photo;
     }, { behavior: "immediate" });

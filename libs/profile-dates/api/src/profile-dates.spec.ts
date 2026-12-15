@@ -30,7 +30,7 @@ function createCommunity(name: string) {
 function addMember(id: string, displayName = "Community member") {
   const membershipId = randomUUID();
   app.db.insert(membership).values({
-    id: membershipId, communityId: id, accountId: memberAccountId, displayName, role: "member", createdAt: new Date(),
+    id: membershipId, communityId: id, accountId: memberAccountId, displayName, role: "member", createdAt: new Date("2025-05-15T12:00:00Z"),
   }).run();
   return membershipId;
 }
@@ -57,6 +57,52 @@ const memberChooses = "member-chooses";
 const sharedPath = (id: string, membershipId: string) => "/api/communities/" + id + "/members/" + membershipId + "/profile";
 const memberProfile = (id: string) => app.request(mePath(id), { cookie: member });
 const sharedProfile = (id: string, membershipId: string, cookie = owner) => app.request(sharedPath(id, membershipId), { cookie });
+
+it("shares only the community-local join month, independently for each active membership", async () => {
+  const west = createCommunity("West coast");
+  const east = createCommunity("East coast");
+  app.db.update(community).set({ timeZone: "America/Los_Angeles" }).where(eq(community.id, west)).run();
+  app.db.update(community).set({ timeZone: "America/New_York" }).where(eq(community.id, east)).run();
+  const westId = addMember(west, "West name");
+  const eastId = addMember(east, "East name");
+  app.db.update(membership).set({ createdAt: new Date("2026-04-01T05:00:00Z") }).where(eq(membership.id, westId)).run();
+  app.db.update(membership).set({ createdAt: new Date("2025-06-10T08:00:00Z") }).where(eq(membership.id, eastId)).run();
+  const path = "/api/communities/" + west + "/member-since-sharing/me";
+  const save = (json: object, cookie = member) => app.request(path, { cookie, method: "PUT", json });
+  const hide = { shown: false, expectedShown: true };
+  const base = { displayName: "West name", photoVersion: null, owner: false, badges: [], fields: [], layout: emptyLayout };
+  const viewerEmail = "profile-since-viewer@example.test";
+  const viewerId = app.register(viewerEmail);
+  const viewer = app.signIn(viewerEmail);
+  expect((await sharedProfile(west, westId, viewer)).status).toBe(404);
+  expect((await save(hide, viewer)).status).toBe(404);
+  const viewerMembership = randomUUID();
+  app.db.insert(membership).values({
+    id: viewerMembership, communityId: west, accountId: viewerId, displayName: "Viewer", role: "member", createdAt: new Date(),
+  }).run();
+  for (const cookie of [member, viewer, owner]) {
+    expect(await (await sharedProfile(west, westId, cookie)).json()).toEqual({ ...base, isViewer: cookie === member, memberSince: "2026-03" });
+  }
+  expect(await (await app.request(path, { cookie: member })).json()).toEqual({ shown: true });
+  expect((await save({ ...hide, membershipId: eastId })).status).toBe(400);
+  expect(await (await save(hide)).json()).toEqual({ shown: false });
+  expect((await save(hide)).status).toBe(409);
+  app.db.update(membership).set({ role: "admin" }).where(eq(membership.id, viewerMembership)).run();
+  for (const cookie of [member, viewer, owner]) {
+    expect(await (await sharedProfile(west, westId, cookie)).json()).toEqual({ ...base, isViewer: cookie === member });
+  }
+  expect(await (await sharedProfile(east, eastId)).json()).toMatchObject({ displayName: "East name", memberSince: "2025-06" });
+  expect((await sharedProfile(west, eastId)).status).toBe(404);
+  app.db.update(membership).set({ status: "suspended" }).where(eq(membership.id, westId)).run();
+  expect((await sharedProfile(west, westId)).status).toBe(404);
+  expect((await sharedProfile(west, viewerMembership, member)).status).toBe(404);
+  expect((await app.request(path, { cookie: member })).status).toBe(404);
+  expect((await save({ shown: true, expectedShown: false })).status).toBe(404);
+  app.db.update(membership).set({ status: "active" }).where(eq(membership.id, westId)).run();
+  expect(await (await app.request(path, { cookie: member })).json()).toEqual({ shown: false });
+  expect((await save({ shown: true, expectedShown: false })).status).toBe(200);
+  expect(await (await sharedProfile(west, westId)).json()).toEqual({ ...base, isViewer: false, memberSince: "2026-03" });
+});
 
 async function ownEntry(id: string, fieldId: string) {
   const response = await memberProfile(id);
@@ -102,7 +148,7 @@ it("member entries validate calendar dates and expose only explicitly shared dat
   expect(await initial.json()).toEqual({
     membershipId, displayName: "Community member", photoVersion: null, revision: 0, fields: [], layout: emptyLayout, inactiveEntries: [], celebration: null,
   });
-  const emptyShared = { displayName: "Community member", photoVersion: null, isViewer: false, owner: false, badges: [], fields: [], layout: emptyLayout };
+  const emptyShared = { memberSince: "2025-05", displayName: "Community member", photoVersion: null, isViewer: false, owner: false, badges: [], fields: [], layout: emptyLayout };
   const initialShared = await sharedProfile(id, membershipId);
   expect(initialShared.status).toBe(200);
   expect(await initialShared.json()).toEqual(emptyShared);
@@ -123,7 +169,7 @@ it("member entries validate calendar dates and expose only explicitly shared dat
   expect((await mutateEntry(id, milestone.id, { ...version, value: "2096-02-29" })).status).toBe(204);
   const shared = await sharedProfile(id, membershipId);
   expect(await shared.json()).toEqual({
-    displayName: "Community member", photoVersion: null, isViewer: false, owner: false, badges: [],
+    ...emptyShared,
     fields: [{ id: birthday.id, name: "Birthday", type: "date", format: "month-day", value: "02-29", audience: "community-members" }],
     layout: { sections: [visibleGroup] },
   });
@@ -472,6 +518,7 @@ it("legacy field sharing preserves identifiers and archives dates from disabled 
     const upgraded = openDatabase(path, platformSchema);
     try {
       for (const { enabled, communityId, membershipId, sectionId, fieldId } of legacy) {
+        expect(upgraded.db.select().from(membership).where(eq(membership.id, membershipId)).get()).toMatchObject({ showMemberSince: true });
         expect(upgraded.db.select().from(profileDateSettings).where(eq(profileDateSettings.communityId, communityId)).get())
           .toEqual({ communityId, revision: enabled ? 4 : 5 });
         expect(upgraded.db.select().from(profileDateSection).where(eq(profileDateSection.id, sectionId)).get())

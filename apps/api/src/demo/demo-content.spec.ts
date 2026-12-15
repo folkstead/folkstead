@@ -11,7 +11,7 @@ import { meetupBallotListSchema } from "#meetups/contracts";
 import { meetupPageSchema } from "../../../../libs/contracts/src/meetup.js";
 import { sharedMemberProfileSchema } from "#profile-dates/contracts";
 import { and, eq, isNotNull } from "drizzle-orm";
-import { communityViewSchema } from "#contracts/community";
+import { communityViewSchema, memberSharingSchema } from "#contracts/community";
 import * as schema from "../db/schema.js";
 import { demoTimeZone } from "./demo-content.js";
 import { homePath, meetupsHome } from "../testing/meetups-home.js";
@@ -99,6 +99,19 @@ it("fills every community with 5 to 20 active members, the right owner, and a su
   }
   expect(counts.size).toBe(25);
   expect([...counts.values()].every((count) => count >= 2)).toBe(true);
+});
+
+it("seeds community-specific join month opt-outs and preserves changes on ordinary seed", async () => {
+  const dylan = await enter("dylan-h");
+  const ids = await communityIds(dylan);
+  const path = (name: string) => "/api/communities/" + required(ids.get(name), name) + "/member-since-sharing/me";
+  const sharing = (name: string) => read(path(name), dylan, memberSharingSchema);
+  expect(await sharing("Mahjong 1")).toEqual({ shown: false });
+  expect(await sharing("Rummikub")).toEqual({ shown: true });
+  const changed = await app.request(path("Mahjong 1"), { cookie: dylan, method: "PUT", json: { shown: true, expectedShown: false } });
+  expect(changed.status).toBe(200);
+  expect((await app.request("/api/dev/demo/seed", { method: "POST" })).status).toBe(200);
+  expect(await sharing("Mahjong 1")).toEqual({ shown: true });
 });
 
 it("dates demo memberships before their seeded activity and at their join notices", () => {

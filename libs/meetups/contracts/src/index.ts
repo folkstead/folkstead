@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { memberSharingSchema, updateMemberSharingSchema } from "#contracts/community";
 import {
   localStartSchema, meetupFields, meetupJoinFieldsSchema, meetupTransitionSchema, rsvpVersionSchema, versionSchema,
 } from "#contracts/meetup";
@@ -65,8 +66,8 @@ export const meetupBallotDetailSchema = z.strictObject({
 export const meetupBallotWriteResultSchema = z.strictObject({ id: z.uuid(), meetupId: z.uuid().nullable() });
 
 /** The member's own "Show my name on Meetups I'm attending" setting in one community. */
-export const attendanceSharingSchema = z.strictObject({ shown: z.boolean() });
-export const updateAttendanceSharingSchema = z.strictObject({ shown: z.boolean(), expectedShown: z.boolean() });
+export const attendanceSharingSchema = memberSharingSchema;
+export const updateAttendanceSharingSchema = updateMemberSharingSchema;
 
 export type AttendanceSharing = z.infer<typeof attendanceSharingSchema>;
 export type UpdateAttendanceSharing = z.infer<typeof updateAttendanceSharingSchema>;

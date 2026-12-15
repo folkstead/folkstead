@@ -250,6 +250,18 @@ it("shows the chosen section icon beside the section heading only, and the calen
   expect(headingIcons()).toEqual([["Celebrations", "cake"]]);
 });
 
+it("shows a join month alone in the bio header and keeps the own edit action", () => {
+  for (const isViewer of [true, false]) {
+    const profile = { displayName: "Rae", photoVersion: null, isViewer, owner: true, badges: [], fields: [], layout: { sections: [] }, memberSince: "2026-03" };
+    act(() => root.render(<SharedProfile communityId={community.id} membershipId={membershipId} profile={profile}
+      actions={isViewer && <a href="/edit">Edit Profile</a>} />));
+    expect(container.querySelector(".profile-header")?.textContent).toContain("Member since March 2026");
+    expect(container.textContent).not.toContain("Nothing shared");
+    expect(container.querySelectorAll('a[href="/edit"]')).toHaveLength(isViewer ? 1 : 0);
+    expect(container.querySelector(".profile-facts")).toBeNull();
+  }
+});
+
 it("explains an empty own profile, offers Edit Profile, and says what other members see", () => {
   const empty = { displayName: "Rae", photoVersion: null, isViewer: true, owner: false, badges: [], fields: [], layout: { sections: [] } };
   act(() => root.render(<SharedProfile communityId={community.id} membershipId={membershipId} communityName="The Grove" actions={<a href="/edit">Edit Profile</a>} profile={empty} />));

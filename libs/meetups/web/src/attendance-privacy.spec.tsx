@@ -55,9 +55,8 @@ const putBody = () => {
 };
 
 describe("Privacy section", () => {
-  it("is the profile's privacy section, checked by default, and explains who sees the name", async () => {
+  it("is checked by default and explains who sees the name", async () => {
     await show(true, () => Response.json({ shown: true }));
-    expect(container.querySelector("section#privacy h2")?.textContent).toBe("Privacy");
     expect(container.querySelector("label")?.textContent).toBe("Show my name on Meetups I’m attending");
     expect(checkbox().checked).toBe(true);
     expect(text()).toContain("Members of Sunday Table see your name on Meetups you’ve said Yes or Maybe to, and in Chat attendance notices.");
@@ -85,6 +84,19 @@ describe("Privacy section", () => {
     expect(notice).toHaveBeenCalledWith("Your name is hidden on Meetups you’re attending.");
   });
 
+  it("keeps the saved choice visible and disabled until the response arrives", async () => {
+    await show(true, () => Response.json({ shown: true }));
+    const save = Promise.withResolvers<Response>();
+    fetcher.mockReturnValueOnce(save.promise);
+    await toggle();
+    expect(checkbox().disabled).toBe(true);
+    expect(checkbox().checked).toBe(true);
+    expect(notice).not.toHaveBeenCalled();
+    await act(async () => { save.resolve(Response.json({ shown: false })); await save.promise; });
+    expect(checkbox().disabled).toBe(false);
+    expect(checkbox().checked).toBe(false);
+  });
+
   it("shows an error beside the setting when the save fails", async () => {
     await show(true, () => Response.json({ code: "BOOM" }, { status: 500 }));
     await toggle();
@@ -97,8 +109,13 @@ describe("Privacy section", () => {
     await show(true, () => Response.json({ code: "MEETUP_STALE" }, { status: 409 }));
     await toggle();
     expect(text()).toContain("This setting changed somewhere else.");
-    fetcher.mockImplementation(() => Promise.resolve(Response.json({ shown: false })));
+    expect(checkbox().disabled).toBe(true);
+    fetcher.mockResolvedValueOnce(new Response(null, { status: 500 }));
     const reload = [...container.querySelectorAll("button")].find((item) => item.textContent === "Reload setting");
+    await act(async () => { reload?.click(); await new Promise((resolve) => setTimeout(resolve, 0)); });
+    expect(text()).toContain("We couldn’t reload that. Try again.");
+    expect(reload?.isConnected).toBe(true);
+    fetcher.mockResolvedValueOnce(Response.json({ shown: false }));
     await act(async () => { reload?.click(); await new Promise((resolve) => setTimeout(resolve, 0)); });
     expect(fetcher.mock.calls.at(-1)?.[1]?.cache).toBe("no-store");
     expect(checkbox().checked).toBe(false);

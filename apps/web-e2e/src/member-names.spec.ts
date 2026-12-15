@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { memberDirectorySchema } from "#members/contracts";
-import { createCommunity, guidelines, invite, join, signUp } from "./fixtures.js";
+import { createCommunity, guidelines, hideJoinMonth, invite, join, signUp } from "./fixtures.js";
 
 const taken = "That name is already used in this community. Choose a different one.";
 
@@ -89,6 +89,12 @@ test("member names are unique within a community, reusable across communities, a
     await expect(badge).toBeVisible();
     expect(await badge.evaluate((element) => element.getBoundingClientRect().right <= innerWidth)).toBe(true);
     expect(await second.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    await expect(second.locator(".profile-header time")).toHaveText(/^[A-Z][a-z]+ \d{4}$/);
+    await expect(second.getByText("Nothing shared with you yet")).toHaveCount(0);
+    await page.goto("/c/name-table/profile#privacy");
+    await hideJoinMonth(page);
+    await second.reload();
+    await expect(second.locator(".profile-header time")).toHaveCount(0);
     const empty = second.getByRole("heading", { name: "Nothing shared with you yet" }).locator("..");
     await expect(empty).toBeVisible();
     // The Message action can move both elements between browser calls.
