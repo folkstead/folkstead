@@ -38,7 +38,7 @@
     }
   },
   "scripts": {
-    "upshot": "npx --yes github:octadecimal/upshot#5383d5f366173161a96e79b7e3668b90ad536bc8",
+    "upshot": "npx --yes github:octadecimal/upshot#3b0eccf915ac50ed178829e38664d49dfb49a25c",
     "dev:demo": "tsx --tsconfig apps/api/tsconfig.json apps/api/src/demo/launch.ts",
     "dev": "nx run-many -t dev --parallel=2",
     "lint": "nx run-many -t lint",
