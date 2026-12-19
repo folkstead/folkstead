@@ -83,14 +83,14 @@ export function RsvpControls({ meetup, slug, namesOn, path, refreshing, refresh,
 
   if (!meetup.canRsvp && !draft) return null;
   return (
-    <form className="form-stack meetup-section" onSubmit={submit} aria-busy={action.pending} data-release-editing={!!draft || action.pending || undefined} noValidate>
+    <form className="form-stack meetup-rsvp-form" onSubmit={submit} aria-busy={action.pending} data-release-editing={!!draft || action.pending || undefined} noValidate>
       <fieldset className="meetup-fieldset" disabled={disabled} aria-describedby={statusId}>
         <legend>Can you make it?</legend>
-        <div className="theme-list theme-list--prominent">
+        <div className="theme-list theme-list--prominent meetup-rsvp-choices">
           {meetupAnswerSchema.options.map((answer) => (
             <label key={answer}>
               <input type="radio" name="answer" value={answer} checked={current.answer === answer} onChange={() => setAnswer(answer)} />
-              <span className="theme-option">
+              <span className="theme-option" data-answer={answer}>
                 <Icon name={answerIcons[answer]} size={24} />
                 {answerLabels[answer]}
                 {current.answer === answer && <span className="theme-option-check"><Icon name="check" size={14} /></span>}

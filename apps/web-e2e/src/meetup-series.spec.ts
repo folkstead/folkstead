@@ -18,8 +18,8 @@ test("opens saved imported occurrences by ordinary Meetup links and browses thei
   }).parse(JSON.parse(output));
   const path = `/c/${slug}/meetups`;
   await page.goto(`${path}/${first}`);
-  const details = page.getByRole("region", { name: "Meetup details" });
-  await expect(details.getByText("Completed", { exact: true })).toBeVisible();
+  const summary = page.getByRole("region", { name: "Meetup summary" });
+  await expect(summary.getByText("Completed", { exact: true })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Synthetic Sunday Series", exact: true })).toBeVisible();
   await page.getByRole("link", { name: "View series dates" }).click();
   const dates = page.getByRole("list", { name: "Series dates" }).getByRole("link");
@@ -32,7 +32,7 @@ test("opens saved imported occurrences by ordinary Meetup links and browses thei
   await page.reload();
   await expect(page.getByRole("heading", { name: "Synthetic Adjusted Date", exact: true })).toBeVisible();
   await page.goto(`${path}/${cancelled}`);
-  await expect(details.getByText("Cancelled", { exact: true })).toBeVisible();
+  await expect(summary.getByText("Cancelled", { exact: true })).toBeVisible();
 });
 
 test("reviews and proposes a standing schedule at phone width and confirms its dates separately", async ({ page }) => {
@@ -97,12 +97,12 @@ test("reviews and proposes a standing schedule at phone width and confirms its d
   await page.getByRole("button", { name: "Propose weekly meetups", exact: true }).click();
   await expect(page).toHaveURL(/\/meetups\/[0-9a-f-]{36}$/);
   const firstUrl = page.url();
-  const details = page.getByRole("region", { name: "Meetup details" });
+  const summary = page.getByRole("region", { name: "Meetup summary" });
   const confirm = page.getByRole("button", { name: "Confirm meetup", exact: true });
   const calendar = page.getByRole("button", { name: "Download calendar file" });
-  await expect(details.getByText("Proposed", { exact: true })).toBeVisible();
+  await expect(summary.getByText("Proposed", { exact: true })).toBeVisible();
   await confirm.click();
-  await expect(details.getByText("Confirmed", { exact: true })).toBeVisible();
+  await expect(summary.getByText("Confirmed", { exact: true })).toBeVisible();
   const [firstCalendar] = await Promise.all([page.waitForEvent("download"), calendar.click()]);
   const firstFile = await readFile(await firstCalendar.path(), "utf8");
   expect(firstFile.replace(/\r\n[ \t]/g, "")).toContain(firstUrl);
@@ -111,7 +111,7 @@ test("reviews and proposes a standing schedule at phone width and confirms its d
   const seriesLinks = page.getByRole("list", { name: "Series dates" }).getByRole("link", { name: new RegExp(title) });
   await expect(seriesLinks).toHaveCount(4);
   await seriesLinks.nth(1).click();
-  await expect(details.getByText("Proposed", { exact: true })).toBeVisible();
+  await expect(summary.getByText("Proposed", { exact: true })).toBeVisible();
   await expect(calendar).toHaveCount(0);
   await page.getByRole("radio", { name: "Yes", exact: true }).check();
   await page.getByRole("button", { name: "Save RSVP", exact: true }).click();
@@ -120,11 +120,11 @@ test("reviews and proposes a standing schedule at phone width and confirms its d
   expect(secondUrl).not.toBe(firstUrl);
   await expect(page.getByText("Your reply: Yes · In person", { exact: true })).toBeVisible();
   await confirm.click();
-  await expect(details.getByText("Confirmed", { exact: true })).toBeVisible();
+  await expect(summary.getByText("Confirmed", { exact: true })).toBeVisible();
   const [secondCalendar] = await Promise.all([page.waitForEvent("download"), calendar.click()]);
   expect((await readFile(await secondCalendar.path(), "utf8")).replace(/\r\n[ \t]/g, "")).toContain(secondUrl);
   await page.goto(firstUrl);
-  await expect(details.getByText("Confirmed", { exact: true })).toBeVisible();
+  await expect(summary.getByText("Confirmed", { exact: true })).toBeVisible();
   await expect(page.getByText("Awaiting your reply", { exact: true })).toBeVisible();
 });
 
@@ -202,7 +202,7 @@ test("members browse series dates and organizers and admins cancel at phone widt
     await page.getByRole("button", { name: "Cancel meetup", exact: true }).click();
     await expect(page.getByRole("radio", { name: "Only this meetup", exact: true })).toBeChecked();
     await page.getByRole("button", { name: "Yes, cancel meetup", exact: true }).click();
-    await expect(page.getByRole("region", { name: "Meetup details" }).getByText("Cancelled", { exact: true })).toBeVisible();
+    await expect(page.getByRole("region", { name: "Meetup summary" }).getByText("Cancelled", { exact: true })).toBeVisible();
     await expect(page.getByRole("button", { name: "Download calendar file" })).toHaveCount(0);
 
     await admin.goto(repliedUrl);
@@ -212,12 +212,12 @@ test("members browse series dates and organizers and admins cancel at phone widt
     await expect(admin.getByRole("button", { name: "Cancel dates and stop repeating", exact: true })).toBeEnabled();
     expect(await admin.locator("body").evaluate((body) => body.scrollWidth)).toBeLessThanOrEqual(viewport.width);
     await admin.getByRole("button", { name: "Cancel dates and stop repeating", exact: true }).click();
-    await expect(admin.getByRole("region", { name: "Meetup details" }).getByText("Cancelled", { exact: true })).toBeVisible();
+    await expect(admin.getByRole("region", { name: "Meetup summary" }).getByText("Cancelled", { exact: true })).toBeVisible();
     await member.goto(path + "/series/" + seriesId);
     await expect(links).toHaveCount(3);
     await links.nth(2).click();
     await expect(member).toHaveURL(repliedUrl);
-    await expect(member.getByRole("region", { name: "Meetup details" }).getByText("Cancelled", { exact: true })).toBeVisible();
+    await expect(member.getByRole("region", { name: "Meetup summary" }).getByText("Cancelled", { exact: true })).toBeVisible();
   } finally {
     await Promise.all([memberContext.close(), adminContext.close()]);
   }
@@ -292,10 +292,10 @@ test("organizers review one date and following edits with replies and cancellati
     await page.getByRole("button", { name: "Apply changes" }).click();
     await expect(page).toHaveURL(new RegExp("/" + firstId + "$"));
     await member.goto(kept);
-    await expect(member.getByRole("region", { name: "Meetup details" }).getByText("Proposed", { exact: true })).toBeVisible();
+    await expect(member.getByRole("region", { name: "Meetup summary" }).getByText("Proposed", { exact: true })).toBeVisible();
     await expect(member.getByText(/^Your reply:/)).toHaveCount(0);
     await member.goto(cancelled);
-    await expect(member.getByRole("region", { name: "Meetup details" }).getByText("Cancelled", { exact: true })).toBeVisible();
+    await expect(member.getByRole("region", { name: "Meetup summary" }).getByText("Cancelled", { exact: true })).toBeVisible();
   } finally {
     await memberContext.close();
   }
