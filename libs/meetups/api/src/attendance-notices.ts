@@ -66,11 +66,15 @@ export class AttendanceNotices {
   }
 
   /**
-   * The Meetup was rescheduled or cancelled, so nobody's earlier Yes still stands: withdraws every published attendance notice
-   * and cancels every pending one. Runs in the caller's transaction; true when a published notice was removed.
+   * The Meetup was rescheduled or cancelled, so earlier answers no longer stand: withdraws the published attendance notices and
+   * cancels every pending one. `keep` names the members whose Yes carries over, so their published notices stay; the caller
+   * saves their pending due times with the replies it carries. Runs in the caller's transaction; true when a published notice
+   * was removed.
    */
-  withdrawAll(tx: Transaction, communityId: string, meetupId: string, now = new Date()) {
-    const withdrawn = this.posts.withdraw(tx, communityId, { kind: "meetup-attendance", meetupId }, now);
+  withdrawAll(tx: Transaction, communityId: string, meetupId: string, now = new Date(), keep: readonly string[] = []) {
+    const withdrawn = this.posts.withdraw(tx, communityId, {
+      kind: "meetup-attendance", meetupId, ...(keep.length ? { exceptMemberIds: keep } : {}),
+    }, now);
     tx.update(meetupRsvp).set({ chatNoticeDueAt: null }).where(and(
       eq(meetupRsvp.communityId, communityId), eq(meetupRsvp.meetupId, meetupId), isNotNull(meetupRsvp.chatNoticeDueAt),
     )).run();

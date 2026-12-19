@@ -273,6 +273,45 @@ it("groups organizer replies and replaces reminders when the Meetup proposal cha
   }
 });
 
+it("queues a carried Yes its reminder at the new time once the Meetup is confirmed again", async () => {
+  const alice = await optIn("alice", { meetupReminders: true });
+  await optIn("bob", { meetupReminders: true });
+  const now = new Date();
+  now.setUTCDate(now.getUTCDate() + 1);
+  now.setUTCHours(6, 0, 0, 0);
+  const start = new Date(now.getTime() + 7 * 3_600_000);
+  const moved = new Date(start.getTime() + 3_600_000);
+  vi.setSystemTime(now);
+  try {
+    const days = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
+    const usual = { slots: [{ day: days[now.getUTCDay()], part: "afternoon" }], timeZone: "UTC" };
+    expect((await write("alice", "/api/account/usual-times", usual, "PUT")).status).toBe(200);
+    const { id } = meetupWriteResultSchema.parse(await (await write("owner", meetupPath(), proposal(start))).json());
+    const url = `${meetupPath()}/${id}`;
+    for (const who of ["alice", "bob"] as const) {
+      expect((await write(who, `${url}/rsvp`, { answer: "yes", participationMode: "in-person", declineReason: null,
+        proposalRevision: 1, expectedRsvpVersion: 0 }, "PUT")).status).toBe(200);
+    }
+    const reminders = () => f.app.db.select().from(meetupPushEvent).where(eq(meetupPushEvent.meetupId, id)).all().filter(({ kind }) => kind === "reminder");
+    expect((await write("owner", `${url}/confirm`, { expectedVersion: 1 })).status).toBe(200);
+    expect(reminders()).toHaveLength(2);
+    expect((await write("owner", url, { ...proposal(moved), expectedVersion: 2 }, "PATCH")).status).toBe(200);
+    expect(reminders()).toEqual([]);
+    expect((await write("owner", `${url}/confirm`, { expectedVersion: 3 })).status).toBe(200);
+    const [reminder, ...others] = reminders();
+    if (!reminder) throw new Error("Expected a reminder for the carried reply");
+    expect(others).toEqual([]);
+    expect(reminder).toMatchObject({ recipientId: f.member("alice").id, proposalRevision: 2 });
+    expect(reminder.dueAt.getTime()).toBeGreaterThan(start.getTime() - 3_600_000);
+    vi.setSystemTime(reminder.dueAt);
+    delivered.length = 0;
+    await f.app.deliverPush(new Date());
+    expect(delivered.map(({ device }) => device.endpoint)).toEqual([alice.endpoint]);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
 it("sends ballot invitations only as long as the ballot remains open", async () => {
   await optIn("alice", { meetupInvitations: true });
   const path = `/api/communities/${f.communityId}/meetup-ballots`;

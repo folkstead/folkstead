@@ -444,6 +444,28 @@ it("edits the arrival note without asking for fresh replies and drops it for an 
   expect(patches[0]).toContain('"arrivalNote":""');
 });
 
+it("says some Yes replies may be kept only for a new time on the same day", async () => {
+  mockApi((url) => {
+    if (url === "/api/communities/" + first.slug) return Response.json(first);
+    return url === meetupApi ? Response.json(meetupFixture) : new Response(null, { status: 404 });
+  });
+  await visit(meetupUrl + "/edit");
+  const kept = "Some Yes replies may be kept. Other members will need to RSVP again.";
+  const everyone = "Saving these schedule or joining changes will return the meetup to Proposed. Members will need to RSVP again.";
+  const start = element("[name=localStart]", HTMLInputElement).value;
+  const location = element("[name=location]", HTMLInputElement).value;
+  await interact(() => write("[name=localStart]", start.slice(0, 10) + "T12:34"));
+  expect(container.textContent).toContain(kept);
+  await interact(() => write("[name=location]", "Somewhere else"));
+  expect(container.textContent).toContain(everyone);
+  expect(container.textContent).not.toContain(kept);
+  await interact(() => write("[name=location]", location));
+  expect(container.textContent).toContain(kept);
+  await interact(() => write("[name=localStart]", "2031-01-01" + start.slice(10)));
+  expect(container.textContent).toContain(everyone);
+  expect(container.textContent).not.toContain(kept);
+});
+
 it("requires a new meeting URL when meeting again from an online source", async () => {
   mockApi((url) => {
     if (url === "/api/communities/" + first.slug) return Response.json(first);

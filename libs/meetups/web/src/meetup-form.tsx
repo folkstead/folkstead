@@ -55,6 +55,13 @@ function scheduleChanged(draft: Draft, base: Draft) {
     || (draft.mode !== "in-person" && draft.meetingUrl.trim() !== base.meetingUrl);
 }
 
+/** A new time or length on the same day can keep some Yes replies. The server decides which, and never says why. */
+function yesMayCarry(draft: Draft, base: Draft) {
+  return draft.localStart.slice(0, 10) === base.localStart.slice(0, 10) && draft.planningZone.trim() === base.planningZone
+    && draft.mode === base.mode && (draft.mode === "online" || draft.location.trim() === base.location)
+    && (draft.mode === "in-person" || draft.meetingUrl.trim() === base.meetingUrl);
+}
+
 /** The arrival note alone tells members who replied without asking them to reply again. */
 function arrivalNoteChanged(draft: Draft, base: Draft) {
   return (draft.mode === "online" ? "" : draft.arrivalNote.trim()) !== base.arrivalNote;
@@ -374,9 +381,11 @@ export function MeetupForm({ community, latest, source, idea, refresh, refreshin
         </>}
         {editFollowing && <p className="hint">Use Only this meetup to change the participation mode, planning zone, or meeting link.</p>}
         {editing && canReschedule && !series && <p className={scheduleEdit || noteEdit ? "notice" : "hint"} role="status">
-          {scheduleEdit ? "Saving these schedule or joining changes will return the meetup to Proposed. Members will need to RSVP again."
+          {scheduleEdit && yesMayCarry(draft, base.draft)
+            ? "Saving this time change will return the meetup to Proposed. Some Yes replies may be kept. Other members will need to RSVP again."
+            : scheduleEdit ? "Saving these schedule or joining changes will return the meetup to Proposed. Members will need to RSVP again."
             : noteEdit ? "Members who replied will see that the arrival note changed. Their replies are kept."
-            : "Changes to the schedule or joining details require fresh replies. Title, description, and arrival note changes keep replies."}
+            : "Changes to the schedule or joining details can require fresh replies. Title, description, and arrival note changes keep replies."}
         </p>}
         {editing && !canReschedule && <p className="hint">This edit is limited to the title and description.</p>}
         </fieldset>

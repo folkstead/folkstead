@@ -19,8 +19,11 @@ export type AutomaticPost =
   | { kind: "meetup-attendance"; memberId: string; meetupId: string; shared: boolean }
   | { kind: "celebration"; memberId: string; fieldId: string; startDate: string; day: string; milestone: CelebrationMilestone };
 
-/** Live posts that no longer hold: one member's attendance notice for a Meetup, or everyone's when `memberId` is absent. */
-export type AutomaticPostWithdrawal = { kind: "meetup-attendance"; meetupId: string; memberId?: string };
+/**
+ * Live posts that no longer hold: one member's attendance notice for a Meetup, or everyone's when `memberId` is absent.
+ * `exceptMemberIds` names the members whose notices still hold.
+ */
+export type AutomaticPostWithdrawal = { kind: "meetup-attendance"; meetupId: string; memberId?: string; exceptMemberIds?: readonly string[] };
 
 /** The community a post is for: its id and the columns that decide its features, so the implementer checks its own switch at no cost. */
 export type AutomaticPostCommunity = FeatureRow & { id: string };

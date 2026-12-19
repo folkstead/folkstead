@@ -10,6 +10,7 @@ export const usualTimesCopy = {
   scope: "These times apply in every community you belong to.",
   privacy: "Organizers see how many members a time suits, never who.",
   availableToCall: "If you show Available to call in a community, the badge follows these times.",
+  carriedYes: "If an organizer moves a meetup to another time on the same day, your Yes stays when these times cover it. Others may guess you’re free then.",
   saved: "Usual times saved.",
 };
 const failure = "We couldn’t save your usual times. Try again.";

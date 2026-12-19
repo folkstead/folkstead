@@ -2,6 +2,7 @@ import { BadRequestException, ConflictException } from "@nestjs/common";
 import { and, eq, gt, inArray, ne } from "drizzle-orm";
 import { meetupSeriesStart, meetupWallTime } from "#contracts/meetup";
 import type { MeetupSeriesEdit, MeetupSeriesEditPreview } from "#contracts/meetup";
+import { yesMayCarry } from "./carried-replies.js";
 import { projectedMeetupSeriesDates } from "./meetup-series-dates.js";
 import {
   firstFutureSeriesOrdinal, formatSeriesLocalStart, loadMeetupSeriesSchedule, projectedSeriesOrdinalAt,
@@ -274,6 +275,7 @@ export function planSeriesEdit(tx: Transaction, schedule: Schedule, selected: Se
       before: old ? listedTime(old) : null, after: changed ? listedTime(changed) : null,
       saved: persisted === true, adjusted, overridden: result?.overridden ?? [],
       freshReplies, replyCount: replies.filter(({ answer }) => answer !== null).length,
+      yesMayCarry: !!oldDetails && !!nextDetails && yesMayCarry(oldDetails, nextDetails) && replies.some(({ answer }) => answer === "yes"),
     };
     return [{ impact, snapshot: [dateOrdinal, old?.version, old?.proposalRevision, old?.status, oldDetails, nextDetails, replies] }];
   });

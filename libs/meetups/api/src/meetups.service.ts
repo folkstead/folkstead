@@ -17,6 +17,7 @@ import { dashboardCommunityColumns, projectDashboardCommunity } from "#communiti
 import type { AreaMember } from "#communities/api";
 import type { Database } from "#platform/api";
 import { canWriteFeedback, feedbackFor, feedbackNote, hasFeedback } from "./meetup-feedback.js";
+import { carriedReplies, saveCarriedReplies } from "./carried-replies.js";
 import { changeWelcome, endWelcome, welcomeFor } from "./meetup-welcome.js";
 import { activeCommunityMember, featureEnabled, MemberVisibility, MembershipGuard, recordCommunityActivity, requireFeature, DATABASE } from "#platform/api";
 import { community, communityLogo, membership, user } from "#platform/api/schema";
@@ -280,6 +281,8 @@ export class MeetupsService {
     )).orderBy(desc(meetupChangeNotice.changedAt), asc(meetupChangeNotice.meetupId)).all();
     return notices.map(({ row, changeData, version, ownAnswer }) => {
       const change = meetupNoticeChangeSchema.parse(changeData);
+      // A member who has since changed a carried Yes is no longer told that it stands.
+      if (change.kind === "updated" && ownAnswer !== "yes") delete change.replyCarried;
       return {
         meetupId: row.id, title: row.title, version, change,
         currentTime: change.kind === "updated" && change.previousTime ? noticeTime(row) : null,
@@ -623,8 +626,9 @@ export class MeetupsService {
       if (target && saved) useMeetupSeriesDate(tx, communityId, target, now, saved);
       const allowed = permissions(row, actor, now);
       let notice = { changed: false, pending: false };
-      // A reschedule or cancellation ends every earlier Yes, so its attendance notices go with it.
+      // A reschedule or cancellation ends earlier replies, so their attendance notices go with them, except for a Yes that carries over.
       let withdrawn = false;
+      let pending = false;
       let cancelled = false;
       let changedMeetups = [row];
       if (change.action === "rsvp") {
@@ -654,7 +658,7 @@ export class MeetupsService {
             const series = loadMeetupSeriesSchedule(tx, communityId, row.seriesId);
             if (series) planSeriesEdit(tx, series, row, { scope: "one", edit: change.input }, details, now);
           }
-          withdrawn = this.editDate(tx, actor, row, details, now);
+          ({ withdrawn, pending } = this.editDate(tx, actor, row, details, now));
           if (row.seriesId !== null && moved) refillMeetupSeries(tx, communityId, row.seriesId, now);
         } else if (change.action === "series-edit") {
           const { revision, ...input } = change.input;
@@ -669,7 +673,9 @@ export class MeetupsService {
           changedMeetups = review.writes.map(({ row }) => row);
           for (const entry of review.writes) {
             if (entry.details) {
-              withdrawn = this.editDate(tx, actor, entry.row, entry.details, now) || withdrawn;
+              const edited = this.editDate(tx, actor, entry.row, entry.details, now);
+              withdrawn = edited.withdrawn || withdrawn;
+              pending = edited.pending || pending;
             } else {
               withdrawn = this.cancelDate(tx, actor, entry.row, now) || withdrawn;
               cancelled = true;
@@ -699,7 +705,7 @@ export class MeetupsService {
       if (change.action === "rsvp") return { id, ...notice };
       let changed = withdrawn;
       for (const date of changedMeetups) changed = this.chat.meetupChanged(tx, communityId, date.id, now) || changed;
-      return { id, changed, pending: false, cancelled };
+      return { id, changed, pending, cancelled };
     }, { behavior: "immediate" });
     if (result.changed) this.chat.wake(communityId);
     if (result.pending) this.attendance.arm();
@@ -727,11 +733,14 @@ export class MeetupsService {
     const update = describeUpdate(row, details);
     // An arrival note alone is a notice-only change: replies, status and attendance notices stay.
     const needsFreshReplies = update?.fields.some((field) => field !== "arrival-note");
-    if (update) this.recordNotices(tx, row, update, version);
+    const carried = carriedReplies(tx, row, details);
+    const carriedIds = carried.map(({ memberId }) => memberId);
+    if (update) this.recordNotices(tx, row, update, version, carriedIds);
     let withdrawn = false;
     if (needsFreshReplies) {
       endWelcome(tx, row);
-      withdrawn = this.attendance.withdrawAll(tx, communityId, id, now);
+      withdrawn = this.attendance.withdrawAll(tx, communityId, id, now, carriedIds);
+      saveCarriedReplies(tx, row, carried);
       tx.update(meetup).set({ ...details, ...version, proposalRevision: row.proposalRevision + 1, status: "proposed" }).where(rowScope).run();
     } else {
       const { title, description, arrivalNote } = details;
@@ -740,7 +749,7 @@ export class MeetupsService {
     if (update || row.title !== details.title || row.description !== details.description) {
       this.alert(tx, { communityId, id, actorId: actor.id, now, kind: "updated", previousProposalRevision: row.proposalRevision });
     }
-    return withdrawn;
+    return { withdrawn, pending: carried.some(({ chatNoticeDueAt }) => chatNoticeDueAt !== null) };
   }
 
   private cancelDate(tx: Transaction, actor: MeetupMember, row: MeetupRow, now: Date) {
@@ -811,7 +820,10 @@ export class MeetupsService {
     return { id };
   }
 
-  private recordNotices(tx: Transaction, row: MeetupRow, change: MeetupNoticeChange, { version, updatedAt }: Pick<MeetupRow, "version" | "updatedAt">) {
+  private recordNotices(
+    tx: Transaction, row: MeetupRow, change: MeetupNoticeChange, { version, updatedAt }: Pick<MeetupRow, "version" | "updatedAt">,
+    carriedIds: readonly string[] = [],
+  ) {
     // Preserve an unseen notice through suspension. MembershipGuard checks access at delivery and dismissal.
     const recipients = tx.select({ memberId: membership.id }).from(membership)
       .leftJoin(meetupRsvp, and(
@@ -824,8 +836,12 @@ export class MeetupsService {
         eq(membership.communityId, row.communityId),
         or(inArray(meetupRsvp.answer, ["yes", "maybe"]), isNotNull(meetupChangeNotice.memberId)),
       )).all();
-    const values = { version, change, changedAt: updatedAt, dismissedAt: null };
+    const carried = new Set(carriedIds);
     for (const { memberId } of recipients) {
+      const values = {
+        version, changedAt: updatedAt, dismissedAt: null,
+        change: change.kind === "updated" && carried.has(memberId) ? { ...change, replyCarried: true } : change,
+      };
       tx.insert(meetupChangeNotice).values({ ...values, communityId: row.communityId, meetupId: row.id, memberId })
         .onConflictDoUpdate({ target: [meetupChangeNotice.communityId, meetupChangeNotice.meetupId, meetupChangeNotice.memberId], set: values })
         .run();

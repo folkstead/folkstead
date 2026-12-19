@@ -923,47 +923,36 @@ Rules:
 
 ### Slice 24 · Carry Over Yes Replies on Same-Day Time Change
 
-- **Status:** authorized on Dec 18, 2026
+- **Status:** merged in #377
 - **Depends on:** meeting-slot-discovery/1
 - **Merge:** on green
 - **Parity:** M8
 
-Reference: Virtue Crew’s `scheduleCoverage` and `saveProposal` in
-[`server/src/meetups.ts`](https://github.com/octadecimal/virtue-crew/blob/71c6764517b55f441280e99d41a2d116b75b2beb/server/src/meetups.ts#L769-L960)
-(decision 58).
+When an organizer moves a Meetup to another time or length on the same day, a
+`Yes` stays if the member's saved usual times cover the new time. Everyone else
+is asked again.
 
-**Outcome** When an organizer moves a Meetup to a different time on the **same
-calendar day** in an unchanged planning time zone, `Yes` replies whose member’s
-saved usual times still cover the new window carry over to the new proposal
-revision.
+Rules:
 
-- Applies only when just `startAt`, `durationMinutes`, and/or `arrivalNote`
-  changed, the planning zone is unchanged, and the old and new start instants
-  fall on the same calendar day in that planning zone. Mode, location, or
-  meeting-link changes still require fresh replies from everyone.
-- `libs/meetups/api` imports a small transaction-aware reader from
-  `#usual-times/api` (core library). A `Yes` reply carries over only if the
-  member has a saved time zone and saved usual times covering every day part
-  the new window touches in their own zone; members without a saved zone or
-  matching day parts, plus all `Maybe` and `No` respondents, must reply again.
-- The Meetup still returns to `proposed` (confirming again queues reminders for
-  carried replies), and Welcome Buddy pairings still end on time changes.
-  Carried replies preserve their participation mode.
-- Withdraw attendance notices only for non-carried members; move unpublished
-  due times for carried members to the new proposal revision and arm the
-  attendance timer.
-- Change notices tell carried members “Your Yes still stands.” while telling
-  non-carried `Yes`/`Maybe` respondents to reply again; never explain to the
-  organizer why a particular reply carried over.
-- Privacy note: carrying over a named `Yes` can hint that a member’s usual
-  times cover the new time; disclose this on Usual Times and in
-  [Meeting slot discovery](meeting-slot-discovery.md).
+- The old and new starts share a calendar day in an unchanged planning zone,
+  and participation mode, location, and meeting link are unchanged. An arrival
+  note can change too. Any other schedule or joining change resets every reply.
+- A `Yes` stays when the active member has a saved time zone and has marked
+  every day part the new time touches, read in that zone. The end is exclusive,
+  so a Meetup that ends at noon is a morning. `Maybe` and `No` never carry over.
+- The reply moves to the next proposal revision with its participation mode.
+  The Meetup returns to Proposed, welcome greetings end, and confirming again
+  queues a reminder for the carried reply.
+- Published attendance notices stay for carried members and are withdrawn for
+  the rest. A pending notice keeps its due time.
+- Edits to one series date and to following dates apply the same rules to each
+  date. The review says replies "may need to be renewed" when a `Yes` could stay.
+- A carried member's change notice says "Your Yes still stands." Others see
+  "RSVP again". Organizers are told only that some replies may be kept, never
+  which or why. Usual Times discloses that others may infer a free time.
 
-**Verify** Same-day move carrying matching `Yes` replies while resetting
-non-matching `Yes`, `Maybe`, and `No`; cross-day, zone, mode, or place changes
-resetting everyone; attendance notices preserved for carried members and
-withdrawn for others; reminders queued on re-confirmation; and phone-width
-notice copy.
+Differs from [Virtue Crew](https://github.com/octadecimal/virtue-crew/blob/71c6764517b55f441280e99d41a2d116b75b2beb/server/src/meetups.ts#L769-L960)
+by using day parts in place of exact hours (decisions 3 and 58).
 
 ### Slice 25 · Community Live Updates Stream and Meetup Pages
 

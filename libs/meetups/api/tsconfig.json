@@ -18,6 +18,7 @@
     { "path": "../contracts" },
     { "path": "../../communities/api" },
     { "path": "../../communities/contracts" },
-    { "path": "../../messaging/api" }
+    { "path": "../../messaging/api" },
+    { "path": "../../usual-times/api" }
   ]
 }

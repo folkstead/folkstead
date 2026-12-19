@@ -66,7 +66,9 @@ Approved product defaults:
   from respondent tallies, so attendee totals cannot silently double-count them.
 - Confirming the current proposal preserves its replies. Changing time, duration,
   mode, location, or meeting URL creates a new proposal revision, returns the meetup
-  to Proposed, and requires fresh replies. Explain this before saving. Title and
+  to Proposed, and requires fresh replies. Explain this before saving. Some Yes replies carry
+  over when only the time changes within the same day
+  ([Meetup follow-ups Slice 24](meetup-follow-ups.md#slice-24--carry-over-yes-replies-on-same-day-time-change)). Title and
   description corrections do not reset replies. Older responses remain stored but
   do not count as current attendance.
 - Cancellation retains a readable Cancelled record and disables RSVP/confirm/join
