@@ -1,9 +1,10 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { BadGatewayException, BadRequestException, ConflictException, Inject, Injectable, NotFoundException } from "@nestjs/common";
 import { and, desc, eq, gt, isNull, ne } from "drizzle-orm";
+import type { AdminPermission } from "#contracts/community";
 import { generateUnboundInvitationSchema } from "#invitations/contracts";
-import type { AcceptInvitation, BoundInvitation, GenerateUnboundInvitation, Invitation, InvitationPreview, UnboundInvitation } from "#invitations/contracts";
-import { accountEligibleToJoin, assertDisplayNameAvailable, CommunitiesService } from "#communities/api";
+import type { AcceptInvitation, AddMemberDirectly, BoundInvitation, DirectMemberLink, GenerateUnboundInvitation, Invitation, InvitationPreview, UnboundInvitation } from "#invitations/contracts";
+import { accountEligibleToJoin, assertDisplayNameAvailable, CommunitiesService, displayNameInUse } from "#communities/api";
 import type { AutomaticPosts, Database, MailService } from "#platform/api";
 import { invitation } from "./schema.js";
 import { APP_CONFIG, AUTOMATIC_POSTS, featureEnabled, hasPasskey, isPlaceholderEmail, MAIL, MemberLifecycle, MembershipGuard, DATABASE, recordCommunityActivity, validation } from "#platform/api";
@@ -56,6 +57,7 @@ export function invitationByToken(db: Pick<Database, "select">, token: string) {
     id: invitation.id,
     communityId: invitation.communityId,
     email: invitation.email,
+    proposedDisplayName: invitation.proposedDisplayName,
     acceptedAt: invitation.acceptedAt,
     revokedAt: invitation.revokedAt,
     expiresAt: invitation.expiresAt,
@@ -93,12 +95,18 @@ export function requireEmailFreeInvitation(db: Pick<Database, "select">, link: I
 }
 
 function projectPreview(link: InvitationLink): InvitationPreview {
-  const { name, purpose, guidelines, chatHistory, features } = link;
-  return featureEnabled(features, "chat") ? { name, purpose, guidelines, chatHistory } : { name, purpose, guidelines };
+  const { name, purpose, guidelines, chatHistory, features, proposedDisplayName } = link;
+  return {
+    name, purpose, guidelines,
+    ...(featureEnabled(features, "chat") ? { chatHistory } : {}),
+    ...(proposedDisplayName === null ? {} : { proposedDisplayName }),
+  };
 }
 
 function requireEligibleRecipient(db: Pick<Database, "select">, link: InvitationLink, accountId: string, now: Date) {
-  requirePendingInvitation(link, now);
+  // A direct link works only while the community admits people without an email, whoever opens it.
+  if (link.proposedDisplayName === null) requirePendingInvitation(link, now);
+  else requireEmailFreeInvitation(db, link, now);
   const account = accountEligibleToJoin(db, link.communityId, accountId);
   if (!account) throw missing();
   requireInvitationRecipient(link, account.email);
@@ -171,24 +179,43 @@ export class InvitationsService {
   /** Revoke a lost link before creating one with a new operation ID. */
   generateUnbound(accountId: string, communityId: string, input: GenerateUnboundInvitation): { invitation: UnboundInvitation; url?: string } {
     const { operationId, recipientLabel = null } = validation(generateUnboundInvitationSchema, input);
-    return this.db.transaction((tx) => {
-      const access = this.memberships.require(accountId, communityId, "admin");
-      const previous = tx.select().from(invitation).where(and(
-        eq(invitation.communityId, communityId), eq(invitation.operationId, operationId),
-      )).get();
-      if (previous) {
-        if (previous.recipientLabel !== recipientLabel) throw new ConflictException({ code: "CREATE_OPERATION_CONFLICT" });
-        return { invitation: projectUnbound(previous) };
+    return this.db.transaction((tx) => this.createUnbound(tx, accountId, communityId, "admin", {
+      operationId, recipientLabel, proposedDisplayName: null,
+    }), { behavior: "immediate" });
+  }
+
+  /** The person chooses their own username and password from the link. The admin only suggests a name. */
+  addMemberDirectly(accountId: string, communityId: string, { operationId, displayName }: AddMemberDirectly): DirectMemberLink {
+    return this.db.transaction((tx) => ({
+      ...this.createUnbound(tx, accountId, communityId, "addMembers", {
+        operationId, recipientLabel: displayName, proposedDisplayName: displayName,
+      }),
+      nameTaken: displayNameInUse(tx, communityId, displayName),
+    }), { behavior: "immediate" });
+  }
+
+  private createUnbound(
+    tx: Transaction, accountId: string, communityId: string, level: "admin" | AdminPermission,
+    { operationId, recipientLabel, proposedDisplayName }: { operationId: string; recipientLabel: string | null; proposedDisplayName: string | null },
+  ): { invitation: UnboundInvitation; url?: string } {
+    const access = this.memberships.require(accountId, communityId, level);
+    const previous = tx.select().from(invitation).where(and(
+      eq(invitation.communityId, communityId), eq(invitation.operationId, operationId),
+    )).get();
+    if (previous) {
+      if (previous.recipientLabel !== recipientLabel || previous.proposedDisplayName !== proposedDisplayName) {
+        throw new ConflictException({ code: "CREATE_OPERATION_CONFLICT" });
       }
-      if (access.community.emailPolicy !== "no-email-required") {
-        throw new ConflictException({ code: "UNBOUND_INVITATIONS_DISABLED" });
-      }
-      const { token, values } = freshInvitation(communityId, new Date());
-      const created = tx.insert(invitation).values({
-        ...values, operationId, recipientLabel, deliveryStatus: "not_requested",
-      }).returning().get();
-      return { invitation: projectUnbound(created), url: this.linkUrl(token) };
-    }, { behavior: "immediate" });
+      return { invitation: projectUnbound(previous) };
+    }
+    if (access.community.emailPolicy !== "no-email-required") {
+      throw new ConflictException({ code: "UNBOUND_INVITATIONS_DISABLED" });
+    }
+    const { token, values } = freshInvitation(communityId, new Date());
+    const created = tx.insert(invitation).values({
+      ...values, operationId, recipientLabel, proposedDisplayName, deliveryStatus: "not_requested",
+    }).returning().get();
+    return { invitation: projectUnbound(created), url: this.linkUrl(token) };
   }
 
   revoke(accountId: string, communityId: string, id: string) {

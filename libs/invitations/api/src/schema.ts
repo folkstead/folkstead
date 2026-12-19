@@ -7,6 +7,8 @@ export const invitation = sqliteTable("invitation", {
   communityId: text("community_id").notNull().references(() => community.id),
   email: text("email"),
   recipientLabel: text("recipient_label"),
+  // Set only on a link from Add a Member Directly. Anyone holding the link can read it.
+  proposedDisplayName: text("proposed_display_name"),
   operationId: text("operation_id"),
   tokenHash: text("token_hash").notNull().unique(),
   expiresAt: integer("expires_at", { mode: "timestamp_ms" }).notNull(),

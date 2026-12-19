@@ -116,6 +116,90 @@ it("shows private labels and a fallback for unbound invitations in the admin lis
   expect(button("Revoke invitation link")).toBeDefined();
 });
 
+it("adds a member directly, warns about a taken name and follows the owner's current joining requirement", async () => {
+  const path = "/api/communities/" + first.id + "/invitations";
+  const row = {
+    id: "80e00c4e-ecd4-4cca-9348-debd9889221a", email: null, recipientLabel: "Willow",
+    status: "pending", deliveryStatus: "not_requested", expiresAt: "2026-12-26T00:00:00Z",
+  };
+  const url = "https://folkstead.example.test/invitations/direct";
+  let emailPolicy = "no-email-required";
+  let adds = 0;
+  const fetcher = mockApi((requested) => {
+    if (requested === "/api/communities/" + first.slug) return Response.json({ ...first, emailPolicy });
+    if (requested === path + "/direct-member") {
+      if (++adds === 1) return Response.json({ invitation: row, url, nameTaken: true }, { status: 201 });
+      emailPolicy = "verified-email-required";
+      return Response.json({ code: "UNBOUND_INVITATIONS_DISABLED" }, { status: 409 });
+    }
+    return Response.json(adds ? [row] : []);
+  });
+  await visit("/c/sunday-table/invitations");
+  const field = () => Array.from(container.querySelectorAll("label")).find(({ textContent }) => textContent === "Display name");
+  const type = (value: string) => interact(() => write("[id='" + (field()?.htmlFor ?? "") + "']", value));
+  await type("  Willow ");
+  await interact(() => button("Create link")?.click());
+  const body = fetcher.mock.calls.find(([requested]) => requested === path + "/direct-member")?.[1]?.body;
+  expect(JSON.parse(typeof body === "string" ? body : "null")).toMatchObject({ displayName: "Willow" });
+  expect(element("textarea", HTMLTextAreaElement).value).toContain(url);
+  expect(container.textContent).toContain("Someone in this community already uses the name “Willow”.");
+  expect(button("Revoke invitation for Willow")).toBeDefined();
+  await interact(() => button("Dismiss")?.click());
+  expect(container.textContent).not.toContain("already uses the name");
+
+  await type("Bramble");
+  await interact(() => button("Create link")?.click());
+  expect(container.querySelector('[role="alert"]')?.textContent).toMatch(/now requires a verified email/);
+  expect(button("Create link")).toBeUndefined();
+  expect(container.textContent).toContain("members can’t be added directly");
+});
+
+it("offers Add a Member Directly only to admins with the permission", async () => {
+  const adminPermissions = {
+    announcements: true, settings: true, profileFields: true, activityLog: true, removeMembers: true, memberReminders: true, addMembers: false,
+  };
+  let allowed = false;
+  mockApi((url) => url === "/api/communities/" + first.slug
+    ? Response.json({
+      ...first, emailPolicy: "no-email-required",
+      membership: { displayName: "North", role: "admin", adminPermissions: { ...adminPermissions, addMembers: allowed } },
+    })
+    : Response.json([]));
+  const app = await visit("/c/sunday-table/invitations");
+  expect(container.textContent).toContain("Invite People");
+  expect(container.textContent).not.toContain("Add a Member Directly");
+  allowed = true;
+  await interact(() => { void app.invalidate(); });
+  expect(container.textContent).toContain("Add a Member Directly");
+  expect(button("Create link")).toBeDefined();
+});
+
+it("fills in the suggested name, which the person can change before joining", async () => {
+  let accepted: unknown;
+  mockApi((path, options) => {
+    if (path === "/api/invitations/abc") {
+      return Response.json({ name: first.name, purpose: first.purpose, guidelines: first.guidelines, proposedDisplayName: "Willow" });
+    }
+    if (path === "/api/invitations/abc/accept") {
+      accepted = JSON.parse(typeof options?.body === "string" ? options.body : "null");
+      return Response.json(first, { status: 201 });
+    }
+    if (path === "/api/communities/" + first.slug) return Response.json(first);
+    return Response.json({ nextConfirmed: null, needsReply: [], changeNotices: [] });
+  });
+  await visit("/invitations/abc");
+  const form = element("form", HTMLFormElement);
+  expect(element("[name=displayName]", HTMLInputElement).value).toBe("Willow");
+  expect(form.textContent).toContain("You can change this suggested name.");
+  // A suggestion nobody has touched is not a draft to protect.
+  expect(form.hasAttribute("data-release-editing")).toBe(false);
+  await interact(() => write("[name=displayName]", "Willow Two"));
+  expect(form.hasAttribute("data-release-editing")).toBe(true);
+  await interact(() => element("[name=guidelinesAccepted]", HTMLInputElement).click());
+  await interact(submit);
+  expect(accepted).toMatchObject({ displayName: "Willow Two" });
+});
+
 it("uses invitation history to recover when generation and the first refresh both fail", async () => {
   const path = "/api/communities/" + first.id + "/invitations";
   const row = { id: "80e00c4e-ecd4-4cca-9348-debd9889221a", email: "recipient@example.test", status: "pending", deliveryStatus: "not_requested", expiresAt: "2026-12-17T00:00:00Z" };

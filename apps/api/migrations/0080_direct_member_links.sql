@@ -1,0 +1,1 @@
+ALTER TABLE `invitation` ADD `proposed_display_name` text;

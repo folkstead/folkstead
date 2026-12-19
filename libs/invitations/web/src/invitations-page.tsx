@@ -2,13 +2,16 @@ import { useRouter } from "@tanstack/react-router";
 import { useId, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import {
+  addMemberDirectlySchema,
   boundInvitationSchema,
+  directMemberLinkSchema,
   invitationsSchema,
   generatedInvitationSchema,
   generatedUnboundInvitationSchema,
   issueInvitationSchema,
 } from "#invitations/contracts";
 import type { BoundInvitation, Invitation } from "#invitations/contracts";
+import { hasAdminPermission } from "@folkstead/contracts/community";
 import type { Community } from "@folkstead/contracts/community";
 import { Button, Chip, Field, InlineError } from "@folkstead/ui/controls";
 import { accessDenied, api, apiAction, ApiError, communityLogo, communityPath, CommunityPreview, isNative, jsonPost, urls, useAction } from "#platform/web";
@@ -73,9 +76,11 @@ export function InvitationsPage({ community, initial, setNotice }: {
   const [email, setEmail] = useState("");
   const [refreshed, setRefreshed] = useState<InvitationList>();
   const [failedRead, setFailedRead] = useState(0);
-  const [generated, setGenerated] = useState<{ invitation: Invitation; url: string; readAt: number }>();
+  const [generated, setGenerated] = useState<{ invitation: Invitation; url: string; readAt: number; direct?: { displayName: string; nameTaken: boolean } }>();
   const [recipientLabel, setRecipientLabel] = useState("");
   const [operationId, setOperationId] = useState(() => crypto.randomUUID());
+  const [memberName, setMemberName] = useState("");
+  const [memberOperationId, setMemberOperationId] = useState(() => crypto.randomUUID());
   const [unconfirmedEmail, setUnconfirmedEmail] = useState<string>();
   const [confirmation, setConfirmation] = useState<string>();
   const confirmationId = useId();
@@ -193,6 +198,42 @@ export function InvitationsPage({ community, initial, setNotice }: {
     });
   }
 
+  function addMemberDirectly(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (stale) return;
+    const result = addMemberDirectlySchema.safeParse({ operationId: memberOperationId, displayName: memberName });
+    if (!result.success) {
+      setStatus({ message: "", fields: { memberName: ["Enter a name."] } });
+      return;
+    }
+    void run(async () => {
+      setUnconfirmedEmail(undefined);
+      setNotice("");
+      try {
+        const created = await api(path + "/direct-member", directMemberLinkSchema, jsonPost(result.data));
+        setMemberName("");
+        setMemberOperationId(crypto.randomUUID());
+        if (created.url) {
+          setGenerated({
+            invitation: created.invitation, url: created.url, readAt: invitationRead,
+            direct: { displayName: result.data.displayName, nameTaken: created.nameTaken },
+          });
+          setNotice("Link created.");
+        } else {
+          setStatus({ message: "A link for " + result.data.displayName + " already exists. Revoke it before creating a replacement.", fields: {} });
+        }
+      } catch (error) {
+        const disabled = error instanceof ApiError && error.code === "UNBOUND_INVITATIONS_DISABLED";
+        // The owner may have changed this permission or the joining requirement since the page loaded.
+        if (disabled || accessDenied(error)) await router.invalidate();
+        if (!disabled) throw error;
+        setStatus({ message: "This community now requires a verified email. Send an email invitation instead.", fields: {} });
+      } finally {
+        await refresh();
+      }
+    });
+  }
+
   function issue(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (stale) return;
@@ -236,6 +277,11 @@ export function InvitationsPage({ community, initial, setNotice }: {
   }
 
   const emailError = status.fields.email?.[0];
+  const shareLink = message && <div className="form-stack" aria-live="polite">
+    {generated?.direct?.nameTaken && <p>Someone in this community already uses the name “{generated.direct.displayName}”. The person you’re adding will need to choose a different name to join.</p>}
+    <Field as="textarea" label="Invitation message" controlProps={{ readOnly: true, value: message, rows: 5 }} />
+    <div className="row"><Button type="button" variant="secondary" onClick={() => void copy()}>Copy invitation</Button><Button type="button" variant="quiet" onClick={() => setGenerated(undefined)}>Dismiss</Button></div>
+  </div>;
   const errorMessage = status.message || recovery || (stale ? "We couldn't refresh invitations. Please try again." : "");
   return (
     <>
@@ -255,10 +301,20 @@ export function InvitationsPage({ community, initial, setNotice }: {
                 onChange: (event) => { setRecipientLabel(event.target.value); setOperationId(crypto.randomUUID()); } }} />
             <div><Button type="submit" variant="secondary" disabled={pending || stale}>Generate link without email</Button></div>
           </form>}
-          {message && <div className="form-stack" aria-live="polite">
-            <Field as="textarea" label="Invitation message" controlProps={{ readOnly: true, value: message, rows: 5 }} />
-            <div className="row"><Button type="button" variant="secondary" onClick={() => void copy()}>Copy invitation</Button><Button type="button" variant="quiet" onClick={() => setGenerated(undefined)}>Dismiss</Button></div>
-          </div>}
+          {!generated?.direct && shareLink}
+          {hasAdminPermission(community.membership, "addMembers") && <>
+            <hr className="rule" />
+            <h2>Add a Member Directly</h2>
+            {community.emailPolicy === "no-email-required" ? <form className="form-stack" onSubmit={addMemberDirectly}
+              data-release-editing={memberName !== "" || pending || undefined}>
+              <p>Enter a name and share the link privately. It works once and expires in 7 days. The person chooses their own username and password.</p>
+              <Field label="Display name" hint="They can change this name when they join." error={status.fields.memberName?.[0] ?? status.fields.displayName?.[0]}
+                controlProps={{ value: memberName, maxLength: 60, autoComplete: "off", required: true, disabled: pending || stale,
+                  onChange: (event) => { setMemberName(event.target.value); setMemberOperationId(crypto.randomUUID()); } }} />
+              <div><Button type="submit" variant="secondary" disabled={pending || stale}>Create link</Button></div>
+            </form> : <p>This community requires a verified email, so members can’t be added directly. Send an email invitation instead.</p>}
+          </>}
+          {generated?.direct && shareLink}
           <hr className="rule" />
           <h2 ref={invitationHeading} tabIndex={-1}>Invitations</h2>
           {invitations.length ? (
