@@ -30,6 +30,7 @@ Upshot's [plan format](https://github.com/octadecimal/upshot/blob/main/reference
 | [Visual foundation](plans/visual-foundation.md) | Changing tokens, shared controls, the shell, or planning a screen’s aesthetics pass |
 | [UI hierarchy and consistency](plans/ui-hierarchy.md) | Distinguishing headings, content, actions and supporting text across screens |
 | [Native app and phone calendar](plans/native-app-and-calendar.md) | Working on the Capacitor app, native origins, or putting Meetups in a phone calendar |
+| [iOS App Store readiness](plans/ios-app-store.md) | Preparing the iOS Capacitor app for Apple App Review, APNs push, native polish, Sign in with Apple, or store submission |
 | [Notifications](plans/notifications.md) | Planning push notifications, notification privacy, quiet hours, or Android push |
 
 ## Accounts, sign-in, and invitations

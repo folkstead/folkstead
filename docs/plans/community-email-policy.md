@@ -417,6 +417,11 @@ Google, or connect Google to the account they already have.
 - The server needs a Google client and an outbound HTTPS rule for Google's
   sign-in addresses in the deployment's network policy. The Android app needs
   its own Google sign-in flow ([native app](native-app-and-calendar.md)).
+- On iOS, showing Google Sign-In triggers App Store Guideline 4.8. Keep Google
+  Sign-In hidden in the iOS app until
+  [Sign in with Apple](ios-app-store.md#slice-5--sign-in-with-apple-conditional-on-google-sign-in)
+  ships, and ensure Google-only members have another sign-in path if iOS ships
+  before then.
 - Off in the hosted demo.
 
 **Verify** Sign in, join, connect, and disconnect; an attempt to connect a
