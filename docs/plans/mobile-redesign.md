@@ -80,13 +80,16 @@ The user has not confirmed these. Approving the plan approves them. Slices cite 
 7. **Reply wording.** Chips say Going, Maybe, Can’t go, or, for the organizer, Organizing. The tray says "You’re going", "You said maybe", or "You
    can’t go".
 8. **Undoing a tap.** Change reopens the answers and offers Clear my reply. Tapping the saved answer again does not clear it. An answered card on Home
-   stays until the member leaves the page.
+   stays until the member leaves the page. The card in Chat offers Change too.
 9. **The organizer's tray** holds Confirm meetup on an upcoming proposal they cannot reply to themselves. With nothing to decide there is no tray.
 10. **Display mode** keeps its two choices, Light and Dark. The study drew three, but by an earlier decision in [Community Admin](community-admin.md)
     the device's setting does not choose the mode.
-11. **Announcements** show newest first. Unread dots are set when the page opens and stay until the member leaves.
+11. **Announcements** show newest first. The feed has one read position, so seeing the newest post marks the older ones read too. Unread dots are set
+    when the page opens and stay until the member leaves.
 12. **Messages** rows show the last message's first line to its two participants. Today the list has no message text.
-13. **Dashboard lists** hold the next 20 confirmed and 20 unanswered Meetups instead of 5 each, with true totals.
+13. **Dashboard lists** hold the next 20 confirmed and 20 unanswered Meetups instead of 5 each, with true totals. Like Home today, they leave out
+    Meetups organized by someone the member has blocked or who blocked them, and so do Your Communities and the switcher. The Meetups page still lists
+    them.
 14. **Detail pages show the community's name** in the masthead, because their bar no longer does. Top-level pages keep it for assistive technology
     only.
 15. **Pages the study did not draw** take the new shell, masthead, labels, and controls as soon as Slices 1, 3, and 4 land. Slices 14–16 finish them
@@ -100,6 +103,7 @@ The frames show a few things the app has no data for, or that an existing rule f
   carry neither.
 - **"9 haven't replied"** on the Meetup page shows only to the organizer, as today. Other attendees have initials, not photos.
 - **Add to calendar** on a proposal. It still needs a confirmed, upcoming Meetup.
+- **The Meetup card in Chat** gains a Change button its frame lacks, so a reply can be undone where it was made.
 - **The Owner chip** on announcements. The response has no author role.
 - **A name in the platform greeting**, which default 1 omits, and **three display modes**, which default 10 keeps at two.
 - **Targets under 44px, text under 0.75rem, and sentence-case section names.** The style guide wins.
@@ -115,19 +119,24 @@ The frames show a few things the app has no data for, or that an existing rule f
 | 5 Meetup page, 8 Forms, 14 Member pages, 16 Admin and account | 4; all but 16 also need 2 |
 | 10 Your Communities, 12 Rest of Chat | 4, with 9 and 11 respectively |
 | 6 Home, 13 Meetup card in Chat | 5; 13 also needs 11 |
-| 15 Meetup side pages | 8 and 9 |
+| 15 Meetup side pages | 5, 8, and 9 |
 | 7 Meetups | 6 and 9 |
 | 17 Retire the old patterns | Everything else |
 
-One slice at a time changes a shared surface. The rest only use it:
+Slices that change the same file merge in the order given here, which is never a reason to wait to start. Other slices only use it:
 
 | Surface | Owner |
 | --- | --- |
-| `tokens.css`, `controls.css`, `controls.tsx`, and `icons.tsx` in `libs/ui/src` | Slice 1, then 3 (page header), 4 (sheet, tray), 9 (agenda rows) |
+| `tokens.css`, `controls.css`, `controls.tsx`, and `icons.tsx` in `libs/ui/src` | Slice 1, then 3 (page header) and 4 (sheet, tray) |
+| `libs/platform/web/src` | Each slice in its own file: 2 dates and `groupByDay`, 3 `route-failure.tsx`, 4 `native.ts`, 8 the zone picker, 9 the agenda |
+| `communities-dashboard.tsx`, `recent-activity.tsx`, and `home-cards.tsx` in Meetups | Slice 1 (headings), then 2 (dates) |
 | `styles.css`, `router.tsx`, and `community-frame.tsx` in `apps/web/src` | Slice 3, then 4. Page slices style their own feature's CSS file |
 | `libs/contracts/src/meetup.ts` | Slices 5, 6, 13, and 7, merged in that order |
+| `meetups.service.ts` and `meetups-area-source.ts` in `libs/meetups/api/src` | Slices 5, 6, 7, 9, and 10 each change a different read. The later one rebases |
 | `libs/communities/contracts` and `libs/communities/api` | Slice 9, then 10 |
-| `libs/meetups/web/src/meetups.css` | Each slice edits its own page's block, merged in order of slice number |
+| `libs/communities/web/src/about.tsx` | Slice 14, which keeps `CommunityBasics` working on Home until Slice 6 stops using it |
+| `libs/community-admin/web/src/community-settings.tsx` | Slice 8 (moves the zone list out), then 16 |
+| `libs/meetups/web/src/meetups.css` | Each slice edits its own page's block. The later one rebases |
 | `libs/chat/web/src` | Slice 11, then 12 and 13 |
 | `docs/ui-style-guide.md` | The sections each slice names under Documents |
 | Demo seed in `apps/api/src/demo` | Slice 5 gives one demo member an unanswered hybrid and in-person proposal, an organized proposal, and four change notices. Later slices add only what is missing |
@@ -202,7 +211,7 @@ missing pair and run `community-themes` and `display-mode`. At 390px, Home, a Me
 
 **Changes for members** "Tomorrow, 7:00 PM" and "5 min ago" replace full dates in lists and posts.
 
-It shares no control with Slice 1, so both can start at once. The slice covers:
+It shares no control with Slice 1, so both can start at once. They edit three of the same page files, where Slice 1 merges first. The slice covers:
 
 - Near-time functions in `libs/platform/web` that take the current time and the viewer's zone, a `useNow` hook, and one `<time>` component with the
   full date as its title. The dashboard's `groupByDay` moves there. `formatPostedAt` and `formatMeetupStart` stay as they are, and callers change one
@@ -237,23 +246,29 @@ The masthead is built from Slice 1's Display role and tint. The bar and the mast
 - `PageHeader` draws the masthead for every page. A page passes `plain` when it is a job (decision 7): create and edit forms, account pages, Admin,
   sign-in, and errors. Above 620px the band sits inside the content column with a 22px radius.
 - Place bar on Home, Meetups, Discussions, Members, Profile, and Admin, and above Chat's current header until Slice 11. Your Communities shows the
-  brand and the account button. Signed-out pages keep the brand, version, and display mode button.
-- Detail bar everywhere else. `BackLink` supplies the link, which appears once: in the bar on phones ("Meetups", read as "Back to Meetups") and above
-  the header on wider screens, where breadcrumbs stay. The title that fades in is hidden from assistive technology, because the `h1` already says it.
+  brand and the account button. Signed-out pages and an opened invitation keep the brand, version, and display mode button.
+- Detail bar everywhere else. Its link is the page's `BackLink` or else its nearest breadcrumb, and appears once: in the bar on phones ("Meetups",
+  read as "Back to Meetups") and above the header on wider screens, where breadcrumbs stay. The title that fades in is hidden from assistive
+  technology, because the `h1` already says it.
 - Page actions are declared once. On phones one action is an icon button and several go in a More actions menu; on wider screens they stay buttons.
   This replaces `.page-toolbar` and `barAction`.
 - The bar grows with enlarged text. It still uses no `filter`, `backdrop-filter`, `transform`, or `will-change`, because the switcher sheet is fixed
   inside it.
 - The account button shows the member's initials inside a community and the person icon elsewhere, always named "Account menu". The menu gains Light
   and Dark (default 10) at every width, and the saved choice still applies before first paint.
-- An offline, failed, or unavailable page keeps its bar, so there is always a way back, and names nothing that was there.
+- Every page with a detail bar names its parent, because the bar is the only way out where there are no tabs. These name none today. Notifications,
+  Usual Times, Sign-in Methods, Account Setup, platform Help, and the two Staff lists go back to Your Communities. Community Help and Community Setup
+  go to Home, Edit Profile to Profile, and Search Messages and Daily Tips to Chat. A page opened from a setup checklist goes back to the checklist. A
+  failed, offline, or unavailable page goes to Home inside a community that loaded, or else to Your Communities, and names nothing that was there.
 - Documents: Platform Header, the top bar rule in Spacing and Layout, and the Back link, Page toolbar, and Page header components. Supersede the
   shrinking bar in [Visual foundation](visual-foundation.md), the phone rules in [Sticky breadcrumbs](sticky-breadcrumbs.md) decisions 2 and 3, the
   bar title in [UI hierarchy](ui-hierarchy.md) Slice 3, and the phone brand link in [Open your last community on launch](last-community-on-launch.md).
 
 **Verify** Update the `page-title`, `scroll-state`, and `community-switcher` specs, the `sticky-header`, `mobile-nav`, `community-switcher`,
-`display-mode`, `last-community`, and `community-navigation` journeys, and those that select Refresh or "Back to". At 320px a long community name
-truncates and both controls stay 44px. On a Meetup, Tab goes skip link, back, actions, page. Scroll: the title appears and nothing moves.
+`display-mode`, `community-themes`, `last-community`, and `community-navigation` journeys, `chooseDisplayMode` in their shared `theme.ts`, and those
+that select Refresh or "Back to". A test walks every route and finds a place bar, the brand, or a back link, including on a failed and an unavailable
+page. At 320px a long community name truncates and both controls stay 44px. On a Meetup, Tab goes skip link, back, actions, page. Scroll: the title
+appears and nothing moves.
 
 ### Slice 4: Sheets, tray, and tab bar
 
@@ -269,8 +284,9 @@ Mockup: [Sheets, tray, and tab bar](mockups/mobile-redesign/4.html)
 
 Slice 3's place bar opens the sheet, and both slices change the same frame. The slice covers:
 
-- `Sheet`, built on `ModalDialog`: a title, a visible Close button, and the page behind it inert. Escape, the backdrop, and the phone's back button
-  close it. Focus returns to its opener, or to the `h1` when the opener is gone.
+- `Sheet`, built on `ModalDialog`: a title, a visible Close button, and the page behind it inert. Escape, the backdrop, and the Android app's back
+  button close it. For that, `libs/platform/web/src/native.ts`, which today always goes back or minimizes the app, first cancels an open `dialog` as
+  Escape does, without importing `libs/ui`. Focus returns to its opener, or to the `h1` when the opener is gone.
 - The switcher uses it on phones and stays a menu on wider screens. Rows have the mark, name, count, and a slot for the line Slice 10 adds; the
   current community says so in text. More lists the remaining tabs and Help, with the current page marked.
 - `Tray`: above the tab bar and safe area, at most one per page. In the document it is a labelled region right after the facts it asks about, so
@@ -281,9 +297,10 @@ Slice 3's place bar opens the sheet, and both slices change the same frame. The 
   findings](reference-findings.md), the sheet in [Community switcher](community-switcher.md), and the translucent tab bar in [Visual
   foundation](visual-foundation.md).
 
-**Verify** Add sheet and tray tests to `controls.spec.tsx` for focus return, a missing opener, Escape, and the keyboard. Update `community-switcher`,
-`mobile-nav`, `community-areas`, `help`, `profile-dates`, and the other journeys that open More. At 320px with every tab on, More scrolls and its last
-row clears the home indicator. Edit a profile: the tray clears the tabs, and typing in the last field never hides it.
+**Verify** Add sheet and tray tests to `controls.spec.tsx` for focus return, a missing opener, Escape, and the keyboard, and the back button with and
+without an open dialog to `native-shell.spec.tsx`. Update `community-switcher`, `mobile-nav`, `community-areas`, `help`, `profile-dates`, and the
+other journeys that open More. At 320px with every tab on, More scrolls and its last row clears the home indicator. Edit a profile: the tray clears
+the tabs, and typing in the last field never hides it.
 
 ### Slice 5: Meetup page and one-tap reply
 
@@ -302,33 +319,42 @@ It needs Slice 4's tray and sheet and Slice 2's countdown. The slice covers:
 
 - Page order from decision 13. Facts show the date, time, place, meeting link, arrival note, and organizer. Share in Community Chat, View series
   dates, Meet again, and the calendar actions are pills under today's conditions, so calendar actions still need a confirmed, upcoming Meetup.
-  Refresh, Edit meetup, and Cancel meetup go in the bar's menu, and cancelling keeps its inline review.
+  Refresh, Edit meetup, and Cancel meetup go in the bar's menu.
 - A reply control that owns the write and no layout, so Home and Chat can reuse it. A tap disables all three answers, marks one pending, and sends the
-  proposal revision, reply version, and one operation key. A second tap does nothing.
+  proposal revision, reply version, and one operation key. A second tap does nothing. The write returns only an id, so after a save or a refused reply
+  the control reads that Meetup's existing detail response. It gives the reply version that Change and a No reason send next, and tells a changed
+  proposal from a reply changed elsewhere or closed replies. If that read fails after a save, the reply still shows as saved and Change waits for Try
+  again.
 - Hybrid: Yes or Maybe opens a sheet with In person, Online, and Save. Closing it saves nothing.
 - No saves, then offers the reasons as chips that save in one tap, with "The organizer sees how many chose each reason, never who."
-- **Saved:** the tray shows default 7's line, how your name appears with the Privacy link while Attendee Names is on, and Change (default 8). It
-  ignores taps for half a second after it swaps, so a double tap cannot reach Change. The toast says "Reply saved." and focus moves to the tray's
-  status line.
+- **Saved:** the tray shows default 7's line, Change (default 8), and, after Yes or Maybe while Attendee Names is on, how your name appears with the
+  Privacy link. It ignores taps for half a second after it swaps, so a double tap cannot reach Change. The toast says "Reply saved." and focus moves
+  to the tray's status line.
 - **Uncertain or offline:** the tray says the reply may not have been saved and offers Try again with the same key. It does not show the answer as
   saved.
 - **Stale:** the page refreshes and the tray asks again: "This meetup changed. Check the details, then reply." It never resends for the member. If
   only their reply changed elsewhere, it shows that reply. An open hybrid sheet stops accepting Save.
 - **Closed:** a cancelled, past, or lost-access Meetup has no tray, and the page says why where it does today. A series organizer replies in the tray
   and finds Confirm in the pills.
+- **Confirm and Cancel** keep today's wording, stale acknowledgement, and retry. Confirm's messages show where its button is: in the tray, or under
+  the pills for a series organizer. Choosing Cancel meetup opens the review inline below the masthead, scrolled clear of the bar, with focus on its
+  first control. Its errors and retry stay inside it, Confirm stays disabled while it is open, and Keep meetup returns focus to More actions. After
+  either change, focus moves to the `h1`.
 - The unsaved-changes guard no longer covers replies. A pending or uncertain write, or an open sheet, still holds back live updates and release
   reloads.
 - Who's coming counts going, maybe, and can't. "Haven't replied" appears only when the API sends it, to the organizer. Attendees gain an optional
-  `isViewer`, so your own row leads, tinted, as "You". Others have initials, because the response carries no member id or photo. Mode shows only on
-  hybrid. Decline totals stay in a second card for those who see them now.
+  `isViewer`, so your own row leads, tinted, as "You". Who is listed does not change: a member who hides their name has no row, even for themselves,
+  and nobody has one while Attendee Names is off. Others have initials, because the response carries no member id or photo. Mode shows only on hybrid.
+  Decline totals stay in a second card for those who see them now.
 - The usual-times reminder sits under the facts after a reply. Above 620px the reply opens the second column.
 - Documents: Saving Changes. Supersede the explicit save in [Meetup follow-ups](meetup-follow-ups.md) (RSVP and attendance rules, section 16),
   [Meetups and Chat](meetups-and-chat.md), [Community Dashboard](community-dashboard.md) Slice 3, and [UI hierarchy](ui-hierarchy.md) Slice 4.
 
 **Verify** Update the `meetup-details`, `decline-reasons`, `meetup-live`, and `attendance-privacy` specs for a double tap, uncertain then retry, a
-stale proposal, a reply changed in another tab, closing the hybrid sheet, a series date, and the organizer. Replace Save RSVP in the ten journeys that
-use it, `meetups` and `meetup-decline-reasons` first. At 320px reply Yes: the tray becomes one row and your row leads the list. Reply No: the chips
-wrap. Go offline and tap: Try again appears. A screen reader reads the question after the facts and the result once.
+stale proposal, a reply changed in another tab, closing the hybrid sheet, a hidden name, a series date, and a stale and an uncertain confirm and
+cancel. Replace Save RSVP in the ten journeys that use it, `meetups` and `meetup-decline-reasons` first. At 320px reply Yes: the tray becomes one row
+and your row leads the list. Reply No: the chips wrap. Go offline and tap: Try again appears. A screen reader reads the question after the facts and
+the result once.
 
 ### Slice 6: Community Home
 
@@ -347,8 +373,8 @@ It reuses Slice 5's reply control and write. The slice covers:
 - Each needs-reply entry gains mode, place, duration, organizer, proposal revision, and reply version. The next Meetup gains the member's answer and
   duration. The response gains the total needing a reply, since its list stops at three.
 - Masthead from defaults 1 and 2. The first invitation is the feature, with Yes, Maybe, and No; others are rows with a Reply chip. An answered card
-  stays, with Change and the No reasons (default 8), and live updates do not remove it. With no invitations the next Meetup is the feature, and its
-  empty state keeps Propose a meetup.
+  stays, with Change and the No reasons (default 8), and live updates do not remove it. A refused reply updates the card from Slice 5's read before
+  asking again. With no invitations the next Meetup is the feature, and its empty state keeps Propose a meetup.
 - Changes are rows with New time, Updated, or Cancelled, the old and new time, and Dismiss. Home shows three and expands the rest in place, because
   Slice 7 removes the list its link opens today.
 - Start Something has Anyone free?, Propose a meetup, and, for those who can invite, Invite someone. Unread follows default 4 and is absent when there
@@ -357,16 +383,17 @@ It reuses Slice 5's reply control and write. The slice covers:
   follow changes; the notification prompt follows Unread; Ideas Gaining Interest comes before Recent Activity.
 - Recent Activity follows default 5, and expanding moves focus to the first new row. Attendance and Quick Invites show when the event starts, because
   the response treats the moment someone acted as inexact.
-- About is one row to the About page. The Discussions link goes, since its tab covers it.
+- About is one row to the About page. The Discussions link goes, since its tab covers it, with its `homeCards` entry in
+  `libs/contracts/src/features.ts` and its card in `apps/web/src/areas.tsx`.
 - Home still hides its content while access is rechecked, so an open reply sheet closes unsaved. Above 620px, replies, next meetup, changes, and
   activity are the main column.
 - Documents: the Home rules in Typography and Visual Hierarchy and Layout. Supersede the order and the link to all updates in [Community
   Dashboard](community-dashboard.md), and Home's calendar icon in [UI hierarchy](ui-hierarchy.md) Slice 2.
 
-**Verify** Cover the greeting hours, summary rules, collapsing, and answered card in `community-home.journey.spec.tsx`, and the new fields and
-isolation in `meetups.spec.ts`. Update `community-home`, `home-meetup-updates`, `recent-activity`, `community-live-updates`, `activity-ideas`, and
-`quick-invites`. At 390px with two invitations, answer the first: it reads "You’re going" and stays. Leave and return: the second is the feature. At
-320px an empty community shows the greeting, the empty next Meetup, the pills, and About.
+**Verify** Cover the greeting hours, summary rules, collapsing, and answered card in `community-home.journey.spec.tsx`, the new fields and isolation
+in `meetups.spec.ts`, and the removed card in `areas.spec.ts`. Update `community-home`, `home-meetup-updates`, `recent-activity`,
+`community-live-updates`, `activity-ideas`, and `quick-invites`. At 390px with two invitations, answer the first: it reads "You’re going" and stays.
+Leave and return: the second is the feature. At 320px an empty community shows the greeting, the empty next Meetup, the pills, and About.
 
 ### Slice 7: Meetups page
 
@@ -422,7 +449,7 @@ covers:
 - Duration pills for 1, 1½, 2, and 3 hours, and Other, which reveals the minutes field.
 - Mode as In person, Online, or Both, keeping what was typed in hidden fields. The stored value and the label elsewhere stay Hybrid.
 - Repeat and Time zone sheets. Zones are searchable by city and region, show the current offset, and start with the community's and the device's. The
-  zone list moves from Admin settings into a shared control.
+  zone list moves from Admin settings into a shared control in `libs/platform/web`, because `libs/ui` cannot import the zone names from contracts.
 - The tray says "Sat, Jan 9 · 2:00 – 3:30 PM · In person", or "Add a date and time.", beside Propose meetup or Save changes. It stays enabled;
   submitting with problems reports all of them and focuses the first. Series review, conflicts, and uncertain saves behave as now, with their buttons
   in the tray.
@@ -447,18 +474,19 @@ Mockup: [Communities Dashboard](mockups/mobile-redesign/9.html)
 It needs Slice 3's platform masthead and Slice 2's day headings, but no sheet or tray. The slice covers:
 
 - Each Meetup in the response gains the member's answer, duration, and whether they organize it, and both lists gain totals (default 13). It stays one
-  read over active memberships with Meetups on.
+  read over active memberships with Meetups on, and gains Home's block rule for each community.
 - Display line "Your Week", the counts as a sentence, and a hidden `h1` of Communities Dashboard.
-- A shared agenda in `libs/ui`: day heading, time gutter, title, supporting line, and one chip. Rows here add the community's mark and name. The lists
-  merge by start with no Meetup twice. If one was cut short, the agenda ends there and says so, so a day never looks emptier than it is.
+- A shared agenda in `libs/platform/web`, beside `groupByDay`, which `libs/ui` cannot import: day heading, time gutter, title, supporting line, and
+  one chip. Rows here add the community's mark and name. The lists merge by start with no Meetup twice. If one was cut short, the agenda ends there
+  and says so, so a day never looks emptier than it is.
 - Agenda, Needs reply, and Unread as the segmented switch, with the server's totals. Unread has one row per community that names its feeds and links
   to the first, Announcements before Community Chat. Above 620px it is the second column instead.
 - A confirmed Meetup with no answer has no chip.
 - Documents: the agenda component. Supersede the panels, count pills, and unread lists in [Communities Dashboard](communities-dashboard.md) Slice 4.
 
-**Verify** Cover totals, answers, and isolation between two accounts in the communities contract and API specs, and merging, cut-off, and filters in
-`communities-dashboard.journey.spec.tsx`. Update `communities-dashboard` and `community-live-updates`. At 320px with long names the time gutter stays
-aligned and no row has a date tile. Choose Needs reply: only Reply rows remain, and the count matches.
+**Verify** Cover totals, answers, a blocked organizer, and isolation between two accounts in the communities contract and API specs, and merging,
+cut-off, and filters in `communities-dashboard.journey.spec.tsx`. Update `communities-dashboard` and `community-live-updates`. At 320px with long
+names the time gutter stays aligned and no row has a date tile. Choose Needs reply: only Reply rows remain, and the count matches.
 
 ### Slice 10: Your Communities and switcher details
 
@@ -474,8 +502,9 @@ Mockup: [Your Communities and switcher details](mockups/mobile-redesign/10.html)
 It needs Slice 9's agenda rows and dashboard data and Slice 4's sheet rows. The slice covers:
 
 - `GET /api/me/communities/overview`: unread count, replies needed, and next confirmed start for each of the caller's active memberships, never
-  cached. The dashboard cannot supply this, because its lists run across all communities up to a limit. Areas that are off contribute nothing. The old
-  unread route stays until Slice 17 for tabs still open.
+  cached. The dashboard cannot supply this, because its lists run across all communities up to a limit. Communities cannot import Meetups, so
+  `AreaSource` gains an optional `overview` beside `dashboard`, and Meetups supplies the replies and next start under default 13's block rule. Areas
+  that are off contribute nothing. The old unread route stays until Slice 17 for tabs still open.
 - The page, with a hidden `h1` of Your Communities: the greeting and a sentence; a Your Week feature with the first two agenda rows and a dashboard
   link; one row per community with its replies needed and next meetup, or else its purpose, and its count in its own color; and a dashed Create a
   community row last.
@@ -486,10 +515,10 @@ It needs Slice 9's agenda rows and dashboard data and Slice 4's sheet rows. The 
 - Documents: the community list rules in Typography and Visual Hierarchy and Layout. Supersede the counts and rows in [Community
   switcher](community-switcher.md).
 
-**Verify** Test the endpoint for two accounts, a suspended membership, a feature that is off, and a series. Update `communities.journey.spec.tsx`,
-`community-switcher.spec.tsx`, and the `community-switcher`, `first-community`, `guided-setup`, `isolation`, and `last-community` journeys. At 390px
-the replies needed agree here, in the switcher, and on the dashboard. At 320px with nine communities the page and sheet scroll and long names
-truncate.
+**Verify** Test the endpoint for two accounts, a suspended membership, a blocked organizer, a feature that is off, and a series. Update
+`communities.journey.spec.tsx`, `community-switcher.spec.tsx`, and the `community-switcher`, `first-community`, `guided-setup`, `isolation`, and
+`last-community` journeys. At 390px the replies needed agree here, in the switcher, and on the dashboard. At 320px with nine communities the page and
+sheet scroll and long names truncate.
 
 ### Slice 11: Chat band, bubbles, and composer
 
@@ -538,19 +567,25 @@ Mockup: [Announcements, Messages, and message actions](mockups/mobile-redesign/1
 It builds on Slice 11's band and bubbles and Slice 4's sheet. The slice covers:
 
 - Announcements as post cards (default 11) with author, near time, body, reactions, and a dot with "Unread" in text. The author's role is not in the
-  response, so it is not shown. Earlier divides off the posts already read, and loading older posts moves to the end. Those who can post keep the
-  composer at the bottom; others see who posts.
+  response, so it is not shown. Earlier divides off the posts already read. Those who can post keep the composer at the bottom; others see who posts.
+- Newest first changes how Announcements loads, and only Announcements. Today it opens around the first unread post, so many unread posts can leave
+  the newest unloaded. The message read gains an option for the newest page, and older pages load at the end. Dots, on older pages too, come from the
+  read position the page opened with, which then moves to the newest post seen (default 11). A new post joins at the top without moving the reader,
+  and the jump button goes up. A linked post opens the posts around it in the same order, with newer ones loading above, and as now marks nothing
+  read.
 - Messages rows: avatar, name, last line, near time, and unread or muted, with a New message link. Each conversation gains an optional last message:
-  whose it is, and its first line as plain text or that it was a photo, a poll, or removed. It goes only to the two participants, never to
+  whose it is, and its first line as plain text or that it was a photo, a poll, or removed. While the community has photos in direct messages off, a
+  photo without text reads "This photo is no longer available.", as it does in the conversation. It goes only to the two participants, never to
   notifications, Home, or logs.
 - A conversation uses a detail bar with its actions menu.
 - Message actions: an excerpt; the six reactions; then Reply, Edit, Copy text, Copy link, Pin for everyone, Report, and Remove as rows, each only when
   allowed. Press and hold and the "more" button work as now.
 - Documents: the post card component. Supersede the tile grid in [Community Chat](community-chat.md) Slice 6 and the conversation row in its Slice 5.
 
-**Verify** Extend `chat.spec.tsx` for order, dots, and actions by role, and the direct message API spec for who receives the last line, including
-after removal and a block. Update `chat`, `direct-messages`, `chat-reports`, `notifications`, and `discussion-share`. At 390px two unread dots stay
-while you scroll and are gone when you return. Hold a message at 320px: the sheet opens once, and closing it returns focus to the message.
+**Verify** Extend `chat.spec.tsx` for order, dots, actions by role, more unread posts than one page, older pages, and a linked post, and the direct
+message API spec for who receives the last line, including after removal, a block, and switching photos off. Update `chat`, `direct-messages`,
+`chat-reports`, `notifications`, and `discussion-share`. At 390px two unread dots stay while you scroll and are gone when you return. Hold a message
+at 320px: the sheet opens once, and closing it returns focus to the message.
 
 ### Slice 13: Reply from a Meetup shared in Chat
 
@@ -568,14 +603,17 @@ It puts Slice 5's reply control in Slice 11's bubbles. The slice covers:
 
 - The shared Meetup gains optional viewer fields: own answer, whether they can reply or organize it, reply version, proposal revision, and how many
   are going. Meetups supplies them through its existing shareable interface, so Chat holds no reply rules.
-- The card: tile, status, title, near time, then "You’re going · with 7 others", the reply control, or nothing when replies are closed. The control
-  loads when needed in reserved space, so Chat's first download does not grow.
-- A reply updates every copy on screen. Stale, uncertain, and hybrid cases behave as in Slice 5. Pressing an answer never starts press and hold. A
-  reply made elsewhere reaches an open card when Chat next reads that message, and tapping before then is a conflict the control already handles.
+- The card: tile, status, title, near time, then "You’re going · with 7 others" with Change, or Yes, Maybe, and No. Once replies are closed, only an
+  answer already given shows. The control loads when needed in reserved space, so Chat's first download does not grow.
+- It is Slice 5's whole control, with the hybrid sheet, No reasons, Clear my reply, and, just after a Yes or Maybe, the name line. Change first reads
+  the Meetup's detail response, so how the member joins, their reason, and whether their name shows stay out of the message.
+- A reply updates every copy on screen. Pressing an answer never starts press and hold. A reply made elsewhere reaches an open card when Chat next
+  reads that message, and tapping before then is a conflict the control already handles.
 - Documents: Shared Content Previews. Supersede the card in [Community Chat](community-chat.md) Slice 2.
 
 **Verify** Test the fields for two members, the organizer, a closed Meetup, and a switched-off feature, and that one member's answer never reaches
-another. Update `chat` and `meetups-switch`. At 320px, reply Yes in the card: the messages around it do not move, and the Meetup page agrees.
+another. Update `chat` and `meetups-switch`. At 320px, reply Yes in the card, then Change to No and give a reason: the messages around it do not move,
+and the Meetup page agrees.
 
 ### Slice 14: Members, profiles, Discussions, and About
 
@@ -605,7 +643,7 @@ communities from a profile: nothing from the first one remains.
 ### Slice 15: Quick Invites, Find a Time, Activity Ideas, and series
 
 - **Status:** proposed
-- **Depends on:** Slice 8, Slice 9
+- **Depends on:** Slice 5, Slice 8, Slice 9
 - **Parity:** H5, H6, M9
 
 Mockup: [Nearest approved frames](mockups/mobile-redesign/15.html); these pages themselves were not drawn.
@@ -614,7 +652,7 @@ Mockup: [Nearest approved frames](mockups/mobile-redesign/15.html); these pages 
 
 **Changes for members** These pages use the same rows, pickers, and floating action as Meetups.
 
-It needs Slice 8's form controls and Slice 9's agenda rows, and applies the rules only (default 15). The slice covers:
+It needs Slice 5's page parts, Slice 8's form controls, and Slice 9's agenda rows, and applies the rules only (default 15). The slice covers:
 
 - Lists with one create action in the tray, details in the Meetup page's shape, and forms with Slice 8's controls.
 - A ballot's times are selectable rows with full dates. A member can choose several, so it keeps its explicit save, in the tray.
