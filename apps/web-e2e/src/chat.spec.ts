@@ -82,7 +82,9 @@ test("Chat navigation and search fit phone and desktop viewports", async ({ page
     const feedsBox = await feeds.boundingBox();
     expect(Math.abs((barBox?.y ?? 0) + (barBox?.height ?? 0) - (feedsBox?.y ?? -99))).toBeLessThanOrEqual(1);
     expect(feedsBox?.width).toBe(width);
-    expect(await feeds.evaluate((nav) => getComputedStyle(nav).backgroundColor)).toBe(await bar.evaluate((banner) => getComputedStyle(banner).backgroundColor));
+    // The bar fades to its tint, so wait for the colors to settle.
+    const background = (element: Element) => getComputedStyle(element).backgroundColor;
+    await expect.poll(async () => await bar.evaluate(background) === await feeds.evaluate(background)).toBe(true);
     expect(await feeds.locator(".chat-feed-name").evaluateAll((names) => names.every((name) => name.scrollWidth <= name.clientWidth))).toBe(true);
     await expect(feeds.getByRole("link").first()).toBeVisible();
     const boxes = () => feeds.evaluate((nav) => {
