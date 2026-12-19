@@ -67,12 +67,18 @@ SH
 cat >"$root/stubs/swapon" <<'SH'
 #!/bin/bash
 set -euo pipefail
-if [[ $1 == --show ]]; then
-  cat /swap-state
-else
-  [[ $1 == /swapfile && ! -s /swap-state && $(stat -c %s:%a "$1") == 2147483648:600 ]]
-  printf '/swapfile file\n' >/swap-state
-fi
+case "$*" in
+  '--show --noheadings --raw --output NAME,TYPE')
+    # util-linux 2.41.3 can emit the default columns with this option form.
+    while IFS= read -r entry; do printf '%s 2G 0B -1 \n' "$entry"; done </swap-state
+    ;;
+  '--show=NAME,TYPE --noheadings --raw') cat /swap-state ;;
+  /swapfile)
+    [[ ! -s /swap-state && $(stat -c %s:%a "$1") == 2147483648:600 ]]
+    printf '/swapfile file\n' >/swap-state
+    ;;
+  *) printf 'Unexpected swapon arguments: %s\n' "$*" >&2; exit 1 ;;
+esac
 SH
 cat >"$root/stubs/fallocate" <<'SH'
 #!/bin/bash

@@ -11,7 +11,7 @@ die() {
 ensure_shared_swap() {
   local active entry current temp
   local swap=/swapfile fstab=/etc/fstab config=/etc/sysctl.d/90-shared-server-swap.conf
-  active=$(swapon --show --noheadings --raw --output NAME,TYPE)
+  active=$(swapon --show=NAME,TYPE --noheadings --raw)
   [[ -z $active || $active == "$swap file" ]] || die "expected only $swap as active swap"
   [[ ! -L $swap && ! -L $fstab && ! -L $config && -f $fstab ]] ||
     die "inspect $swap, $fstab and $config before configuring swap"
