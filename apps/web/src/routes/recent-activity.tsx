@@ -7,23 +7,22 @@ import { hasFeature } from "@folkstead/contracts/features";
 import { Button, EmptyState, SkeletonRows } from "@folkstead/ui/controls";
 import { PanelHeading } from "@folkstead/ui/icons";
 import type { CommunityActivityItem } from "#communities/contracts";
-import { formatMeetupStart } from "#meetups/web/shell";
-import { formatPostedAt, rememberCount, skeletonCount } from "#platform/web";
+import { formatNearPosted, formatNearStart, NearTime, rememberCount, skeletonCount } from "#platform/web";
 import type { HomeLoad } from "#platform/web";
 
 const listName = "recent-activity";
 
 /** The lines inside a row's link: what happened, a line about it, and its type with the time that matters for it. */
-function Lines({ title, detail, label, time, children }: { title: string; detail?: string | null; label: string; time: string; children: ReactNode }) {
+function Lines({ title, detail, label, children }: { title: string; detail?: string | null; label: string; children: ReactNode }) {
   return <>
     <span className="item-title">{title}</span>
     {detail && <span className="hint">{detail}</span>}
-    <span className="meta">{label} · <time dateTime={time}>{children}</time></span>
+    <span className="meta">{label} · {children}</span>
   </>;
 }
 
 function Posted({ item, ...lines }: { item: CommunityActivityItem; title: string; detail?: string | null; label: string }) {
-  return <Lines {...lines} time={item.createdAt}>{formatPostedAt(item.createdAt)}</Lines>;
+  return <Lines {...lines}><NearTime at={item.createdAt} format={formatNearPosted} /></Lines>;
 }
 
 function attendanceLine({ memberName, otherCount, startAt }: Extract<CommunityActivityItem, { kind: "attendance" }>) {
@@ -53,7 +52,7 @@ function ActivityLink({ item, slug }: { item: CommunityActivityItem; slug: strin
       </Link>;
     case "quick-invite":
       return <Link to="/c/$slug/meetups/quick-invites/$inviteId" params={{ slug, inviteId: item.inviteId }}>
-        <Lines title={item.title} detail={item.organizerName + " asked who’s free"} label="Quick invite" time={item.startAt}>{formatMeetupStart(item.startAt)}</Lines>
+        <Lines title={item.title} detail={item.organizerName + " asked who’s free"} label="Quick invite"><NearTime at={item.startAt} format={formatNearStart} /></Lines>
       </Link>;
     case "activity-idea":
       return <Link to="/c/$slug/meetups/ideas/$ideaId" params={{ slug, ideaId: item.ideaId }}>
@@ -61,7 +60,7 @@ function ActivityLink({ item, slug }: { item: CommunityActivityItem; slug: strin
       </Link>;
     case "attendance":
       return <Link to="/c/$slug/meetups/$meetupId" params={{ slug, meetupId: item.meetupId }}>
-        <Lines title={item.title} detail={attendanceLine(item)} label="Replies" time={item.startAt}>{formatMeetupStart(item.startAt)}</Lines>
+        <Lines title={item.title} detail={attendanceLine(item)} label="Replies"><NearTime at={item.startAt} format={formatNearStart} /></Lines>
       </Link>;
   }
 }

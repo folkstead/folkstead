@@ -3,7 +3,7 @@ import { chatPinsPageSchema } from "#chat/contracts";
 import type { ChatFeed } from "@folkstead/contracts/chat";
 import type { Community } from "@folkstead/contracts/community";
 import { Button, InlineError } from "@folkstead/ui/controls";
-import { accessDenied, api, formatPostedAt, useLoad } from "#platform/web";
+import { accessDenied, api, formatNearPosted, NearTime, useLoad } from "#platform/web";
 import { messageExcerpt } from "@folkstead/contracts/message-markdown";
 import { clientLink, feedUrl } from "./chat-links";
 import { attachmentQuote } from "./thread-messages";
@@ -38,7 +38,7 @@ export function PinnedMessages({ community, feed, feedBase, navigate, refresh }:
     <div className="chat-pins-content">
       {loaded && items.length === 0 && !loading && !error && <p className="hint">No pinned messages yet.</p>}
       {loaded && items.map((item) => <div className="chat-pin" key={item.id}>
-        <p className="meta"><span className="author">{item.author?.displayName ?? "Former member"}</span> · <time dateTime={item.createdAt}>{formatPostedAt(item.createdAt)}</time></p>
+        <p className="meta"><span className="author">{item.author?.displayName ?? "Former member"}</span> · <NearTime at={item.createdAt} format={formatNearPosted} /></p>
         <p className="reading-text">{item.body === null ? attachmentQuote(item) : messageExcerpt(item.body, 180)}</p>
         <a href={feedUrl(community.slug, feed, item.id)} onClick={clientLink(navigate)}>View in conversation</a>
       </div>)}

@@ -9,7 +9,7 @@ import { meetupPhotoConsentHeader, meetupPhotoContentPath, meetupPhotosPath, mee
 import type { MeetupPhoto } from "@folkstead/contracts/meetup-photo";
 import { Button, Chip, EmptyState, InlineError, Notice, Skeleton, SkeletonRegion } from "@folkstead/ui/controls";
 import { photoFileProblem, photoRefusal, PhotoViewer } from "#messaging/web";
-import { accessDenied, api, apiAction, ApiError, formatPostedAt, NoticeContext, urls, useCommunityLiveTopic, useCreateOperation, useLoad, useUnsaved } from "#platform/web";
+import { accessDenied, api, apiAction, ApiError, formatNearPosted, formatPostedAt, NearTime, NoticeContext, urls, useCommunityLiveTopic, useCreateOperation, useLoad, useUnsaved } from "#platform/web";
 import { MeetupPhotoReport } from "./meetup-photo-report";
 
 const openSchema = z.strictObject({ open: z.boolean() });
@@ -110,7 +110,7 @@ export function MeetupPhotosPanel({ community, meetup, upcoming, refreshRevision
                 onClick={(event) => setSelected({ id: item.id, trigger: event.currentTarget })}>
                 <img src={urls.api(meetupPhotoContentPath(community.id, meetup.id, item.id))} alt="" width={item.width} height={item.height} loading="lazy" />
               </button>
-              <figcaption>{item.isOwn ? "You" : item.displayName} <span className="meta">· {formatPostedAt(item.createdAt)}</span></figcaption>
+              <figcaption>{item.isOwn ? "You" : item.displayName} <span className="meta">· <NearTime at={item.createdAt} format={formatNearPosted} /></span></figcaption>
             </figure>
           </li>)}
         </ul>}

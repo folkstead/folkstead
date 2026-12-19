@@ -4,17 +4,15 @@ import type { z } from "zod";
 import type { meetupPrioritiesSchema } from "@folkstead/contracts/meetup";
 import { Button, InlineError, Skeleton, SkeletonRegion, SkeletonRows } from "@folkstead/ui/controls";
 import { Icon, PanelHeading } from "@folkstead/ui/icons";
-import { rememberCount, skeletonCount } from "#platform/web";
+import { formatCountdown, formatNearStart, NearTime, rememberCount, skeletonCount } from "#platform/web";
 import type { HomeCardProps } from "#platform/web";
-import { formatMeetupStart } from "./meetup-time";
 import { MeetupUpdates } from "./meetup-updates";
 
 /** What Home's Meetups entry holds: the next confirmed meetup, proposals that need a reply, and change notices. */
 export type MeetupPriorities = z.infer<typeof meetupPrioritiesSchema>;
 
-function StartTime({ startAt }: { startAt: string }) {
-  return <time dateTime={startAt}>{formatMeetupStart(startAt)}</time>;
-}
+/** "Tuesday, 7:00 AM · in 3 days", with the countdown only while it adds something. */
+const startWithCountdown = (...at: Parameters<typeof formatNearStart>) => [formatNearStart(...at), formatCountdown(...at)].filter(Boolean).join(" · ");
 
 /** Home's Next Meetup panel. Its heading is where focus returns when the last update is dismissed. */
 export function NextMeetupCard({ community, load, onRetry, focusFallback }: HomeCardProps<MeetupPriorities>) {
@@ -36,7 +34,7 @@ export function NextMeetupCard({ community, load, onRetry, focusFallback }: Home
       {load.status === "ready" && !next && <p className="hint">No upcoming meetups are confirmed.</p>}
       {load.status === "ready" && next && <div className="stack-tight">
         <h3 className="featured-title">{next.title}</h3>
-        <p><StartTime startAt={next.startAt} /></p>
+        <p><NearTime at={next.startAt} format={startWithCountdown} /></p>
       </div>}
       <div className="row community-home-actions">
         {load.status === "ready" && (next
@@ -72,7 +70,7 @@ export function NeedsYourReplyCard({ community, load }: HomeCardProps<MeetupPrio
           <li key={meetupId}>
             <Link to="/c/$slug/meetups/$meetupId" params={{ ...params, meetupId }}>
               <span className="item-title">{title}</span>
-              <span className="meta"><StartTime startAt={startAt} /></span>
+              <span className="meta"><NearTime at={startAt} format={startWithCountdown} /></span>
             </Link>
           </li>
         ))}

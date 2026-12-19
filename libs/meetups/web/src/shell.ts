@@ -9,7 +9,7 @@ export { MeetupsAccountWork } from "./calendar-sync-work";
 // so Chat takes them from here and downloads none of the Meetups pages.
 export { QuickInviteInterest } from "./quick-invite-interest";
 export { quickInviteLocation, quickInvitePath, useInviteTime } from "./quick-invite-resource";
-export { formatMeetupStart, MeetupStatus, MeetupTime } from "./meetup-time";
+export { MeetupStatus, MeetupTime } from "./meetup-time";
 
 /** Meetups' cards on Home. */
 export const meetupsHome = onDemand(() => import("./meetups-home").then(({ home }) => home));
