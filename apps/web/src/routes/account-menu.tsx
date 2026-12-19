@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { staffSessionSchema } from "@folkstead/contracts/chat-reports";
 import { accountSetupSchema } from "@folkstead/contracts/setup";
+import { legalPages } from "@folkstead/contracts/legal";
 import { api, setDisplayMode, useDisplayMode, useSignOut } from "#platform/web";
 import { useChangelogDialog } from "../changelog";
 import { DebugLinks, useDebugLinks } from "../debug-links";
@@ -66,6 +67,7 @@ export function AccountMenu({ email, accountId, name }: {
           <Link to="/account/notifications">Notifications</Link>
           <Link to="/account/sign-in">Sign-in Methods</Link>
           <Link to="/help">Help</Link>
+          {Object.values(legalPages).map(({ path, title }) => <Link key={path} to={path}>{title}</Link>)}
           {isStaff && <Link to="/staff/reports">Staff Reports</Link>}
           {isStaff && <Link to="/staff/communities">Staff Communities</Link>}
           <div className="account-display-mode">

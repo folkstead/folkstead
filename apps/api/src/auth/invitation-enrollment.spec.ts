@@ -284,7 +284,7 @@ describe("invitation account enrollment", () => {
     const id = accountIdFor(link.invitationId);
     const staged = accountRow(id);
     if (!staged) throw new Error("Expected a staged account");
-    const signup = await app.request("/api/auth/sign-up/email", { json: { name: "Another Account", email: staged.email, password } });
+    const signup = await app.request("/api/auth/sign-up/email", { json: { name: "Another Account", email: staged.email, password, ageConfirmed: true } });
     expect(signup.status).toBe(400);
     expect(await signup.text()).not.toContain(staged.email);
     const signin = await app.request("/api/auth/sign-in/email", { json: { email: staged.email, password } });

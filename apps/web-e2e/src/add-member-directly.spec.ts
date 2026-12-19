@@ -66,6 +66,7 @@ test("an admin adds members directly from a phone and each person finishes joini
     await expect(name).toHaveValue("garden owner");
     await newcomer.getByLabel("Username", { exact: true }).fill("direct-newcomer");
     await newcomer.getByLabel("Password", { exact: true }).fill("local-e2e-strong-password");
+    await newcomer.getByRole("checkbox", { name: "I’m 18 or older" }).check();
     await newcomer.getByRole("checkbox", { name: "I agree to these community guidelines." }).check();
     await newcomer.getByRole("button", { name: "Create account and join" }).click();
     await expect(newcomer.getByText(/already used in this community/)).toBeVisible();

@@ -60,7 +60,7 @@ export async function signUp(page: Page, email: string, next?: string, { setup =
   const headers = { origin: new URL(baseURL).origin };
   const request = page.context().request;
   const callbackURL = "/sign-in";
-  const created = await request.post("/api/auth/sign-up/email", { headers, data: { name: "Platform test account", email, password, callbackURL } });
+  const created = await request.post("/api/auth/sign-up/email", { headers, data: { name: "Platform test account", email, password, callbackURL, ageConfirmed: true } });
   expect(created.status(), "sign-up").toBe(200);
   const sent = await request.post("/api/auth/send-verification-email", { headers, data: { email, callbackURL } });
   expect(sent.status(), "verification mail").toBe(200);
@@ -83,6 +83,7 @@ export async function signUpWithForm(page: Page, email: string, next?: string) {
   await page.getByLabel("Name", { exact: true }).fill("Platform test account");
   await page.getByLabel("Email address").fill(email);
   await page.getByLabel("Password").fill(password);
+  await page.getByRole("checkbox", { name: "I’m 18 or older" }).check();
   await page.getByRole("button", { name: "Create account" }).click();
   await expect(page.getByText("Check your email for a verification link, then sign in.")).toBeVisible();
   await page.goto(await emailLink(page, email, "Verify your Folkstead email"));

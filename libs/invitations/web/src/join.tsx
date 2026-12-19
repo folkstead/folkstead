@@ -5,6 +5,7 @@ import { z } from "zod";
 import { communitySchema } from "@folkstead/contracts/community";
 import { acceptInvitationSchema, invitationPreviewSchema, invitationRegistrationSchema } from "#invitations/contracts";
 import { signInStatusSchema } from "@folkstead/contracts/account";
+import { ageConfirmationError, ageConfirmationLabel } from "@folkstead/contracts/legal";
 import type { InvitationPreview } from "#invitations/contracts";
 import { Button, Field, InlineError, PageHeader, SectionHeading } from "@folkstead/ui/controls";
 import { api, ApiError, CommunityPreview, flushSession, forgetAccount, jsonPost, SignOut, useAction } from "#platform/web";
@@ -91,14 +92,16 @@ export function JoinPage({ token, preview, onJoined, enrollment = false }: {
       });
       return;
     }
+    const form = new FormData(event.currentTarget);
     const credentials = enrollment ? invitationRegistrationSchema.safeParse({
-      username, password: new FormData(event.currentTarget).get("password"), enrollmentKey: enrollmentKey(token), acceptance: parsed.data,
+      username, password: form.get("password"), ageConfirmed: form.has("ageConfirmed"), enrollmentKey: enrollmentKey(token), acceptance: parsed.data,
     }) : undefined;
     if (credentials && !credentials.success) {
       const { fieldErrors } = z.flattenError(credentials.error);
       setStatus({ message: "Check the highlighted fields.", fields: {
         ...(fieldErrors.username ? { username: ["Use 3–32 letters, numbers, dashes, or underscores."] } : {}),
         ...(fieldErrors.password ? { password: ["Use at least 8 characters."] } : {}),
+        ...(fieldErrors.ageConfirmed ? { ageConfirmed: [ageConfirmationError] } : {}),
       } });
       return;
     }
@@ -146,6 +149,7 @@ export function JoinPage({ token, preview, onJoined, enrollment = false }: {
 
   const nameError = status.fields.displayName?.[0];
   const consentError = status.fields.guidelinesAccepted?.[0];
+  const ageError = status.fields.ageConfirmed?.[0];
   return (
     <div className="account-page">
       <PageHeader plain eyebrow="You’re invited" title={"A seat at " + current.name + "."}>{current.purpose}</PageHeader>
@@ -158,6 +162,14 @@ export function JoinPage({ token, preview, onJoined, enrollment = false }: {
                 onChange: (event) => setUsername(event.target.value), required: true, maxLength: 128, disabled: pending }} />
             <Field label="Password" hint="Use at least 8 characters." error={status.fields.password?.[0]}
               controlProps={{ name: "password", type: "password", autoComplete: "new-password", minLength: 8, maxLength: 128, required: true, disabled: pending }} />
+            <div className="field">
+              <label className="check check-row">
+                <input type="checkbox" name="ageConfirmed" required disabled={pending} aria-invalid={!!ageError}
+                  aria-describedby={ageError ? "join-age-error" : undefined} />
+                <span>{ageConfirmationLabel}</span>
+              </label>
+              <InlineError id="join-age-error">{ageError}</InlineError>
+            </div>
             <hr className="rule" />
           </>}
           <Field label="Your name here" hint={(preview.proposedDisplayName ? "You can change this suggested name. " : "") + "This profile is visible only within this community."} error={nameError}

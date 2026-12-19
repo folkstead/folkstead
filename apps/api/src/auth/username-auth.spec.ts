@@ -43,7 +43,7 @@ async function newLink() {
 
 function registration(username: string, displayName: string) {
   return {
-    username, password, enrollmentKey: randomBytes(32).toString("base64url"),
+    username, password, enrollmentKey: randomBytes(32).toString("base64url"), ageConfirmed: true,
     acceptance: { displayName, guidelines: "Be kind", guidelinesAccepted: true },
   };
 }
@@ -51,6 +51,16 @@ function registration(username: string, displayName: string) {
 function signIn(username: string) {
   return app.request("/api/auth/sign-in/username", { json: { username, password } });
 }
+
+it("requires age confirmation before creating an account by invitation", async () => {
+  await allowEmailFreeJoins();
+  const path = await newLink() + "/enrollment";
+  const { username, password: suppliedPassword, enrollmentKey, acceptance } = registration("unconfirmed-age", "Willow");
+  const input = { username, password: suppliedPassword, enrollmentKey, acceptance };
+  expect((await app.request(path, { json: input })).status).toBe(400);
+  expect((await app.request(path, { json: { ...input, ageConfirmed: false } })).status).toBe(400);
+  expect((await signIn(username)).status).toBe(401);
+});
 
 function sessionCookie(response: Response) {
   const cookie = response.headers.getSetCookie().find((value) => value.includes("better-auth.session_token="));

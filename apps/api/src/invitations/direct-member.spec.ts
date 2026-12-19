@@ -51,7 +51,7 @@ async function created(displayName: string, person = admin) {
 const acceptance = (displayName: string) => ({ displayName, guidelines: "Be kind", guidelinesAccepted: true });
 const accept = (path: string, person: Person, displayName: string) => app.request(path + "/accept", { cookie: person.cookie, json: acceptance(displayName) });
 const registration = (username: string, displayName: string) => ({
-  username, password: "long-test-password", enrollmentKey: randomBytes(32).toString("base64url"), acceptance: acceptance(displayName),
+  username, password: "long-test-password", enrollmentKey: randomBytes(32).toString("base64url"), ageConfirmed: true, acceptance: acceptance(displayName),
 });
 const enroll = (path: string, input: ReturnType<typeof registration>) => app.request(path + "/enrollment", { json: input });
 const invitations = async (person: Person) => invitationsSchema.parse(

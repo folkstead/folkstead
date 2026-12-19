@@ -101,6 +101,13 @@ main { --main-start: 16px; padding-top: var(--main-start); }
 .auth-layout { display: grid; grid-template-columns: minmax(0, 28rem) minmax(0, 22rem); gap: var(--space-6); align-items: start; }
 .auth-links { display: flex; flex-wrap: wrap; gap: 0 20px; margin-block: -8px; font-size: var(--type-label-size); line-height: var(--type-label-line); font-weight: var(--type-label-weight); }
 .auth-links a { display: inline-flex; align-items: center; min-width: 44px; min-height: 44px; }
+.legal-page { max-inline-size: 70ch; }
+.legal-document { display: grid; gap: var(--space-3); overflow-wrap: anywhere; }
+.legal-document h2 { margin-block: var(--space-4) 0; }
+.legal-document :is(ul, ol) { padding-inline-start: 1.5em; }
+.legal-document ul { list-style: disc; }
+.legal-document ol { list-style: decimal; }
+.legal-document li + li { margin-block-start: var(--space-2); }
 
 .display-mode { display: grid; flex: none; place-items: center; width: 44px; height: 44px; border-radius: var(--radius-md); color: var(--muted-foreground); cursor: pointer; touch-action: manipulation; }
 .display-mode:hover { background: var(--muted); color: var(--foreground); }

@@ -1,4 +1,4 @@
-import { Outlet, createRootRoute, createRoute, createRouter, notFound, redirect, useMatch, useRouter, useRouterState } from "@tanstack/react-router";
+import { Outlet, createRootRoute, createRoute, createRouter, lazyRouteComponent, notFound, redirect, useMatch, useRouter, useRouterState } from "@tanstack/react-router";
 import type { ParsedLocation } from "@tanstack/react-router";
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { communitiesSchema, communityViewSchema } from "@folkstead/contracts/community";
@@ -6,6 +6,7 @@ import type { CommunityView } from "@folkstead/contracts/community";
 import { communityHelpSchema } from "@folkstead/contracts/community-help";
 import { communityPageIdSchema } from "@folkstead/contracts/community-pages";
 import { hasFeature } from "@folkstead/contracts/features";
+import { legalPages } from "@folkstead/contracts/legal";
 import { invitationPreviewSchema } from "#invitations/contracts";
 import { staffSessionSchema } from "@folkstead/contracts/chat-reports";
 import { Toast } from "@folkstead/ui/controls";
@@ -209,6 +210,21 @@ function verifiedPage<T>() {
 }
 
 export const root = createRootRoute({ component: Shell });
+const terms = createRoute({
+  getParentRoute: () => root,
+  path: legalPages.terms.path,
+  component: lazyRouteComponent(() => import("./routes/legal/pages"), "TermsPage"),
+});
+const privacy = createRoute({
+  getParentRoute: () => root,
+  path: legalPages.privacy.path,
+  component: lazyRouteComponent(() => import("./routes/legal/pages"), "PrivacyPage"),
+});
+const accountDeletion = createRoute({
+  getParentRoute: () => root,
+  path: legalPages.deletion.path,
+  component: lazyRouteComponent(() => import("./routes/legal/pages"), "DeletionPage"),
+});
 const signIn = createRoute({
   getParentRoute: () => root,
   path: "/sign-in",
@@ -509,7 +525,7 @@ const communityAdmin = communityAdminRoute(community);
 
 export const router = createRouter({
   routeTree: root.addChildren([
-    signIn, signUp, forgotPassword, resetPassword, invitation,
+    signIn, signUp, forgotPassword, resetPassword, invitation, terms, privacy, accountDeletion,
     secure.addChildren([index, ...communitiesRoutes(secure), ...usualTimesRoutes(secure), notifications, signInSettings, accountSetup, help, community.addChildren([
       home, communitySetup, communityHelp, ...communityAboutRoutes(community), legacyWelcome, ...membersRoutes(community, { messageAction: { on: (current) => hasFeature(current, "direct-messages"), part: messageMemberAction } }),
       ...discussionRoutes(community), ...meetupRoutes(community, messageMemberAction), ...chatRoutes(community), ...profileRoutes(community, { settings: [availableToCallSetting], privacy: [attendancePrivacy] }),

@@ -72,7 +72,7 @@ export async function openTestApp(options: { demo?: boolean; local?: boolean; pu
 
   async function register(email: string, verified = true) {
     const response = await request("/api/auth/sign-up/email", {
-      json: { email, password: "long-test-password", name: "Platform identity" },
+      json: { email, password: "long-test-password", name: "Platform identity", ageConfirmed: true },
     });
     expect(response.status).toBe(200);
     if (!verified) return;

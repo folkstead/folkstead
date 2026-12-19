@@ -4,6 +4,7 @@ import type { FormEvent } from "react";
 import { Button, Field, InlineError, Notice, PageHeader, SectionHeading } from "@folkstead/ui/controls";
 import { api, ApiError, auth, browserPasskeys, flushSession, formText, jsonPost, useAction } from "#platform/web";
 import { signInStatusSchema } from "@folkstead/contracts/account";
+import { ageConfirmationError, ageConfirmationLabel, legalPages } from "@folkstead/contracts/legal";
 import { passkeyAuth } from "../passkey-client";
 import { verifyEmailFragment } from "./sign-in-settings";
 
@@ -67,6 +68,11 @@ export function AuthPage({ mode, next, token, communityToken }: AuthPageProps) {
     event.preventDefault();
     if (signupComplete) return;
     const data = new FormData(event.currentTarget);
+    const ageConfirmed = data.has("ageConfirmed");
+    if (mode === "signup" && !ageConfirmed) {
+      setError(ageConfirmationError);
+      return;
+    }
     const email = formText(data, "email").trim();
     const password = formText(data, "password");
     void run(async (isCurrent) => {
@@ -101,7 +107,8 @@ export function AuthPage({ mode, next, token, communityToken }: AuthPageProps) {
           break;
         }
         case "signup": {
-          const result = await auth.signUp.email({ name: formText(data, "name").trim(), email, password, callbackURL });
+          const registration = { name: formText(data, "name").trim(), email, password, callbackURL, ageConfirmed };
+          const result = await auth.signUp.email(registration);
           if (result.error) {
             setError("We couldn't complete signup. Check your details or request another verification email.");
           } else {
@@ -178,6 +185,10 @@ export function AuthPage({ mode, next, token, communityToken }: AuthPageProps) {
               disabled: pending,
               required: true,
             }} />}
+            {mode === "signup" && <label className="check check-row">
+              <input type="checkbox" name="ageConfirmed" required disabled={pending} />
+              <span>{ageConfirmationLabel}</span>
+            </label>}
             <Button type="submit" disabled={pending} pending={pending && !resending && !usingPasskey}>{action}</Button>
             {mode === "signin" && browserPasskeys() && <Button type="button" variant="secondary"
               disabled={pending} pending={pending && usingPasskey} onClick={signInWithPasskey}>Sign in with a passkey</Button>}
@@ -198,6 +209,9 @@ export function AuthPage({ mode, next, token, communityToken }: AuthPageProps) {
             {mode === "signin" && <Link to="/sign-up" search={nextSearch}>Create an account</Link>}
             {(mode === "signin" || mode === "reset") && <Link to="/forgot-password">Forgot your password?</Link>}
           </div>
+          {(mode === "signin" || mode === "signup") && <nav className="auth-links" aria-label="Legal information">
+            {Object.values(legalPages).map(({ path, title }) => <Link key={path} to={path}>{title}</Link>)}
+          </nav>}
           {mode === "recover" && <p className="hint">If you joined without email, sign in with a passkey if you have one, or ask your community’s owner or an admin for help.</p>}
         </form>
         {mode === "signin" && <aside className="preview">
