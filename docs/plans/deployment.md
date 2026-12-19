@@ -313,7 +313,7 @@ Rules:
 
 ### Slice 4: Promote workflow
 
-- **Status:** in progress
+- **Status:** merged in #397
 - **Merge:** after testing
 
 Picked for a build from merged Plan PR https://github.com/folkstead/folkstead/pull/389 (848ffe41e456290f7421c5b56b000f1ac15f1df4) on
@@ -357,8 +357,12 @@ promotion of the same build is harmless. Emotiona stays healthy.
 
 ### Slice 5: Litestream backups to R2
 
-- **Status:** proposed
+- **Status:** in progress
+- **Merge:** after testing
 - **Depends on:** Slice 4
+
+Picked for a build from merged Plan PR https://github.com/folkstead/folkstead/pull/389 (848ffe41e456290f7421c5b56b000f1ac15f1df4) on
+Dec 19, 2026.
 
 The user cleared this slice's gate on Dec 19, 2026, in the Build: Deployment thread, choosing to build
 Slices 4 to 6 and "pause before going live". The build creates the R2 bucket, its scoped key and the
