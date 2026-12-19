@@ -278,9 +278,9 @@ Rules:
   choices to their owner. Leave unsupported values unresolved.
   [Legacy profile and area list](https://github.com/octadecimal/virtue-crew/blob/71c6764517b55f441280e99d41a2d116b75b2beb/server/src/members.ts#L137-L165)
 - Preserve each contact's own audience and canonicalize its value. Withdraw
-  selected grants in both directions of a block. Keep community-wide contact
-  values private and report the audience as unresolved when a block prevents
-  Folkstead from representing it exactly.
+  selected grants in both directions of a block. Community-wide contact values
+  stay shared because profile reads hide phone and email both ways while a
+  block exists.
   [Legacy contact visibility](https://github.com/octadecimal/virtue-crew/blob/71c6764517b55f441280e99d41a2d116b75b2beb/server/src/members.ts#L248-L278), [legacy block](https://github.com/octadecimal/virtue-crew/blob/71c6764517b55f441280e99d41a2d116b75b2beb/server/src/members.ts#L547-L566)
 - Carry the date's sharing and celebration choices independently. Use local
   synthetic JPEGs, validate and encode them before the transaction, and attach

@@ -16,7 +16,7 @@ import { ChatArrivals, encodePageCursor, fingerprint, MESSAGE_PHOTOS, pageCursor
 import type { MessagePhotos, ReactionPush } from "#messaging/api";
 import { newChatPoll, pollShowsTotals, projectChatPoll, updateChatPoll } from "#messaging/api";
 import type { Database, FeatureRow } from "#platform/api";
-import { activeCommunityMember, missingCommunity, DATABASE, featureEnabled, requireFeature } from "#platform/api";
+import { activeCommunityMember, missingCommunity, DATABASE, featureEnabled, MemberLifecycle, requireFeature } from "#platform/api";
 import { community, membership, user } from "#platform/api/schema";
 import { DIRECT_MESSAGE_PUSH } from "./direct-message-push.js";
 import type { DirectMessagePush } from "./direct-message-push.js";
@@ -160,6 +160,7 @@ export class DirectMessagesService {
     @Inject(MESSAGE_PHOTOS) private readonly photos: MessagePhotos,
     @Inject(DIRECT_MESSAGE_PUSH) private readonly push: DirectMessagePush,
     @Inject(REACTION_PUSH) private readonly reactionPush: ReactionPush,
+    @Inject(MemberLifecycle) private readonly lifecycle: MemberLifecycle,
   ) {}
 
   subscribe(communityId: string, memberId: string, listener: (conversationId: string) => void) {
@@ -529,6 +530,9 @@ export class DirectMessagesService {
         : tx.delete(directBlock).where(and(
           eq(directBlock.communityId, communityId), eq(directBlock.conversationId, conversation.id), eq(directBlock.blockerId, member.id),
         )).run().changes;
+      if (blocked && changes > 0) {
+        this.lifecycle.blocked(tx, { communityId, blockerId: member.id, blockedId: participant.otherId });
+      }
       return { conversation: this.projectConversation(tx, member, conversation), changed: changes > 0, participant };
     }, { behavior: "immediate" });
     if (result.changed) this.notifyBoth(result.participant);

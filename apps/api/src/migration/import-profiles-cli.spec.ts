@@ -15,7 +15,7 @@ it("reconciles the built-in profile, Chat, and Meetup fixture in one offline dry
     outcome: "dry-run",
     counts: {
       profileChoices: { source: 3, mapped: 2, unresolved: 1 },
-      contactAudiences: { source: 5, mapped: 4, unresolved: 1 },
+      contactAudiences: { source: 5, mapped: 5, unresolved: 0 },
       contactGrants: { source: 6, mapped: 1, omitted: 4, unresolved: 1 },
       profileDateShares: { source: 2, mapped: 1, unresolved: 1 },
       celebrationConsents: { source: 2, mapped: 1, unresolved: 1 },

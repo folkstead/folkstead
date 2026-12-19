@@ -1,7 +1,7 @@
 import { canAdminister } from "#contracts/community";
 import { createHash, randomUUID } from "node:crypto";
 import { BadRequestException, ConflictException, Inject, Injectable, NotFoundException } from "@nestjs/common";
-import { and, asc, count, desc, eq, gt, gte, inArray, isNotNull, isNull, lt, ne, notExists, or, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, gt, gte, inArray, isNotNull, isNull, lt, ne, notExists, notInArray, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
 import { z } from "zod";
 import type { SQL } from "drizzle-orm";
@@ -15,11 +15,11 @@ import type {
 } from "#contracts/meetup";
 import { dashboardCommunityColumns, projectDashboardCommunity } from "#communities/api";
 import type { AreaMember } from "#communities/api";
-import type { Database } from "#platform/api";
+import type { Database, MemberBlocks } from "#platform/api";
 import { canWriteFeedback, feedbackFor, feedbackNote, hasFeedback } from "./meetup-feedback.js";
 import { carriedReplies, saveCarriedReplies } from "./carried-replies.js";
 import { changeWelcome, endWelcome, welcomeFor } from "./meetup-welcome.js";
-import { activeCommunityMember, featureEnabled, MemberVisibility, MembershipGuard, recordCommunityActivity, requireFeature, DATABASE } from "#platform/api";
+import { activeCommunityMember, featureEnabled, MEMBER_BLOCKS, MemberVisibility, MembershipGuard, recordCommunityActivity, requireFeature, DATABASE } from "#platform/api";
 import { community, communityLogo, membership, user } from "#platform/api/schema";
 import { meetup, meetupAttendanceSharing, meetupChangeNotice, meetupFeedback, meetupMutation, meetupRsvp, meetupSeries, meetupSeriesRule } from "./schema.js";
 import { activeSeries, projectedMeetupSeriesDate, projectedMeetupSeriesDates, refillMeetupSeries, savedMeetupSeriesDate, useMeetupSeriesDate } from "./meetup-series-dates.js";
@@ -203,6 +203,7 @@ export class MeetupsService {
     @Inject(DATABASE) private readonly db: Database,
     @Inject(MembershipGuard) private readonly memberships: MembershipGuard,
     @Inject(MEETUP_CHAT) private readonly chat: MeetupChat,
+    @Inject(MEMBER_BLOCKS) private readonly blocks: MemberBlocks,
     @Inject(MemberVisibility) private readonly visibility: MemberVisibility,
     @Inject(AttendanceNotices) private readonly attendance: AttendanceNotices,
     @Inject(ActivityIdeasService) private readonly ideas: ActivityIdeasService,
@@ -315,7 +316,11 @@ export class MeetupsService {
   /** The member's Meetups Home data. Core calls it for a member of a community where Meetups is on. */
   priorities(tx: Transaction, actor: MeetupMember) {
     const now = new Date();
-    const scope = eq(meetup.communityId, actor.communityId);
+    const blocked = [...this.blocks.blockedWith(tx, actor.communityId, actor.id)];
+    const scope = and(
+      eq(meetup.communityId, actor.communityId),
+      blocked.length > 0 ? notInArray(meetup.organizerId, blocked) : undefined,
+    );
     const select = (eligibility: SQL | undefined, limit: number) => tx.select({
       row: meetup, ownAnswer: meetupRsvp.answer,
     }).from(meetup)

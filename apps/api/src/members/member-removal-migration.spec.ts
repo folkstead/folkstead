@@ -6,7 +6,7 @@ import { readMigrationFiles } from "drizzle-orm/migrator";
 import { expect, it } from "vitest";
 import { openDatabase } from "../db/database.js";
 
-const triggers = (db: Sqlite.Database) => db.prepare("SELECT name, sql FROM sqlite_schema WHERE type = 'trigger' ORDER BY name").all();
+const triggers = (db: Sqlite.Database) => db.prepare("SELECT name, sql FROM sqlite_schema WHERE type = 'trigger' AND name <> 'meetup_welcome_blocked_pair' ORDER BY name").all();
 
 it("upgrades populated memberships without losing history, settings, or the prior trigger definitions", () => {
   const directory = mkdtempSync(join(tmpdir(), "folkstead-member-removal-upgrade-"));
@@ -63,7 +63,7 @@ it("upgrades populated memberships without losing history, settings, or the prio
           VALUES ('report', 'garden', 'photo', 'garden-al', 'garden-bea', 'owners', 'report', 'fixture', 'Walk', 'photo', 0, 1000);
       `);
       priorTriggers = triggers(sqlite);
-      expect(priorTriggers).toHaveLength(8);
+      expect(priorTriggers).toHaveLength(7);
       expect(sqlite.pragma("foreign_key_check")).toEqual([]);
     } finally {
       sqlite.close();

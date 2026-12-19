@@ -17,7 +17,7 @@ const seriesTemplate = { title: "Reading group", description: "", mode: "in-pers
 const auditEntry = { id: 1, communityId: "garden", createdAt: new Date(180_000), kind: "name-changed", actorId: "sender", actorName: "Bob",
   subjectId: "sender", subjectName: "Bob", previousName: "Robert", reason: null };
 const triggers = (sqlite: Sqlite.Database) => sqlite.prepare(
-  "SELECT name, sql FROM sqlite_schema WHERE type = 'trigger' ORDER BY name",
+  "SELECT name, sql FROM sqlite_schema WHERE type = 'trigger' AND name <> 'meetup_welcome_blocked_pair' ORDER BY name",
 ).all();
 
 it.each(["fresh", "before-timing", "before-chat-categories", "before-check-ins", "before-meetup-alerts", "before-series-templates", "before-prompts"] as const)("keeps device and queue integrity on %s", (mode) => {

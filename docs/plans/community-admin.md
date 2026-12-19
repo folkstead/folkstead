@@ -677,47 +677,20 @@ upload uses the existing community logo upload flow at cutover.
 
 ## Slice 17 · Community-Scoped Blocking Verification and Profile Block
 
-- **Status:** authorized on Dec 18, 2026
+- **Status:** merged in #376
 - **Depends on:** Slice 8
 - **Merge:** on green
 - **Parity:** D7
 
-Reference: Virtue Crew’s [`server/src/member-boundaries.ts`](https://github.com/octadecimal/virtue-crew/blob/71c6764517b55f441280e99d41a2d116b75b2beb/server/src/member-boundaries.ts)
-and two-way grant revocation in [`server/src/members.ts`](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/server/src/members.ts#L547-L566)
-(decision 57).
-
-**Outcome** Blocks stay strictly community-scoped (never cross-community), work
-even when Direct Messages is turned off, and are consistently enforced across
-all affected features.
-
-- Add optional `blocked?(tx, { communityId, blockerId, blockedId })` to
-  `MemberLifecycleSource` / `MemberLifecycle` and call it when a block is
-  inserted.
-- Revoke `profile_date_grant` rows both ways permanently on block, bump entry
-  versions, and backfill already-blocked pairs in the migration. Reject blocked
-  recipients in `requireAvailableRecipients` with the existing generic error.
-- While a block exists in either direction, hide phone and email profile fields
-  both ways even when shared with Community Members; keep name, photo, text,
-  links, community-shared dates, directory rows, attendee lists, and shared
-  Chat visible, matching Virtue Crew. Unblocking restores community-wide contact
-  visibility only (revoked Selected Members grants stay revoked).
-- Move the `meetup_welcome_blocked_pair` SQLite trigger into
-  `meetupMemberLifecycle.blocked` and drop the trigger in the same migration
-  for PostgreSQL portability.
-- Add community-scoped Block / Unblock endpoints and profile actions in Members
-  (independent of the Direct Messages switch) so members can still block and
-  unblock when Direct Messages is off.
-- Hide Meetups organized by a blocked member from Home `priorities()` and keep
-  strict push-notification suppression (including cancellations and reminders
-  from blocked organizers, recorded as stricter than Virtue Crew).
-- Update the Virtue Crew profile importer (`prepare-profiles.ts`) so
-  community-wide contact fields stay shared now that reads enforce blocks.
-
-**Verify** Full community-scoped blocking verification suite across DMs,
-profiles/contact grants (including revocation surviving unblock), Available to
-Call, Welcome Buddies, private feedback, Home priorities, Quick Invites,
-Activity Ideas, Daily Roundup, notifications, Direct Messages off, and a second
-community with the same accounts untouched.
+Wired `MemberLifecycle.blocked` into both Direct Messages blocking and new
+profile-level `PUT`/`DELETE /api/communities/:id/members/:membershipId/block`
+actions so members can block and unblock strictly within one community even
+while Direct Messages is off. Blocking permanently withdraws Selected Members
+grants both ways (with migration `0079_blocking_verification.sql` backfilling
+existing blocked pairs), hides phone and email both ways while blocked, ends
+Welcome Buddies via lifecycle code (dropping the SQLite trigger), and hides
+blocked organizers’ Meetups from Home priorities. Updated the profile importer
+so community-wide contact fields stay shared now that reads enforce blocks.
 
 ## Slice 18 · Member Access Status Columns
 

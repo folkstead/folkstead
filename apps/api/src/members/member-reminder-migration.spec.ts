@@ -9,7 +9,7 @@ import { MembershipGuard } from "#platform/api";
 import { memberReminder } from "#platform/api/schema";
 import { openDatabase } from "../db/database.js";
 
-const triggers = (db: Sqlite.Database) => db.prepare("SELECT name, sql FROM sqlite_schema WHERE type = 'trigger' ORDER BY name").all();
+const triggers = (db: Sqlite.Database) => db.prepare("SELECT name, sql FROM sqlite_schema WHERE type = 'trigger' AND name <> 'meetup_welcome_blocked_pair' ORDER BY name").all();
 
 it("adds reminders to an existing database and preserves saved admin permissions", () => {
   const directory = mkdtempSync(join(tmpdir(), "folkstead-reminders-upgrade-"));

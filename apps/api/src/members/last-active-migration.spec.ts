@@ -8,7 +8,7 @@ import { z } from "zod";
 import { membership } from "#platform/api/schema";
 import { openDatabase } from "../db/database.js";
 
-const triggers = (db: Sqlite.Database) => db.prepare("SELECT name, sql FROM sqlite_schema WHERE type = 'trigger' ORDER BY name").all();
+const triggers = (db: Sqlite.Database) => db.prepare("SELECT name, sql FROM sqlite_schema WHERE type = 'trigger' AND name <> 'meetup_welcome_blocked_pair' ORDER BY name").all();
 const migrationsFolder = "apps/api/migrations";
 const journalSchema = z.object({ entries: z.array(z.object({ tag: z.string() })) });
 

@@ -115,7 +115,7 @@ class AppModule {
     const meetups = MeetupsModule.register(database.db, auth, chatPosts, members, scheduled, config.attendanceNoticeDelayMs,
       push && queueQuickInvitePush(pushFocus), photos, push && queueMeetupPush(pushFocus));
     const reactionPush = push ? queueReactionPush(pushFocus) : undefined;
-    const directMessages = DirectMessagesModule.register(database.db, auth, photos, push && queueDirectMessagePush(pushFocus), reactionPush);
+    const directMessages = DirectMessagesModule.register(database.db, auth, photos, push && queueDirectMessagePush(pushFocus), reactionPush, members);
     // What a Chat message can carry is listed here, not imported by Chat.
     const shareables = chatShareablesFrom([conversations, meetups], [DiscussionsShareable, MeetupsShareable, QuickInviteShareable, MeetupPhotosShareable]);
     const chat = ChatModule.register(database.db, auth, config, shareables, scheduled, members,

@@ -19,7 +19,7 @@ function catalog(sqlite: Sqlite.Database) {
 }
 
 function triggers(sqlite: Sqlite.Database) {
-  return sqlite.prepare("SELECT name, sql FROM sqlite_schema WHERE type = 'trigger' ORDER BY name").all();
+  return sqlite.prepare("SELECT name, sql FROM sqlite_schema WHERE type = 'trigger' AND name <> 'meetup_welcome_blocked_pair' ORDER BY name").all();
 }
 
 it("adds the same protected photo schema to fresh and populated databases while preserving prior triggers and reports", () => {
@@ -96,7 +96,7 @@ it("adds the same protected photo schema to fresh and populated databases while 
       expect(upgraded.db.select().from(staffAccessLog).get()).toMatchObject({ reportId: "old-report", meetupPhotoReportId: null });
       expect(upgraded.db.select().from(meetupPhoto).all()).toEqual([]);
       expect(upgraded.db.select().from(meetupPhotoReport).all()).toEqual([]);
-      expect(priorTriggers).toHaveLength(8);
+      expect(priorTriggers).toHaveLength(7);
       expect(triggers(upgraded.db.$client)).toEqual(priorTriggers);
       expect(triggers(fresh.db.$client)).toEqual(priorTriggers);
       expect(catalog(upgraded.db.$client)).toEqual(catalog(fresh.db.$client));

@@ -45,7 +45,7 @@ function migrateUntil(sqlite: Sqlite.Database, suffix: string) {
 }
 
 function triggers(sqlite: Sqlite.Database) {
-  return sqlite.prepare("SELECT name, sql FROM sqlite_schema WHERE type = 'trigger' ORDER BY name").all();
+  return sqlite.prepare("SELECT name, sql FROM sqlite_schema WHERE type = 'trigger' AND name <> 'meetup_welcome_blocked_pair' ORDER BY name").all();
 }
 
 function existingRows(db: AppDatabase) {
@@ -136,7 +136,7 @@ it("adds Meetup history to a populated database without changing prior data or o
       expect(before.owner).toMatchObject({ status: "active", emailVerified: true, emailFree: false });
       expect(before.activity).toHaveLength(1);
       expect(before.jobs).toHaveLength(1);
-      expect(priorTriggers).toHaveLength(5);
+      expect(priorTriggers).toHaveLength(4);
       expect(db.select().from(virtueCrewMeetup).all()).toEqual([]);
       const source = meetupHistoryFixture();
       const collision = importIdentities(db, { ...source, members: source.members.map((member) =>

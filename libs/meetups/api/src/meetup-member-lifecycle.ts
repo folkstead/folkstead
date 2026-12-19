@@ -1,6 +1,6 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray, or } from "drizzle-orm";
 import type { MemberLifecycleSource } from "#platform/api";
-import { meetupAttendanceSharing, meetupChangeNotice, meetupRsvp } from "./schema.js";
+import { meetupAttendanceSharing, meetupChangeNotice, meetupRsvp, meetupWelcomeRequest } from "./schema.js";
 
 export const meetupMemberLifecycle: MemberLifecycleSource = {
   feature: "meetups",
@@ -8,6 +8,16 @@ export const meetupMemberLifecycle: MemberLifecycleSource = {
   suspended: () => undefined,
   left: () => undefined,
   accountDeleted: () => undefined,
+  blocked(tx, { communityId, blockerId, blockedId }) {
+    tx.update(meetupWelcomeRequest).set({ status: "ended" }).where(and(
+      eq(meetupWelcomeRequest.communityId, communityId),
+      inArray(meetupWelcomeRequest.status, ["pending", "accepted"]),
+      or(
+        and(eq(meetupWelcomeRequest.requesterId, blockerId), eq(meetupWelcomeRequest.volunteerId, blockedId)),
+        and(eq(meetupWelcomeRequest.requesterId, blockedId), eq(meetupWelcomeRequest.volunteerId, blockerId)),
+      ),
+    )).run();
+  },
   removed(tx, { communityId, membershipId }) {
     for (const table of [meetupAttendanceSharing, meetupChangeNotice]) {
       tx.delete(table).where(and(eq(table.communityId, communityId), eq(table.memberId, membershipId))).run();

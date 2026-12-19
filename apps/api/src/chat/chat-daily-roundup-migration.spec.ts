@@ -12,7 +12,7 @@ import { communityActivity } from "#platform/api/schema";
 import { openDatabase } from "../db/database.js";
 import { virtueCrewMeetup, virtueCrewMessage } from "../db/schema.js";
 
-const triggers = (sqlite: Sqlite.Database) => sqlite.prepare("SELECT name, sql FROM sqlite_master WHERE type = 'trigger' ORDER BY name").all();
+const triggers = (sqlite: Sqlite.Database) => sqlite.prepare("SELECT name, sql FROM sqlite_master WHERE type = 'trigger' AND name <> 'meetup_welcome_blocked_pair' ORDER BY name").all();
 
 it("adds the roundup without rewriting populated Chat, polls, tips or Quick Invites", () => {
   const migrationsFolder = "apps/api/migrations";
