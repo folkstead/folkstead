@@ -21,8 +21,8 @@ GCE VM.
 
 ## Current deployment
 
-This section describes the setup before the dev and prod slices. Slices 2 and 6
-change it.
+This section describes the setup before the dev and prod slices. Slice 2 moves
+it to `dev.folkstead.app`, and Slice 6 rewrites it for prod.
 
 Merges to `master` deploy automatically to `https://folkstead.app` once the
 operator enables deployment. Folkstead runs on the existing GCE VM
@@ -55,8 +55,10 @@ Until the user decides otherwise, the site runs in [public demo mode](#public-de
 6. Virtue Crew stays on the dev VM for now. It moves to the VPS in a separate
    last phase with its own data-move plan and approval (user, Dec 19, 2026).
 7. Prod backups use Litestream to Cloudflare R2, in Folkstead's own bucket with
-   an access key scoped to it, copying Emotiona's pattern: 24-hour snapshots,
-   30-day retention, and 10-second sync (user, Dec 19, 2026).
+   an access key scoped to it, copying Emotiona's pattern: 24-hour snapshots and
+   30-day retention (user, Dec 19, 2026). Litestream syncs every 15 minutes, not
+   Emotiona's 10 seconds, because that is frequent enough for this app today.
+   Revisit the interval as the app matures (user, Dec 19, 2026).
 8. Emotiona also gets dev and prod, both on the VPS, isolated with systemd so
    prod always wins. Emotiona's plan covers its side; this plan records only the
    shared contract (user, Dec 19, 2026).
@@ -148,7 +150,9 @@ The app's SMTP transport uses implicit TLS on 465 with the URL's credentials.
 
 ## Operator setup
 
-These steps set up the GCE VM, which becomes dev in Slice 2. The [runbook](../../deploy/gce/README.md) covers each step:
+These steps set up the GCE VM, which becomes dev in Slice 2. Slice 2 updates
+this section and [Public demo mode](#public-demo-mode); the VPS steps live in its
+own runbook from Slice 3. The [runbook](../../deploy/gce/README.md) covers each step:
 
 1. Pre-flight checks for memory, disk, ports, and Virtue Crew health, plus a
    recommended 1 GB swap file.
@@ -173,13 +177,14 @@ Set `FOLKSTEAD_DEPLOY_ENABLED=true` only after these steps.
 Folkstead prod shares the VPS with Emotiona prod and dev. These values are the
 proposal agreed with Emotiona's plan, [emotiona hosting/12 to 18](https://github.com/octadecimal/emotiona/blob/main/docs/plans/hosting.md)
 ([emotiona#466](https://github.com/octadecimal/emotiona/pull/466)). They are not
-yet user decisions. Both runbooks list them, and a change updates both.
+yet user decisions, so Slice 3 gates on the user confirming them. Both runbooks
+list them, and a change updates both.
 
 | Item | Emotiona prod | Emotiona dev | Folkstead prod |
 | --- | --- | --- | --- |
 | Loopback ports | 8080, preflight 8081 | 8090, preflight 8091 | 3082 |
 | Unix users | `emotiona`, `emotiona-deploy`, `emotiona-backup` | `emotiona-dev*` | `folkstead`, `folkstead-deploy`, `folkstead-backup` |
-| Tunnel hostnames | `emotiona.app`, `www.emotiona.app` → 8080 | `dev.emotiona.app` → 8090 | `folkstead.app`, `www.folkstead.app` → 3082 |
+| Tunnel hostnames | `emotiona.app`, `www.emotiona.app` → 8080 | `dev.emotiona.app` → 8090 | `folkstead.app`, `www.folkstead.app` → `http://127.0.0.1:3082` |
 | `CPUWeight` | 100 | 20, with `CPUQuota=100%` | 100 |
 | `MemoryMax` | 1G | 768M, with `MemorySwapMax=128M` | 512M |
 | R2 bucket | Its own | Its own | `folkstead-backups` |
@@ -188,8 +193,9 @@ Shared rules:
 
 - Port 3081 is reserved for Virtue Crew's later move (Decision 6).
 - Both prod units write `CPUWeight=100`, the default, explicitly. Each
-  Litestream unit gets `MemoryMax=256M`. A batch job, such as a restore check,
-  gets a `CPUWeight` no higher than its app's.
+  Litestream unit gets `MemoryMax=256M`. A batch job, such as a restore check
+  or a file copy, sets its own `MemoryMax` and `MemorySwapMax` and a
+  `CPUWeight` no higher than its app's.
 - Folkstead prod's 512M is higher than the GCE unit's 300M because the VPS has
   room. The [memory risk](#risks) totals the limits.
 - One 2 GB `/swapfile` with `vm.swappiness=10`. Whichever app's slice runs first
@@ -197,11 +203,14 @@ Shared rules:
 - One tunnel and one `/etc/cloudflared/config.yml`. Emotiona owns the tunnel and
   its credentials, so the canonical copy is Emotiona's `deploy/vps/cloudflared.yml`,
   and only that copy is installed. Folkstead adds its hostnames through a small
-  Emotiona pull request, and the catch-all 404 stays last.
+  Emotiona pull request, and the catch-all 404 stays last. Folkstead's rules name
+  `127.0.0.1`, not `localhost`, because its unit allows only IPv4.
 - cloudflared has no hot reload. An edit backs up the live config, runs
   `cloudflared tunnel ingress validate`, then `systemctl restart cloudflared`.
   The restart briefly drops both apps' tunnel connections, so it runs in a
   scheduled quiet window, followed by a health check of every hostname.
+- Scheduled batch jobs of the two apps run at different hours, listed in both
+  runbooks.
 - One R2 bucket, and an access key scoped to it, for each app and instance.
 - The VPS upgrade is optional and the user's own action (Decision 9).
 
@@ -209,10 +218,10 @@ Shared rules:
 
 Slice 1 is a code change with no gates and can start now. Slices 2 and 3 touch
 different hosts and files, so they can run alongside Slice 1 once their gates
-pass. Slice 4 waits for both: Promote reads what the `dev` environment runs,
-which Slice 2 creates, and ships to the deploy account Slice 3 sets up. Slice 5
-needs only Slice 3, so it can run beside Slice 4. Slice 6 makes prod public and
-waits for everything else and for the Emotiona tunnel change.
+pass. Slice 4 waits for both: Promote reads the record of what dev runs, which
+Slice 2 adds, and ships to the deploy account Slice 3 sets up. Slice 5 waits for
+Slice 4, because its restore check starts the promoted release. Slice 6 makes prod
+public and waits for everything else and for the Emotiona tunnel change.
 
 The first milestone, prod live on the VPS with fresh data while dev runs on the
 GCE VM, is Slice 6.
@@ -229,19 +238,22 @@ count real clients. Dev behind Caddy keeps today's behavior.
 
 The slice covers:
 
-- A setting, for example `FOLKSTEAD_CLIENT_ADDRESS=cloudflare-tunnel`, that
-  selects the header the auth rate limits read (Decision 5). The default stays
-  the forwarded address that Caddy sets.
-- Accepting the tunnel setting only when the API listens on loopback, so only
-  the local cloudflared can reach it. Startup fails with a clear message
-  otherwise. With the setting, `X-Forwarded-For` is ignored.
-- A request without the header gets no address rather than a shared bucket for
-  everyone. The slice records how the rate limiter treats that case.
+- A setting, for example `FOLKSTEAD_CLIENT_ADDRESS=cloudflare-tunnel`, that makes
+  the auth rate limits read only `CF-Connecting-IP`, through Better Auth's
+  client address headers (Decision 5). `X-Forwarded-For` is ignored. The default
+  stays the forwarded address Caddy sets.
+- `readConfig` accepts the setting only with `FOLKSTEAD_API_HOST=127.0.0.1`, and
+  startup fails otherwise. Loopback keeps remote clients from reaching the API
+  without the tunnel. It does not stop other local processes, which the VPS
+  isolation rules cover.
+- Failing closed: in tunnel mode, `/api/auth/*` requests without a valid
+  `CF-Connecting-IP` are refused. Better Auth 1.7 would otherwise put them in one
+  shared bucket, so a few such requests could block sign-in for everyone.
 
 **Verify** Unit tests: with the setting, two requests with different
-`CF-Connecting-IP` values get separate limits and a spoofed `X-Forwarded-For`
-changes nothing. Without it, behavior matches today. Startup fails with the
-setting on a non-loopback host.
+`CF-Connecting-IP` values get separate limits; a spoofed `X-Forwarded-For`
+changes nothing; a request without the header is refused. Without the setting,
+behavior matches today. Startup fails with the setting on another host.
 
 ### Slice 2: dev.folkstead.app on the GCE VM
 
@@ -250,19 +262,23 @@ setting on a non-loopback host.
   change, and the workload identity and GitHub environment changes
 
 **Outcome** Master deploys to `https://dev.folkstead.app` in public demo mode on
-the GCE VM (Decisions 3 and 4). Until Slice 6, `folkstead.app` redirects there.
+the GCE VM (Decisions 3 and 4), and records each build dev actually serves.
+Until Slice 6, `folkstead.app` redirects there.
 
 **Changes for members** The demo moves to `dev.folkstead.app`. Old links to
 `folkstead.app` redirect to it. Demo sign-ins and passkeys made at the old
 address stop working; reset or reseed the demo.
 
-The slice covers:
+The slice covers, in this order:
 
+- Pausing deploys with `FOLKSTEAD_DEPLOY_ENABLED=false` and waiting for any
+  running deploy.
 - A Cloudflare DNS-only A record for `dev.folkstead.app` pointing at the VM, like
   today's (Decision 5).
 - `folkstead.caddy`: a `dev.folkstead.app` site to port 3082, and temporary
   (302, not 301) redirects from `folkstead.app` and `www.folkstead.app` to it,
-  so browsers do not cache them past Slice 6. Appended with the runbook's
+  so browsers do not cache them past Slice 6. The new blocks replace the
+  installed Folkstead blocks rather than being appended, with the runbook's
   backup, validate, and reload steps.
 - `FOLKSTEAD_ORIGIN=https://dev.folkstead.app` in `app.env`. The demo data
   directory stays.
@@ -271,57 +287,76 @@ The slice covers:
   `dev` and concurrency group `folkstead-dev`. The workload identity provider's
   condition changes to `assertion.environment == 'dev'`. The `Production
   release` check keeps its name so required checks need no change.
-- Dev backups stop. Proposed: demo data needs none, so the slice disables the
-  GCE backup and restore timers and removes the GCE backup helpers, units, and
-  their CI tests. Open items records deleting the bucket after its 30-day rule
-  empties it.
-- The runbook and this plan's current-deployment text name the VM as dev.
+- A dev release record. The `Production release` job outputs the release
+  tarball's SHA-256. Only after activation and the HTTPS checks pass, the deploy
+  job creates a GitHub deployment in a separate `dev-release` environment whose
+  payload holds the commit, artifact ID, and tarball SHA-256, and marks it
+  successful. The automatic `dev` deployment also succeeds when the job skips a
+  superseded commit, so Promote never reads it.
+- Re-enabling deploys.
+- Dev backups keep running until Slice 5 retires them.
+- The runbook, and this plan's current-deployment, public demo, and operator
+  setup text, name the VM as dev.
 - Android release builds keep `https://folkstead.app` and
   `https://android.folkstead.app`. `android.folkstead.app` never gets DNS or a
   site.
 
-**Verify** A master merge deploys, and the deploy job's HTTPS checks pass against
-`https://dev.folkstead.app`. `https://folkstead.app/anything` answers 302 to the
-same path on dev. **Local Demo** seeds on a phone and a desktop browser. Virtue
-Crew's health and egress table are unchanged. The release Android build's API
-origin is still `https://folkstead.app`.
+**Verify** A master merge deploys, the deploy job's HTTPS checks pass against
+`https://dev.folkstead.app`, and a `dev-release` deployment with the right
+commit, artifact ID, and digest appears. A superseded master run records none.
+`https://folkstead.app/anything` answers 302 to the same path on dev. **Local
+Demo** seeds on a phone and a desktop browser. Virtue Crew's health and egress
+table are unchanged. The release Android build's API origin is still
+`https://folkstead.app`.
 
 ### Slice 3: VPS runbook and Folkstead host setup
 
 - **Status:** proposed
-- **Gates:** operator approval for server changes on the VPS
+- **Gates:** the user confirms the [shared VPS contract](#shared-vps-contract);
+  operator approval for server changes on the VPS and the Cloudflare email token
 
-**Outcome** A new runbook, `deploy/vps/README.md`, records the
-[shared VPS contract](#shared-vps-contract) and sets up Folkstead's users,
-directories, unit, network policy, and restricted deploy account on the VPS,
-without starting the app or touching Emotiona (Decisions 3, 8, and 10).
+**Outcome** A new runbook, `deploy/vps/README.md`, records the shared VPS
+contract and sets up Folkstead's users, directories, settings, unit, network
+policy, and restricted deploy account on the VPS, without starting the app or
+touching Emotiona (Decisions 3, 8, and 10).
 
 The slice covers:
 
 - Pre-flight: memory, swap, disk, listening ports (3082 free; 8080, 8081, 8090,
-  and 8091 belong to Emotiona), and Emotiona's public health, run at the start
-  and end of each operator session.
+  and 8091 belong to Emotiona), the DNS resolver (the policy expects the
+  `systemd-resolved` stub at `127.0.0.53`), and Emotiona's public health, run at
+  the start and end of each operator session.
 - Ensuring the 2 GB swap file with `vm.swappiness=10`, created only if missing.
-- Users `folkstead`, `folkstead-deploy`, and `folkstead-backup`, with the same
-  paths as the GCE VM: `/opt/folkstead/releases`, `/var/lib/folkstead`, and
-  `/etc/folkstead`.
+- Users `folkstead`, `folkstead-deploy`, and `folkstead-backup`, with the GCE
+  paths `/opt/folkstead/releases`, `/var/lib/folkstead`, and `/etc/folkstead`.
+- Data permissions, following Emotiona's Litestream setup. `/var/lib/folkstead`
+  belongs to a `folkstead-data` group (mode 2770) that holds `folkstead` and
+  `folkstead-backup`, and the app runs with `UMask=0007`. `app.env` stays
+  `root:folkstead` 0640, so the backup user cannot read it.
+- `/etc/folkstead/app.env` in ordinary mode from the start:
+  `FOLKSTEAD_ORIGIN=https://folkstead.app`, a new auth secret, the Cloudflare
+  Email Service relay, `FOLKSTEAD_CLIENT_ADDRESS=cloudflare-tunnel` from Slice 1,
+  and, as proposed, `FOLKSTEAD_NATIVE_ORIGINS=https://android.folkstead.app` so
+  the release Android app can sign in. The operator keeps a copy of these values
+  in a password manager, because backups do not hold them.
 - A VPS `folkstead.service`: the GCE unit with `MemoryMax=512M`,
-  `CPUWeight=100`, a V8 heap cap to match (proposed 384 MB), and Emotiona's
-  directories in `InaccessiblePaths`.
-- The network policy. Proposed: carry the per-user `ip folkstead_egress` table to
-  the VPS, allowing replies to cloudflared on loopback 3082, DNS to the local
-  resolver, and SMTPS and HTTPS to public addresses. It blocks Emotiona's ports
-  and the tailnet range. The VPS has no per-app tables yet, and the file replaces
-  only its own.
+  `CPUWeight=100`, a V8 heap cap of 288 MB to leave room for `sharp` and SQLite,
+  and Emotiona's directories in `InaccessiblePaths`.
+- The network policy: the per-user `ip folkstead_egress` table, adapted to allow
+  replies to cloudflared on loopback 3082, DNS to the stub, and SMTPS and HTTPS
+  to public addresses. It blocks Emotiona's ports and the tailnet range. The file
+  replaces only its own table. CI tests `deploy/vps/egress.nft` like the GCE one.
 - The deploy account: the same activator, forced command, and sudo rule as the
-  GCE VM, with SSH reachable only over the tailnet and a pinned host key.
+  GCE VM. Its key's `from=` names the tailnet range instead of the IAP range,
+  and an `sshd -T` diff confirms Emotiona's deploy users' settings are unchanged.
 - Rules for operator sessions on a shared host: never restart or edit Emotiona's
   units, users, or paths; never run `nft flush ruleset`.
 
 **Verify** On the VPS: the unit is enabled but waits for a first release; `nft
 list table ip folkstead_egress` loads; the deploy key rejects shell commands,
 SFTP, and forwarding; `sudo -l -U folkstead-deploy` lists only the two
-Folkstead actions; Emotiona's health and units are unchanged.
+Folkstead actions; `folkstead-backup` can read the data directory but not
+`app.env`; Emotiona's health, units, and SSH settings are unchanged.
 
 ### Slice 4: Promote workflow
 
@@ -330,75 +365,88 @@ Folkstead actions; Emotiona's health and units are unchanged.
 - **Gates:** operator approval for the `prod` GitHub environment, the tailnet
   credentials and access rule for CI, and the first promotion
 
-**Outcome** A manual **Promote** workflow ships the archive that dev runs to the
-VPS, unchanged, and activates it on loopback (Decision 4).
+**Outcome** A manual **Promote** workflow ships the exact tarball dev serves to
+the VPS, and activates it on loopback (Decision 4). Nothing routes public
+traffic to it yet.
 
 The slice covers:
 
 - Master release artifacts kept for 90 days instead of 7, the most GitHub
   allows. Proposed over GitHub Release assets; see
   [Considered and set aside](#considered-and-set-aside).
-- `promote.yml`, run by `workflow_dispatch`. By default it reads the newest
-  successful `dev` deployment's commit. An optional commit input accepts only a
-  commit dev has run, which also lets an operator roll prod back to an earlier dev
-  build. The dev deploy job's current-master check stays for dev only.
-- Finding the master CI run for that commit, downloading its release artifact by
-  ID, and checking the artifact's digest and `release.txt` before shipping.
-- A `prod` GitHub environment limited to `master`, with a required reviewer as
-  an option for the user.
+- `promote.yml`, run by `workflow_dispatch`, with `contents: read`,
+  `actions: read`, and `deployments: read`, and concurrency group
+  `folkstead-prod` that never cancels a running promotion.
+- It reads the newest successful `dev-release` deployment from Slice 2. An
+  optional commit input accepts only a commit with such a record.
+- It downloads the recorded artifact by ID, and refuses to ship unless the
+  tarball's SHA-256 and `release.txt` match the record.
+- A `prod` GitHub environment limited to `master`. Proposed: no required
+  reviewer, since only operators can run the workflow; the user may add one.
 - Joining the tailnet with a Folkstead-only OAuth client and tag, as Emotiona's
   deploy does. The tailnet rule lets that tag reach only the VPS's SSH port.
   `folkstead-deploy` runs `activate <commit>-<artifact>`.
+- Rollback. Quick rollback is `folkstead-activate rollback` on the VPS. Promoting
+  an older dev commit works only within the 90-day retention, and only if no
+  newer migration has run, because migrations go forward only. The runbook says
+  so.
 
-**Verify** Promote with no input ships the build dev runs, and the activator's
-loopback check passes on the VPS. An input commit dev never ran is refused. A
-second promotion of the same build is harmless. Emotiona stays healthy.
+**Verify** Promote with no input ships the build dev serves, with matching
+digests, and the activator's loopback check passes on the VPS. A commit with no
+`dev-release` record, or a tarball with another digest, is refused. A second
+promotion of the same build is harmless. Emotiona stays healthy.
 
 ### Slice 5: Litestream backups to R2
 
 - **Status:** proposed
-- **Depends on:** Slice 3
+- **Depends on:** Slice 4
 - **Gates:** operator approval for the R2 bucket, its scoped key, server
   changes, and the heartbeat service
 - **Parity:** O1
 
 **Outcome** Prod's database streams to the `folkstead-backups` R2 bucket, its
-photo and logo files are copied there, and a scheduled restore check proves the
-backup starts (Decisions 2 and 7).
+photo and logo files are copied there, a scheduled restore check proves the
+backup starts, and the GCE backups retire (Decisions 2 and 7). Prod can lose
+about 15 minutes of database writes and about an hour of new files.
 
 The slice covers:
 
-- Litestream as `folkstead-backup` with `MemoryMax=256M`, credentials in a root
-  file readable only by that unit, 24-hour snapshots, and 30-day retention.
-- The sync interval. Proposed: 60 seconds instead of Decision 7's 10, so prod may
-  lose up to a minute of writes. R2 counts Class A operations per Cloudflare
-  account: one instance syncing every 10 seconds uses about 326,000 a month,
-  even when idle, and three would come close to the 1 million free tier. This
-  needs the user's confirmation, since it changes Decision 7.
+- Litestream as `folkstead-backup`, syncing every 15 minutes (Decision 7), with
+  24-hour snapshots, 30-day retention, `MemoryMax=256M`, and R2 credentials in a
+  root-only file that only its unit reads.
 - Files outside SQLite. The data directory also holds `logos/`, `chat-photos/`,
   and `profile-photos/`. Today's GCE backups hold only the logos. Proposed: an
-  hourly `rclone sync` to the bucket with a dated backup directory for removed
-  files, and an R2 lifecycle rule that deletes those after 30 days.
-- A daily restore check, proposed at a quiet hour: restore the newest database
-  and files into a private directory, check integrity and foreign keys, and start
-  the installed release against them with no network, reusing
-  `folkstead-restore-health`. It runs with `CPUWeight=20` and `MemoryMax=384M`.
-- Monitoring. The VPS has no Cloud Monitoring agent. Proposed: the backup and
-  restore jobs ping a free heartbeat service, which emails the operator when a
-  ping is late.
-- Retiring `folkstead-backup-cloud.ts`, which needs the GCE metadata identity,
-  once dev backups are off.
-- The runbook's disaster recovery steps for the VPS.
+  hourly `rclone sync` as `folkstead-backup` (proposed `MemoryMax=128M`,
+  `MemorySwapMax=0`, `CPUWeight=20`), with a dated backup directory for removed
+  files and an R2 lifecycle rule that deletes those after 30 days.
+- A daily restore check at an hour agreed with Emotiona's jobs. A root script
+  restores the newest database and files as `folkstead-backup` into a private
+  directory, which needs the network. It checks integrity and foreign keys, then
+  starts the installed release against the copy with `systemd-run` as a dynamic
+  user with `PrivateNetwork=yes`, as the GCE check does, reusing
+  `folkstead-restore-health`. Limits: `CPUWeight=20`, `MemoryMax=384M`,
+  `MemorySwapMax=0`.
+- Monitoring. The VPS has no Cloud Monitoring agent. Proposed: the Litestream,
+  file copy, and restore jobs ping a free heartbeat service, which emails the
+  operator when a ping is late.
+- Retiring dev backups once prod's pass: disable the GCE timers, remove
+  `folkstead-backup-cloud.ts` (it needs the GCE metadata identity),
+  `database-backup.sh`, their units and CI tests, and move
+  `folkstead-restore-health` to `deploy/vps`. Demo data needs no backups
+  (proposed).
+- The runbook's disaster recovery steps for the VPS, including recreating
+  `app.env` from the operator's copy. A new auth secret signs everyone out.
+- Parity row O1 in [Virtue Crew parity](virtue-crew-parity.md) updated to point
+  at the VPS backups.
 
-**Verify** Litestream reports replication; a write appears in R2 within the sync
-interval. The restore check passes and pings, and a forced failure alerts. The
-R2 dashboard shows the expected operations. The release-start part runs once
-Slice 4 has promoted a release, so the PR is marked ready after that.
+**Verify** Litestream reports replication; a write appears in R2 within 15
+minutes. The restore check passes and pings, and a forced failure alerts. The
+month's R2 Class A operations are well under the free tier.
 
 ### Slice 6: Prod live on folkstead.app
 
 - **Status:** proposed
-- **Depends on:** Slice 1, Slice 4, Slice 5, and the Emotiona pull request adding
+- **Depends on:** Slice 1, Slice 5, and the Emotiona pull request adding
   Folkstead's tunnel hostnames merged and applied
 - **Gates:** the user confirms the launch prerequisites; operator approval for
   the tunnel restart window, the DNS cutover, and the first public deployment
@@ -411,32 +459,34 @@ in ordinary mode with fresh data, and dev stays at `dev.folkstead.app`
 **Changes for members** `folkstead.app` stops redirecting to the demo and opens
 the real service. Accounts start fresh.
 
-The slice covers:
+The slice covers, in this order:
 
-- Ordinary mode from the start: a fresh, empty data directory, a new auth secret,
-  the Cloudflare Email Service relay, and no `FOLKSTEAD_DEMO`. The setting from
-  Slice 1 is on.
-- The Emotiona pull request that adds `folkstead.app` and `www.folkstead.app` →
-  `localhost:3082` before the catch-all 404, applied with the contract's restart
-  steps in a scheduled window. The runbook links that pull request.
-- DNS: `folkstead.app` and `www.folkstead.app` change from DNS-only A records to
-  proxied tunnel CNAMEs. Proposed: a Cloudflare redirect rule sends `www` to the
-  apex, and Email Obfuscation and Rocket Loader stay off so pages match the
-  archive.
-- Promote's final step checks public health and that `https://folkstead.app/`
-  serves the archive's HTML.
-- Event streams through Cloudflare: Chat arrivals, direct messages, and account
-  claims arrive without buffering and stay open past Cloudflare's 100-second idle
-  limit on their 15-second heartbeat.
-- The GCE VM's Caddy drops the `folkstead.app` redirects (validate and reload),
-  so Caddy stops renewing their certificates.
-- This plan's current-deployment text and the parity row O4 updated.
+1. The Emotiona pull request adds `folkstead.app` and `www.folkstead.app` →
+   `http://127.0.0.1:3082` before the catch-all 404, applied with the contract's
+   restart steps in a scheduled window. The runbook links it.
+2. Promote ships the current dev build. Before cutover the database holds only
+   the schema, since no public route reached it; the operator confirms it has no
+   accounts.
+3. DNS: `folkstead.app` and `www.folkstead.app` change from DNS-only A records to
+   proxied tunnel CNAMEs. Proposed: a Cloudflare redirect rule sends `www` to the
+   apex, Always Use HTTPS is on, and Email Obfuscation and Rocket Loader stay
+   off so pages match the archive.
+4. Checks through Cloudflare: health, sign-up, rate limits, and event streams.
+5. The GCE VM's Caddy drops the `folkstead.app` redirects (validate and reload),
+   so Caddy stops renewing their certificates.
+6. `promote.yml` gains its final step: public health and HTML matching the
+   archive at `https://folkstead.app/`.
+
+It also updates this plan's current-deployment text and parity row O4.
 
 **Verify** Promote passes public checks. Sign-up through `https://folkstead.app`
-delivers a verification email. Sign-in limits count separate clients. A Chat
-message arrives live in a second browser after two idle minutes. `www` redirects
-to the apex. Emotiona's hostnames answer after the restart. Dev still deploys on
-merge.
+delivers a verification email. Sign-in limits count separate clients. Event
+streams at `/chat/:feed/events`, `/chat-arrivals`, `/direct-messages/events`, and
+`/communities/:id/events` deliver without buffering and stay open past
+Cloudflare's 100-second idle limit on their 15-second heartbeat: a Chat message
+arrives live in a second browser after two idle minutes. `www` and `http://`
+redirect to `https://folkstead.app`. Emotiona's hostnames answer after the
+restart. Dev still deploys on merge.
 
 ## Verification
 
@@ -444,8 +494,8 @@ merge.
   `Production release` (archive restart in both modes and the VM script tests).
 - Deploy job: loopback readiness on the VM, then public HTTPS health and HTML
   matching the archive. After Slice 2 it checks `https://dev.folkstead.app`.
-- Promote, from Slice 4: the archive's digest and `release.txt` match the build
-  dev ran, loopback readiness on the VPS, then, from Slice 6, public health and
+- Promote, from Slice 4: the tarball's digest and `release.txt` match the
+  `dev-release` record, loopback readiness on the VPS, then, from Slice 6, public health and
   HTML matching the archive at `https://folkstead.app`.
 - Operator, after the first deploy and every host change on the GCE VM: the
   pre-flight checks, `https://www.virtue-crew.com/api/health`, the
@@ -454,8 +504,8 @@ merge.
   browser.
 - Operator, after every change on the VPS: the VPS pre-flight, Emotiona's public
   health, and, from Slice 6, `https://folkstead.app/api/health`.
-- Backups: the GCE monthly restore check gauge until Slice 2 turns dev backups
-  off; from Slice 5, the daily VPS restore check heartbeat.
+- Backups: the GCE monthly restore check gauge until Slice 5 retires dev
+  backups; from Slice 5, the daily VPS restore check heartbeat.
 - Monthly, from Slice 5: R2 Class A operations for the Cloudflare account stay
   well under the free tier.
 
@@ -463,14 +513,15 @@ merge.
 
 - Backup lifetime. Backups are kept for 30 days (Decision 2). Set a 30-day
   deletion rule on the GCE backup bucket and check it in the monthly restore
-  check (operator). Once Slice 2 stops dev backups, delete the bucket and its
+  check (operator). Once Slice 5 retires dev backups, delete the bucket and its
   writer and reader accounts after the rule has emptied it.
+- Revisit the 15-minute Litestream interval as the app matures (Decision 7).
 - Required-check configuration for `Production release` (operator).
 - The Virtue Crew runbook's December 2026 recovery note says `medspread-dev` hosts
   only Virtue Crew. Its maintainers should record the shared tenancy, and may add
   Folkstead's paths to their unit's `InaccessiblePaths` as defense in depth.
 - The VM's service account, `virtue-crew-runtime`, also impersonates
-  Folkstead's backup identities until dev backups stop. Changing the VM's account
+  Folkstead's backup identities until Slice 5 retires dev backups. Changing the VM's account
   requires stopping the VM, so it stays an operator decision.
 - Launch prerequisites in [accounts](accounts-and-owner-access.md), such as the
   terms and account deletion slices, before real members use prod. Slice 6 gates
@@ -482,8 +533,6 @@ merge.
   keep applying, and a dev demo reset touches only Folkstead's data.
 - Public uptime alerts for `folkstead.app` beyond the VPS heartbeats in Slice 5.
   The GCE VM's Cloud Monitoring does not reach the VPS.
-- The matching Emotiona pull request for the shared contract. Link it here when
-  it exists.
 
 ## Considered and set aside
 
@@ -508,12 +557,15 @@ merge.
 
 ## Risks
 
-- **Memory on the VPS.** The memory limits total about 3.1 GB: Emotiona prod 1 GB,
-  Emotiona dev 768 MB, Folkstead prod 512 MB, and three Litestream processes at
-  256 MB each. The 384 MB restore check makes about 3.4 GB. Limits are
-  ceilings: measured use is about 610 MB today, plus about 165 MB for Folkstead
-  and its Litestream. The 2 GB swap file absorbs spikes, CPU weights keep prod
-  ahead of Emotiona dev, and nothing depends on the VPS upgrade (Decision 9).
+- **Memory on the VPS.** The services' limits total about 3.1 GB: Emotiona
+  prod 1 GB, Emotiona dev 768 MB, Folkstead prod 512 MB, and three Litestream
+  processes at 256 MB each. Folkstead's restore check and file copy add 512 MB,
+  and Emotiona's preflight instances and the OS, cloudflared, and tailscaled
+  add more, so the sum of limits can exceed the 3.8 GB of memory. Limits are
+  ceilings, not use: measured use is about 610 MB today, plus about 165 MB
+  expected for Folkstead and its Litestream. The 2 GB swap file absorbs spikes,
+  batch jobs run at separate hours with swap limits, CPU weights keep prod ahead
+  of Emotiona dev, and nothing depends on the VPS upgrade (Decision 9).
 - **Tunnel restarts.** cloudflared has no hot config reload. Adding Folkstead's
   hostnames restarts it, which briefly drops both apps' tunnel connections. Slice
   6 schedules that restart for a quiet window and checks Emotiona after it.
@@ -522,16 +574,19 @@ merge.
   cannot sign in. Debug builds are unaffected. No release build is distributed
   yet.
 - **Spoofed client addresses.** Behind Cloudflare, `X-Forwarded-For` can carry a
-  client's own value. Slice 1 takes `CF-Connecting-IP` instead, only when the API
-  listens on loopback, so the public cannot reach it without the tunnel.
+  client's own value. Slice 1 takes only `CF-Connecting-IP`, requires the API to
+  listen on loopback, and refuses auth requests without the header.
 - **Cloudflare changing HTML.** Email Obfuscation or Rocket Loader would rewrite
   pages and fail Promote's HTML check. Slice 6 turns them off for `folkstead.app`.
-- **Expired builds.** A dev build older than 90 days cannot be promoted. Promote
-  says so, and the fix is to promote a newer dev build.
+- **Expired builds and forward-only migrations.** A dev build older than 90
+  days cannot be promoted, and an older build may not run against a database a
+  newer build migrated. Quick rollback uses the on-host activator.
+- **Lost writes.** A host failure loses up to about 15 minutes of database
+  writes and about an hour of new photos and logos (Decision 7).
 - **R2's free tier is per account.** Class A operations for Emotiona prod,
   Emotiona dev, and Folkstead prod share one Cloudflare account's 1 million a
-  month. Emotiona dev syncs every 60 seconds, and Slice 5 proposes the same for
-  Folkstead. The operator checks the month's operation count in the R2 dashboard
-  with each monthly review, and Slice 5's verification checks it once.
+  month. Emotiona prod's 10-second sync uses about 326,000 alone; Emotiona dev
+  syncs every 60 seconds and Folkstead every 15 minutes. The operator checks
+  the month's count in the R2 dashboard each month.
 - **One VPS.** It has no failover. Backups in R2 and the restore runbook are the
   recovery path, and they are off the host.
