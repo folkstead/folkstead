@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
-import { createCommunityWithApi, inviteWithApi, joinWithApi, signUp } from "./fixtures.js";
+import { createCommunityWithApi, inviteWithApi, joinWithApi, signUp, skipSetup } from "./fixtures.js";
 
 const phone = { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true };
 const management = "/c/direct-garden/admin/members-and-invitations";
@@ -72,6 +72,7 @@ test("an admin adds members directly from a phone and each person finishes joini
     await fitsPhone(newcomer);
     await name.fill("Willow Gardener");
     await newcomer.getByRole("button", { name: "Create account and join" }).click();
+    await skipSetup(newcomer);
     await expect(newcomer).toHaveURL(/\/c\/direct-garden\/home$/);
     await expect(newcomer.getByText("Welcome, Willow Gardener.", { exact: true })).toBeVisible();
 
@@ -92,6 +93,7 @@ test("an admin adds members directly from a phone and each person finishes joini
     await expect(neighbor.getByLabel("Your name here", { exact: true })).toHaveValue("Clover");
     await neighbor.getByRole("checkbox", { name: "I agree to these community guidelines." }).check();
     await neighbor.getByRole("button", { name: "Join community" }).click();
+    await skipSetup(neighbor);
     await expect(neighbor).toHaveURL(/\/c\/direct-garden\/home$/);
     await admin.goto(management);
     await expect(admin.getByRole("button", { name: "Manage Clover", exact: true })).toBeVisible();
