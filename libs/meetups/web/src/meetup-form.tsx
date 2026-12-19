@@ -385,13 +385,15 @@ export function MeetupForm({ community, latest, source, idea, refresh, refreshin
           </section>
         </>}
         {editFollowing && <p className="hint">Use Only this meetup to change the participation mode, planning zone, or meeting link.</p>}
-        {editing && canReschedule && !series && <p className={scheduleEdit || noteEdit ? "notice" : "hint"} role="status">
-          {scheduleEdit && yesMayCarry(draft, base.draft)
-            ? "Saving this time change will return the meetup to Proposed. Some Yes replies may be kept. Other members will need to RSVP again."
-            : scheduleEdit ? "Saving these schedule or joining changes will return the meetup to Proposed. Members will need to RSVP again."
-            : noteEdit ? "Members who replied will see that the arrival note changed. Their replies are kept."
-            : "Changes to the schedule or joining details can require fresh replies. Title, description, and arrival note changes keep replies."}
-        </p>}
+        {editing && canReschedule && !series && <div role="status">
+          {scheduleEdit ? <Notice label="New replies needed"><p>
+            {yesMayCarry(draft, base.draft)
+              ? "Saving this time change will return the meetup to Proposed. Some Yes replies may be kept. Other members will need to RSVP again."
+              : "Saving these schedule or joining changes will return the meetup to Proposed. Members will need to RSVP again."}
+          </p></Notice>
+            : noteEdit ? <Notice label="Replies kept"><p>Members who replied will see that the arrival note changed. Their replies are kept.</p></Notice>
+            : <p className="hint">Changes to the schedule or joining details can require fresh replies. Title, description, and arrival note changes keep replies.</p>}
+        </div>}
         {editing && !canReschedule && <p className="hint">This edit is limited to the title and description.</p>}
         </fieldset>
         {reviewed && <MeetupSeriesEditReview review={reviewed.impact} following={editFollowing} />}

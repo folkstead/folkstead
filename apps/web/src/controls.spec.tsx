@@ -251,6 +251,8 @@ it.each([
   ["lowercase words", "photo owner", "PO"],
   ["the first and last of several words", "Maria del Carmen  Ruiz", "MR"],
   ["an emoji after a name", "Rae Lin \u{1F33B}", "RL"],
+  ["a keycap emoji after a name", "Rae Lin 1\u{FE0F}\u{20E3}", "RL"],
+  ["a letter whose capital is two letters", "\u00DFeta Alpha", "\u00DFA"],
   ["an emoji made of several code points", "\u{1F469}\u200D\u{1F33E}", "\u{1F469}\u200D\u{1F33E}"],
   ["punctuation before a word", "Ana (Annie)", "AA"],
   ["a combining accent", "E\u0301lodie Roux", "E\u0301R"],

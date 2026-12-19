@@ -52,7 +52,9 @@ export function HelpPage({ communityName, questions }: { communityName?: string;
         </nav>
         {topics.map(({ id, title, questions }) => (
           <section className="panel" key={id} aria-labelledby={id}>
-            <SectionHeading><h2 id={id} tabIndex={-1}>{title}</h2></SectionHeading>
+            {id === communityTopicId
+              ? <h2 id={id} tabIndex={-1} className="mb-2 wrap-anywhere">{title}</h2>
+              : <SectionHeading><h2 id={id} tabIndex={-1}>{title}</h2></SectionHeading>}
             <div className="divide-y divide-border">
               {questions.map(({ id: answerId, question, answer }) => (
                 <details key={answerId}>

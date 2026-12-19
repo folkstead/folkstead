@@ -23,10 +23,10 @@ h2 a:hover, h3 a:hover, h2 a:focus-visible, h3 a:focus-visible { text-decoration
 /* Text roles */
 .display { font-family: var(--font-heading); font-size: var(--type-display-size); line-height: var(--type-display-line); font-weight: var(--type-display-weight); letter-spacing: -.015em; text-wrap: balance; }
 /* A label over a section, with an optional count and one link. Its heading keeps Title Case in the markup. */
-.section-heading { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--space-3); margin-bottom: var(--space-2); }
+.section-heading { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--space-1); margin-bottom: var(--space-2); }
 .section-heading > :is(h2, h3) { min-width: 0; margin: 0; color: var(--muted-foreground); font: var(--type-section-label-weight) var(--type-section-label-size)/var(--type-section-label-line) var(--font-sans); letter-spacing: .08em; text-transform: uppercase; }
-.section-heading-count { margin-inline-start: calc(-1 * var(--space-2)); color: var(--primary); font: var(--type-section-label-weight) var(--type-section-label-size)/var(--type-section-label-line) var(--font-sans); font-variant-numeric: tabular-nums; }
-.section-heading > a { display: inline-flex; align-items: center; min-height: 44px; margin-block: -12px; margin-inline-start: auto; font-size: var(--type-label-size); line-height: var(--type-label-line); font-weight: var(--type-label-weight); }
+.section-heading-count { color: var(--primary); font: var(--type-section-label-weight) var(--type-section-label-size)/var(--type-section-label-line) var(--font-sans); font-variant-numeric: tabular-nums; }
+.section-heading > a { display: inline-flex; align-items: center; justify-content: flex-end; min-width: 44px; min-height: 44px; margin-block: -12px; margin-inline-start: auto; padding-inline-start: var(--space-2); font-size: var(--type-label-size); line-height: var(--type-label-line); font-weight: var(--type-label-weight); }
 .featured-title { font-size: var(--type-featured-size); line-height: var(--type-featured-line); font-weight: var(--type-featured-weight); }
 .hint { font-size: var(--type-support-size); line-height: var(--type-support-line); font-weight: var(--type-support-weight); }
 .hint, .meta { color: var(--muted-foreground); }

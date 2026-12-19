@@ -411,6 +411,30 @@ test("featured meetup titles lead sections while linked community titles keep th
   await expect(page.getByText("Enter a title.", { exact: true })).toBeVisible();
   expect(await line()).toEqual(before);
   expect(await noOverflow(page)).toBe(true);
+
+  // No page has a long heading, a count, and a short link together yet, so fill a real one out.
+  const crowded = await page.locator(".section-heading").first().evaluate((row) => {
+    const heading = row.querySelector("h2");
+    if (!heading) throw new Error("Expected a section heading");
+    heading.textContent = "Upcoming Meetups From Every Community";
+    const count = document.createElement("span");
+    count.className = "section-heading-count";
+    count.textContent = "12";
+    const link = document.createElement("a");
+    link.href = "#all";
+    link.textContent = "All";
+    row.append(count, link);
+    const box = (element: Element) => {
+      const { top, right, bottom, left, width, height } = element.getBoundingClientRect();
+      return { top, right, bottom, left, width, height };
+    };
+    return { row: box(row), heading: box(heading), count: box(count), link: box(link) };
+  });
+  expect(crowded.count.top).toBeGreaterThanOrEqual(crowded.heading.bottom - 1);
+  expect(crowded.count.left).toBeGreaterThanOrEqual(crowded.row.left);
+  expect(crowded.link.width).toBeGreaterThanOrEqual(44);
+  expect(crowded.link.height).toBeGreaterThanOrEqual(44);
+  expect(crowded.link.right).toBeLessThanOrEqual(crowded.row.right + 0.5);
   await page.setViewportSize({ width: 1280, height: 720 });
   await goToYourCommunities(page);
   const dashboard = page.getByRole("link", { name: "Communities Dashboard", exact: true });

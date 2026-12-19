@@ -312,15 +312,20 @@ export function Chip({ tone, className = "", ...props }: ChipProps) {
 }
 
 const graphemes = new Intl.Segmenter(undefined, { granularity: "grapheme" });
+const splitGraphemes = (text: string) => Array.from(graphemes.segment(text), ({ segment }) => segment);
 
 /** The first letters of the first and last words, capitalized, or one for a single word. Emoji and punctuation count only when there is no letter or number. */
 function initials(name: string) {
   const letters = name.trim().split(/\s+/u).flatMap((word) => {
-    const letter = Array.from(graphemes.segment(word), ({ segment }) => segment).find((segment) => /^[\p{L}\p{N}]/u.test(segment));
-    return letter === undefined ? [] : [letter.toUpperCase()];
+    // A keycap emoji is a digit with U+20E3 on top.
+    const letter = splitGraphemes(word).find((segment) => /^[\p{L}\p{N}]/u.test(segment) && !segment.includes("\u20E3"));
+    if (letter === undefined) return [];
+    // Some letters have no single capital: "\u00DF" becomes "SS". Those stay as written.
+    const capital = letter.toUpperCase();
+    return [splitGraphemes(capital).length === 1 ? capital : letter];
   });
   const [first] = letters;
-  if (first === undefined) return graphemes.segment(name.trim())[Symbol.iterator]().next().value?.segment ?? "?";
+  if (first === undefined) return splitGraphemes(name.trim())[0] ?? "?";
   return letters.length > 1 ? first + (letters.at(-1) ?? "") : first;
 }
 
