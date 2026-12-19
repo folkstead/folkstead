@@ -126,7 +126,7 @@ it("blocks and unblocks from profiles even with Direct Messages off, permanently
 
   // While blocked: phone and email are hidden BOTH ways, Selected Members grants are gone, while bio and community-shared dates stay visible.
   const bobSeesAlice = await readProfile("bob", f.communityId, aliceA);
-  expect(bobSeesAlice.blockedByMe).toBe(false);
+  expect(Boolean(bobSeesAlice.blockedByMe)).toBe(false);
   expect(bobSeesAlice.fields.map(({ id }) => id).sort()).toEqual([first.bioId, first.dateId].sort());
 
   const aliceSeesBob = await readProfile("alice", f.communityId, bobA);
@@ -147,7 +147,7 @@ it("blocks and unblocks from profiles even with Direct Messages off, permanently
 
   // Community B is completely untouched by the block in Community A.
   const bobSeesAliceInB = await readProfile("bob", f.otherCommunityId, aliceB);
-  expect(bobSeesAliceInB.blockedByMe).toBe(false);
+  expect(Boolean(bobSeesAliceInB.blockedByMe)).toBe(false);
   expect(bobSeesAliceInB.fields.map(({ id }) => id).sort()).toEqual([second.emailId, second.phoneId].sort());
 
   // Unblock from profile (still with Direct Messages off): community-wide phones return, revoked Selected Members grants stay revoked.
@@ -158,7 +158,7 @@ it("blocks and unblocks from profiles even with Direct Messages off, permanently
   const bobAfterUnblock = await readProfile("bob", f.communityId, aliceA);
   expect(bobAfterUnblock.fields.map(({ id }) => id).sort()).toEqual([first.bioId, first.dateId, first.phoneId].sort());
   const aliceAfterUnblock = await readProfile("alice", f.communityId, bobA);
-  expect(aliceAfterUnblock.blockedByMe).toBe(false);
+  expect(Boolean(aliceAfterUnblock.blockedByMe)).toBe(false);
   expect(aliceAfterUnblock.fields.map(({ id }) => id)).toEqual([first.phoneId]);
 
   // Turn Direct Messages back on for subsequent tests.

@@ -587,7 +587,7 @@ export class ProfileDatesService {
         }
       }
       return {
-        displayName: subject.displayName, photoVersion: subject.storageKey === null ? null : photoVersion(subject.storageKey), owner: subject.role === "owner", ...(subject.role === "admin" ? { admin: true } : {}), isViewer, ...(!isViewer ? { blockedByMe } : {}), fields,
+        displayName: subject.displayName, photoVersion: subject.storageKey === null ? null : photoVersion(subject.storageKey), owner: subject.role === "owner", ...(subject.role === "admin" ? { admin: true } : {}), isViewer, ...(blockedByMe ? { blockedByMe: true as const } : {}), fields,
         ...(subject.showMemberSince ? { memberSince: new Intl.DateTimeFormat("en-CA", {
           timeZone: viewerCommunity.timeZone, month: "2-digit", year: "numeric",
         }).format(subject.createdAt) } : {}),
