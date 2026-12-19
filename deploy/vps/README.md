@@ -224,6 +224,8 @@ previous Folkstead SSH files before exiting.
 ## 5. Verify and close the session
 
 On the VPS, check the first-release state, table, permissions and shared baseline.
+Use the shell built-in for per-account permission checks because Ubuntu's
+uutils `test` can ignore supplementary groups.
 
 ```bash
 systemctl is-enabled folkstead.service
@@ -237,7 +239,7 @@ bad_node_entries=$(sudo find "$node_root" \
   \( ! -user root -o ! -group root -o \( ! -type l -perm /022 \) \) -print -quit)
 test -z "$bad_node_entries"
 for account in folkstead folkstead-deploy folkstead-backup; do
-  sudo -u "$account" test ! -w /opt/folkstead
+  sudo -u "$account" sh -c 'test ! -w /opt/folkstead'
   writable_node_entries=$(sudo -u "$account" find "$node_root" -writable -print -quit)
   test -z "$writable_node_entries"
 done
@@ -245,9 +247,9 @@ sudo test ! -e /opt/folkstead/releases/current/dist/api/apps/api/src/main.js
 sudo /usr/sbin/nft list table ip folkstead_egress
 sudo -l -U folkstead-deploy
 sudo stat -c '%U:%G %a %n' /var/lib/folkstead /etc/folkstead/app.env
-sudo -u folkstead-backup test -r /var/lib/folkstead
-sudo -u folkstead-backup test -x /var/lib/folkstead
-sudo -u folkstead-backup test ! -r /etc/folkstead/app.env
+sudo -u folkstead-backup sh -c 'test -r /var/lib/folkstead'
+sudo -u folkstead-backup sh -c 'test -x /var/lib/folkstead'
+sudo -u folkstead-backup sh -c 'test ! -r /etc/folkstead/app.env'
 release_entries=$(sudo find /opt/folkstead/releases -mindepth 1 -maxdepth 1 ! -name .deploy.lock -print -quit)
 test -z "$release_entries"
 preflight
