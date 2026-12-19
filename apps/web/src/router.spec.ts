@@ -5,9 +5,11 @@ it("registers every route under its id and path", () => {
   const routes = Object.values(router.routesById).map((route) => route.id + " " + route.fullPath).sort();
   // Each entry is "<route id> <full path>". The id records the parent chain, so a route moved under another parent fails here.
   expect(routes).toEqual([
+    "/account-deletion /account-deletion",
     "/dev/inbox /dev/inbox",
     "/forgot-password /forgot-password",
     "/invitations/$token /invitations/$token",
+    "/privacy /privacy",
     "/reset-password /reset-password",
     "/secure /",
     "/secure/ /",
@@ -79,6 +81,7 @@ it("registers every route under its id and path", () => {
     "/secure/staff/reports/$reportId /staff/reports/$reportId",
     "/sign-in /sign-in",
     "/sign-up /sign-up",
+    "/terms /terms",
     "__root__ /",
   ]);
 });
