@@ -488,6 +488,8 @@ jobs:
           node deploy/gce/release-smoke.ts "$extracted"
       - name: Test release activation and rollback
         run: bash deploy/gce/test-activate-release.sh
+      - name: Test production promotion
+        run: bash deploy/vps/test-promote.sh
       - name: Test SQLite backup and restore
         run: |
           if ! command -v sqlite3 >/dev/null; then
@@ -512,7 +514,7 @@ jobs:
           name: folkstead-release-${{ github.run_attempt }}
           path: ${{ runner.temp }}/folkstead.tar.gz
           if-no-files-found: error
-          retention-days: 7
+          retention-days: 90
           compression-level: 0
 
   deploy:

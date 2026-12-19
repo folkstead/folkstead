@@ -1,0 +1,51 @@
+name: Promote
+
+on:
+  workflow_dispatch:
+    inputs:
+      commit:
+        description: Full commit SHA (leave blank for the newest verified dev release)
+        required: false
+        type: string
+
+permissions:
+  contents: read
+  actions: read
+  deployments: read
+
+concurrency:
+  group: folkstead-prod
+  cancel-in-progress: false
+
+jobs:
+  promote:
+    name: Promote Folkstead
+    if: github.ref == 'refs/heads/master'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: prod
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - name: Download and verify the dev release
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REQUESTED_COMMIT: ${{ inputs.commit }}
+        run: bash deploy/vps/promote.sh prepare "$REQUESTED_COMMIT" "$RUNNER_TEMP/folkstead.tar.gz"
+      - name: Join the tailnet
+        uses: tailscale/github-action@064b10558093f38325e838ddea35486bdc6b1d5c # v4.4.0
+        with:
+          oauth-client-id: ${{ secrets.TS_OAUTH_CLIENT_ID }}
+          oauth-secret: ${{ secrets.TS_OAUTH_SECRET }}
+          tags: tag:folkstead-deploy
+          version: 1.104.4
+          use-cache: 'false'
+      - name: Activate and verify on loopback
+        env:
+          RELEASE_ID: ${{ steps.release.outputs.release_id }}
+          DEPLOY_HOST: ${{ vars.FOLKSTEAD_VPS_HOST }}
+          DEPLOY_KNOWN_HOSTS: ${{ vars.FOLKSTEAD_VPS_KNOWN_HOSTS }}
+          DEPLOY_KEY: ${{ secrets.FOLKSTEAD_DEPLOY_SSH_KEY }}
+        run: bash deploy/vps/promote.sh activate "$RELEASE_ID" "$RUNNER_TEMP/folkstead.tar.gz"
