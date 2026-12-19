@@ -153,7 +153,7 @@ else:
             for line in Path('folkstead.service').read_text().splitlines():
                 if line.startswith(('RestrictAddressFamilies=', 'SystemCall', 'NoNewPrivileges=', 'IPAddress')):
                     run += ['-p', line]
-                if line.startswith('ExecStartPre='):
+                if line.startswith('ExecStartPre=+/usr/sbin/nft '):
                     # Keep privileged nft updates inside the test namespace even if
                     # systemd changes which sandbox flags the + prefix bypasses.
                     run += ['-p', line.replace('/usr/sbin/nft', f'/usr/bin/nsenter --net={namespace} -- {nft}')
