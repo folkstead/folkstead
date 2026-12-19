@@ -42,6 +42,7 @@ CapabilityBoundingSet=
 InaccessiblePaths=-/opt/virtue-crew -/var/lib/virtue-crew -/etc/virtue-crew -/opt/medspread -/var/lib/medspread -/etc/medspread
 InaccessiblePaths=-/opt/emotiona -/var/lib/emotiona -/etc/emotiona -/usr/local/lib/emotiona -/var/lib/emotiona-deploy -/var/lib/emotiona-backup -/var/lib/emotiona-restore
 InaccessiblePaths=-/opt/emotiona-dev -/var/lib/emotiona-dev -/etc/emotiona-dev -/usr/local/lib/emotiona-dev -/var/lib/emotiona-dev-deploy -/var/lib/emotiona-dev-backup -/var/lib/emotiona-dev-restore
+InaccessiblePaths=-/etc/cloudflared
 RestrictAddressFamilies=AF_INET
 SystemCallArchitectures=native
 SystemCallFilter=~io_uring_setup

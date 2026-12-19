@@ -221,6 +221,8 @@ sudo stat -c '%U:%G %a %n' /var/lib/folkstead /etc/folkstead/app.env
 sudo -u folkstead-backup test -r /var/lib/folkstead
 sudo -u folkstead-backup test -x /var/lib/folkstead
 sudo -u folkstead-backup test ! -r /etc/folkstead/app.env
+release_entries=$(sudo find /opt/folkstead/releases -mindepth 1 -maxdepth 1 ! -name .deploy.lock -print -quit)
+test -z "$release_entries"
 preflight
 test -z "$(ss -H -ltn '( sport = :3082 )')"
 emotiona_units >"$baseline/emotiona-units.after"
@@ -228,8 +230,10 @@ diff -u "$baseline/emotiona-units" "$baseline/emotiona-units.after"
 ```
 
 From a second tailnet session using the deployment key, set `deploy_key` to
-its private key path and `vps_addr` to the VPS tailnet IPv4 address. These
-commands exercise denials without sending a release.
+its private key path and `vps_addr` to the VPS tailnet IPv4 address. Run the
+empty-input activation check only on the fresh host, after the empty releases
+directory check above. The activator prunes older release directories before
+reading the archive.
 
 ```bash
 target="folkstead-deploy@$vps_addr"
@@ -237,11 +241,19 @@ options=(-i "$deploy_key" -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeo
 ssh "${options[@]}" -nT "$target" id
 sftp "${options[@]}" -b /dev/null "$target"
 ssh "${options[@]}" -W 127.0.0.1:3082 "$target"
+ssh "${options[@]}" -nT "$target" 'activate 0000000000000000000000000000000000000000-1'
 ```
 
 Expect `id` to exit 2 with “Expected activate”, SFTP to fail after SSH
 authentication, and forwarding to fail as administratively prohibited. A
 connection or authentication failure alone does not verify the restrictions.
+The last command should authenticate, reach the forced activator and exit
+nonzero with a gzip or tar empty-input error. The activator reads the release
+archive from stdin, which `-n` connects to `/dev/null`. This checks that the
+SSH session works with the egress policy loaded. The Folkstead `skuid` filter
+matches only Folkstead-owned sockets, while the SSH connection uses sshd's
+root-owned socket.
+
 Confirm Emotiona's public health and units match the session baseline and
 repeat its dev health check if applicable. Keep the initial admin session
 until the SSH checks pass. Preserve the SSH and service diffs with the
