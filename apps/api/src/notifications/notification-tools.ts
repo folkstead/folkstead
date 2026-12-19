@@ -7,7 +7,7 @@ import { isCommunityHomeNotificationPath } from "#contracts/notification-path";
 import { effectiveNotificationDetail } from "#contracts/notifications";
 import type { NotificationCategories } from "#contracts/notifications";
 import { activeCommunityMember, activePlatformAccount, DATABASE, featureEnabled, MembershipGuard } from "#platform/api";
-import type { Database } from "#platform/api";
+import type { Database, FeatureRow, MemberAccessStatusSource } from "#platform/api";
 import { community, membership, user } from "#platform/api/schema";
 import { dailyCheckIn, notificationLimit, notificationPreference, notificationPrompt, notificationTest, pushDevice, pushJob } from "../db/schema/notifications.js";
 import { activePushSession, PushDevices } from "./push-devices.js";
@@ -18,7 +18,7 @@ const weekMs = 7 * 24 * 60 * 60 * 1_000;
 const testLifetimeMs = 60 * 60 * 1_000;
 type Reader = Pick<Database, "select">;
 type Device = typeof pushDevice.$inferSelect;
-type Community = typeof community.$inferSelect;
+type Community = FeatureRow & { id: string };
 const actor = alias(membership, "test_actor");
 const actorAccount = alias(user, "test_actor_account");
 
@@ -72,6 +72,21 @@ function reachableDevices(db: Reader, current: Community, now: Date, memberId?: 
       or(isNull(notificationPreference.muted), eq(notificationPreference.muted, false))))
     .orderBy(asc(membership.displayName), asc(membership.id), asc(pushDevice.id)).all()
     .filter((row) => optedIn(row.device, current, row, now));
+}
+
+/**
+ * Whether the community can notify each member, for Member Access. Unlike {@link NotificationTools.reachability}, it leaves out
+ * quiet hours and pauses: an answer that changed with them would show admins a member's private timing. A suspended member gets no
+ * notifications from the community, so they are not reachable.
+ */
+export function notificationsAccessStatus(devices: Pick<PushDevices, "availability">): MemberAccessStatusSource {
+  return {
+    statuses(db, { community: current, subjectIds, now }) {
+      if (devices.availability() !== "available") return new Map();
+      const reachable = new Set(reachableDevices(db, current, now).map(({ member }) => member.id));
+      return new Map(subjectIds.map((id) => [id, { notificationsStatus: reachable.has(id) ? "reachable" : "not-reachable" }]));
+    },
+  };
 }
 
 export function eligibleNotificationTest(db: Reader, device: Device, id: string, now: Date) {

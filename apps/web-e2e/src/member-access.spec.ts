@@ -1,3 +1,4 @@
+import { createECDH, randomBytes } from "node:crypto";
 import { expect, test } from "@playwright/test";
 import { communitySwitcherButton, createCommunity, createCommunityWithApi, invite, inviteWithApi, join, joinWithApi, post, signIn, signOut, signUp } from "./fixtures.js";
 
@@ -39,6 +40,78 @@ test("shows a date only in the community the member opened at phone width", asyn
     await expect(libraryNeighbor.getByText("No activity recorded", { exact: true })).toBeVisible();
     await expect(libraryNeighbor.locator("time")).toHaveCount(0);
     await expect(access.getByText("Garden Neighbor")).toHaveCount(0);
+  } finally {
+    await memberContext.close();
+  }
+});
+
+test("shows setup, usual times, and notifications for active and suspended members at phone and desktop widths", async ({ page, browser, baseURL }) => {
+  if (!baseURL) throw new Error("Missing journey base URL");
+  const headers = { origin: new URL(baseURL).origin };
+  const memberEmail = "access-status-browser-member@example.test";
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signUp(page, "access-status-browser-owner@example.test");
+  const garden = await createCommunityWithApi(page, "Status Garden", "Garden Owner");
+  const invitation = await inviteWithApi(page, garden.id, memberEmail);
+  const memberContext = await browser.newContext({ baseURL });
+  try {
+    const member = await memberContext.newPage();
+    await signUp(member, memberEmail);
+    await joinWithApi(member, invitation, "Alexandria Montgomery-Featherstonehaugh");
+    const access = page.getByRole("region", { name: "Member Access", exact: true });
+    const row = access.getByRole("listitem").filter({ hasText: "Alexandria" });
+    const expectStatus = async (setup: string, usualTimes: string, notifications: string) => {
+      const facts = row.locator("dl > div");
+      await expect(facts).toHaveCount(4);
+      for (const [index, [label, value]] of [["Setup", setup], ["Usual times", usualTimes], ["Notifications", notifications]].entries()) {
+        await expect(facts.nth(index + 1).getByRole("term")).toHaveText(label ?? "");
+        await expect(facts.nth(index + 1).getByRole("definition")).toHaveText(value ?? "");
+      }
+      await expect(facts.first()).toContainText("Last active");
+    };
+    const expectFits = async () => {
+      for (const width of [320, 390, 1280]) {
+        await page.setViewportSize({ width, height: 844 });
+        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+        const boxes = await row.locator("dl > div").evaluateAll((facts) => facts.map((fact) => {
+          const { top, right } = fact.getBoundingClientRect();
+          return { top, right, clipped: fact.scrollWidth > fact.clientWidth };
+        }));
+        expect(boxes.every(({ right, clipped }) => right <= width && !clipped)).toBe(true);
+        // Two columns on a phone, and one line of four on a wide screen.
+        expect(new Set(boxes.map(({ top }) => Math.round(top))).size).toBe(width === 1280 ? 1 : 2);
+      }
+      await page.setViewportSize({ width: 390, height: 844 });
+    };
+
+    await page.goto(`/c/${garden.slug}/admin/members-and-invitations`);
+    await expectStatus("Complete", "Not set", "Not reachable");
+    await expectFits();
+
+    const times = await member.request.put("/api/account/usual-times", { headers, data: { slots: [{ day: "sat", part: "morning" }] } });
+    expect(times.status()).toBe(200);
+    const device = await member.request.put("/api/notifications/device", { headers, data: {
+      endpoint: "https://updates.push.services.mozilla.com/wpush/v2/" + randomBytes(32).toString("base64url"), expirationTime: null,
+      keys: { p256dh: createECDH("prime256v1").generateKeys().toString("base64url"), auth: randomBytes(16).toString("base64url") },
+    } });
+    expect(device.status()).toBe(200);
+    await page.reload();
+    await expectStatus("Complete", "Set", "Reachable");
+
+    // A setup request shows at once and leaves the open row as it was.
+    await access.getByRole("button", { name: "Manage Alexandria Montgomery-Featherstonehaugh", exact: true }).click();
+    await access.getByRole("button", { name: "Ask to repeat setup", exact: true }).click();
+    await expect(page.getByText("Reminder requested.", { exact: true })).toBeVisible();
+    await expectStatus("Asked to repeat", "Set", "Reachable");
+    await expectFits();
+
+    await access.getByRole("button", { name: "Suspend access", exact: true }).click();
+    await access.getByRole("button", { name: "Confirm suspension", exact: true }).click();
+    await expect(page.getByText("Alexandria Montgomery-Featherstonehaugh’s access suspended.", { exact: true })).toBeVisible();
+    await access.getByRole("button", { name: "Suspended", exact: true }).click();
+    await expectStatus("Complete", "Set", "Not reachable");
+    await expectFits();
+    await expect(access.getByText(/\bterms\b/i)).toHaveCount(0);
   } finally {
     await memberContext.close();
   }

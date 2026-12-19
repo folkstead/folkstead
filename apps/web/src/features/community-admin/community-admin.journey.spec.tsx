@@ -2,6 +2,8 @@ import { expect, it, vi } from "vitest";
 import { setDisplayMode } from "#platform/web";
 import { container, visit, interact, element, button, first, second, mockApi, remountRoot } from "../../journey-harness";
 
+const noStatus = { lastActiveOn: null, setupStatus: "pending", usualTimesSet: false, notificationsStatus: "unknown" };
+
 it("refreshes member access without showing an older roster after a suspension", async () => {
   const base = "/api/communities/" + first.id;
   const active = { membershipId: second.id, displayName: "Neighbor", role: "member", status: "active", accessVersion: 0 };
@@ -18,7 +20,7 @@ it("refreshes member access without showing an older roster after a suspension",
         delayNextRead = false;
         return olderRead.promise;
       }
-      return Response.json({ members: rows.map((row) => ({ ...row, lastActiveOn: null })) });
+      return Response.json({ members: rows.map((row) => ({ ...row, ...noStatus })) });
     }
     if (url === base + "/members/" + active.membershipId + "/access" && options?.method === "PATCH") {
       rows = [suspended];
@@ -36,7 +38,7 @@ it("refreshes member access without showing an older roster after a suspension",
   delayNextRead = true;
   await interact(() => { void app.invalidate(); });
   await interact(() => button("Confirm suspension")?.click());
-  await interact(() => olderRead.resolve(Response.json({ members: [{ ...active, lastActiveOn: null }] })));
+  await interact(() => olderRead.resolve(Response.json({ members: [{ ...active, ...noStatus }] })));
   expect(button("Manage")).toBeUndefined();
   await interact(() => button("Suspended")?.click());
   await interact(() => button("Manage")?.click());
@@ -263,7 +265,7 @@ it("shows member access as a switch with avatar rows, status chips, and an in-ro
     if (url === "/api/session") return Response.json({ id: "north", email: "north@example.test" });
     if (url === "/api/communities/" + first.slug) return Response.json(first);
     if (url === base + "/invitations") return Response.json([]);
-    if (url === base + "/members/access") return Response.json({ members: rows.map((row) => ({ ...row, lastActiveOn: "2026-12-14" })) });
+    if (url === base + "/members/access") return Response.json({ members: rows.map((row) => ({ ...row, ...noStatus, lastActiveOn: "2026-12-14" })) });
     if (url === base + "/members/" + active.membershipId + "/access" && options?.method === "PATCH") {
       rows = [{ ...active, status: "suspended", accessVersion: 1 }];
       return Response.json(rows[0]);
@@ -278,7 +280,7 @@ it("shows member access as a switch with avatar rows, status chips, and an in-ro
   const row = element(".member-row", HTMLElement);
   expect(row.querySelectorAll('.avatar[aria-hidden="true"]')).toHaveLength(1);
   expect(row.querySelector('.chip[data-tone="success"]')?.textContent).toBe("Active");
-  expect(row.querySelector("time")?.dateTime).toBe("2026-12-14");
+  expect(element(".member-access-facts time", HTMLTimeElement).dateTime).toBe("2026-12-14");
   const manage = row.querySelector<HTMLButtonElement>('button[aria-label="Manage Neighbor"]');
   expect(manage?.textContent).toBe("Manage");
   await interact(() => manage?.click());
@@ -296,6 +298,53 @@ it("shows member access as a switch with avatar rows, status chips, and an in-ro
   expect(document.activeElement).toBe(document.getElementById("member-access-heading"));
   await interact(() => { void app.navigate({ to: "/communities" }); });
   expect(container.querySelector(".toast")?.textContent).toBe("");
+});
+
+it("shows each member’s setup, usual times, and notifications, and a setup request as soon as it is sent", async () => {
+  const base = "/api/communities/" + first.id;
+  const member = { ...noStatus, membershipId: second.id, displayName: "Neighbor", role: "member", status: "active", accessVersion: 0 };
+  let rows = [
+    { ...member, setupStatus: "complete", usualTimesSet: true, notificationsStatus: "reachable" },
+    { ...member, membershipId: crypto.randomUUID(), displayName: "Away", status: "suspended", notificationsStatus: "not-reachable" },
+  ];
+  let failRead = false;
+  const sent: unknown[] = [];
+  vi.stubGlobal("fetch", (url: string, options?: RequestInit) => {
+    if (url === "/api/session") return Response.json({ id: "north", email: "north@example.test" });
+    if (url === "/api/communities/" + first.slug) return Response.json(first);
+    if (url === base + "/invitations") return Response.json([]);
+    if (url === base + "/members/access") return failRead ? new Response(null, { status: 503 }) : Response.json({ members: rows });
+    if (url === base + "/members/" + member.membershipId + "/reminders" && options?.method === "POST") {
+      sent.push(JSON.parse(typeof options.body === "string" ? options.body : "null"));
+      return new Response(null, { status: 204 });
+    }
+    throw new Error("Unexpected API path " + url);
+  });
+  const facts = () => Array.from(container.querySelectorAll(".member-access-facts > div"),
+    (fact) => [fact.querySelector("dt")?.textContent, fact.querySelector("dd")?.textContent]);
+  await visit("/c/sunday-table/admin/members-and-invitations");
+  const ready = [["Last active", "No activity recorded"], ["Setup", "Complete"], ["Usual times", "Set"], ["Notifications", "Reachable"]];
+  expect(facts()).toEqual(ready);
+
+  await interact(() => button("Manage")?.click());
+  failRead = true;
+  await interact(() => button("Ask to repeat setup")?.click());
+  expect(facts()).toEqual(ready);
+  expect(container.querySelector('.member-access [role="alert"]')?.textContent ?? "").toBe("");
+  failRead = false;
+  rows = rows.map((row) => ({ ...row, ...(row.status === "active" ? { setupStatus: "reprompted" } : {}) }));
+  await interact(() => button("Ask to repeat setup")?.click());
+  expect(sent).toEqual(Array(2).fill({ kind: "setup", expectedAccessVersion: 0 }));
+  expect(facts()[1]).toEqual(["Setup", "Asked to repeat"]);
+  expect(button("Close")).toBeDefined();
+  expect(container.querySelector(".toast")?.textContent).toBe("Reminder requested.");
+
+  await interact(() => button("Suspended")?.click());
+  expect(facts()).toEqual([["Last active", "No activity recorded"], ["Setup", "Not complete"], ["Usual times", "Not set"], ["Notifications", "Not reachable"]]);
+  rows = rows.map((row) => ({ ...row, notificationsStatus: "unknown" }));
+  remountRoot();
+  await visit("/c/sunday-table/admin/members-and-invitations");
+  expect(facts()[3]).toEqual(["Notifications", "Unknown"]);
 });
 
 function mockFeatures(mode: "on" | "off", locked?: "release" | "plan") {

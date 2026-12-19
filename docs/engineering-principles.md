@@ -58,9 +58,10 @@ An owner can switch optional features on and off; see
 or not.
 
 - **Core owns a fixed set of extension points:** tabs, Home cards, unread
-  totals, member badges (on a directory row and on a profile), member settings,
-  admin pages, things shareable into Chat, automatic posts in Chat, and member
-  lifecycle (joined, left, suspended, blocked).
+  totals, member badges (on a directory row and on a profile), member statuses
+  in Member Access, member settings, admin pages, things shareable into Chat,
+  automatic posts in Chat, and member lifecycle (joined, left, suspended,
+  blocked).
 - **A new extension point needs two features that use it** and is designed from
   those two. Until a second arrives, the first keeps a declared `requires` or
   an interface it owns itself, as Meetups owns `MEETUP_CHAT`. Member badges are

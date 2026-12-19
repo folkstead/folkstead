@@ -17,8 +17,8 @@ export { CommunityPhotoFiles, encodePhoto, photoVersion } from "./community-phot
 export type { PhotoShape } from "./community-photos.js";
 export type { FeatureRow } from "./features.js";
 export { areaEnabled, communitiesWithArea, communitiesWithFeature, communityFeatureAccess, communityFeatures, featureChosen, featureEnabled, requireFeature, storedFeatureAvailability, storedFeatureSwitches, storedTabOrder } from "./features.js";
-export { MEMBER_BADGES, MEMBER_BLOCKS, MEMBER_LIFECYCLE, memberExtensions, MemberBadges, MemberLifecycle, MemberVisibility } from "./member-extensions.js";
-export type { MemberBadgeAsk, MemberBadgeSource, MemberBlocks, MemberLifecycleSource } from "./member-extensions.js";
+export { MEMBER_ACCESS_STATUS, MEMBER_BADGES, MEMBER_BLOCKS, MEMBER_LIFECYCLE, MemberAccessStatuses, memberExtensions, MemberBadges, MemberLifecycle, MemberVisibility } from "./member-extensions.js";
+export type { MemberAccessStatus, MemberAccessStatusAsk, MemberAccessStatusSource, MemberBadgeAsk, MemberBadgeSource, MemberBlocks, MemberLifecycleSource } from "./member-extensions.js";
 export { AUTOMATIC_POSTS, quietAutomaticPosts } from "./automatic-posts.js";
 export type { AutomaticPost, AutomaticPostCommunity, AutomaticPosts, AutomaticPostWithdrawal } from "./automatic-posts.js";
 export { ScheduledPosts, ScheduledPostsModule } from "./scheduled-posts.js";

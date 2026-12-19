@@ -30,7 +30,7 @@ import { openDatabase } from "./db/database.js";
 import { InvitationsModule } from "#invitations/api";
 import { activityIdeasLifecycle, meetupMemberLifecycle, MeetupsAreaSource, MeetupsModule, MeetupPhotosShareable, MeetupsShareable, quickInviteLifecycle, QuickInviteShareable } from "#meetups/api";
 import { profileDatesLifecycle, ProfileDatesModule, seedDefaultProfileFields } from "#profile-dates/api";
-import { availableToCallBadge, availableToCallLifecycle, UsualTimesModule } from "#usual-times/api";
+import { availableToCallBadge, availableToCallLifecycle, usualTimesAccessStatus, UsualTimesModule } from "#usual-times/api";
 import { MembersModule, ProfilePhotoService } from "#members/api";
 import { memberRemovalLifecycle } from "./members/member-removal-lifecycle.js";
 import type { TestInbox } from "./mail/mail.service.js";
@@ -46,7 +46,7 @@ import { NotificationsController } from "./notifications/notifications.controlle
 import { PushDevices } from "./notifications/push-devices.js";
 import { PushFocus } from "./notifications/push-focus.js";
 import { syntheticPushProvider, webPushProvider } from "./notifications/push-provider.js";
-import { NotificationTools } from "./notifications/notification-tools.js";
+import { notificationsAccessStatus, NotificationTools } from "./notifications/notification-tools.js";
 import type { PushProvider } from "./notifications/push-provider.js";
 import { queueQuickInvitePush } from "./notifications/quick-invite-alert.js";
 import { queueChatPostPush, queueReactionPush } from "./notifications/chat-alert.js";
@@ -97,9 +97,12 @@ class AppModule {
     auth: PlatformAuth,
     testPush?: PushProvider,
   ): DynamicModule {
-    // What features add to members, bound once: who blocks whom, the badges beside a name, and what a feature does when a member's access changes.
+    const pushDevices = new PushDevices(database.db, config);
+    // What features add to members, bound once: who blocks whom, the badges beside a name, the statuses in Member Access, and what a
+    // feature does when a member's access changes.
     const members = memberExtensions({
       blocks: directMessageBlocks, badges: [availableToCallBadge],
+      accessStatus: [usualTimesAccessStatus, notificationsAccessStatus(pushDevices)],
       lifecycle: [profileDatesLifecycle, availableToCallLifecycle, chatLifecycle, directMessageLifecycle, activityIdeasLifecycle,
         meetupMemberLifecycle, quickInviteLifecycle, memberRemovalLifecycle],
     });
@@ -109,7 +112,6 @@ class AppModule {
     const scheduled = ScheduledPostsModule.register(database.db, chatPosts);
     const photos = MessagePhotosModule.register(database.db, config);
     const conversations = ConversationsModule.register(database.db, auth, photos);
-    const pushDevices = new PushDevices(database.db, config);
     const pushFocus = new PushFocus();
     const push = pushDevices.availability() === "available"
       ? testPush ?? (config.webPush === "web" ? webPushProvider(config.origin) : syntheticPushProvider)
