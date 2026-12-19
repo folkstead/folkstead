@@ -921,6 +921,105 @@ Rules:
   Account claims, real-data rehearsal, and redirects require separate
   authorization.
 
+### Slice 24 · Carry Over Yes Replies on Same-Day Time Change
+
+- **Status:** authorized on Dec 18, 2026
+- **Depends on:** meeting-slot-discovery/1
+- **Merge:** on green
+- **Parity:** M8
+
+Reference: Virtue Crew’s `scheduleCoverage` and `saveProposal` in
+[`server/src/meetups.ts`](https://github.com/octadecimal/virtue-crew/blob/71c6764517b55f441280e99d41a2d116b75b2beb/server/src/meetups.ts#L769-L960)
+(decision 58).
+
+**Outcome** When an organizer moves a Meetup to a different time on the **same
+calendar day** in an unchanged planning time zone, `Yes` replies whose member’s
+saved usual times still cover the new window carry over to the new proposal
+revision.
+
+- Applies only when just `startAt`, `durationMinutes`, and/or `arrivalNote`
+  changed, the planning zone is unchanged, and the old and new start instants
+  fall on the same calendar day in that planning zone. Mode, location, or
+  meeting-link changes still require fresh replies from everyone.
+- `libs/meetups/api` imports a small transaction-aware reader from
+  `#usual-times/api` (core library). A `Yes` reply carries over only if the
+  member has a saved time zone and saved usual times covering every day part
+  the new window touches in their own zone; members without a saved zone or
+  matching day parts, plus all `Maybe` and `No` respondents, must reply again.
+- The Meetup still returns to `proposed` (confirming again queues reminders for
+  carried replies), and Welcome Buddy pairings still end on time changes.
+  Carried replies preserve their participation mode.
+- Withdraw attendance notices only for non-carried members; move unpublished
+  due times for carried members to the new proposal revision and arm the
+  attendance timer.
+- Change notices tell carried members “Your Yes still stands.” while telling
+  non-carried `Yes`/`Maybe` respondents to reply again; never explain to the
+  organizer why a particular reply carried over.
+- Privacy note: carrying over a named `Yes` can hint that a member’s usual
+  times cover the new time; disclose this on Usual Times and in
+  [Meeting slot discovery](meeting-slot-discovery.md).
+
+**Verify** Same-day move carrying matching `Yes` replies while resetting
+non-matching `Yes`, `Maybe`, and `No`; cross-day, zone, mode, or place changes
+resetting everyone; attendance notices preserved for carried members and
+withdrawn for others; reminders queued on re-confirmation; and phone-width
+notice copy.
+
+### Slice 25 · Community Live Updates Stream and Meetup Pages
+
+- **Status:** authorized on Dec 18, 2026
+- **Merge:** on green
+- **Parity:** M14
+
+Reference: Virtue Crew’s `/meetups/events` SSE stream in
+[`server/src/meetups.ts`](https://github.com/octadecimal/virtue-crew/blob/71c6764517b55f441280e99d41a2d116b75b2beb/server/src/meetups.ts#L1784-L1860)
+and `useMeetupEvents` in [`client/src/meetups.tsx`](https://github.com/octadecimal/virtue-crew/blob/71c6764517b55f441280e99d41a2d116b75b2beb/client/src/meetups.tsx#L194-L235)
+(decision 59).
+
+**Outcome** Open Meetup detail and list pages update live without a manual
+reload, using one shared community-scoped SSE wakeup stream per tab.
+
+- Add `CommunityWakeups` in `#platform/api` and a single
+  `GET /api/communities/:id/events` SSE endpoint opened by the community frame
+  (keeping HTTP/1.1 connection usage bounded alongside Chat streams and working
+  even when Chat or Meetups is off).
+- Enforce `X-Folkstead-Account` / `?account=` stale-tab validation, active
+  membership re-checks on heartbeat and delivery, and graceful shutdown.
+- Emit topic-only wakeups (`meetups`, `home`, `quick-invites`,
+  `activity-ideas`, `discussions`) after commit. Never broadcast private
+  welcome-buddy or private-feedback changes globally (notify only the specific
+  participants), and never include entity IDs that could leak blocked items.
+- On open Meetup list and detail pages, debounce refreshes with small jitter
+  in visible tabs and on reconnect; never overwrite an in-progress RSVP or edit
+  draft, instead surfacing a quiet inline update prompt when the underlying
+  Meetup revision changed.
+
+**Verify** Live updates on open Meetup list and detail pages across two
+sessions (RSVP, confirm, edit, cancel, photo, welcome), draft preservation,
+stale-tab refusal, community isolation, and clean disconnect on navigation or
+community switch.
+
+### Slice 26 · Live Updates on Home, Quick Invites, Activity Ideas, and Discussions
+
+- **Status:** authorized on Dec 18, 2026
+- **Depends on:** Slice 25, community-dashboard/4
+- **Merge:** on green
+- **Parity:** M14
+
+**Outcome** Connect Community Home (priorities, unread counts, recent
+activity), Quick Invites, Activity Ideas, and Discussions to the shared
+community live-updates stream from Slice 25 so open pages across the community
+stay fresh without reloading.
+
+- Publish post-commit topic wakeups for Quick Invites, Activity Ideas,
+  Discussions, Announcements, and Chat activity affecting Home.
+- Subscribe visible tabs via the shared community stream context with debounced
+  refreshes and draft preservation.
+
+**Verify** Live updates across two sessions on Home (new announcement, new
+Meetup, recent activity), Quick Invites, Activity Ideas, and Discussions, with
+community isolation and no draft loss.
+
 ## Later candidates and boundaries
 
 Slices 8 to 15 and 18 to 23 above supersede the parts of this section about activity ideas,

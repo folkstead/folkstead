@@ -284,19 +284,39 @@ patterns above. It differs on purpose:
 
 ## Slice 4 — Recent Community Activity
 
-- **Status:** proposed
-- **Depends on:** Slice 1, Slice 2
-- **Gates:** a decision that the feed adds value beyond those summaries
+- **Status:** authorized on Dec 18, 2026
+- **Depends on:** Slice 1, Slice 2, community-admin/17
+- **Merge:** on green
 - **Parity:** H4
 
-Consider a bounded, newest-first list of recent Announcements and Meetup
-posts, with each entry linking to an authorized source. Decide the event
-types, time window, and whether to include an Announcement excerpt during
-slice review. Verify that removed items disappear, ordering is stable, and
-members in a quiet community can still reach the source views. Attendance,
-new-member activity, and Profile Date celebrations require separate product
-and privacy decisions. Virtual joining controls, personal reminders, activity
-ideas, and dashboard customization are outside this draft.
+Reference: Virtue Crew’s [`server/src/home.ts`](https://github.com/octadecimal/virtue-crew/blob/71c6764517b55f441280e99d41a2d116b75b2beb/server/src/home.ts#L24-L110)
+and [`client/src/home.tsx`](https://github.com/octadecimal/virtue-crew/blob/71c6764517b55f441280e99d41a2d116b75b2beb/client/src/home.tsx#L224-L253)
+(decision 56).
+
+**Outcome** Home shows **Recent Activity**, a bounded, newest-first list of up
+to 30 recent public community events within the last 30 days, linking to each
+authorized source view.
+
+- Extend `AreaSource` with an optional `activity?(tx, viewer, since, limit)`
+  method so Chat and Meetups each contribute up to 30 typed items and Core
+  merges, sorts newest-first with deterministic tie-breaking, and trims to 30.
+- Included activity types (each gated on its own feature switch, consent, and
+  block filtering): Announcements (with plain-text Markdown excerpt up to 160
+  characters, respecting the viewer’s Chat history floor), member join notices,
+  consented Profile Date celebrations, newly proposed/confirmed Meetups (at
+  most one entry per standing series so automatic refill never floods Home),
+  open Quick Invites, open Activity Ideas, and grouped consented Meetup
+  attendance.
+- Leave out generic “Meetup updated” rows in this slice because **Updates to
+  Your Meetups** already delivers recipient-scoped change notices.
+- Exclude items from blocked or inactive members, removed announcements, and
+  disabled features. Keep personal priorities above Recent Activity on phones,
+  and show a calm empty state with links to source views in a quiet community.
+
+**Verify** API and browser checks at phone and desktop widths covering 30-item
+cap and 30-day window, feature switches, Chat history floor, series anti-flood,
+block filtering, removed announcements disappearing, community isolation, and
+quiet-community empty state.
 
 ## Confirmed Slice 1 decisions
 

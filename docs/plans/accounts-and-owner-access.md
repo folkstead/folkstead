@@ -1,6 +1,6 @@
 # Accounts and owner access
 
-**Status:** proposed
+**Status:** active
 
 Shared login, community identities, lifecycle defaults, retention defaults, and
 support access for reports are confirmed; operational details are open. No slice
@@ -190,6 +190,50 @@ menu, following the [lifecycle defaults](#confirmed-lifecycle-defaults).
 **Verify** Each kind of proof; the last-owner block; every community's data
 for that person; sessions ended on other devices; and a restore that does not
 bring the account back.
+
+### Slice 4 · Guided Setup Wizard and Admin Re-Prompt
+
+- **Status:** authorized on Dec 18, 2026
+- **Depends on:** community-admin/14, notifications/5
+- **Merge:** on green
+- **Parity:** J3
+
+Reference: Virtue Crew’s [`client/src/setup.tsx`](https://github.com/octadecimal/virtue-crew/blob/71c6764517b55f441280e99d41a2d116b75b2beb/client/src/setup.tsx)
+and admin re-prompt in [`client/src/admin.tsx`](https://github.com/octadecimal/virtue-crew/blob/71c6764517b55f441280e99d41a2d116b75b2beb/client/src/admin.tsx#L1391-L1405)
+(decision 54).
+
+**Outcome** New accounts and newly joined community members get a resumable
+guided setup checklist, and community admins can ask an active member to repeat
+community setup.
+
+- **Account setup** (`/account/setup`): resumable checklist covering Usual
+  Times, Device Notifications (when available), and Sign-in & Recovery options
+  (passkey / verified email). State derives from real saved data, storing only
+  explicit skips and completion on the account.
+- **Community setup** (`/c/:slug/setup`): resumable checklist scoped to one
+  membership covering display name & profile photo, community profile fields,
+  Usual Times (if unset), and community notification settings. State derives
+  from real saved data, storing only explicit skips and completion on the
+  membership. For brand-new invitees, account and community steps flow as one
+  seamless sequence.
+- **Completion & backfill:** setup completes when every available step is done
+  or explicitly skipped; fields marked required later do not reopen completed
+  setup. The migration backfills existing active accounts and memberships as
+  setup-complete so current members are not prompted unexpectedly.
+- **No duplicate Home prompts:** while community setup is open or re-prompted
+  for a membership, Home shows the setup resume card in place of the separate
+  required-profile card, usual-times setup reminder, and notification opt-in
+  prompt (without calling the weekly notification prompt claim endpoint).
+- **Admin re-prompt:** extend `member_reminder` with a `setup` kind (rebuilding
+  its CHECK constraint), reusing `memberReminders` permission, deduplication,
+  suspension cleanup, and permanent-removal cleanup. Re-prompting reaches only
+  the selected active member in that community and clears when they complete or
+  dismiss setup there.
+
+**Verify** Account creation setup, community join setup (including resumability
+across reloads), existing-member backfill, suppression of duplicate Home cards,
+admin re-prompt scoped to one member and one community, suspension/removal
+cleanup, and phone-width layout.
 
 ## Details still to design
 
