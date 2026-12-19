@@ -178,7 +178,11 @@ result in [Reference findings](reference-findings.md).
 
 ### Slice 1: Shared visual language
 
-- **Status:** proposed
+- **Status:** in progress
+- **Merge:** after testing
+
+Picked for a build from merged Plan PR https://github.com/folkstead/folkstead/pull/385 (0c0b346cedaedfb279a6e3b25c0bb537fc4b6956) on
+Dec 19, 2026.
 
 Mockup: [Shared visual language](mockups/mobile-redesign/1.html)
 
@@ -205,7 +209,11 @@ missing pair and run `community-themes` and `display-mode`. At 390px, Home, a Me
 
 ### Slice 2: Near-time dates
 
-- **Status:** proposed
+- **Status:** in progress
+- **Merge:** after testing
+
+Picked for a build from merged Plan PR https://github.com/folkstead/folkstead/pull/385 (0c0b346cedaedfb279a6e3b25c0bb537fc4b6956) on
+Dec 19, 2026.
 
 **Outcome** Dates read the way people say them wherever the exact date is not the point.
 
@@ -230,9 +238,13 @@ advances an open page. Run `recent-activity`, `discussion-activity`, `quick-invi
 
 ### Slice 3: Phone bars and masthead
 
-- **Status:** proposed
+- **Status:** in progress
 - **Depends on:** Slice 1
 - **Parity:** X1
+- **Merge:** after testing
+
+Picked for a build from merged Plan PR https://github.com/folkstead/folkstead/pull/385 (0c0b346cedaedfb279a6e3b25c0bb537fc4b6956) on
+Dec 19, 2026.
 
 Mockup: [Phone bars and masthead](mockups/mobile-redesign/3.html)
 
@@ -272,9 +284,13 @@ appears and nothing moves.
 
 ### Slice 4: Sheets, tray, and tab bar
 
-- **Status:** proposed
+- **Status:** in progress
 - **Depends on:** Slice 3
 - **Parity:** X1
+- **Merge:** after testing
+
+Picked for a build from merged Plan PR https://github.com/folkstead/folkstead/pull/385 (0c0b346cedaedfb279a6e3b25c0bb537fc4b6956) on
+Dec 19, 2026.
 
 Mockup: [Sheets, tray, and tab bar](mockups/mobile-redesign/4.html)
 
@@ -304,9 +320,13 @@ the tabs, and typing in the last field never hides it.
 
 ### Slice 5: Meetup page and one-tap reply
 
-- **Status:** proposed
+- **Status:** in progress
 - **Depends on:** Slice 2, Slice 4
 - **Parity:** M1, M6, M7
+- **Merge:** after testing
+
+Picked for a build from merged Plan PR https://github.com/folkstead/folkstead/pull/385 (0c0b346cedaedfb279a6e3b25c0bb537fc4b6956) on
+Dec 19, 2026.
 
 Mockup: [Meetup page and one-tap reply](mockups/mobile-redesign/5.html)
 
@@ -358,9 +378,13 @@ the result once.
 
 ### Slice 6: Community Home
 
-- **Status:** proposed
+- **Status:** in progress
 - **Depends on:** Slice 5
 - **Parity:** H1, H2, H3, H4, H5, H6, H7
+- **Merge:** after testing
+
+Picked for a build from merged Plan PR https://github.com/folkstead/folkstead/pull/385 (0c0b346cedaedfb279a6e3b25c0bb537fc4b6956) on
+Dec 19, 2026.
 
 Mockup: [Community Home](mockups/mobile-redesign/6.html)
 
@@ -397,9 +421,13 @@ Leave and return: the second is the feature. At 320px an empty community shows t
 
 ### Slice 7: Meetups page
 
-- **Status:** proposed
+- **Status:** in progress
 - **Depends on:** Slice 6, Slice 9
 - **Parity:** H2, M9
+- **Merge:** after testing
+
+Picked for a build from merged Plan PR https://github.com/folkstead/folkstead/pull/385 (0c0b346cedaedfb279a6e3b25c0bb537fc4b6956) on
+Dec 19, 2026.
 
 Mockup: [Meetups page](mockups/mobile-redesign/7.html)
 
@@ -429,9 +457,13 @@ last row scrolls clear of Propose.
 
 ### Slice 8: Propose and edit forms
 
-- **Status:** proposed
+- **Status:** in progress
 - **Depends on:** Slice 2, Slice 4
 - **Parity:** M1, M7, M9
+- **Merge:** after testing
+
+Picked for a build from merged Plan PR https://github.com/folkstead/folkstead/pull/385 (0c0b346cedaedfb279a6e3b25c0bb537fc4b6956) on
+Dec 19, 2026.
 
 Mockup: [Propose and edit forms](mockups/mobile-redesign/8.html)
 
@@ -462,8 +494,12 @@ Title.
 
 ### Slice 9: Communities Dashboard
 
-- **Status:** proposed
+- **Status:** in progress
 - **Depends on:** Slice 2, Slice 3
+- **Merge:** after testing
+
+Picked for a build from merged Plan PR https://github.com/folkstead/folkstead/pull/385 (0c0b346cedaedfb279a6e3b25c0bb537fc4b6956) on
+Dec 19, 2026.
 
 Mockup: [Communities Dashboard](mockups/mobile-redesign/9.html)
 
@@ -490,8 +526,12 @@ names the time gutter stays aligned and no row has a date tile. Choose Needs rep
 
 ### Slice 10: Your Communities and switcher details
 
-- **Status:** proposed
+- **Status:** in progress
 - **Depends on:** Slice 4, Slice 9
+- **Merge:** after testing
+
+Picked for a build from merged Plan PR https://github.com/folkstead/folkstead/pull/385 (0c0b346cedaedfb279a6e3b25c0bb537fc4b6956) on
+Dec 19, 2026.
 
 Mockup: [Your Communities and switcher details](mockups/mobile-redesign/10.html)
 
@@ -522,9 +562,13 @@ sheet scroll and long names truncate.
 
 ### Slice 11: Chat band, bubbles, and composer
 
-- **Status:** proposed
+- **Status:** in progress
 - **Depends on:** Slice 2, Slice 3
 - **Parity:** C1, C7
+- **Merge:** after testing
+
+Picked for a build from merged Plan PR https://github.com/folkstead/folkstead/pull/385 (0c0b346cedaedfb279a6e3b25c0bb537fc4b6956) on
+Dec 19, 2026.
 
 Mockup: [Chat band, bubbles, and composer](mockups/mobile-redesign/11.html)
 
@@ -554,9 +598,13 @@ the view holds while the jump count rises.
 
 ### Slice 12: Announcements, Messages, and message actions
 
-- **Status:** proposed
+- **Status:** in progress
 - **Depends on:** Slice 4, Slice 11
 - **Parity:** C2, C3, C5, C6
+- **Merge:** after testing
+
+Picked for a build from merged Plan PR https://github.com/folkstead/folkstead/pull/385 (0c0b346cedaedfb279a6e3b25c0bb537fc4b6956) on
+Dec 19, 2026.
 
 Mockup: [Announcements, Messages, and message actions](mockups/mobile-redesign/12.html)
 
@@ -589,9 +637,13 @@ at 320px: the sheet opens once, and closing it returns focus to the message.
 
 ### Slice 13: Reply from a Meetup shared in Chat
 
-- **Status:** proposed
+- **Status:** in progress
 - **Depends on:** Slice 5, Slice 11
 - **Parity:** C12, M1
+- **Merge:** after testing
+
+Picked for a build from merged Plan PR https://github.com/folkstead/folkstead/pull/385 (0c0b346cedaedfb279a6e3b25c0bb537fc4b6956) on
+Dec 19, 2026.
 
 Mockup: [Reply from a Meetup shared in Chat](mockups/mobile-redesign/13.html)
 
@@ -617,9 +669,13 @@ and the Meetup page agrees.
 
 ### Slice 14: Members, profiles, Discussions, and About
 
-- **Status:** proposed
+- **Status:** in progress
 - **Depends on:** Slice 2, Slice 4
 - **Parity:** D1, D2
+- **Merge:** after testing
+
+Picked for a build from merged Plan PR https://github.com/folkstead/folkstead/pull/385 (0c0b346cedaedfb279a6e3b25c0bb537fc4b6956) on
+Dec 19, 2026.
 
 Mockup: [Nearest approved frames](mockups/mobile-redesign/14.html); these pages themselves were not drawn.
 
@@ -642,9 +698,13 @@ communities from a profile: nothing from the first one remains.
 
 ### Slice 15: Quick Invites, Find a Time, Activity Ideas, and series
 
-- **Status:** proposed
+- **Status:** in progress
 - **Depends on:** Slice 5, Slice 8, Slice 9
 - **Parity:** H5, H6, M9
+- **Merge:** after testing
+
+Picked for a build from merged Plan PR https://github.com/folkstead/folkstead/pull/385 (0c0b346cedaedfb279a6e3b25c0bb537fc4b6956) on
+Dec 19, 2026.
 
 Mockup: [Nearest approved frames](mockups/mobile-redesign/15.html); these pages themselves were not drawn.
 
@@ -664,8 +724,12 @@ times and save from the tray; reload and both are kept.
 
 ### Slice 16: Admin, account, sign-in, and Help
 
-- **Status:** proposed
+- **Status:** in progress
 - **Depends on:** Slice 4
+- **Merge:** after testing
+
+Picked for a build from merged Plan PR https://github.com/folkstead/folkstead/pull/385 (0c0b346cedaedfb279a6e3b25c0bb537fc4b6956) on
+Dec 19, 2026.
 
 Mockup: [Nearest approved frames](mockups/mobile-redesign/16.html); these pages themselves were not drawn.
 
@@ -689,9 +753,13 @@ modes: the sample stays readable and the page around it does not change.
 
 ### Slice 17: Retire the old patterns
 
-- **Status:** proposed
+- **Status:** in progress
 - **Depends on:** Slice 5, Slice 6, Slice 7, Slice 8, Slice 9, Slice 10, Slice 11, Slice 12, Slice 13, Slice 14, Slice 15, Slice 16
 - **Parity:** X1
+- **Merge:** after testing
+
+Picked for a build from merged Plan PR https://github.com/folkstead/folkstead/pull/385 (0c0b346cedaedfb279a6e3b25c0bb537fc4b6956) on
+Dec 19, 2026.
 
 **Outcome** One visual language in the code and the guide, checked on every screen.
 
