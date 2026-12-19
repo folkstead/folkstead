@@ -209,32 +209,21 @@ missing pair and run `community-themes` and `display-mode`. At 390px, Home, a Me
 
 ### Slice 2: Near-time dates
 
-- **Status:** in progress
+- **Status:** merged in #387
 - **Merge:** after testing
 
-Picked for a build from merged Plan PR https://github.com/folkstead/folkstead/pull/385 (0c0b346cedaedfb279a6e3b25c0bb537fc4b6956) on
-Dec 19, 2026.
+Lists, cards, and posts show near time, such as "Tomorrow, 7:00 PM" and "5 min ago", with the full date as the title. They stay right while a page is open.
+Home's Meetup cards add a countdown from 2 to 6 days ahead.
 
-**Outcome** Dates read the way people say them wherever the exact date is not the point.
+Rules:
 
-**Changes for members** "Tomorrow, 7:00 PM" and "5 min ago" replace full dates in lists and posts.
-
-It shares no control with Slice 1, so both can start at once. They edit three of the same page files, where Slice 1 merges first. The slice covers:
-
-- Near-time functions in `libs/platform/web` that take the current time and the viewer's zone, a `useNow` hook, and one `<time>` component with the
-  full date as its title. The dashboard's `groupByDay` moves there. `formatPostedAt` and `formatMeetupStart` stay as they are, and callers change one
-  at a time, because some need the exact date.
-- Near time for Discussions, Chat pins, Search Messages, photo captions, Recent Activity's posted items, Home's Meetup cards, and Quick Invites in
-  lists, on Home, and in Chat.
+- Show near time with `NearTime` from `#platform/web` and one of its formats: `formatNearStart`, `formatNearDay`, `formatNearPosted`, or
+  `formatNearPostedInline` after other words. Add `formatCountdown` where a countdown helps, with a limit of 14 days on the Meetup page.
+- Near-time functions and `groupByDay` take the viewer's zone and the current time. Tests pass both.
+- `useNow` is the only clock for near time: one shared timer that stops when nothing reads it or the page is hidden.
 - Full dates stay in the Activity Log, reports, Meetup change comparisons, series dates and reviews, ballot options, the cancellation review, the
-  latest-version panel when editing, and a photo button's accessible name.
-- `useNow` is one shared timer: each minute while visible, at local midnight, and when the page returns to view, so an open tab never says "Tomorrow"
-  a day late.
-- Documents: the date rules in Visual Hierarchy and Layout, and the note in [React reuse cleanup](react-reuse-cleanup.md).
-
-**Verify** Table tests beside `posted-at.spec.ts` cover every threshold in default 6, midnight, a daylight saving change, New Year, and a clock that
-advances an open page. Run `recent-activity`, `discussion-activity`, `quick-invites`, and `community-home`. At 390px a Meetup tomorrow reads
-"Tomorrow, …" on Home and keeps its full date in a change notice.
+  latest-version panel when editing, a Quick Invite's own page, and a photo button's accessible name. Use `formatPostedAt` or `formatMeetupStart`
+  there.
 
 ### Slice 3: Phone bars and masthead
 
