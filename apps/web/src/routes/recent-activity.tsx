@@ -4,8 +4,7 @@ import type { ReactNode } from "react";
 import { celebrationMilestoneLabel } from "@folkstead/contracts/chat";
 import type { Community } from "@folkstead/contracts/community";
 import { hasFeature } from "@folkstead/contracts/features";
-import { Button, EmptyState, SkeletonRows } from "@folkstead/ui/controls";
-import { PanelHeading } from "@folkstead/ui/icons";
+import { Button, EmptyState, SectionHeading, SkeletonRows } from "@folkstead/ui/controls";
 import type { CommunityActivityItem } from "#communities/contracts";
 import { formatNearPosted, formatNearStart, NearTime, rememberCount, skeletonCount } from "#platform/web";
 import type { HomeLoad } from "#platform/web";
@@ -79,7 +78,7 @@ export function RecentActivity({ community, load }: { community: Community; load
   if (!meetups && !chat) return null;
   return (
     <section className="panel stack-tight" aria-labelledby="community-home-activity">
-      <PanelHeading icon="clock"><h2 id="community-home-activity">Recent Activity</h2></PanelHeading>
+      <SectionHeading><h2 id="community-home-activity">Recent Activity</h2></SectionHeading>
       {load.status === "loading" && <SkeletonRows label="Loading recent activity" count={skeletonCount(listName, id)} />}
       {load.status === "error" && <p className="hint">Unavailable.</p>}
       {load.status === "ready" && (load.data.length > 0

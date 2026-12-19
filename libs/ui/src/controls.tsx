@@ -3,6 +3,7 @@ import { forwardRef, useContext, useEffect, useId, useLayoutEffect, useRef, useS
 import type { ComponentProps, ComponentPropsWithoutRef, ReactNode } from "react";
 import { PageAncestorsContext, PageSampleContext, PageTitleContext, StickyHeightContext, compactBarHeight } from "./page-title";
 import type { PageAncestor, PageTitleHandoff } from "./page-title";
+import { Icon } from "./icons";
 
 type ButtonProps = ComponentPropsWithoutRef<"button"> & {
   variant?: "primary" | "secondary" | "quiet" | "danger";
@@ -160,9 +161,13 @@ export function Field(props: FieldProps) {
       {props.as === "select" && <Select {...props.controlProps} {...accessibility} />}
       {(!props.as || props.as === "input") && <Input {...props.controlProps} {...accessibility} />}
       {hintId && <span id={hintId} className="hint">{props.hint}</span>}
-      {errorId && <span id={errorId} className="error" role="alert">{props.error}</span>}
+      {errorId && <span id={errorId} className="error" role="alert"><ErrorIcon /><span>{props.error}</span></span>}
     </div>
   );
+}
+
+function ErrorIcon() {
+  return <Icon name="info" size={16} className="error-icon" />;
 }
 
 /** Shell-level save confirmation: floats above the page and never intercepts input. */
@@ -254,6 +259,26 @@ export function BackLink({ children }: { children: ReactNode }) {
   return <Slot className="back-link"><ChevronIcon direction="back" /><Slottable>{children}</Slottable></Slot>;
 }
 
+interface SectionHeadingProps {
+  /** The heading element, which keeps its own `id`, `ref`, and `tabIndex`: `<SectionHeading><h2>Next Meetup</h2></SectionHeading>`. */
+  children: ReactNode;
+  /** How many the section holds. `label` says it in full for assistive technology, such as "3 meetups". */
+  count?: { value: number; label: string } | undefined;
+  /** One link, at the end of the row. */
+  link?: ReactNode;
+}
+
+/** A small label over a section. Write it in Title Case; the style capitalizes it, so it never holds text a member wrote. */
+export function SectionHeading({ children, count, link }: SectionHeadingProps) {
+  return (
+    <div className="section-heading">
+      {children}
+      {count && <span className="section-heading-count"><span aria-hidden="true">{count.value}</span><span className="sr-only">{count.label}</span></span>}
+      {link}
+    </div>
+  );
+}
+
 interface EmptyStateProps {
   title: string;
   children?: ReactNode;
@@ -286,31 +311,50 @@ export function Chip({ tone, className = "", ...props }: ChipProps) {
   return <span className={`chip ${className}`.trim()} data-tone={tone} {...props} />;
 }
 
-/** Decorative photo or initial for a member. The name is always shown beside it. A photo that fails to load shows the initial. */
+const graphemes = new Intl.Segmenter(undefined, { granularity: "grapheme" });
+
+/** The first letters of the first and last words, capitalized, or one for a single word. Emoji and punctuation count only when there is no letter or number. */
+function initials(name: string) {
+  const letters = name.trim().split(/\s+/u).flatMap((word) => {
+    const letter = Array.from(graphemes.segment(word), ({ segment }) => segment).find((segment) => /^[\p{L}\p{N}]/u.test(segment));
+    return letter === undefined ? [] : [letter.toUpperCase()];
+  });
+  const [first] = letters;
+  if (first === undefined) return graphemes.segment(name.trim())[Symbol.iterator]().next().value?.segment ?? "?";
+  return letters.length > 1 ? first + (letters.at(-1) ?? "") : first;
+}
+
+/** Decorative photo or initials for a member. The name is always shown beside it. A photo that fails to load shows the initials. */
 export function Avatar({ name, size, photo }: { name: string; size?: "lg"; photo?: string | undefined }) {
   const [failed, setFailed] = useState<string>();
   return <span className={size === "lg" ? "avatar avatar--lg" : "avatar"} aria-hidden="true">
     {photo && failed !== photo
       ? <img src={photo} alt="" draggable={false} onError={() => setFailed(photo)} />
-      : Array.from(name.trim())[0] ?? "?"}
+      : initials(name)}
   </span>;
 }
 
-interface NoticeProps extends ComponentProps<"div"> {
-  asChild?: boolean;
-  tone?: "info" | "danger";
-}
+type NoticeProps = ComponentProps<"div"> & { asChild?: boolean } & (
+  /** A word or two that says what happened, such as "Email sent". It comes first, so color never carries the meaning alone. */
+  | { label: string; tone?: "info" | "danger" }
+  | { label?: never; tone: "danger" }
+);
 
 /** An inline error announced when it appears. Renders nothing without a message. */
 export function InlineError({ className = "", children, ...props }: Omit<ComponentProps<"p">, "role">) {
   if (children === undefined || children === null || children === false || children === "") return null;
-  return <p className={`error ${className}`.trim()} role="alert" {...props}>{children}</p>;
+  return <p className={`error ${className}`.trim()} role="alert" {...props}><ErrorIcon /><span>{children}</span></p>;
 }
 
-/** An inline message about a change or a decision the member should not miss. */
-export function Notice({ asChild, tone = "info", className = "", ...props }: NoticeProps) {
+/** An inline message the member should not miss: an open row led by its status `label`, or, without one, a `danger` surface for a confirmation. */
+export function Notice({ asChild, tone = "info", label, className = "", children, ...props }: NoticeProps) {
   const Component = asChild ? Slot : "div";
-  return <Component className={`notice ${className}`.trim()} data-tone={tone} {...props} />;
+  return (
+    <Component className={`notice ${className}`.trim()} data-tone={tone} {...props}>
+      {label && <p className="notice-status">{label}</p>}
+      <Slottable>{children}</Slottable>
+    </Component>
+  );
 }
 
 interface SegmentedProps<Value extends string> {

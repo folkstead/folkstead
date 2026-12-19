@@ -1,6 +1,6 @@
 import { useId, useState } from "react";
 import type { Community } from "@folkstead/contracts/community";
-import { Segmented } from "@folkstead/ui/controls";
+import { SectionHeading, Segmented } from "@folkstead/ui/controls";
 import { communityLogo, CommunityMark, displayModes, useDisplayMode } from "#platform/web";
 import type { DisplayMode } from "#platform/web";
 import { themeNames } from "#communities/web";
@@ -16,7 +16,7 @@ export function AppearancePreview({ community, theme }: { community: Community; 
   return (
     <div className="appearance-preview">
       <div className="appearance-preview-head">
-        <h2 id={headingId}>Preview</h2>
+        <SectionHeading><h2 id={headingId}>Preview</h2></SectionHeading>
         <Segmented label="Preview mode" value={mode} options={previewModes} onChange={setChosenMode} />
       </div>
       <aside className="preview appearance-sample" aria-labelledby={headingId} data-theme={theme} data-mode={mode}>
@@ -30,7 +30,7 @@ export function AppearancePreview({ community, theme }: { community: Community; 
         <div className="appearance-sample-body" aria-hidden="true">
           <div className="appearance-sample-tabs"><span data-current="">Home</span><span>Meetups</span><span>Chat</span></div>
           <div className="featured-surface appearance-sample-featured stack-tight">
-            <span className="featured-label">Highlight</span>
+            <SectionHeading><h3>Highlight</h3></SectionHeading>
             <strong className="featured-title">The next thing to notice</strong>
             <span className="hint">Supporting text sits here.</span>
           </div>

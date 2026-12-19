@@ -41,6 +41,11 @@ No backend changes and no per-feature screen redesign. The rules live in the
 
 ## Card icons
 
+Superseded by the [mobile redesign](mobile-redesign.md), Slice 1: section
+headings are labels without icons, and `SectionHeading` replaces
+`PanelHeading`. Settings rows, facts, and the owner-chosen icons of profile
+sections keep their tiles. The rest of this section records the earlier rule.
+
 Cards and panel headings carry a small decorative icon in a tinted tile:
 `IconTile` and `PanelHeading` in `libs/ui/src/icons.tsx`. The tile is the
 secondary color with a primary-color icon, so it follows each community theme and

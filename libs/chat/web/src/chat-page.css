@@ -7,10 +7,10 @@
 /* The feed names itself in the panel header and the community in the rail; keep the title for the document and assistive technology. */
 .chat-page:not(.chat-search-page) > .intro { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .chat-workspace { position: relative; flex: 1; min-height: 0; display: grid; grid-template-columns: 12rem minmax(0, 1fr); align-items: stretch; gap: 16px; }
-.chat-feeds { display: flex; flex-direction: column; align-self: start; gap: 4px; }
+.chat-feeds { --badge-behind: var(--background); display: flex; flex-direction: column; align-self: start; gap: 4px; }
 .chat-community-name { margin: 0 0 2px; padding-inline: 12px; overflow: hidden; color: var(--muted-foreground); font-size: .8125rem; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
 .chat-feeds a { display: inline-flex; align-items: center; min-height: 44px; padding-inline: 12px; border-radius: var(--radius-md); text-decoration: none; }
-.chat-feeds a[aria-current="page"] { background: var(--secondary); color: var(--foreground); font-weight: 700; }
+.chat-feeds a[aria-current="page"] { --badge-behind: var(--secondary); background: var(--secondary); color: var(--foreground); font-weight: 700; }
 .chat-panel { position: relative; min-height: 0; display: flex; flex-direction: column; gap: 0; padding: 0; overflow: hidden; }
 /* One header row: feed heading, pinned strip, search. An open pins list takes the full width below it. */
 .chat-header { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--space-3); padding: 0 8px 0 20px; }

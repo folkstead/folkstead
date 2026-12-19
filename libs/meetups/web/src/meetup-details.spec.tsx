@@ -148,7 +148,7 @@ describe("private feedback", () => {
 
   it("shows the panel for the organizer", async () => {
     await show({ ...meetup, feedback: { role: "organizer", notes: [] } });
-    expect(container.querySelector('[aria-label="Private feedback"] h2')?.textContent).toBe("Private feedback");
+    expect(container.querySelector('[aria-label="Private feedback"] h2')?.textContent).toBe("Private Feedback");
     expect(text()).toContain("No feedback yet.");
   });
 });

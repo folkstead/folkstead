@@ -7,8 +7,9 @@ test("the sign-in preview groups its detail and recovery keeps its pending actio
   await page.goto("/sign-in");
   const previewTitle = page.getByRole("heading", { level: 2, name: "A Community of Your Own" });
   expect(await previewTitle.evaluate((title) => {
-    const detail = title.nextElementSibling;
-    return detail ? detail.getBoundingClientRect().top - title.getBoundingClientRect().bottom : null;
+    const label = title.parentElement;
+    const detail = label?.nextElementSibling;
+    return label && detail ? detail.getBoundingClientRect().top - label.getBoundingClientRect().bottom : null;
   })).toBe(4);
   await page.getByRole("link", { name: "Forgot your password?" }).click();
   await expect(page.getByRole("heading", { name: "Reset Your Password", level: 1 })).toBeVisible();
@@ -79,7 +80,7 @@ test("a verified owner invites a member who joins and persists a conversation", 
     await signUpWithForm(member, memberEmail, new URL(invitation).pathname);
     await expect(member.getByRole("heading", { name: "A seat at " + community + "." })).toBeVisible();
     await expect(member.getByText(guidelines, { exact: true })).toBeVisible();
-    await expect(member.getByRole("heading", { name: "Our Guidelines", exact: true })).toHaveCSS("margin-bottom", "4px");
+    await expect(member.getByRole("heading", { name: "Our Guidelines", exact: true }).locator("..")).toHaveCSS("margin-bottom", "4px");
     const displayName = member.getByLabel(/Your name here/);
     await displayName.fill("Jamie");
     const consent = member.getByRole("checkbox", { name: "I agree to these community guidelines." });

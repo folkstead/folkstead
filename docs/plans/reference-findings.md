@@ -129,3 +129,18 @@ Virtue Crew revision `129cfe1` informed the shared tokens, shell, navigation,
 buttons, panels, and save toast. The commit-pinned line references, what was
 carried forward, and the intentional differences are recorded in the
 [visual foundation plan](visual-foundation.md#reference-record).
+
+## Shared Visual Language
+
+Checked the shared controls in Virtue Crew's
+[`client/src/ui.tsx`](https://github.com/octadecimal/virtue-crew/blob/129cfe1/client/src/ui.tsx)
+at `129cfe1` for the [mobile redesign](mobile-redesign.md), Slice 1.
+
+- **Carried forward:** up to two capital initials on an avatar without a photo, and a
+  field's hint directly below its control.
+- **Different on purpose:** initials come from the first and last words rather
+  than the first two, and skip emoji and punctuation, so a middle name or a
+  decoration never hides the surname. Folkstead's `Field` owns the error, with
+  an icon and a thicker edge.
+- **No equivalent found** in that file for section labels with a count and link,
+  date tiles, or notices with a status label. These are Folkstead's own design.

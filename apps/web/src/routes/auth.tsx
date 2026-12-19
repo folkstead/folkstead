@@ -1,7 +1,7 @@
 import { Link, useRouter, useRouterState } from "@tanstack/react-router";
 import { useState } from "react";
 import type { FormEvent } from "react";
-import { Button, Field, InlineError, Notice, PageHeader } from "@folkstead/ui/controls";
+import { Button, Field, InlineError, Notice, PageHeader, SectionHeading } from "@folkstead/ui/controls";
 import { api, ApiError, auth, browserPasskeys, flushSession, formText, jsonPost, useAction } from "#platform/web";
 import { signInStatusSchema } from "@folkstead/contracts/account";
 import { passkeyAuth } from "../passkey-client";
@@ -185,7 +185,7 @@ export function AuthPage({ mode, next, token, communityToken }: AuthPageProps) {
           {(invalidReset || status.message) && <InlineError>{invalidReset
             ? communityReset ? communityResetUnavailable : "This reset link is invalid or expired. Request a new one."
             : status.message}</InlineError>}
-          {notice && <Notice role="status">{notice}</Notice>}
+          {notice && <Notice label="Check your email" role="status">{notice}</Notice>}
           {unverifiedEmail && (
             <Button type="button" variant="secondary" disabled={pending} pending={pending && resending} onClick={() => void run(async () => {
               setResending(true);
@@ -201,7 +201,7 @@ export function AuthPage({ mode, next, token, communityToken }: AuthPageProps) {
           {mode === "recover" && <p className="hint">If you joined without email, sign in with a passkey if you have one, or ask your community’s owner or an admin for help.</p>}
         </form>
         {mode === "signin" && <aside className="preview">
-          <h2>A Community of Your Own</h2>
+          <SectionHeading><h2>A Community of Your Own</h2></SectionHeading>
           <p>Bring people together around something that matters to you.</p>
           <p>Anyone with a Folkstead account can create a community. You decide whom to invite.</p>
         </aside>}
@@ -213,7 +213,7 @@ export function AuthPage({ mode, next, token, communityToken }: AuthPageProps) {
 export function PasswordResetNotice({ noticeId }: { noticeId: string }) {
   const router = useRouter();
   const { pending, status, run } = useAction();
-  return <Notice className="password-reset-notice stack-tight" aria-label="Password reset notice">
+  return <Notice label="Password reset" className="password-reset-notice stack-tight" aria-label="Password reset notice">
     <p role="status">Your password was reset using a link from a community admin or owner. You were signed out on all devices.</p>
     <InlineError>{status.message}</InlineError>
     <div><Button type="button" variant="secondary" pending={pending} onClick={() => void run(async () => {

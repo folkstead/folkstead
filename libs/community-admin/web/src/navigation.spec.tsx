@@ -154,7 +154,7 @@ describe("Navigation page", () => {
 
   it("previews the phone bar and says which tabs are under More", async () => {
     await show(<NavigationPage community={sample} />);
-    expect(container.querySelector("h2")?.textContent).toBe("Phone bar preview");
+    expect(container.querySelector("h2")?.textContent).toBe("Phone Bar Preview");
     const bar = container.querySelector("ul.navigation-bar");
     expect(bar?.getAttribute("aria-label")).toBe("Phone bar");
     expect(bar?.closest("[aria-hidden]")).toBeNull();

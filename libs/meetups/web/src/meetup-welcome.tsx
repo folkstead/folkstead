@@ -2,7 +2,7 @@ import { useContext, useEffect, useId, useRef, useState } from "react";
 import type { ComponentType } from "react";
 import type { Community } from "@folkstead/contracts/community";
 import type { ChangeMeetupWelcome, MeetupWelcome } from "@folkstead/contracts/meetup";
-import { Avatar, Button, Chip, InlineError, Notice } from "@folkstead/ui/controls";
+import { Avatar, Button, Chip, InlineError, Notice, SectionHeading } from "@folkstead/ui/controls";
 import { NoticeContext, useOnDemand, useUnsaved } from "#platform/web";
 import type { OnDemand } from "#platform/web";
 import { useMeetupWrite } from "./resource";
@@ -90,8 +90,8 @@ export function MeetupWelcomePanel({ welcome, community, proposalRevision, expir
 
   if (expired) return null;
   return <section className="panel stack meetup-info meetup-welcome" aria-labelledby={headingId} aria-busy={action.pending}>
-    <h2 id={headingId} ref={heading} tabIndex={-1}>Welcome Buddies</h2>
-    {showEnded && <Notice role="status">
+    <SectionHeading><h2 id={headingId} ref={heading} tabIndex={-1}>Welcome Buddies</h2></SectionHeading>
+    {showEnded && <Notice label="Update" role="status">
       <strong>{volunteering ? "A greeting request ended." : "Your greeting is no longer arranged."}</strong>
       {!volunteering && arrivalNoteAvailable && <p>Use the arrival note to find the group{canParticipate ? " or ask someone else." : "."}</p>}
     </Notice>}
@@ -111,7 +111,7 @@ export function MeetupWelcomePanel({ welcome, community, proposalRevision, expir
         <Button ref={opener} type="button" variant="quiet" disabled={busy} aria-expanded={confirmingGreeting}
           onClick={() => ask({ requestId: greeting.id })}>{cancelLabel}</Button>
       </div>
-      {confirmingGreeting && <Notice className="stack-tight">
+      {confirmingGreeting && <Notice tone="danger" className="stack-tight">
         <p>Cancel the {waiting ? "request" : "greeting"} with {greeting.displayName}?
           {withdrawsOffer && " This also withdraws your offer to greet someone."} Your RSVP stays the same.</p>
         <div className="row">
@@ -140,7 +140,7 @@ export function MeetupWelcomePanel({ welcome, community, proposalRevision, expir
       </>}
       <div><Button ref={opener} type="button" variant="quiet" disabled={busy} aria-expanded={confirming === "stop"}
         onClick={() => ask("stop")}>Stop volunteering</Button></div>
-      {confirming === "stop" && <Notice className="stack-tight">
+      {confirming === "stop" && <Notice tone="danger" className="stack-tight">
         <p>Stop volunteering and end any pending requests? Your RSVP stays the same.</p>
         <div className="row">
           <Button ref={confirmButton} type="button" variant="danger" disabled={busy} pending={action.pending && saving?.action === "stop"}

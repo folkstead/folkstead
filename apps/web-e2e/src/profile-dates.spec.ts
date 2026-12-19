@@ -195,7 +195,7 @@ test("owners arrange profile dates and members share them independently within e
     await expect(member.getByRole("heading", { name: "Members", level: 1 })).toBeVisible();
     await member.getByRole("link", { name: "Profile", exact: true }).click();
     await expect(member.getByRole("heading", { name: "Milestones", level: 2 })).toBeVisible();
-    await expect(member.locator(".panel-heading", { has: member.getByRole("heading", { name: "Milestones", level: 2 }) }).locator(".icon-tile"))
+    await expect(member.locator(".profile-section-heading", { has: member.getByRole("heading", { name: "Milestones", level: 2 }) }).locator(".icon-tile"))
       .toHaveAttribute("data-icon", "trophy");
     await expect(member.getByRole("heading", { name: "Recovery", level: 3 })).toBeVisible();
     const northProfile = new URL(member.url()).pathname;

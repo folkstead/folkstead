@@ -5,7 +5,7 @@ import { hasFeature } from "@folkstead/contracts/features";
 import { meetupAnswerSchema, meetupCancellationPreviewSchema, meetupDetailSchema, meetupShareDraftSchema } from "@folkstead/contracts/meetup";
 import type { MeetupCancellation, MeetupDetail } from "@folkstead/contracts/meetup";
 import { MeetupScope } from "./meetup-scope";
-import { Button, InlineError, Notice, PageHeader } from "@folkstead/ui/controls";
+import { Button, InlineError, Notice, PageHeader, SectionHeading } from "@folkstead/ui/controls";
 import { IconTile } from "@folkstead/ui/icons";
 import { api, isNative, NoticeContext, UnsavedContext, UpdateNotice, urls, useLivePage, useLoad, useUnsaved } from "#platform/web";
 import type { OnDemand } from "#platform/web";
@@ -184,7 +184,7 @@ export function MeetupDetails({ community, initial, account, messageAction }: {
             </div>
             {showCalendar && <p className="hint" id={calendarHint}>This is a copy. If the meetup changes, update or remove it in your calendar.</p>}
             {showPhoneAdd && <p className="hint" id={calendarHint}>Adds this meetup to your phone’s calendar. Folkstead updates the event when you open the app.</p>}
-            {showPhoneAdd && phone.state === "explaining" && <Notice>
+            {showPhoneAdd && phone.state === "explaining" && <Notice label="Calendar access">
               <p>Folkstead needs access to your calendar to add this meetup, and to update or remove the event if the meetup changes. It only changes events it added.</p>
               <div className="row">
                 <Button type="button" variant="secondary" ref={phone.continueButton} disabled={calendarBlocked} onClick={phone.continueAdd}>Continue</Button>
@@ -253,7 +253,7 @@ export function MeetupDetails({ community, initial, account, messageAction }: {
             onSaved={showSavedDate} onAnswered={() => setAnsweredRsvps((count) => count + 1)} />
           <UsualTimesReminderLine check={answeredRsvps} />
           <div className="stack-tight meetup-attendance-block">
-            <h2>Attendance</h2>
+            <SectionHeading><h2>Attendance</h2></SectionHeading>
             {responseTotal > 0 && <div className="meetup-ratio-bar" aria-hidden="true">
               {meetup.counts.yes > 0 && <span className="meetup-ratio-yes" style={{ width: `${(meetup.counts.yes / responseTotal) * 100}%` }} />}
               {meetup.counts.maybe > 0 && <span className="meetup-ratio-maybe" style={{ width: `${(meetup.counts.maybe / responseTotal) * 100}%` }} />}

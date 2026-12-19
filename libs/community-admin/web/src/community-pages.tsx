@@ -4,7 +4,7 @@ import {
   communityPageLimit, communityPageSchema, communityPageTextLength, communityPageTitleLength, communityPagesSettingsSchema,
 } from "@folkstead/contracts/community-pages";
 import type { CommunityPage, CommunityPagesSettings } from "@folkstead/contracts/community-pages";
-import { Button, ChevronIcon, Field, MoveControls, PageHeader } from "@folkstead/ui/controls";
+import { Button, ChevronIcon, Field, MoveControls, PageHeader, SectionHeading } from "@folkstead/ui/controls";
 import { ModalDialog } from "@folkstead/ui/modal-dialog";
 import { DiscardChangesDialog, UnsavedChangesGuard } from "@folkstead/ui/unsaved-changes";
 import { communityPath, formatDay } from "#platform/web";
@@ -157,7 +157,7 @@ export function CommunityPagesPage({ community, initial }: { community: Communit
     }>Only members can read these pages in About. They won’t appear on invitations.</PageHeader>
     <section className="panel stack" aria-labelledby="community-page-order" aria-busy={action.pending}>
       <div className="row spread">
-        <h2 id="community-page-order" className="mb-0" tabIndex={-1}>Page Order</h2>
+        <SectionHeading><h2 id="community-page-order" className="mb-0" tabIndex={-1}>Page Order</h2></SectionHeading>
         <p className="meta">{initial.pages.length} of {communityPageLimit} pages</p>
       </div>
       {initial.pages.length === 0 ? <p className="hint">No community pages yet.</p> : (

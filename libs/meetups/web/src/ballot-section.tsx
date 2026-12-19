@@ -2,7 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { meetupBallotListSchema } from "#meetups/contracts";
 import type { MeetupBallotList } from "#meetups/contracts";
-import { Button, Chip, InlineError } from "@folkstead/ui/controls";
+import { Button, Chip, InlineError, SectionHeading } from "@folkstead/ui/controls";
 import { api } from "#platform/web";
 import { ballotPath } from "./resource";
 
@@ -43,7 +43,7 @@ export function BallotSection({ slug, list, loading, retry }: {
   if (list?.items.length === 0) return null;
   return (
     <section className="stack meetup-group" aria-labelledby="finding-a-time-heading" aria-busy={loading}>
-      <h2 id="finding-a-time-heading">Finding a Time</h2>
+      <SectionHeading><h2 id="finding-a-time-heading">Finding a Time</h2></SectionHeading>
       {list === null
         ? <div className="stack-tight">
           <InlineError>We couldn’t load the times being planned.</InlineError>

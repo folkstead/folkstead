@@ -7,7 +7,7 @@ import type { Community } from "@folkstead/contracts/community";
 import type { MeetupDetail } from "@folkstead/contracts/meetup";
 import { meetupPhotoConsentHeader, meetupPhotoContentPath, meetupPhotosPath, meetupPhotosSchema } from "@folkstead/contracts/meetup-photo";
 import type { MeetupPhoto } from "@folkstead/contracts/meetup-photo";
-import { Button, Chip, EmptyState, InlineError, Notice, Skeleton, SkeletonRegion } from "@folkstead/ui/controls";
+import { Button, Chip, EmptyState, InlineError, Notice, SectionHeading, Skeleton, SkeletonRegion } from "@folkstead/ui/controls";
 import { photoFileProblem, photoRefusal, PhotoViewer } from "#messaging/web";
 import { accessDenied, api, apiAction, ApiError, formatNearPosted, formatPostedAt, NearTime, NoticeContext, urls, useCommunityLiveTopic, useCreateOperation, useLoad, useUnsaved } from "#platform/web";
 import { MeetupPhotoReport } from "./meetup-photo-report";
@@ -82,9 +82,9 @@ export function MeetupPhotosPanel({ community, meetup, upcoming, refreshRevision
   }
   return <section className="panel stack meetup-photo-gallery" id="meetup-photos" aria-labelledby={headingId} aria-busy={gallery.reloading || busy}>
     <div className="row meetup-photo-heading">
-      <div className="row"><h2 id={headingId} ref={heading} tabIndex={-1}>Meetup Photos</h2>
-        {album?.started && <Chip>{items.length} {items.length === 1 ? "photo" : "photos"}</Chip>}
-      </div>
+      <SectionHeading count={album?.started ? { value: items.length, label: `${items.length} ${items.length === 1 ? "photo" : "photos"}` } : undefined}>
+        <h2 id={headingId} ref={heading} tabIndex={-1}>Meetup Photos</h2>
+      </SectionHeading>
       {album?.started && (album.uploadsOpen
         ? !adding && <Button type="button" ref={addButton} disabled={busy || gallery.reloading} onClick={() => setAdding(true)}>Add photo</Button>
         : <Chip>Uploads closed</Chip>)}
@@ -116,7 +116,7 @@ export function MeetupPhotosPanel({ community, meetup, upcoming, refreshRevision
         </ul>}
       {album.canManageUploads && <div className="stack-tight meetup-section">
         <p className="hint">Closing uploads keeps existing photos visible.</p>
-        {confirmClose && album.uploadsOpen ? <Notice>
+        {confirmClose && album.uploadsOpen ? <Notice label="Please confirm">
           <p>Close uploads for this meetup? Existing photos will stay visible.</p>
           <div className="row">
             <Button type="button" variant="secondary" pending={busy} disabled={gallery.reloading} onClick={() => void toggle(false)}>Close uploads</Button>

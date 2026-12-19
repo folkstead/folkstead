@@ -8,7 +8,7 @@ import {
   convertMeetupBallotSchema, meetupBallotDetailSchema, meetupBallotTransitionSchema, meetupBallotVoteSchema,
 } from "#meetups/contracts";
 import type { MeetupBallotDetail, MeetupBallotState } from "#meetups/contracts";
-import { Button, Chip, Field, InlineError, Notice, PageHeader } from "@folkstead/ui/controls";
+import { Button, Chip, Field, InlineError, Notice, PageHeader, SectionHeading } from "@folkstead/ui/controls";
 import { meetupAncestors } from "./meetup-ancestors";
 import { localZone, NoticeContext } from "#platform/web";
 import { modeLabels, timeRange } from "./meetup-time";
@@ -151,7 +151,7 @@ function ChooseTime({ ballot, slug, path, option, onClose, refreshing, refresh, 
   }
 
   return (
-    <Notice data-testid="ballot-convert" aria-busy={action.pending}>
+    <Notice label="Chosen time" data-testid="ballot-convert" aria-busy={action.pending}>
       <form className="form-stack" onSubmit={submit} noValidate>
         <h3>Propose {shortTime(option.startAt)}</h3>
         <p>Members will be asked to RSVP again, including anyone who chose this time. Choosing it closes this ballot.</p>
@@ -260,7 +260,7 @@ export function BallotDetails({ community, initial }: { community: Community; in
           </div>}
         </section>
         <section className="panel stack meetup-info" aria-label="Times" data-testid="ballot-times">
-          <h2>Times</h2>
+          <SectionHeading><h2>Times</h2></SectionHeading>
           {ballot.canVote
             ? <VoteForm ballot={ballot} path={path} refreshing={refreshing} refresh={refresh} refreshError={refreshError} denyAccess={denyAccess} />
             : <Times ballot={ballot} slug={community.slug} path={path} refreshing={refreshing} refresh={refresh} refreshError={refreshError} denyAccess={denyAccess} />}

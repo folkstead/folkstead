@@ -73,7 +73,7 @@ export function MemberProfilePage({ community, membershipId, profile, action }: 
 
   return <PageAncestorsContext.Provider value={ancestors}>
     <OwnProfileRequiredPrompt community={community} isViewer={profile.isViewer} />
-    {!profile.isViewer && blockedByMe && <Notice tone="info">
+    {!profile.isViewer && blockedByMe && <Notice label="Blocked">
       <p>You blocked {profile.displayName} in {community.name}. Phone numbers, email addresses, and call availability stay hidden while blocked.</p>
     </Notice>}
     {!profile.isViewer && confirmingBlock && !blockedByMe && <Notice tone="danger">

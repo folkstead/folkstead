@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import type { ZodType } from "zod";
 import { chatReportFeedLabels, chatReportNoteMaxLength } from "@folkstead/contracts/chat-reports";
 import type { ChatReportItem, ChatReportOutcome } from "@folkstead/contracts/chat-reports";
-import { Button, Chip, EmptyState, Field, InlineError } from "@folkstead/ui/controls";
+import { Button, Chip, EmptyState, Field, InlineError, SectionHeading } from "@folkstead/ui/controls";
 import { api, ApiError, formatDay, NoticeContext, useCreateOperation, useOlderPages } from "#platform/web";
 import { chatPhotoUrl } from "#messaging/web";
 
@@ -144,7 +144,7 @@ export function ReportDetailView<T extends ReviewedReport>({ initial, path, sche
   return <div className="stack report-review">
     <section className="panel stack" aria-labelledby={headingId}>
       <div className="stack-tight">
-        <h2 id={headingId}>{photoReport ? "Reported Photo" : "Reported Message"}</h2>
+        <SectionHeading><h2 id={headingId}>{photoReport ? "Reported Photo" : "Reported Message"}</h2></SectionHeading>
         <ReportAttribution report={report} />
       </div>
       <p>Reported by <strong>{reporterName(report)}</strong> about {photoReport ? "a photo from" : "a message from"} <strong>{reportedName(report)}</strong>.</p>
@@ -163,7 +163,7 @@ export function ReportDetailView<T extends ReviewedReport>({ initial, path, sche
     </section>
     {report.status === "resolved"
       ? <section className="panel stack" aria-labelledby={headingId + "-resolved"}>
-        <h2 id={headingId + "-resolved"} ref={status} tabIndex={-1}>Resolved</h2>
+        <SectionHeading><h2 id={headingId + "-resolved"} ref={status} tabIndex={-1}>Resolved</h2></SectionHeading>
         <div className="stack-tight">
           <p><strong className="item-title">{report.outcome === "message-removed" && photoReport ? "Photo removed" : report.outcome ? outcomeLabels[report.outcome] : "Resolved"}</strong></p>
           {report.resolvedAt && <p className="meta">Resolved <time dateTime={report.resolvedAt}>{formatDay(report.resolvedAt)}</time></p>}
@@ -172,7 +172,7 @@ export function ReportDetailView<T extends ReviewedReport>({ initial, path, sche
         {error && <p className="hint" role="status">{error}</p>}
       </section>
       : <form className="panel form-stack" aria-labelledby={headingId + "-resolve"} aria-busy={pending} onSubmit={(event) => { event.preventDefault(); void resolve(); }}>
-        <h2 id={headingId + "-resolve"}>Resolve Report</h2>
+        <SectionHeading><h2 id={headingId + "-resolve"}>Resolve Report</h2></SectionHeading>
         <p>Resolving a report records the outcome only. It doesn’t remove the {photoReport ? "photo" : "message"} or change anyone’s access.</p>
         {guidance}
         <fieldset className="theme-field" disabled={pending} aria-labelledby={legendId}>

@@ -6,7 +6,7 @@ import { hasFeature } from "@folkstead/contracts/features";
 import { meetupPageSchema } from "@folkstead/contracts/meetup";
 import type { MeetupListSummary } from "@folkstead/contracts/meetup";
 import type { MeetupBallotList } from "#meetups/contracts";
-import { Button, EmptyState, InlineError, PageHeader } from "@folkstead/ui/controls";
+import { Button, EmptyState, InlineError, PageHeader, SectionHeading } from "@folkstead/ui/controls";
 import { accessDenied, api, UpdateNotice, useAction, useCommunityLiveTopic, useOlderPages } from "#platform/web";
 import { BallotSection, useBallotList } from "./ballot-section";
 import { MeetupNoticeCard } from "./meetup-change-notice";
@@ -152,7 +152,7 @@ function MeetupViewList({ community, view, resource, ballots, stale, onFollowed,
     <>
       {page.reset && <p className="hint" role="status">Showing the latest meetups.</p>}
       {changeNotices.length > 0 && <section className="stack meetup-group" aria-labelledby="meetup-changes-heading">
-        <h2 id="meetup-changes-heading">Meetup Changes</h2>
+        <SectionHeading><h2 id="meetup-changes-heading">Meetup Changes</h2></SectionHeading>
         {changeNotices.map((notice) => <MeetupNoticeCard key={`${notice.meetupId}:${notice.version}`} notice={notice} community={community}
           stale={stale || resource.refreshing || !!resource.refreshError} onDenied={resource.denyAccess} onDismissed={async (restoreFocus) => {
             if (restoreFocus) focusViews();
@@ -160,16 +160,16 @@ function MeetupViewList({ community, view, resource, ballots, stale, onFollowed,
           }} />)}
       </section>}
       {nextConfirmed && <section className="stack meetup-group" aria-labelledby="next-confirmed-heading">
-        <h2 className="featured-label" id="next-confirmed-heading">Next Confirmed Meetup</h2>
+        <SectionHeading><h2 id="next-confirmed-heading">Next Confirmed Meetup</h2></SectionHeading>
         <MeetupCard meetup={nextConfirmed} slug={community.slug} featured />
       </section>}
       {needsReply.length > 0 && <section className="stack meetup-group" aria-labelledby="needs-reply-heading">
-        <h2 id="needs-reply-heading">Needs Your Reply</h2>
+        <SectionHeading><h2 id="needs-reply-heading">Needs Your Reply</h2></SectionHeading>
         {needsReply.map((meetup) => <MeetupCard key={meetup.id} meetup={meetup} slug={community.slug} />)}
       </section>}
       {view === "upcoming" && hasFeature(community, "find-a-time") && <BallotSection slug={community.slug} list={ballots.list} loading={ballots.loading} retry={() => void ballots.load()} />}
       {chronological.length > 0 && <section className="stack meetup-group" aria-labelledby="chronological-heading">
-        <h2 id="chronological-heading">{view === "upcoming" ? "Upcoming Meetups" : "Past Meetups"}</h2>
+        <SectionHeading><h2 id="chronological-heading">{view === "upcoming" ? "Upcoming Meetups" : "Past Meetups"}</h2></SectionHeading>
         {chronological.map((meetup) => <MeetupCard key={meetup.id} meetup={meetup} slug={community.slug} />)}
       </section>}
       {!page.items.length && !priorityIds.size

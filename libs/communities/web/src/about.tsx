@@ -1,19 +1,18 @@
 import { Link, createRoute, notFound } from "@tanstack/react-router";
 import type { Community } from "@folkstead/contracts/community";
 import { communityPageIdSchema, communityPageListSchema, communityPageSchema } from "@folkstead/contracts/community-pages";
-import { BackLink, ChevronIcon, PageHeader } from "@folkstead/ui/controls";
-import { PanelHeading } from "@folkstead/ui/icons";
+import { BackLink, ChevronIcon, PageHeader, SectionHeading } from "@folkstead/ui/controls";
 import { accessDenied, api, communityPath } from "#platform/web";
 import type { CommunityParent, OwnRouter } from "#platform/web";
 
 export function CommunityBasics({ community }: { community: Community }) {
   return <>
     <section>
-      <PanelHeading icon="compass"><h2>Our Purpose</h2></PanelHeading>
+      <SectionHeading><h2>Our Purpose</h2></SectionHeading>
       <p className="reading-text">{community.purpose}</p>
     </section>
     <section>
-      <PanelHeading icon="scroll"><h2>Our Guidelines</h2></PanelHeading>
+      <SectionHeading><h2>Our Guidelines</h2></SectionHeading>
       <p className="reading-text">{community.guidelines}</p>
     </section>
   </>;
@@ -42,7 +41,7 @@ export function communityAboutRoutes(community: CommunityParent) {
         <div className="layout">
           <div className="panel stack panel-groups"><CommunityBasics community={current} /></div>
           <section className="panel">
-            <PanelHeading icon="list"><h2>Community Pages</h2></PanelHeading>
+            <SectionHeading><h2>Community Pages</h2></SectionHeading>
             {pages.length === 0 ? <p className="hint">No community pages yet.</p> : <>
               <p className="hint">Only members of {current.name} can read these pages.</p>
               <div className="settings-list">

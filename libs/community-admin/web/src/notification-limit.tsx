@@ -1,8 +1,7 @@
 import { useContext } from "react";
 import { notificationDetails, notificationLimitSchema } from "@folkstead/contracts/notifications";
 import type { NotificationDetail } from "@folkstead/contracts/notifications";
-import { Button, InlineError, Spinner } from "@folkstead/ui/controls";
-import { PanelHeading } from "@folkstead/ui/icons";
+import { Button, InlineError, SectionHeading, Spinner } from "@folkstead/ui/controls";
 import { api, communityPath, jsonPost, NoticeContext, NotificationSample, notificationDetailDescriptions, notificationDetailLabels, useAction, useLoad } from "#platform/web";
 
 export function NotificationLimit({ communityId, name }: { communityId: string; name: string }) {
@@ -23,7 +22,7 @@ export function NotificationLimit({ communityId, name }: { communityId: string; 
   }
 
   return <section className="panel form-stack" aria-labelledby="notification-limit" aria-busy={busy || undefined}>
-    <div className="notification-pair"><PanelHeading icon="shield"><h2 id="notification-limit">Notification Detail</h2></PanelHeading>
+    <div className="notification-pair"><SectionHeading><h2 id="notification-limit">Notification Detail</h2></SectionHeading>
       <div className="notification-status">{busy && <Spinner label="Updating notification detail" />}</div>
     </div>
     <p className="hint">Choose the most detail alerts from {name} can show. Members can choose less on all their devices.</p>

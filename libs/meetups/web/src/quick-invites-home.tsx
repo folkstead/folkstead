@@ -1,6 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { Button, InlineError, SkeletonRows } from "@folkstead/ui/controls";
-import { PanelHeading } from "@folkstead/ui/icons";
+import { Button, InlineError, SectionHeading, SkeletonRows } from "@folkstead/ui/controls";
 import { formatNearStart, NearTime } from "#platform/web";
 import type { HomeCardProps } from "#platform/web";
 import type { MeetupPriorities } from "./home-cards";
@@ -12,7 +11,7 @@ export function QuickInvitesHomeCard({ community, load, onRetry }: HomeCardProps
   const now = useInviteTime(invites);
   const active = invites.filter(({ startAt }) => Date.parse(startAt) > now);
   return <section className="panel stack-tight" aria-labelledby="home-quick-invites">
-    <PanelHeading icon="clock"><h2 id="home-quick-invites">Quick Invites</h2></PanelHeading>
+    <SectionHeading><h2 id="home-quick-invites">Quick Invites</h2></SectionHeading>
     {load.status === "loading" && <SkeletonRows label="Loading quick invites" count={1} />}
     {load.status === "error" && <div className="row">
       <InlineError>We couldn’t load quick invites.</InlineError>

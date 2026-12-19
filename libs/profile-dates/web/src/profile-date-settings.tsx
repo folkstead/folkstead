@@ -3,7 +3,7 @@ import type { FormEvent } from "react";
 import type { Community } from "@folkstead/contracts/community";
 import { requiredProfileCountsSchema } from "#profile-dates/contracts";
 import type { ProfileDateSettings } from "#profile-dates/contracts";
-import { Button, InlineError, PageHeader, Segmented } from "@folkstead/ui/controls";
+import { Button, InlineError, PageHeader, SectionHeading, Segmented } from "@folkstead/ui/controls";
 import { ModalDialog } from "@folkstead/ui/modal-dialog";
 import { SaveBar, UnsavedChangesGuard } from "@folkstead/ui/unsaved-changes";
 import { accessDenied, api, useLoad } from "#platform/web";
@@ -304,7 +304,7 @@ function SettingsForm({ community, initial }: { community: Community; initial: P
           <div className="date-settings-layout" hidden={view === "preview"}>
             <section ref={motion.scope} className="date-stack" aria-labelledby={prefix + "structure"}>
               <header className="row spread date-structure-header">
-                <h2 id={prefix + "structure"}>Fields and Sections</h2>
+                <SectionHeading><h2 id={prefix + "structure"}>Fields and Sections</h2></SectionHeading>
                 <button type="button" className="date-text-button" disabled={dragDisabled} onClick={() => addGroup()}>Add section</button>
               </header>
               <DateToolbox ids={{

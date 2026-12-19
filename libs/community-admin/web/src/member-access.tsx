@@ -6,7 +6,7 @@ import type { MemberAccessEntry, MemberAccessList, MemberRemovalReason } from "#
 import { hasAdminPermission } from "@folkstead/contracts/community";
 import type { Community } from "@folkstead/contracts/community";
 import { communityPasswordResetLinkSchema } from "@folkstead/contracts/account";
-import { Button, Chip, Field, InlineError, Segmented, Select } from "@folkstead/ui/controls";
+import { Button, Chip, Field, InlineError, SectionHeading, Segmented, Select } from "@folkstead/ui/controls";
 import { accessDenied, api, apiAction, ApiError, communityPath, isNative, jsonPost, useAction } from "#platform/web";
 import { MemberReminderActions } from "./member-reminder-actions";
 
@@ -173,7 +173,7 @@ export function MemberAccess({ community, initial, setNotice, permissionsControl
     <section ref={section} className="panel form-stack member-access" aria-labelledby="member-access-heading" aria-busy={pending}>
       <div className="stack-tight">
         <div className="row member-access-header">
-          <h2 id="member-access-heading" ref={heading} tabIndex={-1}>Member Access</h2>
+          <SectionHeading><h2 id="member-access-heading" ref={heading} tabIndex={-1}>Member Access</h2></SectionHeading>
           {permissionsControl}
         </div>
         <p className="hint">{owner

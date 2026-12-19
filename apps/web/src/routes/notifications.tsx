@@ -1,6 +1,5 @@
 import { useContext, useEffect, useId, useState } from "react";
-import { Button, InlineError, PageHeader, Spinner } from "@folkstead/ui/controls";
-import { PanelHeading } from "@folkstead/ui/icons";
+import { Button, InlineError, PageHeader, SectionHeading, Spinner } from "@folkstead/ui/controls";
 import { notificationSettingsSchema } from "@folkstead/contracts/notifications";
 import { chatSoundsEnabled, chatSoundsKey, previewChatSound, setChatSoundsEnabled } from "#chat/web/shell";
 import { api, NoticeContext, useLoad } from "#platform/web";
@@ -68,7 +67,7 @@ function ChatSounds() {
 
   return (
     <form className="panel form-stack notification-settings" aria-labelledby="chat-sounds-heading" onSubmit={(event) => event.preventDefault()}>
-      <PanelHeading icon="chat"><h2 id="chat-sounds-heading">Chat Sounds</h2></PanelHeading>
+      <SectionHeading><h2 id="chat-sounds-heading">Chat Sounds</h2></SectionHeading>
       <fieldset className="theme-field" aria-describedby={saveError ? `${hintId} ${saveErrorId}` : hintId}>
         <legend>Chat sounds</legend>
         <div className="field">

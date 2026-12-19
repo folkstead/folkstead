@@ -1,7 +1,7 @@
 import { Link, useRouter, useRouterState } from "@tanstack/react-router";
 import { useEffect, useRef } from "react";
 import type { CommunityHelpQuestion } from "@folkstead/contracts/community-help";
-import { Button, InlineError, PageHeader } from "@folkstead/ui/controls";
+import { Button, InlineError, PageHeader, SectionHeading } from "@folkstead/ui/controls";
 import { useAction } from "#platform/web";
 import { helpTopics } from "./help-content";
 
@@ -52,7 +52,7 @@ export function HelpPage({ communityName, questions }: { communityName?: string;
         </nav>
         {topics.map(({ id, title, questions }) => (
           <section className="panel" key={id} aria-labelledby={id}>
-            <h2 id={id} tabIndex={-1}>{title}</h2>
+            <SectionHeading><h2 id={id} tabIndex={-1}>{title}</h2></SectionHeading>
             <div className="divide-y divide-border">
               {questions.map(({ id: answerId, question, answer }) => (
                 <details key={answerId}>

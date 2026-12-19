@@ -169,13 +169,13 @@ function ComposerNotice({ community, conversation, onChanged }: {
     }
   }
   if (conversation.blockedByMe) {
-    return <Notice className="chat-dm-notice" role="status" aria-busy={pending}>
+    return <Notice label="Blocked" className="chat-dm-notice" role="status" aria-busy={pending}>
       <p>You blocked {name}.</p>
       <div className="row"><Button type="button" variant="secondary" pending={pending} onClick={() => void unblock()}>Unblock</Button></div>
       <InlineError>{error}</InlineError>
     </Notice>;
   }
-  return <Notice className="chat-dm-notice" role="status">
+  return <Notice label="Read only" className="chat-dm-notice" role="status">
     <p>{cannotSendNotice}</p>
   </Notice>;
 }

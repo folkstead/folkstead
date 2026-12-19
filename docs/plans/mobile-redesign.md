@@ -179,7 +179,7 @@ result in [Reference findings](reference-findings.md).
 ### Slice 1: Shared visual language
 
 - **Status:** in progress
-- **Merge:** after testing
+- **Merge:** on green
 
 Picked for a build from merged Plan PR https://github.com/folkstead/folkstead/pull/385 (0c0b346cedaedfb279a6e3b25c0bb537fc4b6956) on
 Dec 19, 2026.

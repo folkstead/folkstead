@@ -1,8 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { communitySetupSchema } from "@folkstead/contracts/setup";
 import type { CommunitySetup } from "@folkstead/contracts/setup";
-import { Button, InlineError } from "@folkstead/ui/controls";
-import { PanelHeading } from "@folkstead/ui/icons";
+import { Button, InlineError, SectionHeading } from "@folkstead/ui/controls";
 import { accessDenied, api, useAction } from "#platform/web";
 import { communitySetupPath } from "./setup-state";
 
@@ -27,7 +26,7 @@ export function SetupCard({ communityId, slug, setup, onFinished, onDenied }: {
     }, "We couldn’t dismiss setup. Try again.");
   }
   return <section className="panel stack-tight" aria-labelledby="community-home-setup" aria-busy={action.pending}>
-    <PanelHeading icon="check"><h2 id="community-home-setup">{setup.repeat ? "Repeat Setup" : "Finish Setup"}</h2></PanelHeading>
+    <SectionHeading><h2 id="community-home-setup">{setup.repeat ? "Repeat Setup" : "Finish Setup"}</h2></SectionHeading>
     <p>{setup.repeat
       ? "An admin asked you to go through setup again. You can skip anything that’s still right."
       : "Add your profile details and choose how this community reaches you."}</p>

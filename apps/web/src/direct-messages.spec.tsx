@@ -446,7 +446,7 @@ describe("a conversation", () => {
       await visit("/c/sunday-table/chat/messages/" + conversationId);
       expect(container.querySelector("textarea")).toBeNull();
       expect(text()).toContain("Hi River");
-      expect(container.querySelector(".chat-dm-notice")?.textContent).toBe(cannotSendNotice);
+      expect(container.querySelector(".chat-dm-notice")?.textContent).toBe("Read only" + cannotSendNotice);
       expect(text()).not.toMatch(/block/i);
       expect(button("Unblock")).toBeUndefined();
       copies.push(container.querySelector(".chat-dm-notice")?.textContent ?? "");
@@ -454,14 +454,14 @@ describe("a conversation", () => {
       root = createRoot(container);
     }
     expect(copies[0]).toBe(copies[1]);
-    expect(copies[0]).toBe("You can’t send messages in this conversation.");
+    expect(copies[0]).toBe("Read onlyYou can’t send messages in this conversation.");
   });
 
   it("tells the member they blocked the other member and offers Unblock", async () => {
     const blocked = conversation({ canSend: false, sendBlockedReason: "unavailable", blockedByMe: true });
     const { calls } = mockApi(conversationRoutes(blocked, [theirs()], { ["DELETE " + conversationBase + "/block"]: conversation() }));
     await visit("/c/sunday-table/chat/messages/" + conversationId);
-    expect(container.querySelector(".chat-dm-notice p")?.textContent).toBe("You blocked River.");
+    expect(container.querySelector(".chat-dm-notice p:not(.notice-status)")?.textContent).toBe("You blocked River.");
     expect(container.querySelector("textarea")).toBeNull();
     await interact(() => requiredButton("Unblock").click());
     expect(calls.some((call) => call.method === "DELETE" && call.path === conversationBase + "/block")).toBe(true);
@@ -491,7 +491,7 @@ describe("a conversation", () => {
     await interact(() => requiredButton("Block").click());
     await interact(() => container.querySelector<HTMLButtonElement>(".chat-dm-confirm .button--danger")?.click());
     expect(calls.some((call) => call.method === "PUT" && call.path === conversationBase + "/block")).toBe(true);
-    expect(container.querySelector(".chat-dm-notice p")?.textContent).toBe("You blocked River.");
+    expect(container.querySelector(".chat-dm-notice p:not(.notice-status)")?.textContent).toBe("You blocked River.");
     expect(container.querySelector(".chat-dm-confirm")).toBeNull();
   });
 
@@ -524,7 +524,7 @@ describe("a conversation", () => {
     await visit("/c/sunday-table/chat/messages/" + conversationId);
     await interact(() => write("textarea", "Are you there?"));
     await interact(() => requiredButton("Send").click());
-    expect(container.querySelector(".chat-dm-notice")?.textContent).toBe(cannotSendNotice);
+    expect(container.querySelector(".chat-dm-notice")?.textContent).toBe("Read only" + cannotSendNotice);
     expect(text()).not.toContain("Failed to send");
     expect(chatDraft(communityId + ":" + viewerId + ":direct:" + conversationId)).toBe("Are you there?");
     header = conversation();

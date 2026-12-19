@@ -61,7 +61,7 @@ export function UpdateNotice({ message, resource, focusAfter }: {
   focusAfter?: RefObject<HTMLElement>;
 }) {
   return <div className="live-update" role="status">
-    {resource.updateWaiting && <Notice className="row spread">
+    {resource.updateWaiting && <Notice label="Updated">
       <span>{message}</span>
       <Button type="button" variant="quiet" aria-label="Refresh to see the update" pending={resource.refreshing}
         onClick={() => void resource.refresh().then(() => focusAfter?.current?.focus({ preventScroll: true }))}>Refresh</Button>

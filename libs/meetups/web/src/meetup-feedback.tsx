@@ -2,7 +2,7 @@ import { useContext, useState } from "react";
 import type { FormEvent } from "react";
 import { meetupFeedbackMaxLength, saveMeetupFeedbackSchema } from "@folkstead/contracts/meetup";
 import type { MeetupDetail, MeetupFeedback } from "@folkstead/contracts/meetup";
-import { Button, Field, InlineError, Notice } from "@folkstead/ui/controls";
+import { Button, Field, InlineError, Notice, SectionHeading } from "@folkstead/ui/controls";
 import { NoticeContext, useUnsaved } from "#platform/web";
 import { useMeetupWrite } from "./resource";
 
@@ -20,7 +20,7 @@ type OrganizerFeedback = Extract<MeetupFeedback, { role: "organizer" }>;
 export function MeetupFeedbackPanel({ feedback, ...shared }: Shared & { feedback: MeetupFeedback }) {
   return (
     <section className="panel stack meetup-info" aria-label="Private feedback">
-      <h2>Private feedback</h2>
+      <SectionHeading><h2>Private Feedback</h2></SectionHeading>
       {feedback.role === "organizer" ? <OrganizerNotes feedback={feedback} /> : <AuthorNote feedback={feedback} {...shared} />}
     </section>
   );

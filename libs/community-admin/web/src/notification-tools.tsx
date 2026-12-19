@@ -1,8 +1,7 @@
 import { useRouter } from "@tanstack/react-router";
 import { useContext, useState } from "react";
 import { notificationReachabilitySchema, notificationTestResultSchema } from "@folkstead/contracts/notifications";
-import { Button, InlineError, Select, Spinner } from "@folkstead/ui/controls";
-import { PanelHeading } from "@folkstead/ui/icons";
+import { Button, InlineError, SectionHeading, Select, Spinner } from "@folkstead/ui/controls";
 import { accessDenied, api, communityPath, jsonPost, NoticeContext, useAction, useLoad } from "#platform/web";
 
 export function NotificationTools({ communityId }: { communityId: string }) {
@@ -39,7 +38,7 @@ export function NotificationTools({ communityId }: { communityId: string }) {
 
   const busy = action.pending || reachability.reloading;
   return <section className="panel form-stack" aria-labelledby="notification-tools-heading" aria-busy={busy}>
-    <PanelHeading icon="phone"><h2 id="notification-tools-heading">Notification Tools</h2></PanelHeading>
+    <SectionHeading><h2 id="notification-tools-heading">Notification Tools</h2></SectionHeading>
     {reachability.state.status === "loading" && <Spinner label="Checking notification reachability" />}
     {reachability.state.status === "error" && <div className="stack-tight">
       <InlineError>We couldn’t check which members can receive notifications.</InlineError>

@@ -2,8 +2,7 @@ import { useId, useState } from "react";
 import type { Community } from "@folkstead/contracts/community";
 import { dailyRoundupSettingsSchema } from "@folkstead/contracts/daily-roundup";
 import type { DailyRoundupSettings } from "@folkstead/contracts/daily-roundup";
-import { Field } from "@folkstead/ui/controls";
-import { PanelHeading } from "@folkstead/ui/icons";
+import { Field, SectionHeading } from "@folkstead/ui/controls";
 import { communityPath } from "#platform/web";
 import { SettingsSave, useSettingsSave } from "./community-settings";
 
@@ -21,7 +20,7 @@ export function DailyRoundupSettingsForm({ community, settings }: { community: C
       event.preventDefault();
       if (draft && changed) action.save(draft);
     }}>
-    <PanelHeading icon="clock"><h2 id={heading}>Schedule</h2></PanelHeading>
+    <SectionHeading><h2 id={heading}>Schedule</h2></SectionHeading>
     <Field as="select" label="Posting hour" hint="Uses your community’s time zone." controlProps={{
       name: "hour", value: draft?.hour ?? settings.hour, disabled: action.pending,
       onChange: (event) => setDraft({ hour: Number(event.target.value), expectedRevision: draft?.expectedRevision ?? settings.revision }),

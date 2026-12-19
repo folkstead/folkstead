@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import type { RefObject } from "react";
 import type { Community } from "@folkstead/contracts/community";
 import type { MeetupChangeNotice } from "@folkstead/contracts/meetup";
+import { SectionHeading } from "@folkstead/ui/controls";
 import { MeetupNoticeCard } from "./meetup-change-notice";
 
 const homeLimit = 3;
@@ -29,7 +30,7 @@ export function MeetupUpdates({ community, notices, focusFallback, onChanged, on
   return (
     <section className="community-home-updates" aria-labelledby="community-home-updates">
       <div>
-        <h2 id="community-home-updates" tabIndex={-1} ref={heading}>Updates to Your Meetups</h2>
+        <SectionHeading><h2 id="community-home-updates" tabIndex={-1} ref={heading}>Updates to Your Meetups</h2></SectionHeading>
         <p className="hint">Schedule changes and cancellations for meetups you replied Yes or Maybe to.</p>
       </div>
       {current.slice(0, homeLimit).map((notice) => (

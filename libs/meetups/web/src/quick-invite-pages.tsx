@@ -5,7 +5,7 @@ import type { Community } from "@folkstead/contracts/community";
 import { hasFeature } from "@folkstead/contracts/features";
 import { quickInviteSchema, quickInvitesSchema, quickInviteTimeAllowed } from "@folkstead/contracts/quick-invite";
 import type { QuickInvite, QuickInvites } from "@folkstead/contracts/quick-invite";
-import { Avatar, Button, Chip, EmptyState, Field, InlineError, PageHeader } from "@folkstead/ui/controls";
+import { Avatar, Button, Chip, EmptyState, Field, InlineError, PageHeader, SectionHeading } from "@folkstead/ui/controls";
 import { Icon } from "@folkstead/ui/icons";
 import { api, formatNearStart, NearTime, UnsavedContext, UpdateNotice, useLivePage, useRefreshedResource, useUnsaved } from "#platform/web";
 import "./meetups.css";
@@ -68,7 +68,7 @@ export function QuickInviteList({ community, initial, view, messageAction }: {
           }}
           onProblem={(message) => setProblem({ inviteId: invite.id, message })} {...(messageAction && { messageAction })} />
       )) : <EmptyState title="No active invites">Invite someone to join you in the next 24 hours.</EmptyState>
-        : history.length ? <section className="panel stack-tight"><h2>History</h2>
+        : history.length ? <section className="panel stack-tight"><SectionHeading><h2>History</h2></SectionHeading>
           <ul className="item-rows">{history.map((invite) => <li key={invite.id} className="row spread">
             <div className="stack-tight">
               <Link className="item-title reading-text" to="/c/$slug/meetups/quick-invites/$inviteId" params={{ ...params, inviteId: invite.id }}>{invite.title}</Link>
@@ -139,7 +139,9 @@ function InviteCard({ community, invite, detail = false, refresh, onSaved, onPro
       <p className="meta">Organized by {invite.isOrganizer ? "you" : invite.organizer.displayName} · Closes at the start time</p>
       {invite.isOrganizer ? <>
         <section className="stack-tight">
-          {detail ? <h2>Interested Members · {invite.interestCount}</h2> : <h3>Interested Members · {invite.interestCount}</h3>}
+          <SectionHeading count={{ value: invite.interestCount, label: `${invite.interestCount} interested` }}>
+            {detail ? <h2>Interested Members</h2> : <h3>Interested Members</h3>}
+          </SectionHeading>
           {invite.roster && invite.roster.length > 0 && <ul className="row">{invite.roster.map((member) => <li key={member.id} className="row">
             <Avatar name={member.displayName} /><span>{member.displayName}</span>
           </li>)}</ul>}

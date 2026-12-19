@@ -1,8 +1,7 @@
 import { useContext, useId, useState } from "react";
 import { dailyCheckInMessageLimit, dailyCheckInSchema, dailyCheckInTitleLimit } from "@folkstead/contracts/notifications";
 import type { DailyCheckIn } from "@folkstead/contracts/notifications";
-import { Button, Field, InlineError, Spinner } from "@folkstead/ui/controls";
-import { PanelHeading } from "@folkstead/ui/icons";
+import { Button, Field, InlineError, SectionHeading, Spinner } from "@folkstead/ui/controls";
 import { api, communityPath, jsonPost, NoticeContext, useAction, useLoad } from "#platform/web";
 
 export function DailyCheckInSettings({ communityId }: { communityId: string }) {
@@ -11,7 +10,7 @@ export function DailyCheckInSettings({ communityId }: { communityId: string }) {
   const heading = useId();
 
   return <section className="panel form-stack" aria-labelledby={heading}>
-    <PanelHeading icon="phone"><h2 id={heading}>Daily Check-ins</h2></PanelHeading>
+    <SectionHeading><h2 id={heading}>Daily Check-ins</h2></SectionHeading>
     <p className="hint">Members can choose to receive this check-in twice a day at their own times.</p>
     {settings.data && <CheckInForm path={path} initial={settings.data} />}
     {settings.state.status === "loading" && <Spinner label="Loading daily check-ins" />}

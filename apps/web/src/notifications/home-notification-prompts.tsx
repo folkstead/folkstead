@@ -53,7 +53,7 @@ export function HomeNotificationPrompts({ communityId, restoreFocus }: { communi
     });
   }
 
-  if (show) return <Notice role="group" aria-label="Turn on notifications" className="stack-tight">
+  if (show) return <Notice label="Notifications" role="group" aria-label="Turn on notifications" className="stack-tight">
     <p>Turn on notifications to keep up with this community when Folkstead is closed.</p>
     <div className="row">
       <Button asChild variant="secondary"><Link to="/account/notifications">Choose notifications</Link></Button>
@@ -62,7 +62,7 @@ export function HomeNotificationPrompts({ communityId, restoreFocus }: { communi
   </Notice>;
 
   if (!install && !installing && !installError) return null;
-  return <Notice role="group" aria-label="Install Folkstead" className="stack-tight">
+  return <Notice label="Folkstead app" role="group" aria-label="Install Folkstead" className="stack-tight">
     {install === "ios" ? <p>To install Folkstead, open this page in Safari. Tap Share, then Add to Home Screen. If you see Open as Web App, leave it on. Open Folkstead from its new icon.</p>
       : installError ? <p role="status">We couldn’t open the install prompt. Use your browser’s menu to install Folkstead.</p>
       : <p>Install Folkstead to open it directly from your device.</p>}

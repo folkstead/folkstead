@@ -14,15 +14,20 @@ h3 { font-size: var(--type-item-size); font-weight: var(--type-item-weight); lin
 p { line-height: var(--type-body-line); }
 a { color: var(--primary); text-decoration-line: underline; text-decoration-thickness: 1px; text-underline-offset: .2em; text-decoration-color: color-mix(in srgb, currentColor 40%, transparent); }
 a:hover { text-decoration-color: currentColor; }
-h2 a, h3 a { text-decoration-line: none; font-weight: inherit; }
+h2 a, h3 a { color: inherit; text-decoration-line: none; font-weight: inherit; }
 h2 a:hover, h3 a:hover, h2 a:focus-visible, h3 a:focus-visible { text-decoration-line: underline; }
 :focus-visible { outline: 3px solid var(--ring); outline-offset: 2px; }
 :is(h1, h2, h3)[tabindex="-1"]:focus { outline: none; }
 ::selection { background: var(--primary); color: var(--primary-foreground); }
 
 /* Text roles */
+.display { font-family: var(--font-heading); font-size: var(--type-display-size); line-height: var(--type-display-line); font-weight: var(--type-display-weight); letter-spacing: -.015em; text-wrap: balance; }
+/* A label over a section, with an optional count and one link. Its heading keeps Title Case in the markup. */
+.section-heading { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--space-3); margin-bottom: var(--space-2); }
+.section-heading > :is(h2, h3) { min-width: 0; margin: 0; color: var(--muted-foreground); font: var(--type-section-label-weight) var(--type-section-label-size)/var(--type-section-label-line) var(--font-sans); letter-spacing: .08em; text-transform: uppercase; }
+.section-heading-count { margin-inline-start: calc(-1 * var(--space-2)); color: var(--primary); font: var(--type-section-label-weight) var(--type-section-label-size)/var(--type-section-label-line) var(--font-sans); font-variant-numeric: tabular-nums; }
+.section-heading > a { display: inline-flex; align-items: center; min-height: 44px; margin-block: -12px; margin-inline-start: auto; font-size: var(--type-label-size); line-height: var(--type-label-line); font-weight: var(--type-label-weight); }
 .featured-title { font-size: var(--type-featured-size); line-height: var(--type-featured-line); font-weight: var(--type-featured-weight); }
-.featured-label { color: var(--primary); font-size: var(--type-label-size); line-height: var(--type-label-line); font-weight: var(--type-label-weight); }
 .hint { font-size: var(--type-support-size); line-height: var(--type-support-line); font-weight: var(--type-support-weight); }
 .hint, .meta { color: var(--muted-foreground); }
 .hint, .error { overflow-wrap: anywhere; }
@@ -31,6 +36,9 @@ time.meta, .meta time { font-variant-numeric: tabular-nums; }
 .caption { font-size: var(--type-caption-size); line-height: var(--type-caption-line); font-weight: var(--type-caption-weight); }
 .eyebrow { color: var(--primary); font-size: var(--type-meta-size); font-weight: var(--type-label-weight); }
 .error { color: var(--destructive); font-size: var(--type-support-size); line-height: var(--type-support-line); font-weight: var(--type-support-weight); }
+.error:has(> .error-icon) { display: flex; align-items: flex-start; gap: 6px; font-weight: 600; }
+.error-icon { flex: none; margin-top: .15em; }
+.error-icon + span { min-width: 0; }
 .reading-text { white-space: pre-wrap; }
 .intro h1, .reading-text { overflow-wrap: anywhere; }
 .rule { border: 0; border-top: 1px solid var(--border); }
@@ -49,6 +57,9 @@ time.meta, .meta time { font-variant-numeric: tabular-nums; }
 .spread { justify-content: space-between; }
 .stack { display: grid; gap: var(--space-4); }
 .stack-tight { display: grid; gap: var(--space-1); }
+/* A gap already separates the label from what follows. */
+:is(.stack, .form-stack) > .section-heading { margin-bottom: 0; }
+.stack-tight > .section-heading { margin-bottom: var(--space-1); }
 .layout { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, .85fr); align-items: start; gap: var(--space-6); }
 
 /* Page header */
@@ -63,7 +74,8 @@ time.meta, .meta time { font-variant-numeric: tabular-nums; }
 .panel, .preview { padding: 20px; border-radius: var(--radius-lg); }
 .panel { background: var(--card); border: 1px solid var(--border); box-shadow: var(--elevation-1), var(--panel-highlight); }
 .panel--accent-top { border-top: 2px solid var(--primary); }
-.featured-surface { background: var(--secondary); border: 1px solid color-mix(in srgb, var(--primary) 16%, transparent); border-top-color: var(--primary); box-shadow: none; }
+/* Feature surface: the one thing on a page that matters most now. */
+.featured-surface { border: 1px solid color-mix(in srgb, var(--primary) 18%, transparent); border-radius: var(--radius-xl); background: var(--secondary); box-shadow: none; }
 .preview { background: var(--secondary); border: 1px solid color-mix(in srgb, var(--primary) 16%, transparent); border-top: 3px solid var(--primary); box-shadow: none; }
 .preview p + p { margin-top: 12px; }
 .preview-title { margin-top: 16px; }
@@ -73,7 +85,7 @@ time.meta, .meta time { font-variant-numeric: tabular-nums; }
 .empty .button { margin-top: 16px; }
 
 /* Buttons */
-.button { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 9px 16px; border: 1px solid transparent; border-radius: var(--radius-md); font: 600 .9375rem/1.2 var(--font-sans); text-align: center; text-decoration: none; cursor: pointer; }
+.button { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 9px 16px; border: 1px solid transparent; border-radius: var(--radius-control); font: 600 .9375rem/1.2 var(--font-sans); text-align: center; text-decoration: none; cursor: pointer; }
 .button--primary { background: var(--primary); border-color: var(--primary); color: var(--primary-foreground); box-shadow: var(--elevation-1); }
 .button--primary:not(:disabled):hover { background: color-mix(in srgb, var(--primary) 88%, var(--foreground)); border-color: color-mix(in srgb, var(--primary) 88%, var(--foreground)); }
 .button--secondary { background: var(--card); border-color: var(--border-strong); color: var(--foreground); }
@@ -108,12 +120,13 @@ time.meta, .meta time { font-variant-numeric: tabular-nums; }
 .form-stack { display: grid; gap: var(--space-4); }
 .form-stack label { display: grid; gap: var(--field-gap); }
 .form-stack .check { display: flex; gap: 10px; align-items: start; }
-.input { width: 100%; min-width: 0; min-height: 44px; padding: 9px 12px; border: 1px solid var(--border-strong); border-radius: var(--radius-md); background-color: var(--field); color: var(--foreground); font-size: 1rem; }
+.input { width: 100%; min-width: 0; min-height: 48px; padding: 11px 14px; border: 1px solid var(--border-strong); border-radius: var(--radius-control); background-color: var(--field); color: var(--foreground); font-size: 1rem; }
 .input:hover:not(:disabled) { border-color: color-mix(in srgb, var(--border-strong) 70%, var(--foreground)); }
 .input::placeholder { color: var(--muted-foreground); }
 .input:focus-visible { outline-offset: 0; border-color: var(--ring); }
 .input:disabled { background-color: var(--muted); cursor: not-allowed; }
-.input[aria-invalid="true"] { border-color: var(--destructive); }
+/* The second pixel of the edge is a shadow, so an error never moves the text. */
+.input[aria-invalid="true"] { border-color: var(--destructive); box-shadow: 0 0 0 1px var(--destructive); }
 .textarea { min-height: 92px; resize: vertical; }
 select.input { appearance: none; padding-right: 36px; background-image: linear-gradient(45deg, transparent 50%, currentColor 50%), linear-gradient(135deg, currentColor 50%, transparent 50%); background-position: calc(100% - 19px) calc(50% + 1px), calc(100% - 14px) calc(50% + 1px); background-size: 5px 5px, 5px 5px; background-repeat: no-repeat; }
 input[type="checkbox"], input[type="radio"] { accent-color: var(--primary); }
@@ -123,7 +136,7 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--primary); }
 
 /* Chips, avatars, marks */
 .chip { display: inline-block; padding: 4px 10px; border: 1px solid var(--border); border-radius: var(--radius-full); background: var(--muted); color: var(--foreground); font: var(--type-caption-weight) var(--type-caption-size)/1.2 var(--font-sans); }
-.avatar { display: grid; place-items: center; flex: none; overflow: hidden; width: 36px; height: 36px; border-radius: 50%; background: var(--secondary); color: var(--primary); font-size: .875rem; font-weight: 600; }
+.avatar { display: grid; place-items: center; flex: none; overflow: hidden; width: 36px; height: 36px; border-radius: 50%; background: var(--secondary); color: var(--primary); font-size: .8125rem; font-weight: 700; letter-spacing: .02em; line-height: 1; white-space: nowrap; }
 .avatar > img { width: 100%; height: 100%; object-fit: cover; }
 .avatar--lg { width: 56px; height: 56px; font-size: 1.25rem; }
 .mark { display: grid; place-items: center; flex: none; width: 52px; height: 52px; object-fit: cover; border-radius: 14px; margin-bottom: 20px; background: var(--primary); color: var(--primary-foreground); font: 700 26px/1 var(--font-heading); }
@@ -132,10 +145,11 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--primary); }
 .chip[data-tone="success"] { background: var(--success-surface); border-color: color-mix(in srgb, var(--success) 25%, transparent); color: var(--success); }
 .chip[data-tone="danger"] { background: var(--destructive-surface); border-color: color-mix(in srgb, var(--destructive) 25%, transparent); color: var(--destructive); }
 
-/* Notice: an inline message about a change or a decision. Info by default. Hold links and quiet buttons in an info notice, not secondary buttons. */
-.notice { --notice-accent: var(--primary); --notice-surface: var(--secondary); display: grid; gap: var(--space-2); padding: var(--space-3) var(--space-4); border: 1px solid color-mix(in srgb, var(--notice-accent) 22%, transparent); border-radius: var(--radius-md); background: var(--notice-surface); overflow-wrap: anywhere; }
-.notice[data-tone="danger"] { --notice-accent: var(--destructive); --notice-surface: var(--destructive-surface); }
-.notice-status { color: var(--notice-accent); font-size: var(--type-meta-size); font-weight: var(--type-label-weight); }
+/* Notice: an inline message about a change or a decision. With a status label it is an open row; a danger confirmation has none and keeps a surface. */
+.notice { --notice-accent: var(--primary); display: grid; gap: var(--space-2); overflow-wrap: anywhere; }
+.notice[data-tone="danger"] { --notice-accent: var(--destructive); }
+.notice[data-tone="danger"]:not(:has(> .notice-status)) { padding: var(--space-3) var(--space-4); border: 1px solid color-mix(in srgb, var(--notice-accent) 22%, transparent); border-radius: var(--radius-lg); background: var(--destructive-surface); }
+.notice-status { color: var(--notice-accent); font: var(--type-section-label-weight) var(--type-section-label-size)/var(--type-section-label-line) var(--font-sans); letter-spacing: .08em; text-transform: uppercase; }
 .notice .button--quiet:not(:disabled):hover { background: color-mix(in srgb, var(--notice-accent) 12%, transparent); }
 
 /* Divided rows: a list of linked items inside a panel. */
@@ -143,16 +157,16 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--primary); }
 .item-rows > li > a { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-content: center; column-gap: var(--space-3); row-gap: var(--space-1); min-height: 44px; padding-block: var(--space-2); text-decoration: none; overflow-wrap: anywhere; }
 .item-rows > li > a > * { grid-column: 1; }
 .item-rows > li > a > .unread-count { grid-column: 2; grid-row: 1 / span 2; align-self: center; }
-.item-title { color: var(--primary); font-size: var(--type-item-size); line-height: var(--type-item-line); font-weight: var(--type-item-weight); }
+.item-title { color: var(--foreground); font-size: var(--type-item-size); line-height: var(--type-item-line); font-weight: var(--type-item-weight); }
 .item-rows > li > a:hover .item-title, .item-rows > li > a:focus-visible .item-title { text-decoration: underline; }
-/* Decorative count beside a title; pair it with text that says what is unread. */
-.unread-count { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding-inline: 6px; border-radius: var(--radius-full); background: var(--primary); color: var(--primary-foreground); font: var(--type-caption-weight) var(--type-caption-size)/1 var(--font-sans); font-variant-numeric: tabular-nums; }
+/* Decorative count beside a title; pair it with text that says what is unread. Its ring takes the color behind it: set --badge-behind on another surface. */
+.unread-count { display: inline-grid; place-items: center; min-width: 18px; height: 18px; padding-inline: 4px; border-radius: var(--radius-full); box-shadow: 0 0 0 2px var(--badge-behind, var(--card)); background: var(--primary); color: var(--primary-foreground); font: var(--type-caption-weight) var(--type-caption-size)/1 var(--font-sans); font-variant-numeric: tabular-nums; }
 
 /* Settings list: linked sections or destinations as divided rows with a trailing chevron. */
 .settings-list { padding-block: 4px; }
 .settings-list .item-rows > li > a { padding: 14px 4px; border-radius: var(--radius-sm); }
 .settings-list .item-rows > li > a > svg { grid-column: 2; align-self: center; grid-row: 1 / span 2; width: 16px; height: 16px; color: var(--muted-foreground); }
-.settings-list a:hover { background: var(--muted); }
+.settings-list a:hover { --badge-behind: var(--muted); background: var(--muted); }
 .settings-list a:hover > svg { color: var(--foreground); }
 .settings-list .item-rows > li > a:has(> .icon-tile) { grid-template-columns: auto minmax(0, 1fr) auto; }
 .settings-list .item-rows > li > a:has(> .icon-tile) > * { grid-column: 2; }
@@ -160,18 +174,16 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--primary); }
 .settings-list .item-rows > li > a:has(> .icon-tile) > svg { grid-column: 3; }
 
 /* Tear-off calendar date tile: decorative month/day stamp beside real accessible <time> text. */
-.calendar-tile { display: flex; flex: none; flex-direction: column; align-items: center; justify-content: center; width: 42px; height: 46px; border: 1px solid var(--border); border-radius: 11px; background: var(--muted); text-align: center; line-height: 1; }
-.calendar-tile-month { color: var(--primary); font-size: .5625rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
-.calendar-tile-day { margin-top: 2px; color: var(--foreground); font-family: var(--font-heading); font-size: 1.0625rem; font-weight: 700; font-variant-numeric: tabular-nums; }
-.calendar-tile--lg { width: 56px; height: 60px; border-radius: 14px; background: var(--card); box-shadow: var(--elevation-1), var(--panel-highlight); }
-.calendar-tile--lg .calendar-tile-month { font-size: .625rem; }
-.calendar-tile--lg .calendar-tile-day { font-size: 1.4375rem; }
+.calendar-tile { display: grid; flex: none; align-content: start; overflow: hidden; width: 46px; border: 1px solid color-mix(in srgb, var(--primary) 22%, var(--border)); border-radius: 12px; background: var(--card); box-shadow: var(--elevation-1); text-align: center; }
+.calendar-tile-month { padding: 2px 0 1px; background: var(--primary); color: var(--primary-foreground); font-size: .75rem; font-weight: 700; letter-spacing: .04em; line-height: 1.2; text-transform: uppercase; white-space: nowrap; }
+.calendar-tile-day { padding: 4px 0 5px; color: var(--foreground); font: 700 1.25rem/1 var(--font-heading); font-variant-numeric: tabular-nums; }
+.calendar-tile--lg { width: 56px; border-radius: 14px; }
+.calendar-tile--lg .calendar-tile-month { padding: 3px 0 2px; }
+.calendar-tile--lg .calendar-tile-day { padding: 6px 0 7px; font-size: 1.5rem; }
 
-/* Icon tile: a decorative icon in a tinted square. Large beside settings rows, small beside panel headings. */
+/* Icon tile: a decorative icon in a tinted square. Large beside settings rows, small beside facts. */
 .icon-tile { display: inline-grid; place-items: center; flex: none; width: 40px; height: 40px; border-radius: var(--radius-md); background: var(--secondary); color: var(--primary); }
 .icon-tile[data-size="sm"] { width: 32px; height: 32px; border-radius: 8px; }
-.panel-heading { display: flex; align-items: center; gap: var(--space-3); margin-bottom: var(--space-2); }
-.panel-heading > :is(h2, h3) { margin: 0; min-width: 0; }
 
 /* Panel groups: several short sections in one panel, divided by a rule. */
 .panel-groups > * + * { border-top: 1px solid var(--border); padding-top: var(--space-4); }

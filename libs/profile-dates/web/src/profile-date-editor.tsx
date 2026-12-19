@@ -7,7 +7,7 @@ import {
   profileEmailMessage, profileLinkDomain, profilePhoneMessage, selfProfileDatesSchema,
 } from "#profile-dates/contracts";
 import type { SelfProfileDates } from "#profile-dates/contracts";
-import { Button, Field, InlineError, PageHeader } from "@folkstead/ui/controls";
+import { Button, Field, InlineError, PageHeader, SectionHeading } from "@folkstead/ui/controls";
 import { accessDenied, api, apiAction, ApiError, communityPath, jsonPost, NoticeContext, urls, useAction } from "#platform/web";
 import { ProfilePhotoEditor } from "./profile-photo-editor";
 import { ProfileDateLayout, ProfileDateValue } from "./member-profile-layout";
@@ -449,7 +449,7 @@ function MemberDateEditor({ community, initial, onAccessDenied, onPhotoChanged, 
       </> : <p className="hint">There are no profile fields to edit yet.</p>}
       {settings}
       {profile.inactiveEntries.length > 0 && <section className="panel stack">
-        <h2>Manage Saved Details</h2>
+        <SectionHeading><h2>Manage Saved Details</h2></SectionHeading>
         <p className="hint">Only you can see these. Their fields are no longer active.</p>
         <ul className="item-rows">
           {profile.inactiveEntries.map((field) => <li className="stack-tight inactive-date" key={field.id}>

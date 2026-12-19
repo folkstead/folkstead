@@ -89,7 +89,7 @@ main { padding-top: 16px; }
 .status-page { display: grid; gap: var(--space-6); max-width: 34rem; }
 .status-page > .intro { margin-bottom: 0; }
 .account-page .intro > .reading-text { overflow-wrap: anywhere; }
-.account-page :is(.preview, .join-guidelines) > h2 { margin-bottom: var(--space-1); }
+.account-page :is(.preview, .join-guidelines) > .section-heading { margin-bottom: var(--space-1); }
 .account-page .preview { overflow-wrap: anywhere; }
 .account-page .theme-field legend { font: var(--type-label-weight) var(--type-label-size)/var(--type-label-line) var(--font-sans); }
 .notification-settings { max-width: 28rem; }
@@ -128,7 +128,7 @@ main { padding-top: 16px; }
 .community-nav a { min-height: 44px; display: inline-flex; align-items: center; text-decoration: none; padding-inline: 12px; margin-bottom: -1px; border-bottom: 2px solid transparent; border-radius: var(--radius-sm) var(--radius-sm) 0 0; color: var(--muted-foreground); }
 .community-nav a:hover { background: var(--muted); color: var(--foreground); }
 .community-nav a[data-status="active"] { border-bottom-color: var(--primary); color: var(--primary); }
-.community-nav .unread-count { margin-inline-start: 6px; }
+.community-nav .unread-count { --badge-behind: var(--background); margin-inline-start: 6px; }
 .community-mobile-nav { display: none; }
 .community-mobile-more { position: relative; }
 .community-mobile-nav a, .community-mobile-nav button { color: var(--muted-foreground); text-decoration: none; }
@@ -165,7 +165,6 @@ main { padding-top: 16px; }
 .member-rows > li:last-child { padding-bottom: 0; }
 .member-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 .member-row-identity { display: flex; flex: 1 1 8rem; align-items: center; gap: 12px; min-width: 0; overflow-wrap: anywhere; }
-.member-row-identity .item-title { color: inherit; }
 .member-row-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-inline-start: auto; max-width: 100%; overflow-wrap: anywhere; }
 .confirm-inset { display: grid; gap: var(--space-3); padding: var(--space-3) var(--space-4); border-radius: var(--radius-md); background: var(--muted); overflow-wrap: anywhere; }
 .button[aria-disabled="true"] { opacity: .5; cursor: not-allowed; }
@@ -177,12 +176,12 @@ main { padding-top: 16px; }
 .account-trigger { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border-radius: var(--radius-full); color: var(--foreground); cursor: pointer; }
 .account-trigger:hover, .account-trigger[aria-expanded="true"] { background: var(--muted); }
 /* Above the toast (5) and the phone bottom bar (2). */
-.menu-popover { position: absolute; z-index: 6; right: 0; top: calc(100% + 8px); display: grid; gap: 2px; width: max-content; min-width: 232px; max-width: calc(100vw - 28px); padding: 8px; border: 1px solid var(--border); border-radius: 12px; background: var(--popover); box-shadow: var(--elevation-3); }
+.menu-popover { --badge-behind: var(--popover); position: absolute; z-index: 6; right: 0; top: calc(100% + 8px); display: grid; gap: 2px; width: max-content; min-width: 232px; max-width: calc(100vw - 28px); padding: 8px; border: 1px solid var(--border); border-radius: 12px; background: var(--popover); box-shadow: var(--elevation-3); }
 /* Leave room below the header for the shell inset, popover gap and focus ring. */
 .account-menu > .menu-popover { max-block-size: calc(100dvh - var(--topbar-height) - var(--space-6) - env(safe-area-inset-bottom)); overflow-y: auto; overscroll-behavior: contain; scroll-padding-block: var(--space-2); }
 .debug-popover { min-width: 170px; }
 .menu-popover :is(a, button) { display: flex; align-items: center; min-height: 44px; padding-inline: 10px; border-radius: var(--radius-md); color: var(--foreground); text-decoration: none; text-align: start; cursor: pointer; }
-.menu-popover :is(a, button):not(:disabled):hover { background: var(--muted); }
+.menu-popover :is(a, button):not(:disabled):hover { --badge-behind: var(--muted); background: var(--muted); }
 .menu-popover :is(a, button):disabled { opacity: .55; cursor: default; }
 .menu-popover a[aria-current="page"] { background: var(--secondary); color: var(--primary); }
 .menu-popover hr { border: 0; border-top: 1px solid var(--border); margin: 4px 0; }
@@ -214,7 +213,7 @@ main { padding-top: 16px; }
 .community-switcher-row-name { flex: 1; }
 .community-switcher-row .unread-count, .community-switcher-check { flex: none; }
 .community-switcher-check { color: var(--primary); }
-.community-switcher-menu a[aria-current="true"] { background: var(--secondary); }
+.community-switcher-menu a[aria-current="true"] { --badge-behind: var(--secondary); background: var(--secondary); }
 .community-switcher-hint { margin: 0; padding: 8px 10px; }
 .community-switcher-failure { display: grid; justify-items: start; gap: 4px; padding-bottom: 4px; }
 .community-switcher-nav > hr { flex: none; }
@@ -366,7 +365,6 @@ main { padding-top: 16px; }
 .setup-steps > li:last-child { padding-bottom: 0; }
 .setup-steps .row { margin-top: var(--space-2); }
 /* A step title names the step; the button under it is the link. */
-.setup-step-title .item-title { color: inherit; }
 .setup-step-title { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-1) var(--space-3); }
 
 /* Report lists, used by Chat's "Your reports" and Community Admin's review list: the status chip sits under the row text rather than stretching across it. */

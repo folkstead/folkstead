@@ -5,7 +5,7 @@ import { useId, useLayoutEffect, useRef, useState } from "react";
 import { communityAreas, communityTabs, phoneBarTabs } from "@folkstead/contracts/areas";
 import type { AreaCommunity } from "@folkstead/contracts/areas";
 import type { Community } from "@folkstead/contracts/community";
-import { MoveControls, PageHeader } from "@folkstead/ui/controls";
+import { MoveControls, PageHeader, SectionHeading } from "@folkstead/ui/controls";
 import { communityPath } from "#platform/web";
 import { SettingsSave, useSettingsSave } from "./community-settings";
 
@@ -37,7 +37,7 @@ export function NavigationPreview({ tabs }: { tabs: readonly { area: string; lab
   const bar = tabs.slice(0, phoneBarTabs);
   const more = [...tabs.slice(phoneBarTabs).map(({ label }) => label), "Help"];
   return <section className="panel navigation-preview" aria-labelledby={id}>
-    <h2 id={id}>Phone bar preview</h2>
+    <SectionHeading><h2 id={id}>Phone Bar Preview</h2></SectionHeading>
     <ul className="navigation-bar" aria-label="Phone bar">
       {bar.map((tab) => <li key={tab.area}>{tab.label}</li>)}
       <li>More</li>

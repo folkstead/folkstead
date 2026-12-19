@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { formatProfilePhone, isProfileDateValue } from "#profile-dates/contracts";
 import type { ProfileDateFormat, ProfileDateSettings } from "#profile-dates/contracts";
-import { PanelHeading } from "@folkstead/ui/icons";
+import { IconTile } from "@folkstead/ui/icons";
 
 const monthDay = new Intl.DateTimeFormat("en-US", { month: "long", day: "numeric", timeZone: "UTC" });
 const fullDate = new Intl.DateTimeFormat("en-US", { dateStyle: "long", timeZone: "UTC" });
@@ -25,7 +25,7 @@ export function ProfileDateLayout({ layout, renderFields }: {
   return <>
     {layout.sections.map((section) => (
       <section className="panel stack profile-section" key={section.id}>
-        <PanelHeading icon={section.icon ?? "calendar"}><h2 className="reading-text">{section.name}</h2></PanelHeading>
+        <div className="profile-section-heading"><IconTile name={section.icon ?? "calendar"} size="sm" /><h2 className="reading-text">{section.name}</h2></div>
         {renderFields(section.fieldIds)}
         {section.subsections.map((subsection) => (
           <section className="stack profile-subsection" key={subsection.id}>

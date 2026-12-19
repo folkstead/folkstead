@@ -3,7 +3,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import type { Community } from "@folkstead/contracts/community";
 import { featureLockReasons, featureModeSchema, featureRecords, featureSettingSchema, ownerOnlyFeature, subFeatures } from "@folkstead/contracts/features";
 import type { FeatureLock, FeatureMode, FeatureRecordOf, FeatureSettings } from "@folkstead/contracts/features";
-import { Button, Chip, ChevronIcon, InlineError, Notice, PageHeader } from "@folkstead/ui/controls";
+import { Button, Chip, ChevronIcon, InlineError, Notice, PageHeader, SectionHeading } from "@folkstead/ui/controls";
 import { communityPath } from "#platform/web";
 import { SettingsSave, useSettingsSave } from "./community-settings";
 
@@ -104,7 +104,7 @@ export function FeaturesPage({ community, settings, records = featureRecords }: 
     <PageHeader eyebrow={community.name} title="Features">Choose which features your community uses. Turning a feature off hides it and keeps its content.</PageHeader>
     <div className="stack">
       {sections.map(({ title, list }) => <section key={title} aria-labelledby={id + title}>
-        <h2 id={id + title}>{title}</h2>
+        <SectionHeading><h2 id={id + title}>{title}</h2></SectionHeading>
         <nav className="panel settings-list feature-list" aria-labelledby={id + title}>
           <FeatureRows community={community} settings={settings} records={visible} list={list} />
         </nav>
@@ -120,7 +120,7 @@ export function FeaturePage({ community, record, mode, ancestorOff, ancestorLock
 }) {
   if (locked) return <>
     <PageHeader eyebrow={community.name} title={record.title}>{record.summary}</PageHeader>
-    <Notice>
+    <Notice label="Locked">
       <p><strong>{record.title} is locked.</strong></p>
       <p>{featureLockReasons[locked]}</p>
       <p>Your community’s choice is kept and returns when the feature is available.</p>

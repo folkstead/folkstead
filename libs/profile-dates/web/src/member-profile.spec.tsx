@@ -233,13 +233,13 @@ it("draws a badge for a feature it has never heard of, from data", () => {
 });
 
 it("shows the chosen section icon beside the section heading only, and the calendar when none is chosen", () => {
-  const headingIcons = () => [...container.querySelectorAll(".panel-heading")]
+  const headingIcons = () => [...container.querySelectorAll(".profile-section-heading")]
     .map((heading) => [heading.querySelector("h2, h3")?.textContent, heading.querySelector(".icon-tile")?.getAttribute("data-icon")]);
   const profile = { displayName: "Rae", photoVersion: null, isViewer: false, owner: false, badges: [], layout: groupedLayout, fields: [{ ...birthday, audience: "community-members" as const }] };
   act(() => root.render(<SharedProfile communityId={community.id} membershipId={membershipId} profile={profile} />));
   expect(headingIcons()).toEqual([["Celebrations", "cake"]]);
   expect(container.querySelector(".icon-tile")?.getAttribute("aria-hidden")).toBe("true");
-  expect(container.querySelector("h3")?.closest(".panel-heading")).toBeNull();
+  expect(container.querySelector("h3")?.closest(".profile-section-heading")).toBeNull();
 
   const [section] = groupedLayout.sections;
   if (!section) throw new Error("Missing section");
