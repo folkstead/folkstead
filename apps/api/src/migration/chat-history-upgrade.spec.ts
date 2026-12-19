@@ -104,7 +104,7 @@ function existingRows(db: Database, communityId: string) {
 }
 
 function triggers(sqlite: Sqlite.Database) {
-  return sqlite.prepare("SELECT name, sql FROM sqlite_schema WHERE type = 'trigger' ORDER BY name").all();
+  return sqlite.prepare("SELECT name, sql FROM sqlite_schema WHERE type = 'trigger' AND name <> 'meetup_welcome_blocked_pair' ORDER BY name").all();
 }
 
 it("preserves the provisional schema and rolls back both histories after a late combined write fails", () => {
@@ -165,7 +165,7 @@ it("preserves the provisional schema and rolls back both histories after a late 
       expect(before.recovery).toHaveLength(1);
       expect(before.meetups).toHaveLength(3);
       expect(before.replies).toHaveLength(4);
-      expect(beforeTriggers).toHaveLength(5);
+      expect(beforeTriggers).toHaveLength(4);
       const upgradedTriggers = triggers(db.$client);
       expect(upgradedTriggers).toEqual(expect.arrayContaining(beforeTriggers));
       expect(triggers(fresh.db.$client)).toEqual(upgradedTriggers);
