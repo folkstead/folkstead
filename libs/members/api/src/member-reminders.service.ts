@@ -29,9 +29,13 @@ export class MemberRemindersService {
         eq(memberPhoto.communityId, communityId), eq(memberPhoto.membershipId, membershipId),
       )).get();
       // The acknowledgement is identical for duplicate, ineligible, and completed tasks. Only the recipient sees the pending state.
-      tx.insert(memberReminder).values({
-        id, communityId, membershipId, kind, pending: !pending && !completed && !!findActivePlatformAccount(tx, target.accountId),
-      }).onConflictDoNothing({ target: [memberReminder.membershipId, memberReminder.communityId, memberReminder.id] }).run();
+      const opens = !pending && !completed && !!findActivePlatformAccount(tx, target.accountId);
+      const recorded = tx.insert(memberReminder).values({ id, communityId, membershipId, kind, pending: opens })
+        .onConflictDoNothing({ target: [memberReminder.membershipId, memberReminder.communityId, memberReminder.id] }).run();
+      // The pending request is what reopens setup, so suspending the member withdraws it without reopening anything. Steps they skipped are offered again.
+      if (kind === "setup" && opens && recorded.changes) {
+        tx.update(membership).set({ setupSkippedSteps: null }).where(and(eq(membership.communityId, communityId), eq(membership.id, membershipId))).run();
+      }
     }, { behavior: "immediate" });
   }
 

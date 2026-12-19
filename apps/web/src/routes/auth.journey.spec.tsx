@@ -37,3 +37,18 @@ it("names the password reset page for what it does", async () => {
   expect(container.querySelector("h1")?.textContent).toBe("Reset Your Password");
   expect(container.querySelector("main .intro p")?.textContent).toMatch(/send you a link/);
 });
+
+it("starts a new account at its own setup when nothing else brought the person here", async () => {
+  signup.mockResolvedValue({ error: null });
+  verification.mockResolvedValue({ error: null });
+  await visit("/sign-up");
+  expect(container.querySelector('.auth-links a[href^="/sign-in"]')?.getAttribute("href")).toBe("/sign-in");
+  await interact(() => {
+    write("[name=name]", "North");
+    write("[name=email]", "north@example.test");
+    write("[name=password]", "local-test-password");
+    submit();
+  });
+  expect(verification).toHaveBeenLastCalledWith({ email: "north@example.test", callbackURL: "/sign-in?next=%2Faccount%2Fsetup" });
+  expect(container.querySelector('.auth-links a[href^="/sign-in"]')?.getAttribute("href")).toBe("/sign-in?next=%2Faccount%2Fsetup");
+});

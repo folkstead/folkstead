@@ -130,6 +130,12 @@ export class NotificationTools {
     }, { behavior: "immediate" });
   }
 
+  /** Whether a member has chosen this community's notification settings, or already gets its alerts on one of their devices. */
+  configured(db: Reader, current: Community, memberId: string) {
+    const chosen = db.select({ id: notificationPreference.membershipId }).from(notificationPreference).where(eq(notificationPreference.membershipId, memberId)).get();
+    return chosen !== undefined || (this.devices.availability() === "available" && reachableDevices(db, current, new Date(), memberId).length > 0);
+  }
+
   reachability(accountId: string, communityId: string) {
     return this.db.transaction((tx) => {
       const { community: current } = this.access.require(accountId, communityId, "admin");

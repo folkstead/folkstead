@@ -114,14 +114,14 @@ export function JoinPage({ token, preview, onJoined, enrollment = false }: {
           sessionStorage.removeItem("folkstead:invitation-enrollment:" + token);
           if (isCurrent()) {
             onJoined();
-            await navigate({ to: "/c/$slug/home", params: { slug: joined.slug }, replace: true });
+            await navigate({ to: "/c/$slug/setup", params: { slug: joined.slug }, replace: true });
           }
           return;
         }
         const community = await api("/api" + destination + "/accept", communitySchema, jsonPost(parsed.data));
         if (isCurrent()) {
           onJoined();
-          await navigate({ to: "/c/$slug/home", params: { slug: community.slug }, replace: true });
+          await navigate({ to: "/c/$slug/setup", params: { slug: community.slug }, replace: true });
         }
       } catch (error) {
         if (error instanceof ApiError && error.code === "INVITATION_GUIDELINES_CHANGED") {

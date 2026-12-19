@@ -7,6 +7,7 @@ export {
 } from "./profile-celebrations.js";
 export type { CelebrationCandidate } from "./profile-celebrations.js";
 export { profileDatesLifecycle } from "./profile-date-grants.js";
+export { profileFieldsSetUp } from "./profile-required.js";
 export { seedDefaultProfileFields } from "./default-profile-fields.js";
 export {
   profileCelebrationConsent, profileCelebrationSettings, profileDateCelebration, profileDateEntry, profileDateField, profileDateGrant, profileDateSection,

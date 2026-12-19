@@ -37,6 +37,6 @@ export const memberReminder = sqliteTable("member_reminder", {
 }, (table) => [
   primaryKey({ columns: [table.membershipId, table.communityId, table.id] }),
   foreignKey({ columns: [table.communityId, table.membershipId], foreignColumns: [membership.communityId, membership.id] }).onDelete("cascade"),
-  check("member_reminder_kind", sql`${table.kind} IN ('profile-photo', 'usual-times')`),
+  check("member_reminder_kind", sql`${table.kind} IN ('profile-photo', 'usual-times', 'setup')`),
   uniqueIndex("member_reminder_pending").on(table.membershipId, table.communityId, table.kind).where(sql`${table.pending} = 1`),
 ]);

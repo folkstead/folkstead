@@ -1,6 +1,7 @@
 import { createRoute } from "@tanstack/react-router";
 import { useContext } from "react";
 import { communitiesSchema } from "@folkstead/contracts/community";
+import { accountSetupSchema } from "@folkstead/contracts/setup";
 import { api, NoticeContext } from "#platform/web";
 import type { OwnRouter, SecureParent } from "#platform/web";
 import { CommunitiesDashboardPage } from "./communities-dashboard";
@@ -12,9 +13,17 @@ export function communitiesRoutes(secure: SecureParent) {
   const communities = createRoute({
     getParentRoute: () => secure,
     path: "/communities",
-    loader: ({ abortController }) => api("/api/me/communities", communitiesSchema, { signal: abortController.signal }),
+    loader: async ({ abortController: { signal } }) => {
+      const [list, setupOpen] = await Promise.all([
+        api("/api/me/communities", communitiesSchema, { signal }),
+        // The list matters more than the offer to finish setup, which is left out when it cannot be read.
+        api("/api/account/setup", accountSetupSchema, { signal, cache: "no-store" }).then(({ complete }) => !complete, () => false),
+      ]);
+      return { list, setupOpen };
+    },
     component: function Communities() {
-      return <CommunitiesPage communities={communities.useLoaderData<OwnRouter<typeof communities>>()} />;
+      const { list, setupOpen } = communities.useLoaderData<OwnRouter<typeof communities>>();
+      return <CommunitiesPage communities={list} setupOpen={setupOpen} />;
     },
   });
 

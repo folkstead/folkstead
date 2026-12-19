@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { communitiesSchema } from "../../../libs/contracts/src/community.js";
-import { communitySwitcherButton, createCommunity, goToYourCommunities, guidelines, invite, openCommunitySwitcher, post, signIn, signOut, signUpWithForm } from "./fixtures.js";
+import { communitySwitcherButton, createCommunity, goToYourCommunities, guidelines, invite, openCommunitySwitcher, post, signIn, signOut, signUpWithForm, skipSetup } from "./fixtures.js";
 
 test("the sign-in preview groups its detail and recovery keeps its pending action stable", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
@@ -49,6 +49,8 @@ test("a verified owner invites a member who joins and persists a conversation", 
     const community = "The Sunday Table";
     const memberEmail = "member-journey@example.test";
     await signUpWithForm(page, "owner-journey@example.test");
+    await expect(page.getByRole("heading", { name: "Account Setup", exact: true })).toBeVisible();
+    await page.getByRole("button", { name: "Skip remaining steps", exact: true }).click();
     await expect(page.getByRole("heading", { name: "No communities yet" })).toBeVisible();
     const createLink = page.getByRole("link", { name: "Create a community", exact: true });
     expect(await createLink.evaluate((element) => getComputedStyle(element).textDecorationLine), "buttons rendered as links are not underlined").toBe("none");
@@ -101,7 +103,7 @@ test("a verified owner invites a member who joins and persists a conversation", 
     await expect(consent).not.toBeChecked();
     await consent.check();
     await joinButton.click();
-    await expect(member).toHaveURL(/\/c\/[^/]+\/home$/);
+    await skipSetup(member);
     await expect(member.getByText("Welcome, Jamie.", { exact: true })).toBeVisible();
     await expect(member.getByRole("link", { name: "Invite someone", exact: true })).toHaveCount(0);
     await expect(member.getByRole("heading", { name: "Our Guidelines", exact: true })).toBeVisible();

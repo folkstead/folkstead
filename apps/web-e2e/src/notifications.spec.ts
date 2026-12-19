@@ -1,9 +1,5 @@
-import { createECDH, randomBytes } from "node:crypto";
 import { expect, test } from "@playwright/test";
-import type { Page } from "@playwright/test";
-import { createCommunity, createCommunityWithApi, inviteWithApi, join, signIn, signUp } from "./fixtures.js";
-
-const subscriptionKey = "synthetic-push-subscription";
+import { createCommunity, createCommunityWithApi, inviteWithApi, join, signIn, signUp, stubBrowserPush, subscriptionKey } from "./fixtures.js";
 
 test("saves owner wording and keeps daily check-ins separate on each device at phone width", async ({ browser, page }) => {
   const email = "check-ins-owner@example.test";
@@ -79,39 +75,6 @@ test("saves owner wording and keeps daily check-ins separate on each device at p
   await expect(lead).toHaveValue("30");
   await expect(device.getByRole("region", { name: "Notification Timing" })).toBeVisible();
 });
-
-async function stubBrowserPush(page: Page) {
-  const key = createECDH("prime256v1");
-  const subscription = {
-    expirationTime: null,
-    keys: { p256dh: key.generateKeys().toString("base64url"), auth: randomBytes(16).toString("base64url") },
-  };
-  await page.addInitScript(({ subscription, subscriptionKey }) => {
-    // Keep the real worker and registration API, with a synthetic permission and provider subscription.
-    const permissionKey = "synthetic-push-permission";
-    Object.defineProperty(Notification, "permission", { get: () => localStorage.getItem(permissionKey) ?? "default" });
-    const device = (endpoint: string) => ({
-      endpoint,
-      toJSON: () => ({ ...subscription, endpoint }),
-      unsubscribe: () => {
-        if (localStorage.getItem(subscriptionKey) === endpoint) localStorage.removeItem(subscriptionKey);
-        return Promise.resolve(true);
-      },
-    });
-    Object.defineProperty(ServiceWorkerRegistration.prototype, "pushManager", { get: () => ({
-      getSubscription: () => {
-        const endpoint = localStorage.getItem(subscriptionKey);
-        return Promise.resolve(endpoint ? device(endpoint) : null);
-      },
-      subscribe: () => {
-        const endpoint = localStorage.getItem(subscriptionKey) ?? `https://updates.push.services.mozilla.com/wpush/v2/${crypto.randomUUID()}`;
-        localStorage.setItem(permissionKey, "granted");
-        localStorage.setItem(subscriptionKey, endpoint);
-        return Promise.resolve(device(endpoint));
-      },
-    }) });
-  }, { subscription, subscriptionKey });
-}
 
 test("prompts after joining, claims once across browsers, and queues only a synthetic admin test", async ({ page, browser }) => {
   const email = "notification-prompt-member@example.test";

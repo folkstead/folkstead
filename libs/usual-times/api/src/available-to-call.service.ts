@@ -8,7 +8,8 @@ import { accountUsualTimes, availableToCall } from "./schema.js";
 
 type Reader = Pick<Database, "select">;
 
-function hasUsualTimes(db: Reader, accountId: string) {
+/** Whether the account has saved at least one slot. A dismissed reminder keeps an empty grid, which does not count. */
+export function hasUsualTimes(db: Reader, accountId: string) {
   const row = db.select({ slots: accountUsualTimes.slots }).from(accountUsualTimes).where(eq(accountUsualTimes.accountId, accountId)).get();
   return row !== undefined && usualTimeSlotsSchema.parse(JSON.parse(row.slots)).length > 0;
 }

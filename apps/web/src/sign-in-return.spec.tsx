@@ -20,7 +20,7 @@ function validated(value: unknown) {
 const accepted: readonly string[] = [
   // Core
   "/communities", "/communities/new", "/communities/dashboard", "/invitations/abc-DEF_123",
-  c + "/home", c + "/welcome", c + "/invitations",
+  c + "/home", c + "/welcome", c + "/invitations", "/account/setup", c + "/setup",
   // Staff and admin reports
   "/staff/reports", "/staff/reports/" + id, "/staff/communities", "/staff/communities/" + id, c + "/admin/reports", c + "/admin/reports/" + id, c + "/chat/reports/mine",
   // Admin
@@ -47,7 +47,7 @@ const rejected: readonly string[] = [
   "", "/", "home", "https://example.test/c/sunday-table/home", "//example.test/c/sunday-table/home", "javascript:alert(1)", "/sign-in", "/dev/inbox",
   // Core near-misses
   "/communities/", "/communities/other", "/communities/new/", "/communities?x=1", "/invitations", "/invitations/", "/invitations/a/b", "/invitations/a?x=1",
-  c, c + "/", c + "/unknown", c + "/home/", c + "/home?x=1", c + "/home#top", c + "/welcome/", c + "/invitations/x",
+  c, c + "/", c + "/unknown", c + "/home/", c + "/home?x=1", c + "/home#top", c + "/welcome/", c + "/invitations/x", "/account/setup/", "/account/setup?x=1", c + "/setup/", c + "/setup/x",
   "/c/bad.slug/home", "/c/bad slug/home", "/c//home", "/c/home",
   // Reports
   "/staff", "/staff/communities/", "/staff/communities/not-an-id", "/staff/communities/" + id + "/x", "/staff/communities/" + id + "/", "/staff/communities?x=1", "/staff/reports/", "/staff/reports/not-an-id", "/staff/reports/" + id + "/x", "/staff/other",

@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import type { CDPSession, Page } from "@playwright/test";
 import { accountSessionSchema } from "../../../libs/contracts/src/account.js";
-import { createCommunity, createCommunityWithApi, emailLink, inviteWithApi, join, openAccountMenu, signIn, signOut, signUp } from "./fixtures.js";
+import { createCommunity, createCommunityWithApi, emailLink, inviteWithApi, join, openAccountMenu, signIn, signOut, signUp, skipSetup } from "./fixtures.js";
 
 const password = "local-e2e-strong-password";
 
@@ -47,6 +47,7 @@ test("shares a private reset link, ends a prior session and shows the member a r
     await member.goto(await inviteWithoutEmail(owner, "reset-garden"));
     await fillEnrollment(member, "reset-gardener", "Aspen Gardener");
     await member.getByRole("button", { name: "Create account and join" }).click();
+    await skipSetup(member);
     await expect(member).toHaveURL(/\/c\/reset-garden\/home$/);
 
     const second = await createCommunityWithApi(owner, "Other Reset Garden", "Second owner");
@@ -129,6 +130,7 @@ test("joins with a username and later verifies an email for a second community",
     await submit.click();
     await expect(member.getByRole("alert").filter({ hasText: "Please try again." })).toBeVisible();
     await submit.click();
+    await skipSetup(member);
     await expect(member).toHaveURL(/\/c\/username-garden\/home$/);
     const original = accountSessionSchema.parse(await (await memberContext.request.get("/api/session")).json());
     expect(original.email).toBeNull();
@@ -219,6 +221,7 @@ test("a second passkey signs in independently and can remove the lost passkey an
     const outside = await createCommunityWithApi(owner, "Other Passkey Garden", "Other owner");
     await fillEnrollment(member, "passkey-gardener", "Clover Gardener");
     await member.getByRole("button", { name: "Create account and join" }).click();
+    await skipSetup(member);
     await expect(member).toHaveURL(/\/c\/passkey-garden\/home$/);
     const original = accountSessionSchema.parse(await (await memberContext.request.get("/api/session")).json());
     const oldResetLink = await createResetLink(owner, "passkey-garden", "Clover Gardener");

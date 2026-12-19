@@ -21,7 +21,7 @@ export function seedAccounts(tx: Transaction, now: Date, passwordHash: string) {
     // Only personas can sign in. The rest are verified, credential-free directory members.
     const email = preferredEmail && !tx.select().from(platformSchema.user).where(eq(platformSchema.user.email, preferredEmail)).get()
       ? preferredEmail : (persona ? persona.key : "neighbor") + "+" + id + "@demo.example.test";
-    tx.insert(platformSchema.user).values({ id, name, email, emailVerified: true, createdAt: now, updatedAt: now }).run();
+    tx.insert(platformSchema.user).values({ id, name, email, emailVerified: true, accountSetupCompletedAt: now, createdAt: now, updatedAt: now }).run();
     const usualTimes = demoUsualTimes(index);
     if (usualTimes) tx.insert(schema.accountUsualTimes).values({ accountId: id, slots: JSON.stringify(usualTimes), timeZone: demoTimeZone, checkedAt: now }).run();
     if (!persona) continue;

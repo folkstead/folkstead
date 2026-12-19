@@ -27,7 +27,8 @@ const onDemandModules: Readonly<Record<string, readonly string[]>> = {
   "community-admin": ["admin-pages.tsx"],
   "usual-times": ["usual-times-pages.tsx", "available-to-call.tsx"],
 };
-const staffPages = ["apps/web/src/routes/staff-reports.tsx", "apps/web/src/routes/staff-communities.tsx"];
+/** The app's own pages that few visits open: staff pages, which members never download, and guided setup. */
+const appPages = ["apps/web/src/routes/staff-reports.tsx", "apps/web/src/routes/staff-communities.tsx", "apps/web/src/routes/setup.tsx"];
 
 /** A file for an import, trying the extensions TypeScript and Vite try. Undefined for a package or a stylesheet. */
 function fileFor(from: string, specifier: string): string | undefined {
@@ -108,8 +109,8 @@ describe("the first download", () => {
     expect(bundle.files.filter((file) => areaEntries.includes(file))).toEqual([]);
   });
 
-  it("reaches no module an area downloads on demand, and no staff page", () => {
-    const later = [...Object.entries(onDemandModules).flatMap(([library, modules]) => modules.map((module) => `libs/${library}/web/src/${module}`)), ...staffPages];
+  it("reaches no module an area downloads on demand, no staff page, and no setup page", () => {
+    const later = [...Object.entries(onDemandModules).flatMap(([library, modules]) => modules.map((module) => `libs/${library}/web/src/${module}`)), ...appPages];
     expect(bundle.files.filter((file) => later.includes(file))).toEqual([]);
   });
 
@@ -125,8 +126,8 @@ describe("the first download", () => {
     expect(bundle.files.filter((file) => file.startsWith("libs/profile-dates/contracts/"))).toEqual([]);
   });
 
-  it("imports the staff pages with import()", () => {
-    for (const file of staffPages) expect(bundle.onDemand).toContain(file);
+  it("imports the staff and setup pages with import()", () => {
+    for (const file of appPages) expect(bundle.onDemand).toContain(file);
   });
 
   it("names none of the large packages that only on-demand code uses", () => {

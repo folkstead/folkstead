@@ -53,6 +53,8 @@ import { queueChatPostPush, queueReactionPush } from "./notifications/chat-alert
 import { PushQueue, queueDirectMessagePush } from "./notifications/push-queue.js";
 import { queueMeetupPush } from "./notifications/meetup-push.js";
 import { ActivityLogController } from "./activity-log.controller.js";
+import { SetupController } from "./setup/setup.controller.js";
+import { SetupService } from "./setup/setup.service.js";
 import { purgeCommunityActivity } from "#platform/api";
 
 @Controller("api")
@@ -132,7 +134,7 @@ class AppModule {
         UsualTimesModule.register(database.db, auth), ProfileDatesModule.register(database.db, auth, members, scheduled),
         communities, InvitationsModule.register(database.db, auth, config, mail, communities, members, chatPosts),
         MembersModule.register(database.db, auth, config, members, photos)],
-      controllers: [PlatformController, NotificationsController, ActivityLogController, InvitationEnrollmentController, CommunityPasswordResetController],
+      controllers: [PlatformController, NotificationsController, ActivityLogController, SetupController, InvitationEnrollmentController, CommunityPasswordResetController],
       providers: [
         { provide: APP_CONFIG, useValue: config },
         { provide: DATABASE, useValue: database.db },
@@ -143,6 +145,7 @@ class AppModule {
         InvitationEnrollment,
         NotificationPreferences,
         NotificationTools,
+        SetupService,
         { provide: PushDevices, useValue: pushDevices },
         { provide: PushFocus, useValue: pushFocus },
         { provide: PushQueue, useValue: new PushQueue(database.db, pushFocus, push, testPush === undefined, pushDevices.syntheticTests()) },

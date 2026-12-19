@@ -32,6 +32,7 @@ import { usePushFocus } from "./notifications/push-focus";
 import { AuthPage, PasswordResetNotice } from "./routes/auth";
 import { loadSignInSettings, SignInSettings, verifyEmailFragment } from "./routes/sign-in-settings";
 import { CommunityFrame } from "./routes/community-frame";
+import { SetupReturn } from "./setup/setup-return";
 import { useCommunityActivity } from "./routes/community-activity";
 import { CommunitySwitcher } from "./routes/community-switcher";
 import { discussionRoutes } from "#discussions/web/shell";
@@ -146,7 +147,11 @@ function Shell() {
           <main id="main" tabIndex={-1} ref={mainRef} aria-busy={pending || undefined}>
             {session?.passwordResetNotice && <PasswordResetNotice key={session.passwordResetNotice} noticeId={session.passwordResetNotice} />}
             <CommunityTabsRefContext.Provider value={tabsRef}>
-              <StickyHeightContext.Provider value={stickyHeight}><Outlet /></StickyHeightContext.Provider>
+              <StickyHeightContext.Provider value={stickyHeight}>
+                {/* A community page shows it below the community tabs instead. */}
+                {currentCommunity === undefined && signedIn && <SetupReturn />}
+                <Outlet />
+              </StickyHeightContext.Provider>
             </CommunityTabsRefContext.Provider>
           </main>
           <p className="sr-only" role="status">{announcement}</p>
@@ -290,7 +295,7 @@ const coreReturns: readonly SignInReturn[] = [
     const about = /^\/c\/[\w-]+\/about(?:\/([a-f0-9-]+))?$/.exec(destination);
     return about !== null && (about[1] === undefined || communityPageIdSchema.safeParse(about[1]).success);
   } },
-  { accepts: (destination) => /^\/(?:communities(?:\/(?:new|dashboard))?|invitations\/[\w-]+|c\/[\w-]+\/(?:home|welcome|invitations)|staff\/(?:reports|communities))$/.test(destination) },
+  { accepts: (destination) => /^\/(?:communities(?:\/(?:new|dashboard))?|invitations\/[\w-]+|c\/[\w-]+\/(?:home|welcome|invitations|setup)|account\/setup|staff\/(?:reports|communities))$/.test(destination) },
   { accepts: (destination) => {
     const report = /^\/staff\/(?:reports|communities)\/([\w-]+)$/.exec(destination);
     return report !== null && idSearch(report[1]);
@@ -442,6 +447,19 @@ const signInSettings = createRoute({
   },
 });
 
+// Setup downloads when a member opens it.
+const setupPages = onDemand(() => import("./routes/setup"));
+
+const accountSetup = createRoute({
+  getParentRoute: () => secure,
+  path: "/account/setup",
+  loader: async ({ abortController }) => (await setupPages.load()).loadAccountSetup(abortController.signal),
+  component: function AccountSetup() {
+    const { SetupPage } = setupPages.loaded();
+    return <SetupPage key={accountSetup.useRouteContext().session.id} initial={accountSetup.useLoaderData()} />;
+  },
+});
+
 const help = createRoute({
   getParentRoute: () => secure,
   path: "/help",
@@ -497,6 +515,17 @@ const home = createRoute({
   component: function Home() {
     const { community: current, session } = home.useRouteContext();
     return <CommunityHomePage key={session.id + "/" + current.id + "/" + current.membership.role} community={current} accountId={session.id} />;
+  },
+});
+
+const communitySetup = createRoute({
+  getParentRoute: () => community,
+  path: "/setup",
+  loader: async ({ context, abortController }) => (await setupPages.load()).loadSetup(context.community.id, abortController.signal),
+  component: function CommunitySetup() {
+    const { SetupPage } = setupPages.loaded();
+    const { community: current, session } = communitySetup.useRouteContext();
+    return <SetupPage key={session.id + "/" + current.id} community={current} initial={communitySetup.useLoaderData()} />;
   },
 });
 
@@ -620,8 +649,8 @@ const communityAdmin = communityAdminRoute(community);
 export const router = createRouter({
   routeTree: root.addChildren([
     signIn, signUp, forgotPassword, resetPassword, invitation,
-    secure.addChildren([index, ...communitiesRoutes(secure), ...usualTimesRoutes(secure), notifications, signInSettings, help, community.addChildren([
-      home, communityHelp, ...communityAboutRoutes(community), legacyWelcome, ...membersRoutes(community, { messageAction: { on: (current) => hasFeature(current, "direct-messages"), part: messageMemberAction } }),
+    secure.addChildren([index, ...communitiesRoutes(secure), ...usualTimesRoutes(secure), notifications, signInSettings, accountSetup, help, community.addChildren([
+      home, communitySetup, communityHelp, ...communityAboutRoutes(community), legacyWelcome, ...membersRoutes(community, { messageAction: { on: (current) => hasFeature(current, "direct-messages"), part: messageMemberAction } }),
       ...discussionRoutes(community), ...meetupRoutes(community, messageMemberAction), ...chatRoutes(community), ...profileRoutes(community, { settings: [availableToCallSetting], privacy: [attendancePrivacy] }),
       communityAdmin.addChildren(communityAdminRoutes(communityAdmin)), ...legacyCommunityAdminRoutes(community),
     ]), staffArea.addChildren([staffReports, staffReport, staffCommunities, staffCommunity])]),

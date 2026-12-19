@@ -40,7 +40,9 @@ export function AuthPage({ mode, next, token, communityToken }: AuthPageProps) {
   const hash = useRouterState({ select: (state) => state.location.hash });
   const signedInDestination = next === "/account/sign-in" && verifyEmailFragment.test(hash) ? next + "#" + hash : next ?? "/";
   const nextSearch = next ? { next } : {};
-  const callbackURL = next ? "/sign-in?next=" + encodeURIComponent(next) : "/sign-in";
+  // A new account starts with its own setup unless something else, such as an invitation, brought the person here.
+  const firstStop = next ?? (mode === "signup" ? "/account/setup" : undefined);
+  const callbackURL = firstStop ? "/sign-in?next=" + encodeURIComponent(firstStop) : "/sign-in";
   const emailField = mode !== "reset";
   const passwordField = mode !== "recover";
   const communityReset = communityToken !== undefined;
@@ -192,7 +194,7 @@ export function AuthPage({ mode, next, token, communityToken }: AuthPageProps) {
             })}>Resend verification email</Button>
           )}
           <div className="auth-links">
-            {mode !== "signin" && <Link to="/sign-in" search={nextSearch}>Sign in</Link>}
+            {mode !== "signin" && <Link to="/sign-in" search={signupComplete && firstStop ? { next: firstStop } : nextSearch}>Sign in</Link>}
             {mode === "signin" && <Link to="/sign-up" search={nextSearch}>Create an account</Link>}
             {(mode === "signin" || mode === "reset") && <Link to="/forgot-password">Forgot your password?</Link>}
           </div>

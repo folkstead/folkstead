@@ -32,7 +32,9 @@ export class CommunityAreasService {
       }
       const reminders = tx.select({ id: memberReminder.id, kind: memberReminder.kind }).from(memberReminder).where(and(
         eq(memberReminder.communityId, communityId), eq(memberReminder.membershipId, row.membership.id), eq(memberReminder.pending, true),
-      )).orderBy(memberReminder.kind).all();
+      )).orderBy(memberReminder.kind).all()
+        // A request to repeat setup shows as the setup card, which reads its own state.
+        .flatMap(({ id, kind }) => kind === "setup" ? [] : [{ id, kind }]);
       return reminders.length ? { areas, reminders } : { areas };
     });
   }

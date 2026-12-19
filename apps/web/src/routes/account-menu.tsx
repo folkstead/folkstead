@@ -2,10 +2,12 @@ import { Link, useRouterState } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { staffSessionSchema } from "@folkstead/contracts/chat-reports";
+import { accountSetupSchema } from "@folkstead/contracts/setup";
 import { api, useSignOut } from "#platform/web";
 import { useChangelogDialog } from "../changelog";
 import { DebugLinks, useDebugLinks } from "../debug-links";
 import { useDisclosure } from "../menu";
+import { accountSetupPath } from "../setup/setup-state";
 import { InlineError } from "@folkstead/ui/controls";
 
 /** Who is signed in, and the account actions that do not belong in the page header. Communities live in the switcher. */
@@ -20,11 +22,15 @@ export function AccountMenu({ email, accountId }: { email: string | null; accoun
   const version = import.meta.env.VITE_FOLKSTEAD_APP_VERSION;
   // Staff are known to the server only; ask when the menu opens, and show the item to nobody else.
   const [staff, setStaff] = useState<{ accountId: string; staff: boolean }>();
+  // Setup is offered only while it is unfinished; asked when the menu opens, like staff.
+  const [setup, setSetup] = useState<{ accountId: string; open: boolean }>();
   useEffect(() => {
     if (!open) return;
     const controller = new AbortController();
     void api("/api/staff/session", staffSessionSchema, { signal: controller.signal, cache: "no-store" })
       .then((session) => setStaff({ accountId, staff: session.staff })).catch(() => undefined);
+    void api(accountSetupPath, accountSetupSchema, { signal: controller.signal, cache: "no-store" })
+      .then(({ complete }) => setSetup({ accountId, open: !complete })).catch(() => undefined);
     return () => controller.abort();
   }, [open, accountId]);
   const isStaff = staff?.accountId === accountId && staff.staff;
@@ -47,6 +53,7 @@ export function AccountMenu({ email, accountId }: { email: string | null; accoun
         </button>
         {open && <div className="menu-popover" id="account-menu">
           <p className="account-identity"><span className="meta">{email === null ? "Signed in" : "Signed in as"}</span>{email !== null && <span>{email}</span>}</p>
+          {setup?.accountId === accountId && setup.open && <Link to="/account/setup">Account Setup</Link>}
           <Link to="/account/usual-times">Usual Times</Link>
           <Link to="/account/notifications">Notifications</Link>
           <Link to="/account/sign-in">Sign-in Methods</Link>

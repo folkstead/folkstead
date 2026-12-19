@@ -32,7 +32,7 @@ export function seedCommunity(tx: Transaction, example: DemoCommunity, accounts:
       ? new Date(now.getTime() - 840 * 3_600_000)
       : new Date(joinedAt.getTime() + (index <= 0 ? 0 : (index % 10) * 90) * 24 * 3_600_000);
     tx.insert(platformSchema.membership).values({
-      id: membershipId, communityId: id, accountId, displayName: name, role, createdAt, ...access,
+      id: membershipId, communityId: id, accountId, displayName: name, role, setupCompletedAt: now, createdAt, ...access,
       showMemberSince: !example.hideMemberSince?.includes(name),
     }).run();
     if (!access.status) members.set(name, membershipId);
