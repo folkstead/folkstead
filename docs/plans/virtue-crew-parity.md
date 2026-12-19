@@ -114,6 +114,16 @@ implementation.
 | 50 | A removed member's posts? | Kept, shown as "Former member", as when someone leaves. Single messages can still be removed | None | AD3 |
 | 51 | Can admins see when a member was last active? | Yes, as a date. Members are told in the Privacy Policy and cannot turn it off | None | A5, AD2 |
 | 52 | Does a Google address count as a verified email? | Yes, for communities that require one | None | A2 |
+| 53 | Direct member creation without an invitation? | Keep with Folkstead's deviation: an admin enters a display name and shares a single-use 7-day link; the person chooses their own username and password. Confirmed Dec 18, 2026 | Admin creates the account | J2 |
+| 54 | Guided setup wizard? | Keep: provide a resumable setup wizard on both account creation and joining a community, plus an admin action to re-prompt a member. Confirmed Dec 18, 2026 | Joining prompts only | J3 |
+| 55 | Optional Daily video rooms? | Keep as an optional per-community feature, gated on the cost decision. Confirmed Dec 18, 2026 | Organizer-pasted links | M4 |
+| 56 | Recent activity feed on Home? | Keep: add the bounded recent activity feed on Home. Confirmed Dec 18, 2026 | Home summary cards only | H4 |
+| 57 | Community-scoped vs. global blocking? | Strictly community-scoped only (no global cross-community block, to avoid linking identities across communities), with a full verification pass across affected features. Confirmed Dec 18, 2026 | Single community in Virtue Crew | D7 |
+| 58 | Carrying over `Yes` replies after a Meetup time change? | Keep for now; can revisit later. Confirmed Dec 18, 2026 | None | M8 |
+| 59 | Live updates on open Meetup pages? | Keep: deliver rich live updates on open Meetup pages and across the site. Confirmed Dec 18, 2026 | None | M14 |
+| 60 | Saved member time zone and travel mismatch prompt? | Not carried: rely on browser local time, Meetup planning zones, and the community time zone with no member time zone setting or mismatch prompt. Confirmed Dec 18, 2026 | Saved member zone + prompt | P2 |
+| 61 | Admin users list columns? | Keep scoped: keep the community-local last-active date, add community setup/usual-times status and community notification reachability, and omit platform terms acceptance from community admins. Confirmed Dec 18, 2026 | Exact sign-in, schedule, terms, notification settings | AD2 |
+| 62 | Virtue Crew visual identity? | Keep: confirm or add a matching curated theme and configure Virtue Crew's logo. Confirmed Dec 18, 2026 | Custom app skin | X5 |
 
 The sign-in answer selected every option offered, including keeping email only.
 It is recorded here as every method being available, with email and password
@@ -153,8 +163,8 @@ Source: `server/src/members.ts`, `client/src/setup.tsx`, `client/src/crew-inform
 | ID | Virtue Crew capability | Folkstead today | State | Gap or next step |
 | --- | --- | --- | --- | --- |
 | J1 | Single-use invitation links that expire after seven days, with the recipient's name kept for admins | Email-bound invitations and unbound links with seven-day expiry and an optional admin-only label | Done | [Slice 7](community-email-policy.md#slice-7--unbound-invitation-links) adds the internal path. [Slice 1](community-email-policy.md#slice-1--username-and-password-without-an-email) exposes unbound creation with the owner control. |
-| J2 | An admin creates a member without an invitation | None | Missing | [Community Admin](community-admin.md) Slice 12 (decision 22) |
-| J3 | Guided setup for name, profile, free time, and notifications; an admin can ask a member to repeat it | Display name and guidelines on joining; a usual-times reminder; a Home card and profile prompts for [required profile fields](profile-fields.md#slice-c--required) | Partial | A guided setup, once profile fields and notifications exist |
+| J2 | An admin creates a member without an invitation | None | Missing | [Community Admin](community-admin.md) Slice 12 (decisions 22 and 53) |
+| J3 | Guided setup for name, profile, free time, and notifications; an admin can ask a member to repeat it | Display name and guidelines on joining; a usual-times reminder; a Home card and profile prompts for [required profile fields](profile-fields.md#slice-c--required) | Partial | A guided setup wizard on both account creation and joining a community, plus admin re-prompt, once profile fields and notifications exist (decision 54) |
 | J4 | About pages: welcome, Crew Code, and commitment | Purpose and guidelines alongside titled, ordered members-only pages in About | Done | [Community pages](help-and-community-pages.md#slice-3--community-pages) |
 | J5 | A notice in Crew Chat when someone joins | Join notices in Community Chat (PR #91), with the owner's switch (decision 7) | Done | [Chat follow-ups](chat-follow-ups.md#slice-9--community-time-zone-and-notice-switches) Slice 9, PR #131 |
 | J6 | Display names unique across case and Unicode spelling | Unique names | Done | [Members directory](members-directory.md) |
@@ -169,7 +179,7 @@ Source: `server/src/home.ts`, `client/src/home.tsx`.
 | H1 | Next Meetup or an invitation awaiting a reply | Meetup priorities | Done | [Community Dashboard](community-dashboard.md) Slice 1 |
 | H2 | Updates to your Meetups, showing what changed | Updates on Home with change notices | Done | Slice 3 |
 | H3 | Unread Chat and Announcements | Unread counts on Home | Done | Slice 2 |
-| H4 | Around the crew: recent public activity, 30 rows within 30 days | None | Missing | Community Dashboard Slice 4, proposed |
+| H4 | Around the crew: recent public activity, 30 rows within 30 days | None | Missing | [Community Dashboard](community-dashboard.md#slice-4--recent-community-activity) Slice 4 (decision 56) |
 | H5 | Ideas gaining interest | Home links to up to three open ideas ranked by interest, with anonymous counts | Done | [Activity ideas](meetup-follow-ups.md#12-activity-ideas), PR #320 |
 | H6 | Active quick invites | Active invites and an Anyone free? shortcut on Home | Done | [Meetup follow-ups](meetup-follow-ups.md#11-quick-invites) Slice 11 |
 | H7 | Personal reminders | Private Home card with links to the requested tasks and dismissal | Done | [Community Admin](community-admin.md#slice-14--reminders-to-members) Slice 14 |
@@ -183,17 +193,17 @@ Source: `server/src/meetups.ts`, `server/src/meetup-series.ts`, `client/src/meet
 | M1 | Propose, reply Yes, Maybe, or No, and confirm; replies bound to the proposal revision | Same | Done | [Meetups and Chat](meetups-and-chat.md) |
 | M2 | Organizer or admin edits and removes a Meetup | Organizers, owners, and admins can edit and cancel. Only organizers can reschedule | Done | [Community Admin](community-admin.md#slice-10--admin-role) Slice 10 |
 | M3 | In person or virtual | In person, online, or hybrid | Done | |
-| M4 | A private video room per Meetup that opens 15 minutes early | Organizer pastes a meeting link | Missing | [Meetup follow-ups](meetup-follow-ups.md) Slice 14 (decisions 2, 25, and 41) |
+| M4 | A private video room per Meetup that opens 15 minutes early | Organizer pastes a meeting link | Missing | [Meetup follow-ups](meetup-follow-ups.md) Slice 14 (decisions 2, 25, 41, and 55) |
 | M5 | Optional description and a location name and address | Description and location | Done | |
 | M6 | Attendee names shown only with consent | One per-community privacy setting, on by default, applied to every reply ([Meetup follow-ups](meetup-follow-ups.md#17-attendance-sharing-from-privacy-settings) Slice 17) | Done | |
 | M7 | Suggested times from saved free time, nearby days, and a fit for each invitee | Usual times, suggested times with counts, and decline reasons with totals for the organizer | Partial | [Meeting slot discovery](meeting-slot-discovery.md) Slices 2–3. Suggestions use usual times, not exact hours (decision 3) |
-| M8 | Propose another time and keep the Yes replies that still fit | Edit with change notices | Partial | *Check* how replies carry over a time change |
+| M8 | Propose another time and keep the Yes replies that still fit | Edit with change notices | Partial | *Check* how replies carry over a time change (kept for now per decision 58; can revisit) |
 | M9 | Weekly and daily series with this-date or future changes | Members can review and propose daily or weekly standing schedules, browse their dates and history, and RSVP separately. Organizers can confirm each date and review edits to one date or following dates. Organizers and admins can cancel one date or stop the series from a selected date. The offline fixture reconciles series, saved dates, replies, and old-to-new links. | Done | [Standing schedules](meetup-follow-ups.md#standing-meetup-schedules), [series proposals](meetup-follow-ups.md#slice-22--create-a-standing-schedule), [following-date edits](meetup-follow-ups.md#slice-21--review-changes-to-following-dates), and [synthetic series import](meetup-follow-ups.md#slice-23--import-synthetic-series). |
 | M10 | Add to Google Calendar or download a calendar file | Calendar download and phone calendar | Done | *Check* the Google Calendar link |
 | M11 | Shared Meetup photos with consent, removal, and reporting | An invitation-scoped gallery after the confirmed start, protected uploads with consent, organizer upload controls, and community photo settings | Done | [Meetup follow-ups](meetup-follow-ups.md#13-shared-meetup-photos) Slice 13 |
 | M12 | Welcome buddies: an arrival note, a volunteer, and requests | Arrival note on in-person and hybrid Meetups, and private greetings for confirmed in-person Meetups | Done | [Arrival note](meetup-follow-ups.md#8-arrival-note) (PR #128) and [Welcome buddies](meetup-follow-ups.md#9-welcome-buddies) (PR #315) |
 | M13 | Private feedback to the organizer after a Meetup | A private note to the organizer once a confirmed Meetup starts | Done | [Meetup follow-ups](meetup-follow-ups.md#10-private-feedback) Slice 10 (PR #133) |
-| M14 | Open Meetup pages update live | *Check* | Partial | Confirm what refreshes without a reload |
+| M14 | Open Meetup pages update live | *Check* | Partial | Confirm and deliver live updates without a reload (decision 59) |
 
 Folkstead also has a time ballot. Both apps offer Meet again.
 
@@ -205,7 +215,7 @@ Source: `server/src/availability.ts`, `server/src/spontaneous.ts`,
 | ID | Virtue Crew capability | Folkstead today | State | Gap or next step |
 | --- | --- | --- | --- | --- |
 | P1 | My Free Time: weekly hours, specific dates, and one-time exceptions | Usual times by day part, one grid per account | Different by design | Usual times only (decision 3). Specific dates and exceptions are not carried |
-| P2 | A saved time zone, and a prompt when the device zone differs | A planning zone per Meetup; the device zone is recorded with usual times for the Available to call badge (PR #215), with no setting or prompt | Partial | *Check* whether a member zone setting is needed |
+| P2 | A saved time zone, and a prompt when the device zone differs | A planning zone per Meetup; community time zone for scheduled posts; device zone recorded with usual times for the Available to call badge (PR #215) | Different by design | No member time zone setting or mismatch prompt (decision 60) |
 | P3 | Anyone Free: a quick invite for the next 24 hours with interest, edits, cancellation, and history | Quick Invites under Meetups, with interest, organizer controls, and history | Done | [Meetup follow-ups](meetup-follow-ups.md#11-quick-invites) Slice 11 (decision 18) |
 | P4 | Activity ideas: suggest, show interest, volunteer to organize, and turn into a Meetup | Community-scoped ideas under Meetups, private interest, one volunteer, and a linked proposal with separate RSVPs | Done | [Activity ideas](meetup-follow-ups.md#12-activity-ideas), PR #320. The author can close an idea early. |
 | P5 | An Available to call badge during saved free time, by opt-in | An Available to call badge in Members and on profiles during usual times, turned on per community | Done | [Meeting slot discovery](meeting-slot-discovery.md#slice-4-available-to-call) Slice 4 (decision 4), PR #215. Follows usual times by day part, not exact hours. An owner can turn it off for the community, and a new community starts with it off ([Community features](community-features.md#slice-2-member-badges-and-member-settings) Slice 2, PR #235) |
@@ -264,7 +274,7 @@ Source: `server/src/members.ts`, `client/src/profile.tsx`, `client/src/crew-prof
 | D4 | Preferred Meetup areas | Choice fields | Partial | Likely configuration, once confirmed |
 | D5 | A sobriety date with separate choices for showing it and celebrating it | Profile Dates with per-field sharing, and a separate consent to celebrate the date field the owner chooses ([Chat follow-ups](chat-follow-ups.md#slice-12--profile-date-celebrations) Slice 12, PR #221) | Done | |
 | D6 | Send a private message from a profile | Profile action when direct messaging is enabled | Done | |
-| D7 | Block a member: no new messages, and contact details, call availability, grants, and reminders withdrawn | Block inside a direct conversation; it also hides the Available to call badge both ways (PR #215) | Partial | [Community Admin](community-admin.md) owns a blocking verification pass with affected features; private connection reminders are excluded under P6 |
+| D7 | Block a member: no new messages, and contact details, call availability, grants, and reminders withdrawn | Block inside a direct conversation; it also hides the Available to call badge both ways (PR #215) | Partial | [Community Admin](community-admin.md) owns a community-scoped blocking verification pass with affected features (decision 57); private connection reminders are excluded under P6 |
 
 ## Safety and moderation
 
@@ -284,7 +294,7 @@ Source: `client/src/admin.tsx`, `server/src/members.ts`, `server/src/root-admin.
 | ID | Virtue Crew capability | Folkstead today | State | Gap or next step |
 | --- | --- | --- | --- | --- |
 | AD1 | Several admins, plus one operator | One owner can appoint several community admins and configure their delegated permissions | Done | [Community Admin](community-admin.md#slice-10--admin-role) Slice 10 (decisions 5 and 21). [Synthetic migration](virtue-crew-migration.md#slice-1--offline-synthetic-identities-and-reconciliation) verifies operator and admin mapping (decision 29). Community Admin Slice 11 adds the Activity Log |
-| AD2 | Users list with last sign-in, schedule status, terms acceptance, and notification settings | Member Access includes the community-local last active date | Partial | [Last Active](community-admin.md#slice-15--last-active), [Accounts](accounts-and-owner-access.md#terms-privacy-and-account-deletion) Slice 2, and notifications |
+| AD2 | Users list with last sign-in, schedule status, terms acceptance, and notification settings | Member Access includes the community-local last active date | Partial | [Last Active](community-admin.md#slice-15--last-active), community setup/usual-times status, and community notification reachability; platform terms acceptance omitted from community admins (decision 61) |
 | AD3 | The operator permanently deletes a member | The owner or a delegated admin permanently removes a membership, local profile, and settings. The account and other memberships stay, and shared posts show “Former member.” | Done | [Community Admin](community-admin.md#slice-13--remove-a-member-for-good) Slice 13 (decisions 22 and 50) |
 | AD4 | Manage and revoke invitations | Same | Done | |
 | AD5 | Review reports | Same | Done | |
@@ -314,7 +324,7 @@ Source: `client/src/main.tsx`, `client/src/native.ts`, `client/android/`.
 | X2 | Installable web app | Manifest, notification service worker, browser install action, and iPhone and iPad Home Screen guidance | Done | [Notifications](notifications.md#slice-5--prompts-and-owner-tools) |
 | X3 | Android app with Google sign-in, push, app links, and the back button | Android foundation and phone calendar | Partial | [Native app](native-app-and-calendar.md) |
 | X4 | The crew's own app name and icon | Folkstead's | Different by design | A community inside Folkstead (decision 8) |
-| X5 | The crew's visual identity | Curated themes and a logo | Partial | Confirm a theme is close enough |
+| X5 | The crew's visual identity | Curated themes and a logo | Partial | Confirm or add a matching curated theme and configure the logo (decision 62) |
 
 ## Operations and cutover
 
@@ -353,33 +363,35 @@ about production data handling as part of readiness for a real-data rehearsal.
 - **J3, guided setup.** Add a proposed slice to [Accounts](accounts-and-owner-access.md)
   once notification settings are available. Use the existing joining and
   required-profile prompts, usual times, and notification settings in a
-  resumable checklist. Cover the admin re-prompt in the same slice and verify
-  that it reaches only the selected member in that community.
+  resumable checklist, available on both account creation and joining a
+  community (decision 54). Cover the admin re-prompt in the same slice and
+  verify that it reaches only the selected member in that community.
 - **D4 and X5, community configuration.** Set up Virtue Crew's Meetup areas
   using a Choice field and apply its logo and theme. Verify that imported
   values appear on the intended member profiles and that the configuration
   leaves a second community untouched.
 - **D7, blocking.** Start with a verification pass on shipped features in
-  [Community Admin](community-admin.md). Give any required repair a slice in
+  [Community Admin](community-admin.md), keeping blocks strictly
+  community-scoped (decision 57). Give any required repair a slice in
   the plan for the affected feature. Test existing and imported blocks across messages,
   selected-member contact sharing, call availability, and new interactions
   that depend on a relationship, including welcome requests and notifications.
   A revoked contact grant should stay revoked after unblock. Check permissions
   while affected features are off as well as on.
-- **M7, M8, M10, M14, and P2, Meetup verification.** In [Meeting slot discovery](meeting-slot-discovery.md),
-  keep the approved day-part approach to availability and check time zone
-  changes. In [Meetup follow-ups](meetup-follow-ups.md), check live updates and
-  verify that existing calendar file and phone-calendar flows cover Google
-  Calendar users. Prefer asking for fresh RSVPs after a schedule change, since
-  day parts cannot tell whether an existing RSVP still fits. Approve the
-  different outcome before closing M8 on that basis.
-- **AD2 and X3, end-to-end checks.** Review last active, setup, terms, and
-  permitted notification status in the [member list](community-admin.md#slice-15--last-active).
+- **M7, M8, M10, and M14, Meetup verification.** In [Meeting slot discovery](meeting-slot-discovery.md),
+  keep the approved day-part approach to availability (`P2` is closed as
+  Different by design per decision 60). In [Meetup follow-ups](meetup-follow-ups.md),
+  check live updates (decision 59) and verify that existing calendar file and
+  phone-calendar flows cover Google Calendar users. `M8` is kept for now
+  (decision 58) and can be revisited later.
+- **AD2 and X3, end-to-end checks.** Review last active, community setup/usual-times
+  status, and community notification reachability in the
+  [member list](community-admin.md#slice-15--last-active) (platform terms
+  acceptance is omitted per decision 61).
   Verify Android sign-in, app links, and back navigation in the [native app](native-app-and-calendar.md)
   with the sign-in and push slices.
-- **H4, member outcomes.** Review Home in use before deciding whether its
-  existing summaries can cover recent activity. Closing the row with a changed
-  outcome requires a recorded decision.
+- **H4, member outcomes.** Keep and build the bounded recent activity feed on
+  Home (decision 56).
 - **M4, optional video.** Keep organizer-supplied links as the default. Take
   the cost decision before enabling Daily rooms (decisions 25 and 41).
   Optional managed rooms remain in scope for cutover. For existing virtual
