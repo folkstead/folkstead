@@ -390,8 +390,11 @@ test("Meetup parent links fit long titles, respect the docked tabs and clear whe
       await expect(current).toHaveText(target === edit ? "Edit Meetup" : title);
       const apiPath = `**${base}/${id}`;
       await page.route(apiPath, (route) => route.fulfill({ status: 404, json: { message: "Unavailable" } }));
-      await page.getByRole("button", { name: "Refresh", exact: true }).click();
-      await expect(page.getByRole("heading", { name: "This page is unavailable.", level: 1 })).toBeVisible();
+      const unavailable = page.getByRole("heading", { name: "This page is unavailable.", level: 1 });
+      // Live stream catch-up may already detect the 404 and unmount Refresh; otherwise click Refresh explicitly.
+      const refresh = page.getByRole("button", { name: "Refresh", exact: true });
+      if (await refresh.isVisible()) await refresh.click({ timeout: 5_000 }).catch(() => undefined);
+      await expect(unavailable).toBeVisible();
       await expect(trail).toHaveCount(0);
       await expect(header.getByRole("link", { name: "folkstead", exact: true })).toBeVisible();
       await page.unroute(apiPath);
