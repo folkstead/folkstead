@@ -1,9 +1,12 @@
 import { useId } from "react";
+import type { ReactNode } from "react";
 import type { DirectConversation } from "#direct-messages/contracts";
 import type { Community } from "@folkstead/contracts/community";
 import { hasFeature } from "@folkstead/contracts/features";
 import { UnreadCount } from "@folkstead/ui/controls";
+import type { ChatFeed } from "@folkstead/contracts/chat";
 import { clientLink, conversationUrl, feedUrl, messagesUrl, newMessageUrl } from "./chat-links";
+import { useFeedUnread } from "./chat-nav-unread";
 import { useDirectInbox } from "./direct-inbox";
 
 /** The rail entry that is current: a shared feed, the conversation list, or one conversation. */
@@ -39,23 +42,24 @@ export function ConversationLink({ community, conversation, current, navigate }:
   </a>;
 }
 
-/** The icon link that starts a new conversation. Callers decide where it sits and whether phones see it. */
-export function NewMessageLink({ community, navigate, phone = false }: {
-  community: Community;
-  navigate: ((url: string) => void) | undefined;
-  /** Phones reach New message from the conversation list, so most placements hide it there. */
-  phone?: boolean;
-}) {
+/** Whether the member can start a conversation: Direct Messages is on and its list has loaded. */
+export function useCanMessage(community: Community) {
   const { status } = useDirectInbox(community.id);
-  if (!hasFeature(community, "direct-messages") || status !== "ready") return null;
-  return <a className="chat-new-message" data-phone={phone || undefined} href={newMessageUrl(community.slug)} onClick={clientLink(navigate)} aria-label="New message" title="New message">
+  return hasFeature(community, "direct-messages") && status === "ready";
+}
+
+/** The icon link in the panel header that starts a new conversation. Phones have it in the bar of the conversation list instead. */
+export function NewMessageLink({ community, navigate }: { community: Community; navigate: ((url: string) => void) | undefined }) {
+  if (!useCanMessage(community)) return null;
+  return <a className="chat-new-message" href={newMessageUrl(community.slug)} onClick={clientLink(navigate)} aria-label="New message" title="New message">
     <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" /></svg>
   </a>;
 }
 
 /**
- * The Chat feed list: the shared feeds that are on, then direct messages. Direct messages show only while that feature
- * is on and once their list has loaded, as a group of conversations on desktop and as one Messages tab on phones.
+ * The Chat feed list: the shared feeds that are on, then direct messages. Phones show it as tabs in the band under the
+ * place bar, with a shorter name for Community Chat. Direct messages show only while that feature is on and once their
+ * list has loaded, as a group of conversations on desktop and as one Messages tab on phones.
  */
 export function ChatRail({ community, active, navigate }: {
   community: Community;
@@ -67,13 +71,22 @@ export function ChatRail({ community, active, navigate }: {
   const open = typeof active === "object" ? active.conversationId : undefined;
   const link = clientLink(navigate);
   const unread = inbox.unread ?? 0;
+  const feeds = useFeedUnread(community.id);
+  const feedLink = (feed: ChatFeed, label: ReactNode) => {
+    const current = active === feed;
+    const count = current ? 0 : feeds?.[feed] ?? 0;
+    return <a href={feedUrl(community.slug, feed)} onClick={link} aria-current={current ? "page" : undefined}
+      aria-description={count ? `${count} unread ${count === 1 ? "message" : "messages"}` : undefined}>
+      <span className="chat-feed-name">{label}</span>{count > 0 && <UnreadCount>{shownCount(count)}</UnreadCount>}
+    </a>;
+  };
   return <nav className="chat-feeds" aria-label="Chat feeds">
     <p className="chat-community-name">{community.name}</p>
-    <a href={feedUrl(community.slug, "community")} onClick={link} aria-current={active === "community" ? "page" : undefined}>Community Chat</a>
-    {hasFeature(community, "announcements") && <a href={feedUrl(community.slug, "announcements")} onClick={link} aria-current={active === "announcements" ? "page" : undefined}>Announcements</a>}
+    {feedLink("community", <>Community<span className="chat-feed-rest"> Chat</span></>)}
+    {hasFeature(community, "announcements") && feedLink("announcements", "Announcements")}
     {hasFeature(community, "direct-messages") && inbox.status === "ready" && <>
       <a className="chat-messages-tab" href={messagesUrl(community.slug)} onClick={link} aria-label={"Direct Messages" + (unread > 0 ? ", " + unread + " unread" : "")} aria-current={active === "messages" || open ? "page" : undefined}>
-        Messages{unread > 0 && <UnreadCount>{shownCount(unread)}</UnreadCount>}
+        <span className="chat-feed-name">Messages</span>{unread > 0 && <UnreadCount>{shownCount(unread)}</UnreadCount>}
       </a>
       <div className="chat-dm-group" role="group" aria-labelledby={headingId}>
         <p className="chat-community-name" id={headingId}>Direct Messages</p>

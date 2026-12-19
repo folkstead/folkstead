@@ -12,12 +12,12 @@ async function fitsHorizontally(page: Page) {
   return page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
 }
 
-// The gap from the trigger to the header's actions, and the chevron's distance from the trigger's right edge.
+// The gap from the trigger to the next control in the header, which on Chat is Search Messages on a phone, and the chevron's distance from the trigger's right edge.
 async function switcherRoom(page: Page) {
   return page.evaluate(() => {
     const button = document.querySelector(".community-switcher-trigger");
     const chevron = document.querySelector(".community-switcher-trigger .chevron");
-    const actions = document.querySelector(".topbar-actions");
+    const actions = document.querySelector(".topbar > .bar-button") ?? document.querySelector(".topbar-actions");
     if (!button || !chevron || !actions) throw new Error("Expected the switcher and the header actions");
     const box = button.getBoundingClientRect();
     return {

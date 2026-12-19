@@ -47,10 +47,13 @@ export function useChatScroll({ messages, pending, contextMessageId, firstUnread
     setFollowing(value);
   }
 
+  /** What stays still in a row: its body, because the name line above that comes and goes as the row joins or leaves a group. */
+  const steady = (row: HTMLElement) => row.querySelector<HTMLElement>(".chat-message-body") ?? row;
+
   function firstVisible(host: HTMLElement): Anchor {
     const hostTop = host.getBoundingClientRect().top;
     const first = [...host.querySelectorAll<HTMLElement>("article[id]")].find((row) => row.getBoundingClientRect().bottom > hostTop);
-    return first ? { id: first.id, offset: first.getBoundingClientRect().top - hostTop } : { offset: 0 };
+    return first ? { id: first.id, offset: steady(first).getBoundingClientRect().top - hostTop } : { offset: 0 };
   }
 
   function rememberView(host: HTMLElement) {
@@ -76,7 +79,7 @@ export function useChatScroll({ messages, pending, contextMessageId, firstUnread
 
   function restoreOffset(host: HTMLElement, anchor: Anchor) {
     const row = anchor.id === undefined ? null : document.getElementById(anchor.id);
-    if (row) host.scrollTop += row.getBoundingClientRect().top - host.getBoundingClientRect().top - anchor.offset;
+    if (row) host.scrollTop += steady(row).getBoundingClientRect().top - host.getBoundingClientRect().top - anchor.offset;
     recordScroll(host);
   }
 

@@ -6,7 +6,7 @@ import type { ChatEmoji, ChatMessage, SetChatReaction } from "@folkstead/contrac
 import { messagePlainText } from "@folkstead/contracts/message-markdown";
 import { Button, Field, InlineError } from "@folkstead/ui/controls";
 import { Icon } from "@folkstead/ui/icons";
-import { api, ApiError } from "#platform/web";
+import { api, ApiError, formatFullTime, localZone } from "#platform/web";
 import { useMentionSuggestions } from "#messaging/web";
 
 const holdDelay = 500;
@@ -26,6 +26,11 @@ type Panel = "none" | "sheet" | "picker" | "remove" | "report" | "edit";
 
 function formatClock(value: string) {
   return new Intl.DateTimeFormat(undefined, { timeStyle: "short" }).format(new Date(value));
+}
+
+/** When a message was sent, on the clock: the day chip above it says the day, and the title says both. */
+export function MessageTime({ at }: { at: string }) {
+  return <time className="chat-message-time" dateTime={at} title={formatFullTime(at, localZone())}>{formatClock(at)}</time>;
 }
 
 /** True when a click lands on the dialog's backdrop rather than on the dialog itself. */
@@ -48,7 +53,7 @@ function excerptOf(text: string) {
  */
 export function MessageBubble({
   message, messagePath, parseMessage, shareLink, fallbackText, canPost, canReact, canPin, canRemove, report,
-  mentions, highlighted, grouped, onReply, onChanged, children,
+  mentions, highlighted, grouped, last, sender, avatar, cards, foot, onReply, onChanged, children,
 }: {
   message: ChatMessage;
   /** The API path of this message; reactions, pin, edit, and remove are requests beneath it. */
@@ -70,10 +75,21 @@ export function MessageBubble({
   /** Offers member suggestions while editing; undefined where there are no mentions, as in a direct conversation. */
   mentions: { communityId: string; everyone: boolean } | undefined;
   highlighted: boolean;
+  /** It continues the group above it, and so shows no name. */
   grouped: boolean;
+  /** It ends its group, and so has the avatar and the bubble's corner. */
+  last: boolean;
+  /** The line above the bubble, or the same words for assistive technology only. Every message says who sent it and when. */
+  sender: ReactNode;
+  avatar?: ReactNode;
+  /** Cards under the bubble: a poll, a Quick Invite, or a shared item. */
+  cards?: ReactNode;
+  /** The line under the viewer's own bubble. */
+  foot?: ReactNode;
   onReply: () => void;
   onChanged: (message: ChatMessage) => void;
-  children: ReactNode;
+  /** What the bubble holds. Without it there is no bubble. */
+  children?: ReactNode;
 }) {
   const [panel, setPanel] = useState<Panel>("none");
   const [body, setBody] = useState(message.body ?? "");
@@ -327,26 +343,31 @@ export function MessageBubble({
 
   return <article ref={article} tabIndex={-1} id={"message-" + message.id}
     className={"chat-message" + (message.isOwn ? " own-message" : "") + (actionable ? " chat-message-actionable" : "")}
-    data-sequence={message.sequence} data-mentions-you={message.mentionsYou || undefined} data-highlighted={highlighted || undefined} data-grouped={grouped || undefined}
+    data-sequence={message.sequence} data-mentions-you={message.mentionsYou || undefined} data-highlighted={highlighted || undefined} data-grouped={grouped || undefined} data-last={last || undefined}
     data-selected={active === "sheet" || undefined}
     onPointerDown={startHold} onPointerMove={moveHold} onPointerUp={finishHold} onPointerCancel={stopHold}
     onContextMenu={(event) => { if (gesture.current || panel === "sheet") event.preventDefault(); }}>
-    {actionable && <>
-      <div className="chat-message-toolbar" hidden={active === "edit"}>
-        {canReact && <Button variant="quiet" aria-label="Add reaction" title="Add reaction" aria-haspopup="dialog"
-          onClick={(event) => open("picker", event.currentTarget)}><Icon name="smile-plus" size={16} /></Button>}
-        {canPost && <Button variant="quiet" aria-label="Reply" title="Reply" onClick={onReply}><Icon name="reply" size={16} /></Button>}
-        {canEdit && <Button variant="quiet" aria-label="Edit" title="Edit" onClick={(event) => open("edit", event.currentTarget)}><Icon name="pencil" size={16} /></Button>}
-        {canRemove && <Button variant="quiet" className="chat-danger-icon" aria-label="Remove" title="Remove" aria-haspopup="dialog"
-          onClick={(event) => open("remove", event.currentTarget)}><Icon name="trash" size={16} /></Button>}
-        <Button ref={desktopMore} variant="quiet" aria-label="Message actions" title="Message actions" aria-haspopup="dialog"
-          onClick={(event) => open("sheet", event.currentTarget)}><Icon name="more" size={16} /></Button>
-      </div>
-      <Button ref={touchMore} variant="quiet" className="chat-message-more" aria-label="Message actions" aria-haspopup="dialog" hidden={active === "edit"}
-        onClick={(event) => open("sheet", event.currentTarget)}><Icon name="more" size={20} /></Button>
-    </>}
     {message.mentionsYou && !message.removed && <span className="sr-only">Mentions you</span>}
-    {children}
+    {sender}
+    <div className="chat-message-body">
+      {actionable && <>
+        <div className="chat-message-toolbar" hidden={active === "edit"}>
+          {canReact && <Button variant="quiet" aria-label="Add reaction" title="Add reaction" aria-haspopup="dialog"
+            onClick={(event) => open("picker", event.currentTarget)}><Icon name="smile-plus" size={16} /></Button>}
+          {canPost && <Button variant="quiet" aria-label="Reply" title="Reply" onClick={onReply}><Icon name="reply" size={16} /></Button>}
+          {canEdit && <Button variant="quiet" aria-label="Edit" title="Edit" onClick={(event) => open("edit", event.currentTarget)}><Icon name="pencil" size={16} /></Button>}
+          {canRemove && <Button variant="quiet" className="chat-danger-icon" aria-label="Remove" title="Remove" aria-haspopup="dialog"
+            onClick={(event) => open("remove", event.currentTarget)}><Icon name="trash" size={16} /></Button>}
+          <Button ref={desktopMore} variant="quiet" aria-label="Message actions" title="Message actions" aria-haspopup="dialog"
+            onClick={(event) => open("sheet", event.currentTarget)}><Icon name="more" size={16} /></Button>
+        </div>
+        <Button ref={touchMore} variant="quiet" className="chat-message-more" aria-label="Message actions" aria-haspopup="dialog" hidden={active === "edit"}
+          onClick={(event) => open("sheet", event.currentTarget)}><Icon name="more" size={20} /></Button>
+      </>}
+      {avatar && <div className="chat-message-avatar">{avatar}</div>}
+      {children && <div className="chat-bubble">{children}</div>}
+      {cards}
+    </div>
     {actionable && visibleReactions.length > 0 && <div className="row chat-reactions" aria-label="Reactions" role="group">
       {chatEmojiSchema.options.map((emoji) => visibleReactions.some((reaction) => reaction.emoji === emoji) && reactionChip(emoji))}
     </div>}
@@ -364,7 +385,7 @@ export function MessageBubble({
       {reviewLatest}
       <div className="row"><Button type="submit" pending={pending} disabled={stale}>Save changes</Button><Button type="button" variant="quiet" onClick={closePanel}>Cancel</Button></div>
     </form>}
-    <time className="meta" dateTime={message.createdAt}>{formatClock(message.createdAt)}</time>
+    {foot}
     {dialogOpen && <dialog ref={dialog}
       className={"chat-dialog" + (active === "sheet" ? " chat-action-sheet" : active === "picker" ? " chat-reaction-picker" : "")}
       role={removeDialog && message.isOwn ? "alertdialog" : undefined}

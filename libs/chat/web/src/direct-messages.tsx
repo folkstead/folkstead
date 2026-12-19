@@ -10,10 +10,11 @@ import {
 import type { DirectConversation, DirectMessage, DirectMessagePage } from "#direct-messages/contracts";
 import type { MemberDirectory } from "#members/contracts";
 import { Avatar, Button, ChevronIcon, EmptyState, Field, InlineError, Notice, PageHeader, Skeleton, SkeletonList, Spinner } from "@folkstead/ui/controls";
+import { usePhone } from "@folkstead/ui/media-query";
 import type { PageAction } from "@folkstead/ui/page-title";
 import { accessDenied, api, ApiError, communityPath, NoticeContext, skeletonCount, useCreateOperation } from "#platform/web";
-import { clientLink, conversationUrl, messagesUrl } from "./chat-links";
-import { ConversationLink, NewMessageLink, conversationName } from "./chat-rail";
+import { clientLink, conversationUrl, messagesUrl, newMessageUrl } from "./chat-links";
+import { ConversationLink, NewMessageLink, conversationName, useCanMessage } from "./chat-rail";
 import { ChatRail } from "./chat-rail";
 import { ChatThread } from "./chat";
 import type { ThreadSource } from "./chat";
@@ -245,14 +246,17 @@ export function DirectConversationPage({ community, initial, contextMessageId, n
 export function DirectMessagesPage({ community, navigate }: { community: Community; navigate: Navigate }) {
   useLiveDirectInbox(community);
   const inbox = useDirectInbox(community.id);
+  const phone = usePhone();
+  const canMessage = useCanMessage(community);
+  const start: PageAction = { label: "New message", icon: "pencil", link: <a href={newMessageUrl(community.slug)} onClick={clientLink(navigate)} /> };
   return <section className="chat-page" data-thread="direct-list">
-    <PageHeader eyebrow={community.name} title="Chat" plain />
+    <PageHeader eyebrow={community.name} title="Chat" placeActions={phone && canMessage ? [start] : undefined} />
     <div className="chat-workspace">
       <ChatRail community={community} active="messages" navigate={navigate} />
       <div className="chat-panel panel">
         <header className="chat-header">
           <h2>Direct Messages</h2>
-          <NewMessageLink community={community} navigate={navigate} phone />
+          <NewMessageLink community={community} navigate={navigate} />
         </header>
         <div className="chat-dm-list" aria-busy={inbox.status === "loading"}>
           {inbox.status === "error" && <div className="row">
@@ -325,7 +329,7 @@ export function NewMessagePage({ community, directory, navigate }: { community: 
   const shown = term ? others.filter((member) => member.displayName.toLocaleLowerCase().includes(term)) : others;
   useEffect(() => { heading.current?.focus({ preventScroll: true }); }, []);
   return <section className="chat-page" data-thread="direct-new">
-    <PageHeader eyebrow={community.name} title="Chat" plain />
+    <PageHeader eyebrow={community.name} title="Chat" />
     <div className="chat-workspace">
       <ChatRail community={community} active="messages" navigate={navigate} />
       <div className="chat-panel panel">

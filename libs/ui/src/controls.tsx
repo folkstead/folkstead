@@ -190,6 +190,8 @@ interface PageHeaderProps {
   ancestors?: readonly PageAncestor[] | undefined;
   /** The page's actions, the main one first. The header or the phone bar draws them. */
   actions?: readonly PageAction[] | undefined;
+  /** Icon actions in the place bar, for a page with no way back that hides its masthead, as Chat does. The page draws them itself on wider screens. */
+  placeActions?: readonly PageAction[] | undefined;
   /** Beside the title, such as a member's photo. */
   lead?: ReactNode;
   /** Above the title, such as a status. */
@@ -208,7 +210,7 @@ function documentTitle(title: string, eyebrow: string | undefined) {
  * technology. A page with a way back (`back`, or the last of its `ancestors`) gets the detail bar on phones, which then holds
  * the way back and the actions; every other page gets the place bar.
  */
-export function PageHeader({ eyebrow, title, children, plain = false, back: ownBack, ancestors: ownAncestors, actions, lead, status, details }: PageHeaderProps) {
+export function PageHeader({ eyebrow, title, children, plain = false, back: ownBack, ancestors: ownAncestors, actions, placeActions, lead, status, details }: PageHeaderProps) {
   const sample = useContext(PageSampleContext);
   const report = useContext(PageTitleContext);
   const inheritedAncestors = useContext(PageAncestorsContext);
@@ -226,6 +228,7 @@ export function PageHeader({ eyebrow, title, children, plain = false, back: ownB
     if (back) next.back = back;
     if (ancestors?.length) next.ancestors = ancestors;
     if (actions?.length) next.actions = actions;
+    if (placeActions?.length) next.placeActions = placeActions;
     return next;
   };
   const latest = useRef(handoff);

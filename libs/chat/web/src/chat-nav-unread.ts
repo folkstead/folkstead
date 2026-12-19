@@ -1,7 +1,8 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import type { Community } from "@folkstead/contracts/community";
 import { hasFeature } from "@folkstead/contracts/features";
 import { chatUnreadSummarySchema } from "#chat/contracts";
+import type { ChatUnreadSummary } from "#chat/contracts";
 import { api, communityPath } from "#platform/web";
 import { refreshDirectUnread, useDirectInbox } from "./direct-inbox";
 
@@ -12,6 +13,24 @@ let recountTimer: ReturnType<typeof setTimeout> | undefined;
 export function chatUnreadChanged() {
   clearTimeout(recountTimer);
   recountTimer = setTimeout(() => changed.dispatchEvent(new Event("change")), 400);
+}
+
+/** What the navigation badge last counted in one community's feeds, so the feed tabs agree with it without another request. */
+let counted: { communityId: string; feeds: ChatUnreadSummary } | undefined;
+
+function setCounted(next: typeof counted) {
+  counted = next;
+  changed.dispatchEvent(new Event("counted"));
+}
+
+function subscribeCounted(listener: () => void) {
+  changed.addEventListener("counted", listener);
+  return () => changed.removeEventListener("counted", listener);
+}
+
+/** Unread messages in each shared feed, or undefined until the navigation badge has counted this community. */
+export function useFeedUnread(communityId: string) {
+  return useSyncExternalStore(subscribeCounted, () => counted?.communityId === communityId ? counted.feeds : undefined);
 }
 
 /**
@@ -27,12 +46,15 @@ export function useChatNavUnread(community: Pick<Community, "id" | "features">, 
   const direct = useDirectInbox(communityId).unread ?? 0;
   useEffect(() => {
     setShared(0);
+    return () => setCounted(undefined);
   }, [communityId]);
   useEffect(() => {
     const controller = new AbortController();
     const recount = () => {
       void api(communityPath(communityId) + "/chat/unread", chatUnreadSummarySchema, { cache: "no-store", signal: controller.signal }).then((summary) => {
-        if (!controller.signal.aborted) setShared(summary.announcements + summary.community);
+        if (controller.signal.aborted) return;
+        setShared(summary.announcements + summary.community);
+        setCounted({ communityId, feeds: summary });
       }).catch(() => undefined);
       if (directOn) void refreshDirectUnread(communityId, controller.signal);
     };

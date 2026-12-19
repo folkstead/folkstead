@@ -185,48 +185,50 @@ export function ChatComposer({ composer, community, source, replySource, outboun
       <ChatAttachmentCard id={cardId} attachment={attachment} slug={community.slug} navigate={navigate} />
       <Button type="button" variant="quiet" onClick={composer.removeAttachment}>Remove attachment</Button></div>}
     <InlineError>{photoError}</InlineError>
-    <div className="chat-composer-actions" ref={actionsWrap}
-      onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setMenuOpen(false); }}
-      onKeyDown={(event) => { if (event.key === "Escape" && menuOpen) { event.preventDefault(); setMenuOpen(false); actionsButton.current?.focus(); } }}>
-      <Button type="button" variant="quiet" className="chat-composer-icon" ref={actionsButton} aria-label="Chat actions" title="Chat actions" aria-expanded={menuOpen} aria-controls={menuOpen ? menuId : undefined}
-        onClick={() => setMenuOpen((open) => !open)}>
-        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true" focusable="false"><path d="M12 5v14M5 12h14" /></svg>
-      </Button>
-      {menuOpen && <div className="chat-composer-menu" id={menuId}>
-        {photosAllowed && <button type="button" onClick={() => { setMenuOpen(false); fileInput.current?.click(); }}><Icon name="image" size={18} />Add a photo</button>}
-        {canShare && <>
-          {meetupsOn && <a href={`/c/${encodeURIComponent(community.slug)}/meetups`} onClick={(event) => { setMenuOpen(false); clientLink(navigate)(event); }}><Icon name="calendar" size={18} />Share a Meetup</a>}
-          {discussionsOn && <a href={`/c/${encodeURIComponent(community.slug)}/conversations`} onClick={(event) => { setMenuOpen(false); clientLink(navigate)(event); }}><Icon name="list" size={18} />Share a Discussion</a>}
-        </>}
-        <button type="button" disabled={Boolean(outbound || incoming)} onClick={() => {
-          actionsButton.current?.focus();
-          setMenuOpen(false);
-          setPollOpen(true);
-        }}><Icon name="choice" size={18} />Create a poll</button>
-      </div>}
+    <div className="chat-composer-field">
+      <div className="chat-composer-actions" ref={actionsWrap}
+        onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setMenuOpen(false); }}
+        onKeyDown={(event) => { if (event.key === "Escape" && menuOpen) { event.preventDefault(); setMenuOpen(false); actionsButton.current?.focus(); } }}>
+        <Button type="button" variant="quiet" className="chat-composer-icon" ref={actionsButton} aria-label="Chat actions" title="Chat actions" aria-expanded={menuOpen} aria-controls={menuOpen ? menuId : undefined}
+          onClick={() => setMenuOpen((open) => !open)}>
+          <Icon name="plus" size={22} />
+        </Button>
+        {menuOpen && <div className="chat-composer-menu" id={menuId}>
+          {photosAllowed && <button type="button" onClick={() => { setMenuOpen(false); fileInput.current?.click(); }}><Icon name="image" size={18} />Add a photo</button>}
+          {canShare && <>
+            {meetupsOn && <a href={`/c/${encodeURIComponent(community.slug)}/meetups`} onClick={(event) => { setMenuOpen(false); clientLink(navigate)(event); }}><Icon name="calendar" size={18} />Share a Meetup</a>}
+            {discussionsOn && <a href={`/c/${encodeURIComponent(community.slug)}/conversations`} onClick={(event) => { setMenuOpen(false); clientLink(navigate)(event); }}><Icon name="list" size={18} />Share a Discussion</a>}
+          </>}
+          <button type="button" disabled={Boolean(outbound || incoming)} onClick={() => {
+            actionsButton.current?.focus();
+            setMenuOpen(false);
+            setPollOpen(true);
+          }}><Icon name="choice" size={18} />Create a poll</button>
+        </div>}
+      </div>
+      {photosAllowed && <input ref={fileInput} type="file" accept="image/*" hidden tabIndex={-1} onChange={(event) => {
+        addPhoto(event.currentTarget.files?.[0]);
+        event.currentTarget.value = "";
+      }} />}
+      <Textarea className="chat-composer-input" aria-label={attachment ? "Message (optional)" : "Message"} id={composerId} name="message" placeholder={attachment?.kind === "photo" ? "Add a caption (optional)" : source.placeholder} value={draft} {...mention.inputProps}
+        onPaste={(event) => {
+          const pasted = photosAllowed ? pickedImage(event.clipboardData.files, false) : undefined;
+          if (!pasted) return;
+          event.preventDefault();
+          addPhoto(pasted);
+        }} maxLength={2_000} required={!attachment} aria-describedby={attachment && !incoming ? cardId + " " + hintId : hintId}
+        onKeyDown={(event) => {
+          if (mention.handleKeyDown(event)) return;
+          if (event.key !== "Enter" || event.shiftKey || event.ctrlKey || event.altKey || event.metaKey) return;
+          if (event.nativeEvent.isComposing || event.keyCode === 229 || isTouchKeyboard()) return;
+          event.preventDefault();
+          if (canSend) event.currentTarget.form?.requestSubmit();
+        }} />
     </div>
-    {photosAllowed && <input ref={fileInput} type="file" accept="image/*" hidden tabIndex={-1} onChange={(event) => {
-      addPhoto(event.currentTarget.files?.[0]);
-      event.currentTarget.value = "";
-    }} />}
-    <Textarea className="chat-composer-input" aria-label={attachment ? "Message (optional)" : "Message"} id={composerId} name="message" placeholder={attachment?.kind === "photo" ? "Add a caption (optional)" : source.placeholder} value={draft} {...mention.inputProps}
-      onPaste={(event) => {
-        const pasted = photosAllowed ? pickedImage(event.clipboardData.files, false) : undefined;
-        if (!pasted) return;
-        event.preventDefault();
-        addPhoto(pasted);
-      }} maxLength={2_000} required={!attachment} aria-describedby={attachment && !incoming ? cardId + " " + hintId : hintId}
-      onKeyDown={(event) => {
-        if (mention.handleKeyDown(event)) return;
-        if (event.key !== "Enter" || event.shiftKey || event.ctrlKey || event.altKey || event.metaKey) return;
-        if (event.nativeEvent.isComposing || event.keyCode === 229 || isTouchKeyboard()) return;
-        event.preventDefault();
-        if (canSend) event.currentTarget.form?.requestSubmit();
-      }} />
     {mention.list}
     <p className="sr-only" id={hintId}>{touchKeyboard ? "Enter adds a line break. Use the Send button to send." : "Enter sends. Shift+Enter adds a line break."}</p>
     <Button type="submit" className="chat-composer-icon chat-composer-send" aria-label="Send" title="Send" disabled={!canSend} aria-describedby={incoming ? promptId : undefined}>
-      <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true" focusable="false"><path d="M3.4 20.4 21 12 3.4 3.6 3.3 10.1 15 12 3.3 13.9z" /></svg>
+      <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2.25" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false"><path d="M12 19V5M5.5 11.5 12 5l6.5 6.5" /></svg>
     </Button>
     <p className="sr-only" role="status">{announcement}</p>
   </form>

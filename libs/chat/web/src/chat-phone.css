@@ -10,25 +10,40 @@
   .chat-header > h2 { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .chat-context { margin: 10px 14px; }
   .chat-panel > .button { margin-inline: 14px; }
-  .chat-timeline, .chat-composer { padding-inline: 14px; }
-  .chat-composer > .mention-list { inset-inline-start: 14px; max-width: calc(100% - 28px); }
+  .chat-timeline { padding: 4px 12px 16px; }
+  .chat-composer { padding: 8px 10px; }
+  .chat-composer > .mention-list { inset-inline-start: 10px; max-width: calc(100% - 20px); }
   .chat-header { padding-inline: 0; }
-  /* The feed page: two natural-width tabs with search at the right end, and a panel that runs to the screen edges. */
-  .chat-page:not(.chat-search-page) .chat-workspace { gap: 0; }
-  .chat-page:not(.chat-search-page) .chat-feeds { align-self: stretch; display: flex; flex-direction: row; padding-inline-end: 48px; }
-  .chat-page:not(.chat-search-page) .chat-feeds a { display: block; flex: 0 1 auto; min-width: 0; overflow: hidden; padding-inline: 6px; font-size: .875rem; line-height: 42px; text-align: start; text-overflow: ellipsis; white-space: nowrap; }
-  .chat-page:not(.chat-search-page) .chat-panel { position: static; margin-inline: calc(-1 * max(14px, env(safe-area-inset-left))) calc(-1 * max(14px, env(safe-area-inset-right))); border: 0; border-radius: 0; box-shadow: none; }
-  .chat-search-link { position: absolute; z-index: 1; top: 0; right: 0; margin: 0; }
+  /* The feed page: the tabs join the place bar as one tinted band, and the panel runs to the screen edges. */
+  .shell:has(.chat-page:not(.chat-search-page)) .topbar[data-bar] { background: var(--secondary); box-shadow: none; }
+  .chat-page:not(.chat-search-page) .chat-workspace { gap: 0; margin: calc(-1 * var(--main-start)) calc(-1 * var(--shell-end)) 0 calc(-1 * var(--shell-start)); }
+  .chat-page:not(.chat-search-page) .chat-feeds { --badge-behind: var(--secondary); align-self: stretch; display: flex; flex-direction: row; gap: clamp(8px, 12vw - 29px, 18px); padding-inline: max(14px, env(safe-area-inset-left)) max(8px, env(safe-area-inset-right)); border-color: color-mix(in srgb, var(--primary) 14%, var(--border)); background: var(--secondary); }
+  .chat-page:not(.chat-search-page) .chat-feeds a { flex: 0 1 auto; gap: 4px; min-width: 0; margin-bottom: -1px; padding-inline: 0; color: var(--muted-foreground); font-size: clamp(.75rem, 3.85vw, .9375rem); font-weight: 600; }
+  .chat-page:not(.chat-search-page) .chat-feeds a[aria-current="page"] { --badge-behind: var(--secondary); color: var(--foreground); }
+  .chat-page:not(.chat-search-page) .chat-feeds a:focus-visible { outline-offset: -3px; }
+  .chat-feed-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  /* Community Chat shows as Community here and keeps its whole name for assistive technology. */
+  .chat-feed-rest { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .chat-page:not(.chat-search-page) .chat-panel { position: static; border: 0; border-radius: 0; box-shadow: none; }
+  /* Pins are a strip under the tabs, and all of it opens them. */
+  .chat-header:has(.chat-pins) { position: relative; border-bottom: 1px solid var(--border); background: var(--card); }
+  .chat-pins summary { min-height: 44px; padding-inline-start: 14px; color: var(--foreground); font-size: .8125rem; }
+  .chat-pins summary::after { content: ""; position: absolute; inset: 0 0 auto; height: 44px; }
+  .chat-pins summary:focus-visible { outline: none; }
+  .chat-pins summary:focus-visible::after { outline: 3px solid var(--ring); outline-offset: -3px; }
+  .chat-pin-icon { color: var(--primary); }
+  .chat-pin-preview { padding-inline-end: 14px; }
+  .chat-header + .chat-timeline-frame { border-top: 0; }
   /* Messages is a third tab here; the group of conversations is its own page. */
-  .chat-page:not(.chat-search-page) .chat-feeds .chat-messages-tab { display: flex; align-items: center; gap: 4px; }
+  .chat-feeds .chat-messages-tab { display: inline-flex; }
   .chat-dm-group { display: none; }
-  .chat-new-message:not([data-phone]) { display: none; }
-  .chat-new-message[data-phone] { position: absolute; z-index: 1; top: 0; right: 0; margin: 0; }
+  .chat-new-message { display: none; }
   .chat-dm-list { display: block; flex: 1; overflow-y: auto; }
   .chat-dm-list .chat-dm-link:focus-visible { outline-offset: -3px; }
   .chat-dm-list > .hint, .chat-dm-list > .row { padding: var(--space-4) 14px; margin: 0; }
   .chat-dm-choose { display: none; }
-  /* A conversation or the picker runs full width: a back control takes the tabs' place. */
+  /* A conversation or the picker runs full width: a row with the way back takes the tabs' place in the band. */
+  .chat-page:is([data-thread="direct"], [data-thread="direct-new"]) .chat-header { border-bottom: 1px solid color-mix(in srgb, var(--primary) 14%, var(--border)); background: var(--secondary); }
   .chat-page[data-thread="direct"] .chat-feeds, .chat-page[data-thread="direct-new"] .chat-feeds { display: none; }
   .chat-page[data-thread="direct"] .chat-header > h2, .chat-page[data-thread="direct-new"] .chat-header > h2 { position: static; width: auto; height: auto; margin: 0; padding-block: 8px; overflow: visible; clip-path: none; white-space: normal; }
   .chat-dm-back { display: grid; }

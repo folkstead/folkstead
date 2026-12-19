@@ -38,6 +38,25 @@ it("shows only the community and the member's initials on a main page", async ()
   expect(container.querySelector("header a, header .topbar-title")).toBeNull();
 });
 
+it("puts Search Messages between the community and the account on Chat, and takes it away with the page", async () => {
+  vi.stubGlobal("EventSource", class { close() {} addEventListener() {} });
+  communities((path) => {
+    if (path.includes("/chat/community/messages")) return Response.json({
+      items: [], hasOlder: false, hasNewer: false, changeCursor: 0, feedHead: 0, viewerMembershipId: first.id, readSequence: 0, firstUnreadSequence: null, unreadCount: 0,
+    });
+    return path.endsWith("/home") ? Response.json(home()) : Response.json({ items: [], nextCursor: null, changeCursor: 0 });
+  });
+  const app = await visit("/c/sunday-table/chat");
+  expect(bar().dataset.bar).toBe("place");
+  const controls = [...bar().querySelectorAll("button, a")].map((item) => item.getAttribute("aria-label"));
+  expect(controls).toEqual([expect.stringContaining("switch community"), "Search Messages", "Account menu"]);
+  expect(element('header a[aria-label="Search Messages"]', HTMLAnchorElement).getAttribute("href")).toBe("/c/sunday-table/chat/search");
+  // One Search on the page: the phone's panel header leaves it to the bar.
+  expect(container.querySelectorAll('[aria-label="Search Messages"]')).toHaveLength(1);
+  await interact(() => { void app.navigate({ to: "/c/$slug/home", params: { slug: "sunday-table" } }); });
+  expect(container.querySelector('[aria-label="Search Messages"]')).toBeNull();
+});
+
 it("shows only the way back and the page's action on a deeper page", async () => {
   const fetcher = communities((path) => path === meetupApi ? Response.json(meetupFixture) : Response.json([]));
   await visit("/c/sunday-table/meetups/" + meetupId);

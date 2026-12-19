@@ -118,7 +118,7 @@ test("two members message each other privately, with mute, block, reports, and a
     await railLink.click();
     await expect(birch.getByRole("heading", { name: "Aspen", level: 2 })).toBeVisible();
     await expect(message(birch, "Hello Birch, welcome.")).toBeVisible();
-    await expect(birch.getByText("New messages", { exact: true })).toBeVisible();
+    await expect(birch.getByRole("separator", { name: "New messages", exact: true })).toBeVisible();
     await expect(chatBadge(birch)).toHaveCount(0);
     for (const noun of ["Pinned Messages", "Search Messages"]) await expect(birch.getByText(noun, { exact: true })).toHaveCount(0);
     await expectDirectActions(birch);
@@ -187,7 +187,9 @@ test("two members message each other privately, with mute, block, reports, and a
     await aspen.keyboard.press("Enter");
     const conversation = aspen.getByRole("list", { name: "Conversations" }).getByRole("link", { name: /^Birch/ });
     await expect(conversation).toBeVisible();
-    await newMessage.press("Tab");
+    // New message is in the bar, so the feed tabs lead into the list.
+    await expect(aspen.getByRole("banner").getByRole("link", { name: "New message" })).toBeVisible();
+    await feeds(aspen).getByRole("link", { name: "Direct Messages" }).press("Tab");
     await expectUnclippedFocusRing(conversation, ".chat-dm-list");
     await openChat(aspen);
     await sendAs(aspen, "Still here in the open chat.");
@@ -200,10 +202,9 @@ test("two members message each other privately, with mute, block, reports, and a
     await expect.poll(async () => {
       const boxes = await Promise.all((await tabs.all()).map((link) => link.boundingBox()));
       const search = await aspen.getByRole("link", { name: "Search Messages" }).boundingBox();
-      const last = boxes.at(-1);
       return new Set(boxes.map((box) => box?.y)).size === 1
         && boxes.every((box) => (box?.height ?? 99) >= 44 && (box?.height ?? 99) <= 46 && (box?.x ?? -1) >= 0 && (box?.x ?? 0) + (box?.width ?? 999) <= 320)
-        && (last?.x ?? 0) + (last?.width ?? 0) <= (search?.x ?? 0);
+        && (search?.y ?? 999) + (search?.height ?? 999) <= (boxes[0]?.y ?? 0);
     }).toBe(true);
     expect(await feeds(aspen).evaluate((nav) => nav.scrollWidth <= nav.clientWidth)).toBe(true);
     await expectNoOverflow(aspen, 320);

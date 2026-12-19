@@ -70,11 +70,20 @@ test("Chat navigation and search fit phone and desktop viewports", async ({ page
     expect(searchBox?.width).toBeGreaterThanOrEqual(44);
     expect(searchBox?.height).toBeGreaterThanOrEqual(44);
     expect((searchBox?.x ?? 0) + (searchBox?.width ?? 0)).toBeLessThanOrEqual(width);
-    expect((searchBox?.x ?? 0) + (searchBox?.width ?? 0)).toBeGreaterThanOrEqual(width - 16);
+    const account = await page.getByRole("banner").getByRole("button", { name: "Account menu", exact: true }).boundingBox();
+    expect((searchBox?.x ?? 0) + (searchBox?.width ?? 0), "Search sits beside Account").toBeLessThanOrEqual(account?.x ?? 0);
     const tabs = await feeds.getByRole("link").all();
     const tabBoxes = await Promise.all(tabs.map((tab) => tab.boundingBox()));
     expect(new Set(tabBoxes.map((box) => box?.y)).size).toBe(1);
-    expect((tabBoxes.at(-1)?.x ?? 0) + (tabBoxes.at(-1)?.width ?? 0)).toBeLessThanOrEqual(searchBox?.x ?? 0);
+    expect((searchBox?.y ?? 0) + (searchBox?.height ?? 0), "Search is in the bar above the tabs").toBeLessThanOrEqual(tabBoxes[0]?.y ?? 0);
+    // One band: the tabs join the place bar with no gap and in its tint, and every label shows whole.
+    const bar = page.getByRole("banner");
+    const barBox = await bar.boundingBox();
+    const feedsBox = await feeds.boundingBox();
+    expect(Math.abs((barBox?.y ?? 0) + (barBox?.height ?? 0) - (feedsBox?.y ?? -99))).toBeLessThanOrEqual(1);
+    expect(feedsBox?.width).toBe(width);
+    expect(await feeds.evaluate((nav) => getComputedStyle(nav).backgroundColor)).toBe(await bar.evaluate((banner) => getComputedStyle(banner).backgroundColor));
+    expect(await feeds.locator(".chat-feed-name").evaluateAll((names) => names.every((name) => name.scrollWidth <= name.clientWidth))).toBe(true);
     await expect(feeds.getByRole("link").first()).toBeVisible();
     const boxes = () => feeds.evaluate((nav) => {
       const bounds = nav.getBoundingClientRect();
@@ -139,7 +148,7 @@ test("Chat navigation and search fit phone and desktop viewports", async ({ page
   ]);
   const [strip, panel, field, sendButton] = phone;
   if (!strip || !panel || !field || !sendButton) throw new Error("Expected phone chat geometry");
-  expect(strip.height).toBeLessThanOrEqual(36);
+  expect(strip.height).toBe(44);
   expect(panel.x).toBe(0);
   expect(panel.width).toBe(320);
   expect(sendButton.x).toBeGreaterThanOrEqual(field.x + field.width);
@@ -316,7 +325,7 @@ test("members share live chat while announcements, history, moderation and links
     await openChat(member);
     await expect(message(member, "The welcome table opens at nine.")).toBeVisible();
     await expectChatLayout(member, "top");
-    await expect(member.getByText("New messages", { exact: true })).toHaveCount(0);
+    await expect(member.getByRole("separator", { name: "New messages", exact: true })).toHaveCount(0);
     await openChat(page);
 
     // Only messages created after membership begins contribute to this member's unread resume.
@@ -332,7 +341,7 @@ test("members share live chat while announcements, history, moderation and links
     expect(unreadSnapshot.unreadCount).toBe(1);
     expect(unreadSnapshot.firstUnreadSequence).toBe(firstUnread.sequence);
     await openChat(member);
-    await expect(member.getByText("New messages", { exact: true })).toBeVisible();
+    await expect(member.getByRole("separator", { name: "New messages", exact: true })).toBeVisible();
     await expect(message(member, "Please bring a mug if you have one.")).toBeVisible();
 
     // A member send reaches the owner's already-open timeline without a reload.
@@ -572,12 +581,9 @@ test("Markdown renders in Chat and Discussions while quotes and search results s
   await expect(formatted.getByRole("link")).toHaveCount(1);
   await expect(formatted.locator(".message-text")).toContainText("bad");
   const timestamp = formatted.locator("time");
-  await expect(timestamp).toHaveCSS("font-size", "13px");
+  await expect(timestamp).toHaveCSS("font-size", "12px");
   await expect(timestamp).toHaveCSS("font-weight", "400");
   await expect(timestamp).toHaveCSS("font-variant-numeric", "tabular-nums");
-  const sender = formatted.getByText("Format owner", { exact: true });
-  await expect(sender).toHaveCSS("font-size", "14px");
-  await expect(sender).toHaveCSS("font-weight", "600");
   await expect(formatted.locator(".message-text")).toHaveCSS("font-size", "16px");
   const divider = page.getByRole("separator", { name: "Today", exact: true });
   await expect(divider).toHaveCSS("font-size", "12px");
@@ -589,7 +595,7 @@ test("Markdown renders in Chat and Discussions while quotes and search results s
   const quote = message(page, "Noted.").locator(".chat-quote");
   await expect(quote).toContainText("Bold and soft with https://example.com and bad");
   await expect(quote).not.toContainText("*");
-  await expect(quote.getByText("Bold and soft with https://example.com and bad")).toHaveCSS("line-height", "21px");
+  await expect(quote.getByText("Bold and soft with https://example.com and bad")).toHaveCSS("line-height", "18.2px");
   expect((await quote.getByRole("link").boundingBox())?.height).toBeGreaterThanOrEqual(44);
 
   await page.getByRole("link", { name: "Search Messages" }).click();
@@ -653,10 +659,8 @@ test("touch tablets fill the shell edge to edge and dock Chat without changing d
     await send(tablet, "Checking tablet landscape bubble measure.");
     const sent = message(tablet, "Checking tablet landscape bubble measure.");
     const bubble = await sent.boundingBox();
-    const avatar = await sent.locator(".avatar").boundingBox();
-    if (!bubble || !avatar) throw new Error("Expected tablet chat bubble and avatar");
+    if (!bubble) throw new Error("Expected a tablet chat bubble");
     expect(bubble.width).toBeLessThanOrEqual(42 * 18 + 1);
-    expect(avatar.width).toBe(32);
   } finally {
     await tabletContext.close();
   }

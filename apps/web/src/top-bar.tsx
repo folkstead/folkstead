@@ -35,6 +35,7 @@ export function TopBar({ session, current, titles }: BarProps & { titles: PageTi
         {bar === "detail" && handoff && back && <DetailBar handoff={handoff} back={back} signedIn={session !== undefined} />}
         {bar === "place" && session && <>
           <div className="header-brand"><CommunitySwitcher accountId={session.id} current={current} /></div>
+          {handoff?.placeActions && <BarActions actions={handoff.placeActions} />}
           <Account session={session} current={current} />
         </>}
         {(bar === "brand" || bar === "wide") && <>

@@ -155,7 +155,7 @@ it("keeps the composer stable and preserves a newer draft while an earlier send 
   await act(() => Promise.resolve(root.render(<ChatPageView community={community} feed="community" initial={initial} contextMessageId={undefined} />)));
   expect(container.querySelector("h1")?.textContent).toBe("Chat");
   expect(container.textContent).not.toContain("Posting as");
-  expect(container.textContent).toContain("New messages");
+  expect(container.querySelector(".chat-unread-divider")?.getAttribute("aria-label")).toBe("New messages");
   await interact(() => write("First message"));
   await interact(() => button("Send").click());
   const sendingStatus = container.querySelector('[data-testid="chat-status"] [role=status]');
@@ -793,7 +793,7 @@ it("marks a grouped row and keeps the author available to assistive technology",
   expect(head?.hasAttribute("data-grouped")).toBe(false);
   expect(head?.querySelector(".author")?.textContent).toBe("River");
   expect(grouped?.hasAttribute("data-grouped")).toBe(true);
-  expect(grouped?.querySelector(".sr-only")?.textContent).toBe("River");
+  expect(grouped?.querySelector(".sr-only")?.textContent).toMatch(/^River, \d/);
   expect(grouped?.querySelector(".author")).toBeNull();
 });
 
@@ -1155,11 +1155,13 @@ describe("message bubbles and actions", () => {
     expect(container.querySelector(".chat-outbound")?.classList.contains("own-message")).toBe(true);
   });
 
-  it("shows the author line at the top and the time at the bottom", async () => {
-    await render([firstMessage]);
-    const children = [...bubble(firstMessage).children];
-    expect(children.find((child) => child.classList.contains("chat-message-meta"))?.textContent).toContain("River");
-    expect(children.at(-1)?.tagName).toBe("TIME");
+  it("shows the sender and time above another member's bubble, and the time under the viewer's own", async () => {
+    await render([firstMessage, mine]);
+    const parts = (message: ChatMessage) => [...bubble(message).children].map((child) => child.className);
+    expect(parts(firstMessage)).toEqual(["chat-message-meta", "chat-message-body"]);
+    expect(bubble(firstMessage).querySelector(".chat-message-meta")?.textContent).toMatch(/^River\d/);
+    expect(parts(mine)).toEqual(["sr-only", "chat-message-body", "chat-message-meta"]);
+    expect(bubble(mine).querySelector(".chat-message-meta")?.children[0]?.tagName).toBe("TIME");
   });
 
   it("opens the action sheet after holding a touch for 500 ms", async () => {
@@ -1304,13 +1306,13 @@ describe("message bubbles and actions", () => {
     const reply: ChatMessage = { ...firstMessage, id: "b3a0f1c2-7d4e-4f55-8a11-2c9d3e4f5a66", sequence: 6, body: "Thanks!", createdAt: "2026-12-10T19:00:00.000Z", quote };
     const follow: ChatMessage = { ...reply, id: "c4b1a2d3-8e5f-4066-9b22-3dae4f506b77", sequence: 7, body: "Second thought", createdAt: "2026-12-10T19:01:00.000Z" };
     await render([reply, follow]);
-    const order = (message: ChatMessage) => [...bubble(message).children].map((child) => child.classList.contains("chat-message-meta") ? "author" : child.classList.contains("chat-quote") ? "quote" : child.classList.contains("message-text") ? "body" : "");
-    expect(order(reply).filter(Boolean)).toEqual(["author", "quote", "body"]);
+    const order = (message: ChatMessage) => [...bubble(message).querySelectorAll(".chat-message-meta, :scope > .sr-only, .chat-quote, .message-text")]
+      .map((part) => part.className.replace("hint ", ""));
+    expect(order(reply)).toEqual(["chat-message-meta", "chat-quote", "message-text"]);
     const grouped = { ...follow, quote };
     await render([reply, grouped]);
     expect(bubble(grouped).hasAttribute("data-grouped")).toBe(true);
-    const names = [...bubble(grouped).children].map((child) => child.classList.contains("chat-quote") ? "quote" : child.classList.contains("sr-only") ? "name" : child.classList.contains("message-text") ? "body" : "");
-    expect(names.filter(Boolean)).toEqual(["quote", "name", "body"]);
+    expect(order(grouped)).toEqual(["sr-only", "chat-quote", "message-text"]);
   });
 
   it("returns focus to the opener after a keyboard-opened sheet closes", async () => {
@@ -1530,16 +1532,16 @@ describe("dividers", () => {
   });
   const separators = () => [...container.querySelectorAll("[role=separator]")].map((item) => item.getAttribute("aria-label"));
 
-  it("labels each local day Today, Yesterday, or with the long date", async () => {
-    const oldest = new Date(2026, 11, 9, 12).toISOString();
+  it("labels each local day Today, Yesterday, or with the date", async () => {
+    const oldest = new Date(2018, 11, 9, 12).toISOString();
     const items = [message(1, oldest), message(2, at(1, 9)), message(3, at(1, 10)), message(4, at(0, 8))];
     await act(() => Promise.resolve(root.render(<ChatPageView community={community} feed="community"
       initial={{ ...initial, items, firstUnreadSequence: null }} contextMessageId={undefined} />)));
     const labels = separators();
-    expect(labels[0]).toBe("December 9, 2026");
+    expect(labels[0]).toBe("Sun, Dec 9, 2018");
     expect(labels.slice(1)).toEqual(["Yesterday", "Today"]);
     const first = container.querySelector("[role=separator]");
-    expect(first?.textContent).toBe("December 9, 2026");
+    expect(first?.textContent).toBe("Sun, Dec 9, 2018");
   });
 
   it("moves Today to Yesterday when the local day rolls over", async () => {
@@ -1553,12 +1555,12 @@ describe("dividers", () => {
     expect(separators()).toEqual(["Yesterday"]);
   });
 
-  it("marks the first unread message with a separator in the same style", async () => {
+  it("marks the first unread message with a separator that reads New", async () => {
     const items = [message(3, at(0, 8)), message(4, at(0, 9))];
     await act(() => Promise.resolve(root.render(<ChatPageView community={community} feed="community"
       initial={{ ...initial, items, firstUnreadSequence: 4 }} contextMessageId={undefined} />)));
     expect(separators()).toEqual(["Today", "New messages"]);
-    expect(container.querySelector(".chat-unread-divider")?.textContent).toBe("New messages");
+    expect(container.querySelector(".chat-unread-divider")?.textContent).toBe("New");
   });
 
   it("breaks grouping at a divider, even within the grouping window", () => {
@@ -1615,8 +1617,8 @@ describe("activity notices", () => {
   });
 
   it("does not count notices as unread", async () => {
-    await renderChat([firstMessage, joined, attending], { firstUnreadSequence: null });
-    expect(container.querySelector(".chat-unread-badge")).toBeNull();
+    await renderChat([firstMessage, joined, attending], { hasNewer: true });
+    expect(container.querySelector("[data-testid=chat-jump]")?.getAttribute("aria-description")).toBe("1 new message");
   });
 
   it("drops a removed notice entirely, with no tombstone", async () => {
@@ -1673,7 +1675,7 @@ describe("celebration cards", () => {
   it("reads as a Chat card with the kind label, the milestone, and no date", async () => {
     await renderChat([celebration(5)]);
     expect(card()?.querySelector(".chat-message-meta")?.textContent).toContain("Celebration");
-    expect(card()?.querySelector(".chat-message-meta svg")).not.toBeNull();
+    expect(card()?.querySelector(".chat-message-avatar svg")).not.toBeNull();
     const body = card()?.querySelector(".chat-celebration");
     expect(body?.querySelector(".chat-card-kind")?.textContent).toBe("Celebration");
     expect(body?.textContent).toContain("Congratulations, Dana!");
@@ -1721,8 +1723,8 @@ describe("celebration cards", () => {
   });
 
   it("is not counted as unread", async () => {
-    await renderChat([firstMessage, celebration(5)], { firstUnreadSequence: null });
-    expect(container.querySelector(".chat-unread-badge")).toBeNull();
+    await renderChat([firstMessage, celebration(5)], { hasNewer: true });
+    expect(container.querySelector("[data-testid=chat-jump]")?.getAttribute("aria-description")).toBe("1 new message");
   });
 
   it("previews a reply to it as Celebrating, with the member and the milestone", async () => {
@@ -1776,9 +1778,15 @@ describe("following the latest message", () => {
 
   async function startFollowing() {
     const wakeup = captureWakeups();
-    vi.stubGlobal("fetch", withPins(vi.fn((input: string) => Promise.resolve(input.includes("/messages?")
-      ? Response.json({ ...initial, items: [], hasOlder: false, hasNewer: false })
-      : Response.json({ changes: [{ cursor: 8, kind: "created", message: second }], nextCursor: 8, capturedCursor: 8, hasMore: false, feedHead: 5, resetRequired: false })))));
+    let arrived = 0;
+    const arrival = () => {
+      const message = arrived === 0 ? second : { ...second, id: `c60f3249-b8c5-4c0b-a239-b1c87352fd2${arrived}`, sequence: second.sequence + arrived };
+      const cursor = 8 + arrived++;
+      return { changes: [{ cursor, kind: "created", message }], nextCursor: cursor, capturedCursor: cursor, hasMore: false, feedHead: message.sequence, resetRequired: false };
+    };
+    vi.stubGlobal("fetch", withPins(vi.fn((input: string) => Promise.resolve(Response.json(input.includes("/messages?")
+      ? { ...initial, items: [], hasOlder: false, hasNewer: false }
+      : arrival())))));
     await act(() => Promise.resolve(root.render(<ChatPageView community={community} feed="community"
       initial={{ ...initial, items: [firstMessage], firstUnreadSequence: null }} contextMessageId={undefined} />)));
     return async () => { await interact(wakeup); await settle(); };
@@ -1812,16 +1820,20 @@ describe("following the latest message", () => {
     const arrive = await startFollowing();
     await interact(() => { state.top = 0; timeline().dispatchEvent(new Event("scroll")); });
     const button = jump();
-    expect(button?.textContent).toBe("Jump to bottom1 new");
+    expect(button?.textContent).toBe("1");
     expect(button?.getAttribute("aria-label")).toBe("Jump to bottom");
     expect(button?.getAttribute("aria-description")).toBe("1 new message");
-    expect(button?.querySelector("[aria-hidden=true]")?.textContent).toBe("1 new");
+    expect(button?.querySelector("[aria-hidden=true].unread-count")?.textContent).toBe("1");
     await arrive();
     expect(scrollTo).not.toHaveBeenCalled();
     expect(state.top).toBe(0);
     expect(jump()?.getAttribute("aria-description")).toBe("2 new messages");
+    // Every later arrival is added and counted too, not only the first one after the reader scrolled up.
+    await arrive();
+    expect(jump()?.getAttribute("aria-description")).toBe("3 new messages");
+    expect(state.top).toBe(0);
     await act(async () => { jump()?.dispatchEvent(new MouseEvent("click", { bubbles: true })); await new Promise((resolve) => setTimeout(resolve, 50)); });
-    expect(state.top).toBe(500);
+    expect(state.top).toBe(800);
     expect(jump()).toBeNull();
     expect(document.activeElement).toBe(timeline());
   });

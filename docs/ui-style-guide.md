@@ -128,6 +128,18 @@ face for page titles, display lines, date tiles, and mark initials only. Use wei
   scrolls: the brand name folds into the mark, its controls look smaller while
   keeping 44px targets, and the community tabs dock under it. Chat keeps its
   own full-height layout and a header that scrolls away.
+- On phones, Chat's place bar and feed tabs are one tinted band with no
+  masthead. Tabs use short names, such as Community, and keep the full name for
+  assistive technology. Pins are a 44px strip under the band.
+- A Chat message takes up to 88% of the timeline: others at the start in
+  `card`, the member's own at the end in `secondary`. Messages sent by one
+  person within five minutes are one group, 3px apart, with one name and time
+  above the first bubble and one avatar beside the last. The member's own have
+  only a time, under the last. Every message still gives its sender and time to
+  assistive technology. Groups are 13px apart.
+- In Chat, words, quotes, and photos go in the bubble. Polls, Quick Invites, and
+  shared items are cards under it, at most 28rem wide. Reactions overlap the
+  lower edge of what they belong to.
 - Never put `filter`, `backdrop-filter`, `transform`, or `will-change` on the
   bar. The phone switcher sheet is fixed inside it.
 - A form reads best at 28rem or narrower. Do not stretch a short form to the
@@ -486,7 +498,7 @@ see. Developer tools are outside this review.
 | Sign-in, signup, password recovery and reset, invitations, community creation, Notifications | Keep instructions with the field, consequences before consent and progress inside the action. |
 | Your Communities, Communities Dashboard, Home | Keep the community identifiable on each cross-community row. Compare the switcher, dashboard and Home while loading, after failure and during retry. |
 | Meetups, proposal and edit forms, details, Find a Time, ballots, Usual Times | Match the featured event and time on Home and Meetups. Keep times easy to compare and saved replies distinct from edits. |
-| Chat, Announcements, direct message list, picker and thread, Search Messages, My Reports | Tab through the header and conversation list. A long recipient name must leave the search field and its focus ring fully visible. |
+| Chat, Announcements, direct message list, picker and thread, Search Messages, My Reports | Tab through the header and conversation list. A long recipient name must leave the search field and its focus ring fully visible. At 320px the feed tabs and their counts stay on one line. |
 | Discussions and topics, Members, shared profiles and Edit Profile | Keep the entire row clickable and limit excerpts only in previews. After switching communities, check that the previous name and private drafts are absent. |
 | Admin, Community Details, Appearance, Features and feature details, Navigation, Privacy & Access, Celebrations, Members & Invitations, Profile Fields | Keep the save action with its fields, ahead of any sample. Check that the preview leaves the viewer’s mode alone. |
 | Community and Staff report lists and details, Staff Communities and community details | Check restricted views with authorized test fixtures. An ordinary member should see no privileged content, even while access is checked. |
@@ -498,9 +510,12 @@ Repeat in both modes and switch communities. Check redirects at their
 destinations. The launch route and old Welcome, Invitations, Profile Dates
 settings and Automatic Posts links have no separate layout.
 
-Chat keeps its compact header and feed tabs so the conversation and composer
-fit together. Keep the page heading available to assistive technology when
-the feed already names the view. On phones, the bottom bar uses smaller
+Chat keeps its band, conversation, and composer on one screen. Keep the page
+heading available to assistive technology when the feed already names the view.
+Compare a bubble of each kind with a quote, a link, a mention, and reactions.
+Scroll up and receive a message: the words being read must not move, and the
+round jump button counts what arrived. The send button fills only when there is
+something to send. On phones, the bottom bar uses smaller
 labels to keep four controls in one row. Inset the focus ring on Chat header
 icons and on the full-width rows in the switcher and phone conversation list.
 The smaller buttons in the Appearance sample are illustrations outside the
