@@ -7,6 +7,9 @@ operates Folkstead. In these terms, “we” means the operator.
 
 ## Your Account and Communities
 
+You must be at least 18 to use Folkstead. When you create an account, you
+confirm that you are 18 or older.
+
 You use one Folkstead account to sign in. Each community requires its own
 invitation and gives you a separate membership and profile. Your display name,
 role, and settings can differ in each community. Folkstead keeps the links
@@ -21,7 +24,7 @@ join and while you participate.
 
 Keep your sign-in methods secure. Use only accounts and communities you have
 permission to access. If you think someone has accessed your account, contact
-[Contact email].
+privacy@folkstead.app.
 
 ## How to Use Folkstead
 
@@ -83,7 +86,7 @@ are not liable for indirect or consequential losses arising from use of the
 service. Any rights and liabilities that the law protects still apply.
 
 These terms are governed by [Governing law], subject to any mandatory protections
-that apply to you. Send questions about these terms to [Contact email].
+that apply to you. Send questions about these terms to privacy@folkstead.app.
 
 # Privacy Policy
 
@@ -224,25 +227,30 @@ resumes.
 Use your account settings and **Edit Profile** in each community to view or
 correct information you provided and change what you share. To request access
 to personal information we hold about you, ask us to correct it, or request
-deletion, contact [Contact email]. We may need to verify your identity before
+deletion, contact privacy@folkstead.app. We may need to verify your identity before
 acting on a request. Your rights depend on the law that applies to you.
 See [How to Delete Your Account](#how-to-delete-your-account).
 
 ## Children’s Privacy
 
-Contact [Contact email] if you believe a child has supplied personal information
-to Folkstead.
+Folkstead is not for anyone under 18. If we learn that an account belongs to
+someone under 18, we delete it. Contact privacy@folkstead.app if you believe
+someone under 18 has created an account.
 
 ## Changes and Contact
 
 We publish updates to this policy here with a new effective date. When the
 version changes, we show you a summary and ask you to accept the updated policy
 along with the Terms before continuing. For privacy questions or requests,
-contact [Operator legal name] at [Contact email].
+contact [Operator legal name] at privacy@folkstead.app.
 
 # How to Delete Your Account
 
 ## Delete Your Account in Folkstead
+
+Until self-service deletion is available, email privacy@folkstead.app from the
+email address on your account and ask us to delete it. We confirm the request
+with you before deleting anything.
 
 1. Sign in to Folkstead. Open the **Account menu** and choose **Delete my account**.
 2. Prove it’s you again. Enter your current password, use your passkey, or
@@ -273,8 +281,9 @@ resumes serving requests.
 
 Try a sign-in method you already set up. If you have a verified email on your
 account, choose **Forgot your password?** on the sign-in page to request a reset.
-If you still can’t sign in, email [Contact email] to ask about deletion and
-identity verification. Keep your password, passkey, and recovery links private.
+If you still can’t sign in, email privacy@folkstead.app to ask for deletion. We
+confirm the request by replying to the verified email on the account. If the
+account has no verified email, we ask you to prove it’s yours by signing in. Keep your password, passkey, and recovery links private.
 
 ---
 
@@ -306,36 +315,24 @@ identity verification. Keep your password, passkey, and recovery links private.
 
 ## Placeholders
 
-- `[Operator legal name]`
-- `[Contact email]`
-- `[Governing law]`
-- `[Effective date]`
-- `[Minimum age]` (review only until the eligibility policy is decided)
+- `[Operator legal name]`, pending from the owner
+- `[Governing law]`, pending from the owner
+- `[Effective date]`, set to the go-live date at cutover
 
-## Open Questions for the Owner
+## Owner Decisions, Dec 19, 2026
 
-- Confirm the operator’s legal name, monitored contact address, governing law,
-  and effective date. Have counsel review the warranty and liability language
-  and whether additional privacy disclosures are needed.
-- The sign-up and invitation flows have no platform age rule or age check.
-  Should launch be adults-only, or should minors be eligible under an approved
-  [Minimum age] and consent policy? Confirm where the service will be offered
-  and how to handle reports about underage accounts before adding eligibility
-  copy.
-  [FTC children’s privacy guidance](https://www.ftc.gov/business-guidance/resources/complying-coppa-frequently-asked-questions)
-- Confirm the no-sale policy and check production Cloudflare settings for
-  injected analytics or tracking. The application source contains no web ad
-  or third-party analytics integration. Confirm the Google sign-in fields,
-  stored credentials, and any page-load requests to Google once it ships.
-- Decide how to verify signed-out deletion and other privacy requests without
-  exposing memberships, who can act on them, and how to handle personal
-  information in retained posts or attachments. Confirm retention for
-  evidence-free report records and staff report-access logs.
-  [European Commission guidance on privacy requests](https://commission.europa.eu/law/law-topic/data-protection/information-business-and-organisations/dealing-requests-individuals_en)
-- Confirm the restore procedure can reapply deletions and expirations before
-  serving requests. Confirm how to handle decline or expiry when a migrated
-  account is the only owner, and time migration-specific wording to cutover.
-- Decide what the public deletion page should say if it goes live before
-  self-service account deletion is available.
-- Decision 44 requires owner approval of the wording and proper legal review
-  before publication. [Decision 44](../virtue-crew-parity.md#confirmed-decisions)
+Relayed by the Emotiona build thread, which the owner chose as their single
+point of contact.
+
+- The wording is approved as written, with the changes below.
+- Folkstead is for adults only. People confirm they are 18 or older at sign-up.
+  Accounts slice 1 adds that confirmation and this wording.
+- The contact address is privacy@folkstead.app, routed by Cloudflare Email Routing.
+- No legal review before launch. The owner accepts that risk against
+  [decision 44](../virtue-crew-parity.md#confirmed-decisions).
+- Until self-service deletion ships, the deletion page asks people to email
+  privacy@folkstead.app. A signed-out request is confirmed by a reply to the
+  account's verified email. Without one, the person proves ownership by
+  signing in.
+- Accounts slices 1 to 3 merge before go-live. Slice 3 reapplies deletions
+  after a restore, which makes the restore statements above true.
