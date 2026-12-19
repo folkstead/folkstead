@@ -2,7 +2,7 @@
 
 **Status:** active
 
-Slices 1 to 3 have shipped. Slice 4 remains proposed.
+All four slices have shipped.
 
 [Planning index](../plans.md) · [Communities Dashboard](communities-dashboard.md) ·
 [First community journey](first-community-journey.md) ·
@@ -284,39 +284,43 @@ patterns above. It differs on purpose:
 
 ## Slice 4 — Recent Community Activity
 
-- **Status:** authorized on Dec 18, 2026
+- **Status:** merged in #381
 - **Depends on:** Slice 1, Slice 2, community-admin/17
 - **Merge:** on green
 - **Parity:** H4
 
-Reference: Virtue Crew’s [`server/src/home.ts`](https://github.com/octadecimal/virtue-crew/blob/71c6764517b55f441280e99d41a2d116b75b2beb/server/src/home.ts#L24-L110)
-and [`client/src/home.tsx`](https://github.com/octadecimal/virtue-crew/blob/71c6764517b55f441280e99d41a2d116b75b2beb/client/src/home.tsx#L224-L253)
+Home shows **Recent Activity** below the member's own priorities: up to 30
+events from the last 30 days, newest first, each linking to its source. Chat
+and Meetups each contribute through the optional `AreaSource.activity`, and
+Core merges, sorts, and trims the list into Home's one response.
+
+Rules:
+
+- Chat adds announcements, with up to 160 characters of plain text, join
+  notices, and Profile Date celebrations the member still consents to. Nothing
+  from before the viewer's history floor shows, and removed posts disappear.
+- Meetups adds new Meetups, open Quick Invites, open Activity Ideas, and one
+  row per Meetup for members who said Yes to the current proposal and share
+  their attendance. A hidden name is neither shown nor counted.
+- A standing series shows once, at its first remaining date's creation, so
+  dates added by the automatic refill are never news.
+- Every type follows its feature switch. Blocks in either direction and
+  inactive members remove a row for that viewer. A reply also needs no block
+  between its member and the organizer.
+- Quick Invites and replies store no creation time. They take the time of their
+  post in Chat. Without one, an invite counts from 24 hours before it starts
+  and a reply from the Meetup's creation, so a new reply to a Meetup created
+  more than 30 days ago is left out while Attendance Notices is off. Both rows
+  show the Meetup's or invite's start time.
+- A quiet community shows links to the areas that are on. The section is
+  absent when Meetups and Chat are both off.
+
+Differs from Virtue Crew's [selection](https://github.com/octadecimal/virtue-crew/blob/71c6764517b55f441280e99d41a2d116b75b2beb/server/src/home.ts#L24-L110)
+and [view](https://github.com/octadecimal/virtue-crew/blob/71c6764517b55f441280e99d41a2d116b75b2beb/client/src/home.tsx#L224-L253)
+by leaving out generic "Meetup updated" rows, which
+[Updates to Your Meetups](#slice-3--updates-to-your-meetups) covers for the
+members affected, and by applying the community's switches and history setting
 (decision 56).
-
-**Outcome** Home shows **Recent Activity**, a bounded, newest-first list of up
-to 30 recent public community events within the last 30 days, linking to each
-authorized source view.
-
-- Extend `AreaSource` with an optional `activity?(tx, viewer, since, limit)`
-  method so Chat and Meetups each contribute up to 30 typed items and Core
-  merges, sorts newest-first with deterministic tie-breaking, and trims to 30.
-- Included activity types (each gated on its own feature switch, consent, and
-  block filtering): Announcements (with plain-text Markdown excerpt up to 160
-  characters, respecting the viewer’s Chat history floor), member join notices,
-  consented Profile Date celebrations, newly proposed/confirmed Meetups (at
-  most one entry per standing series so automatic refill never floods Home),
-  open Quick Invites, open Activity Ideas, and grouped consented Meetup
-  attendance.
-- Leave out generic “Meetup updated” rows in this slice because **Updates to
-  Your Meetups** already delivers recipient-scoped change notices.
-- Exclude items from blocked or inactive members, removed announcements, and
-  disabled features. Keep personal priorities above Recent Activity on phones,
-  and show a calm empty state with links to source views in a quiet community.
-
-**Verify** API and browser checks at phone and desktop widths covering 30-item
-cap and 30-day window, feature switches, Chat history floor, series anti-flood,
-block filtering, removed announcements disappearing, community isolation, and
-quiet-community empty state.
 
 ## Confirmed Slice 1 decisions
 

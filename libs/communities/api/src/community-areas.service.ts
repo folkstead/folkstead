@@ -1,11 +1,12 @@
 import { Inject, Injectable } from "@nestjs/common";
 import { and, asc, eq, sql } from "drizzle-orm";
 import { communityAreas } from "#contracts/areas";
-import type { CommunitiesDashboard, CommunityHome, CommunityUnreadTotals } from "#communities/contracts";
+import { communityActivityLimit, communityActivityWindowMs } from "#communities/contracts";
+import type { CommunitiesDashboard, CommunityActivityItem, CommunityHome, CommunityUnreadTotals } from "#communities/contracts";
 import { activeCommunityAccount, areaEnabled, DATABASE, missingCommunity } from "#platform/api";
 import type { Database } from "#platform/api";
 import { community, memberReminder, membership, user } from "#platform/api/schema";
-import { AREA_SOURCES } from "./area-sources.js";
+import { AREA_SOURCES, newestActivity } from "./area-sources.js";
 import type { AreaSource, AreaTransaction } from "./area-sources.js";
 
 /** What the areas give core for shared screens: a community's Home, the unread totals across communities, and the Communities Dashboard. */
@@ -16,7 +17,7 @@ export class CommunityAreasService {
     @Inject(AREA_SOURCES) private readonly sources: readonly AreaSource[],
   ) {}
 
-  /** One entry per area that is on and has Home data, in area order. A source that throws fails the whole request. */
+  /** One entry per area that is on and has Home data, in area order, and the newest activity across those areas. A source that throws fails the whole request. */
   home(accountId: string, communityId: string): CommunityHome {
     return this.db.transaction((tx) => {
       const row = tx.select({ membership, community }).from(membership)
@@ -24,18 +25,25 @@ export class CommunityAreasService {
         .innerJoin(community, eq(community.id, membership.communityId))
         .where(and(activeCommunityAccount(accountId), eq(community.id, communityId))).get();
       if (!row) throw missingCommunity();
+      const viewer = { ...row.membership, community: row.community };
+      const since = new Date(Date.now() - communityActivityWindowMs);
       const areas: CommunityHome["areas"] = [];
+      const activity: CommunityActivityItem[] = [];
       for (const { id } of communityAreas) {
+        if (!areaEnabled(row.community, id)) continue;
         for (const source of this.sources) {
-          if (source.area === id && source.home && areaEnabled(row.community, id)) areas.push({ id, data: source.home(tx, { ...row.membership, community: row.community }) });
+          if (source.area !== id) continue;
+          if (source.home) areas.push({ id, data: source.home(tx, viewer) });
+          if (source.activity) activity.push(...source.activity(tx, viewer, since, communityActivityLimit));
         }
       }
+      const recentActivity = newestActivity(activity, communityActivityLimit);
       const reminders = tx.select({ id: memberReminder.id, kind: memberReminder.kind }).from(memberReminder).where(and(
         eq(memberReminder.communityId, communityId), eq(memberReminder.membershipId, row.membership.id), eq(memberReminder.pending, true),
       )).orderBy(memberReminder.kind).all()
         // A request to repeat setup shows as the setup card, which reads its own state.
         .flatMap(({ id, kind }) => kind === "setup" ? [] : [{ id, kind }]);
-      return reminders.length ? { areas, reminders } : { areas };
+      return { areas, recentActivity, ...(reminders.length ? { reminders } : {}) };
     });
   }
 

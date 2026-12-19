@@ -8,3 +8,4 @@
 .community-home-updates { display: grid; gap: var(--space-3); }
 .community-home-updates h2 { margin-bottom: var(--space-1); }
 .community-home-actions { margin-top: var(--space-4); }
+.community-home-activity-links { justify-content: center; }

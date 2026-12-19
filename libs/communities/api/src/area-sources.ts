@@ -1,7 +1,7 @@
 import type { Database, FeatureRow } from "#platform/api";
 import type { membership } from "#platform/api/schema";
 import type { AreaId } from "#contracts/areas";
-import type { DashboardContribution } from "#communities/contracts";
+import type { CommunityActivityItem, DashboardContribution } from "#communities/contracts";
 import type { DynamicModule } from "@nestjs/common";
 import { Module } from "@nestjs/common";
 
@@ -26,6 +26,18 @@ export interface AreaSource {
    * with an empty list. A section the area leaves out stays empty.
    */
   dashboard?(tx: AreaTransaction, members: readonly AreaMember[]): DashboardContribution;
+  /**
+   * Home's Recent Activity from this area: up to `limit` items since `since`, newest first, that `viewer` may see. The source
+   * checks its sub-features' switches, and leaves out members who are inactive or have a block with the viewer.
+   */
+  activity?(tx: AreaTransaction, viewer: AreaMember, since: Date, limit: number): CommunityActivityItem[];
+}
+
+const descending = (a: string, b: string) => a === b ? 0 : a < b ? 1 : -1;
+
+/** The newest `limit` items. Items from the same moment are ordered by key, so every read gives the same list. */
+export function newestActivity(items: readonly CommunityActivityItem[], limit: number): CommunityActivityItem[] {
+  return [...items].sort((a, b) => descending(a.createdAt, b.createdAt) || descending(a.key, b.key)).slice(0, limit);
 }
 
 @Module({})

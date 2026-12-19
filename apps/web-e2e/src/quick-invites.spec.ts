@@ -58,7 +58,7 @@ for (const width of [320, 1280]) {
       await expect(member.locator(".chat-card").getByRole("link", { name: "Tea in an hour?" })).toBeVisible();
 
       await organizer.goto(root + "/home");
-      await expect(organizer.getByRole("link", { name: /Tea in an hour/ })).toBeVisible();
+      await expect(organizer.getByRole("region", { name: "Quick Invites", exact: true }).getByRole("link", { name: /Tea in an hour/ })).toBeVisible();
       await organizer.goto(detail);
       await organizer.getByRole("button", { name: "Cancel invite", exact: true }).click();
       await organizer.getByRole("button", { name: "Yes, cancel invite", exact: true }).click();

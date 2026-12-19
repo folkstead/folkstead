@@ -17,6 +17,7 @@ import { HomeNotificationPrompts } from "../notifications/home-notification-prom
 import { SetupCard } from "../setup/setup-card";
 import { loadCommunitySetup } from "../setup/setup-state";
 import { MemberReminders } from "./member-reminders";
+import { RecentActivity } from "./recent-activity";
 
 type HomeRead = { status: "loading" | "retrying" | "error" | "checking-access" | "access-error" } | { status: "ready"; data: CommunityHome };
 
@@ -160,8 +161,8 @@ export function CommunityHomePage({ community, accountId, areas = communityAreas
     <Button variant="secondary" onClick={() => setRetry({ recheckAccess: true })}>Try again</Button>
   </div>;
 
-  const cardLoad: HomeLoad<readonly HomeEntry[]> = load.status === "ready" ? { status: "ready", data: load.data.areas }
-    : load.status === "loading" ? { status: "loading" } : { status: "error", retrying: load.status === "retrying" };
+  const pendingLoad: Exclude<HomeLoad<never>, { status: "ready" }> = load.status === "loading" ? { status: "loading" } : { status: "error", retrying: load.status === "retrying" };
+  const cardLoad: HomeLoad<readonly HomeEntry[]> = load.status === "ready" ? { status: "ready", data: load.data.areas } : pendingLoad;
   const cards = (slot: "main" | "grouped" | "aside") => homeCards(community, slot, areas).map(({ area, id: card }) => {
     // Nothing stands in for an area's cards while they download.
     const home = areaWeb[area].home?.cards.peek();
@@ -219,6 +220,7 @@ export function CommunityHomePage({ community, accountId, areas = communityAreas
           {setupFinished && <HomeNotificationPrompts communityId={id} restoreFocus={focusTitle} />}
           {main}
           {grouped.length > 0 && <div className="panel stack panel-groups">{grouped}</div>}
+          <RecentActivity community={community} load={load.status === "ready" ? { status: "ready", data: load.data.recentActivity } : pendingLoad} />
         </div>
         <aside className="panel stack panel-groups">
           <CommunityBasics community={community} />

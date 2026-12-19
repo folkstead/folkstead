@@ -1,5 +1,6 @@
 // Communities contracts: the Communities Dashboard, the unread totals the community switcher shows, and a community's Home.
 import { z } from "zod";
+import { celebrationMilestoneSchema } from "#contracts/chat";
 import { communityLogoVersionSchema, communityThemeSchema } from "#contracts/community";
 import { meetupSummarySchema } from "#contracts/meetup";
 import { memberReminderSchema } from "#contracts/member-reminders";
@@ -34,12 +35,38 @@ export const communityUnreadTotalsSchema = z.array(z.strictObject({
   unread: z.number().int().positive(),
 }));
 
-/** Home for one community: one entry of data for each enabled area that contributes. The web reads each entry with that area's own schema. */
+export const communityActivityLimit = 30;
+export const communityActivityWindowMs = 30 * 24 * 60 * 60 * 1_000;
+export const announcementExcerptLength = 160;
+
+const activityShape = {
+  /** Names the source item, so it is unique in the list and settles the order of items from the same moment. */
+  key: z.string(),
+  /** When it happened, which orders the list. For a quick invite or attendance it can be the earliest possible time, so Home shows `startAt` there. */
+  createdAt: z.iso.datetime(),
+};
+
+/** One row of Home's Recent Activity, with only what the row shows and the id its link needs. */
+export const communityActivityItemSchema = z.discriminatedUnion("kind", [
+  /** `excerpt` is plain text, and null for an announcement without text. */
+  z.strictObject({ ...activityShape, kind: z.literal("announcement"), messageId: z.uuid(), authorName: z.string(), excerpt: z.string().max(announcementExcerptLength).nullable() }),
+  z.strictObject({ ...activityShape, kind: z.literal("member-joined"), memberId: z.uuid(), memberName: z.string() }),
+  z.strictObject({ ...activityShape, kind: z.literal("celebration"), messageId: z.uuid(), memberName: z.string(), milestone: celebrationMilestoneSchema, fieldName: z.string() }),
+  z.strictObject({ ...activityShape, kind: z.literal("meetup"), meetupId: z.uuid(), title: z.string() }),
+  z.strictObject({ ...activityShape, kind: z.literal("quick-invite"), inviteId: z.uuid(), title: z.string(), organizerName: z.string(), startAt: z.iso.datetime() }),
+  z.strictObject({ ...activityShape, kind: z.literal("activity-idea"), ideaId: z.uuid(), title: z.string(), authorName: z.string() }),
+  /** `otherCount` counts only other members whose names could show here, so it never hints at someone who hides theirs. */
+  z.strictObject({ ...activityShape, kind: z.literal("attendance"), meetupId: z.uuid(), title: z.string(), memberName: z.string(), otherCount: z.number().int().nonnegative(), startAt: z.iso.datetime() }),
+]);
+
+/** Home for one community: one entry of data for each enabled area that contributes, which the web reads with that area's own schema, and what happened lately across the areas. */
 export const communityHomeSchema = z.strictObject({
   areas: z.array(z.strictObject({ id: z.string(), data: z.unknown() })),
+  recentActivity: z.array(communityActivityItemSchema).max(communityActivityLimit),
   reminders: z.array(memberReminderSchema).optional(),
 });
 
+export type CommunityActivityItem = z.infer<typeof communityActivityItemSchema>;
 export type CommunityHome = z.infer<typeof communityHomeSchema>;
 export type CommunityUnreadTotals = z.infer<typeof communityUnreadTotalsSchema>;
 export type CommunitiesDashboard = z.infer<typeof communitiesDashboardSchema>;

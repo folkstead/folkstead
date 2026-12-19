@@ -1,5 +1,6 @@
 import { expect, it, vi } from "vitest";
 import type { MeetupChangeNotice } from "@folkstead/contracts/meetup";
+import type { CommunityActivityItem } from "#communities/contracts";
 import { container, root, visit, interact, element, button, first, second, rescheduled, mockApi, updatesSection, homePath, home, priorities, noUnread } from "../journey-harness";
 
 const cancelled: MeetupChangeNotice = {
@@ -221,7 +222,7 @@ it("retries one failed Home request for every card, from either card's Try again
 });
 
 it("treats an area's missing or unreadable entry as that area's error beside the others", async () => {
-  const entries = { areas: [{ id: "meetups", data: { nextConfirmed: null, needsReply: "nope", changeNotices: [] } }] };
+  const entries = { areas: [{ id: "meetups", data: { nextConfirmed: null, needsReply: "nope", changeNotices: [] } }], recentActivity: [] };
   mockApi((path) => path === "/api/communities/" + first.slug ? Response.json(first) : Response.json(entries));
   await visit("/c/sunday-table/home");
   // Chat has no entry, and Meetups' entry does not parse: both show their error, with Home's retry.
@@ -434,4 +435,65 @@ it("keeps Home content, focus, and a retry when a background re-read fails after
   await interact(() => button("Try again")?.click());
   expect(container.querySelector('[role="alert"]')).toBeNull();
   expect(reads).toBe(3);
+});
+
+const activitySection = 'section[aria-labelledby="community-home-activity"]';
+const activityId = "9d2f3c52-6f0e-4b7a-9a51-0b6d0f4f6a11";
+const recentActivity: CommunityActivityItem[] = [
+  { kind: "quick-invite", key: "1", createdAt: "2026-01-08T10:00:00.000Z", inviteId: activityId, title: "Coffee?", organizerName: "Sam", startAt: "2040-01-08T12:00:00.000Z" },
+  { kind: "attendance", key: "2", createdAt: "2026-01-07T10:00:00.000Z", meetupId: activityId, title: "Potluck", memberName: "Sam", otherCount: 2, startAt: "2040-01-09T12:00:00.000Z" },
+  { kind: "attendance", key: "3", createdAt: "2026-01-06T10:00:00.000Z", meetupId: activityId, title: "Last walk", memberName: "Ana", otherCount: 0, startAt: "2026-01-06T12:00:00.000Z" },
+  { kind: "announcement", key: "4", createdAt: "2026-01-05T10:00:00.000Z", messageId: activityId, authorName: "Sam", excerpt: "Seed swap on Friday" },
+  { kind: "announcement", key: "5", createdAt: "2026-01-04T10:00:00.000Z", messageId: activityId, authorName: "Ana", excerpt: null },
+  { kind: "celebration", key: "6", createdAt: "2026-01-03T10:00:00.000Z", messageId: activityId, memberName: "Sam", milestone: { unit: "year", count: 1 }, fieldName: "Garden start" },
+  { kind: "member-joined", key: "7", createdAt: "2026-01-02T10:00:00.000Z", memberId: activityId, memberName: "Sam" },
+  { kind: "meetup", key: "8", createdAt: "2026-01-01T10:00:00.000Z", meetupId: activityId, title: "Potluck" },
+  { kind: "activity-idea", key: "9", createdAt: "2026-01-01T09:00:00.000Z", ideaId: activityId, title: "Sketching", authorName: "Sam" },
+];
+
+it("links each recent activity row to its source, below the member's own priorities", async () => {
+  mockApi((path) => Response.json(path === "/api/communities/" + first.slug ? first : home(priorities([rescheduled]), noUnread, recentActivity)));
+  await visit("/c/sunday-table/home");
+  const rows = Array.from(element(activitySection, HTMLElement).querySelectorAll("li > a"));
+  expect(rows.map((row) => [row.getAttribute("href"), row.querySelector(".item-title")?.textContent, row.querySelector(".hint")?.textContent])).toEqual([
+    [`/c/sunday-table/meetups/quick-invites/${activityId}`, "Coffee?", "Sam asked who’s free"],
+    [`/c/sunday-table/meetups/${activityId}`, "Potluck", "Sam and 2 others are going"],
+    [`/c/sunday-table/meetups/${activityId}`, "Last walk", "Ana said yes"],
+    [`/c/sunday-table/chat/announcements?message=${activityId}`, "Sam posted an announcement", "Seed swap on Friday"],
+    [`/c/sunday-table/chat/announcements?message=${activityId}`, "Ana posted an announcement", undefined],
+    [`/c/sunday-table/chat?message=${activityId}`, "Congratulations, Sam!", "1 year since their Garden start"],
+    [`/c/sunday-table/members/${activityId}`, "Sam joined", undefined],
+    [`/c/sunday-table/meetups/${activityId}`, "Potluck", undefined],
+    [`/c/sunday-table/meetups/ideas/${activityId}`, "Sketching", "Suggested by Sam"],
+  ]);
+  // An invite and replies show when the plan starts; everything else shows when it was posted.
+  expect(rows.slice(0, 4).map((row) => row.querySelector("time")?.dateTime)).toEqual([
+    "2040-01-08T12:00:00.000Z", "2040-01-09T12:00:00.000Z", "2026-01-06T12:00:00.000Z", "2026-01-05T10:00:00.000Z",
+  ]);
+  const headings = Array.from(container.querySelectorAll("h2"), (heading) => heading.textContent);
+  for (const heading of ["Next Meetup", "Updates to Your Meetups", "Needs Your Reply", "Announcements & Chat"]) {
+    expect(headings).toContain(heading);
+    expect(headings.indexOf("Recent Activity")).toBeGreaterThan(headings.indexOf(heading));
+  }
+});
+
+it.each([
+  { off: [], links: ["Go to Meetups", "Go to Chat", "Go to Announcements"] },
+  { off: ["announcements"], links: ["Go to Meetups", "Go to Chat"] },
+  { off: ["chat", "announcements"], links: ["Go to Meetups"] },
+  { off: ["meetups"], links: ["Go to Chat", "Go to Announcements"] },
+])("links a quiet community to the areas that are on, with $off off", async ({ off, links }) => {
+  const features = first.features.filter((id) => !off.some((other) => other === id));
+  mockApi((path) => Response.json(path === "/api/communities/" + first.slug ? { ...first, features } : home()));
+  await visit("/c/sunday-table/home");
+  const section = element(activitySection, HTMLElement);
+  expect(section.querySelector("h3")?.textContent).toBe("No recent activity");
+  expect(Array.from(section.querySelectorAll("a"), (link) => link.textContent)).toEqual(links);
+});
+
+it("has no Recent Activity where neither Meetups nor Chat is on", async () => {
+  mockApi((path) => Response.json(path === "/api/communities/" + first.slug ? { ...first, features: [] } : { areas: [], recentActivity: [] }));
+  await visit("/c/sunday-table/home");
+  expect(container.querySelector("h1")?.textContent).toBe("Home");
+  expect(container.querySelector(activitySection)).toBeNull();
 });

@@ -5,6 +5,7 @@ import { afterEach, beforeEach, vi } from "vitest";
 import type { ResolvedArea } from "@folkstead/contracts/areas";
 import { communitySchema } from "@folkstead/contracts/community";
 import type { MeetupChangeNotice, MeetupDetail, MeetupListSummary } from "@folkstead/contracts/meetup";
+import type { CommunityActivityItem } from "#communities/contracts";
 import { router } from "./router";
 import { CommunityFrame } from "./routes/community-frame";
 import { CommunityHomePage } from "./routes/community-home";
@@ -173,7 +174,9 @@ export const priorities = (changeNotices: MeetupChangeNotice[]) => ({ nextConfir
 export const noUnread = { announcements: 0, community: 0 };
 
 /** What `GET /api/communities/:id/home` answers: one entry for each enabled area that contributes data. */
-export const home = (meetups: unknown = priorities([]), chat: unknown = noUnread) => ({ areas: [{ id: "meetups", data: meetups }, { id: "chat", data: chat }] });
+export const home = (meetups: unknown = priorities([]), chat: unknown = noUnread, recentActivity: readonly CommunityActivityItem[] = []) => ({
+  areas: [{ id: "meetups", data: meetups }, { id: "chat", data: chat }], recentActivity,
+});
 
 export const meetupId = "32fefb6c-9f10-4216-ad72-e182c2e36d02";
 

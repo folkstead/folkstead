@@ -5,7 +5,8 @@ import { Module } from "@nestjs/common";
 import type { DynamicModule } from "@nestjs/common";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, expect, it } from "vitest";
-import { communitiesDashboardSchema, communityHomeSchema, communityUnreadTotalsSchema } from "#communities/contracts";
+import { communitiesDashboardSchema, communityActivityWindowMs, communityHomeSchema, communityUnreadTotalsSchema } from "#communities/contracts";
+import type { CommunityActivityItem } from "#communities/contracts";
 import { communitiesWithArea } from "#platform/api";
 import { community as communityTable, membership } from "#platform/api/schema";
 import { openFeatureTestApp } from "#platform/api-testing";
@@ -17,6 +18,12 @@ import { CommunitiesModule } from "./communities.module.js";
 const calls: { area: string; kind: "home" | "unread" | "dashboard"; memberIds: string[] }[] = [];
 const memberUnread = new Map<string, number>();
 const alwaysUnread = new Map<string, number>();
+const activity = new Map<string, CommunityActivityItem[]>();
+const activityCalls: { area: string; memberId: string; since: Date; limit: number }[] = [];
+const recent = (area: string): NonNullable<AreaSource["activity"]> => (_tx, viewer, since, limit) => {
+  activityCalls.push({ area, memberId: viewer.id, since, limit });
+  return activity.get(area) ?? [];
+};
 
 /** A dashboard row for a member; the fake sources use it to show which members they were given. */
 function row(member: AreaMember) {
@@ -33,12 +40,14 @@ const sources: AreaSource[] = [
     home: (_tx, viewer) => { calls.push({ area: "members", kind: "home", memberIds: [viewer.id] }); return { who: viewer.displayName }; },
     unread: (_tx, members) => { calls.push({ area: "members", kind: "unread", memberIds: members.map(({ id }) => id) }); return pick(members, memberUnread); },
     dashboard: (_tx, members) => { calls.push({ area: "members", kind: "dashboard", memberIds: members.map(({ id }) => id) }); return { unreadAnnouncements: members.map(row) }; },
+    activity: recent("members"),
   },
   {
     area: "chat",
     home: (_tx, viewer) => ({ chat: viewer.displayName }),
     unread: (_tx, members) => pick(members, alwaysUnread),
     dashboard: (_tx, members) => { calls.push({ area: "chat", kind: "dashboard", memberIds: members.map(({ id }) => id) }); return { unreadCommunityChat: members.map(row) }; },
+    activity: recent("chat"),
   },
 ];
 
@@ -105,6 +114,8 @@ afterAll(async () => {
 
 beforeEach(() => {
   calls.length = 0;
+  activityCalls.length = 0;
+  activity.clear();
   memberUnread.clear();
   alwaysUnread.clear();
 });
@@ -205,6 +216,25 @@ it("omits an area from Home where it is off, and lists the others in area order"
   expect(calls.filter(({ kind }) => kind === "home").map(({ memberIds }) => memberIds)).toEqual([[directoryOn.membership]]);
 });
 
+it("merges each enabled area's recent activity, newest first with ties broken by key, and keeps 30", async () => {
+  const item = (key: string, createdAt: string) => ({ kind: "meetup" as const, key, createdAt, meetupId: randomUUID(), title: key });
+  const at = "2026-01-02T00:00:00.000Z";
+  activity.set("members", [item("b", at), item("newest", "2026-01-03T00:00:00.000Z"), ...Array.from({ length: 28 }, (_, index) => item("old-" + index, "2026-01-01T00:00:00.000Z"))]);
+  activity.set("chat", [item("c", at), item("a", at)]);
+  const merged = (await home(directoryOn.id)).recentActivity.map(({ key }) => key);
+  expect(merged).toHaveLength(30);
+  expect(merged.slice(0, 4)).toEqual(["newest", "c", "b", "a"]);
+  // An area that is off is not asked.
+  expect((await home(directoryOff.id)).recentActivity.map(({ key }) => key)).toEqual(["c", "a"]);
+  expect(activityCalls.map(({ area, memberId }) => ({ area, memberId }))).toEqual([
+    { area: "chat", memberId: directoryOn.membership }, { area: "members", memberId: directoryOn.membership }, { area: "chat", memberId: directoryOff.membership },
+  ]);
+  for (const { since, limit } of activityCalls) {
+    expect(limit).toBe(30);
+    expect(Math.abs(Date.now() - since.getTime() - communityActivityWindowMs)).toBeLessThan(60_000);
+  }
+});
+
 it("answers 404 to a non-member of the community, like the other member routes", async () => {
   for (const cookie of [outsider, bob]) {
     const response = await get(`/api/communities/${directoryOn.id}/home`, cookie);
@@ -219,7 +249,7 @@ it("gives empty Home and totals when no source is registered", async () => {
   const ownerId = quietApp.register("areas-quiet@example.test");
   const id = quietApp.createCommunity(ownerId, "Quiet", "Owner");
   const cookie = quietApp.signIn("areas-quiet@example.test");
-  expect(await (await quietApp.request(`/api/communities/${id}/home`, { cookie })).json()).toEqual({ areas: [] });
+  expect(await (await quietApp.request(`/api/communities/${id}/home`, { cookie })).json()).toEqual({ areas: [], recentActivity: [] });
   expect(await (await quietApp.request("/api/me/communities/unread", { cookie })).json()).toEqual([]);
 });
 
