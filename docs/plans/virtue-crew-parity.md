@@ -179,7 +179,7 @@ Source: `server/src/home.ts`, `client/src/home.tsx`.
 | H1 | Next Meetup or an invitation awaiting a reply | Meetup priorities | Done | [Community Dashboard](community-dashboard.md) Slice 1 |
 | H2 | Updates to your Meetups, showing what changed | Updates on Home with change notices | Done | Slice 3 |
 | H3 | Unread Chat and Announcements | Unread counts on Home | Done | Slice 2 |
-| H4 | Around the crew: recent public activity, 30 rows within 30 days | None | Missing | [Community Dashboard](community-dashboard.md#slice-4--recent-community-activity) Slice 4 (decision 56) |
+| H4 | Around the crew: recent public activity, 30 rows within 30 days | Recent Activity on Home: up to 30 announcements, new members, celebrations, new Meetups, open Quick Invites and Activity Ideas, and consented replies from the last 30 days, newest first | Done | [Recent Community Activity](community-dashboard.md#slice-4--recent-community-activity) (decision 56) |
 | H5 | Ideas gaining interest | Home links to up to three open ideas ranked by interest, with anonymous counts | Done | [Activity ideas](meetup-follow-ups.md#12-activity-ideas), PR #320 |
 | H6 | Active quick invites | Active invites and an Anyone free? shortcut on Home | Done | [Meetup follow-ups](meetup-follow-ups.md#11-quick-invites) Slice 11 |
 | H7 | Personal reminders | Private Home card with links to the requested tasks and dismissal | Done | [Community Admin](community-admin.md#slice-14--reminders-to-members) Slice 14 |
@@ -387,8 +387,6 @@ about production data handling as part of readiness for a real-data rehearsal.
   acceptance is omitted per decision 61).
   Verify Android sign-in, app links, and back navigation in the [native app](native-app-and-calendar.md)
   with the sign-in and push slices.
-- **H4, member outcomes.** Keep and build the bounded recent activity feed on
-  Home (decision 56).
 - **M4, optional video.** Keep organizer-supplied links as the default. Take
   the cost decision before enabling Daily rooms (decisions 25 and 41).
   Optional managed rooms remain in scope for cutover. For existing virtual
