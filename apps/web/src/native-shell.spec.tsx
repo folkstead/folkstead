@@ -77,6 +77,46 @@ describe("Back button", () => {
     expect(back).toHaveBeenCalledTimes(1);
     back.mockRestore();
   });
+
+  /** An open dialog that answers `cancel` the way the shared one does, by refusing the browser's own close. */
+  function openDialog(onCancel: (event: Event) => void) {
+    const dialog = document.body.appendChild(document.createElement("dialog"));
+    dialog.setAttribute("open", "");
+    dialog.append(document.createElement("button"));
+    dialog.addEventListener("cancel", onCancel);
+    return dialog;
+  }
+
+  it("cancels an open dialog as Escape does, and leaves the page and the app where they are", async () => {
+    stop = (await load(true)).startNative();
+    const back = vi.spyOn(window.history, "back").mockImplementation(() => undefined);
+    window.history.replaceState({ __TSR_index: 2 }, "");
+    const onCancel = vi.fn((event: Event) => event.preventDefault());
+    const dialog = openDialog(onCancel);
+    onBack?.({ canGoBack: true });
+    expect(onCancel).toHaveBeenCalledTimes(1);
+    // The dialog's owner refused the close, such as while it saves: Back still must not leave the page under it.
+    expect(dialog.hasAttribute("open")).toBe(true);
+    expect(back).not.toHaveBeenCalled();
+    expect(minimizeApp).not.toHaveBeenCalled();
+    dialog.removeAttribute("open");
+    onBack?.({ canGoBack: true });
+    expect(back).toHaveBeenCalledTimes(1);
+    back.mockRestore();
+  });
+
+  it("cancels only the dialog in front, and closes one whose owner does not object", async () => {
+    stop = (await load(true)).startNative();
+    const behind = vi.fn();
+    const front = openDialog(() => undefined);
+    const other = openDialog(behind);
+    front.querySelector("button")?.focus();
+    onBack?.({ canGoBack: false });
+    expect(front.hasAttribute("open")).toBe(false);
+    expect(other.hasAttribute("open")).toBe(true);
+    expect(behind).not.toHaveBeenCalled();
+    expect(minimizeApp).not.toHaveBeenCalled();
+  });
 });
 
 describe("native origin", () => {

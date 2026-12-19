@@ -38,7 +38,7 @@ it("removes Members from both navs while the feature is off", async () => {
   await visit("/c/sunday-table/home");
   expect(membersLinks()).toHaveLength(0);
   await interact(() => button("More")?.click());
-  expect(container.querySelector(".community-more-menu")).not.toBeNull();
+  expect(container.querySelector("#community-more")).not.toBeNull();
   expect(membersLinks()).toHaveLength(0);
   expect(requestedDirectory(fetcher)).toBe(false);
 });

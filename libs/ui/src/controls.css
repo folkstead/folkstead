@@ -171,7 +171,7 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--primary); }
 .item-title { color: var(--foreground); font-size: var(--type-item-size); line-height: var(--type-item-line); font-weight: var(--type-item-weight); }
 .item-rows > li > a:hover .item-title, .item-rows > li > a:focus-visible .item-title { text-decoration: underline; }
 /* Decorative count beside a title; pair it with text that says what is unread. Its ring takes the color behind it: set --badge-behind on another surface. */
-.unread-count { display: inline-grid; place-items: center; min-width: 18px; height: 18px; padding-inline: 4px; border-radius: var(--radius-full); box-shadow: 0 0 0 2px var(--badge-behind, var(--card)); background: var(--primary); color: var(--primary-foreground); font: var(--type-caption-weight) var(--type-caption-size)/1 var(--font-sans); font-variant-numeric: tabular-nums; }
+.unread-count { display: inline-grid; place-items: center; min-width: max(18px, 1.3em); height: max(18px, 1.3em); padding-inline: 4px; border-radius: var(--radius-full); box-shadow: 0 0 0 2px var(--badge-behind, var(--card)); background: var(--primary); color: var(--primary-foreground); font: var(--type-caption-weight) var(--type-caption-size)/1 var(--font-sans); font-variant-numeric: tabular-nums; }
 
 /* Settings list: linked sections or destinations as divided rows with a trailing chevron. */
 .settings-list { padding-block: 4px; }
@@ -209,7 +209,7 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--primary); }
 .clamp-2 { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 
 /* Toast: the shared save confirmation. */
-.toast { position: fixed; z-index: 5; left: 50%; bottom: 24px; display: inline-flex; align-items: center; gap: 8px; width: max-content; max-width: calc(100vw - 32px); margin: 0; padding: 10px 16px; border-radius: var(--radius-full); background: var(--foreground); color: var(--background); font: 600 .875rem/1.3 var(--font-sans); box-shadow: var(--elevation-3); pointer-events: none; transform: translateX(-50%); }
+.toast { position: fixed; z-index: 5; left: 50%; bottom: calc(24px + var(--bottom-bar, 0px) + var(--tray-room)); display: inline-flex; align-items: center; gap: 8px; width: max-content; max-width: calc(100vw - 32px); margin: 0; padding: 10px 16px; border-radius: var(--radius-full); background: var(--foreground); color: var(--background); font: 600 .875rem/1.3 var(--font-sans); box-shadow: var(--elevation-3); pointer-events: none; transform: translateX(-50%); }
 .toast::before { content: ""; flex: none; width: 16px; height: 16px; background: currentColor; -webkit-mask: var(--toast-check) center / contain no-repeat; mask: var(--toast-check) center / contain no-repeat; --toast-check: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 8.5l3.2 3.2L13 4.8'/%3E%3C/svg%3E"); }
 .toast:empty { opacity: 0; transform: translate(-50%, 8px); padding: 0; background: none; box-shadow: none; }
 .toast:empty::before { content: none; }
@@ -235,7 +235,7 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--primary); }
 
 /* Motion: nothing animates outside this block (apart from the loading reveal above). */
 @media (prefers-reduced-motion: no-preference) {
-  .button, .input, .segmented > :is(button, a), .linked-card, .community-nav a, .community-switcher-trigger, .account-trigger, .menu-popover :is(a, button), .display-mode, .community-mobile-nav a, .community-mobile-nav button, .community-mobile-nav svg {
+  .button, .input, .segmented > :is(button, a), .linked-card, .community-nav a, .community-switcher-trigger, .account-trigger, .menu-popover :is(a, button), .sheet-rows :is(a, button), .display-mode, .community-mobile-nav > :is(a, button), .community-mobile-nav > :is(a, button) > svg {
     transition: background-color var(--duration-fast) var(--ease-standard), border-color var(--duration-fast) var(--ease-standard), color var(--duration-fast) var(--ease-standard), box-shadow var(--duration-fast) var(--ease-standard);
   }
   .button:not(:disabled):active { transform: translateY(1px); }
@@ -243,7 +243,7 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--primary); }
   .toast:empty { transition: none; }
   .spinner-ring { animation: spinner-rotate 800ms linear infinite; }
   .skeleton { background-image: linear-gradient(90deg, transparent, color-mix(in srgb, var(--foreground) 7%, transparent), transparent); background-size: 200% 100%; background-repeat: no-repeat; animation: loading-reveal 0s linear var(--loading-delay) both, skeleton-shimmer 1.4s linear infinite; }
-  .menu-popover, .community-more-menu, .date-add-menu-popup { animation: menu-enter var(--duration-slow) var(--ease-standard); }
+  .menu-popover, .date-add-menu-popup { animation: menu-enter var(--duration-slow) var(--ease-standard); }
 }
 
 @keyframes spinner-rotate { to { transform: rotate(360deg); } }
@@ -257,7 +257,17 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--primary); }
 .icon-button:disabled { opacity: .4; cursor: default; }
 .icon-button:not(:disabled):hover { background: var(--muted); }
 
-.save-bar { position: sticky; z-index: 1; bottom: 0; display: grid; gap: var(--space-2); padding: var(--space-3) var(--space-4); border-top: 1px solid var(--border); background: var(--card); box-shadow: 0 -6px 16px rgb(var(--shadow-color) / 8%); }
+/*
+ * Tray: the page's one decision. A panel in the page, which floats above the tab bar on phones while no on-screen keyboard is
+ * open. Tray shares its height as --tray-height while it floats or sticks, and the page, the toast and focus keep
+ * --tray-room free for it. --bottom-bar is what the app shell keeps at the bottom of the screen.
+ */
+:root { --tray-gap: 10px; --tray-room: calc(var(--tray-height, calc(-1 * var(--tray-gap))) + var(--tray-gap)); scroll-padding-bottom: calc(var(--bottom-bar, 0px) + var(--tray-room)); }
+.tray { padding: var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-xl); background: var(--popover); box-shadow: var(--elevation-1); }
+
+/* The save bar sticks to the bottom of a wider screen, because the form it saves can be long. */
+.save-bar { display: grid; gap: var(--space-2); padding-inline-start: var(--space-4); }
+.save-bar:not([data-in-page]) { position: sticky; z-index: 3; bottom: var(--tray-gap); box-shadow: var(--elevation-3); }
 .save-bar-messages { display: grid; gap: var(--space-2); }
 .save-bar-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-4); }
 .save-bar-status { display: inline-flex; align-items: center; gap: 8px; margin: 0; font-size: .875rem; font-weight: 600; }
@@ -273,8 +283,37 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--primary); }
 @media (max-width: 560px) {
   .confirm-dialog-wide { inset: auto 0 var(--dialog-viewport-bottom, 0px); margin: 0; width: 100%; max-height: calc(var(--dialog-visible-height) * .9); border-width: 1px 0 0; border-radius: var(--radius-lg) var(--radius-lg) 0 0; --dialog-padding-end: calc(var(--space-4) + env(safe-area-inset-bottom)); }
 }
+
+/* Sheet: choices over the page. A centered dialog, and a bottom sheet on phones. */
+.sheet { --badge-behind: var(--popover); width: min(28rem, 100% - 2rem); max-width: none; padding: 0 var(--space-3) var(--dialog-padding-end); border-radius: var(--radius-xl); background: var(--popover); scroll-padding-block: 64px var(--space-3); }
+.sheet[open] { gap: 0; }
+.sheet::backdrop { background: rgb(0 0 0 / 45%); }
+.sheet-header { position: sticky; z-index: 2; top: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0 var(--space-2); padding-block: var(--space-2) var(--space-1); background: var(--popover); }
+.sheet-header > h2 { padding-inline-start: var(--space-2); color: var(--muted-foreground); font: var(--type-section-label-weight) var(--type-section-label-size)/var(--type-section-label-line) var(--font-sans); letter-spacing: .08em; text-transform: uppercase; overflow-wrap: anywhere; }
+.sheet-grab { display: none; }
+.sheet .dialog-actions { background: var(--popover); }
+.sheet hr { margin: 6px var(--space-2); border: 0; border-top: 1px solid var(--border); }
+.sheet-rows { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; margin: 0; padding: 0; list-style: none; }
+.sheet-rows :is(a, button) { display: flex; align-items: center; gap: var(--space-3); width: 100%; min-height: 52px; padding: 6px var(--space-2); border-radius: var(--radius-control); color: var(--foreground); font: 600 1rem/1.2 var(--font-sans); text-align: start; text-decoration: none; overflow-wrap: anywhere; cursor: pointer; }
+.sheet-rows :is(a, button):not(:disabled):hover { --badge-behind: var(--muted); background: var(--muted); }
+.sheet-rows :is(a, button):focus-visible { outline-offset: -3px; }
+.sheet-rows :is(a, button):disabled { opacity: .55; cursor: default; }
+.sheet-rows :is(a, button) > svg { flex: none; color: var(--muted-foreground); }
+/* Bolder as well as tinted, so the current page is not marked by color alone. */
+.sheet-rows a[aria-current] { --badge-behind: var(--secondary); background: var(--secondary); font-weight: 700; }
+.sheet-rows a[aria-current="page"], .sheet-rows a[aria-current="page"] > svg { color: var(--primary); }
+
 @media (max-width: 620px) {
-  .save-bar { padding-inline: var(--space-3); }
-  .save-bar-row > .row { flex: 1 1 auto; justify-content: flex-end; flex-wrap: nowrap; }
-  .shell:has(.community-mobile-nav) .save-bar { bottom: calc(64px + env(safe-area-inset-bottom)); }
+  .tray:not([data-in-page]) { position: fixed; z-index: 3; right: max(10px, env(safe-area-inset-right)); bottom: calc(max(var(--bottom-bar, 0px), env(safe-area-inset-bottom)) + var(--tray-gap)); left: max(10px, env(safe-area-inset-left)); max-height: 60dvh; overflow-y: auto; overscroll-behavior: contain; box-shadow: var(--elevation-3); }
+  .save-bar-row > .row { flex: 1 1 auto; justify-content: flex-end; }
+  .sheet { --dialog-padding-end: max(var(--space-3), env(safe-area-inset-bottom)); inset: auto 0 var(--dialog-viewport-bottom, 0px); margin: 0; width: 100%; max-height: min(78dvh, var(--dialog-visible-height) * .9); border-width: 1px 0 0; border-radius: var(--radius-xl) var(--radius-xl) 0 0; }
+  .sheet-grab { display: block; grid-column: 1 / -1; width: 36px; height: 4px; margin-inline: auto; border-radius: var(--radius-full); background: var(--border-strong); }
+  /* The page behind a sheet holds still. Tied to the open sheet, so nothing can leave it locked. */
+  :root:has(.sheet[open]) { overflow: hidden; }
 }
+@media (max-width: 620px) and (prefers-reduced-motion: no-preference) {
+  .sheet { animation: sheet-enter var(--duration-slow) var(--ease-standard); }
+  .sheet::backdrop { animation: sheet-backdrop-enter 280ms ease-out; }
+}
+@keyframes sheet-enter { from { transform: translateY(100%); } }
+@keyframes sheet-backdrop-enter { from { opacity: 0; } }

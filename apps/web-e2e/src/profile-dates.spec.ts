@@ -25,6 +25,46 @@ test("Profile Fields clears its Admin trail when an in-place save or reload lose
   }
 });
 
+/** Save changes floats clear of the tab bar, and the page's last control and any focused one can be brought above it. */
+async function expectTrayClear(page: Page, width: number, height: number) {
+  const tray = page.getByRole("region", { name: "Unsaved changes", exact: true });
+  const bounds = async () => {
+    const [trayBox, navBox] = [await tray.boundingBox(), await page.getByRole("navigation", { name: "Community mobile", exact: true }).boundingBox()];
+    if (!trayBox || !navBox) throw new Error("The tray and the tab bar must be laid out.");
+    return { top: trayBox.y, bottom: trayBox.y + trayBox.height, left: trayBox.x, right: trayBox.x + trayBox.width, nav: navBox.y, screen: navBox.y + navBox.height };
+  };
+  const { top, bottom, left, right, nav, screen } = await bounds();
+  expect(screen).toBe(height);
+  expect(bottom).toBeLessThanOrEqual(nav - 8);
+  expect(left).toBeGreaterThanOrEqual(8);
+  expect(right).toBeLessThanOrEqual(width - 8);
+  for (const name of ["Discard", "Save changes"]) await expect(tray.getByRole("button", { name, exact: true })).toBeInViewport({ ratio: 1 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  // Every control in the page in turn, as Tab would reach them, from the end to the start and back.
+  const hidden = await page.evaluate(() => {
+    const controls = [...document.querySelectorAll<HTMLElement>("main :is(a[href], button, input, select, textarea)")]
+      .filter((element) => element.closest(".tray, .community-mobile-nav") === null && element.getClientRects().length > 0 && !element.matches(":disabled"));
+    const region = document.querySelector(".tray");
+    if (!region) return ["no tray"];
+    return [...controls].reverse().concat(controls).flatMap((control) => {
+      control.focus();
+      const box = control.getBoundingClientRect();
+      const trayTop = region.getBoundingClientRect().top;
+      // With enlarged text a row can be taller than the space above the tray. Then it fills that space.
+      const room = trayTop - Number.parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop);
+      const clear = box.height > room ? box.top < trayTop - room / 2 : box.bottom <= trayTop + 1;
+      return document.activeElement !== control || clear ? [] : [control.textContent];
+    });
+  });
+  expect(hidden).toEqual([]);
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  const end = await page.evaluate(() => {
+    const last = [...document.querySelectorAll("main :is(a[href], button, input, select, textarea, p)")].filter((element) => element.closest(".tray, .community-mobile-nav") === null && element.getClientRects().length > 0);
+    return Math.max(...last.map((element) => element.getBoundingClientRect().bottom));
+  });
+  expect(end).toBeLessThanOrEqual(top);
+}
+
 async function dragWidget(page: Page, source: Locator, target: Locator, expectDropTarget = true) {
   await source.scrollIntoViewIfNeeded();
   await target.scrollIntoViewIfNeeded();
@@ -253,15 +293,17 @@ test("owners arrange profile dates and members share them independently within e
       await expect(sharing).toBeDisabled();
       await expect(sharing.getByRole("option")).toHaveText(["Only Me", "Selected Members", "Community Members"]);
     }, "form");
-    // The save bar sticks to the bottom of the phone screen, above the navigation bar, with both buttons in view.
+    // The tray floats above the tab bar with both buttons in view, and hides nothing the page can scroll or focus.
     await page.getByRole("button", { name: "Move Milestones up", exact: true }).click();
     await page.getByRole("button", { name: "Move Milestones down", exact: true }).click();
-    const saveBounds = await page.getByRole("button", { name: "Save changes", exact: true }).boundingBox();
-    const discardBounds = await page.getByRole("button", { name: "Discard", exact: true }).boundingBox();
-    if (!saveBounds || !discardBounds) throw new Error("The save bar buttons must be laid out.");
-    expect(saveBounds.y + saveBounds.height).toBeLessThanOrEqual(844);
-    expect(discardBounds.y + discardBounds.height).toBeLessThanOrEqual(844);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+    await expectTrayClear(page, 390, 844);
+    // Text twice as large on the smallest phone makes the tray taller, and the page keeps that much more room.
+    await page.setViewportSize({ width: 320, height: 640 });
+    const enlarged = await page.addStyleTag({ content: ":root { font-size: 200% !important; }" });
+    await expect(page.locator("html")).toHaveCSS("font-size", "32px");
+    await expectTrayClear(page, 320, 640);
+    await enlarged.evaluate((style) => { if (style instanceof Element) style.remove(); });
+    await page.setViewportSize({ width: 390, height: 844 });
     await saveSettings(page);
     // An add menu near the phone navigation opens upward, so every widget stays in view.
     const addToMilestones = page.getByRole("button", { name: "Add widget to Milestones", exact: true });

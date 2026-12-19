@@ -1,11 +1,13 @@
 import { Link, useLinkProps, useRouter, useRouterState } from "@tanstack/react-router";
-import { useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { communitiesSchema } from "@folkstead/contracts/community";
 import type { Community } from "@folkstead/contracts/community";
 import { areaForPath, enabledAreas } from "@folkstead/contracts/areas";
 import { communityUnreadTotalsSchema } from "#communities/contracts";
 import { Button, ChevronIcon, InlineError, Skeleton, SkeletonList, UnreadCount } from "@folkstead/ui/controls";
 import { Icon } from "@folkstead/ui/icons";
+import { usePhone } from "@folkstead/ui/media-query";
+import { Sheet } from "@folkstead/ui/sheet";
 import { api, ApiError, communityLogo, CommunityMark, rememberCount, skeletonCount, useLoad } from "#platform/web";
 import { areaWeb } from "../areas";
 import type { TabRoute } from "../areas";
@@ -26,21 +28,28 @@ export function switchDestination(pathname: string, target: Pick<Community, "slu
 }
 
 /** One community in the list. The current one is marked for assistive technology even when its link is not the open page. */
-function CommunityRow({ community, destination, current, count, onChoose }: {
+function CommunityRow({ community, destination, current, count, detail, onChoose }: {
   community: Community;
   destination: ReturnType<typeof switchDestination>;
   current: boolean;
   count: number | undefined;
+  /** More about the community, on the line under its name. */
+  detail?: string;
   onChoose: () => void;
 }) {
+  const lineId = useId();
   const link = useLinkProps({ to: destination.to, params: destination.params, onClick: onChoose });
+  const line = [current && "Current community", detail].filter(Boolean).join(" · ");
   return (
     <a {...link} className="community-switcher-row" aria-current={current ? "true" : undefined}
-      aria-label={count === undefined ? undefined : `${community.name}, ${count} unread`}>
+      aria-label={count === undefined ? community.name : `${community.name}, ${count} unread`} aria-describedby={line ? lineId : undefined}>
       <span className="community-mark" data-theme={community.theme}>
         <CommunityMark name={community.name} logo={communityLogo(community)} />
       </span>
-      <span className="community-switcher-row-name">{community.name}</span>
+      <span className="community-switcher-row-text">
+        <span className="community-switcher-row-name">{community.name}</span>
+        {line && <span className="meta" id={lineId}>{line}</span>}
+      </span>
       {count !== undefined ? <UnreadCount>{count > 99 ? "99+" : count}</UnreadCount> : current && (
         <svg className="community-switcher-check" aria-hidden="true" viewBox="0 0 16 16" width="16" height="16" fill="none"
           stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -54,7 +63,8 @@ function CommunityRow({ community, destination, current, count, onChoose }: {
 function Switcher({ current }: { current: Community | undefined }) {
   const router = useRouter();
   const { href, pathname } = useRouterState({ select: (state) => state.location });
-  const { open, setOpen, containerRef, triggerRef, onKeyDown, onBlur } = useDisclosure(href);
+  const phone = usePhone();
+  const { open, setOpen, containerRef, triggerRef, onKeyDown, onBlur } = useDisclosure(`${phone} ${href}`);
   const retryRef = useRef<HTMLButtonElement>(null);
   // Preload on mount so the first open shows the list, counts, and logos without filling in; each open refreshes.
   const [opened, setOpened] = useState({ open, count: 0 });
@@ -73,9 +83,9 @@ function Switcher({ current }: { current: Community | undefined }) {
         const logo = communityLogo(community);
         if (logo) new Image().src = logo;
       }
-      // The loaded list replaces the retry button. Move focus only if it is still on that button.
+      // The loaded list replaces the retry button. Move focus only if it is still on that button. Behind a sheet the trigger is inert.
       if (retryRef.current && document.activeElement === retryRef.current) {
-        triggerRef.current?.focus({ preventScroll: true });
+        (retryRef.current.closest("dialog")?.querySelector("button") ?? triggerRef.current)?.focus({ preventScroll: true });
       }
     }
     return communities;
@@ -91,62 +101,72 @@ function Switcher({ current }: { current: Community | undefined }) {
   const failed = communities === undefined && list.state.status === "error";
   const retrying = failed && list.reloading;
 
+  const rows = phone ? " sheet-rows" : "";
+  const mark = phone ? 30 : 28;
+  const choices = <>
+    {communities !== undefined && (communities.length ? <ul className={"community-switcher-list" + rows}>
+      {communities.map((community) => (
+        <li key={community.id}>
+          <CommunityRow community={community} destination={switchDestination(pathname, community)} current={community.id === current?.id}
+            count={unread.get(community.slug)} onChoose={close} />
+        </li>
+      ))}
+    </ul> : <p className="hint community-switcher-hint">No communities yet.</p>)}
+    {communities === undefined && !failed && <SkeletonList label="Loading communities" count={skeletonCount("switcher", undefined)} className={"community-switcher-list" + rows}>
+      {(row) => <a className="community-switcher-row" aria-hidden="true">
+        <span className="community-mark"><Skeleton width={mark} height={mark} /></span>
+        <span className="community-switcher-row-name"><Skeleton shape="inline" width={row % 2 ? "7rem" : "9rem"} /></span>
+      </a>}
+    </SkeletonList>}
+    {failed && <div className="community-switcher-failure">
+      <InlineError>We couldn’t load your communities.</InlineError>
+      <Button ref={retryRef} variant="secondary" pending={retrying} aria-disabled={retrying || undefined} onClick={() => {
+        if (retrying) return;
+        list.reload();
+        totals.reload();
+      }}>Try again</Button>
+    </div>}
+    <hr />
+    <div className={"community-switcher-links" + rows}>
+      <Link to="/communities/dashboard" onClick={close}><Icon name="dashboard" />Communities Dashboard</Link>
+      <Link to="/communities" activeOptions={{ exact: true }} onClick={close}><Icon name="communities" />Your Communities</Link>
+      <Link to="/communities/new" onClick={close}><Icon name="plus" />Create a community</Link>
+    </div>
+  </>;
+
   return (
-    <>
-      <div className="community-switcher" data-current-community={current ? "true" : undefined} ref={containerRef} onKeyDown={onKeyDown} onBlur={onBlur}>
-        <button
-          type="button"
-          className="community-switcher-trigger"
-          aria-label={current ? `${current.name}, switch community` : undefined}
-          aria-expanded={open}
-          aria-controls={open ? menuId : undefined}
-          onClick={() => setOpen((value) => !value)}
-          ref={triggerRef}
-        >
-          {current && <span className="community-mark" data-theme={current.theme}>
-            <CommunityMark name={current.name} logo={communityLogo(current)} />
-          </span>}
-          <span className="community-switcher-name">{current ? current.name : "Communities"}</span>
-          <ChevronIcon />
-        </button>
-        {open && <div className="menu-popover community-switcher-menu" id={menuId}>
-          <span className="community-switcher-grab" aria-hidden="true" />
-          <nav className="community-switcher-nav" aria-labelledby={headingId}>
-            <p className="caption community-switcher-heading" id={headingId}>Your communities</p>
-            {communities !== undefined && (communities.length ? <ul className="community-switcher-list">
-              {communities.map((community) => (
-                <li key={community.id}>
-                  <CommunityRow community={community} destination={switchDestination(pathname, community)} current={community.id === current?.id}
-                    count={unread.get(community.slug)} onChoose={close} />
-                </li>
-              ))}
-            </ul> : <p className="hint community-switcher-hint">No communities yet.</p>)}
-            {communities === undefined && !failed && <SkeletonList label="Loading communities" count={skeletonCount("switcher", undefined)} className="community-switcher-list">
-              {(row) => <a className="community-switcher-row" aria-hidden="true">
-                <span className="community-mark"><Skeleton width={28} height={28} /></span>
-                <span className="community-switcher-row-name"><Skeleton shape="inline" width={row % 2 ? "7rem" : "9rem"} /></span>
-              </a>}
-            </SkeletonList>}
-            {failed && <div className="community-switcher-failure">
-              <InlineError>We couldn’t load your communities.</InlineError>
-              <Button ref={retryRef} variant="secondary" pending={retrying} aria-disabled={retrying || undefined} onClick={() => {
-                if (retrying) return;
-                list.reload();
-                totals.reload();
-              }}>Try again</Button>
-            </div>}
-            <hr />
-            <div className="community-switcher-links">
-              <Link to="/communities/dashboard" onClick={close}><Icon name="dashboard" />Communities Dashboard</Link>
-              <Link to="/communities" activeOptions={{ exact: true }} onClick={close}><Icon name="communities" />Your Communities</Link>
-              <Link to="/communities/new" onClick={close}><Icon name="plus" />Create a community</Link>
-            </div>
-          </nav>
-        </div>}
-      </div>
-      {/* The scrim owns the tap, including over the pill it covers: its pointerdown must not reach useDisclosure's outside-press listener, or the sheet would close on pointerdown and the click would reopen it through the pill. */}
-      {open && <div className="community-switcher-scrim" aria-hidden="true" onPointerDown={(event) => event.stopPropagation()} onClick={close} />}
-    </>
+    // A sheet is modal, so only the menu closes when focus leaves it or on an Escape it has to handle itself.
+    <div className="community-switcher" data-current-community={current ? "true" : undefined} ref={containerRef}
+      onKeyDown={phone ? undefined : onKeyDown} onBlur={phone ? undefined : onBlur}>
+      <button
+        type="button"
+        className="community-switcher-trigger"
+        aria-label={current ? `${current.name}, switch community` : undefined}
+        aria-haspopup={phone ? "dialog" : undefined}
+        aria-expanded={open}
+        aria-controls={open ? menuId : undefined}
+        onClick={() => setOpen((value) => !value)}
+        ref={triggerRef}
+      >
+        {current && <span className="community-mark" data-theme={current.theme}>
+          <CommunityMark name={current.name} logo={communityLogo(current)} />
+        </span>}
+        <span className="community-switcher-name">{current ? current.name : "Communities"}</span>
+        <ChevronIcon />
+      </button>
+      {open && !phone && <div className="menu-popover community-switcher-menu" id={menuId}>
+        <nav className="community-switcher-nav" aria-labelledby={headingId}>
+          <p className="caption community-switcher-heading" id={headingId}>Your communities</p>
+          {choices}
+        </nav>
+      </div>}
+      {/* The phone bar wears the community's palette. The list is the platform's, so it goes back to Grove. */}
+      {open && phone && <div className="contents" data-theme="grove">
+        <Sheet title="Your Communities" id={menuId} opener={triggerRef} onClose={close}>
+          <nav aria-label="Your Communities">{choices}</nav>
+        </Sheet>
+      </div>}
+    </div>
   );
 }
 

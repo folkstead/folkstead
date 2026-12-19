@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
-import { communitySwitcherButton, createCommunity, goToYourCommunities, openAccountMenu, signUp, waitForRouteToSettle } from "./fixtures.js";
+import type { Locator, Page } from "@playwright/test";
+import { communitySwitcherButton, createCommunity, createCommunityWithApi, goToYourCommunities, openAccountMenu, openCommunitySwitcher, signUp, waitForRouteToSettle } from "./fixtures.js";
 
 test("mobile community navigation stays reachable and reserves content space", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 500 });
@@ -126,6 +127,8 @@ test("mobile community navigation stays reachable and reserves content space", a
   await expect(page.getByLabel("Topic", { exact: true })).toHaveValue("Keep my draft");
   await more.click();
   await expect(nav.getByRole("link", { name: "Discussions", exact: true })).toHaveAttribute("aria-current", "page");
+  await page.keyboard.press("Escape");
+  await expect(more).toHaveAttribute("aria-expanded", "false");
   await waitForRouteToSettle(page);
   await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
   const barBox = await nav.boundingBox();
@@ -135,9 +138,8 @@ test("mobile community navigation stays reachable and reserves content space", a
   expect(barBox.y + barBox.height).toBe(geometry.viewport);
   expect(submitBox.y + submitBox.height).toBeLessThanOrEqual(barBox.y);
 
-  // The bottom bar follows the page, so Tab goes through the page before it. Leaving More closes it.
+  // The bottom bar follows the page, so Tab goes through the page before it.
   await home.focus();
-  await expect(more).toHaveAttribute("aria-expanded", "false");
   await page.keyboard.press("Shift+Tab");
   await expect(page.getByRole("main").locator(":focus")).toHaveCount(1);
   await page.getByRole("link", { name: "Start a discussion", exact: true }).focus();
@@ -149,8 +151,9 @@ test("mobile community navigation stays reachable and reserves content space", a
   await page.setViewportSize({ width: 320, height: 250 });
   await more.click();
   const members = nav.getByRole("link", { name: "Members", exact: true });
+  await members.scrollIntoViewIfNeeded();
   await expect(members).toBeInViewport({ ratio: 1 });
-  await expect(members).toHaveCSS("font-size", "15px");
+  await expect(members).toHaveCSS("font-size", "16px");
   await members.press("Escape");
   await expect(more).toBeFocused();
   await more.press("Enter");
@@ -178,4 +181,108 @@ test("mobile community navigation stays reachable and reserves content space", a
   await desktopNav.getByRole("link", { name: "Admin" }).click();
   await page.getByRole("link", { name: "Members & Invitations", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Members & Invitations", exact: true })).toBeVisible();
+});
+
+/** The page can be used again: nothing is modal over it, and it scrolls. */
+async function expectUsablePage(page: Page) {
+  await expect(page.locator("dialog[open]")).toHaveCount(0);
+  await expect(page.locator("html")).toHaveCSS("overflow-y", "visible");
+  expect(await page.evaluate(() => document.elementFromPoint(window.innerWidth / 2, window.innerHeight / 2)?.closest("main, header, nav") !== null)).toBe(true);
+}
+
+async function bottomOf(locator: Locator) {
+  const box = await locator.boundingBox();
+  if (!box) throw new Error("Expected a visible element");
+  return box.y + box.height;
+}
+
+test("a small phone's More sheet scrolls to its last row, clear of the home indicator, and leaves the page as it was", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 400 });
+  await signUp(page, "more-sheet-owner@example.test");
+  const community = await createCommunityWithApi(page, "More Sheet Garden", "Garden owner");
+  await page.goto(`/c/${community.slug}/home`);
+  const nav = page.getByRole("navigation", { name: "Community mobile", exact: true });
+  const more = nav.getByRole("button", { name: "More", exact: true });
+  await expect(page.getByRole("heading", { name: "Next Meetup", exact: true })).toBeVisible();
+  await waitForRouteToSettle(page);
+  await page.evaluate(() => window.scrollTo(0, 120));
+
+  await more.click();
+  const sheet = page.getByRole("dialog", { name: "More", exact: true });
+  await expect(sheet).toHaveCSS("transform", "none");
+  // An owner with every area on has the most rows there are.
+  await expect(sheet.getByRole("link")).toHaveText(["Discussions", "Members", "Profile", "Admin", "Help"]);
+  expect(Math.round(await bottomOf(sheet))).toBe(400);
+  expect((await sheet.boundingBox())?.height ?? 400).toBeLessThanOrEqual(400 * 0.78 + 1);
+  for (const row of await sheet.getByRole("link").all()) expect((await row.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(51.9);
+  // Text twice as large makes the list longer than the sheet. A browser has no home indicator, so its inset is set here.
+  await page.addStyleTag({ content: ":root { font-size: 200% !important; } .sheet { --dialog-padding-end: 34px !important; }" });
+  expect(await sheet.evaluate((element) => element.scrollHeight > element.clientHeight)).toBe(true);
+  expect(await sheet.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
+  const last = sheet.getByRole("link", { name: "Help", exact: true });
+  await sheet.evaluate((element) => { element.scrollTop = element.scrollHeight; });
+  expect(await bottomOf(last)).toBeLessThanOrEqual(400 - 33);
+  // Close stays at the top of the sheet however far the list is scrolled, and the last row can be reached with the keyboard.
+  await expect(sheet.getByRole("button", { name: "Close", exact: true })).toBeInViewport({ ratio: 1 });
+  await sheet.evaluate((element) => { element.scrollTop = 0; });
+  await page.keyboard.press("Shift+Tab");
+  await last.focus();
+  await expect(last).toBeInViewport({ ratio: 1 });
+  // The page behind holds still.
+  const held = await page.evaluate(() => window.scrollY);
+  await page.mouse.move(160, 20);
+  await page.mouse.wheel(0, 400);
+  await page.mouse.move(160, 350);
+  await page.mouse.wheel(0, 800);
+  await expect.poll(() => sheet.evaluate((element) => element.scrollTop + element.clientHeight >= element.scrollHeight - 1)).toBe(true);
+  expect(await page.evaluate(() => window.scrollY)).toBe(held);
+  await sheet.getByRole("button", { name: "Close", exact: true }).click();
+  await expect(more).toBeFocused();
+  await expectUsablePage(page);
+});
+
+test("an open sheet goes with its page: going back, a wider screen, another community and signing out leave nothing behind", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 700 });
+  await signUp(page, "sheet-leaves@example.test");
+  const first = await createCommunityWithApi(page, "Sheet First", "Sheet owner");
+  const second = await createCommunityWithApi(page, "Sheet Second", "Sheet owner");
+  const nav = page.getByRole("navigation", { name: "Community mobile", exact: true });
+  const more = nav.getByRole("button", { name: "More", exact: true });
+  const sheet = page.getByRole("dialog");
+  await page.goto(`/c/${first.slug}/home`);
+  await nav.getByRole("link", { name: "Meetups", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Meetups", exact: true })).toBeVisible();
+
+  // The browser's own Back.
+  await more.click();
+  await expect(sheet).toBeVisible();
+  await page.goBack();
+  await expect(page).toHaveURL(`/c/${first.slug}/home`);
+  await expectUsablePage(page);
+  await page.goForward();
+  await expect(page).toHaveURL(`/c/${first.slug}/meetups`);
+  await expectUsablePage(page);
+
+  // Across the width where phones end, with each sheet, and back.
+  for (const open of [() => more.click(), async () => { await openCommunitySwitcher(page); }]) {
+    await open();
+    await expect(sheet).toBeVisible();
+    await page.setViewportSize({ width: 640, height: 700 });
+    await expectUsablePage(page);
+    await page.setViewportSize({ width: 390, height: 700 });
+    await expectUsablePage(page);
+  }
+
+  await (await openCommunitySwitcher(page)).getByRole("link", { name: second.name, exact: true }).click();
+  await expect(page).toHaveURL(`/c/${second.slug}/meetups`);
+  await expect(page.getByRole("heading", { name: "Meetups", exact: true })).toBeVisible();
+  await expectUsablePage(page);
+
+  // Signed out in another tab while More is open here.
+  await more.click();
+  await expect(sheet).toBeVisible();
+  await page.context().clearCookies();
+  await sheet.getByRole("link", { name: "Profile", exact: true }).click();
+  await expect(page).toHaveURL(/\/sign-in/);
+  await expectUsablePage(page);
 });

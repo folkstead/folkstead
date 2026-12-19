@@ -31,7 +31,7 @@ beforeEach(() => {
 const texts = (selector: string) => Array.from(container.querySelectorAll(selector)).map((item) => item.textContent?.trim());
 const desktopTabs = () => texts('nav[aria-label="Community"] a');
 const phoneTabs = () => texts('nav[aria-label="Community mobile"] > a');
-const moreTabs = () => texts(".community-more-menu a");
+const moreTabs = () => texts("#community-more a");
 const withHelp = (tabs: string[]) => [...tabs, "Help"];
 
 function mockCommunity(unread?: Handler, extra: Handler = () => Response.json({})) {
@@ -46,7 +46,7 @@ describe("the tab bars", () => {
     expect(phoneTabs()).toEqual(labels.slice(0, 3));
     await interact(() => button("More")?.click());
     expect(moreTabs()).toEqual(withHelp(labels.slice(3)));
-    expect(Array.from(container.querySelectorAll(".community-more-menu a"), (link) => link.querySelector("svg[aria-hidden='true']") !== null)).toEqual(withHelp(labels.slice(3)).map(() => true));
+    expect(Array.from(container.querySelectorAll("#community-more a"), (link) => link.querySelector("svg[aria-hidden='true']") !== null)).toEqual(withHelp(labels.slice(3)).map(() => true));
   });
 
   it.each([["Meetups", "meetups"], ["Chat", "chat"], ["Discussions", "discussions"], ["Members", "members"]] as const)("have no %s tab, anywhere, when that area is off", async (label, area) => {
@@ -109,6 +109,33 @@ describe("the tab bars", () => {
     expect(phoneTabs()).toEqual(["Home", "Meetups", "Chat"]);
     await interact(() => button("More")?.click());
     expect(moreTabs()).toEqual(["Help"]);
+  });
+
+  it("open More as a sheet that marks the page, closes on navigation and Escape, and gives focus back", async () => {
+    mockCommunity();
+    const app = await visitAreas(communityAreas, "/c/sunday-table/profile");
+    const sheet = () => container.querySelector<HTMLDialogElement>("dialog#community-more");
+    const openMore = () => interact(() => button("More")?.click());
+    await openMore();
+    expect(sheet()?.open).toBe(true);
+    expect(sheet()?.querySelector("h2")?.textContent).toBe("More");
+    expect(texts('#community-more a[aria-current="page"]')).toEqual(["Profile"]);
+    await interact(() => { sheet()?.dispatchEvent(new Event("cancel", { cancelable: true })); });
+    expect(sheet()).toBeNull();
+    expect(document.activeElement).toBe(button("More"));
+    await openMore();
+    const help = Array.from(container.querySelectorAll<HTMLAnchorElement>("#community-more a")).at(-1);
+    await interact(() => help?.click());
+    expect(app.state.location.pathname).toBe("/c/sunday-table/help");
+    expect(sheet()).toBeNull();
+    expect(document.activeElement).toBe(button("More"));
+    // Going back leaves no sheet, and going forward to the page it was opened on does not bring it back.
+    await openMore();
+    await interact(() => app.history.back());
+    expect(sheet()).toBeNull();
+    await interact(() => app.history.forward());
+    expect(app.state.location.pathname).toBe("/c/sunday-table/help");
+    expect(sheet()).toBeNull();
   });
 
   it("mark Home only on its own page, and More for a page under it", async () => {

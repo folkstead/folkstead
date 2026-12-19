@@ -28,10 +28,10 @@ main:focus { outline: none; }
 /*
  * Sticky header. On wider screens the slot keeps the bar's full height, so shrinking the bar never moves the page. A phone's bar
  * never shrinks: it starts at 52px and grows with enlarged text. Nothing here may put
- * a filter, backdrop-filter, transform or will-change on the slot or the bar: the phone community switcher opens a
- * position: fixed sheet from inside it. Stacking: the slot (7) sits above the docked tabs (4), the toast and the
- * switcher scrim (5), and the bottom bar (2), and under the route progress line (20); the account menu (6) and the
- * switcher sheet live inside it. A chat page keeps its own header: the slot there generates no box.
+ * a filter, backdrop-filter, transform or will-change on the slot or the bar, which would hold anything fixed inside it.
+ * Stacking: the slot (7) sits above the toast (5), the docked tabs (4), the tray (3) and the bottom bar (2), and under the
+ * route progress line (20); the account menu (6) lives inside it. Sheets and dialogs are above everything. A chat page
+ * keeps its own header: the slot there generates no box.
  */
 :root { --topbar-height: 56px; --topbar-compact: 44px; --community-nav-height: 44px; --scroll-clearance: var(--sticky-clearance, calc(var(--topbar-compact) + 8px)); }
 .topbar-slot { display: contents; }
@@ -135,36 +135,14 @@ main { --main-start: 16px; padding-top: var(--main-start); }
 .community-nav a[data-status="active"] { border-bottom-color: var(--primary); color: var(--primary); }
 .community-nav .unread-count { --badge-behind: var(--background); margin-inline-start: 6px; }
 .community-mobile-nav { display: none; }
-.community-mobile-more { position: relative; }
-.community-mobile-nav a, .community-mobile-nav button { color: var(--muted-foreground); text-decoration: none; }
-.community-mobile-nav a, .community-mobile-nav button { display: flex; min-width: 0; min-height: 52px; align-items: center; justify-content: center; gap: 2px; border: 0; background: transparent; padding: 5px 4px; text-align: center; }
-.community-mobile-nav > a, .community-mobile-more > button { width: 100%; flex-direction: column; font: var(--type-label-weight) .6875rem/1.1 var(--font-sans); }
-.community-mobile-nav a[data-status="active"], .community-mobile-nav button[data-status="active"] { color: var(--primary); }
-.community-mobile-nav a { position: relative; }
-.community-mobile-nav .unread-count { position: absolute; top: 2px; left: calc(50% + 8px); }
-.community-mobile-nav svg { flex: none; box-sizing: content-box; padding: 4px 18px; border-radius: var(--radius-full); }
-.community-mobile-nav a[data-status="active"] > svg, .community-mobile-nav button[data-status="active"] > svg { background: var(--secondary); }
-.community-more-menu {
-  position: absolute;
-  right: 0;
-  bottom: calc(100% + 8px);
-  display: grid;
-  min-width: 156px;
-  max-height: calc(100dvh - 76px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  gap: 3px;
-  padding: 7px;
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  background: var(--popover);
-  box-shadow: var(--elevation-3);
-}
-.community-nav a, .community-more-menu a, .menu-popover :is(a, button), .community-switcher-trigger, .breadcrumb { font: var(--type-label-weight) .9375rem/1.2 var(--font-sans); }
-.community-more-menu a { min-height: 44px; justify-content: flex-start; gap: 10px; padding-inline: 10px; border-radius: var(--radius-md); color: var(--foreground); }
-.community-more-menu a:hover { background: var(--muted); }
-.community-more-menu a[data-status="active"] { background: var(--secondary); color: var(--primary); font-weight: var(--type-page-weight); }
-.community-mobile-nav .community-more-menu a > svg { padding: 0; background: none; }
+.community-mobile-nav > :is(a, button) { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; width: 100%; min-width: 0; min-height: 52px; padding: 5px 0; color: var(--muted-foreground); font: var(--type-label-weight) .6875rem/1.1 var(--font-sans); text-align: center; text-decoration: none; cursor: pointer; }
+.community-mobile-nav > :is(a, button)[data-status="active"] { color: var(--primary); }
+/* Enlarged labels wrap inside their own tab instead of running into the next one. */
+.community-mobile-nav > :is(a, button) > span:not(.unread-count) { max-width: 100%; overflow-wrap: anywhere; }
+.community-mobile-nav > a > .unread-count { position: absolute; top: 2px; left: calc(50% + 8px); }
+.community-mobile-nav > :is(a, button) > svg { flex: none; box-sizing: content-box; padding: 4px 18px; border-radius: var(--radius-full); }
+.community-mobile-nav > :is(a, button)[data-status="active"] > svg { background: var(--secondary); }
+.community-nav a, .menu-popover :is(a, button), .community-switcher-trigger, .breadcrumb { font: var(--type-label-weight) .9375rem/1.2 var(--font-sans); }
 .member-rows > li { display: grid; gap: var(--space-3); padding-block: var(--space-3); }
 .member-rows > li:first-child { padding-top: 0; }
 .member-rows > li:last-child { padding-bottom: 0; }
@@ -204,7 +182,7 @@ main { --main-start: 16px; padding-top: var(--main-start); }
 .account-display-mode .segmented > button[aria-pressed="true"]:hover { background: var(--raised); }
 .account-identity { display: grid; gap: var(--space-1); padding: 6px 10px 10px; margin: 0 0 var(--space-1); border-bottom: 1px solid var(--border); font-size: var(--type-label-size); line-height: var(--type-label-line); font-weight: var(--type-label-weight); overflow-wrap: anywhere; }
 
-/* Community switcher: a pill in the header that opens a menu, or a bottom sheet on phones. The pill is a fixed 18rem (it shrinks only when the header is short of room) and its menu matches it edge to edge. */
+/* Community switcher: a pill in the header that opens a menu, or a `Sheet` on phones. The pill is a fixed 18rem (it shrinks only when the header is short of room) and its menu matches it edge to edge. */
 .community-switcher { display: flex; position: relative; flex: 0 1 auto; width: 18rem; min-width: 0; }
 .community-switcher-trigger { display: inline-flex; align-items: center; gap: 8px; flex: 1 1 0; min-width: 0; min-height: 44px; padding-inline: 12px 8px; border: 1px solid var(--border); border-radius: var(--radius-full); background: var(--card); color: var(--foreground); cursor: pointer; }
 .community-switcher[data-current-community] .community-switcher-trigger { padding-inline-start: 8px; }
@@ -220,23 +198,25 @@ main { --main-start: 16px; padding-top: var(--main-start); }
 .community-switcher-menu { left: 0; right: 0; display: flex; flex-direction: column; gap: 0; width: auto; min-width: 0; max-width: none; max-height: min(80dvh, 44rem); }
 .community-switcher-nav { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 .community-switcher-heading { flex: none; margin: 0; padding: 4px 10px 6px; }
-.community-switcher-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; min-height: 0; overflow-y: auto; overscroll-behavior: contain; margin: 0; padding: 0; list-style: none; }
+.community-switcher-menu .community-switcher-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; min-height: 0; overflow-y: auto; overscroll-behavior: contain; margin: 0; padding: 0; list-style: none; }
 .community-switcher-menu .community-switcher-row { gap: 10px; min-height: 48px; }
 .community-switcher-row:focus-visible { outline-offset: -3px; }
 .community-switcher-row .community-mark .mark, .dashboard-row .community-mark .mark { width: 28px; height: 28px; font-size: 15px; }
-.community-switcher-row-name { flex: 1; }
+.community-switcher-row-text { display: grid; flex: 1; gap: 2px; min-width: 0; }
+.community-switcher-row-text > .meta { line-height: 1.3; }
+.sheet .community-switcher-row .community-mark .mark { width: 30px; height: 30px; border-radius: 9px; font-size: 16px; }
 .community-switcher-row .unread-count, .community-switcher-check { flex: none; }
 .community-switcher-check { color: var(--primary); }
 .community-switcher-menu a[aria-current="true"] { --badge-behind: var(--secondary); background: var(--secondary); }
 .community-switcher-hint { margin: 0; padding: 8px 10px; }
 .community-switcher-failure { display: grid; justify-items: start; gap: 4px; padding-bottom: 4px; }
 .community-switcher-nav > hr { flex: none; }
-.community-switcher-links { display: grid; flex: none; gap: 2px; }
+.community-switcher-menu .community-switcher-links { display: grid; flex: none; gap: 2px; }
 /* A bare 20px icon in a 28px slot: the label lines up with the community names above, the icon with their marks. */
-.community-switcher-links a { gap: 10px; }
+.community-switcher-menu .community-switcher-links a { gap: 10px; }
 .community-switcher-links svg { flex: none; margin-inline: 4px; color: var(--muted-foreground); }
+.sheet .community-switcher-links svg { margin-inline: 5px; }
 .community-switcher-links a:is(:hover, :focus-visible, [aria-current="page"]) svg { color: inherit; }
-.community-switcher-grab, .community-switcher-scrim { display: none; }
 
 .topbar[data-breadcrumb] .header-brand { flex: 1 1 0; }
 .topbar[data-breadcrumb] .topbar-actions, .topbar[data-breadcrumb] .brand { flex: none; }
@@ -277,10 +257,12 @@ main { --main-start: 16px; padding-top: var(--main-start); }
 @import "../../../libs/chat/web/src/chat-phone.css";
 
 @media (max-width: 620px) {
-  html:has(.community-mobile-nav) { scroll-padding-bottom: calc(76px + env(safe-area-inset-bottom)); }
-  .shell:has(.community-mobile-nav) { padding-bottom: calc(76px + env(safe-area-inset-bottom)); }
-  /* Chat docks its composer to the bottom bar with no gap; the bar is 1px border + 4px top padding + 52px items + bottom inset. */
-  .shell:has(.chat-page:not(.chat-search-page)):has(.community-mobile-nav) { padding-bottom: calc(57px + max(4px, env(safe-area-inset-bottom))); }
+  /* The tab bar's height, from community-frame.tsx. Until it is measured: 1px border + 4px top padding + 52px items + bottom inset. */
+  :root:has(.community-mobile-nav) { --bottom-bar: var(--tab-bar-height, calc(57px + max(4px, env(safe-area-inset-bottom)))); scroll-padding-bottom: calc(var(--bottom-bar) + var(--tray-room) + 12px); }
+  .shell { padding-bottom: calc(40px + var(--tray-room)); }
+  .shell:has(.community-mobile-nav) { padding-bottom: calc(var(--bottom-bar) + var(--tray-room) + 16px); }
+  /* Chat docks its composer to the bottom bar with no gap. */
+  .shell:has(.chat-page:not(.chat-search-page)):has(.community-mobile-nav) { padding-bottom: var(--bottom-bar); }
   .community-nav { display: none; }
   .shell { padding-top: 0; }
   main { --main-start: 12px; }
@@ -316,33 +298,11 @@ main { --main-start: 16px; padding-top: var(--main-start); }
   main:has(.masthead:not([data-plain])) > .password-reset-notice { margin: calc(-1 * var(--main-start)) calc(-1 * var(--shell-end)) var(--main-start) calc(-1 * var(--shell-start)); padding: 6px var(--shell-end) 12px var(--shell-start); background: var(--secondary); }
   /* Inside a community the switcher names it, so the page's eyebrow (the same name) stays for assistive technology only. */
   .shell:has(.community-switcher[data-current-community]) .eyebrow { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-  /* The menu becomes a bottom sheet above the bottom bar (2) and the toast (5), over a dimmed page. */
-  .community-switcher-scrim { display: block; position: fixed; z-index: 5; inset: 0; background: color-mix(in srgb, var(--foreground) 40%, transparent); }
-  .menu-popover.community-switcher-menu { position: fixed; top: auto; right: 0; bottom: 0; left: 0; width: auto; max-width: none; max-height: 75dvh; padding: 8px 12px max(12px, env(safe-area-inset-bottom)); border-width: 1px 0 0; border-radius: 16px 16px 0 0; }
-  /* The sheet slides up from the bottom edge and the scrim fades in; there is no exit animation. */
-  @media (prefers-reduced-motion: no-preference) {
-    .menu-popover.community-switcher-menu { animation: community-sheet-enter var(--duration-slow) var(--ease-standard); }
-    .community-switcher-scrim { animation: community-scrim-enter var(--duration-slow) var(--ease-standard); }
-  }
-  .community-switcher-grab { display: block; flex: none; width: 36px; height: 4px; margin: 0 auto 8px; border-radius: var(--radius-full); background: var(--border-strong); }
-  .community-mobile-nav { position: fixed; z-index: 2; right: 0; bottom: 0; left: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); padding: 4px max(8px, env(safe-area-inset-right)) max(4px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left)); border-top: 1px solid var(--border); background: color-mix(in srgb, var(--card) 86%, transparent); -webkit-backdrop-filter: saturate(1.5) blur(16px); backdrop-filter: saturate(1.5) blur(16px); box-shadow: 0 -6px 20px rgb(var(--shadow-color) / 7%); }
-  @supports not (backdrop-filter: blur(1px)) {
-    .community-mobile-nav { background: var(--card); }
-  }
-  .community-mobile-nav > a, .community-mobile-more > button { overflow-wrap: normal; }
-  .shell:has(.community-mobile-nav) > .toast { bottom: calc(84px + env(safe-area-inset-bottom)); }
+  .community-mobile-nav { position: fixed; z-index: 2; right: 0; bottom: 0; left: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); padding: 4px max(8px, env(safe-area-inset-right)) max(4px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left)); border-top: 1px solid var(--border); background: var(--card); }
 }
 
 @media (max-width: 319px) {
   body:has(.topbar:is([data-breadcrumb], [data-bar="detail"])) { min-width: 0; }
-}
-
-@keyframes community-sheet-enter {
-  from { transform: translateY(100%); }
-}
-
-@keyframes community-scrim-enter {
-  from { opacity: 0; }
 }
 
 @keyframes topbar-title-enter {

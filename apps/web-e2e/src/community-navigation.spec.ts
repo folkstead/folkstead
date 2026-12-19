@@ -91,11 +91,11 @@ for (const { name, viewport, narrow } of sizes) {
         const mobile = member.getByRole("navigation", { name: "Community mobile", exact: true });
         await expect(mobile.locator(":scope > a")).toHaveText(["Home", "Profile", "Meetups"]);
         await mobile.getByRole("button", { name: "More", exact: true }).click();
-        await expect(mobile.locator(".community-more-menu a")).toHaveText(["Chat", "Discussions", "Members", "Help"]);
+        await expect(mobile.locator("#community-more a")).toHaveText(["Chat", "Discussions", "Members", "Help"]);
         await owner.goto(`/c/${slug}/home`);
         const ownerMobile = owner.getByRole("navigation", { name: "Community mobile", exact: true });
         await ownerMobile.getByRole("button", { name: "More", exact: true }).click();
-        await expect(ownerMobile.locator(".community-more-menu a")).toHaveText(["Chat", "Discussions", "Members", "Admin", "Help"]);
+        await expect(ownerMobile.locator("#community-more a")).toHaveText(["Chat", "Discussions", "Members", "Admin", "Help"]);
       } else {
         await expect(member.getByRole("navigation", { name: "Community", exact: true }).getByRole("link")).toHaveText(["Home", "Profile", "Meetups", "Chat", "Discussions", "Members", "Help"]);
         await owner.goto(`/c/${slug}/home`);

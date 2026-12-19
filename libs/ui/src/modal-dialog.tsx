@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef } from "react";
-import type { ReactNode } from "react";
+import type { MouseEvent, PointerEvent, ReactNode, RefObject } from "react";
 
 interface ModalDialogProps {
   /** The id of the heading that names the dialog. */
@@ -8,7 +8,32 @@ interface ModalDialogProps {
   onClose: () => void;
   /** A wider dialog that scrolls inside, and becomes a bottom sheet on phones. */
   wide?: boolean;
+  /** Set by `Sheet`, which is what a feature renders. */
+  sheet?: boolean;
+  id?: string | undefined;
+  /** The control focus returns to, for a sheet. Without it, the one that had focus when the sheet opened. */
+  opener?: RefObject<HTMLElement> | undefined;
   children: ReactNode;
+}
+
+/** A press on the dialog element itself and outside its box is a press on its backdrop. */
+function onBackdrop(event: PointerEvent<HTMLDialogElement> | MouseEvent<HTMLDialogElement>) {
+  if (event.target !== event.currentTarget) return false;
+  const box = event.currentTarget.getBoundingClientRect();
+  return event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom;
+}
+
+/**
+ * Focuses the opener, or the page title when the opener is gone. The opener can leave the page together with the sheet, so
+ * the title waits until that change is complete.
+ */
+function returnFocus(opener: HTMLElement | null) {
+  opener?.focus({ preventScroll: true });
+  queueMicrotask(() => {
+    if (document.activeElement === null || document.activeElement === document.body) {
+      document.querySelector<HTMLElement>("main h1")?.focus({ preventScroll: true });
+    }
+  });
 }
 
 /**
@@ -58,20 +83,28 @@ function followVisualViewport(dialog: HTMLDialogElement) {
  * when it closes. The first autofocus element, or else the first focusable one, has the initial focus. It stays above an
  * on-screen keyboard; give its buttons row the `dialog-actions` class to keep that row in view while the rest scrolls.
  */
-export function ModalDialog({ labelledBy, onClose, wide, children }: ModalDialogProps) {
+export function ModalDialog({ labelledBy, onClose, wide, sheet = false, id, opener, children }: ModalDialogProps) {
   const dialog = useRef<HTMLDialogElement>(null);
+  const pressedBackdrop = useRef(false);
   useLayoutEffect(() => {
     const node = dialog.current;
+    const openedBy = opener?.current ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null);
     if (node && !node.open) node.showModal();
     const stopFollowing = node ? followVisualViewport(node) : undefined;
     // Closing the dialog some other way must leave the page usable.
     return () => {
       stopFollowing?.();
       if (node?.open) node.close();
+      if (sheet) returnFocus(openedBy);
     };
-  }, []);
-  return <dialog ref={dialog} className={wide ? "confirm-dialog confirm-dialog-wide" : "confirm-dialog"} aria-labelledby={labelledBy}
-    onCancel={(event) => { event.preventDefault(); onClose(); }}>
+  }, [opener, sheet]);
+  // A press must start and end on the backdrop, so letting go of a long press or a text selection there closes nothing.
+  const backdrop = sheet ? {
+    onPointerDown: (event: PointerEvent<HTMLDialogElement>) => { pressedBackdrop.current = onBackdrop(event); },
+    onClick: (event: MouseEvent<HTMLDialogElement>) => { if (pressedBackdrop.current && onBackdrop(event)) onClose(); },
+  } : {};
+  return <dialog ref={dialog} id={id} className={`confirm-dialog${wide ? " confirm-dialog-wide" : ""}${sheet ? " sheet" : ""}`} aria-labelledby={labelledBy}
+    onCancel={(event) => { event.preventDefault(); onClose(); }} {...backdrop}>
     {children}
   </dialog>;
 }

@@ -3,9 +3,11 @@ import { fileURLToPath } from "node:url";
 import { act } from "react";
 import type { ReactElement } from "react";
 import { createRoot } from "react-dom/client";
-import { expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Avatar, BackLink, Button, Chip, EmptyState, Field, InlineError, Notice, PageHeader, SectionHeading, Segmented, Skeleton, SkeletonList, SkeletonRegion, SkeletonRows, Spinner, Toast, UnreadCount } from "@folkstead/ui/controls";
 import { IconTile } from "@folkstead/ui/icons";
+import { Sheet } from "@folkstead/ui/sheet";
+import { Tray } from "@folkstead/ui/tray";
 
 function render(element: ReactElement) {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
@@ -524,4 +526,162 @@ it("announces an InlineError as an alert, merges classes and props, and renders 
       blank.cleanup();
     }
   }
+});
+
+describe("Sheet", () => {
+  function page({ open, opener = true, onClose = () => undefined }: { open: boolean; opener?: boolean; onClose?: () => void }) {
+    return <main>
+      <h1 tabIndex={-1}>Meetups</h1>
+      {opener && <button type="button" id="opener">Choose</button>}
+      {open && <Sheet title="Choose a Place" onClose={onClose}><a href="/away">Away</a></Sheet>}
+    </main>;
+  }
+  const settle = () => act(() => Promise.resolve());
+  const openerOf = (container: HTMLElement) => container.querySelector<HTMLElement>("#opener");
+  const press = (target: Element, at: { clientX: number; clientY: number }) => act(() => {
+    target.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, ...at }));
+    target.dispatchEvent(new MouseEvent("click", { bubbles: true, ...at }));
+  });
+
+  it("is a dialog named by its title, with a Close button that has the first focus", () => {
+    const onClose = vi.fn();
+    const view = render(page({ open: true, onClose }));
+    try {
+      const dialog = view.container.querySelector("dialog");
+      expect(dialog?.open).toBe(true);
+      const heading = dialog?.querySelector("h2");
+      expect(heading?.textContent).toBe("Choose a Place");
+      expect(dialog?.getAttribute("aria-labelledby")).toBe(heading?.id);
+      const close = dialog?.querySelector<HTMLButtonElement>('button[aria-label="Close"]');
+      expect(document.activeElement).toBe(close);
+      act(() => close?.click());
+      expect(onClose).toHaveBeenCalledTimes(1);
+    } finally {
+      view.cleanup();
+    }
+  });
+
+  it("closes on Escape and on a press of the backdrop, but not on a press inside or one that only ends outside", () => {
+    const onClose = vi.fn();
+    const view = render(page({ open: true, onClose }));
+    try {
+      const dialog = view.container.querySelector("dialog");
+      if (!dialog) throw new Error("Missing the sheet");
+      dialog.getBoundingClientRect = () => new DOMRect(0, 400, 320, 240);
+      press(dialog, { clientX: 100, clientY: 500 });
+      act(() => { dialog.dispatchEvent(new MouseEvent("click", { bubbles: true, clientX: 100, clientY: 20 })); });
+      expect(onClose).not.toHaveBeenCalled();
+      press(dialog, { clientX: 100, clientY: 20 });
+      expect(onClose).toHaveBeenCalledTimes(1);
+      act(() => { dialog.dispatchEvent(new Event("cancel", { cancelable: true })); });
+      expect(onClose).toHaveBeenCalledTimes(2);
+    } finally {
+      view.cleanup();
+    }
+  });
+
+  it("returns focus to the control that opened it", async () => {
+    const view = render(page({ open: false }));
+    try {
+      openerOf(view.container)?.focus();
+      view.rerender(page({ open: true }));
+      view.rerender(page({ open: false }));
+      await settle();
+      expect(document.activeElement).toBe(openerOf(view.container));
+    } finally {
+      view.cleanup();
+    }
+  });
+
+  it("returns focus to the page title when the opener went away with the sheet", async () => {
+    const view = render(page({ open: false }));
+    try {
+      openerOf(view.container)?.focus();
+      view.rerender(page({ open: true }));
+      view.rerender(page({ open: false, opener: false }));
+      await settle();
+      expect(document.activeElement).toBe(view.container.querySelector("h1"));
+    } finally {
+      view.cleanup();
+    }
+  });
+});
+
+describe("Tray", () => {
+  class FakeViewport extends EventTarget {
+    height = 640;
+    scale = 1;
+    resize(height: number) {
+      this.height = height;
+      act(() => { this.dispatchEvent(new Event("resize")); });
+    }
+  }
+  let viewport: FakeViewport;
+  beforeEach(() => {
+    viewport = new FakeViewport();
+    vi.stubGlobal("visualViewport", viewport);
+    vi.spyOn(document.documentElement, "clientHeight", "get").mockReturnValue(640);
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  const form = <form><input aria-label="Place" /><Tray label="Your reply"><button type="button">Yes</button></Tray></form>;
+  const inPage = (container: HTMLElement) => container.querySelector(".tray")?.hasAttribute("data-in-page");
+
+  it("is a labelled region where it stands in the page", () => {
+    const view = render(form);
+    try {
+      const tray = view.container.querySelector("input + section");
+      expect(tray?.getAttribute("aria-label")).toBe("Your reply");
+      expect(inPage(view.container)).toBe(false);
+    } finally {
+      view.cleanup();
+    }
+  });
+
+  it("returns to the page while the on-screen keyboard is open, until it has closed", () => {
+    const view = render(form);
+    try {
+      view.container.querySelector("input")?.focus();
+      viewport.resize(360);
+      expect(inPage(view.container)).toBe(true);
+      // Tapping a button blurs the field first. The button must not move away from the finger.
+      view.container.querySelector("button")?.focus();
+      expect(inPage(view.container)).toBe(true);
+      viewport.resize(640);
+      expect(inPage(view.container)).toBe(false);
+    } finally {
+      view.cleanup();
+    }
+  });
+
+  it("knows the keyboard is open when it appears while the member is typing", () => {
+    const view = render(<form><input aria-label="Place" /></form>);
+    try {
+      view.container.querySelector("input")?.focus();
+      viewport.resize(360);
+      view.rerender(form);
+      expect(inPage(view.container)).toBe(true);
+    } finally {
+      view.cleanup();
+    }
+  });
+
+  it("stays put for a pinch zoom, a browser bar, and a shorter window with no field in use", () => {
+    const view = render(form);
+    try {
+      viewport.resize(360);
+      expect(inPage(view.container)).toBe(false);
+      view.container.querySelector("input")?.focus();
+      viewport.resize(570);
+      expect(inPage(view.container)).toBe(false);
+      viewport.scale = 2;
+      viewport.resize(320);
+      expect(inPage(view.container)).toBe(false);
+    } finally {
+      view.cleanup();
+    }
+  });
 });

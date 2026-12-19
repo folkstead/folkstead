@@ -24,7 +24,9 @@ Confirmed by the user on Dec 11, 2026:
 - A switcher in the header. Inside a community, the community's mark and name
   are the button. On platform pages the button reads **Communities**.
 - The same control at every width: a menu under the header on desktop and a
-  bottom sheet on a phone.
+  bottom sheet on a phone. The sheet's first form, which closed like the menu, is
+  superseded by the [mobile redesign](mobile-redesign.md#slice-4-sheets-tray-and-tab-bar):
+  it is now the shared `Sheet`, with a Close button and the page behind it inert.
 - Switching keeps the member in the same section (Chat to Chat). It opens the
   top of that section, never a specific Meetup, discussion, or member, because
   those belong to one community. Home is the fallback when the section has no
@@ -71,8 +73,9 @@ Virtue Crew has one crew, so it has no community switcher. Checked
 [`59f08a4`](https://github.com/octadecimal/virtue-crew/tree/59f08a4f1139973cdc8a1db63acb170598594282);
 see [Platform Header and Wayfinding](reference-findings.md#platform-header-and-wayfinding).
 The switcher follows Folkstead's existing disclosure pattern used by the
-account and More menus: a trigger button and a popover of ordinary links that
-closes on navigation, an outside press, focus leaving, and Escape.
+account menu: a trigger button and a popover of ordinary links that closes on
+navigation, an outside press, focus leaving, and Escape. On phones it uses the
+shared `Sheet` instead, as More does.
 
 Icons on the three links: Virtue Crew has no menu with icons. Its only icon and
 label navigation is the phone tab bar

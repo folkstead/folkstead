@@ -3,6 +3,7 @@ import { Children, useId } from "react";
 import type { ReactNode } from "react";
 import { Button } from "./controls";
 import { ModalDialog } from "./modal-dialog";
+import { Tray } from "./tray";
 
 interface SaveBarProps {
   /** Whether the form has changes that are not saved. The bar shows only while this is true, while a save is pending, or while it has children. */
@@ -19,13 +20,13 @@ interface SaveBarProps {
 
 /**
  * The save bar for a form that edits persisted settings. Render it as the last child of the `<form>`, outside any `<fieldset>`
- * that disables while saving: it sticks to the bottom of the screen while the form has unsaved changes, and its primary
- * button submits the form.
+ * that disables while saving: it is the page's tray while the form has unsaved changes, and its primary button submits the
+ * form. On wider screens it sticks to the bottom of the screen.
  */
 export function SaveBar({ dirty, pending, saveLabel = "Save changes", saveDisabled, onDiscard, discardLabel = "Discard", status = "Unsaved changes", children }: SaveBarProps) {
   const hasMessages = Children.toArray(children).some((child) => child !== "");
   if (!dirty && !pending && !hasMessages) return null;
-  return <div className="save-bar">
+  return <Tray label={status} className="save-bar">
     {hasMessages && <div className="save-bar-messages">{children}</div>}
     <div className="save-bar-row">
       <p className="save-bar-status" role="status">{dirty && <><span className="save-bar-dot" aria-hidden="true" />{status}</>}</p>
@@ -34,7 +35,7 @@ export function SaveBar({ dirty, pending, saveLabel = "Save changes", saveDisabl
         <Button type="submit" pending={pending} disabled={saveDisabled}>{saveLabel}</Button>
       </div>
     </div>
-  </div>;
+  </Tray>;
 }
 
 interface DiscardChangesDialogProps {

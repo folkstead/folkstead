@@ -199,7 +199,7 @@ test("a member of two communities switches between them from the header on deskt
     expect(sheetBox?.x).toBe(0);
     expect(Math.round(sheetBox?.width ?? 0)).toBe(viewport?.width);
     expect(Math.round((sheetBox?.y ?? 0) + (sheetBox?.height ?? 0))).toBe(viewport?.height);
-    expect(sheetBox?.height ?? 0).toBeLessThanOrEqual((viewport?.height ?? 0) * 0.75 + 1);
+    expect(sheetBox?.height ?? 0).toBeLessThanOrEqual((viewport?.height ?? 0) * 0.78 + 1);
     // The bottom bar is under the sheet: a point inside the bar hits the sheet.
     const bar = await member.getByRole("navigation", { name: "Community mobile", exact: true }).boundingBox();
     const hit = await member.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.closest("#community-switcher-menu") !== null, { x: 24, y: (bar?.y ?? 0) + 12 });
@@ -208,12 +208,15 @@ test("a member of two communities switches between them from the header on deskt
       expect((await link.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(43.9);
     }
     expectAligned(await linkAlignment(sheet));
+    // The current community says so in words, next to its tint and its check mark.
+    await expect(sheet.getByRole("link", { name: south, exact: true })).toHaveAccessibleDescription("Current community");
     const sheetNorth = sheet.getByRole("link", { name: north, exact: true });
     await expect(sheetNorth).toBeVisible();
     await expectCommunityRowFocus(member, sheet);
-    // A press on the dimmed page closes it.
+    // A press on the dimmed page closes it, and focus goes back to the pill.
     await member.mouse.click(180, 20);
     await expect(sheet).toHaveCount(0);
+    await expect(trigger).toBeFocused();
 
     // The dimmed page covers the pill: tapping it closes the sheet once, and it stays closed.
     await openCommunitySwitcher(member);

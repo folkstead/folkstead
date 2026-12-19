@@ -27,9 +27,9 @@ async function navigationLinks(page: Page, narrow: boolean) {
   const nav = page.getByRole("navigation", { name: "Community mobile", exact: true });
   const bar = (await nav.getByRole("link").allInnerTexts()).map((text) => text.trim());
   await nav.getByRole("button", { name: "More", exact: true }).click();
-  const all = (await nav.getByRole("link").allInnerTexts()).map((text) => text.trim());
-  await nav.getByRole("button", { name: "More", exact: true }).click();
-  expect(all.slice(0, bar.length)).toEqual(bar);
+  // The page behind the sheet is inert, so the bar's own links are read before it opens.
+  const all = [...bar, ...(await nav.getByRole("dialog", { name: "More", exact: true }).getByRole("link").allInnerTexts()).map((text) => text.trim())];
+  await page.keyboard.press("Escape");
   expect(bar).toHaveLength(phoneBarTabs);
   return all;
 }

@@ -167,7 +167,8 @@ test("a verified owner invites a member who joins and persists a conversation", 
     for (const name of ["Invitations", "Admin"]) {
       await expect(communityNav.getByRole("link", { name, exact: true })).toHaveCount(0);
     }
-    await more.press("Escape");
+    await member.keyboard.press("Escape");
+    await expect(more).toBeFocused();
     expect(await member.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 
     const topic = "What should we bring?";

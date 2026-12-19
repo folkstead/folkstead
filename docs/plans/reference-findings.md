@@ -94,7 +94,9 @@ and Profile, plus Admin for owners, to keep labels legible at narrow widths. Own
 are reached through Admin > Members & Invitations or the owner action on Home.
 The legacy invitations route remains supported for existing links and redirects.
 Links stay scoped to the current community. Desktop keeps its full community
-navigation.
+navigation. The popover that More first opened is superseded by the
+[mobile redesign](mobile-redesign.md#slice-4-sheets-tray-and-tab-bar): More now
+opens a sheet.
 
 Verify at phone width that the bar stays visible while scrolling, the last
 content can scroll clear of it, and selecting a destination updates the current
@@ -204,3 +206,21 @@ at `129cfe1` for the [mobile redesign](mobile-redesign.md), Slice 11.
 
 Verify with the `chat-conversation` journey and at 390px: scroll up in Community
 Chat, receive a message from a second account, then use the round button.
+
+## Sheets and Trays
+
+Checked Virtue Crew's phone styles for its
+[bottom tabs and the space around them](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/client/src/styles.css#L2031-L2099)
+at `129cfe1` for the [mobile redesign](mobile-redesign.md), Slice 4.
+
+- **Carried forward:** an opaque bar fixed to the bottom with muted labels and an
+  accent current item, and page content, focus, and the toast kept clear of the
+  bar and the home indicator.
+- **Different on purpose:** the page measures the bar instead of using a fixed
+  height, because enlarged text makes it taller, and a tray can float above it.
+- **No equivalent found** in those lines for a bottom sheet or a floating
+  decision. These are Folkstead's own design.
+
+Verify with the `mobile-nav`, `community-switcher`, and `profile-dates` journeys.
+At 390px, open More and close it, then move a field in Admin > Profile Fields and
+scroll to the end of the page.

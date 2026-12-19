@@ -236,8 +236,9 @@ describe("community switcher", () => {
     expect(container.querySelector('nav[aria-labelledby="community-switcher-heading"]')).not.toBeNull();
     expect(rows().map((row) => row.querySelector(".community-switcher-row-name")?.textContent)).toEqual(["Sunday Table", "Morning Grove", "Quiet Hollow"]);
     expect(rows().map((row) => row.querySelector(".unread-count")?.textContent ?? null)).toEqual([null, "3", "99+"]);
-    expect(rows().map((row) => row.getAttribute("aria-label"))).toEqual([null, "Morning Grove, 3 unread", "Quiet Hollow, 120 unread"]);
+    expect(rows().map((row) => row.getAttribute("aria-label"))).toEqual(["Sunday Table", "Morning Grove, 3 unread", "Quiet Hollow, 120 unread"]);
     expect(rows().map((row) => row.getAttribute("aria-current"))).toEqual(["true", null, null]);
+    expect(rows().map((row) => row.querySelector(".meta")?.textContent ?? null)).toEqual(["Current community", null, null]);
     expect(rows()[0]?.querySelector(".community-switcher-check")).not.toBeNull();
     expect(rows()[1]?.querySelector(".community-switcher-check")).toBeNull();
     expect(rows().map((row) => row.querySelector("[data-theme]")?.getAttribute("data-theme"))).toEqual(["clay", "ink", "grove"]);
@@ -254,7 +255,7 @@ describe("community switcher", () => {
     await visit("/c/sunday-table/members");
     await open();
     expect(rows().map((row) => row.querySelector(".unread-count")?.textContent ?? null)).toEqual([null, null, "4"]);
-    expect(rows().map((row) => row.getAttribute("aria-label"))).toEqual([null, null, "Quiet Hollow, 4 unread"]);
+    expect(rows().map((row) => row.getAttribute("aria-label"))).toEqual(["Sunday Table", "Morning Grove", "Quiet Hollow, 4 unread"]);
   });
 
   it("keeps the unread count and marks the current community when it has unread messages", async () => {
@@ -440,18 +441,86 @@ describe("community switcher", () => {
     expect(document.activeElement).toBe(trigger());
   });
 
-  it("closes on an outside press, and on a tap of the phone sheet's backdrop", async () => {
+  it("closes on an outside press", async () => {
     mockApi(standard());
     await visit("/c/sunday-table/members");
     await open();
-    const scrim = element(".community-switcher-scrim", HTMLElement);
-    expect(scrim.getAttribute("aria-hidden")).toBe("true");
     await interact(() => {
-      scrim.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
-      scrim.click();
+      element("h1", HTMLElement).dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
     });
     expect(menu()).toBeNull();
-    expect(container.querySelector(".community-switcher-scrim")).toBeNull();
+  });
+
+  describe("on a phone", () => {
+    let phone: boolean;
+    const changes = new Set<() => void>();
+    const resize = (next: boolean) => interact(() => {
+      phone = next;
+      for (const notify of changes) notify();
+    });
+    beforeEach(() => {
+      phone = true;
+      changes.clear();
+      vi.stubGlobal("matchMedia", (query: string) => ({
+        get matches() { return phone && query === "(max-width: 620px)"; },
+        addEventListener: (_type: string, notify: () => void) => changes.add(notify),
+        removeEventListener: (_type: string, notify: () => void) => changes.delete(notify),
+      }));
+    });
+    const sheet = () => container.querySelector<HTMLDialogElement>("dialog#community-switcher-menu");
+
+    it("is a sheet in the platform's palette, with the same choices", async () => {
+      mockApi(standard([{ communitySlug: "morning-grove", unread: 3 }]));
+      await visit("/c/sunday-table/members");
+      await open();
+      expect(sheet()?.open).toBe(true);
+      expect(sheet()?.closest("[data-theme]")?.getAttribute("data-theme")).toBe("grove");
+      expect(rows().map((row) => row.getAttribute("aria-label"))).toEqual(["Sunday Table", "Morning Grove, 3 unread", "Quiet Hollow"]);
+      expect(container.querySelectorAll("#community-switcher-menu .community-switcher-links a")).toHaveLength(3);
+    });
+
+    it("closes on Escape with focus back on the button, and when a community is chosen", async () => {
+      mockApi(standard());
+      const app = await visit("/c/sunday-table/members");
+      await open();
+      await interact(() => { sheet()?.dispatchEvent(new Event("cancel", { cancelable: true })); });
+      expect(sheet()).toBeNull();
+      expect(document.activeElement).toBe(trigger());
+      await open();
+      const target = rows()[1];
+      if (!(target instanceof HTMLAnchorElement)) throw new Error("Missing row link");
+      await interact(() => target.click());
+      await act(() => Promise.resolve());
+      expect(app.state.location.pathname).toBe("/c/morning-grove/members");
+      expect(container.querySelector("dialog")).toBeNull();
+    });
+
+    it("leaves nothing open when the screen becomes wider, or narrow again", async () => {
+      mockApi(standard());
+      await visit("/c/sunday-table/members");
+      await open();
+      await resize(false);
+      expect(menu()).toBeNull();
+      await open();
+      expect(menu()?.matches("div.menu-popover")).toBe(true);
+      await resize(true);
+      expect(menu()).toBeNull();
+    });
+
+    it("keeps focus in the sheet when a retry loads the list", async () => {
+      let calls = 0;
+      mockApi((path) => path === listPath && ++calls <= 2 ? new Response(null, { status: 500 }) : standard()(path));
+      await visit("/c/sunday-table/members");
+      await open();
+      const again = Array.from(container.querySelectorAll("button")).find((candidate) => candidate.textContent === "Try again");
+      await interact(() => {
+        again?.focus();
+        again?.click();
+      });
+      await act(() => Promise.resolve());
+      expect(rows()).toHaveLength(3);
+      expect(sheet()?.contains(document.activeElement)).toBe(true);
+    });
   });
 
   it("explains an account with no communities and keeps the links", async () => {
