@@ -555,29 +555,38 @@ Rules:
 
 ## Slice 12 · Add a Member Directly
 
-- **Status:** proposed
-- **Depends on:** Slice 10, email-free sign-in in [sign-in and
-  email](community-email-policy.md)
+- **Status:** authorized on Dec 18, 2026
+- **Depends on:** Slice 10, community-email-policy/1
+- **Merge:** on green
 - **Parity:** J2
 
 Reference: `POST members` in [`members.ts`](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/server/src/members.ts).
 
 **Outcome** An admin sets someone up without the back and forth of an
-invitation: they enter a display name and hand over a link.
+invitation: they enter a display name and hand over a single-use link.
 
-- The admin enters a display name and gets a single-use link to give to that
-  person, in person or by any message.
-- Opening the link lets the person choose a username and password, accept the
-  terms and guidelines, and arrive in the community with that name.
-- Intentional difference: Virtue Crew's admin creates the account. In
-  Folkstead the person creates their own sign-in, so no admin ever sets or
-  sees a password.
-- The link expires after seven days and can be revoked.
-- On for admins unless the owner turns it off (decision 22).
+- Available only in communities whose email policy is `no-email-required`, so
+  no admin can bypass an owner’s verified-email requirement (rechecked at
+  redemption).
+- Controlled by an independent `addMembers` admin permission, on by default
+  for admins and switchable by the owner (decision 22); malformed stored
+  permission records fail closed (`false`).
+- The admin enters a display name and receives a single-use 7-day revocable
+  link storing that proposed display name alongside the admin-only label.
+  Creation checks for an existing name clash as a non-blocking hint; redemption
+  enforces uniqueness and lets the recipient adjust the pre-filled name.
+- Opening the link lets the person choose their own username and password
+  (never set or seen by an admin), accept community guidelines, and arrive in
+  the community with that name (decision 53).
+- A signed-in member of another community can redeem the link without revealing
+  their other membership, subject to the existing second-community recovery
+  requirement for email-free accounts.
 
-**Verify** The link works once, expires, and can be revoked; the name is
-checked for uniqueness when it is used; and a signed-in member of another
-community can use it without revealing that membership.
+**Verify** The link works once, expires after 7 days, and can be revoked;
+display-name uniqueness is enforced at redemption while allowing edits;
+verified-email-required communities reject creation and redemption; the
+`addMembers` owner toggle gates admin access; and a signed-in member of another
+community can join without exposing that membership.
 
 ## Slice 13 · Remove a Member for Good
 
@@ -652,7 +661,102 @@ Rules:
   (decision 51). The [planned bio setting](profile-fields.md#slice-f-show-last-active-on-the-bio)
   controls a separate audience.
 
-### Open questions for Slices 10 to 15
+## Slice 16 · Amber Palette and Virtue Crew Identity
 
-- **Guided setup.** Virtue Crew lets an admin ask a member to repeat setup
-  (parity row J3). It is not planned here.
+- **Status:** authorized on Dec 18, 2026
+- **Depends on:** Slice 6
+- **Merge:** on green
+- **Parity:** X5
+
+Reference: Virtue Crew’s [`client/tailwind.config.ts`](https://github.com/octadecimal/virtue-crew/blob/71c6764517b55f441280e99d41a2d116b75b2beb/client/tailwind.config.ts#L7-L20)
+and [`client/public/icons`](https://github.com/octadecimal/virtue-crew/tree/71c6764517b55f441280e99d41a2d116b75b2beb/client/public/icons)
+(decision 62).
+
+**Outcome** Add **Amber** as Folkstead’s tenth curated community palette so
+Virtue Crew keeps its warm amber identity in dark mode (`#e9a45f` primary,
+`#211509` foreground, `#f3b97a` ring) paired with a high-contrast warm amber
+light version (`#7a4a12` primary, `#ffffff` foreground, `#8f591a` ring).
+
+- Keep Folkstead’s shared neutrals and personal Light/Dark display-mode choice
+  (intentional differences from Virtue Crew’s dark-only fixed skin).
+- Update the Virtue Crew synthetic identity importer (`import-identities.ts`) to
+  configure `amber` instead of `grove`.
+- Verify all twenty palette and mode combinations for WCAG contrast and unique
+  primaries in `community-themes.spec.ts`, and verify community logo upload and
+  isolation with a synthetic image (real logo upload belongs to the cutover
+  runbook).
+
+## Slice 17 · Community-Scoped Blocking Verification and Profile Block
+
+- **Status:** authorized on Dec 18, 2026
+- **Depends on:** Slice 8
+- **Merge:** on green
+- **Parity:** D7
+
+Reference: Virtue Crew’s [`server/src/member-boundaries.ts`](https://github.com/octadecimal/virtue-crew/blob/71c6764517b55f441280e99d41a2d116b75b2beb/server/src/member-boundaries.ts)
+and two-way grant revocation in [`server/src/members.ts`](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/server/src/members.ts#L547-L566)
+(decision 57).
+
+**Outcome** Blocks stay strictly community-scoped (never cross-community), work
+even when Direct Messages is turned off, and are consistently enforced across
+all affected features.
+
+- Add optional `blocked?(tx, { communityId, blockerId, blockedId })` to
+  `MemberLifecycleSource` / `MemberLifecycle` and call it when a block is
+  inserted.
+- Revoke `profile_date_grant` rows both ways permanently on block, bump entry
+  versions, and backfill already-blocked pairs in the migration. Reject blocked
+  recipients in `requireAvailableRecipients` with the existing generic error.
+- While a block exists in either direction, hide phone and email profile fields
+  both ways even when shared with Community Members; keep name, photo, text,
+  links, community-shared dates, directory rows, attendee lists, and shared
+  Chat visible, matching Virtue Crew. Unblocking restores community-wide contact
+  visibility only (revoked Selected Members grants stay revoked).
+- Move the `meetup_welcome_blocked_pair` SQLite trigger into
+  `meetupMemberLifecycle.blocked` and drop the trigger in the same migration
+  for PostgreSQL portability.
+- Add community-scoped Block / Unblock endpoints and profile actions in Members
+  (independent of the Direct Messages switch) so members can still block and
+  unblock when Direct Messages is off.
+- Hide Meetups organized by a blocked member from Home `priorities()` and keep
+  strict push-notification suppression (including cancellations and reminders
+  from blocked organizers, recorded as stricter than Virtue Crew).
+- Update the Virtue Crew profile importer (`prepare-profiles.ts`) so
+  community-wide contact fields stay shared now that reads enforce blocks.
+
+**Verify** Full community-scoped blocking verification suite across DMs,
+profiles/contact grants (including revocation surviving unblock), Available to
+Call, Welcome Buddies, private feedback, Home priorities, Quick Invites,
+Activity Ideas, Daily Roundup, notifications, Direct Messages off, and a second
+community with the same accounts untouched.
+
+## Slice 18 · Member Access Status Columns
+
+- **Status:** authorized on Dec 18, 2026
+- **Depends on:** Slice 15, accounts-and-owner-access/4
+- **Merge:** on green
+- **Parity:** AD2
+
+Reference: Virtue Crew’s admin users list in [`client/src/admin.tsx`](https://github.com/octadecimal/virtue-crew/blob/71c6764517b55f441280e99d41a2d116b75b2beb/client/src/admin.tsx#L850-L885)
+(decision 61).
+
+**Outcome** Owners and admins see community-scoped readiness status for each
+member in **Member Access**: last active date, community setup status, usual
+times status, and community notification reachability. Platform terms
+acceptance is omitted from community admins.
+
+- Add a batched `MemberAccessStatusSource` extension interface in
+  `#platform/api` wired in `app.module.ts` so `members` stays independent of
+  `usual-times` and `apps/api/src/notifications`.
+- Expose only coarse, community-scoped values: `setupStatus` (`complete`,
+  `pending`, or `reprompted`), `usualTimesSet` (`boolean`), and
+  `notificationsStatus` (`reachable`, `not-reachable`, or `unknown` when push
+  is unavailable or in hosted demo).
+- Compute notification reachability from active device opt-in and community
+  mute settings **without** quiet hours or pause timing, so private timing
+  preferences are never exposed to admins. Never expose device counts,
+  category breakdowns, or other communities.
+
+**Verify** API and browser checks at phone and desktop widths for active and
+suspended rows, quiet-hours/pause non-leakage, push-unavailable `unknown`
+state, community isolation, and absence of platform terms data.

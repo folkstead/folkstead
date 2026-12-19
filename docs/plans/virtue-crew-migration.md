@@ -77,7 +77,7 @@ the parity row that must exist first.
 | Sobriety date and its two consents | A Profile Date with sharing and celebration choices | Needs D5 |
 | `member_contact_grants` | Selected Members sharing | Per-member grants for phone and email |
 | `member_photos` | Profile photos | Needs D2 |
-| `member_blocks` | Blocks | Virtue Crew blocks a member everywhere; Folkstead blocks inside a direct conversation. Needs D7 |
+| `member_blocks` | Blocks | Strictly community-scoped in Folkstead (decision 57), manageable from member profiles even when Direct Messages is off; revokes contact grants both ways permanently and hides phone/email both ways while blocked. Needs D7 |
 | Terms acceptance | Not carried | Members accept Folkstead's terms on first sign-in |
 | `sessions`, `google_challenges` | Not carried | Everyone signs in again |
 | `access_links` | Not carried | Unused invitations are reissued by the owner |

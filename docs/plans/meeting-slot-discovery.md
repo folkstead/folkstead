@@ -99,7 +99,11 @@ several grids.
   changes saved times. A save replaces the whole grid, so a retry is safe
   and the last save wins. No route accepts an account or membership id, and
   no other response includes usual times, so owners and organizers cannot
-  read them.
+  read them. Exception under parity decision 58: when an organizer moves a
+  Meetup to another time on the same day, carrying over a named **Yes** reply
+  ([Meetup follow-ups Slice 24](meetup-follow-ups.md#slice-24--carry-over-yes-replies-on-same-day-time-change))
+  can indicate that the member's usual times cover the new time; Usual Times
+  discloses this.
 - **Failures.** A failed save, confirmation, or dismissal keeps the member's
   selection and shows the error beside the action. Actions are disabled
   while a request is pending.
