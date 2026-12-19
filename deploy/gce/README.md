@@ -126,8 +126,10 @@ swapon --show && free -m
    The account needs no metadata write, OS Login, or Virtue Crew grants.
 3. Create a GitHub environment named `dev`, limited to `master`. Create the
    separate `dev-release` environment for verified release records without
-   credentials. Generate a
-   dedicated Ed25519 key with an empty passphrase. Pin the VM host key from
+   credentials. Set its **Deployment branches and tags** to **No restriction**
+   and leave deployment protection rules disabled. The record uses the commit
+   SHA as its ref, which a branch policy would reject. Generate a dedicated
+   Ed25519 key with an empty passphrase. Pin the VM host key from
    `/etc/ssh/ssh_host_ed25519_key.pub`, read in a trusted operator session.
 
    | Name | Kind | Value |
@@ -187,7 +189,10 @@ an existing install. Use the reviewed PR's `folkstead.caddy` when editing the VM
    re-enter the SSH secret from its original source. Set
    `FOLKSTEAD_URL=https://dev.folkstead.app`. Once the new environment is
    configured, remove the old `production` environment. Add `dev-release`
-   for the verified release records. In Google Cloud **IAM & Admin → Workload
+   for the verified release records. Set its **Deployment branches and tags**
+   to **No restriction** and leave deployment protection rules disabled. The
+   record uses the commit SHA as its ref, which a branch policy would reject.
+   In Google Cloud **IAM & Admin → Workload
    Identity Federation**, edit only the Folkstead provider's attribute
    condition. Change its environment clause to
    `assertion.environment == 'dev'` and preserve every other clause.
