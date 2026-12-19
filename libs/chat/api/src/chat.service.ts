@@ -42,11 +42,14 @@ function pollVotes(row: MessageRow) {
 
 // A message's author: the member's name and, when they have one, the version of their profile photo.
 function messageAuthor(db: ReadDatabase, row: { communityId: string; authorId: string }) {
-  const author = db.select({ id: membership.id, displayName: membership.displayName, storageKey: memberPhoto.storageKey }).from(membership)
+  const author = db.select({ id: membership.id, accountId: membership.accountId, displayName: membership.displayName, storageKey: memberPhoto.storageKey }).from(membership)
     .leftJoin(memberPhoto, eq(memberPhoto.membershipId, membership.id)).where(and(
-      eq(membership.communityId, row.communityId), eq(membership.id, row.authorId), isNotNull(membership.accountId),
+      eq(membership.communityId, row.communityId), eq(membership.id, row.authorId),
     )).get();
-  return author ? { id: author.id, displayName: author.displayName, photoVersion: author.storageKey === null ? null : photoVersion(author.storageKey) } : null;
+  if (!author) return null;
+  const { id, displayName, storageKey, accountId } = author;
+  if (accountId === null) return displayName === "Deleted member" ? { id, displayName, deleted: true as const } : null;
+  return { id, displayName, photoVersion: storageKey === null ? null : photoVersion(storageKey) };
 }
 type Transaction = Parameters<Parameters<Database["transaction"]>[0]>[0];
 type MemberRow = typeof membership.$inferSelect;

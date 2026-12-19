@@ -607,6 +607,10 @@ export class DirectMessagesService {
     const otherId = conversation.lowMemberId === member.id ? conversation.highMemberId : conversation.lowMemberId;
     const displayName = activeDisplayName(db, conversation.communityId, otherId);
     const reason = this.sendBlockedReason(db, conversation, displayName !== null);
+    const deleted = displayName === null && db.select({ id: membership.id }).from(membership).where(and(
+      eq(membership.communityId, conversation.communityId), eq(membership.id, otherId),
+      isNull(membership.accountId), eq(membership.displayName, "Deleted member"),
+    )).get() !== undefined;
     const muted = db.select({ memberId: directMute.memberId }).from(directMute).where(and(
       eq(directMute.communityId, conversation.communityId), eq(directMute.conversationId, conversation.id), eq(directMute.memberId, member.id),
     )).get();
@@ -615,7 +619,7 @@ export class DirectMessagesService {
     )).get();
     return {
       id: conversation.id,
-      otherMember: { membershipId: otherId, displayName },
+      otherMember: { membershipId: otherId, displayName: deleted ? "Deleted member" : displayName, ...(deleted ? { deleted: true as const } : {}) },
       lastActivityAt: conversation.lastActivityAt.toISOString(),
       unreadCount: db.select({ value: count() }).from(directMessage)
         .where(unreadMessages(conversation, member.id, readSequence(db, conversation, member.id))).get()?.value ?? 0,

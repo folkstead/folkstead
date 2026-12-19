@@ -127,7 +127,7 @@ export function ChatMessageRow({ message, community, source, navigate, highlight
     mentions={source.kind === "feed" ? { communityId: community.id, everyone: moderator } : undefined}
     highlighted={highlighted} grouped={grouped} last={last} onReply={onReply} onChanged={onChanged}
     sender={named ? <p className="chat-message-meta">
-      {message.author
+      {message.author && !message.author.deleted
         ? <SenderCard community={community.id} slug={community.slug} membershipId={message.author.id} name={name} navigate={navigate} />
         : <span className="author">{name}</span>}
       {time}
@@ -136,7 +136,7 @@ export function ChatMessageRow({ message, community, source, navigate, highlight
       <span className="sr-only">{name}{!timed && <>, {time}</>}</span>
       {marks && !message.isOwn && <p className="chat-message-meta">{marks}</p>}
     </>}
-    avatar={!message.isOwn && last && <Avatar name={name} photo={message.author ? memberPhoto(community.id, message.author.id, message.author.photoVersion) : undefined} />}
+    avatar={!message.isOwn && last && <Avatar name={name} photo={message.author && !message.author.deleted ? memberPhoto(community.id, message.author.id, message.author.photoVersion) : undefined} />}
     foot={message.isOwn && (timed || marks) && <p className="chat-message-meta">{marks && <span>{marks}{timed && " ·"}</span>}{timed && time}</p>}
     cards={!message.removed && <>
       {message.poll && message.body && <ChatPollCard messageId={message.id} question={message.body} poll={message.poll} source={source} onChanged={onChanged} />}
@@ -186,7 +186,7 @@ export function ChatCelebrationRow({ message, community, source, navigate, highl
     avatar={<span className="avatar" aria-hidden="true"><Icon name="sparkles" size={18} /></span>}
     cards={<div className="chat-card chat-celebration">
       <span className="chat-card-kind">Celebration</span>
-      <p className="chat-celebration-member"><Avatar name={name} photo={message.author ? memberPhoto(community.id, message.author.id, message.author.photoVersion) : undefined} /><span className="font-semibold">Congratulations, {name}!</span></p>
+      <p className="chat-celebration-member"><Avatar name={name} photo={message.author && !message.author.deleted ? memberPhoto(community.id, message.author.id, message.author.photoVersion) : undefined} /><span className="font-semibold">Congratulations, {name}!</span></p>
       <p>{celebrationMilestoneLabel(notice.milestone)} since their {notice.fieldName}</p>
     </div>}>
     {message.quote && <MessageQuote quote={message.quote} source={source} navigate={navigate} />}

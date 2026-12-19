@@ -16,15 +16,24 @@ rclone=(/opt/folkstead/backup/rclone --config /dev/null --checkers 2 --transfers
   --s3-upload-concurrency 1 --max-buffer-memory 32M
   --include '/logos/**' --include '/chat-photos/**' --include '/profile-photos/**')
 remote=folkstead:folkstead-backups/files
+bucket=folkstead:folkstead-backups
+receipts=(/opt/folkstead/backup/rclone --config /dev/null --checkers 2 --transfers 2
+  --immutable)
 
 case ${1:-} in
   sync)
     # An absent data volume must fail before sync can remove any remote files.
     test -s /var/lib/folkstead/folkstead.sqlite
+    # Receipts are append-only and use the latest copy even when recovering older data.
+    if [[ -d /var/lib/folkstead/account-deletions ]]; then
+      "${receipts[@]}" copy /var/lib/folkstead/account-deletions "$bucket/account-deletions" --include '/[0-9a-f]*.json'
+    fi
     exec "${rclone[@]}" sync /var/lib/folkstead "$remote" --delete-after \
       --backup-dir "folkstead:folkstead-backups/deleted/$(date -u +%Y-%m-%d/%H%M%S)"
     ;;
   restore)
+    # Start from the bucket so an empty ledger also restores before the first deletion.
+    "${receipts[@]}" copy "$bucket" "$2" --include '/account-deletions/[0-9a-f]*.json'
     exec "${rclone[@]}" copy "$remote" "$2"
     ;;
   *) exit 2 ;;

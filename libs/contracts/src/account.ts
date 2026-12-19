@@ -6,6 +6,9 @@ export const accountQuery = "account";
 export const accountChangedCode = "ACCOUNT_CHANGED";
 import { z } from "zod";
 
+export const deleteAccountPasskeyHeader = "x-folkstead-delete-account";
+export const accountDeletionOptionsSchema = z.object({ password: z.boolean(), passkey: z.boolean(), blocked: z.boolean() });
+
 export const usernameSchema = z.string().max(128).transform((name) => name.normalize("NFKC").trim().toLowerCase())
   .pipe(z.string().min(3).max(32).regex(/^[a-z0-9_-]+$/, "Use 3–32 letters, numbers, dashes, or underscores."));
 export const newPasswordSchema = z.string().min(8).max(128);

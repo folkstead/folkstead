@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import type { BetterAuthPlugin } from "better-auth";
 import { APIError, createAuthEndpoint, sensitiveSessionMiddleware } from "better-auth/api";
-import { setSessionCookie } from "better-auth/cookies";
+import { deleteSessionCookie, setSessionCookie } from "better-auth/cookies";
 import { symmetricDecodeJWT, symmetricEncodeJWT } from "better-auth/crypto";
 import { and, eq, gt } from "drizzle-orm";
 import { z } from "zod";
@@ -12,6 +12,8 @@ import { user } from "#platform/api/schema";
 import type { AppConfig } from "../config.js";
 import type { AppDatabase } from "../db/database.js";
 import { account, verification } from "../db/schema/auth.js";
+import { deletionPassword, invalidDeletionProof } from "./account-deletion.js";
+import type { AccountDeletion } from "./account-deletion.js";
 
 const passwordSchema = z.string().min(1).max(128);
 const emailTokenPurpose = "folkstead-contact-email";
@@ -34,7 +36,7 @@ function emailTokenHash(token: string) {
   return createHash("sha256").update(token).digest("hex");
 }
 
-export function signInMethods(db: AppDatabase, config: AppConfig, mail: MailService) {
+export function signInMethods(db: AppDatabase, config: AppConfig, mail: MailService, deletion: AccountDeletion, sweepDeletedPhotos: () => Promise<unknown>) {
   function activeCredentials(selector: ReturnType<typeof eq>) {
     return db.select({ id: user.id, passwordHash: account.password }).from(user).innerJoin(account, and(
       eq(account.userId, user.id), eq(account.accountId, user.id), eq(account.providerId, "credential"),
@@ -45,9 +47,27 @@ export function signInMethods(db: AppDatabase, config: AppConfig, mail: MailServ
     id: "folkstead-sign-in-methods",
     rateLimit: [
       { pathMatcher: (path) => path === "/sign-in/username", window: 60, max: 10 },
+      { pathMatcher: (path) => path === "/delete-my-account", window: 60, max: 10 },
       { pathMatcher: (path) => path === "/request-contact-email" || path === "/set-username", window: 60, max: 5 },
     ],
     endpoints: {
+      accountDeletionOptions: createAuthEndpoint("/delete-my-account", {
+        method: "GET", use: [sensitiveSessionMiddleware],
+      }, (ctx) => ctx.json(deletion.options(ctx.context.session.user.id))),
+
+      deleteMyAccount: createAuthEndpoint("/delete-my-account", {
+        method: "POST", use: [sensitiveSessionMiddleware],
+        body: z.strictObject({ password: passwordSchema }),
+      }, async (ctx) => {
+        const { user: current, session } = ctx.context.session;
+        const passwordHash = deletionPassword(db, current.id);
+        if (!passwordHash || !await ctx.context.password.verify({ hash: passwordHash, password: ctx.body.password })) throw invalidDeletionProof();
+        deletion.delete(current.id, session.id, { passwordHash });
+        deleteSessionCookie(ctx);
+        await sweepDeletedPhotos();
+        return ctx.json({ status: true as const });
+      }),
+
       signInUsername: createAuthEndpoint("/sign-in/username", {
         method: "POST", body: z.strictObject({ username: z.string().max(128), password: passwordSchema }),
       }, async (ctx) => {

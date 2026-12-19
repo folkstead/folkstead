@@ -568,7 +568,7 @@ The account button shows the member's initials inside a community and a person
 icon elsewhere, and is always named "Account menu". The menu shows who is
 signed in, Usual Times, Notifications, Sign-in Methods, Help, the staff pages
 for staff, Light and Dark, the Debug links in development builds and the hosted
-demo (Local Demo, Local Test Inbox), Sign out, and the version, which is a
+demo (Local Demo, Local Test Inbox), Delete my account, Sign out, and the version, which is a
 button that opens the changelog at every width. Signed-out pages show the
 brand and a display mode button, with a Debug menu just before it in those
 builds.

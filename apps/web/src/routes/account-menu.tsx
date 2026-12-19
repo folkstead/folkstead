@@ -9,6 +9,7 @@ import { useChangelogDialog } from "../changelog";
 import { DebugLinks, useDebugLinks } from "../debug-links";
 import { useDisclosure } from "../menu";
 import { accountSetupPath } from "../setup/setup-state";
+import { DeleteAccount } from "./delete-account";
 import { Avatar, InlineError, Segmented } from "@folkstead/ui/controls";
 
 const displayModeOptions = [{ value: "light", label: "Light" }, { value: "dark", label: "Dark" }] as const;
@@ -24,6 +25,7 @@ export function AccountMenu({ email, accountId, name }: {
   const href = useRouterState({ select: (state) => state.location.href });
   const { open, setOpen, containerRef, triggerRef, onKeyDown, onBlur } = useDisclosure(href);
   const { pending, error, signOut } = useSignOut();
+  const [deleting, setDeleting] = useState(false);
   // The dialog belongs to this component, not the popover, so it outlives the menu that opened it. It sits in the
   // document body, outside the header navigation.
   const changelog = useChangelogDialog("account-changelog-title", () => triggerRef.current?.focus());
@@ -78,6 +80,10 @@ export function AccountMenu({ email, accountId, name }: {
             <DebugLinks hasDemo={debug.hasDemo} onSelect={() => setOpen(false)} />
           </>}
           {(isStaff || debug.shown) && <hr />}
+          <button type="button" aria-haspopup="dialog" onClick={() => {
+            setOpen(false);
+            setDeleting(true);
+          }}>Delete my account</button>
           <button type="button" disabled={pending} onClick={signOut}>Sign out</button>
           <InlineError>{error}</InlineError>
           <button type="button" className="account-version" aria-label={`Open changelog, version ${version}`} aria-haspopup="dialog"
@@ -88,6 +94,10 @@ export function AccountMenu({ email, accountId, name }: {
         </div>}
       </div>
       {createPortal(changelog.element, document.body)}
+      {deleting && createPortal(<DeleteAccount key={accountId} onClose={() => {
+        setDeleting(false);
+        requestAnimationFrame(() => triggerRef.current?.focus());
+      }} />, document.body)}
     </>
   );
 }

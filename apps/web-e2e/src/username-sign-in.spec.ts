@@ -284,3 +284,71 @@ test("a second passkey signs in independently and can remove the lost passkey an
     await Promise.all([memberContext.close(), backupContext.close()]);
   }
 });
+
+test("deletes an account with a fresh passkey and leaves a sole owner's account intact", async ({ page: owner, browser }) => {
+  const memberContext = await browser.newContext();
+  try {
+    const member = await memberContext.newPage();
+    await signUp(owner, "delete-passkey-owner@example.test");
+    await createCommunity(owner, "Passkey Deletion Garden", "Garden owner");
+    await member.goto(await inviteWithoutEmail(owner, "passkey-deletion-garden"));
+    await fillEnrollment(member, "delete-passkey-member", "Passkey gardener");
+    await member.getByRole("button", { name: "Create account and join" }).click();
+    await skipSetup(member);
+    await member.goto("/account/sign-in");
+    await authenticator(await memberContext.newCDPSession(member));
+    await addPasskey(member, "Deletion passkey");
+    await openAccountMenu(member);
+    await member.getByRole("button", { name: "Delete my account", exact: true }).click();
+    const dialog = member.getByRole("dialog", { name: "Delete my account?" });
+    await dialog.getByRole("button", { name: "Delete with a passkey" }).click();
+    await expect(member).toHaveURL((url) => url.pathname === "/sign-in");
+    expect((await memberContext.request.get("/api/session")).status()).toBe(401);
+    await member.getByRole("button", { name: "Sign in with a passkey" }).click();
+    await expect(member.getByRole("alert")).toContainText("We couldn't sign you in with a passkey.");
+
+    await owner.setViewportSize({ width: 390, height: 844 });
+    await owner.goto("/c/passkey-deletion-garden/home");
+    await openAccountMenu(owner);
+    await owner.getByRole("button", { name: "Delete my account", exact: true }).click();
+    const ownerDialog = owner.getByRole("dialog", { name: "Delete my account?" });
+    await expect(ownerDialog.getByRole("alert")).toContainText("Transfer ownership or close each community");
+    await expect(ownerDialog.getByRole("button", { name: "Delete my account", exact: true })).toHaveCount(0);
+    expect((await owner.request.get("/api/session")).status()).toBe(200);
+  } finally {
+    await memberContext.close();
+  }
+});
+
+test("reviews account deletion on a phone, retries an incorrect password and ends a second session", async ({ page, browser }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  const otherContext = await browser.newContext();
+  const email = "delete-password-member@example.test";
+  try {
+    await signUp(page, email);
+    const other = await otherContext.newPage();
+    await other.goto("/sign-in");
+    await signIn(other, email);
+    await openAccountMenu(page);
+    await page.getByRole("button", { name: "Delete my account", exact: true }).click();
+    const dialog = page.getByRole("dialog", { name: "Delete my account?" });
+    await expect(dialog.getByText(/profiles, photos, settings, and sign-in details/)).toBeVisible();
+    await expect(dialog.getByText(/Deleted member.*Direct messages/)).toBeVisible();
+    const bounds = await dialog.boundingBox();
+    expect(bounds && bounds.x >= 0 && bounds.x + bounds.width <= 320).toBe(true);
+    await dialog.getByRole("button", { name: "Cancel" }).click();
+    await expect(page.getByRole("button", { name: "Account menu" })).toBeFocused();
+    await openAccountMenu(page);
+    await page.getByRole("button", { name: "Delete my account", exact: true }).click();
+    await dialog.getByLabel("Current password").fill("wrong-password");
+    await dialog.getByRole("button", { name: "Delete my account" }).click();
+    await expect(dialog.getByRole("alert")).toContainText("That password doesn’t match.");
+    expect((await otherContext.request.get("/api/session")).status()).toBe(200);
+    await dialog.getByLabel("Current password").fill(password);
+    await dialog.getByRole("button", { name: "Delete my account" }).click();
+    await expect(page).toHaveURL(/\/sign-in$/);
+    expect((await otherContext.request.get("/api/session")).status()).toBe(401);
+  } finally {
+    await otherContext.close();
+  }
+});

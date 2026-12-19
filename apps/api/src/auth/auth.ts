@@ -1,30 +1,38 @@
 import { betterAuth } from "better-auth";
 import { passkey } from "@better-auth/passkey";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
-import { APIError, createAuthMiddleware } from "better-auth/api";
+import { APIError, createAuthMiddleware, getAuthoritativeSessionFromCtx } from "better-auth/api";
+import { deleteSessionCookie } from "better-auth/cookies";
 import { verifyJWT } from "better-auth/crypto";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
 import type { AppConfig } from "../config.js";
 import { demoPasskeyOrigin } from "../config.js";
 import type { AppDatabase } from "../db/database.js";
-import { user } from "#platform/api/schema";
+import { passkey as passkeyRecord, user } from "#platform/api/schema";
+import { deleteAccountPasskeyHeader } from "#contracts/account";
 import { findActivePlatformAccount, isPlaceholderEmail } from "#platform/api";
 import type { MailService } from "#platform/api";
 import { signInMethods } from "./sign-in-methods.js";
 import { communityPasswordRecovery } from "./community-password-reset.js";
 import { ageConfirmationError } from "../../../../libs/contracts/src/legal.js";
+import { invalidDeletionProof } from "./account-deletion.js";
+import type { AccountDeletion } from "./account-deletion.js";
 
 export const cloudflareClientAddressHeader = "cf-connecting-ip";
 
 const verificationClaims = z.object({ email: z.string(), updateTo: z.string().optional() });
 const passkeyOptionsUser = z.object({ name: z.string(), displayName: z.string() }).passthrough();
+const passkeyAssertion = z.object({ response: z.object({ id: z.string() }) });
+const passkeySignIn = z.object({ session: z.object({ userId: z.string() }), user: z.object({ id: z.string() }) });
 
 export function createAuth(
   config: AppConfig,
   db: AppDatabase,
   mail: MailService,
   runInBackground: (task: Promise<unknown>) => void,
+  deletion: AccountDeletion,
+  sweepDeletedPhotos: () => Promise<unknown>,
 ) {
   const accountStatus = (id: string) => db.select({ status: user.status }).from(user).where(eq(user.id, id)).get()?.status;
   const localPasskeyOrigin = demoPasskeyOrigin(config);
@@ -44,7 +52,7 @@ export function createAuth(
     },
     rateLimit: { enabled: !config.local },
     plugins: [
-      signInMethods(db, config, mail),
+      signInMethods(db, config, mail, deletion, sweepDeletedPhotos),
       communityPasswordRecovery(db),
       passkey({
         rpID: new URL(localPasskeyOrigin ?? config.origin).hostname,
@@ -56,6 +64,20 @@ export function createAuth(
     user: { additionalFields: { status: { type: ["active", "suspended", "staged"], input: false, defaultValue: "active" } } },
     hooks: {
       after: createAuthMiddleware(async (ctx) => {
+        if (ctx.path === "/passkey/verify-authentication"
+          && (ctx.headers?.get(deleteAccountPasskeyHeader) ?? ctx.request?.headers.get(deleteAccountPasskeyHeader)) === "true") {
+          // Preserve the endpoint's errors. A session in its result means Better Auth accepted the assertion.
+          const signIn = passkeySignIn.safeParse(ctx.context.returned);
+          if (!signIn.success) return;
+          const original = await getAuthoritativeSessionFromCtx(ctx);
+          const assertion = passkeyAssertion.safeParse(ctx.body);
+          if (!original || original.user.id !== signIn.data.user.id || original.user.id !== signIn.data.session.userId
+            || !assertion.success) throw invalidDeletionProof();
+          deletion.delete(original.user.id, original.session.id, { credentialId: assertion.data.response.id });
+          deleteSessionCookie(ctx);
+          await sweepDeletedPhotos();
+          return ctx.json({ status: true });
+        }
         const data: unknown = ctx.context.returned;
         if (typeof data !== "object" || data === null || !("user" in data)) return;
         if (ctx.path === "/passkey/generate-register-options") {
@@ -78,6 +100,14 @@ export function createAuth(
         }
       }),
       before: createAuthMiddleware(async (ctx) => {
+        if (ctx.path === "/passkey/verify-authentication"
+          && (ctx.headers?.get(deleteAccountPasskeyHeader) ?? ctx.request?.headers.get(deleteAccountPasskeyHeader)) === "true") {
+          const original = await getAuthoritativeSessionFromCtx(ctx);
+          const assertion = passkeyAssertion.safeParse(ctx.body);
+          const key = assertion.success ? db.select({ userId: passkeyRecord.userId }).from(passkeyRecord)
+            .where(eq(passkeyRecord.credentialID, assertion.data.response.id)).get() : undefined;
+          if (!original || key?.userId !== original.user.id) throw invalidDeletionProof();
+        }
         if (ctx.path === "/verify-email" && typeof ctx.query?.token === "string") {
           const payload = verificationClaims.safeParse(await verifyJWT<unknown>(ctx.query.token, config.secret));
           if (payload.success && (isPlaceholderEmail(payload.data.email)

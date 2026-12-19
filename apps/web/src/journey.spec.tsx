@@ -41,9 +41,12 @@ it("opens the account menu with the email and account actions, and closes it wit
   ]);
   // Development builds put the debug links between the account links and Sign out.
   expect(menu.querySelectorAll("hr")).toHaveLength(2);
-  expect(Array.from(menu.querySelectorAll("button")).map((entry) => entry.textContent)).toEqual(["Light", "Dark", "Sign out", `Folkstead v${import.meta.env.VITE_FOLKSTEAD_APP_VERSION}`]);
+  expect(Array.from(menu.querySelectorAll("button")).map((entry) => entry.textContent)).toEqual([
+    "Light", "Dark", "Delete my account", "Sign out", `Folkstead v${import.meta.env.VITE_FOLKSTEAD_APP_VERSION}`,
+  ]);
   expect(menu.querySelector("button.account-version")?.getAttribute("aria-label")).toBe(`Open changelog, version ${import.meta.env.VITE_FOLKSTEAD_APP_VERSION}`);
-  const signOutButton = element("#account-menu > button", HTMLButtonElement);
+  const signOutButton = button("Sign out");
+  if (!signOutButton) throw new Error("Expected Sign out in the account menu");
   signOutButton.focus();
   await interact(() => {
     signOutButton.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
@@ -143,7 +146,8 @@ it("closes the account menu on an outside press and when focus leaves it", async
   });
   expect(container.querySelector("#account-menu")).toBeNull();
   await interact(() => trigger.click());
-  const signOutButton = element("#account-menu > button", HTMLButtonElement);
+  const signOutButton = button("Sign out");
+  if (!signOutButton) throw new Error("Expected Sign out in the account menu");
   signOutButton.focus();
   await interact(() => signOutButton.dispatchEvent(new FocusEvent("focusout", { bubbles: true, relatedTarget: document.body })));
   expect(container.querySelector("#account-menu")).toBeNull();
@@ -155,7 +159,8 @@ it("keeps the Sign out label while pending and reports a failure inside the open
   signOutRequest.mockReturnValueOnce(pending.promise);
   await visit("/communities");
   await interact(() => element('button[aria-label="Account menu"]', HTMLButtonElement).click());
-  const signOutButton = element("#account-menu > button", HTMLButtonElement);
+  const signOutButton = button("Sign out");
+  if (!signOutButton) throw new Error("Expected Sign out in the account menu");
   await interact(() => signOutButton.click());
   expect(signOutButton.textContent).toBe("Sign out");
   expect(signOutButton.disabled).toBe(true);

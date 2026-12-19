@@ -17,7 +17,7 @@ export { groupByDay } from "./day-groups";
 export type { DayGroup } from "./day-groups";
 export { Agenda, AgendaSkeleton, ReplyChip } from "./agenda";
 export type { AgendaRow, ReplyState } from "./agenda";
-export { SignOut, useSignOut } from "./sign-out";
+export { SignOut, useFinishSignOut, useSignOut } from "./sign-out";
 export { clearListMemory, rememberCount, skeletonCount } from "./list-memory";
 export { flushSession, isNative, openEventStream, openExternal, startNative, urls } from "./native";
 export { isNativeOrigin, nativeBackAction, nativeUrls, publicWebsite } from "./native-urls";

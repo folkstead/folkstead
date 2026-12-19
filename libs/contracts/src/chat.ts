@@ -99,7 +99,7 @@ export const chatMessageSchema = z.object({
   body: z.string().nullable(),
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime(),
-  author: z.object({ id: z.uuid(), displayName: z.string(), photoVersion: photoVersionSchema.nullable().optional() }).nullable(),
+  author: z.object({ id: z.uuid(), displayName: z.string(), photoVersion: photoVersionSchema.nullable().optional(), deleted: z.literal(true).optional() }).nullable(),
   isOwn: z.boolean(),
   edited: z.boolean(),
   removed: z.boolean(),

@@ -96,7 +96,7 @@ export class StaffCommunitiesService {
     const availability = storedFeatureAvailability(row);
     const access = { plan: row.plan, availability };
     const changes = tx.select({ change: staffCommunityChange, by: user.name }).from(staffCommunityChange)
-      .innerJoin(user, eq(user.id, staffCommunityChange.staffAccountId))
+      .leftJoin(user, eq(user.id, staffCommunityChange.staffAccountId))
       .where(eq(staffCommunityChange.communityId, row.id))
       .orderBy(desc(staffCommunityChange.createdAt), desc(staffCommunityChange.id)).limit(recentChanges).all();
     return {
@@ -106,7 +106,7 @@ export class StaffCommunitiesService {
         return { id, availability: availability[id] ?? "follow", ...(locked ? { locked } : {}) };
       }),
       changes: changes.map(({ change, by }) => ({
-        id: change.id, at: change.createdAt.toISOString(), by, kind: change.kind, featureId: change.featureId, from: change.from, to: change.to,
+        id: change.id, at: change.createdAt.toISOString(), by: by ?? "Deleted member", kind: change.kind, featureId: change.featureId, from: change.from, to: change.to,
       })),
     };
   }

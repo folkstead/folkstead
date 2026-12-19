@@ -56,6 +56,22 @@ systemd-run "${common[@]}" --unit="$transient" -p RuntimeMaxSec=30min \
 transient=
 
 if [[ $mode == recover ]]; then
+  # Preserve receipts that were committed on this machine after its last R2 file backup.
+  # The recovery runbook stops the app before staging data, so this tree is stable.
+  if [[ -d /var/lib/folkstead/account-deletions ]]; then
+    install -d -m 0770 "$data/account-deletions"
+    shopt -s nullglob
+    for receipt in /var/lib/folkstead/account-deletions/*.json; do
+      [[ -f $receipt && ! -L $receipt ]] || die 'unexpected account deletion receipt type'
+      name=${receipt##*/}
+      [[ $name =~ ^[0-9a-f]{64}\.json$ ]] || die 'unexpected account deletion receipt name'
+      if [[ -e $data/account-deletions/$name ]]; then
+        cmp -s -- "$receipt" "$data/account-deletions/$name" || die 'local and remote account deletion receipts differ'
+      else
+        install -m 0660 -- "$receipt" "$data/account-deletions/$name"
+      fi
+    done
+  fi
   # The backup identity can no longer reach the tree once the bind is gone.
   [[ -z $(find "$data" ! -type f ! -type d -print -quit) ]] || die 'unexpected restored file type'
   # Preserve the SQLite modes set by the fetch step when assigning app ownership.

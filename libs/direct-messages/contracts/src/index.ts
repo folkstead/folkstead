@@ -16,7 +16,7 @@ export type OpenDirectConversation = z.infer<typeof openDirectConversationSchema
 // The other member's community display name is null once their membership is no longer active.
 export const directConversationSchema = z.strictObject({
   id: z.uuid(),
-  otherMember: z.strictObject({ membershipId: z.uuid(), displayName: z.string().nullable() }),
+  otherMember: z.strictObject({ membershipId: z.uuid(), displayName: z.string().nullable(), deleted: z.literal(true).optional() }),
   lastActivityAt: z.iso.datetime(),
   unreadCount: z.number().int().nonnegative(),
   muted: z.boolean(),

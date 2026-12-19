@@ -20,6 +20,7 @@ import type { PlatformAuth } from "./auth/auth.js";
 import { InvitationEnrollment } from "./auth/invitation-enrollment.js";
 import { InvitationEnrollmentController } from "./auth/invitation-enrollment.controller.js";
 import { CommunityPasswordResetController } from "./auth/community-password-reset.controller.js";
+import { AccountDeletion } from "./auth/account-deletion.js";
 import { areaSourcesFrom, CommunitiesModule, logoMaxBytes } from "#communities/api";
 import { ConversationsModule, DiscussionsShareable } from "#discussions/api";
 import { chatShareablesFrom } from "#messaging/api";
@@ -40,7 +41,7 @@ import { StaffModule } from "./staff/staff.module.js";
 import type { MailService } from "#platform/api";
 import type { Database } from "#platform/api";
 import { user } from "#platform/api/schema";
-import { APP_CONFIG, AUTH, MAIL, SessionGuard, platformAccount, readPlatformSession, MembershipGuard, DATABASE, memberExtensions, ScheduledPostsModule, validation } from "#platform/api";
+import { APP_CONFIG, AUTH, MAIL, SessionGuard, platformAccount, readPlatformSession, MembershipGuard, DATABASE, MemberLifecycle, memberExtensions, ScheduledPostsModule, validation } from "#platform/api";
 import { DirectMessagesModule, directMessageBlocks, directMessageLifecycle } from "#direct-messages/api";
 import { NotificationPreferences } from "./notifications/notification-preferences.js";
 import { NotificationsController } from "./notifications/notifications.controller.js";
@@ -89,6 +90,9 @@ class PlatformController {
   }
 }
 
+const lifecycleSources = [profileDatesLifecycle, availableToCallLifecycle, chatLifecycle, directMessageLifecycle,
+  activityIdeasLifecycle, meetupMemberLifecycle, quickInviteLifecycle, memberRemovalLifecycle];
+
 @Module({})
 class AppModule {
   static register(
@@ -104,8 +108,7 @@ class AppModule {
     const members = memberExtensions({
       blocks: directMessageBlocks, badges: [availableToCallBadge],
       accessStatus: [usualTimesAccessStatus, notificationsAccessStatus(pushDevices)],
-      lifecycle: [profileDatesLifecycle, availableToCallLifecycle, chatLifecycle, directMessageLifecycle, activityIdeasLifecycle,
-        meetupMemberLifecycle, quickInviteLifecycle, memberRemovalLifecycle],
+      lifecycle: lifecycleSources,
     });
     // Chat implements the automatic posts (join notices, attendance notices, celebrations) and MEETUP_CHAT. The one scheduled-posts
     // timer brings the automatic posts with it to the features whose posts come due later.
@@ -253,6 +256,8 @@ export async function createApp(config: AppConfig, mail: MailService, inbox?: Te
   });
 
   try {
+    const deletion = new AccountDeletion(database.db, new MemberLifecycle(lifecycleSources), config.databasePath);
+    deletion.replay();
     // Report evidence that expired while the app was down, or that a restore brought back, goes before any request is served.
     purgeExpiredChatReports(database.db);
     purgeCommunityActivity(database.db);
@@ -265,7 +270,7 @@ export async function createApp(config: AppConfig, mail: MailService, inbox?: Te
           console.error("A Folkstead authentication background action failed.");
         },
       );
-    });
+    }, deletion, () => sweepPhotos());
     const app = await NestFactory.create<NestExpressApplication>(
       AppModule.register(database, config, mail, auth, testPush),
       adapter,

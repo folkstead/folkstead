@@ -65,5 +65,5 @@ export const membership = sqliteTable("membership", {
   unique("membership_community_id").on(table.communityId, table.id),
   index("membership_account_status").on(table.accountId, table.status),
   uniqueIndex("membership_create_operation").on(table.accountId, table.createOperationKey),
-  check("membership_detached", sql`account_id is not null or (status = 'revoked' and role = 'member' and display_name = 'Former member' and create_operation_key is null and create_request_fingerprint is null)`),
+  check("membership_detached", sql`account_id is not null or (status = 'revoked' and role = 'member' and display_name in ('Former member', 'Deleted member') and create_operation_key is null and create_request_fingerprint is null)`),
 ]);

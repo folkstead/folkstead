@@ -106,8 +106,9 @@ export async function openTestApp(options: { demo?: boolean; local?: boolean; pu
     publishDueScheduledPosts(now?: Date) { return runtime.app.get(ScheduledPosts, { strict: false }).publishDue(now); },
     setMailUnavailable(value: boolean) { mailUnavailable = value; },
     // Stops the API and starts it again on the same database, as a restart or restore would.
-    async restart() {
+    async restart(beforeStart?: () => void) {
       await runtime.close();
+      beforeStart?.();
       runtime = await start();
       await runtime.app.listen(0, "127.0.0.1");
       url = await runtime.app.getUrl();

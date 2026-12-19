@@ -37,7 +37,7 @@ const memberGoneNotice = "That member is no longer available.";
 function toChatMessage(message: DirectMessage, community: Community, conversation: DirectConversation): ChatMessage {
   const author = message.isOwn
     ? { id: "viewer", displayName: community.membership.displayName }
-    : { id: conversation.otherMember.membershipId, displayName: conversationName(conversation) };
+    : { id: conversation.otherMember.membershipId, displayName: conversationName(conversation), deleted: conversation.otherMember.deleted };
   return {
     id: message.id, feed: "community", sequence: message.sequence, version: message.version, body: message.body,
     createdAt: message.createdAt, updatedAt: message.updatedAt, author, isOwn: message.isOwn, edited: message.edited,

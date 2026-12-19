@@ -561,6 +561,15 @@ under normal operation. Review recently uploaded or deleted media against the
 database. When recovering an older database, use the relevant objects under
 `deleted/` after reviewing their paths and dates.
 
+Folkstead commits a receipt under `account-deletions/` before it commits each
+account deletion in SQLite. The file job copies these receipts to the separate,
+append-only `account-deletions/` R2 prefix. Keep the latest receipts with every
+restore, including a point-in-time database restore. Keep that prefix outside
+the backup expiry rules while any retained database snapshot could contain an
+affected account. The recovery command also copies locally committed receipts
+from a stopped app on an existing host. In a total host loss, R2 contains
+receipts through the last successful receipt copy.
+
 1. Rebuild the host using the shared VPS and install procedures above. Keep
    public ingress closed. Pause Promote and wait for any activation to finish.
    On an existing VPS, stop the backup timers, both backup jobs and the app.
@@ -598,13 +607,23 @@ database. When recovering an older database, use the relevant objects under
    the old Litestream metadata by moving `/var/lib/folkstead-litestream` to a
    separate private sibling if it exists. Do these moves with the app and
    both backup jobs stopped, and finish or reverse them before starting any job.
-5. Promote the last compatible verified release if it is missing. Start
+5. Use a verified release that supports deletion replay. Start
    `folkstead.service`, check `curl -fsS http://127.0.0.1:3082/api/health`,
-   and inspect login and restored uploads. Confirm retention and reapply any
-   known account or data deletions before opening access. Check the tunnel
+   and inspect login and restored uploads. Startup applies the entire receipt
+   directory and expires report evidence before serving requests. If it stops
+   because a snapshot predates a required ownership change, recover a snapshot
+   that includes that change or reconstruct the approved ownership change in
+   the offline staging database and retry. Confirm other retention and known
+   deletions before opening access. Check the tunnel
    only after loopback and the recovered data pass. Keep the old data offline
    until the operator accepts recovery.
 6. Resume replication and run the three checks as in
    [Install and test the jobs](#install-and-test-the-jobs). Confirm pings,
    re-enable the timers and resume Promote. Remove verified obsolete recovery
    staging directories under `/var/lib/folkstead-restore` once no job uses them.
+
+After upgrading to the release that introduces account deletion, reinstall
+the backup scripts with `sudo bash deploy/vps/install-backup.sh` from the
+matching checkout. With the new release running, start
+`folkstead-file-backup.service` and `folkstead-restore-check.service`, then
+confirm both jobs succeeded before enabling public deletion.
