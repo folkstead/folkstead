@@ -275,9 +275,16 @@ behavior matches today. Startup fails with the setting on another host.
 
 ### Slice 2: dev.folkstead.app on the GCE VM
 
-- **Status:** proposed
-- **Gates:** operator approval for the `dev.folkstead.app` DNS record, the Caddy
-  change, and the workload identity and GitHub environment changes
+- **Status:** in progress
+- **Merge:** after testing
+
+Picked for a build from merged Plan PR https://github.com/folkstead/folkstead/pull/389 (848ffe41e456290f7421c5b56b000f1ac15f1df4) on
+Dec 19, 2026.
+
+The user cleared this slice's gate on Dec 19, 2026, in the Build: Deployment thread, after writing in the
+Emotiona planning thread: "I want you to do any manual steps you're expecting me to do, either in the
+appropriate thread or through here, using the sidebar browser if necessary." The build does the steps
+itself, routes shared-VPS steps through Emotiona's build thread, and asks before any new spending.
 
 **Outcome** Master deploys to `https://dev.folkstead.app` in public demo mode on
 the GCE VM (Decisions 3 and 4), and records each build dev actually serves.
@@ -329,8 +336,16 @@ table are unchanged. The release Android build's API origin is still
 
 ### Slice 3: VPS runbook and Folkstead host setup
 
-- **Status:** proposed
-- **Gates:** operator approval for server changes on the VPS and the Cloudflare email token
+- **Status:** in progress
+- **Merge:** after testing
+
+Picked for a build from merged Plan PR https://github.com/folkstead/folkstead/pull/389 (848ffe41e456290f7421c5b56b000f1ac15f1df4) on
+Dec 19, 2026.
+
+The user cleared this slice's gate on Dec 19, 2026, in the Build: Deployment thread, after writing in the
+Emotiona planning thread: "I want you to do any manual steps you're expecting me to do, either in the
+appropriate thread or through here, using the sidebar browser if necessary." The build does the steps
+itself, routes shared-VPS steps through Emotiona's build thread, and asks before any new spending.
 
 **Outcome** A new runbook, `deploy/vps/README.md`, records the shared VPS
 contract and sets up Folkstead's users, directories, settings, unit, network
