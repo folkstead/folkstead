@@ -107,31 +107,40 @@ it("hides the badge from both members of a block and not from a third member, wh
   expect(await profileBadges(app, communityId, person("cat"), id("ben"))).toEqual([feature]);
 });
 
-it("runs no query for the badge, nor for blocks, while the feature is off", async () => {
+it("runs no query for the badge while the feature is off", async () => {
   const { communityId, id } = await newCommunity("Off", {});
   vi.useFakeTimers({ toFake: ["Date"], now: mondayAfternoon });
-  const tables = ["available_to_call", "account_usual_times", "direct_block"];
-  const statements = await statementsAbout(tables, async () => {
+  const badgeTables = ["available_to_call", "account_usual_times"];
+  const directoryTables = [...badgeTables, "direct_block"];
+  const directoryStatements = await statementsAbout(directoryTables, async () => {
     expect([...(await directoryBadges(app, communityId, owner)).values()].every((badges) => badges.length === 0)).toBe(true);
     expect([...(await directoryBadges(app, communityId, owner, "/members/choices")).values()].every((badges) => badges.length === 0)).toBe(true);
+  });
+  expect(directoryStatements).toEqual([]);
+  // Shared profile reads check blocks for contact visibility, so only badge tables stay untouched on profile reads.
+  const profileStatements = await statementsAbout(badgeTables, async () => {
     expect(await profileBadges(app, communityId, owner, id("ann"))).toEqual([]);
   });
-  expect(statements).toEqual([]);
+  expect(profileStatements).toEqual([]);
   // The same requests with it on do reach the tables, so the spy proves something.
   setSwitches(app, communityId, on);
-  expect(await statementsAbout(tables, async () => { await directoryBadges(app, communityId, owner); })).not.toEqual([]);
+  expect(await statementsAbout(directoryTables, async () => { await directoryBadges(app, communityId, owner); })).not.toEqual([]);
 });
 
 it("runs no query for the badge while staff have made it unavailable, though the owner chose it on, and it returns when staff let it follow the plan", async () => {
   const { communityId, id } = await newCommunity("Locked", on);
   vi.useFakeTimers({ toFake: ["Date"], now: mondayAfternoon });
-  const tables = ["available_to_call", "account_usual_times", "direct_block"];
+  const badgeTables = ["available_to_call", "account_usual_times"];
+  const directoryTables = [...badgeTables, "direct_block"];
   setAvailability(app, communityId, { [feature]: "unavailable" });
-  const statements = await statementsAbout(tables, async () => {
+  const directoryStatements = await statementsAbout(directoryTables, async () => {
     expect([...(await directoryBadges(app, communityId, owner)).values()].every((badges) => badges.length === 0)).toBe(true);
+  });
+  expect(directoryStatements).toEqual([]);
+  const profileStatements = await statementsAbout(badgeTables, async () => {
     expect(await profileBadges(app, communityId, owner, id("ann"))).toEqual([]);
   });
-  expect(statements).toEqual([]);
+  expect(profileStatements).toEqual([]);
   expect(optedIn(app, communityId, id("ann"))).toBe(true);
   setAvailability(app, communityId, {});
   expect((await directoryBadges(app, communityId, owner)).get(id("ann"))).toEqual([feature]);
