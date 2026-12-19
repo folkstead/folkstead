@@ -47,13 +47,15 @@ async function expectTrayClear(page: Page, width: number, height: number) {
     const region = document.querySelector(".tray");
     if (!region) return ["no tray"];
     return [...controls].reverse().concat(controls).flatMap((control) => {
+      // Focusing the control that already has focus scrolls nothing.
+      control.blur();
       control.focus();
       const box = control.getBoundingClientRect();
       const trayTop = region.getBoundingClientRect().top;
       // With enlarged text a row can be taller than the space above the tray. Then it fills that space.
       const room = trayTop - Number.parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop);
       const clear = box.height > room ? box.top < trayTop - room / 2 : box.bottom <= trayTop + 1;
-      return document.activeElement !== control || clear ? [] : [control.textContent];
+      return document.activeElement !== control || clear ? [] : [`${control.textContent}: ${box.top} to ${box.bottom}, tray at ${trayTop}`];
     });
   });
   expect(hidden).toEqual([]);

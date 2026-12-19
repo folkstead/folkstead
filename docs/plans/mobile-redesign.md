@@ -234,39 +234,24 @@ Rules:
 
 ### Slice 4: Sheets, tray, and tab bar
 
-- **Status:** in progress
+- **Status:** merged in #402
 - **Depends on:** Slice 3
 - **Parity:** X1
-- **Merge:** after testing
+- **Merge:** on green
 
-Picked for a build from merged Plan PR https://github.com/folkstead/folkstead/pull/385 (0c0b346cedaedfb279a6e3b25c0bb537fc4b6956) on
-Dec 19, 2026.
+On phones More and the community switcher open the same sheet, and Save changes floats as a card above an opaque tab bar. Android's Back closes an open
+dialog before it leaves the page. The [UI style guide](../ui-style-guide.md#components) documents both.
 
-Mockup: [Sheets, tray, and tab bar](mockups/mobile-redesign/4.html)
+Rules:
 
-**Outcome** One sheet and one tray that later slices reuse, first in the switcher, More, and the save bar.
-
-**Changes for members** More slides up as a sheet like the switcher, and Save changes floats as a card above the tabs.
-
-Slice 3's place bar opens the sheet, and both slices change the same frame. The slice covers:
-
-- `Sheet`, built on `ModalDialog`: a title, a visible Close button, and the page behind it inert. Escape, the backdrop, and the Android app's back
-  button close it. For that, `libs/platform/web/src/native.ts`, which today always goes back or minimizes the app, first cancels an open `dialog` as
-  Escape does, without importing `libs/ui`. Focus returns to its opener, or to the `h1` when the opener is gone.
-- The switcher uses it on phones and stays a menu on wider screens. Rows have the mark, name, count, and a slot for the line Slice 10 adds; the
-  current community says so in text. More lists the remaining tabs and Help, with the current page marked.
-- `Tray`: above the tab bar and safe area, at most one per page. In the document it is a labelled region right after the facts it asks about, so
-  assistive technology does not reach it last. It reserves its own height at the end of the page and for focus scrolling, and toasts rise above it.
-  While the on-screen keyboard is open it returns to the page flow, so it never covers a field.
-- `SaveBar` becomes the tray's first user, with its Discard, errors, and leave guard unchanged. The tab bar is opaque `card` with the ringed badge.
-- Documents: Community Navigation, Saving Changes, and new Sheets and Trays components. Supersede the popover in [Reference
-  findings](reference-findings.md), the sheet in [Community switcher](community-switcher.md), and the translucent tab bar in [Visual
-  foundation](visual-foundation.md).
-
-**Verify** Add sheet and tray tests to `controls.spec.tsx` for focus return, a missing opener, Escape, and the keyboard, and the back button with and
-without an open dialog to `native-shell.spec.tsx`. Update `community-switcher`, `mobile-nav`, `community-areas`, `help`, `profile-dates`, and the
-other journeys that open More. At 320px with every tab on, More scrolls and its last row clears the home indicator. Edit a profile: the tray clears
-the tabs, and typing in the last field never hides it.
+- Use `Sheet` for a short list of choices over the page, with its rows in a `sheet-rows` list. Render it only while it is open, and stop when its page,
+  community, or account changes. In the shell, `useOpen` does that.
+- Use `Tray` for the page's one decision. Render at most one, right after the facts it asks about, and never inside an element with a `transform` or a
+  `filter`.
+- A page adds no spacing for the tray or the tab bar. Anything else fixed to the bottom of the screen keeps clear of `--bottom-bar` and `--tray-room`.
+- The tab bar grows with enlarged text, so nothing assumes its height.
+- Android's Back cancels the open `dialog` as Escape does, so every dialog handles `cancel`.
+- The line under a community's name in the switcher starts with "Current community" where it applies. `detail` adds to it.
 
 ### Slice 5: Meetup page and one-tap reply
 
