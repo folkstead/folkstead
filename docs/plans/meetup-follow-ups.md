@@ -989,8 +989,7 @@ by sharing one stream across areas and by asking before it replaces unsaved work
 
 ### Slice 26 · Live Updates on Home, Quick Invites, Activity Ideas, and Discussions
 
-- **Status:** authorized on Dec 18, 2026
-- **Depends on:** Slice 25, community-dashboard/4
+- **Status:** merged in #383
 - **Merge:** on green
 - **Parity:** M14
 
