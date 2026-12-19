@@ -229,6 +229,18 @@ On the VPS, check the first-release state, table, permissions and shared baselin
 systemctl is-enabled folkstead.service
 test "$(systemctl show -p ActiveState --value folkstead.service)" = inactive
 test "$(sudo -u folkstead /opt/folkstead/node/node-v24.23.0-linux-x64/bin/node --version)" = v24.23.0
+node_root=/opt/folkstead/node
+bad_roots=$(sudo find /opt/folkstead "$node_root" -maxdepth 0 \
+  \( ! -type d -o ! -user root -o ! -group root -o -perm /022 \) -print -quit)
+test -z "$bad_roots"
+bad_node_entries=$(sudo find "$node_root" \
+  \( ! -user root -o ! -group root -o \( ! -type l -perm /022 \) \) -print -quit)
+test -z "$bad_node_entries"
+for account in folkstead folkstead-deploy folkstead-backup; do
+  sudo -u "$account" test ! -w /opt/folkstead
+  writable_node_entries=$(sudo -u "$account" find "$node_root" -writable -print -quit)
+  test -z "$writable_node_entries"
+done
 sudo test ! -e /opt/folkstead/releases/current/dist/api/apps/api/src/main.js
 sudo /usr/sbin/nft list table ip folkstead_egress
 sudo -l -U folkstead-deploy
@@ -243,6 +255,10 @@ test -z "$(ss -H -ltn '( sport = :3082 )')"
 emotiona_units >"$baseline/emotiona-units.after"
 diff -u "$baseline/emotiona-units" "$baseline/emotiona-units.after"
 ```
+
+The Node tree can contain symlinks. Check their ownership along with the other
+entries. Linux ignores symlink mode bits, so apply the mode check to the other
+entries and test effective write access as each Folkstead account.
 
 From a second tailnet session using the deployment key, set `deploy_key` to
 its private key path and `vps_addr` to the VPS tailnet IPv4 address. Run the
