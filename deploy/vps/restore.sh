@@ -58,6 +58,7 @@ transient=
 if [[ $mode == recover ]]; then
   # The backup identity can no longer reach the tree once the bind is gone.
   [[ -z $(find "$data" ! -type f ! -type d -print -quit) ]] || die 'unexpected restored file type'
+  # Preserve the SQLite modes set by the fetch step when assigning app ownership.
   chown -hR folkstead:folkstead-data "$data"
   chmod 2770 "$data"
   retain=yes

@@ -137,6 +137,7 @@ main() {
   ensure_dir /etc/folkstead root folkstead 0750
   install -d -m 0755 /usr/local/libexec
   install -o root -g root -m 0644 "$here/../gce/activate-release.sh" /usr/local/libexec/folkstead-activate
+  install -o root -g root -m 0755 "$here/prepare-database.sh" /usr/local/libexec/folkstead-prepare-database
   install -o root -g root -m 0644 "$here/egress.nft" /etc/folkstead/egress.nft
   install -o root -g root -m 0644 "$here/folkstead.service" /etc/systemd/system/folkstead.service
   systemctl daemon-reload

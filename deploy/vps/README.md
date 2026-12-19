@@ -417,6 +417,10 @@ stub and public TCP 443, covering R2 and Healthchecks.io. The app and deploy
 accounts never receive the R2 credentials. The backup services and the
 unprivileged restore download use the same bucket-scoped credential.
 
+Litestream writes its replication tables to the database and needs write access
+to the WAL and SHM files. App startup and restore staging set SQLite files to
+mode `0660` for the `folkstead-data` group.
+
 ### R2 and heartbeat checks
 
 1. In **Cloudflare → R2 Object Storage**, create the private Standard bucket
@@ -483,9 +487,11 @@ restore download receive `r2.env` from systemd. The root
 restore controller and its offline app instance receive no R2 credentials.
 
 Run a write through Folkstead using a disposable fixture. Run the checks in
-this order, waiting for each to pass:
+this order, waiting for each to pass. Use the shell's built-in `test` so the
+write check honors the backup user's supplementary group.
 
 ```bash
+sudo -u folkstead-backup sh -c 'test -w /var/lib/folkstead/folkstead.sqlite'
 sudo systemctl start folkstead-litestream.service
 sudo systemctl start folkstead-litestream-health.service
 sudo systemctl start folkstead-file-backup.service

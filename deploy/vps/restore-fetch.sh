@@ -20,4 +20,10 @@ if [[ $(sqlite3 -batch -bail -readonly folkstead.sqlite 'PRAGMA integrity_check;
   echo 'Restored database failed integrity or foreign key checks' >&2
   exit 1
 fi
+
+# The drill app and the recovered production services share folkstead-data.
+chmod 0660 folkstead.sqlite
+for sidecar in folkstead.sqlite-wal folkstead.sqlite-shm; do
+  if [[ -f $sidecar ]]; then chmod 0660 "$sidecar"; fi
+done
 printf 'Restored database passed integrity and foreign key checks\n'

@@ -191,7 +191,7 @@ cat >"$fixture/litestream" <<'SH'
 #!/bin/bash
 set -euo pipefail
 [[ $1 == restore && $4 == -o && $6 == /var/lib/folkstead/folkstead.sqlite ]]
-cp /restore-fixture.sqlite "$5"
+install -m 0640 /restore-fixture.sqlite "$5"
 SH
 cat >"$fixture/rclone-fixture/rclone" <<'SH'
 #!/bin/bash
@@ -265,7 +265,63 @@ if as_backup /usr/local/libexec/folkstead-backup-files sync; then
   exit 1
 fi
 [[ ! -e $root/var/lib/folkstead/sync-args ]]
-as_app sqlite3 /var/lib/folkstead/folkstead.sqlite 'CREATE TABLE live(id INTEGER PRIMARY KEY);'
+
+db=/var/lib/folkstead/folkstead.sqlite
+app_sqlite() {
+  as_app /bin/sh -c 'umask 0007; exec sqlite3 -batch -bail "$@"' sh "$db" \
+    'PRAGMA journal_mode=WAL;' "$@" '.filectrl persist_wal 1'
+}
+prepare_database() {
+  local command
+  while IFS= read -r command; do
+    as_app "$command"
+  done < <(sed -n 's|^ExecStartPre=\(/usr/local/libexec/[^ ]*\)$|\1|p' \
+    "$root/etc/systemd/system/folkstead.service")
+}
+assert_database_mode() {
+  local path expected=$1
+  for path in "$db" "$db-wal" "$db-shm"; do
+    if [[ $(run stat -c '%G:%a' "$path") != "folkstead-data:$expected" ]]; then
+      run stat -c 'Unexpected permissions for %n: %G:%a' "$path" >&2
+      return 1
+    fi
+  done
+}
+
+# Reproduce the app's SQLite creation mask, including leftover WAL and SHM.
+app_sqlite 'CREATE TABLE live(id INTEGER PRIMARY KEY);'
+assert_database_mode 640
+prepare_database
+
+# Use the pinned Litestream against a local file replica with the backup UID.
+read -r _ url member archive_sha binary_sha <backup-binaries.sha256
+curl --disable --fail --silent --show-error --location --proto '=https' --proto-redir '=https' \
+  --retry 2 --max-time 120 --output "$fixture/litestream.tar.gz" "$url"
+[[ $(digest "$fixture/litestream.tar.gz") == "$archive_sha" ]]
+tar -xOzf "$fixture/litestream.tar.gz" "$member" >"$root/litestream-real"
+[[ $(digest "$root/litestream-real") == "$binary_sha" ]]
+chmod 0755 "$root/litestream-real"
+run install -d -o folkstead-backup -g folkstead-backup -m 0700 /var/lib/folkstead-litestream
+cat >"$root/litestream-local.yml" <<'YAML'
+dbs:
+  - path: /var/lib/folkstead/folkstead.sqlite
+    meta-path: /var/lib/folkstead-litestream/meta
+    replica:
+      path: /var/lib/folkstead-litestream/replica
+YAML
+as_backup /bin/sh -c 'umask 0007; exec timeout 30 /litestream-real replicate -once -config /litestream-local.yml'
+app_sqlite 'INSERT INTO live DEFAULT VALUES;'
+assert_database_mode 660
+as_backup /bin/sh -c "for path do test -w \"\$path\" || exit 1; done" sh "$db" "$db-wal" "$db-shm"
+as_backup /litestream-real restore -config /litestream-local.yml -o /var/lib/folkstead-litestream/restored.sqlite "$db"
+[[ $(as_backup sqlite3 -readonly /var/lib/folkstead-litestream/restored.sqlite \
+  "SELECT count(*) FROM sqlite_schema WHERE name = 'live';") == 1 ]]
+
+run rm -f -- "$db" "$db-wal" "$db-shm"
+prepare_database
+app_sqlite 'CREATE TABLE live(id INTEGER PRIMARY KEY);'
+assert_database_mode 660
+
 as_backup /usr/local/libexec/folkstead-backup-files sync
 for dir in logos chat-photos profile-photos; do
   grep -Fxq "/$dir/**" "$root/var/lib/folkstead/sync-args"
@@ -277,6 +333,7 @@ run install -d -o folkstead-backup -g folkstead-data -m 2770 /tmp/folkstead-rest
 run sqlite3 /restore-fixture.sqlite 'CREATE TABLE p (id INTEGER PRIMARY KEY);
   CREATE TABLE c (p_id INTEGER REFERENCES p(id));'
 as_backup /usr/local/libexec/folkstead-restore-fetch
+[[ $(run stat -c '%G:%a' /tmp/folkstead-restore/folkstead.sqlite) == folkstead-data:660 ]]
 grep -Fxq 'downloaded photo' "$root/tmp/folkstead-restore/chat-photos/fixture"
 run sqlite3 /restore-fixture.sqlite 'INSERT INTO c VALUES (42);'
 if as_backup /usr/local/libexec/folkstead-restore-fetch; then
