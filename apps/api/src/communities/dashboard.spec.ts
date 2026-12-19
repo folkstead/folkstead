@@ -95,12 +95,15 @@ it("answers the whole Communities Dashboard in one response, from each area that
     expect(new Set([...page.upcoming, ...page.needsReply].map(({ communityName }) => communityName))).toEqual(new Set([
       everything.name, noChat.name, noAnnouncements.name, suspended.name, former.name,
     ]));
+    // One confirmed and one proposed in each of the five communities with Meetups on.
+    expect([page.upcomingTotal, page.needsReplyTotal]).toEqual([5, 5]);
     expect(names(page.unreadAnnouncements)).toEqual([everything.name, noMeetups.name, suspended.name, former.name]);
     expect(names(page.unreadCommunityChat)).toEqual([everything.name, noMeetups.name, noAnnouncements.name, suspended.name, former.name]);
 
     app.db.update(membership).set({ status: "suspended" }).where(eq(membership.id, memberships.get(suspended.id) ?? "")).run();
     app.db.update(membership).set({ status: "revoked" }).where(eq(membership.id, memberships.get(former.id) ?? "")).run();
     const after = await dashboard();
+    expect([after.upcomingTotal, after.needsReplyTotal]).toEqual([3, 3]);
     expect(names(after.unreadAnnouncements)).toEqual([everything.name, noMeetups.name]);
     expect(names(after.unreadCommunityChat)).toEqual([everything.name, noMeetups.name, noAnnouncements.name]);
     expect(new Set([...after.upcoming, ...after.needsReply].map(({ communityName }) => communityName))).toEqual(new Set([
@@ -113,6 +116,7 @@ it("answers the whole Communities Dashboard in one response, from each area that
     const theirs = await dashboard(other);
     expect(names(theirs.unreadCommunityChat)).toEqual([]);
     expect(theirs.hasCommunities).toBe(true);
+    expect([theirs.upcomingTotal, theirs.needsReplyTotal]).toEqual([0, 0]);
 
     for (const removed of ["announcements", "chat"]) expect((await app.request(`${path}/${removed}`, { cookie: viewer })).status).toBe(404);
     expect((await app.request(path)).status).toBe(401);

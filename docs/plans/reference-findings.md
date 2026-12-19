@@ -162,3 +162,22 @@ at `129cfe1` for the [mobile redesign](mobile-redesign.md), Slice 3.
 
 Verify with the `sticky-header` journey and at 390px: open Meetups, then a
 Meetup, scroll it, and go back.
+
+## Agenda Across Communities
+
+Checked Virtue Crew's
+[Meetups list](https://github.com/octadecimal/virtue-crew/blob/59f08a4f1139973cdc8a1db63acb170598594282/client/src/meetups.tsx#L347-L365)
+and its [day dividers on Home](https://github.com/octadecimal/virtue-crew/blob/59f08a4f1139973cdc8a1db63acb170598594282/client/src/home.tsx#L226-L238)
+for the [mobile redesign](mobile-redesign.md), Slice 9.
+
+- **Carried forward:** a day label that says "Today" before a date, the time and the
+  member's own reply on each row, and the whole row opening the Meetup.
+- **Different on purpose:** confirmed Meetups and proposals share one list in time
+  order instead of a group for each status, under real headings, with a switch for the
+  ones that need a reply. The reply is in words rather than an icon.
+- **No equivalent found:** Virtue Crew has one crew, so it has no list across
+  communities, no community marks on rows, and no totals for a list that was cut
+  short. These are Folkstead's own design.
+
+Verify with the `communities-dashboard` journey and at 390px: open the dashboard, choose
+Needs reply, and check that only Reply rows remain and the count matches.

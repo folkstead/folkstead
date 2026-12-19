@@ -1,6 +1,6 @@
 // What every web feature builds on: the API client, the signed-in account, the native shell, shared state hooks,
 // how a community is shown, remembered list sizes, the device time zone, the display mode, the sign-in client and
-// sign-out, the community a device last opened, how posting times and nearby dates read, the parent routes features attach to, the parts
+// sign-out, the community a device last opened, how posting times and nearby dates read, the agenda, the parent routes features attach to, the parts
 // of the app that download on demand, the community's live stream and how an open page follows it, and what an area draws in the community frame and on Home.
 export { accountChange, accountHeaders, forgetAccount, reloadOnAccountChange, rememberAccount, withAccountQuery } from "./account";
 export { accountStorageKey, ApiError, api, apiAction, communityPath, jsonPost, sessionSchema } from "./api";
@@ -15,6 +15,8 @@ export { NearTime } from "./near-time-text";
 export { useNow } from "./use-now";
 export { groupByDay } from "./day-groups";
 export type { DayGroup } from "./day-groups";
+export { Agenda, AgendaSkeleton, ReplyChip } from "./agenda";
+export type { AgendaRow, ReplyState } from "./agenda";
 export { SignOut, useSignOut } from "./sign-out";
 export { clearListMemory, rememberCount, skeletonCount } from "./list-memory";
 export { flushSession, isNative, openEventStream, openExternal, startNative, urls } from "./native";

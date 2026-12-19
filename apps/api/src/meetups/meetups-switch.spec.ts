@@ -253,7 +253,7 @@ it.each(both)("refuses to share a Meetup into Chat while Meetups is %s, and show
 it("skips a community with Meetups off on the Communities Dashboard and on Home", async () => {
   // Alice belongs to both communities. Each has an upcoming confirmed Meetup and one she has not answered.
   const names = { a: "Dashboard A " + randomUUID().slice(0, 8), b: "Dashboard B " + randomUUID().slice(0, 8) };
-  // Earlier than every other Meetup in this file, so the dashboard's five per section reach them.
+  // Earlier than every other Meetup in this file, so the dashboard's limit reaches them.
   const early = { localStart: "2039-01-15T15:00" };
   const inA = await plan(a, "owner", { title: names.a + " confirmed", ...early });
   const needsA = await plan(a, "owner", { title: names.a + " asks", ...early });

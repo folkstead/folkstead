@@ -2,7 +2,8 @@ import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import sharp from "sharp";
 import { expect, it } from "vitest";
-import { communitiesDashboardSchema } from "#communities/contracts";
+import { communitiesDashboardSchema, dashboardMeetupLimit } from "#communities/contracts";
+import { directMessageBlocks } from "#direct-messages/api";
 import { communitySchema } from "../../../../libs/contracts/src/community.js";
 import { meetupPageSchema } from "../../../../libs/contracts/src/meetup.js";
 import { meetup, meetupRsvp } from "../db/schema.js";
@@ -11,7 +12,7 @@ import { openTestApp } from "../testing/test-app.js";
 
 const path = "/api/me/communities/dashboard";
 
-it("returns private meetup priorities across active memberships, ordered before taking five per section", async () => {
+it("returns private meetup priorities across active memberships, ordered before taking the limit", async () => {
   const app = await openTestApp();
   try {
     const ownerEmail = "dashboard-owner@example.test";
@@ -93,16 +94,18 @@ it("returns private meetup priorities across active memberships, ordered before 
     }
     const page = await dashboard();
     expect(page.hasCommunities).toBe(true);
-    expect(page.upcoming.map(({ title }) => title)).toEqual(["East first", "North tie", "East tie", "Confirmed 4", "Confirmed 5"]);
+    expect(page.upcoming.map(({ title }) => title)).toEqual(["East first", "North tie", "East tie", "Confirmed 4", "Confirmed 5", "Confirmed 6"]);
     expect(page.upcoming[1]).toEqual({
       id: tiedNorth.id, title: tiedNorth.title, startAt: "2040-01-15T10:03:00.000Z", communityName: north.name, communitySlug: north.slug,
-      communityId: north.id, communityTheme: "grove", communityHasLogo: false,
+      communityId: north.id, communityTheme: "grove", communityHasLogo: false, durationMinutes: 60, ownAnswer: "no",
     });
-    expect(page.upcoming[0]).toMatchObject({ communityId: east.id, communityTheme: "plum", communityHasLogo: true, communityLogoVersion: eastLogoVersion });
-    expect(page.needsReply.map(({ title }) => title)).toEqual(["North plans", "East plans", "Proposal 4", "Proposal 5", "Proposal 6"]);
+    expect(page.upcoming[0]).toMatchObject({ communityId: east.id, communityTheme: "plum", communityHasLogo: true, communityLogoVersion: eastLogoVersion, ownAnswer: null, viewerIsOrganizer: true });
+    expect(page.needsReply.map(({ title }) => title)).toEqual(["North plans", "East plans", "Proposal 4", "Proposal 5", "Proposal 6", "Proposal 7"]);
+    expect([page.upcomingTotal, page.needsReplyTotal]).toEqual([6, 6]);
+    expect(page.needsReply.every((row) => row.ownAnswer === null && row.viewerIsOrganizer === undefined)).toBe(true);
     const northPage = meetupPageSchema.parse(await (await app.request(`/api/communities/${north.id}/meetups`, { cookie: viewer })).json());
     expect(northPage.items.map(({ id }) => id)).not.toContain(firstProposal.id);
-    expect(await dashboard(outsider)).toEqual({ hasCommunities: false, upcoming: [], needsReply: [], unreadAnnouncements: [], unreadCommunityChat: [] });
+    expect(await dashboard(outsider)).toEqual({ hasCommunities: false, upcoming: [], upcomingTotal: 0, needsReply: [], needsReplyTotal: 0, unreadAnnouncements: [], unreadCommunityChat: [] });
     expect((await app.request(path)).status).toBe(401);
 
     const detailPath = `/api/communities/${north.id}/meetups/${firstProposal.id}`;
@@ -123,9 +126,114 @@ it("returns private meetup priorities across active memberships, ordered before 
     const revoked = await dashboard();
     expect(revoked.upcoming.map(({ title }) => title)).toEqual(["East first", "East tie"]);
     expect(revoked.needsReply.map(({ title }) => title)).toEqual(["East plans"]);
+    expect([revoked.upcomingTotal, revoked.needsReplyTotal]).toEqual([2, 1]);
     expect((await app.request(detailPath, { cookie: viewer })).status).toBe(404);
     app.db.update(user).set({ status: "suspended" }).where(eq(user.id, account.id)).run();
     expect((await app.request(path, { cookie: viewer })).status).toBe(401);
+  } finally {
+    await app.close();
+  }
+});
+
+it("leaves out organizers on either side of a block, in that community only, and totals exactly what the lists would show", async () => {
+  const app = await openTestApp();
+  try {
+    const accountOf = (email: string) => {
+      const account = app.db.select({ id: user.id }).from(user).where(eq(user.email, email)).get();
+      if (!account) throw new Error("Missing dashboard fixture account");
+      return account.id;
+    };
+    const emails = { owner: "blocks-owner@example.test", viewer: "blocks-viewer@example.test", organizer: "blocks-organizer@example.test" };
+    const cookies = new Map<keyof typeof emails, string>();
+    for (const person of ["owner", "viewer", "organizer"] as const) {
+      await app.register(emails[person]);
+      cookies.set(person, await app.signIn(emails[person]));
+    }
+    const cookieOf = (person: keyof typeof emails) => cookies.get(person) ?? "";
+    async function createCommunity(name: string) {
+      const response = await app.request("/api/communities", {
+        cookie: cookieOf("owner"), headers: { "idempotency-key": randomUUID() },
+        json: { name, purpose: "Make plans", guidelines: "Be kind", displayName: "Owner", theme: "grove" },
+      });
+      expect(response.status).toBe(201);
+      const { id } = communitySchema.parse(await response.json());
+      const ownerMember = app.db.select({ id: membership.id }).from(membership).where(eq(membership.communityId, id)).get();
+      if (!ownerMember) throw new Error("Missing dashboard fixture owner");
+      const join = (person: "viewer" | "organizer") => {
+        const memberId = randomUUID();
+        app.db.insert(membership).values({ id: memberId, communityId: id, accountId: accountOf(emails[person]), displayName: person, role: "member", createdAt: new Date() }).run();
+        return memberId;
+      };
+      return { id, name, owner: ownerMember.id, viewer: join("viewer"), organizer: join("organizer") };
+    }
+    const north = await createCommunity("Blocks north");
+    const east = await createCommunity("Blocks east");
+    type Group = typeof north;
+    const base = Date.parse("2040-01-15T10:00:00Z");
+    let offset = 0;
+    function plan(group: Group, by: "owner" | "viewer" | "organizer", status: "proposed" | "confirmed", count = 1) {
+      for (let index = 0; index < count; index += 1) {
+        offset += 1;
+        app.db.insert(meetup).values({
+          id: randomUUID(), organizerId: group[by], title: `${group.name} ${by} ${status} ${offset}`, status, communityId: group.id,
+          createOperationKey: randomUUID(), createFingerprint: randomUUID(), description: "Private description",
+          startAt: new Date(base + offset * 60_000), planningZone: "UTC", durationMinutes: 90,
+          mode: "in-person", location: "Private address", meetingUrl: "", createdAt: new Date(), updatedAt: new Date(),
+        }).run();
+      }
+    }
+    // The organizer's come first, so a filter that ran after the limit would leave the lists short.
+    for (const status of ["confirmed", "proposed"] as const) {
+      plan(north, "organizer", status, 3);
+      plan(east, "organizer", status, 2);
+      plan(north, "viewer", status, 1);
+      plan(north, "owner", status, dashboardMeetupLimit - 1);
+      plan(east, "owner", status, 2);
+    }
+    async function dashboard(person: keyof typeof emails = "viewer") {
+      const response = await app.request(path, { cookie: cookieOf(person) });
+      expect(response.status).toBe(200);
+      const raw = await response.text();
+      const page = communitiesDashboardSchema.parse(JSON.parse(raw));
+      return { raw, page, totals: [page.upcomingTotal, page.needsReplyTotal] };
+    }
+    const block = (group: Group, blocker: "viewer" | "organizer", blocked: boolean) => {
+      app.db.transaction((tx) => directMessageBlocks.setBlocked?.(tx, {
+        communityId: group.id, blockerId: group[blocker], blockedId: group[blocker === "viewer" ? "organizer" : "viewer"], blocked,
+      }));
+    };
+    const ofOrganizer = (group: Group) => new RegExp(`${group.name} organizer`);
+
+    const open = await dashboard();
+    // 3 + 2 + 1 + 19 + 2 confirmed; the viewer's own proposal does not ask the viewer.
+    expect(open.totals).toEqual([27, 26]);
+    expect([open.page.upcoming.length, open.page.needsReply.length]).toEqual([dashboardMeetupLimit, dashboardMeetupLimit]);
+    expect(open.page.upcoming[0]?.durationMinutes).toBe(90);
+    expect(open.raw).toMatch(ofOrganizer(north));
+
+    for (const blocker of ["viewer", "organizer"] as const) {
+      block(north, blocker, true);
+      const blocked = await dashboard();
+      expect(blocked.totals, blocker).toEqual([24, 23]);
+      // The lists fill up again from what is left, and the other community is untouched.
+      expect([blocked.page.upcoming.length, blocked.page.needsReply.length], blocker).toEqual([dashboardMeetupLimit, dashboardMeetupLimit]);
+      expect(blocked.raw, blocker).not.toMatch(ofOrganizer(north));
+      expect(blocked.page.upcoming.filter(({ title }) => ofOrganizer(east).test(title)), blocker).toHaveLength(2);
+      expect(blocked.page.needsReply.filter(({ title }) => ofOrganizer(east).test(title)), blocker).toHaveLength(2);
+      // The other side of the same block loses the viewer's, and a bystander loses nothing.
+      expect((await dashboard("organizer")).raw, blocker).not.toMatch(/Blocks north viewer/);
+      expect((await dashboard("owner")).totals, blocker).toEqual([27, 6]);
+      block(north, blocker, false);
+      expect((await dashboard()).raw, blocker).toBe(open.raw);
+    }
+
+    // Leaving or being suspended takes a community's rows and its part of the totals together.
+    for (const status of ["suspended", "revoked"] as const) {
+      app.db.update(membership).set({ status }).where(eq(membership.id, north.viewer)).run();
+      const without = await dashboard();
+      expect(without.totals, status).toEqual([4, 4]);
+      expect(without.raw, status).not.toContain("Blocks north");
+    }
   } finally {
     await app.close();
   }

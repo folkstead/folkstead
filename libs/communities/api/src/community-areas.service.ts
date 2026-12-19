@@ -54,7 +54,7 @@ export class CommunityAreasService {
   dashboard(accountId: string): CommunitiesDashboard {
     return this.db.transaction((tx) => {
       const rows = this.activeMemberships(tx, accountId);
-      const page: CommunitiesDashboard = { hasCommunities: rows.length > 0, upcoming: [], needsReply: [], unreadAnnouncements: [], unreadCommunityChat: [] };
+      const page: CommunitiesDashboard = { hasCommunities: rows.length > 0, upcoming: [], upcomingTotal: 0, needsReply: [], needsReplyTotal: 0, unreadAnnouncements: [], unreadCommunityChat: [] };
       for (const source of this.sources) {
         if (!source.dashboard) continue;
         const members = rows.filter((row) => areaEnabled(row.community, source.area)).map((row) => ({ ...row.member, community: row.community }));

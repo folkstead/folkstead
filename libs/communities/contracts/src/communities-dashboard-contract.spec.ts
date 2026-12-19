@@ -5,9 +5,9 @@ import { communitiesDashboardSchema, dashboardMeetupLimit } from "./index.js";
 const community = (extra: object = {}) => ({
   communityId: randomUUID(), communityName: "North", communitySlug: "north", communityTheme: "grove", communityHasLogo: false, ...extra,
 });
-const meetup = (extra: object = {}) => ({ id: randomUUID(), title: "Walk", startAt: "2040-01-15T10:00:00.000Z", ...community(), ...extra });
+const meetup = (extra: object = {}) => ({ id: randomUUID(), title: "Walk", startAt: "2040-01-15T10:00:00.000Z", durationMinutes: 60, ownAnswer: null, ...community(), ...extra });
 const response = (extra: object = {}) => ({
-  hasCommunities: true, upcoming: [meetup()], needsReply: [meetup()], unreadAnnouncements: [community()], unreadCommunityChat: [community()], ...extra,
+  hasCommunities: true, upcoming: [meetup()], upcomingTotal: 1, needsReply: [meetup()], needsReplyTotal: 1, unreadAnnouncements: [community()], unreadCommunityChat: [community()], ...extra,
 });
 
 it("accepts a full response, and an empty one", () => {
@@ -41,4 +41,24 @@ it("rejects a row that carries a key it should not, such as a storage key", () =
   expect(communitiesDashboardSchema.safeParse(response({ upcoming: [meetup({ storageKey: "logos/x" })] })).success).toBe(false);
   expect(communitiesDashboardSchema.safeParse(response({ unreadAnnouncements: [community({ storageKey: "logos/x" })] })).success).toBe(false);
   expect(communitiesDashboardSchema.safeParse(response({ unreadCommunityChat: [community({ storageKey: "logos/x" })] })).success).toBe(false);
+});
+
+it("accepts the member's answer, and whether they organize the meetup only when they do", () => {
+  for (const ownAnswer of ["yes", "maybe", "no", null]) {
+    expect(communitiesDashboardSchema.safeParse(response({ upcoming: [meetup({ ownAnswer, viewerIsOrganizer: true })] })).success, String(ownAnswer)).toBe(true);
+  }
+  expect(communitiesDashboardSchema.safeParse(response({ upcoming: [meetup({ ownAnswer: "perhaps" })] })).success).toBe(false);
+  expect(communitiesDashboardSchema.safeParse(response({ upcoming: [meetup({ viewerIsOrganizer: false })] })).success).toBe(false);
+});
+
+it("accepts a total larger than the list, but not a negative one", () => {
+  expect(communitiesDashboardSchema.safeParse(response({ upcomingTotal: 48, needsReplyTotal: 21 })).success).toBe(true);
+  expect(communitiesDashboardSchema.safeParse(response({ upcomingTotal: -1 })).success).toBe(false);
+});
+
+it("reads a response from a server that has no answers or totals yet", () => {
+  const old = { id: randomUUID(), title: "Walk", startAt: "2040-01-15T10:00:00.000Z", ...community() };
+  expect(communitiesDashboardSchema.safeParse(
+    { hasCommunities: true, upcoming: [old], needsReply: [old], unreadAnnouncements: [], unreadCommunityChat: [] },
+  ).success).toBe(true);
 });

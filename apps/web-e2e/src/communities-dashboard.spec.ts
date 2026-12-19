@@ -4,7 +4,7 @@ import { chatMessageSchema, chatReadPositionSchema } from "../../../libs/contrac
 import { communitiesSchema } from "../../../libs/contracts/src/community.js";
 import { meetupWriteResultSchema } from "../../../libs/contracts/src/meetup.js";
 import { memberAccessListSchema } from "#members/contracts";
-import { backLink, createCommunity, goToYourCommunities, invite, join, signIn, signOut, signUp } from "./fixtures.js";
+import { backLink, createCommunity, createCommunityWithApi, goToYourCommunities, invite, inviteWithApi, join, joinWithApi, signIn, signOut, signUp } from "./fixtures.js";
 
 const dashboardPath = "/communities/dashboard";
 const dashboardApi = "**/api/me/communities/dashboard";
@@ -33,7 +33,7 @@ async function propose(page: Page, communityName: string, title: string) {
   return { id, path: `${communityPath}/meetups/${id}`, communityPath, slug: community.slug, headers };
 }
 
-/** A meetup row is one link holding its time, community mark, title and community name; find it by its title text. */
+/** A meetup row is one link holding its time, title, community and the member's reply; find it by its title text. */
 function meetupRow(section: Locator, title: string) {
   return section.getByRole("link").filter({ has: section.page().getByText(title, { exact: true }) });
 }
@@ -87,11 +87,10 @@ test("opens the private dashboard, recovers from failed refreshes and discards a
   await dashboard.press("Enter");
   await expect(page).toHaveTitle("Communities Dashboard · Folkstead");
   await backLink(page, "Back to Your Communities");
-  const upcoming = page.getByRole("region", { name: "Upcoming Meetups", exact: true });
-  const needsReply = page.getByRole("region", { name: "Needs Your Reply", exact: true });
-  await expect(upcoming.getByText("No upcoming meetups.", { exact: true })).toBeVisible();
-  await expect(needsReply.getByText("No meetups need your reply.", { exact: true })).toBeVisible();
-  await expect(page.getByRole("region", { name: "Unread Announcements", exact: true }).getByText("You’re caught up.", { exact: true })).toBeVisible();
+  const week = page.getByRole("region", { name: "Your Week", exact: true });
+  await expect(week.getByRole("heading", { name: "No upcoming meetups", exact: true })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Unread", exact: true }).getByText("You’re caught up.", { exact: true })).toBeVisible();
+  await expect(page.getByText("You’re all caught up.", { exact: true })).toBeVisible();
   // Opening the page asks for the whole dashboard once.
   await expect.poll(() => opened).toEqual([dashboardRequestUrl]);
 
@@ -106,21 +105,22 @@ test("opens the private dashboard, recovers from failed refreshes and discards a
   await expect(page.getByRole("alert")).toHaveText("We couldn’t refresh this page.");
   await expect(page.getByRole("alert")).toHaveCount(1);
   await expect(page.getByRole("button", { name: "Try again", exact: true })).toHaveCount(1);
-  await expect(upcoming.getByText("No upcoming meetups.", { exact: true })).toBeVisible();
+  await expect(week.getByRole("heading", { name: "No upcoming meetups", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Try again", exact: true }).click();
-  const link = meetupRow(upcoming, title);
+  const link = meetupRow(week, title);
   await expect(link.getByText(title, { exact: true })).toHaveCSS("font-size", "17px");
-  await expect(link.locator(".dashboard-row-body")).toHaveCSS("row-gap", "4px");
-  await expect(upcoming.getByText(communityName, { exact: true })).toBeVisible();
-  await expect(upcoming.locator("time")).toHaveAttribute("datetime", "2040-01-15T10:00:00.000Z");
-  await expect(upcoming.locator("time")).toHaveCSS("font-size", "13px");
-  await expect(upcoming.locator("time")).toHaveText(/7:00.*PM/);
+  await expect(week.getByText(communityName, { exact: true })).toBeVisible();
+  await expect(week.locator("time")).toHaveAttribute("datetime", "2040-01-15T10:00:00.000Z");
+  await expect(week.locator("time")).toHaveCSS("font-size", "13px");
+  await expect(week.locator("time")).toHaveText(/7:00.*PM/);
   // Days are named in the viewer's zone (Tokyo), and each row wears its community's palette.
-  await expect(upcoming.getByRole("heading", { level: 3 })).toHaveText("Sunday, Jan 15, 2040");
+  await expect(week.getByRole("heading", { level: 3 })).toHaveText("Sunday Jan 15, 2040");
+  await expect(week.getByRole("list", { name: "Sunday Jan 15, 2040", exact: true })).toBeVisible();
   await expect(link.locator(".community-mark")).toHaveAttribute("data-theme", "clay");
   await expect(link.locator(".community-mark .mark")).toHaveText("D");
-  await expect(upcoming.locator(".section-heading-count")).toHaveText(/1\s*1 meetup/);
-  await expect(link.locator(".chip")).toHaveCount(0);
+  await expect(link.locator(".chip")).toHaveText("Organizing");
+  await expect(link).toHaveAccessibleName(/^7:00.PM Garden planning Dashboard Garden Organizing$/);
+  await expect(page.getByText("1 meetup coming up", { exact: true })).toBeVisible();
   await expect(link).toHaveAttribute("href", `/c/${slug}/meetups/${id}`);
   await link.press("Enter");
   await expect(page.getByRole("heading", { name: title, exact: true })).toBeVisible();
@@ -129,7 +129,7 @@ test("opens the private dashboard, recovers from failed refreshes and discards a
     headers: headers(), data: { ...schedule, title: updatedTitle, expectedVersion: 2 },
   })).status()).toBe(200);
   await page.goBack();
-  const updatedLink = meetupRow(upcoming, updatedTitle);
+  const updatedLink = meetupRow(week, updatedTitle);
   await expect(updatedLink).toBeVisible();
   await expect(link).toHaveCount(0);
   expect(await page.locator("body").evaluate((body) => body.scrollWidth <= window.innerWidth)).toBe(true);
@@ -161,7 +161,7 @@ test("opens the private dashboard, recovers from failed refreshes and discards a
     await oldSession.captured;
     // A refresh keeps what is on screen and marks it busy; nothing is replaced by a placeholder.
     await expect(updatedLink).toBeVisible();
-    await expect(upcoming).toHaveAttribute("aria-busy", "true");
+    await expect(week).toHaveAttribute("aria-busy", "true");
     await expect(refresh).toHaveAttribute("aria-busy", "true");
     await expect(refresh).toBeDisabled();
     await signOut(page);
@@ -212,7 +212,7 @@ test("retries the whole dashboard once, resumes each feed, and removes links aft
     await expect(member.getByRole("alert")).toHaveCount(1);
     const retry = member.getByRole("button", { name: "Try again", exact: true });
     await expect(retry).toHaveCount(1);
-    await expect(member.getByRole("region", { name: "Needs Your Reply" })).toHaveCount(0);
+    await expect(member.getByRole("region", { name: "Your Week" })).toHaveCount(0);
     await expect.poll(() => requests).toEqual([dashboardRequestUrl]);
     await member.unroute(dashboardApi, unavailable);
     const pendingDashboard = await holdNextDashboardResponse(member);
@@ -225,17 +225,17 @@ test("retries the whole dashboard once, resumes each feed, and removes links aft
     }
     await pendingDashboard.completed;
     await expect.poll(() => requests).toEqual([dashboardRequestUrl, dashboardRequestUrl]);
-    const needsReply = member.getByRole("region", { name: "Needs Your Reply" });
-    const link = meetupRow(needsReply, title);
+    const week = member.getByRole("region", { name: "Your Week" });
+    const link = meetupRow(week, title);
     await expect(link).toBeVisible();
     await expect(link.locator(".chip")).toHaveText("Reply");
     await expect(member.getByRole("alert")).toHaveCount(0);
-    const announcements = member.getByRole("region", { name: "Unread Announcements" });
-    const chats = member.getByRole("region", { name: "Unread Community Chat" });
-    const announcementLink = announcements.getByRole("link", { name: `${communityName}, Announcements`, exact: true });
-    const chatLink = chats.getByRole("link", { name: `${communityName}, Community Chat`, exact: true });
+    // One row for the community, which opens the first of its unread feeds.
+    const unread = member.getByRole("region", { name: "Unread", exact: true });
+    const announcementLink = unread.getByRole("link", { name: `${communityName} Announcements · Community Chat`, exact: true });
+    const chatLink = unread.getByRole("link", { name: `${communityName} Community Chat`, exact: true });
     await expect(announcementLink).toHaveAttribute("href", `/c/${slug}/chat/announcements`);
-    await expect(chatLink).toHaveAttribute("href", `/c/${slug}/chat`);
+    await expect(unread.getByRole("link")).toHaveCount(1);
 
     await announcementLink.press("Enter");
     await expect(member).toHaveURL(new RegExp(`/c/${slug}/chat/announcements$`));
@@ -244,8 +244,8 @@ test("retries the whole dashboard once, resumes each feed, and removes links aft
     await expect.poll(async () => chatReadPositionSchema.parse(await (await member.request.get(announcementFeedPath + "/read")).json()).sequence)
       .toBe(announcement.sequence);
     await member.goBack();
-    await expect(announcements.getByText("You’re caught up.", { exact: true })).toBeVisible();
-    await expect(chatLink).toBeVisible();
+    await expect(chatLink).toHaveAttribute("href", `/c/${slug}/chat`);
+    await expect(unread.getByRole("link")).toHaveCount(1);
     await chatLink.press("Enter");
     await expect(member).toHaveURL(new RegExp(`/c/${slug}/chat$`));
     await expect(member.getByText("New messages", { exact: true })).toBeVisible();
@@ -253,13 +253,11 @@ test("retries the whole dashboard once, resumes each feed, and removes links aft
     await expect.poll(async () => chatReadPositionSchema.parse(await (await member.request.get(chatFeedPath + "/read")).json()).sequence)
       .toBe(chatMessage.sequence);
     await member.goBack();
-    await expect(chats.getByText("You’re caught up.", { exact: true })).toBeVisible();
-    await expect(announcements.getByText("You’re caught up.", { exact: true })).toBeVisible();
+    await expect(unread.getByText("You’re caught up.", { exact: true })).toBeVisible();
     await post(announcementFeedPath, "Another unread update.");
     await post(chatFeedPath, "Another unread chat update.");
     await member.getByRole("button", { name: "Refresh", exact: true }).click();
     await expect(announcementLink).toBeVisible();
-    await expect(chatLink).toBeVisible();
 
     const response = await page.request.get(`${communityPath}/members/access`);
     const roster = memberAccessListSchema.parse(await response.json());
@@ -276,8 +274,73 @@ test("retries the whole dashboard once, resumes each feed, and removes links aft
     })).toBe("visible");
     await expect(member.getByRole("heading", { name: "No communities yet", exact: true })).toBeVisible();
     await expect(link).toHaveCount(0);
-    await expect(announcementLink).toHaveCount(0);
-    await expect(chatLink).toHaveCount(0);
+    await expect(unread.getByRole("link")).toHaveCount(0);
+  } finally {
+    await memberContext.close();
+  }
+});
+
+test("keeps the time gutter aligned and nothing sideways with long names, filters to replies, and gives Unread its own column", async ({ page, browser }) => {
+  test.setTimeout(90_000);
+  const memberContext = await browser.newContext();
+  try {
+    const member = await memberContext.newPage();
+    const memberEmail = "dashboard-agenda-member@example.test";
+    const names = ["Dashboard Riverside Neighborhood Gardening and Supper Society", "Dashboard Walkers"];
+    await signUp(page, "dashboard-agenda-owner@example.test");
+    for (const [index, name] of names.entries()) {
+      const community = await createCommunityWithApi(page, name, "Agenda owner");
+      const invitation = await inviteWithApi(page, community.id, memberEmail);
+      if (index === 0) await signUp(member, memberEmail);
+      await joinWithApi(member, invitation, "Agenda member");
+    }
+    const [garden, walkers] = names;
+    if (!garden || !walkers) throw new Error("Expected two community names");
+    const longTitle = "A very long walk by the river through the neighborhood gardens and around the public market before sunset";
+    const confirmed = await propose(page, walkers, longTitle);
+    expect((await page.request.post(`${confirmed.path}/confirm`, { headers: confirmed.headers(), data: { expectedVersion: 1 } })).status()).toBe(200);
+    const asked = await propose(page, garden, "Supper");
+    expect((await page.request.post(`${asked.communityPath}/chat/community/messages`, { headers: asked.headers(), data: { body: "Bring a chair." } })).status()).toBe(201);
+
+    await member.setViewportSize({ width: 320, height: 700 });
+    await member.goto(dashboardPath);
+    const week = member.getByRole("region", { name: "Your Week", exact: true });
+    const unread = member.getByRole("region", { name: "Unread", exact: true });
+    const rows = week.getByRole("link");
+    await expect(rows).toHaveCount(2);
+    await expect(member.getByText("1 reply needed · 1 meetup coming up · unread in 1 community", { exact: true })).toBeVisible();
+    const fits = () => member.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
+    const gutters = async () => new Set(await week.locator(".agenda-body").evaluateAll((bodies) => bodies.map((body) => body.getBoundingClientRect().x)));
+    expect(await gutters()).toHaveProperty("size", 1);
+    expect(await fits()).toBe(true);
+    await expect(week.locator(".calendar-tile")).toHaveCount(0);
+    for (const row of await member.locator(".dashboard-grid :is(a, button)").all()) expect((await row.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+    // Wider letters, as another system's font has, and text at twice its size.
+    for (const content of ["* { letter-spacing: .08em !important; }", ":root { font-size: 200%; }"]) {
+      const style = await member.addStyleTag({ content });
+      expect(await gutters()).toHaveProperty("size", 1);
+      expect(await fits(), content).toBe(true);
+      await style.evaluate((element) => element.remove());
+    }
+
+    const show = member.getByRole("group", { name: "Show", exact: true });
+    await show.getByRole("button", { name: "Needs reply 1 meetup", exact: true }).click();
+    await expect(rows).toHaveCount(1);
+    await expect(rows.locator(".chip")).toHaveText("Reply");
+    await expect(rows).toContainText("Supper");
+    await expect(unread).toHaveCount(0);
+    await show.getByRole("button", { name: "Unread 1 community", exact: true }).click();
+    await expect(week).toHaveCount(0);
+    await expect(unread.getByRole("link", { name: `${garden} Community Chat`, exact: true })).toBeVisible();
+    expect(await fits()).toBe(true);
+
+    // Wider screens have no Unread view: it sits beside the agenda.
+    await member.setViewportSize({ width: 1280, height: 800 });
+    await expect(show.getByRole("button")).toHaveCount(2);
+    const [left, right] = await Promise.all([week.boundingBox(), unread.boundingBox()]);
+    if (!left || !right) throw new Error("Expected the agenda and Unread");
+    expect(right.x).toBeGreaterThan(left.x + left.width);
+    expect(Math.abs(right.y - left.y)).toBeLessThan(8);
   } finally {
     await memberContext.close();
   }

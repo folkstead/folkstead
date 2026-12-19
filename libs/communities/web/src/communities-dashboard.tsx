@@ -1,9 +1,14 @@
 import { Link, useRouter } from "@tanstack/react-router";
 import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import { communitiesDashboardSchema, dashboardMeetupLimit } from "#communities/contracts";
-import type { CommunitiesDashboard, DashboardMeetup, DashboardUnreadCommunities } from "#communities/contracts";
-import { Button, ChevronIcon, Chip, EmptyState, InlineError, PageHeader, SectionHeading, Skeleton, SkeletonList, SkeletonRegion } from "@folkstead/ui/controls";
-import { api, ApiError, CommunityMark, communityLogo, groupByDay, localZone, rememberCount, sessionSchema, skeletonCount, useNow } from "#platform/web";
+import type { CommunitiesDashboard } from "#communities/contracts";
+import { Button, ChevronIcon, EmptyState, InlineError, PageHeader, SectionHeading, Skeleton, SkeletonList, SkeletonRegion, UnreadCount } from "@folkstead/ui/controls";
+import { usePhone } from "@folkstead/ui/media-query";
+import { Agenda, AgendaSkeleton, api, ApiError, CommunityMark, communityLogo, rememberCount, ReplyChip, sessionSchema, skeletonCount } from "#platform/web";
+import type { AgendaRow, ReplyState } from "#platform/web";
+import { mergeUnread, mergeWeek, weekTotals } from "./your-week";
+import type { WeekMeetup } from "./your-week";
+
 /**
  * `refreshing` keeps the last data on screen while a newer copy loads; a skeleton shows only when there is none.
  * `outdated` is a failed refresh: the data stays on screen, with a way to try again.
@@ -19,93 +24,108 @@ function keepData(load: DashboardLoad): DashboardLoad {
 }
 const dashboardPath = "/api/me/communities/dashboard";
 
-function sectionCount(count: number | undefined, singular: string, plural: string) {
-  return count ? { value: count, label: `${count} ${count === 1 ? singular : plural}` } : undefined;
+type View = "agenda" | "needs-reply" | "unread";
+
+/** A number and its noun, which stand out and stay on one line. */
+function Count({ value, one, many }: { value: number; one: string; many: string }) {
+  return <b>{value}{"\u00a0"}{value === 1 ? one : many}</b>;
 }
 
-/** The community's own mark in its palette, as in the community switcher. */
-function RowMark({ row }: { row: DashboardUnreadCommunities[number] }) {
-  const logo = communityLogo({ id: row.communityId, hasLogo: row.communityHasLogo, logoVersion: row.communityLogoVersion });
+/** What waits across the communities, in one sentence. A part with nothing to say is left out. */
+function WeekSummary({ data }: { data: CommunitiesDashboard }) {
+  const totals = weekTotals(data);
+  const unread = mergeUnread(data).length;
+  const parts = [
+    totals.needsReply > 0 && <Fragment key="replies"><Count value={totals.needsReply} one="reply" many="replies" /> needed</Fragment>,
+    totals.upcoming > 0 && <Fragment key="meetups"><Count value={totals.upcoming} one="meetup" many="meetups" /> coming up</Fragment>,
+    unread > 0 && <Fragment key="unread">unread in <Count value={unread} one="community" many="communities" /></Fragment>,
+  ].filter((part) => part !== false);
+  if (parts.length === 0) return <>You’re all caught up.</>;
+  return <>{parts.map((part, index) => <Fragment key={index}>{index > 0 && " · "}{part}</Fragment>)}</>;
+}
+
+/** The segmented switch, with the server's totals. Unread has its own column on wider screens, so it is a view only on phones. */
+function ViewSwitch({ view, data, phone, onChange }: { view: View; data: CommunitiesDashboard | undefined; phone: boolean; onChange: (view: View) => void }) {
+  const needsReply = data ? weekTotals(data).needsReply : 0;
+  const unread = data ? mergeUnread(data).length : 0;
+  const options: { value: View; label: string; count: number; one: string; many: string }[] = [
+    { value: "agenda", label: "Agenda", count: 0, one: "", many: "" },
+    { value: "needs-reply", label: "Needs reply", count: needsReply, one: "meetup", many: "meetups" },
+  ];
+  if (phone) options.push({ value: "unread", label: "Unread", count: unread, one: "community", many: "communities" });
   return (
-    <span className="community-mark" data-theme={row.communityTheme}>
-      <CommunityMark name={row.communityName} logo={logo} />
-    </span>
+    <div className="segmented dashboard-views" role="group" aria-label="Show">
+      {options.map(({ value, label, count, one, many }) => (
+        <button key={value} type="button" aria-pressed={value === view} onClick={() => onChange(value)}>
+          {label}
+          {count > 0 && <><UnreadCount>{count > 99 ? "99+" : count}</UnreadCount><span className="sr-only"> {count} {count === 1 ? one : many}</span></>}
+        </button>
+      ))}
+    </div>
   );
 }
 
-function MeetupSection({ id, title, entries, empty, busy, reply }: {
-  id: string;
-  title: string;
-  /** Undefined while the dashboard loads. */
-  entries: DashboardMeetup[] | undefined;
-  empty: string;
-  busy: boolean;
-  /** Marks each row as waiting for the member's answer. */
-  reply?: boolean;
-}) {
-  const zone = localZone();
-  const now = useNow();
-  const time = new Intl.DateTimeFormat(undefined, { timeZone: zone, hour: "numeric", minute: "2-digit" });
-  return (
-    <section className="stack-tight" aria-labelledby={id} aria-busy={busy || undefined}>
-      <SectionHeading count={sectionCount(entries?.length, "meetup", "meetups")}><h2 id={id}>{title}</h2></SectionHeading>
-      {entries === undefined ? <SkeletonList label={`Loading ${title.toLowerCase()}`} count={skeletonCount(id, undefined, dashboardMeetupLimit)} className="item-rows dashboard-rows">
-        {(index) => <a aria-hidden="true" className="dashboard-row dashboard-row--meetup">
-          <span className="community-mark"><Skeleton width={24} height={24} /></span>
-          <span className="dashboard-row-body">
-            <span className="item-title"><Skeleton shape="inline" width={index % 2 ? "45%" : "60%"} /></span>
-            <span className="meta"><Skeleton shape="inline" width={index % 2 ? "30%" : "40%"} /></span>
-          </span>
-          <span className="dashboard-time meta"><Skeleton shape="inline" width="4em" /></span>
-        </a>}
-      </SkeletonList> : entries.length ? <div className="dashboard-agenda">
-        {groupByDay(entries, zone, now).map(({ heading, rows }, index) => (
-          <Fragment key={index}>
-            <h3 className="dashboard-day caption">{heading}</h3>
-            <ul className="item-rows dashboard-rows">
-              {rows.map((row) => (
-                <li key={row.id}>
-                  <Link className="dashboard-row dashboard-row--meetup" to="/c/$slug/meetups/$meetupId" params={{ slug: row.communitySlug, meetupId: row.id }}>
-                    <RowMark row={row} />
-                    <span className="dashboard-row-body">
-                      <span className="item-title">{row.title}</span>
-                      <span className="meta">{row.communityName}</span>
-                    </span>
-                    <time className="dashboard-time meta" dateTime={row.startAt}>{time.format(new Date(row.startAt))}</time>
-                    {reply && <Chip tone="accent">Reply</Chip>}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </Fragment>
-        ))}
-      </div> : <p className="hint">{empty}</p>}
-    </section>
-  );
+function agendaRow({ meetup, needsReply }: WeekMeetup): AgendaRow {
+  const reply: ReplyState | undefined = needsReply ? "needed" : meetup.viewerIsOrganizer ? "organizing" : meetup.ownAnswer ?? undefined;
+  return {
+    id: meetup.id,
+    startAt: meetup.startAt,
+    title: meetup.title,
+    link: <Link to="/c/$slug/meetups/$meetupId" params={{ slug: meetup.communitySlug, meetupId: meetup.id }} />,
+    community: {
+      id: meetup.communityId, name: meetup.communityName, theme: meetup.communityTheme, hasLogo: meetup.communityHasLogo,
+      ...(meetup.communityLogoVersion && { logoVersion: meetup.communityLogoVersion }),
+    },
+    ...(reply && { chip: <ReplyChip state={reply} /> }),
+  };
 }
 
-function UnreadSection({ id, feedName, to, unread, busy }: {
-  id: string;
-  feedName: "Announcements" | "Community Chat";
-  to: "/c/$slug/chat/announcements" | "/c/$slug/chat";
+function WeekAgenda({ data, replies }: { data: CommunitiesDashboard; replies: boolean }) {
+  if (replies) {
+    const total = weekTotals(data).needsReply;
+    if (data.needsReply.length === 0) return <EmptyState title="No replies needed" headingLevel={3}>Meetups that need your answer show here.</EmptyState>;
+    return <>
+      <Agenda rows={data.needsReply.map((meetup) => agendaRow({ meetup, needsReply: true }))} />
+      {total > data.needsReply.length && <p className="hint dashboard-cut">Showing the next {data.needsReply.length} of {total}. More appear as you reply.</p>}
+    </>;
+  }
+  const { meetups, cut } = mergeWeek(data);
+  if (meetups.length === 0) return <EmptyState title="No upcoming meetups" headingLevel={3}>Meetups from all your communities show here.</EmptyState>;
+  return <>
+    <Agenda rows={meetups.map(agendaRow)} />
+    {cut && <p className="hint dashboard-cut">This list ends here. Open a community to see its later meetups.</p>}
+  </>;
+}
+
+function UnreadSection({ data, busy }: {
   /** Undefined while the dashboard loads. */
-  unread: DashboardUnreadCommunities | undefined;
+  data: CommunitiesDashboard | undefined;
   busy: boolean;
 }) {
+  const unread = data && mergeUnread(data);
+  const count = unread?.length;
   return (
-    <section className="stack-tight" aria-labelledby={id} aria-busy={busy || undefined}>
-      <SectionHeading count={sectionCount(unread?.length, "community", "communities")}><h2 id={id}>Unread {feedName}</h2></SectionHeading>
-      {unread === undefined ? <SkeletonList label={`Loading unread ${feedName.toLowerCase()}`} count={skeletonCount(id, undefined)} className="item-rows dashboard-rows">
+    <section className="dashboard-unread" aria-labelledby="dashboard-unread" aria-busy={busy || undefined}>
+      <SectionHeading {...(count && { count: { value: count, label: `${count} ${count === 1 ? "community" : "communities"}` } })}><h2 id="dashboard-unread">Unread</h2></SectionHeading>
+      {unread === undefined ? <SkeletonList label="Loading unread" count={skeletonCount("dashboard-unread", undefined)} className="panel item-rows dashboard-rows">
         {(index) => <a aria-hidden="true" className="dashboard-row">
           <span className="community-mark"><Skeleton width={28} height={28} /></span>
-          <span className="dashboard-row-body"><span className="item-title"><Skeleton shape="inline" width={index % 2 ? "48%" : "62%"} /></span></span>
+          <span className="dashboard-row-body">
+            <span className="item-title"><Skeleton shape="inline" width={index % 2 ? "48%" : "62%"} /></span>
+            <span className="meta"><Skeleton shape="inline" width={index % 2 ? "40%" : "70%"} /></span>
+          </span>
         </a>}
-      </SkeletonList> : unread.length ? <ul className="item-rows dashboard-rows">
-        {unread.map((row) => (
-          <li key={row.communitySlug}>
-            <Link className="dashboard-row" to={to} params={{ slug: row.communitySlug }} aria-label={`${row.communityName}, ${feedName}`}>
-              <RowMark row={row} />
-              <span className="dashboard-row-body"><span className="item-title">{row.communityName}</span></span>
+      </SkeletonList> : unread.length ? <ul className="panel item-rows dashboard-rows">
+        {unread.map(({ community, announcements, chat }) => (
+          <li key={community.communityId}>
+            <Link className="dashboard-row" to={announcements ? "/c/$slug/chat/announcements" : "/c/$slug/chat"} params={{ slug: community.communitySlug }}>
+              <span className="community-mark" data-theme={community.communityTheme}>
+                <CommunityMark name={community.communityName} logo={communityLogo({ id: community.communityId, hasLogo: community.communityHasLogo, logoVersion: community.communityLogoVersion })} />
+              </span>
+              <span className="dashboard-row-body">
+                <span className="item-title">{community.communityName}</span>
+                <span className="meta">{[announcements && "Announcements", chat && "Community Chat"].filter(Boolean).join(" · ")}</span>
+              </span>
               <ChevronIcon />
             </Link>
           </li>
@@ -117,6 +137,8 @@ function UnreadSection({ id, feedName, to, unread, busy }: {
 
 export function CommunitiesDashboardPage({ accountId }: { accountId: string }) {
   const router = useRouter();
+  const phone = usePhone();
+  const [chosenView, setView] = useState<View>("agenda");
   const [load, setLoad] = useState<DashboardLoad>({ status: "loading" });
   const request = useRef<AbortController | undefined>(undefined);
   const refresh = useCallback(async (scope: "initial" | "refresh" | "retry" = "refresh") => {
@@ -145,10 +167,8 @@ export function CommunitiesDashboardPage({ accountId }: { accountId: string }) {
       }
       const data = await api(dashboardPath, communitiesDashboardSchema, { signal: controller.signal, cache: "no-store" });
       if (!isCurrent()) return;
-      rememberCount("upcoming-meetups", undefined, data.upcoming.length);
-      rememberCount("needs-your-reply", undefined, data.needsReply.length);
-      rememberCount("unread-announcements", undefined, data.unreadAnnouncements.length);
-      rememberCount("unread-community-chat", undefined, data.unreadCommunityChat.length);
+      rememberCount("your-week", undefined, mergeWeek(data).meetups.length);
+      rememberCount("dashboard-unread", undefined, mergeUnread(data).length);
       setLoad({ status: "ready", data });
     } catch (error) {
       if (!isCurrent()) return;
@@ -194,10 +214,17 @@ export function CommunitiesDashboardPage({ accountId }: { accountId: string }) {
   const holding = load.status === "loading";
   const data = loadedData(load);
   const refreshing = load.status === "refreshing";
+  const view = chosenView === "unread" && !phone ? "agenda" : chosenView;
   return (
     <>
       <PageHeader title="Communities Dashboard" back={{ label: "Your Communities", link: <Link to="/communities" /> }}
-        actions={[{ label: "Refresh", icon: "refresh", variant: "quiet", pending: holding || refreshing, onSelect: () => void refresh() }]}>What’s coming up and what’s new across your communities.</PageHeader>
+        actions={[{ label: "Refresh", icon: "refresh", variant: "quiet", pending: holding || refreshing, onSelect: () => void refresh() }]}
+        details={<div className="dashboard-lead">
+          <h2 className="display" id="your-week">Your Week</h2>
+          <p className="dashboard-summary">
+            {data?.hasCommunities ? <WeekSummary data={data} /> : holding ? <Skeleton shape="inline" width="16em" /> : "What’s coming up and what’s new across your communities."}
+          </p>
+        </div>} />
       {holding && <SkeletonRegion label="Loading dashboard" />}
       {(load.status === "error" || load.status === "retrying") && <div className="panel">
         <div className="row">
@@ -205,7 +232,7 @@ export function CommunitiesDashboardPage({ accountId }: { accountId: string }) {
           <Button variant="secondary" pending={load.status === "retrying"} onClick={() => void refresh("retry")}>Try again</Button>
         </div>
       </div>}
-      {load.status === "outdated" && <div className="row">
+      {load.status === "outdated" && <div className="row dashboard-outdated">
         <InlineError>We couldn’t refresh this page.</InlineError>
         <Button variant="quiet" onClick={() => void refresh()}>Try again</Button>
       </div>}
@@ -214,17 +241,13 @@ export function CommunitiesDashboardPage({ accountId }: { accountId: string }) {
           Join or create a community to see its meetups and messages here.
         </EmptyState>
       )}
-      {(holding || data?.hasCommunities) && <div className="stack dashboard-grid" aria-hidden={holding || undefined}>
-        <div className="panel dashboard-upcoming">
-          <MeetupSection id="upcoming-meetups" title="Upcoming Meetups" entries={data?.upcoming} empty="No upcoming meetups." busy={refreshing} />
-        </div>
-        <div className="panel panel--accent-top dashboard-replies">
-          <MeetupSection id="needs-your-reply" title="Needs Your Reply" entries={data?.needsReply} empty="No meetups need your reply." busy={refreshing} reply />
-        </div>
-        <div className="panel stack panel-groups dashboard-unread">
-          <UnreadSection id="unread-announcements" feedName="Announcements" to="/c/$slug/chat/announcements" unread={data?.unreadAnnouncements} busy={refreshing} />
-          <UnreadSection id="unread-community-chat" feedName="Community Chat" to="/c/$slug/chat" unread={data?.unreadCommunityChat} busy={refreshing} />
-        </div>
+      {(holding || data?.hasCommunities) && <div className="dashboard-grid">
+        <ViewSwitch view={view} data={data} phone={phone} onChange={setView} />
+        {view !== "unread" && <section className="dashboard-week" aria-labelledby="your-week" aria-busy={refreshing || undefined} aria-hidden={holding || undefined}>
+          {data ? <WeekAgenda data={data} replies={view === "needs-reply"} />
+            : <AgendaSkeleton label="Loading your week" count={skeletonCount("your-week", undefined, dashboardMeetupLimit)} />}
+        </section>}
+        {view !== "needs-reply" || !phone ? <div aria-hidden={holding || undefined}><UnreadSection data={data} busy={refreshing} /></div> : null}
       </div>}
     </>
   );

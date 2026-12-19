@@ -296,22 +296,39 @@ export class MeetupsService {
 
   /**
    * The Meetups sections of the Communities Dashboard, for the memberships core passes: members of communities where Meetups is
-   * on. Reads in core's transaction. Each section is the next five by start time across those communities.
+   * on. Reads in core's transaction. Each section is the next ones by start time across those communities, and its total is what the
+   * same query finds without the limit. Like Home, it leaves out organizers who have a block with the member.
    */
-  dashboard(tx: Transaction, members: readonly AreaMember[]): Pick<CommunitiesDashboard, "upcoming" | "needsReply"> {
+  dashboard(tx: Transaction, members: readonly AreaMember[]): Required<Pick<CommunitiesDashboard, "upcoming" | "upcomingTotal" | "needsReply" | "needsReplyTotal">> {
     const now = new Date();
     const ids = members.map(({ id }) => id);
-    const select = (eligibility: SQL | undefined) => tx.select({
-      id: meetup.id, title: meetup.title, startAt: meetup.startAt, ...dashboardCommunityColumns,
-    }).from(membership)
-      .innerJoin(community, eq(community.id, membership.communityId))
-      .leftJoin(communityLogo, eq(communityLogo.communityId, community.id))
-      .innerJoin(meetup, eq(meetup.communityId, membership.communityId))
-      .leftJoin(meetupRsvp, currentReply(membership.id))
-      .where(and(inArray(membership.id, ids), seriesRepresentative(tx, now.getTime()), eligibility))
-      .orderBy(asc(meetup.startAt), asc(meetup.id)).limit(dashboardMeetupLimit).all()
-      .map(({ startAt, ...row }) => ({ ...projectDashboardCommunity(row), startAt: startAt.toISOString() }));
-    return { upcoming: select(upcomingConfirmed(now)), needsReply: select(upcomingNeedsReply(now, membership.id)) };
+    // An organizer is a membership of one community, so a block in one community never reaches another.
+    const blocked = members.flatMap(({ id, communityId }) => [...this.blocks.blockedWith(tx, communityId, id)]);
+    const select = (eligibility: SQL | undefined) => {
+      const found = tx.select({
+        total: sql`count(*) over ()`.mapWith(Number), organizerId: meetup.organizerId, memberId: membership.id, startAt: meetup.startAt,
+        row: { id: meetup.id, title: meetup.title, durationMinutes: meetup.durationMinutes, ownAnswer: meetupRsvp.answer, ...dashboardCommunityColumns },
+      }).from(membership)
+        .innerJoin(community, eq(community.id, membership.communityId))
+        .leftJoin(communityLogo, eq(communityLogo.communityId, community.id))
+        .innerJoin(meetup, eq(meetup.communityId, membership.communityId))
+        .leftJoin(meetupRsvp, currentReply(membership.id))
+        .where(and(
+          inArray(membership.id, ids), blocked.length > 0 ? notInArray(meetup.organizerId, blocked) : undefined,
+          seriesRepresentative(tx, now.getTime()), eligibility,
+        ))
+        .orderBy(asc(meetup.startAt), asc(meetup.id)).limit(dashboardMeetupLimit).all();
+      return {
+        total: found[0]?.total ?? 0,
+        rows: found.map(({ organizerId, memberId, startAt, row }) => ({
+          ...projectDashboardCommunity(row), startAt: startAt.toISOString(),
+          ...(organizerId === memberId ? { viewerIsOrganizer: true as const } : {}),
+        })),
+      };
+    };
+    const upcoming = select(upcomingConfirmed(now));
+    const needsReply = select(upcomingNeedsReply(now, membership.id));
+    return { upcoming: upcoming.rows, upcomingTotal: upcoming.total, needsReply: needsReply.rows, needsReplyTotal: needsReply.total };
   }
 
   /** The member's Meetups Home data. Core calls it for a member of a community where Meetups is on. */

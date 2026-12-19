@@ -1,29 +1,34 @@
-/* Imported from styles.css at this block's place in the cascade; see the comment there. */
-.dashboard-grid { align-items: start; }
+/* Imported from styles.css at this block's place in the cascade; see the comment there. The agenda's rules come with it. */
+@import "../../../platform/web/src/agenda.css";
+
+/* The display line stands in for the title, which stays for assistive technology and for the bar once the line has scrolled away. */
+.intro:has(> .dashboard-lead) { position: relative; }
+.intro:has(> .dashboard-lead) > h1 { position: absolute; top: 1.25rem; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.dashboard-lead > h2 { margin: 0; }
+.dashboard-summary { margin-top: 6px; color: var(--muted-foreground); font-size: .9375rem; line-height: 1.45; }
+.dashboard-summary b { color: var(--foreground); font-weight: 600; }
+
+.dashboard-grid { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: var(--space-5) var(--space-6); }
+.dashboard-outdated { margin-bottom: var(--space-4); }
+.dashboard-cut { margin-top: var(--space-4); text-align: center; }
+/* Wraps rather than overflows when text is enlarged. */
+.dashboard-views { flex-wrap: wrap; }
+.dashboard-views > button { gap: 6px; --badge-behind: var(--muted); }
+/* 18px, and taller when text is enlarged. */
+.dashboard-views .unread-count { min-width: 1.5em; height: 1.5em; }
+.dashboard-views > [aria-pressed="true"] { --badge-behind: var(--raised); }
 @media (min-width: 621px) {
-  .dashboard-grid { grid-template-columns: minmax(0, 1.38fr) minmax(0, 1fr); }
-  .dashboard-upcoming { grid-column: 1; grid-row: 1 / span 2; }
-  .dashboard-replies { grid-column: 2; grid-row: 1; }
-  .dashboard-unread { grid-column: 2; grid-row: 2; }
+  .dashboard-grid { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); }
+  .dashboard-views { grid-column: 1 / -1; }
 }
 @media (max-width: 620px) {
-  .dashboard-replies { order: -1; }
+  /* The sentence can take two lines here, so its space is there before it arrives. */
+  .dashboard-summary { min-height: 2lh; }
+  .dashboard-views { display: flex; justify-self: stretch; }
+  .dashboard-views > button { flex: 1 1 auto; padding-inline: 6px; }
 }
-.dashboard-day { margin: var(--space-4) 0 var(--space-1); color: var(--foreground); letter-spacing: .06em; text-transform: uppercase; }
-.dashboard-day:first-child { margin-top: var(--space-2); }
-.dashboard-rows > li > .dashboard-row { display: flex; align-items: center; gap: var(--space-3); min-height: 48px; color: var(--foreground); }
-.dashboard-rows > li > .dashboard-row--meetup { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; column-gap: var(--space-3); row-gap: var(--space-1); padding-block: var(--space-3); }
-.dashboard-row--meetup > .community-mark { grid-column: 1; grid-row: 1 / span 2; }
-.dashboard-row--meetup > .community-mark .mark { width: 24px; height: 24px; border-radius: 7px; font-size: 13px; }
-.dashboard-row--meetup > .dashboard-row-body { grid-column: 2; grid-row: 1 / span 2; }
-.dashboard-row--meetup > .dashboard-time { grid-column: 3; grid-row: 1; justify-self: end; text-align: end; width: auto; white-space: nowrap; }
-.dashboard-row--meetup:not(:has(.chip)) > .dashboard-time { grid-row: 1 / span 2; }
-.dashboard-row--meetup > .chip { grid-column: 3; grid-row: 2; justify-self: end; }
-.dashboard-time { flex: none; width: 4.6em; }
-.dashboard-row-body { display: grid; flex: 1; min-width: 0; gap: var(--space-1); }
-.dashboard-row .chip, .dashboard-row .chevron { flex: none; }
-.dashboard-row .chevron { color: var(--muted-foreground); }
-@media (max-width: 440px) {
-  .dashboard-rows > li > .dashboard-row--meetup { column-gap: var(--space-2); }
-  .dashboard-row--meetup > .community-mark .mark { width: 20px; height: 20px; border-radius: 6px; font-size: 11px; }
-}
+
+.dashboard-rows { margin: 0; padding: 0; }
+.dashboard-rows > li > .dashboard-row { display: flex; align-items: center; gap: var(--space-3); min-height: 56px; padding: var(--space-2) 14px; border-radius: var(--radius-lg); color: var(--foreground); }
+.dashboard-row-body { display: grid; flex: 1; min-width: 0; }
+.dashboard-row .chevron { flex: none; color: var(--muted-foreground); }
