@@ -338,9 +338,12 @@ export async function openAccountMenu(page: Page) {
 async function leaveDeeperPages(page: Page) {
   const account = page.getByRole("banner").getByRole("button", { name: "Account menu", exact: true });
   const back = page.getByRole("banner").locator(".topbar-back");
+  // A wider bar always has the account menu. Just after a test widens the window, the phone bar can still be there, so
+  // following its way back would wait for a link that is about to go.
+  const phone = (page.viewportSize()?.width ?? 1280) <= 620;
   for (let pages = 0; pages < 4; pages++) {
     await waitForRouteToSettle(page);
-    await expect(account.or(back).first()).toBeVisible();
+    await expect(phone ? account.or(back).first() : account).toBeVisible();
     if (await account.isVisible()) return;
     const left = page.url();
     await back.click();
