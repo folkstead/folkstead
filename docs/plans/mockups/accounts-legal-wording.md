@@ -319,6 +319,15 @@ account has no verified email, we ask you to prove it’s yours by signing in. K
 - `[Governing law]`, pending from the owner
 - `[Effective date]`, set to the go-live date at cutover
 
+## Before Publishing
+
+- Check production Cloudflare settings for injected analytics or tracking. The
+  application source contains no ad or third-party analytics integration.
+- Recheck the Google sign-in statements when Google sign-in ships.
+- Before member migration, confirm retention for evidence-free report records
+  and staff report-access logs, and how a migrated sole owner's decline or
+  expiry is handled.
+
 ## Owner Decisions, Dec 19, 2026
 
 Relayed by the Emotiona build thread, which the owner chose as their single
