@@ -357,7 +357,7 @@ promotion of the same build is harmless. Emotiona stays healthy.
 
 ### Slice 5: Litestream backups to R2
 
-- **Status:** in progress
+- **Status:** merged in #400
 - **Merge:** after testing
 - **Depends on:** Slice 4
 - **Parity:** O1
