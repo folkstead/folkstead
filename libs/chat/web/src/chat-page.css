@@ -164,4 +164,5 @@
   .chat-page:not(.chat-search-page) .chat-composer { padding-inline-end: max(20px, env(safe-area-inset-right)); padding-bottom: max(var(--space-3), env(safe-area-inset-bottom)); }
   .chat-page:not(.chat-search-page) .chat-composer > .mention-list { max-width: calc(100% - 20px - max(20px, env(safe-area-inset-right))); }
   .chat-message { max-width: 42rem; }
+  .chat-message-meta .avatar, .chat-sender .avatar { width: 32px; height: 32px; }
 }

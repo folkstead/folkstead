@@ -13,8 +13,9 @@
  */
 
 .shell { margin-inline: auto; max-width: 960px; padding: 8px max(20px, env(safe-area-inset-right)) 40px max(20px, env(safe-area-inset-left)); }
-/* Touch tablets fill the viewport edge to edge instead of centering inside the desktop 960px column. */
+/* Touch tablets fill the viewport edge to edge and step up the type scale (18px base) for tablet viewing distance. */
 @media (min-width: 621px) and (hover: none) and (pointer: coarse) {
+  :root { font-size: 112.5%; }
   .shell { max-width: none; }
 }
 .skip-link { position: absolute; z-index: 10; left: 12px; top: -64px; padding: 10px 14px; border-radius: var(--radius-md); background: var(--foreground); color: var(--background); font-weight: 600; text-decoration: none; }
