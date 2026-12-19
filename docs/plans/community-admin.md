@@ -555,7 +555,7 @@ Rules:
 
 ## Slice 12 · Add a Member Directly
 
-- **Status:** merged in #PRNUM
+- **Status:** merged in #378
 - **Depends on:** Slice 10, community-email-policy/1
 - **Merge:** on green
 - **Parity:** J2
