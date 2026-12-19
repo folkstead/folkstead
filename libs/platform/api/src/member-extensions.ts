@@ -65,6 +65,32 @@ export interface MemberLifecycleSource {
   accountDeleted(tx: Transaction, accountId: string): void;
 }
 
+/** The token for the list of {@link MemberAccessStatusSource}s. */
+export const MEMBER_ACCESS_STATUS = Symbol("member-access-status");
+
+/**
+ * The coarse facts owners and admins see about a member in Member Access. Anything finer stays with the feature that holds it:
+ * the times themselves, zones, quiet hours, pauses, devices, notification categories, and other communities.
+ */
+export interface MemberAccessStatus {
+  /** Whether the member's account has saved any usual times. */
+  usualTimesSet: boolean;
+  /** Whether this community can notify the member on a device. "unknown" while notifications are unavailable here. */
+  notificationsStatus: "reachable" | "not-reachable" | "unknown";
+}
+
+export interface MemberAccessStatusAsk {
+  community: FeatureRow & { id: string };
+  /** The community's active and suspended memberships. */
+  subjectIds: readonly string[];
+  now: Date;
+}
+
+export interface MemberAccessStatusSource {
+  /** What this source knows, by membership id, in one query for the whole community. Core keeps its default for whatever is left out. */
+  statuses(db: Reader, ask: MemberAccessStatusAsk): ReadonlyMap<string, Partial<MemberAccessStatus>>;
+}
+
 /** Core's answer to "can this member see that member?": the subject is active in the community and has no block with the viewer. */
 @Injectable()
 export class MemberVisibility {
@@ -119,6 +145,20 @@ export class MemberBadges {
   }
 }
 
+/** Composes what every source says about the members in Member Access. Callers authorize the admin first. */
+@Injectable()
+export class MemberAccessStatuses {
+  constructor(@Inject(MEMBER_ACCESS_STATUS) private readonly sources: readonly MemberAccessStatusSource[]) {}
+
+  /** A status for every subject. */
+  for(db: Reader, ask: MemberAccessStatusAsk): Map<string, MemberAccessStatus> {
+    const known = this.sources.map((source) => source.statuses(db, ask));
+    return new Map(ask.subjectIds.map((id) => [id, known.reduce<MemberAccessStatus>(
+      (status, statuses) => ({ ...status, ...statuses.get(id) }), { usualTimesSet: false, notificationsStatus: "unknown" },
+    )]));
+  }
+}
+
 /** Calls every feature's lifecycle source, whether or not its feature is on (decision 31). */
 @Injectable()
 export class MemberLifecycle {
@@ -152,6 +192,7 @@ export class MemberLifecycle {
 interface MemberExtensionOptions {
   blocks?: MemberBlocks;
   badges?: readonly MemberBadgeSource[];
+  accessStatus?: readonly MemberAccessStatusSource[];
   lifecycle?: readonly MemberLifecycleSource[];
 }
 
@@ -161,17 +202,19 @@ const noBlocks: MemberBlocks = { blockedWith: () => new Set() };
 class MemberExtensionsModule {}
 
 /** Binds the implementers once for the app. Called with nothing it is the do-nothing default that feature specs use. */
-export function memberExtensions({ blocks = noBlocks, badges = [], lifecycle = [] }: MemberExtensionOptions = {}): DynamicModule {
+export function memberExtensions({ blocks = noBlocks, badges = [], accessStatus = [], lifecycle = [] }: MemberExtensionOptions = {}): DynamicModule {
   return {
     module: MemberExtensionsModule,
     providers: [
       { provide: MEMBER_BLOCKS, useValue: blocks },
       { provide: MEMBER_BADGES, useValue: badges },
+      { provide: MEMBER_ACCESS_STATUS, useValue: accessStatus },
       { provide: MEMBER_LIFECYCLE, useValue: lifecycle },
       MemberVisibility,
       MemberBadges,
+      MemberAccessStatuses,
       MemberLifecycle,
     ],
-    exports: [MEMBER_BLOCKS, MemberVisibility, MemberBadges, MemberLifecycle],
+    exports: [MEMBER_BLOCKS, MemberVisibility, MemberBadges, MemberAccessStatuses, MemberLifecycle],
   };
 }

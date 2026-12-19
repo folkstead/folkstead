@@ -43,7 +43,7 @@ it("records only explicit, session-bound activity on the current membership's lo
     expect((await report(west, westClaim, member.cookie)).status).toBe(204);
     expect((await access(west)).find((row) => row.membershipId === westMembership)).toEqual({
       membershipId: westMembership, displayName: "West Neighbor", role: "member", status: "active", accessVersion: 0,
-      lastActiveOn: "2026-12-13",
+      lastActiveOn: "2026-12-13", setupStatus: "pending", usualTimesSet: false, notificationsStatus: "unknown",
     });
     expect((await access(east)).find((row) => row.membershipId === eastMembership)?.lastActiveOn).toBeNull();
     const eastClaim = await claim("last-active-east", otherSession);

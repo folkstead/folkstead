@@ -15,7 +15,14 @@ export const memberAccessEntrySchema = z.strictObject({
 });
 
 export const memberAccessListSchema = z.strictObject({
-  members: z.array(memberAccessEntrySchema.extend({ lastActiveOn: z.iso.date().nullable() })),
+  members: z.array(memberAccessEntrySchema.extend({
+    lastActiveOn: z.iso.date().nullable(),
+    /** This community's setup only. "reprompted" while a request to repeat it is open. */
+    setupStatus: z.enum(["complete", "pending", "reprompted"]),
+    usualTimesSet: z.boolean(),
+    /** Whether this community can notify the member, leaving out quiet hours and pauses. "unknown" while notifications are unavailable. */
+    notificationsStatus: z.enum(["reachable", "not-reachable", "unknown"]),
+  })),
 });
 
 export const updateMemberAccessSchema = z.strictObject({

@@ -690,7 +690,7 @@ so community-wide contact fields stay shared now that reads enforce blocks.
 - **Merge:** on green
 - **Parity:** AD2
 
-Reference: Virtue Crew’s admin users list in [`client/src/admin.tsx`](https://github.com/octadecimal/virtue-crew/blob/71c6764517b55f441280e99d41a2d116b75b2beb/client/src/admin.tsx#L850-L885)
+Reference: Virtue Crew’s admin users list in [`client/src/admin.tsx`](https://github.com/octadecimal/virtue-crew/blob/71c6764517b55f441280e99d41a2d116b75b2beb/client/src/admin.tsx#L349-L408)
 (decision 61).
 
 **Outcome** Owners and admins see community-scoped readiness status for each

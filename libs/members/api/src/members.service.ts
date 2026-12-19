@@ -4,7 +4,7 @@ import { memberRemovalReasonLabels } from "#members/contracts";
 import type { MemberAccessEntry, MemberAccessList, MemberBlockStatus, MemberDirectory, RemoveMembership, UpdateMemberAccess, UpdateMemberRole } from "#members/contracts";
 import { MESSAGE_PHOTOS } from "#messaging/api";
 import type { MessagePhotos } from "#messaging/api";
-import { activeCommunityMember, communityActivityClaim, findActivePlatformAccount, MEMBER_BLOCKS, MemberBadges, MemberLifecycle, MembershipGuard, missingCommunity, DATABASE, photoVersion, recordCommunityActivity, requireFeature } from "#platform/api";
+import { activeCommunityMember, communityActivityClaim, findActivePlatformAccount, MEMBER_BLOCKS, MemberAccessStatuses, MemberBadges, MemberLifecycle, MembershipGuard, missingCommunity, DATABASE, photoVersion, recordCommunityActivity, requireFeature } from "#platform/api";
 import type { Database, FeatureRow, MemberBlocks } from "#platform/api";
 import { memberPhoto, memberReminder, membership, user } from "#platform/api/schema";
 import { ProfilePhotoService } from "./profile-photo.service.js";
@@ -16,6 +16,7 @@ export class MembersService {
     @Inject(MembershipGuard) private readonly memberships: MembershipGuard,
     @Inject(MEMBER_BLOCKS) private readonly blocks: MemberBlocks,
     @Inject(MemberBadges) private readonly memberBadges: MemberBadges,
+    @Inject(MemberAccessStatuses) private readonly accessStatuses: MemberAccessStatuses,
     @Inject(MemberLifecycle) private readonly lifecycle: MemberLifecycle,
     @Inject(ProfilePhotoService) private readonly photos: ProfilePhotoService,
     @Inject(MESSAGE_PHOTOS) private readonly messagePhotos: MessagePhotos,
@@ -72,7 +73,7 @@ export class MembersService {
   }
 
   listAccess(accountId: string, communityId: string): MemberAccessList {
-    this.memberships.require(accountId, communityId, "admin");
+    const { community } = this.memberships.require(accountId, communityId, "admin");
     const rows = this.db.select({
       membershipId: membership.id,
       displayName: membership.displayName,
@@ -80,13 +81,19 @@ export class MembersService {
       status: membership.status,
       accessVersion: membership.accessVersion,
       lastActiveOn: membership.lastActiveOn,
+      setupCompletedAt: membership.setupCompletedAt,
     }).from(membership).where(and(
       eq(membership.communityId, communityId),
       inArray(membership.status, ["active", "suspended"]),
     )).all();
+    const reprompted = new Set(this.db.select({ membershipId: memberReminder.membershipId }).from(memberReminder).where(and(
+      eq(memberReminder.communityId, communityId), eq(memberReminder.kind, "setup"), eq(memberReminder.pending, true),
+    )).all().map(({ membershipId }) => membershipId));
+    const statuses = this.accessStatuses.for(this.db, { community, subjectIds: rows.map(({ membershipId }) => membershipId), now: new Date() });
     const collator = new Intl.Collator(undefined, { sensitivity: "base" });
     const members = rows.flatMap<MemberAccessList["members"][number]>((row) => {
-      if (row.status === "revoked") return [];
+      const status = statuses.get(row.membershipId);
+      if (row.status === "revoked" || !status) return [];
       return [{
         membershipId: row.membershipId,
         displayName: row.displayName,
@@ -94,6 +101,9 @@ export class MembersService {
         status: row.status,
         accessVersion: row.accessVersion,
         lastActiveOn: row.lastActiveOn,
+        setupStatus: reprompted.has(row.membershipId) ? "reprompted" : row.setupCompletedAt ? "complete" : "pending",
+        usualTimesSet: status.usualTimesSet,
+        notificationsStatus: status.notificationsStatus,
       }];
     });
     return {

@@ -12,6 +12,7 @@ import { MemberReminderActions } from "./member-reminder-actions";
 
 type AccessFilter = "active" | "admins" | "suspended";
 type AccessSnapshot = MemberAccessList & { sequence: number };
+type AccessRow = MemberAccessList["members"][number];
 type MemberAction = "appoint" | "demote" | "suspend" | "restore" | "remove";
 
 const accessViews: ReadonlyArray<{ value: AccessFilter; label: string }> = [
@@ -22,6 +23,8 @@ const accessViews: ReadonlyArray<{ value: AccessFilter; label: string }> = [
 const roleLabels = { owner: "Owner", admin: "Admin", member: "Member" };
 const actionLabels = { appoint: "Make admin", demote: "Remove admin", suspend: "Suspend access", restore: "Restore access", remove: "Remove for good" };
 const confirmLabels = { appoint: "Make admin", demote: "Remove admin", suspend: "Confirm suspension", restore: "Confirm restoration", remove: "Remove for good" };
+const setupLabels: Record<AccessRow["setupStatus"], string> = { complete: "Complete", pending: "Not complete", reprompted: "Asked to repeat" };
+const notificationLabels: Record<AccessRow["notificationsStatus"], string> = { reachable: "Reachable", "not-reachable": "Not reachable", unknown: "Unknown" };
 const activityDate = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeZone: "UTC" });
 
 let accessRead = 0;
@@ -117,6 +120,15 @@ export function MemberAccess({ community, initial, setNotice, permissionsControl
     }
   }
 
+  /** Shows the setup request just sent. The open row and its focus stay put, and a failed read keeps the list as it is. */
+  async function showSetupRequest() {
+    try {
+      setRefreshed(await requestMemberAccess(community.id));
+    } catch (caught) {
+      if (accessDenied(caught)) await router.invalidate();
+    }
+  }
+
   async function change(member: MemberAccessEntry, action: MemberAction, success: string, reason?: MemberRemovalReason) {
     if (action === "remove" && !reason) return;
     const target = path + "/" + encodeURIComponent(member.membershipId);
@@ -168,6 +180,7 @@ export function MemberAccess({ community, initial, setNotice, permissionsControl
           ? `You can appoint admins and change access here. Changes apply only to ${community.name}.`
           : "You can suspend and restore members. Only the owner can change an admin’s access."}</p>
         <p>Suspension keeps the member’s profile, posts, and saved sharing choices. Restoring access resumes any sharing choices that are still saved and permitted. Dates other members shared with this person through Selected Members are withdrawn and must be shared again.</p>
+        <p className="hint">Reachable members can get notifications from {community.name} on at least one device. Quiet hours and pauses are private and aren’t included.</p>
       </div>
       {permissions}
       <Segmented label="Member access views" value={filter} options={accessViews} disabled={pending} onChange={(value) => {
@@ -190,9 +203,6 @@ export function MemberAccess({ community, initial, setNotice, permissionsControl
                 <div className="stack-tight">
                   <strong className="item-title">{member.displayName}</strong>
                   <span className="hint">{roleLabels[member.role]}</span>
-                  <span className="hint">{member.lastActiveOn
-                    ? <>Last active <time dateTime={member.lastActiveOn}>{activityDate.format(new Date(member.lastActiveOn))}</time></>
-                    : "No activity recorded"}</span>
                 </div>
               </div>
               <div className="member-row-actions">
@@ -206,6 +216,14 @@ export function MemberAccess({ community, initial, setNotice, permissionsControl
                 </Button>}
               </div>
             </div>
+            <dl className="member-access-facts">
+              <div><dt>Last active</dt><dd>{member.lastActiveOn
+                ? <time dateTime={member.lastActiveOn}>{activityDate.format(new Date(member.lastActiveOn))}</time>
+                : "No activity recorded"}</dd></div>
+              <div><dt>Setup</dt><dd>{setupLabels[member.setupStatus]}</dd></div>
+              <div><dt>Usual times</dt><dd>{member.usualTimesSet ? "Set" : "Not set"}</dd></div>
+              <div><dt>Notifications</dt><dd>{notificationLabels[member.notificationsStatus]}</dd></div>
+            </dl>
             {open && <div id={actionsId} className="confirm-inset">
               {selected && copy && actions.includes(selected) ? <>
                 <h3 ref={focusConfirmation} tabIndex={-1}>{copy.title}</h3>
@@ -238,7 +256,7 @@ export function MemberAccess({ community, initial, setNotice, permissionsControl
                 {showReset && <PasswordResetLink key={member.accessVersion} pendingAccess={pending || stale}
                   path={path + "/" + encodeURIComponent(member.membershipId) + "/password-reset-link"} setNotice={setNotice} />}
                 {canRemind && !stale && <MemberReminderActions path={path + "/" + encodeURIComponent(member.membershipId) + "/reminders"}
-                  accessVersion={member.accessVersion} setNotice={setNotice} />}
+                  accessVersion={member.accessVersion} setNotice={setNotice} onSent={(kind) => { if (kind === "setup") void showSetupRequest(); }} />}
               </div>}
             </div>}
           </li>;

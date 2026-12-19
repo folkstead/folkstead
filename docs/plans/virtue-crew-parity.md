@@ -294,7 +294,7 @@ Source: `client/src/admin.tsx`, `server/src/members.ts`, `server/src/root-admin.
 | ID | Virtue Crew capability | Folkstead today | State | Gap or next step |
 | --- | --- | --- | --- | --- |
 | AD1 | Several admins, plus one operator | One owner can appoint several community admins and configure their delegated permissions | Done | [Community Admin](community-admin.md#slice-10--admin-role) Slice 10 (decisions 5 and 21). [Synthetic migration](virtue-crew-migration.md#slice-1--offline-synthetic-identities-and-reconciliation) verifies operator and admin mapping (decision 29). Community Admin Slice 11 adds the Activity Log |
-| AD2 | Users list with last sign-in, schedule status, terms acceptance, and notification settings | Member Access includes the community-local last active date | Partial | [Last Active](community-admin.md#slice-15--last-active), community setup/usual-times status, and community notification reachability; platform terms acceptance omitted from community admins (decision 61) |
+| AD2 | Users list with last sign-in, schedule status, terms acceptance, and notification settings | Member Access shows each member’s community-local last active date, community setup status, whether usual times are set, and whether the community can notify them. Platform terms acceptance is left out | Done | [Member Access Status Columns](community-admin.md#slice-18--member-access-status-columns) and [Last Active](community-admin.md#slice-15--last-active) (decisions 51 and 61) |
 | AD3 | The operator permanently deletes a member | The owner or a delegated admin permanently removes a membership, local profile, and settings. The account and other memberships stay, and shared posts show “Former member.” | Done | [Community Admin](community-admin.md#slice-13--remove-a-member-for-good) Slice 13 (decisions 22 and 50) |
 | AD4 | Manage and revoke invitations | Same | Done | |
 | AD5 | Review reports | Same | Done | |
@@ -381,11 +381,10 @@ about production data handling as part of readiness for a real-data rehearsal.
   Different by design per decision 60). In [Meetup follow-ups](meetup-follow-ups.md),
   check live updates (decision 59) and verify that existing calendar file and
   phone-calendar flows cover Google Calendar users.
-- **AD2 and X3, end-to-end checks.** Review last active, community setup/usual-times
-  status, and community notification reachability in the
-  [member list](community-admin.md#slice-15--last-active) (platform terms
-  acceptance is omitted per decision 61).
-  Verify Android sign-in, app links, and back navigation in the [native app](native-app-and-calendar.md)
+- **AD2, member list.** Built in [Community Admin Slice 18](community-admin.md#slice-18--member-access-status-columns)
+  with coarse, community-scoped statuses. Quiet hours, pauses, and platform
+  terms acceptance stay out of it (decision 61).
+- **X3, end-to-end checks.** Verify Android sign-in, app links, and back navigation in the [native app](native-app-and-calendar.md)
   with the sign-in and push slices.
 - **H4, member outcomes.** Keep and build the bounded recent activity feed on
   Home (decision 56).

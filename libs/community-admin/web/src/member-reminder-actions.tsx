@@ -7,10 +7,11 @@ import { accessDenied, apiAction, ApiError, useAction, useCreateOperation } from
 
 const labels = { "profile-photo": "Add a profile photo", "usual-times": "Review usual times", setup: "Ask to repeat setup" };
 
-export function MemberReminderActions({ path, accessVersion, setNotice }: {
+export function MemberReminderActions({ path, accessVersion, setNotice, onSent }: {
   path: string;
   accessVersion: number;
   setNotice: (text: string) => void;
+  onSent: (kind: MemberReminderKind) => void;
 }) {
   const router = useRouter();
   const action = useAction();
@@ -24,7 +25,10 @@ export function MemberReminderActions({ path, accessVersion, setNotice }: {
       try {
         await apiAction(path, operation.request({ kind, expectedAccessVersion: accessVersion }));
         operation.complete();
-        if (current()) setNotice("Reminder requested.");
+        if (current()) {
+          setNotice("Reminder requested.");
+          onSent(kind);
+        }
       } catch (error) {
         if (current() && (accessDenied(error) || (error instanceof ApiError && error.code === "MEMBER_ACCESS_STALE"))) {
           await router.invalidate();
