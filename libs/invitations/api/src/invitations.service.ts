@@ -7,7 +7,7 @@ import type { AcceptInvitation, AddMemberDirectly, BoundInvitation, DirectMember
 import { accountEligibleToJoin, assertDisplayNameAvailable, CommunitiesService, displayNameInUse } from "#communities/api";
 import type { AutomaticPosts, Database, MailService } from "#platform/api";
 import { invitation } from "./schema.js";
-import { APP_CONFIG, AUTOMATIC_POSTS, featureEnabled, hasPasskey, isPlaceholderEmail, MAIL, MemberLifecycle, MembershipGuard, DATABASE, recordCommunityActivity, validation } from "#platform/api";
+import { APP_CONFIG, AUTOMATIC_POSTS, CommunityWakeups, featureEnabled, hasPasskey, isPlaceholderEmail, MAIL, MemberLifecycle, MembershipGuard, DATABASE, recordCommunityActivity, validation } from "#platform/api";
 import { community, membership, user } from "#platform/api/schema";
 
 const invitationLifetime = 7 * 24 * 60 * 60 * 1_000;
@@ -155,6 +155,7 @@ export class InvitationsService {
     @Inject(CommunitiesService) private readonly communities: CommunitiesService,
     @Inject(MemberLifecycle) private readonly lifecycle: MemberLifecycle,
     @Inject(AUTOMATIC_POSTS) private readonly posts: AutomaticPosts,
+    @Inject(CommunityWakeups) private readonly wakeups: CommunityWakeups,
   ) {}
 
   list(accountId: string, communityId: string): Invitation[] {
@@ -301,6 +302,7 @@ export class InvitationsService {
 
   wakeAfterAcceptance(communityId: string) {
     this.posts.wake(communityId);
+    this.wakeups.notify(communityId, "home");
   }
 
   private linkUrl(token: string) {

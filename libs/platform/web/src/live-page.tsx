@@ -1,13 +1,15 @@
 import { createContext, useCallback, useContext, useEffect, useId, useMemo, useRef } from "react";
 import type { RefObject } from "react";
+import type { CommunityLiveTopic } from "@folkstead/contracts/community-live";
 import { Button, Notice } from "@folkstead/ui/controls";
-import { useCommunityLiveTopic } from "#platform/web";
-import type { useMeetupResource } from "./resource";
+import { useCommunityLiveTopic } from "./community-live";
+import type { useRefreshedResource } from "./state";
 
 type Unsaved = "draft" | "saving";
 type Report = (place: string, state: Unsaved | undefined) => void;
+type Resource<T> = ReturnType<typeof useRefreshedResource<T>>;
 
-/** Where the panels of one Meetup page say what they hold that is not saved. Without a page above, nothing listens. */
+/** Where the panels of one page say what they hold that is not saved. Without a page above, nothing listens. */
 export const UnsavedContext = createContext<Report>(() => undefined);
 
 /**
@@ -26,11 +28,11 @@ export function useUnsaved(draft: boolean, saving: boolean, pageReport?: Report)
 }
 
 /**
- * Keeps one open Meetup page current. With nothing unsaved the page follows along in place. While a panel holds something
- * unsaved, a change that `matters` waits in `resource.updateWaiting` until the member asks for it. An update that arrives
- * during a save is read after it, since it is usually that same save.
+ * Keeps one open page current under a live topic. With nothing unsaved the page follows along in place. While a panel holds
+ * something unsaved, a change that `matters` waits in `resource.updateWaiting` until the member asks for it. An update that
+ * arrives during a save is read after it, since it is usually that same save.
  */
-export function useLiveMeetup<T>({ follow }: Pick<ReturnType<typeof useMeetupResource<T>>, "follow">, matters: (fresh: T, shown: T) => boolean = () => true) {
+export function useLivePage<T>(topic: CommunityLiveTopic, { follow }: Pick<Resource<T>, "follow">, matters: (fresh: T, shown: T) => boolean = () => true) {
   const places = useRef(new Map<string, Unsaved>());
   const missed = useRef(false);
   const read = useRef(() => undefined as void);
@@ -40,7 +42,7 @@ export function useLiveMeetup<T>({ follow }: Pick<ReturnType<typeof useMeetupRes
       if (!missed.current) void follow((fresh, shown) => places.current.size > 0 && matters(fresh, shown));
     };
   });
-  useCommunityLiveTopic("meetups", () => read.current());
+  useCommunityLiveTopic(topic, () => read.current());
   const report = useCallback<Report>((place, state) => {
     if (state) places.current.set(place, state);
     else places.current.delete(place);
@@ -55,10 +57,10 @@ export function useLiveMeetup<T>({ follow }: Pick<ReturnType<typeof useMeetupRes
  */
 export function UpdateNotice({ message, resource, focusAfter }: {
   message: string;
-  resource: Pick<ReturnType<typeof useMeetupResource>, "updateWaiting" | "refreshing" | "refresh">;
+  resource: Pick<Resource<unknown>, "updateWaiting" | "refreshing" | "refresh">;
   focusAfter?: RefObject<HTMLElement>;
 }) {
-  return <div className="meetup-update" role="status">
+  return <div className="live-update" role="status">
     {resource.updateWaiting && <Notice className="row spread">
       <span>{message}</span>
       <Button type="button" variant="quiet" aria-label="Refresh to see the update" pending={resource.refreshing}

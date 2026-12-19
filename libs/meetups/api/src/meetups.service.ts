@@ -537,7 +537,7 @@ export class MeetupsService {
       return { id, changed: this.chat.roundupChanged(tx, communityId, now), created: true };
     }, { behavior: "immediate" });
     if (changed) this.chat.wake(communityId);
-    if (created) this.wakeups.notify(communityId, "meetups");
+    if (created) this.wakeups.notify(communityId, "meetups", "home");
     return { id };
   }
 
@@ -571,7 +571,7 @@ export class MeetupsService {
       return { id, changed: this.chat.roundupChanged(tx, communityId, now), created: true };
     }, { behavior: "immediate" });
     if (changed) this.chat.wake(communityId);
-    if (created) this.wakeups.notify(communityId, "meetups");
+    if (created) this.wakeups.notify(communityId, "meetups", "home");
     return { id };
   }
 
@@ -587,7 +587,7 @@ export class MeetupsService {
       return { id, changed: this.chat.roundupChanged(tx, communityId, now), created: !original };
     }, { behavior: "immediate" });
     if (changed) this.chat.wake(communityId);
-    if (created) this.wakeups.notify(communityId, "meetups");
+    if (created) this.wakeups.notify(communityId, "activity-ideas", "meetups", "home");
     return { id };
   }
 
@@ -718,7 +718,7 @@ export class MeetupsService {
     }, { behavior: "immediate" });
     if (result.changed) this.chat.wake(communityId);
     if (result.pending) this.attendance.arm();
-    if (!result.replayed) this.wakeups.notify(communityId, "meetups");
+    if (!result.replayed) this.wakeups.notify(communityId, "meetups", "home");
     if (change.action === "cancel" || result.cancelled) void this.photos.sweep();
     return { id: result.id };
   }

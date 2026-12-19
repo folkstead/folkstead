@@ -6,9 +6,8 @@ import type { MeetupDetail, MeetupRsvp } from "@folkstead/contracts/meetup";
 import { Button, Field, InlineError } from "@folkstead/ui/controls";
 import { Icon } from "@folkstead/ui/icons";
 import type { IconName } from "@folkstead/ui/icons";
-import { NoticeContext } from "#platform/web";
+import { NoticeContext, useUnsaved } from "#platform/web";
 import { answerLabels, declineReasonLabels, modeLabels } from "./meetup-time";
-import { useUnsaved } from "./meetup-live";
 import { useMeetupWrite } from "./resource";
 
 const answerIcons: Record<NonNullable<MeetupRsvp["answer"]>, IconName> = { yes: "check", maybe: "help", no: "x" };

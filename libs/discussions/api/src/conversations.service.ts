@@ -6,7 +6,7 @@ import { MESSAGE_PHOTOS, photosOff, requirePhotos, resolveMentions } from "#mess
 import type { MessagePhotos } from "#messaging/api";
 import { readReplyMentions, readThreadMentions, saveReplyMentions, saveThreadMentions } from "./mentions.js";
 import type { Database } from "#platform/api";
-import { featureEnabled, MembershipGuard, DATABASE, requireFeature } from "#platform/api";
+import { CommunityWakeups, featureEnabled, MembershipGuard, DATABASE, requireFeature } from "#platform/api";
 import { membership } from "#platform/api/schema";
 import { reply, thread, threadOutcome } from "./schema.js";
 
@@ -72,6 +72,7 @@ export class ConversationsService {
     @Inject(DATABASE) private readonly db: Database,
     @Inject(MembershipGuard) private readonly memberships: MembershipGuard,
     @Inject(MESSAGE_PHOTOS) private readonly photos: MessagePhotos,
+    @Inject(CommunityWakeups) private readonly wakeups: CommunityWakeups,
   ) {}
 
   // The active member and the community's row, once Discussions is on there.
@@ -119,7 +120,7 @@ export class ConversationsService {
   }
 
   createThread(accountId: string, communityId: string, operationKey: string, { photoId, ...content }: CreateThread): Thread {
-    return this.db.transaction((tx) => {
+    const { view, created } = this.db.transaction((tx) => {
       const { membership, community } = this.access(accountId, communityId);
       const photos = this.photosFor(community);
       const original = tx.select().from(thread).where(and(
@@ -137,8 +138,11 @@ export class ConversationsService {
         saveThreadMentions(tx, communityId, row.id, spans);
         if (photoId) this.claimPhoto(tx, photos, communityId, membership.id, photoId, row.id);
       }
-      return threadView(tx, photos, communityId, { id: row.id, title: row.title, body: row.body, createdAt: row.createdAt, authorDisplayName: membership.displayName, authorId: row.authorId }, membership.id);
+      const view = threadView(tx, photos, communityId, { id: row.id, title: row.title, body: row.body, createdAt: row.createdAt, authorDisplayName: membership.displayName, authorId: row.authorId }, membership.id);
+      return { view, created: !original };
     }, { behavior: "immediate" });
+    if (created) this.wakeups.notify(communityId, "discussions");
+    return view;
   }
 
   threads(accountId: string, communityId: string, cursor?: { asOf: number; id: string }) {
@@ -186,12 +190,13 @@ export class ConversationsService {
   }
 
   setOutcome(accountId: string, communityId: string, threadId: string, { replyId }: SetOutcome): ThreadDetail {
-    return this.db.transaction((tx) => {
+    const { view, changed } = this.db.transaction((tx) => {
       const { membership, community } = this.access(accountId, communityId);
       const topic = tx.select({ authorId: thread.authorId }).from(thread)
         .where(and(eq(thread.communityId, communityId), eq(thread.id, threadId))).get();
       if (topic?.authorId !== membership.id) throw topicMissing();
       const scoped = and(eq(threadOutcome.communityId, communityId), eq(threadOutcome.threadId, threadId));
+      const previous = tx.select({ replyId: threadOutcome.replyId }).from(threadOutcome).where(scoped).get()?.replyId ?? null;
       if (replyId === null) {
         tx.delete(threadOutcome).where(scoped).run();
       } else {
@@ -203,12 +208,14 @@ export class ConversationsService {
           target: [threadOutcome.communityId, threadOutcome.threadId], set: { replyId },
         }).run();
       }
-      return this.detail(tx, this.photosFor(community), communityId, threadId, membership.id);
+      return { view: this.detail(tx, this.photosFor(community), communityId, threadId, membership.id), changed: replyId !== previous };
     }, { behavior: "immediate" });
+    if (changed) this.wakeups.notify(communityId, "discussions");
+    return view;
   }
 
   addReply(accountId: string, communityId: string, threadId: string, operationKey: string, { photoId, ...content }: CreateReply): Reply {
-    return this.db.transaction((tx) => {
+    const { view, created } = this.db.transaction((tx) => {
       const { membership, community } = this.access(accountId, communityId);
       const photos = this.photosFor(community);
       this.findThread(communityId, threadId);
@@ -228,8 +235,11 @@ export class ConversationsService {
         saveReplyMentions(tx, communityId, threadId, row.id, spans);
         if (photoId) this.claimPhoto(tx, photos, communityId, membership.id, photoId, row.id);
       }
-      return replyView(tx, photos, communityId, { id: row.id, body: row.body, createdAt: row.createdAt, authorDisplayName: membership.displayName, authorId: row.authorId }, membership.id);
+      const view = replyView(tx, photos, communityId, { id: row.id, body: row.body, createdAt: row.createdAt, authorDisplayName: membership.displayName, authorId: row.authorId }, membership.id);
+      return { view, created: !original };
     }, { behavior: "immediate" });
+    if (created) this.wakeups.notify(communityId, "discussions");
+    return view;
   }
 
   replies(accountId: string, communityId: string, threadId: string, cursor?: string) {

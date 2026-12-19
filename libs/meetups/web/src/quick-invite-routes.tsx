@@ -71,11 +71,11 @@ export function quickInviteRoutes(parent: CommunityParent, messageAction?: OnDem
       if (!idSearch(params.inviteId)) notFound({ throw: true });
       return (await loadPages(context.community, false)).loadQuickInvite(context.community.id, params.inviteId, abortController.signal);
     },
-    component: function EditQuickInvite() {
-      const { QuickInviteForm } = pages.loaded();
+    component: function EditQuickInvitePage() {
+      const { EditQuickInvite } = pages.loaded();
       const { community } = edit.useRouteContext<OwnRouter<typeof edit>>();
       const initial = edit.useLoaderData<OwnRouter<typeof edit>>();
-      return <QuickInviteForm key={community.id + ":" + initial.id} community={community} initial={initial} />;
+      return <EditQuickInvite key={community.id + ":" + initial.id} community={community} initial={initial} />;
     },
   });
 

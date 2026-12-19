@@ -6,7 +6,7 @@ import { hasFeature } from "@folkstead/contracts/features";
 import { quickInviteSchema } from "@folkstead/contracts/quick-invite";
 import type { QuickInvite } from "@folkstead/contracts/quick-invite";
 import { Button, InlineError } from "@folkstead/ui/controls";
-import { accessDenied, api, ApiError, NoticeContext, useAction, useCreateOperation } from "#platform/web";
+import { accessDenied, api, ApiError, NoticeContext, useAction, useCreateOperation, useUnsaved } from "#platform/web";
 import { quickInvitePath } from "./quick-invite-resource";
 
 export function useQuickInviteWrite() {
@@ -17,7 +17,7 @@ export function useQuickInviteWrite() {
   const [uncertain, setUncertain] = useState(false);
   const retry = useRef<() => Promise<void>>();
 
-  function write(path: string, method: string, body: object, message: string, saved: (invite: QuickInvite) => void | Promise<unknown>, stale?: () => void | Promise<unknown>) {
+  function write(path: string, method: string, body: object, message: string, saved: (invite: QuickInvite) => void | Promise<unknown>, stale?: (message: string) => void | Promise<unknown>) {
     const send = () => action.run(async (isCurrent) => {
       const location = router.latestLocation.pathname;
       const stillHere = () => isCurrent() && router.latestLocation.pathname === location;
@@ -28,15 +28,17 @@ export function useQuickInviteWrite() {
         if (!stillHere()) return;
         setUncertain(!(error instanceof ApiError) || error.status >= 500);
         if (accessDenied(error)) {
-          action.setStatus({ message: "This invite is unavailable.", fields: {} });
-          await stale?.();
+          const problem = "This invite is unavailable.";
+          action.setStatus({ message: problem, fields: {} });
+          await stale?.(problem);
           return;
         }
         if (error instanceof ApiError && (error.code === "QUICK_INVITE_CHANGED" || error.code === "QUICK_INVITE_CLOSED")) {
-          action.setStatus({ message: error.code === "QUICK_INVITE_CHANGED"
+          const problem = error.code === "QUICK_INVITE_CHANGED"
             ? "This invite changed. Review the latest details and try again."
-            : "This invite is closed.", fields: {} });
-          await stale?.();
+            : "This invite is closed.";
+          action.setStatus({ message: problem, fields: {} });
+          await stale?.(problem);
           return;
         }
         throw error;
@@ -60,10 +62,11 @@ export function QuickInviteInterest({ community, invite, onChanged, onStale, mes
   community: Community;
   invite: Pick<QuickInvite, "id" | "version" | "interested" | "organizer" | "title">;
   onChanged: (invite: QuickInvite) => void | Promise<unknown>;
-  onStale?: () => void | Promise<unknown>;
+  onStale?: (message: string) => void | Promise<unknown>;
   messageAction?: InviteMessageAction;
 }) {
   const action = useQuickInviteWrite();
+  useUnsaved(false, action.pending);
   return <div className="stack-tight">
     <p className="hint">{hasFeature(community, "attendee-names")
       ? "Only the organizer sees names. Your attendance privacy setting applies."

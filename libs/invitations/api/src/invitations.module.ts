@@ -1,6 +1,6 @@
 import { Module } from "@nestjs/common";
 import type { DynamicModule } from "@nestjs/common";
-import { APP_CONFIG, AUTH, DATABASE, MAIL, memberExtensions, MembershipGuard, quietAutomaticPosts, SessionGuard } from "#platform/api";
+import { APP_CONFIG, AUTH, CommunityWakeupsModule, DATABASE, MAIL, memberExtensions, MembershipGuard, quietAutomaticPosts, SessionGuard } from "#platform/api";
 import type { Database, MailService, SessionAuth } from "#platform/api";
 import { InvitationsController } from "./invitations.controller.js";
 import { InvitationsService } from "./invitations.service.js";
@@ -25,7 +25,7 @@ export class InvitationsModule {
   ): DynamicModule {
     return {
       module: InvitationsModule,
-      imports: [communities, members, posts],
+      imports: [communities, members, posts, CommunityWakeupsModule],
       providers: [{ provide: DATABASE, useValue: db }, { provide: AUTH, useValue: auth }, { provide: APP_CONFIG, useValue: config }, { provide: MAIL, useValue: mail }],
     };
   }

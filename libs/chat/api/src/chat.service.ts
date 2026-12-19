@@ -25,7 +25,7 @@ import type { AnyChatShareable, ReactionPush } from "#messaging/api";
 import { CHAT_POST_PUSH } from "./chat-push.js";
 import type { ChatPostPush } from "./chat-push.js";
 import { newChatPoll, pollShowsTotals, projectChatPoll, updateChatPoll } from "#messaging/api";
-import { activeCommunityMember, DATABASE, featureEnabled, MemberVisibility, photoVersion, recordCommunityActivity, requireFeature, storedAdminPermissions } from "#platform/api";
+import { activeCommunityMember, CommunityWakeups, DATABASE, featureEnabled, MemberVisibility, photoVersion, recordCommunityActivity, requireFeature, storedAdminPermissions } from "#platform/api";
 import { community, communityLogo, memberPhoto, membership, user } from "#platform/api/schema";
 import { visibleRoundup } from "./daily-roundup.js";
 
@@ -191,6 +191,7 @@ export class ChatService {
     @Inject(MemberVisibility) private readonly visibility: MemberVisibility,
     @Inject(CHAT_POST_PUSH) private readonly postPush: ChatPostPush,
     @Inject(REACTION_PUSH) private readonly reactionPush: ReactionPush,
+    @Inject(CommunityWakeups) private readonly pages: CommunityWakeups,
   ) {}
 
   subscribe(communityId: string, feed: ChatFeed, listener: () => void) {
@@ -404,6 +405,7 @@ export class ChatService {
     }, { behavior: "immediate" });
     if (result.changed) {
       this.wakeups.notify(communityId, feed);
+      this.pages.notify(communityId, "home");
       this.arrivals.publish({ communityId, messageId: result.message.id, authorMemberId: result.authorMemberId, audience: null });
     }
     return result.message;
@@ -553,7 +555,7 @@ export class ChatService {
   }
 
   updateRead(accountId: string, communityId: string, feed: ChatFeed, sequence: number) {
-    return this.db.transaction((tx) => {
+    const { next, reader } = this.db.transaction((tx) => {
       const member = requireFeedMember(tx, accountId, communityId, feed);
       const head = tx.select().from(chatFeedHead).where(and(
         eq(chatFeedHead.communityId, communityId), eq(chatFeedHead.feed, feed),
@@ -568,8 +570,11 @@ export class ChatService {
           target: [chatReadPosition.communityId, chatReadPosition.feed, chatReadPosition.memberId],
           set: { sequence: next, updatedAt: new Date() },
         }).run();
-      return { sequence: next };
+      return { next, reader: next > (current?.sequence ?? 0) ? [member.id] : [] };
     }, { behavior: "immediate" });
+    // Only the reader's own unread counts changed, such as on Home on another device.
+    this.pages.notifyMembers(communityId, reader, "home");
+    return { sequence: next };
   }
 
   private mutate(
@@ -625,6 +630,8 @@ export class ChatService {
       return { message: this.project(tx, member, floors, updated), changed };
     }, { behavior: "immediate" });
     if (result.changed) this.wakeups.notify(communityId, feed);
+    // Home counts unread messages and quotes announcements. It shows nothing of reactions, pins, or polls.
+    if (result.changed && (kind === "remove" || (kind === "edit" && feed === "announcements"))) this.pages.notify(communityId, "home");
     return result.message;
   }
 

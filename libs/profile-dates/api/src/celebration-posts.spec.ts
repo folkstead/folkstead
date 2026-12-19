@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, expect, it } from "vitest";
-import { ScheduledPosts } from "#platform/api";
+import { CommunityWakeups, ScheduledPosts } from "#platform/api";
 import type { AutomaticPost, AutomaticPostCommunity, AutomaticPosts } from "#platform/api";
 import { openFeatureTestApp } from "#platform/api-testing";
 import type { FeatureTestApp } from "#platform/api-testing";
@@ -23,12 +23,13 @@ const recording: AutomaticPosts = {
 };
 
 let app: FeatureTestApp;
+const wakeups = new CommunityWakeups();
 let scheduled: ScheduledPosts;
 let source: CelebrationPosts;
 
 beforeAll(async () => {
   app = await openFeatureTestApp(() => []);
-  scheduled = new ScheduledPosts(app.db, recording);
+  scheduled = new ScheduledPosts(app.db, recording, wakeups);
   source = new CelebrationPosts(scheduled, recording, new ProfileCelebrationChanges());
 });
 afterAll(async () => {
@@ -85,6 +86,18 @@ it("records a celebration the point did not take, so it is never asked for again
   // The next milestone is a new celebration.
   scheduled.publishDue(new Date("2041-03-16T12:00:00Z"));
   expect(mine(communityId).map(({ post }) => post.kind === "celebration" ? post.milestone : null)).toEqual([{ unit: "week", count: 1 }, { unit: "week", count: 2 }]);
+});
+
+it("wakes open Home pages in the community it posted to, and nobody when nothing was posted", () => {
+  const posted = world("celebrate-wakes");
+  const heard: string[] = [];
+  const stops = [posted.communityId, "another-community"].map((id) => wakeups.subscribe(id, posted.membershipId, (topic) => { heard.push(id + " " + topic); }));
+  scheduled.publishDue(weekOne);
+  scheduled.publishDue(new Date("2041-03-09T20:00:00Z"));
+  taken = false;
+  scheduled.publishDue(new Date("2041-03-16T12:00:00Z"));
+  for (const stop of stops) stop();
+  expect(heard).toEqual([posted.communityId + " home"]);
 });
 
 it("passes the community's own switches, so the implementer can check its feature", () => {

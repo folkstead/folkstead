@@ -15,7 +15,7 @@ import { ChatReportsService } from "./chat-reports.service.js";
 import { DirectMessageReportsController } from "./direct-message-reports.controller.js";
 import { DirectMessageReportsService } from "./direct-message-reports.service.js";
 import { ChatController, ChatMentionSuggestionsController, ChatSearchController, ChatUnreadController } from "./chat.controller.js";
-import { APP_CONFIG, AUTH, SessionGuard, DATABASE, memberExtensions, MembershipGuard, ScheduledPostsModule } from "#platform/api";
+import { APP_CONFIG, AUTH, CommunityWakeupsModule, SessionGuard, DATABASE, memberExtensions, MembershipGuard, ScheduledPostsModule } from "#platform/api";
 import { ChatService } from "./chat.service.js";
 import { DailyTips, DailyTipsController } from "./daily-tips.js";
 import { DailyRoundup, DailyRoundupSettingsController } from "./daily-roundup.js";
@@ -28,7 +28,7 @@ interface ChatConfig {
 }
 
 @Module({
-  imports: [ChatFeedWakeupsModule, ChatArrivalsModule],
+  imports: [ChatFeedWakeupsModule, ChatArrivalsModule, CommunityWakeupsModule],
   // The reports controller comes first so its fixed paths (reports/mine, reports/summary) win over the :feed routes.
   controllers: [DailyTipsController, DailyRoundupSettingsController, ChatReportsController, ChatArrivalsController, ChatController, ChatSearchController, ChatUnreadController, ChatMentionSuggestionsController,
     DirectMessageReportsController],

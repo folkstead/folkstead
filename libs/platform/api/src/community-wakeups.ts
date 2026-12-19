@@ -24,16 +24,16 @@ export class CommunityWakeups {
     return () => { this.events.off(communityId, hear); };
   }
 
-  notify(communityId: string, topic: CommunityLiveTopic) {
-    this.publish(communityId, { topic, audience: null });
+  notify(communityId: string, ...topics: CommunityLiveTopic[]) {
+    this.publish(communityId, topics, null);
   }
 
-  notifyMembers(communityId: string, membershipIds: readonly string[], topic: CommunityLiveTopic) {
-    if (membershipIds.length > 0) this.publish(communityId, { topic, audience: new Set(membershipIds) });
+  notifyMembers(communityId: string, membershipIds: readonly string[], ...topics: CommunityLiveTopic[]) {
+    if (membershipIds.length > 0) this.publish(communityId, topics, new Set(membershipIds));
   }
 
-  private publish(communityId: string, wakeup: Wakeup) {
-    this.events.emit(communityId, wakeup);
+  private publish(communityId: string, topics: readonly CommunityLiveTopic[], audience: Wakeup["audience"]) {
+    for (const topic of topics) this.events.emit(communityId, { topic, audience } satisfies Wakeup);
   }
 }
 

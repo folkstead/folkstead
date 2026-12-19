@@ -107,6 +107,8 @@ interface RefreshOptions {
   onDenied?: () => Promise<void>;
   // Keep the current object when a refresh returns identical JSON, so state keyed to it survives.
   keepEqual?: boolean;
+  // False for a page that keeps up through its live topic alone, so coming back to the window never replaces what it holds.
+  refreshOnFocus?: boolean;
   // Runs just before a refreshed snapshot is applied.
   beforeApply?: (outcome: { changed: boolean; manual: boolean }) => void;
 }
@@ -114,6 +116,11 @@ interface RefreshOptions {
 // Route data plus a refreshable snapshot, revalidated on request and whenever the window regains focus. `follow` picks up a
 // change made elsewhere.
 export function useRefreshedResource<T>(initial: T, path: string, schema: z.ZodType<T>, options: RefreshOptions) {
+  return useRefreshedRead(initial, path, (signal) => api(path, schema, { signal }), options);
+}
+
+/** `useRefreshedResource` for a page that needs more than one request. `path` names what `read` reads. */
+export function useRefreshedRead<T>(initial: T, path: string, read: (signal: AbortSignal) => Promise<T>, options: RefreshOptions) {
   const router = useRouter();
   const [snapshot, setSnapshot] = useState<{ base: T; data: T }>();
   const [unavailable, setUnavailable] = useState(false);
@@ -131,6 +138,8 @@ export function useRefreshedResource<T>(initial: T, path: string, schema: z.ZodT
   current.current = data;
   const settings = useRef(options);
   settings.current = options;
+  const latestRead = useRef(read);
+  latestRead.current = read;
   useEffect(() => {
     seed.current = initial;
     mounted.current = true;
@@ -164,7 +173,7 @@ export function useRefreshedResource<T>(initial: T, path: string, schema: z.ZodT
     setRefreshing(true);
     setRefreshError("");
     try {
-      const fresh = await api(path, schema, { signal: controller.signal });
+      const fresh = await latestRead.current(controller.signal);
       if (isCurrent()) {
         const changed = JSON.stringify(fresh) !== JSON.stringify(current.current);
         settings.current.beforeApply?.({ changed, manual });
@@ -206,12 +215,14 @@ export function useRefreshedResource<T>(initial: T, path: string, schema: z.ZodT
     followRequest.current = controller;
     const isCurrent = () => mounted.current && !controller.signal.aborted;
     try {
-      const fresh = await api(path, schema, { signal: controller.signal });
+      const fresh = await latestRead.current(controller.signal);
       if (!isCurrent()) return false;
       const changed = JSON.stringify(fresh) !== JSON.stringify(current.current);
       const held = changed && hold(fresh, current.current);
       setUpdateWaiting(held);
-      if (!changed || held) return false;
+      if (held) return false;
+      setRefreshError("");
+      if (!changed) return false;
       settings.current.beforeApply?.({ changed, manual: false });
       setSnapshot({ base, data: fresh });
       return true;
@@ -221,14 +232,21 @@ export function useRefreshedResource<T>(initial: T, path: string, schema: z.ZodT
     }
   }
 
+  /** Shows what a save answered with. A live read that started before the save is dropped; the save's own wakeup reads again. */
+  function replace(update: (shown: T) => T) {
+    followRequest.current?.abort();
+    current.current = update(current.current);
+    setSnapshot({ base: seed.current, data: current.current });
+  }
+
   const runRef = useRef(run);
   useEffect(() => { runRef.current = run; });
   useEffect(() => {
-    const onFocus = () => { void runRef.current(false); };
+    const onFocus = () => { if (settings.current.refreshOnFocus !== false) void runRef.current(false); };
     window.addEventListener("focus", onFocus);
     return () => window.removeEventListener("focus", onFocus);
   }, []);
-  return { data, unavailable, refreshing, refreshError, updateWaiting, refresh: () => run(true), follow, denyAccess };
+  return { data, unavailable, refreshing, refreshError, updateWaiting, refresh: () => run(true), follow, replace, denyAccess };
 }
 
 export type LoadState<T> =

@@ -83,26 +83,29 @@ for (const { name, viewport, narrow } of sizes) {
       member.on("request", (request) => requests.push(request));
       member.on("requestfinished", (request) => finished.push(request));
 
-      // Home: one request for the whole page, however many cards it draws.
+      // Home: one request for the whole page, however many cards it draws, plus at most one catch-up when the live stream first opens.
       await member.goto(`/c/${slug}/home`);
       await homeSettled(member);
-      expect(homeReads()).toHaveLength(1);
+      expect(homeReads().length).toBeGreaterThanOrEqual(1);
+      expect(homeReads().length).toBeLessThanOrEqual(2);
       if (narrow) expect(await noSidewaysScroll(member)).toBe(true);
 
       // The tabs: no Members anywhere, and the rest in order.
       expect(await navigationLinks(member, narrow)).toEqual(tabs.map(({ label }) => label));
       if (narrow) expect(await noSidewaysScroll(member)).toBe(true);
 
-      // Every remaining tab, Home last so it loads a second time.
+      // Every remaining tab, Home last so it loads a second time (with the live stream already open).
       for (const { label, path } of tabs.slice(1)) {
         await openTab(member, narrow, label);
         await expect(member).toHaveURL(new RegExp(`/c/${slug}/${path}$`));
         await expect(member.getByRole("main")).toBeVisible();
       }
+      const beforeReturnHome = homeReads().length;
+      expect(beforeReturnHome).toBeLessThanOrEqual(2);
       await openTab(member, narrow, "Home");
       await expect(member).toHaveURL(new RegExp(`/c/${slug}/home$`));
       await homeSettled(member);
-      expect(homeReads()).toHaveLength(2);
+      expect(homeReads()).toHaveLength(beforeReturnHome + 1);
 
       // The community switcher, and the directory's address typed in directly.
       await openCommunitySwitcher(member);
@@ -117,7 +120,8 @@ for (const { name, viewport, narrow } of sizes) {
       finished.length = 0;
       await member.goto(`/c/${slug}/home`);
       await homeSettled(member);
-      expect(homeReads()).toHaveLength(1);
+      expect(homeReads().length).toBeGreaterThanOrEqual(1);
+      expect(homeReads().length).toBeLessThanOrEqual(2);
       expect(directoryList()).toEqual([]);
       const labels = await navigationLinks(member, narrow);
       expect(labels).toEqual(["Home", "Meetups", "Chat", "Discussions", "Members", "Profile", "Help"]);

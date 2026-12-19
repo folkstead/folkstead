@@ -34,8 +34,8 @@ export function discussionRoutes(community: CommunityParent) {
       (await areaPages(context.community, "discussions", discussionsPages)).loadThread(context.community.id, params.threadId, abortController.signal),
     component: function Thread() {
       const { ThreadPage } = discussionsPages.loaded();
-      const { topic, replies } = thread.useLoaderData<OwnRouter<typeof thread>>();
-      return <ThreadPage key={topic.id} community={thread.useRouteContext<OwnRouter<typeof thread>>().community} thread={topic} initial={replies} />;
+      const initial = thread.useLoaderData<OwnRouter<typeof thread>>();
+      return <ThreadPage key={initial.topic.id} community={thread.useRouteContext<OwnRouter<typeof thread>>().community} initial={initial} />;
     },
   });
 

@@ -3,7 +3,7 @@ import type { DynamicModule } from "@nestjs/common";
 import type { Database, SessionAuth } from "#platform/api";
 import { ConversationsController } from "./conversations.controller.js";
 import { DiscussionPhotosController } from "./discussion-photos.controller.js";
-import { AUTH, SessionGuard, MembershipGuard, DATABASE } from "#platform/api";
+import { AUTH, CommunityWakeupsModule, SessionGuard, MembershipGuard, DATABASE } from "#platform/api";
 import { ConversationsService } from "./conversations.service.js";
 import { DiscussionsShareable } from "./discussions-shareable.js";
 
@@ -18,7 +18,7 @@ export class ConversationsModule {
   static register(db: Database, auth: SessionAuth, photos: DynamicModule): DynamicModule {
     return {
       module: ConversationsModule,
-      imports: [photos],
+      imports: [photos, CommunityWakeupsModule],
       providers: [{ provide: DATABASE, useValue: db }, { provide: AUTH, useValue: auth }],
     };
   }

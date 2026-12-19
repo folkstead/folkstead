@@ -989,24 +989,30 @@ by sharing one stream across areas and by asking before it replaces unsaved work
 
 ### Slice 26 · Live Updates on Home, Quick Invites, Activity Ideas, and Discussions
 
-- **Status:** authorized on Dec 18, 2026
-- **Depends on:** Slice 25, community-dashboard/4
+- **Status:** merged in #383
 - **Merge:** on green
 - **Parity:** M14
 
-**Outcome** Connect Community Home (priorities, unread counts, recent
-activity), Quick Invites, Activity Ideas, and Discussions to the shared
-community live-updates stream from Slice 25 so open pages across the community
-stay fresh without reloading.
+Open Home, Quick Invites, Activity Ideas, and Discussions pages pick up other
+members' changes without a reload, through the stream from Slice 25.
 
-- Publish post-commit topic wakeups for Quick Invites, Activity Ideas,
-  Discussions, Announcements, and Chat activity affecting Home.
-- Subscribe visible tabs via the shared community stream context with debounced
-  refreshes and draft preservation.
+Rules:
 
-**Verify** Live updates across two sessions on Home (new announcement, new
-Meetup, recent activity), Quick Invites, Activity Ideas, and Discussions, with
-community isolation and no draft loss.
+- A change wakes only the topics whose pages show it, after commit. Refused and
+  repeated requests wake no one. Quick Invite and Activity Idea changes also
+  wake Home, except offering to organize an idea, which Home does not show.
+  Discussions wake only Discussions, which Home does not show either.
+- Home also follows Meetups, joins, chat messages, announcements, and scheduled
+  posts such as celebrations. Reading Chat wakes only the reader's own pages.
+  Direct messages, feedback, and welcome requests never wake Home.
+- Home updates in place, and a failed live read leaves it as it was.
+- Other pages follow the rule from Slice 25. With a draft, an open
+  confirmation, or older pages loaded, a page offers its update with
+  **Refresh**, and refreshing keeps the draft. An edited Quick Invite takes the
+  latest details in the fields the organizer has not changed.
+
+Differs from [Virtue Crew](https://github.com/octadecimal/virtue-crew/blob/71c6764517b55f441280e99d41a2d116b75b2beb/client/src/meetups.tsx#L78)
+as Slice 25 does (decision 59).
 
 ## Later candidates and boundaries
 
