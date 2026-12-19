@@ -320,7 +320,7 @@ test("keeps the time gutter aligned and nothing sideways with long names, filter
       const style = await member.addStyleTag({ content });
       expect(await gutters()).toHaveProperty("size", 1);
       expect(await fits(), content).toBe(true);
-      await style.evaluate((element) => element.remove());
+      await style.evaluate((element) => element.parentNode?.removeChild(element));
     }
 
     const show = member.getByRole("group", { name: "Show", exact: true });
