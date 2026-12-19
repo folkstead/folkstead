@@ -129,6 +129,11 @@ test("Home shows this community's unread feeds, leaves read positions alone, and
   await expect(rows.chat).toHaveAccessibleDescription("You’re caught up.");
 
   // One request carries every card's data, so when it fails every card shows its error and one retry reloads them all.
+  // An opening live stream also reads Home again a moment later, which is not part of the retry. Holding the stream
+  // unanswered keeps that read out of the count.
+  const liveStream = /\/api\/communities\/[^/]+\/events(\?|$)/;
+  let heldStreams = 0;
+  await member.route(liveStream, () => { heldStreams++; });
   let homeReads = 0;
   let homeFails = true;
   await member.route("**/api/communities/*/home", (route) => {
@@ -143,6 +148,7 @@ test("Home shows this community's unread feeds, leaves read positions alone, and
   await expect(needsReply.getByText("Unavailable.", { exact: true })).toBeVisible();
   await expect(rows.announcements).toHaveAttribute("href", `/c/${garden.slug}/chat/announcements`);
   await expect(rows.chat).toHaveAttribute("href", `/c/${garden.slug}/chat`);
+  await expect.poll(() => heldStreams).toBeGreaterThan(0);
   homeFails = false;
   const before = homeReads;
   await rows.region.getByRole("button", { name: "Try again", exact: true }).click();
@@ -154,6 +160,7 @@ test("Home shows this community's unread feeds, leaves read positions alone, and
   // The retry is one more request for the whole page, not one per card.
   expect(homeReads).toBe(before + 1);
   await member.unroute("**/api/communities/*/home");
+  await member.unroute(liveStream);
 
   const roster = memberAccessListSchema.parse(await (await page.request.get(`${ownerGarden.path}/members/access`)).json());
   const membership = roster.members.find(({ displayName }) => displayName === "Garden member");
