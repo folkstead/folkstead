@@ -299,27 +299,30 @@ to **Selected branches and tags** and add only the branch `master`. Leave
 required reviewers unset. Starting **Promote** is the approval to deploy.
 
 Before issuing the OAuth credentials, add a tag owned by tailnet admins and a
-grant limited to the VPS's tailnet IPv4 address and TCP 22. Replace
-`<VPS tailnet IPv4>` below with that address and merge these entries into the
-existing tailnet policy.
+grant limited to TCP 22 on the shared VPS. Use the existing `emotiona-vps`
+host alias and merge these entries into the tailnet policy.
 
 ```jsonc
 "tagOwners": {
   "tag:folkstead-deploy": ["autogroup:admin"],
 },
-"hosts": {
-  "folkstead-vps": "<VPS tailnet IPv4>",
-},
 "grants": [
-  { "src": ["tag:folkstead-deploy"], "dst": ["folkstead-vps"], "ip": ["tcp:22"] },
+  { "src": ["tag:folkstead-deploy"], "dst": ["emotiona-vps"], "ip": ["tcp:22"] },
+],
+"tests": [
+  {
+    "src": "tag:folkstead-deploy",
+    "accept": ["emotiona-vps:22"],
+    "deny": ["emotiona-vps:80", "emotiona-vps:443", "emotiona-vps:3082", "emotiona-vps:8080"],
+  },
 ],
 ```
 
 Check that no other rule grants this tag access through a wildcard or a
 broader source. CI uses OpenSSH with the forced command installed above.
-Create a Folkstead-only OAuth client with **Auth Keys: Write** and scope it to
-`tag:folkstead-deploy` only. The workflow uses the client to join the tailnet
-as an ephemeral runner. [Emotiona's deploy reference](https://github.com/octadecimal/emotiona/blob/bb2202bdaa8061eb75fa1dda9fdd2d8ad48e4d4e/deploy/ci/README.md)
+Create the Folkstead OAuth client `folkstead promote ci` with **Auth Keys:
+Write** and scope it to `tag:folkstead-deploy` only. The workflow uses the
+client to join the tailnet as an ephemeral runner. [Emotiona's deploy reference](https://github.com/octadecimal/emotiona/blob/bb2202bdaa8061eb75fa1dda9fdd2d8ad48e4d4e/deploy/ci/README.md)
 
 Add these secrets and variables to `prod`.
 
