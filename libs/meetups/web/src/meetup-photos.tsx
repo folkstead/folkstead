@@ -9,7 +9,8 @@ import { meetupPhotoConsentHeader, meetupPhotoContentPath, meetupPhotosPath, mee
 import type { MeetupPhoto } from "@folkstead/contracts/meetup-photo";
 import { Button, Chip, EmptyState, InlineError, Notice, Skeleton, SkeletonRegion } from "@folkstead/ui/controls";
 import { photoFileProblem, photoRefusal, PhotoViewer } from "#messaging/web";
-import { accessDenied, api, apiAction, ApiError, formatPostedAt, NoticeContext, urls, useCreateOperation, useLoad } from "#platform/web";
+import { accessDenied, api, apiAction, ApiError, formatPostedAt, NoticeContext, urls, useCommunityLiveTopic, useCreateOperation, useLoad } from "#platform/web";
+import { useUnsaved } from "./meetup-live";
 import { MeetupPhotoReport } from "./meetup-photo-report";
 
 const openSchema = z.strictObject({ open: z.boolean() });
@@ -35,6 +36,21 @@ export function MeetupPhotosPanel({ community, meetup, upcoming, refreshRevision
   const addButton = useRef<HTMLButtonElement>(null);
   const album = gallery.data;
   const accessLost = gallery.state.status === "error" && accessDenied(gallery.state.error);
+  // A photo being added or looked at stays as it is; the album catches up once the member is done.
+  const working = adding || selected !== undefined || confirmClose;
+  const occupied = working || busy || gallery.reloading;
+  const missed = useRef(false);
+  const { follow } = gallery;
+  useUnsaved(working, busy);
+  useCommunityLiveTopic("meetups", () => {
+    missed.current = occupied;
+    if (!occupied) follow();
+  });
+  useEffect(() => {
+    if (occupied || !missed.current) return;
+    missed.current = false;
+    follow();
+  }, [follow, occupied]);
 
   async function toggle(open: boolean) {
     if (!album || busy || gallery.reloading) return;

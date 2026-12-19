@@ -1,6 +1,6 @@
 import { Module } from "@nestjs/common";
 import type { DynamicModule } from "@nestjs/common";
-import { AUTH, DATABASE, MembershipGuard, ScheduledPostsModule, SessionGuard } from "#platform/api";
+import { AUTH, CommunityWakeupsModule, DATABASE, MembershipGuard, ScheduledPostsModule, SessionGuard } from "#platform/api";
 import type { Database, SessionAuth } from "#platform/api";
 import { quietAreaSources } from "./area-sources.js";
 import { CommunityAreasService } from "./community-areas.service.js";
@@ -31,7 +31,7 @@ export class CommunitiesModule {
   ): DynamicModule {
     return {
       module: CommunitiesModule,
-      imports: [areaSources, scheduled],
+      imports: [areaSources, scheduled, CommunityWakeupsModule],
       providers: [
         { provide: DATABASE, useValue: db },
         { provide: AUTH, useValue: auth },

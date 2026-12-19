@@ -123,8 +123,23 @@ function endOffer(tx: Transaction, row: Meetup, memberId: string) {
   )).run();
 }
 
-/** Runs in the same write transaction as the operation receipt. False conflates unavailable or private targets. */
-export function changeWelcome(tx: Transaction, visibility: MemberVisibility, row: Meetup, memberId: string, input: ChangeMeetupWelcome, now: Date) {
+/** Who sees a volunteer's offer come or go: the volunteer, and the attending members who can see them. */
+function offerAudience(db: Reader, visibility: MemberVisibility, row: Meetup, volunteerId: string) {
+  const attending = db.select({ memberId: meetupRsvp.memberId }).from(meetupRsvp).where(and(
+    eq(meetupRsvp.communityId, row.communityId), eq(meetupRsvp.meetupId, row.id), eq(meetupRsvp.proposalRevision, row.proposalRevision),
+    eq(meetupRsvp.answer, "yes"),
+  )).all();
+  return [volunteerId, ...eligiblePeople(db, visibility, row, volunteerId, attending.map(({ memberId }) => memberId)).keys()];
+}
+
+/**
+ * Runs in the same write transaction as the operation receipt. Returns the members whose own Welcome Buddies changed, for a
+ * wakeup after the commit: only the two people for a request, and the attending members who can see a volunteer whose offer
+ * came or went. False conflates unavailable or private targets.
+ */
+export function changeWelcome(
+  tx: Transaction, visibility: MemberVisibility, row: Meetup, memberId: string, input: ChangeMeetupWelcome, now: Date,
+): readonly string[] | false {
   if (!canOpen(row, now) || !eligiblePeople(tx, visibility, row, memberId, [memberId]).has(memberId)) return false;
   const ownOffer = offers(tx, row, eq(meetupWelcomeOffer.memberId, memberId)).get();
   const outbound = tx.select({ id: meetupWelcomeRequest.id }).from(meetupWelcomeRequest).where(and(
@@ -136,12 +151,12 @@ export function changeWelcome(tx: Transaction, visibility: MemberVisibility, row
     if (!ownOffer) tx.insert(meetupWelcomeOffer).values({
       id: randomUUID(), communityId: row.communityId, meetupId: row.id, memberId, proposalRevision: row.proposalRevision,
     }).run();
-    return true;
+    return offerAudience(tx, visibility, row, memberId);
   }
   if (input.action === "stop") {
     if (!ownOffer) return false;
     endOffer(tx, row, memberId);
-    return true;
+    return offerAudience(tx, visibility, row, memberId);
   }
   if (input.action === "request") {
     if (ownOffer || outbound) return false;
@@ -156,7 +171,7 @@ export function changeWelcome(tx: Transaction, visibility: MemberVisibility, row
       id: randomUUID(), communityId: row.communityId, meetupId: row.id, proposalRevision: row.proposalRevision,
       volunteerId: offer.memberId, requesterId: memberId, status: "pending", createdAt: now,
     }).run();
-    return true;
+    return [memberId, offer.memberId];
   }
 
   const entry = tx.select().from(meetupWelcomeRequest).where(and(
@@ -166,16 +181,18 @@ export function changeWelcome(tx: Transaction, visibility: MemberVisibility, row
   if (!entry || !eligiblePeople(tx, visibility, row, memberId, [peer(entry, memberId)]).has(peer(entry, memberId))) return false;
   const isVolunteer = entry.volunteerId === memberId;
   const target = and(requestScope(row), eq(meetupWelcomeRequest.id, entry.id));
+  const pair = [entry.requesterId, entry.volunteerId];
   if (input.action === "cancel") {
     if (isVolunteer && entry.status === "pending") return false;
     if (isVolunteer) endOffer(tx, row, memberId);
     else tx.update(meetupWelcomeRequest).set({ status: "requester-cancelled" }).where(target).run();
-    return true;
+    // Ending an arranged greeting changes whether others can ask this volunteer; ending a pending request does not.
+    return entry.status === "accepted" ? offerAudience(tx, visibility, row, entry.volunteerId) : pair;
   }
   if (!isVolunteer || !ownOffer || entry.status !== "pending") return false;
   tx.update(meetupWelcomeRequest).set({ status: input.action === "accept" ? "accepted" : "declined" }).where(target).run();
   if (input.action === "accept") tx.update(meetupWelcomeRequest).set({ status: "superseded" }).where(and(
     requestScope(row), eq(meetupWelcomeRequest.volunteerId, memberId), eq(meetupWelcomeRequest.status, "pending"),
   )).run();
-  return true;
+  return input.action === "accept" ? offerAudience(tx, visibility, row, memberId) : pair;
 }

@@ -8,6 +8,7 @@ import { Icon } from "@folkstead/ui/icons";
 import type { IconName } from "@folkstead/ui/icons";
 import { NoticeContext } from "#platform/web";
 import { answerLabels, declineReasonLabels, modeLabels } from "./meetup-time";
+import { useUnsaved } from "./meetup-live";
 import { useMeetupWrite } from "./resource";
 
 const answerIcons: Record<NonNullable<MeetupRsvp["answer"]>, IconName> = { yes: "check", maybe: "help", no: "x" };
@@ -34,6 +35,7 @@ export function RsvpControls({ meetup, slug, namesOn, path, refreshing, refresh,
 }) {
   const [draft, setDraft] = useState<MeetupRsvp>();
   const action = useMeetupWrite(denyAccess, refresh);
+  useUnsaved(!!draft, action.pending);
   const notice = useContext(NoticeContext);
   const statusId = useId();
   const latest = rsvpDraft(meetup);

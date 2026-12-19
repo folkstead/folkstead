@@ -528,7 +528,7 @@ describe("a conversation", () => {
     expect(text()).not.toContain("Failed to send");
     expect(chatDraft(communityId + ":" + viewerId + ":direct:" + conversationId)).toBe("Are you there?");
     header = conversation();
-    await interact(() => streams[0]?.dispatchEvent(new MessageEvent("wakeup", { data: JSON.stringify({ head: 2, conversationId }) })));
+    await interact(() => streams.find((stream) => stream.url === base + "/events")?.dispatchEvent(new MessageEvent("wakeup", { data: JSON.stringify({ head: 2, conversationId }) })));
     expect(container.querySelector<HTMLTextAreaElement>("textarea")?.value).toBe("Are you there?");
   });
 
@@ -565,7 +565,7 @@ describe("a conversation", () => {
     }));
     await visit("/c/sunday-table/chat/messages/" + conversationId);
     live = true;
-    await interact(() => streams[0]?.dispatchEvent(new MessageEvent("wakeup", { data: JSON.stringify({ head: 2, conversationId }) })));
+    await interact(() => streams.find((stream) => stream.url === base + "/events")?.dispatchEvent(new MessageEvent("wakeup", { data: JSON.stringify({ head: 2, conversationId }) })));
     expect(text()).toContain("Live from River");
   });
 
@@ -763,8 +763,9 @@ describe("unread on the Chat navigation item", () => {
   it("opens no direct-message stream away from Chat", async () => {
     mockApi({});
     await visit("/c/sunday-table/home");
-    // The community frame keeps only the Chat sound stream.
-    expect(streams.map((stream) => stream.url)).toEqual([base.replace("/direct-messages", "") + "/chat-arrivals"]);
+    // The community frame keeps only the Chat sound stream and the community's own.
+    const communityBase = base.replace("/direct-messages", "");
+    expect(streams.map((stream) => stream.url)).toEqual([communityBase + "/chat-arrivals", communityBase + "/events"]);
   });
 });
 

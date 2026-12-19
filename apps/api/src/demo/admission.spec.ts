@@ -201,6 +201,7 @@ it.each([
   "/anything/stream",
   "/communities/c1/chat/community/events",
   "/communities/c1/chat-arrivals",
+  "/communities/c1/events",
 ])("does not hold ordinary requests or exclusive work behind an open event stream at %s", async (streamPath) => {
   const { app, admission } = setup();
   app.get(streamPath, (_request, response) => {

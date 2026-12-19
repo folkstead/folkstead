@@ -150,7 +150,7 @@ describe("the work an area starts", () => {
     const fetcher = mockCommunity();
     await visitAreas(without("chat"), "/c/sunday-table/home");
     expect(unreadRequests(fetcher)).toEqual([]);
-    expect(streams).toEqual([]);
+    expect(streams).toEqual(["/api/communities/" + first.id + "/events"]);
   });
 
   it("asks for the Chat unread count and the direct-message inbox, and opens the arrival stream, with Chat on", async () => {
@@ -160,7 +160,7 @@ describe("the work an area starts", () => {
       "/api/communities/" + first.id + "/chat/unread",
       "/api/communities/" + first.id + "/direct-messages/summary",
     ]);
-    expect(streams).toEqual(["/api/communities/" + first.id + "/chat-arrivals"]);
+    expect(streams).toEqual(["/api/communities/" + first.id + "/chat-arrivals", "/api/communities/" + first.id + "/events"]);
   });
 });
 

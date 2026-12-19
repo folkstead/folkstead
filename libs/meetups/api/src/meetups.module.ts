@@ -8,7 +8,7 @@ import { AttendanceSharingService } from "./attendance-sharing.service.js";
 import { MeetupBallotsController } from "./meetup-ballots.controller.js";
 import { MeetupBallotsService } from "./meetup-ballots.service.js";
 import { MeetupsController } from "./meetups.controller.js";
-import { AUTH, SessionGuard, MembershipGuard, DATABASE, ScheduledPostsModule } from "#platform/api";
+import { AUTH, CommunityWakeupsModule, SessionGuard, MembershipGuard, DATABASE, ScheduledPostsModule } from "#platform/api";
 import { ATTENDANCE_NOTICE_DELAY_MS, AttendanceNotices, defaultAttendanceNoticeDelayMs } from "./attendance-notices.js";
 import { MeetupsAreaSource } from "./meetups-area-source.js";
 import { MeetupsService } from "./meetups.service.js";
@@ -49,7 +49,7 @@ export class MeetupsModule {
   ): DynamicModule {
     return {
       module: MeetupsModule,
-      imports: [meetupChat, members, scheduled, photos],
+      imports: [meetupChat, members, scheduled, photos, CommunityWakeupsModule],
       providers: [{ provide: QUICK_INVITE_ALERTS, useValue: quickInviteAlerts }, { provide: MEETUP_ALERTS, useValue: meetupAlerts },
         { provide: DATABASE, useValue: db }, { provide: AUTH, useValue: auth }, { provide: ATTENDANCE_NOTICE_DELAY_MS, useValue: attendanceNoticeDelayMs }],
     };
