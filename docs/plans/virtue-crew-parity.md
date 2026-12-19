@@ -324,7 +324,7 @@ Source: `client/src/main.tsx`, `client/src/native.ts`, `client/android/`.
 | X2 | Installable web app | Manifest, notification service worker, browser install action, and iPhone and iPad Home Screen guidance | Done | [Notifications](notifications.md#slice-5--prompts-and-owner-tools) |
 | X3 | Android app with Google sign-in, push, app links, and the back button | Android foundation and phone calendar | Partial | [Native app](native-app-and-calendar.md) |
 | X4 | The crew's own app name and icon | Folkstead's | Different by design | A community inside Folkstead (decision 8) |
-| X5 | The crew's visual identity | Curated themes and a logo | Partial | Confirm or add a matching curated theme and configure the logo (decision 62) |
+| X5 | The crew's visual identity | Curated **Amber** palette matching Virtue Crew’s warm amber accent in dark mode with an accessible light variant, configured in the synthetic importer alongside community logo upload | Done | [Amber palette and Virtue Crew identity](community-admin.md#slice-16--amber-palette-and-virtue-crew-identity) (decision 62); real logo upload runs at cutover |
 
 ## Operations and cutover
 

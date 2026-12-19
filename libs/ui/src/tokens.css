@@ -129,6 +129,9 @@
 [data-theme="ochre"], [data-mode] [data-theme="ochre"][data-mode="light"] {
   --primary: #6b4f12; --primary-foreground: #ffffff; --secondary: #f5ebcf; --ring: #7d5d18;
 }
+[data-theme="amber"], [data-mode] [data-theme="amber"][data-mode="light"] {
+  --primary: #7a4a12; --primary-foreground: #ffffff; --secondary: #f6e7d4; --ring: #8f591a;
+}
 [data-theme="olive"], [data-mode] [data-theme="olive"][data-mode="light"] {
   --primary: #4f5a1e; --primary-foreground: #ffffff; --secondary: #ecefd6; --ring: #5f6c26;
 }
@@ -157,6 +160,9 @@
 }
 [data-mode="dark"] [data-theme="ochre"], [data-theme="ochre"][data-mode="dark"] {
   --primary: #e3c27a; --primary-foreground: #261b05; --secondary: #36301f; --ring: #d9b563;
+}
+[data-mode="dark"] [data-theme="amber"], [data-theme="amber"][data-mode="dark"] {
+  --primary: #e9a45f; --primary-foreground: #211509; --secondary: #382c1d; --ring: #f3b97a;
 }
 [data-mode="dark"] [data-theme="olive"], [data-theme="olive"][data-mode="dark"] {
   --primary: #c3cf8a; --primary-foreground: #1c2108; --secondary: #2e3220; --ring: #b5c374;

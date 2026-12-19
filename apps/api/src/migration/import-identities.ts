@@ -168,7 +168,7 @@ export function importIdentities(
       const communityId = media?.communityId ?? randomUUID();
       tx.insert(community).values({
         id: communityId, slug: source.slug, name: source.name.trim(), purpose: "Synthetic migration fixture",
-        guidelines: "Fixture data for offline reconciliation", theme: "grove", createdAt: fixtureInstant,
+        guidelines: "Fixture data for offline reconciliation", theme: "amber", createdAt: fixtureInstant,
       }).run();
       for (const member of members) {
         const accountId = randomUUID();

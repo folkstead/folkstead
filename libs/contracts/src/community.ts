@@ -7,7 +7,7 @@ export type MemberSharing = z.infer<typeof memberSharingSchema>;
 export type UpdateMemberSharing = z.infer<typeof updateMemberSharingSchema>;
 
 export const displayNameSchema = z.string().trim().min(1, "Enter a name.").max(60);
-export const communityThemes = ["grove", "clay", "ink", "tide", "plum", "berry", "ochre", "olive", "slate"] as const;
+export const communityThemes = ["grove", "clay", "ink", "tide", "plum", "berry", "ochre", "amber", "olive", "slate"] as const;
 export const communityThemeSchema = z.enum(communityThemes);
 export const communityRoles = ["owner", "admin", "member"] as const;
 export const communityRoleSchema = z.enum(communityRoles);
