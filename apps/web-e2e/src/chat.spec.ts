@@ -616,17 +616,21 @@ test("touch tablets fill the shell edge to edge and dock Chat without changing d
     await signUp(tablet, "chat-tablet-owner@example.test");
     await createCommunity(tablet, "Tablet Garden", "Tablet owner");
 
-    // Touch tablet portrait & landscape: full-bleed shell on Home and Chat, no header jump, flush Chat split view.
+    // Touch tablet portrait & landscape: scaled 18px base, single-row top tabs, full-bleed shell, flush Chat split view.
     for (const viewport of [{ width: 820, height: 1180 }, { width: 1180, height: 820 }]) {
       await tablet.setViewportSize(viewport);
       await tablet.getByRole("link", { name: "Home", exact: true }).click();
       await expect(tablet.getByRole("heading", { name: "Next Meetup", exact: true })).toBeVisible();
+      expect(await tablet.evaluate(() => getComputedStyle(document.documentElement).fontSize)).toBe("18px");
       const homeShell = await tablet.locator(".shell").boundingBox();
       const homeBrand = await tablet.getByRole("banner").getByRole("link", { name: "folkstead", exact: true }).boundingBox();
-      const homeNav = await tablet.getByRole("navigation", { name: "Community", exact: true }).getByRole("link", { name: "Home", exact: true }).boundingBox();
+      const homeNavLinks = await tablet.getByRole("navigation", { name: "Community", exact: true }).getByRole("link").all();
+      const homeNavBoxes = await Promise.all(homeNavLinks.map((link) => link.boundingBox()));
+      const homeNav = homeNavBoxes[0];
       if (!homeShell || !homeBrand || !homeNav) throw new Error("Expected tablet Home geometry");
       expect(homeShell.x).toBe(0);
       expect(homeShell.width).toBe(viewport.width);
+      expect(new Set(homeNavBoxes.map((box) => box?.y)).size).toBe(1);
 
       await openChat(tablet);
       const chatShell = await tablet.locator(".shell").boundingBox();
@@ -647,18 +651,22 @@ test("touch tablets fill the shell edge to edge and dock Chat without changing d
     }
 
     await send(tablet, "Checking tablet landscape bubble measure.");
-    const bubble = await message(tablet, "Checking tablet landscape bubble measure.").boundingBox();
-    if (!bubble) throw new Error("Expected tablet chat bubble");
-    expect(bubble.width).toBeLessThanOrEqual(42 * 16 + 1);
+    const sent = message(tablet, "Checking tablet landscape bubble measure.");
+    const bubble = await sent.boundingBox();
+    const avatar = await sent.locator(".avatar").boundingBox();
+    if (!bubble || !avatar) throw new Error("Expected tablet chat bubble and avatar");
+    expect(bubble.width).toBeLessThanOrEqual(42 * 18 + 1);
+    expect(avatar.width).toBe(32);
   } finally {
     await tabletContext.close();
   }
 
-  // Desktop at the same 1180x820 viewport keeps the centered 960px shell and carded Chat panel.
+  // Desktop at the same 1180x820 viewport keeps the 16px base, centered 960px shell, and carded Chat panel.
   await page.setViewportSize({ width: 1180, height: 820 });
   await signUp(page, "chat-desktop-width@example.test");
   await createCommunity(page, "Desktop Width Garden", "Desktop owner");
   await openChat(page);
+  expect(await page.evaluate(() => getComputedStyle(document.documentElement).fontSize)).toBe("16px");
   const desktopShell = await page.locator(".shell").boundingBox();
   const desktopPanel = await page.locator(".chat-panel").boundingBox();
   if (!desktopShell || !desktopPanel) throw new Error("Expected desktop Chat geometry");
