@@ -956,37 +956,36 @@ by using day parts in place of exact hours (decisions 3 and 58).
 
 ### Slice 25 · Community Live Updates Stream and Meetup Pages
 
-- **Status:** authorized on Dec 18, 2026
+- **Status:** merged in #380
 - **Merge:** on green
 - **Parity:** M14
 
-Reference: Virtue Crew’s `/meetups/events` SSE stream in
-[`server/src/meetups.ts`](https://github.com/octadecimal/virtue-crew/blob/71c6764517b55f441280e99d41a2d116b75b2beb/server/src/meetups.ts#L1784-L1860)
-and `useMeetupEvents` in [`client/src/meetups.tsx`](https://github.com/octadecimal/virtue-crew/blob/71c6764517b55f441280e99d41a2d116b75b2beb/client/src/meetups.tsx#L194-L235)
+Open Meetup list, detail, and edit pages pick up other members' changes without
+a reload, through one wakeup stream per tab that the whole community shares.
+
+Rules:
+
+- The community frame opens `GET /api/communities/:id/events`, which is part of
+  core and works with Chat or Meetups off. It carries only a topic name. The
+  page then reads the API as usual, so no one learns of something they cannot see.
+- The stream checks the account on connect, and the session and membership
+  before each delivery and every 15 seconds. It closes when access ends or the
+  server stops. A hidden tab closes its stream, and a visible tab catches up
+  each time it opens.
+- Every saved Meetup, RSVP, time ballot, and photo change wakes the community
+  after commit. Refused and repeated requests wake no one. A feedback change
+  wakes its author, and the organizer if they can see the author. A greeting
+  change wakes the two members, and the attending members whose list of
+  volunteers changes.
+- A page with nothing unsaved updates in place. With an RSVP or feedback draft,
+  an open confirmation, or an edit form, it keeps what it shows and offers
+  "This meetup was updated." with **Refresh**. Refreshing keeps the draft.
+- Time ballot and series dates pages, dismissed change notices, and the
+  attendance name setting do not update live.
+
+Differs from [Virtue Crew](https://github.com/octadecimal/virtue-crew/blob/71c6764517b55f441280e99d41a2d116b75b2beb/client/src/meetups.tsx#L78)
+by sharing one stream across areas and by asking before it replaces unsaved work
 (decision 59).
-
-**Outcome** Open Meetup detail and list pages update live without a manual
-reload, using one shared community-scoped SSE wakeup stream per tab.
-
-- Add `CommunityWakeups` in `#platform/api` and a single
-  `GET /api/communities/:id/events` SSE endpoint opened by the community frame
-  (keeping HTTP/1.1 connection usage bounded alongside Chat streams and working
-  even when Chat or Meetups is off).
-- Enforce `X-Folkstead-Account` / `?account=` stale-tab validation, active
-  membership re-checks on heartbeat and delivery, and graceful shutdown.
-- Emit topic-only wakeups (`meetups`, `home`, `quick-invites`,
-  `activity-ideas`, `discussions`) after commit. Never broadcast private
-  welcome-buddy or private-feedback changes globally (notify only the specific
-  participants), and never include entity IDs that could leak blocked items.
-- On open Meetup list and detail pages, debounce refreshes with small jitter
-  in visible tabs and on reconnect; never overwrite an in-progress RSVP or edit
-  draft, instead surfacing a quiet inline update prompt when the underlying
-  Meetup revision changed.
-
-**Verify** Live updates on open Meetup list and detail pages across two
-sessions (RSVP, confirm, edit, cancel, photo, welcome), draft preservation,
-stale-tab refusal, community isolation, and clean disconnect on navigation or
-community switch.
 
 ### Slice 26 · Live Updates on Home, Quick Invites, Activity Ideas, and Discussions
 

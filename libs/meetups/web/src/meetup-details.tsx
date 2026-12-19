@@ -1,5 +1,5 @@
 import { Link, useRouter } from "@tanstack/react-router";
-import { useContext, useEffect, useId, useState } from "react";
+import { useContext, useEffect, useId, useRef, useState } from "react";
 import type { Community } from "@folkstead/contracts/community";
 import { hasFeature } from "@folkstead/contracts/features";
 import { meetupAnswerSchema, meetupCancellationPreviewSchema, meetupDetailSchema, meetupShareDraftSchema } from "@folkstead/contracts/meetup";
@@ -13,6 +13,7 @@ import { stageChatMeetup } from "#messaging/web/shell";
 import { formatMeetupCalendar } from "./meetup-calendar";
 import { answerLabels, declineReasonLabels, meetupCompleted, MeetupStatus, MeetupTime, modeLabels } from "./meetup-time";
 import { useDeviceCalendar } from "./device-calendar/use-device-calendar";
+import { UnsavedContext, UpdateNotice, useLiveMeetup, useUnsaved } from "./meetup-live";
 import { meetupPath, useMeetupResource, useMeetupWrite } from "./resource";
 import { UsualTimesReminderLine } from "#usual-times/web";
 import { MeetupPhotosPanel } from "./meetup-photos";
@@ -32,10 +33,14 @@ export function MeetupDetails({ community, initial, account, messageAction }: {
   const feedbackOn = hasFeature(community, "meetup-feedback");
   // Sharing leads into Chat, so it goes with Chat.
   const chatOn = hasFeature(community, "chat");
-  const { data: meetup, unavailable, refresh, refreshing, refreshError, denyAccess } = useMeetupResource(initial, path, meetupDetailSchema);
+  const resource = useMeetupResource(initial, path, meetupDetailSchema);
+  const { data: meetup, unavailable, refresh, refreshing, refreshError, denyAccess } = resource;
+  const { report, unsaved } = useLiveMeetup(resource);
   const [cancelling, setCancelling] = useState<{ version: number; following: boolean }>();
   const [attempt, setAttempt] = useState<{ transition: Transition; version: number; following: boolean }>();
   const action = useMeetupWrite(denyAccess);
+  useUnsaved(cancelling !== undefined || action.conflict || action.uncertain, action.pending, report);
+  const refreshButton = useRef<HTMLButtonElement>(null);
   const notice = useContext(NoticeContext);
   const router = useRouter();
   const calendarHint = useId();
@@ -72,9 +77,10 @@ export function MeetupDetails({ community, initial, account, messageAction }: {
   const responseTotal = meetup.counts.yes + meetup.counts.maybe + meetup.counts.no + (meetup.awaitingReplyCount ?? 0);
 
   useEffect(() => {
-    if (meetup.id === initial.id) return;
+    // Moving to a series date's saved address starts the page over, so a draft keeps this one until its save moves on.
+    if (meetup.id === initial.id || unsaved()) return;
     void router.navigate({ to: "/c/$slug/meetups/$meetupId", params: { slug: community.slug, meetupId: meetup.id }, replace: true });
-  }, [community.slug, initial.id, meetup.id, router]);
+  }, [community.slug, initial.id, meetup.id, router, unsaved]);
 
   useEffect(() => {
     if (meetup.status !== "confirmed" || start <= Date.now()) return;
@@ -123,9 +129,9 @@ export function MeetupDetails({ community, initial, account, messageAction }: {
 
   if (unavailable) return <PageHeader title="This page is unavailable.">It may have been removed, or you may not have access to it.</PageHeader>;
   return (
-    <>
+    <UnsavedContext.Provider value={report}>
       <div className="page-toolbar">
-        <Button variant="quiet" pending={refreshing} onClick={() => { void refresh(); setGalleryRefresh((current) => current + 1); }}>Refresh</Button>
+        <Button ref={refreshButton} variant="quiet" pending={refreshing} onClick={() => { void refresh(); setGalleryRefresh((current) => current + 1); }}>Refresh</Button>
       </div>
       <InlineError className="meetup-page-error">{refreshError}</InlineError>
       <section className="panel meetup-hero" aria-label="Meetup summary">
@@ -289,6 +295,7 @@ export function MeetupDetails({ community, initial, account, messageAction }: {
         {hasFeature(community, "meetup-photos") && meetup.status === "confirmed" && <MeetupPhotosPanel
           key={community.id + "/" + meetup.id} community={community} meetup={meetup} upcoming={upcoming} refreshRevision={galleryRefresh} />}
       </div>
-    </>
+      <UpdateNotice message="This meetup was updated." resource={resource} focusAfter={refreshButton} />
+    </UnsavedContext.Provider>
   );
 }

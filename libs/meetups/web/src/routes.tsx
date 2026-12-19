@@ -1,6 +1,6 @@
 import { createRoute, notFound, redirect, useRouter } from "@tanstack/react-router";
 import type { ErrorComponentProps } from "@tanstack/react-router";
-import { useEffect } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import { hasFeature } from "@folkstead/contracts/features";
 import { accountStorageKey, areaPages, idSearch, onDemand, RouteFailure } from "#platform/web";
 import type { CommunityParent, OnDemand, OwnRouter } from "#platform/web";
@@ -42,10 +42,21 @@ export function meetupRoutes(community: CommunityParent, messageAction?: OnDeman
     component: function Meetups() {
       const { MeetupList } = meetupsPages.loaded();
       const router = useRouter();
-      useEffect(() => () => router.clearCache({ filter: (match) => match.routeId === meetups.id }), [router]);
+      const clearViews = useCallback(() => router.clearCache({ filter: (match) => match.routeId === meetups.id }), [router]);
+      useEffect(() => clearViews, [clearViews]);
       const view = meetups.useSearch<OwnRouter<typeof meetups>>().view ?? "upcoming";
+      // After a live update neither view's loaded data is current: the other is dropped now, and this one once it is left.
+      const followed = useRef(false);
+      const onFollowed = useCallback(() => {
+        followed.current = true;
+        clearViews();
+      }, [clearViews]);
+      useEffect(() => {
+        if (followed.current) clearViews();
+        followed.current = false;
+      }, [clearViews, view]);
       const { page, ballots } = meetups.useLoaderData<OwnRouter<typeof meetups>>();
-      return <MeetupList community={meetups.useRouteContext<OwnRouter<typeof meetups>>().community} initial={page} ballots={ballots} view={view} />;
+      return <MeetupList community={meetups.useRouteContext<OwnRouter<typeof meetups>>().community} initial={page} ballots={ballots} view={view} onFollowed={onFollowed} />;
     },
     errorComponent: function MeetupsFailure(props: ErrorComponentProps) {
       const { reset } = props;

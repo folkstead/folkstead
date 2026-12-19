@@ -1,5 +1,5 @@
 import { Link, useRouterState } from "@tanstack/react-router";
-import { useRef } from "react";
+import { useEffect, useRef } from "react";
 import type { ReactNode, RefObject } from "react";
 import type { Community } from "@folkstead/contracts/community";
 import { hasFeature } from "@folkstead/contracts/features";
@@ -7,9 +7,10 @@ import { meetupPageSchema } from "@folkstead/contracts/meetup";
 import type { MeetupListSummary } from "@folkstead/contracts/meetup";
 import type { MeetupBallotList } from "#meetups/contracts";
 import { Button, EmptyState, InlineError, PageHeader } from "@folkstead/ui/controls";
-import { accessDenied, api, useAction, useOlderPages } from "#platform/web";
+import { accessDenied, api, useAction, useCommunityLiveTopic, useOlderPages } from "#platform/web";
 import { BallotSection, useBallotList } from "./ballot-section";
 import { MeetupNoticeCard } from "./meetup-change-notice";
+import { UpdateNotice } from "./meetup-live";
 import { answerLabels, MeetupStatus, MeetupTime } from "./meetup-time";
 import { meetupListPath, useMeetupResource } from "./resource";
 import type { MeetupPage, MeetupView } from "./resource";
@@ -90,12 +91,14 @@ export function MeetupListFailure({ community, view, retry }: { community: Commu
   );
 }
 
-export function MeetupList({ community, initial, ballots: initialBallots, view }: {
+export function MeetupList({ community, initial, ballots: initialBallots, view, onFollowed }: {
   community: Community;
   initial: MeetupPage;
   /** Open time ballots for the upcoming view; `null` when they could not be loaded. */
   ballots: MeetupBallotList | null;
   view: MeetupView;
+  /** Called when a live update changed the list, so what the route loaded is out of date. */
+  onFollowed?: () => void;
 }) {
   const ballots = useBallotList(community.id, initialBallots);
   const resource = useMeetupResource(initial, meetupListPath(community.id, view), meetupPageSchema);
@@ -115,23 +118,32 @@ export function MeetupList({ community, initial, ballots: initialBallots, view }
       {/* The list keeps the previous view, marked busy, until the chosen view arrives; its own state resets per view. */}
       <div className="stack meetup-view" aria-busy={switching || undefined}>
         <InlineError>{resource.refreshError}</InlineError>
-        <MeetupViewList key={view} community={community} view={view} resource={resource} ballots={ballots} stale={switching}
+        <MeetupViewList key={view} community={community} view={view} resource={resource} ballots={ballots} stale={switching} onFollowed={onFollowed}
           focusViews={() => upcomingTab.current?.focus({ preventScroll: true })} />
       </div>
     </MeetupsFrame>
   );
 }
 
-function MeetupViewList({ community, view, resource, ballots, stale, focusViews }: {
+function MeetupViewList({ community, view, resource, ballots, stale, onFollowed, focusViews }: {
   community: Community;
   view: MeetupView;
   resource: ReturnType<typeof useMeetupResource<MeetupPage>>;
   ballots: ReturnType<typeof useBallotList>;
   stale: boolean;
+  onFollowed: (() => void) | undefined;
   focusViews: () => void;
 }) {
   const page = useOlderPages(resource.data);
   const more = useAction();
+  // A new first page drops the pages loaded after it, so a member who has read further is asked first.
+  const reading = more.pending || page.items.length > resource.data.items.length;
+  const readingRef = useRef(reading);
+  useEffect(() => { readingRef.current = reading; });
+  useCommunityLiveTopic("meetups", () => {
+    void resource.follow(() => readingRef.current).then((changed) => { if (changed) onFollowed?.(); });
+    if (view === "upcoming" && hasFeature(community, "find-a-time")) void ballots.load({ keep: true });
+  });
   const nextConfirmed = view === "upcoming" ? resource.data.nextConfirmed : null;
   const needsReply = view === "upcoming" ? resource.data.needsReply : [];
   const changeNotices = view === "upcoming" ? resource.data.changeNotices : [];
@@ -180,6 +192,7 @@ function MeetupViewList({ community, view, resource, ballots, stale, focusViews 
         }}>Load more meetups</Button>
         <InlineError>{more.status.message}</InlineError>
       </div>}
+      <UpdateNotice message="These meetups were updated." resource={resource} />
     </>
   );
 }

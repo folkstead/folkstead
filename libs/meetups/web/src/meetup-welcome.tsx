@@ -5,6 +5,7 @@ import type { ChangeMeetupWelcome, MeetupWelcome } from "@folkstead/contracts/me
 import { Avatar, Button, Chip, InlineError, Notice } from "@folkstead/ui/controls";
 import { NoticeContext, useOnDemand } from "#platform/web";
 import type { OnDemand } from "#platform/web";
+import { useUnsaved } from "./meetup-live";
 import { useMeetupWrite } from "./resource";
 
 export type MeetupMessageAction = ComponentType<{
@@ -39,6 +40,7 @@ export function MeetupWelcomePanel({ welcome, community, proposalRevision, expir
   const heading = useRef<HTMLHeadingElement>(null);
   const confirmButton = useRef<HTMLButtonElement>(null);
   const action = useMeetupWrite(denyAccess, refresh);
+  useUnsaved(choice !== undefined || confirming !== undefined || action.uncertain, action.pending);
   const notice = useContext(NoticeContext);
   const { greeting, volunteering, volunteers, incoming, canParticipate, ended } = welcome;
   const expired = expiredDeadline === expiresAt || expiresAt <= Date.now();

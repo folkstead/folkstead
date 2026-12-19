@@ -5,7 +5,7 @@ import type { CreateChatReport } from "#contracts/chat-reports";
 import type { MeetupPhoto, MeetupPhotos } from "#contracts/meetup-photo";
 import { MEETUP_PHOTO_REPORTS, MESSAGE_PHOTOS } from "#messaging/api";
 import type { MeetupPhotoReports, MessagePhotos } from "#messaging/api";
-import { activeCommunityAccount, activeCommunityMember, DATABASE, featureEnabled, missingCommunity, recordCommunityActivity, requireFeature } from "#platform/api";
+import { activeCommunityAccount, activeCommunityMember, CommunityWakeups, DATABASE, featureEnabled, missingCommunity, recordCommunityActivity, requireFeature } from "#platform/api";
 import type { Database } from "#platform/api";
 import { MEETUP_CHAT } from "./meetup-chat.js";
 import type { MeetupChat } from "./meetup-chat.js";
@@ -55,6 +55,7 @@ export class MeetupPhotosService {
     @Inject(MESSAGE_PHOTOS) private readonly photos: MessagePhotos,
     @Inject(MEETUP_PHOTO_REPORTS) private readonly reports: MeetupPhotoReports,
     @Inject(MEETUP_CHAT) private readonly chat: MeetupChat,
+    @Inject(CommunityWakeups) private readonly wakeups: CommunityWakeups,
   ) {}
 
   list(accountId: string, communityId: string, meetupId: string): MeetupPhotos {
@@ -70,14 +71,16 @@ export class MeetupPhotosService {
     });
   }
 
-  upload(accountId: string, communityId: string, meetupId: string, key: string, consent: boolean, data: unknown) {
+  async upload(accountId: string, communityId: string, meetupId: string, key: string, consent: boolean, data: unknown) {
+    // A retry that returns the same photo publishes nothing, so it wakes nobody.
+    let published = false;
     const uploadAccess = (db: ReadDatabase) => {
       const { row, member } = this.access(db, accountId, communityId, meetupId);
       if (!started(row, new Date())) throw notStarted();
       if (!consent) throw new BadRequestException({ code: "MEETUP_PHOTO_CONSENT_REQUIRED" });
       return member;
     };
-    return this.photos.upload(communityId, "meetup", key, data, uploadAccess, {
+    const photo = await this.photos.upload(communityId, "meetup", key, data, uploadAccess, {
       scope: meetupId,
       replay: (db, id) => {
         if (!photoRow(db, communityId, meetupId, id) || !this.photos.size(db, communityId, id)) {
@@ -95,8 +98,11 @@ export class MeetupPhotosService {
         }
         this.photos.claim(tx, "meetup", communityId, uploaderId, id, id);
         tx.insert(meetupPhoto).values({ id, communityId, meetupId, uploaderId, createdAt: now }).run();
+        published = true;
       },
     });
+    if (published) this.wakeups.notify(communityId, "meetups");
+    return photo;
   }
 
   read(accountId: string, communityId: string, meetupId: string, photoId: string) {
@@ -120,33 +126,36 @@ export class MeetupPhotosService {
   }
 
   setUploads(accountId: string, communityId: string, meetupId: string, open: boolean, expectedOpen: boolean) {
-    return this.db.transaction((tx) => {
+    const changed = this.db.transaction((tx) => {
       const { row, member } = this.access(tx, accountId, communityId, meetupId);
       if (row.organizerId !== member.id) throw missingMeetupPhoto();
       if (!started(row, new Date())) throw notStarted();
-      if (row.photosOpen === open) return { open };
+      if (row.photosOpen === open) return false;
       if (row.photosOpen !== expectedOpen) throw new ConflictException({ code: "MEETUP_PHOTOS_UPLOADS_CHANGED" });
       tx.update(meetup).set({ photosOpen: open }).where(and(eq(meetup.id, meetupId), eq(meetup.communityId, communityId))).run();
-      return { open };
+      return true;
     }, { behavior: "immediate" });
+    if (changed) this.wakeups.notify(communityId, "meetups");
+    return { open };
   }
 
   async remove(accountId: string, communityId: string, meetupId: string, photoId: string, reason?: string) {
-    const changed = this.db.transaction((tx) => {
+    const { removed, cardsChanged } = this.db.transaction((tx) => {
       const { row, member } = this.access(tx, accountId, communityId, meetupId, true);
       const target = photoRow(tx, communityId, meetupId, photoId);
       const now = new Date();
       if (!started(row, now) || !target || (target.uploaderId !== member.id && !canModerate(row, member))) throw missingMeetupPhoto();
-      if (target.removedAt) return false;
+      if (target.removedAt) return { removed: false, cardsChanged: false };
       tx.update(meetupPhoto).set({ removedAt: now }).where(and(galleryScope(communityId, meetupId), eq(meetupPhoto.id, photoId))).run();
       this.photos.release(tx, communityId, photoId, now);
       recordCommunityActivity(tx, {
         communityId, actorId: member.id, subjectId: target.uploaderId, kind: "meetup-photo-removed",
         ...(reason ? { reason } : {}),
       }, now);
-      return this.chat.meetupPhotoChanged(tx, communityId, photoId);
+      return { removed: true, cardsChanged: this.chat.meetupPhotoChanged(tx, communityId, photoId) };
     }, { behavior: "immediate" });
-    if (changed) this.chat.wake(communityId);
+    if (cardsChanged) this.chat.wake(communityId);
+    if (removed) this.wakeups.notify(communityId, "meetups");
     await this.photos.sweep();
   }
 

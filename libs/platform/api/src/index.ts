@@ -1,5 +1,6 @@
 // What every API feature builds on: the database token, the app configuration and mail tokens, the shared tables, session and membership guards,
-// input validation, feature switches, and the extension points core owns (member extensions, automatic posts and the scheduled posts behind them).
+// input validation, feature switches, live wakeups for open pages, and the extension points core owns (member extensions, automatic posts and
+// the scheduled posts behind them).
 export { DATABASE, openDatabase } from "./database.js";
 export type { Database } from "./database.js";
 export * from "./schema.js";
@@ -22,4 +23,5 @@ export { AUTOMATIC_POSTS, quietAutomaticPosts } from "./automatic-posts.js";
 export type { AutomaticPost, AutomaticPostCommunity, AutomaticPosts, AutomaticPostWithdrawal } from "./automatic-posts.js";
 export { ScheduledPosts, ScheduledPostsModule } from "./scheduled-posts.js";
 export type { ScheduledPostSource } from "./scheduled-posts.js";
+export { CommunityWakeups, CommunityWakeupsModule } from "./community-wakeups.js";
 export { purgeCommunityActivity, recordCommunityActivity, searchCommunityActivity } from "./activity-log.js";

@@ -203,7 +203,7 @@ Source: `server/src/meetups.ts`, `server/src/meetup-series.ts`, `client/src/meet
 | M11 | Shared Meetup photos with consent, removal, and reporting | An invitation-scoped gallery after the confirmed start, protected uploads with consent, organizer upload controls, and community photo settings | Done | [Meetup follow-ups](meetup-follow-ups.md#13-shared-meetup-photos) Slice 13 |
 | M12 | Welcome buddies: an arrival note, a volunteer, and requests | Arrival note on in-person and hybrid Meetups, and private greetings for confirmed in-person Meetups | Done | [Arrival note](meetup-follow-ups.md#8-arrival-note) (PR #128) and [Welcome buddies](meetup-follow-ups.md#9-welcome-buddies) (PR #315) |
 | M13 | Private feedback to the organizer after a Meetup | A private note to the organizer once a confirmed Meetup starts | Done | [Meetup follow-ups](meetup-follow-ups.md#10-private-feedback) Slice 10 (PR #133) |
-| M14 | Open Meetup pages update live | *Check* | Partial | Confirm and deliver live updates without a reload (decision 59) |
+| M14 | Open Meetup pages update live | Open Meetup list, detail, and edit pages update without a reload through a shared community stream, and never replace unsaved work | Partial | [Live Meetup pages](meetup-follow-ups.md#slice-25--community-live-updates-stream-and-meetup-pages) (Slice 25). Slice 26 finishes Home, Quick Invites, Activity Ideas, and Discussions (decision 59) |
 
 Folkstead also has a time ballot. Both apps offer Meet again.
 

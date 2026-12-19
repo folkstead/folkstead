@@ -15,11 +15,12 @@ export function useBallotList(communityId: string, initial: MeetupBallotList | n
   return {
     list: loaded?.base === initial ? loaded.list : initial,
     loading,
-    async load() {
+    /** `keep` is a live update: it never shows as loading, and a failure leaves the list as it is. */
+    async load({ keep = false } = {}) {
       request.current?.abort();
       const controller = new AbortController();
       request.current = controller;
-      setLoading(true);
+      if (!keep) setLoading(true);
       let list: MeetupBallotList | null;
       try {
         list = await api(ballotPath(communityId), meetupBallotListSchema, { signal: controller.signal });
@@ -27,7 +28,7 @@ export function useBallotList(communityId: string, initial: MeetupBallotList | n
         list = null;
       }
       if (controller.signal.aborted) return;
-      setLoaded({ base: initial, list });
+      if (list || !keep) setLoaded({ base: initial, list });
       setLoading(false);
     },
   };

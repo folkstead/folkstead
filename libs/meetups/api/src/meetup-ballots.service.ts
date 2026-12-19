@@ -10,7 +10,7 @@ import { meetupJoinDetailsSchema } from "#contracts/meetup";
 import type { Database } from "#platform/api";
 import { meetupBallot, meetupBallotMutation, meetupBallotOption, meetupBallotResponse, meetupBallotSelection } from "./schema.js";
 import { fingerprint, inputError, MeetupsService, timeChoice } from "./meetups.service.js";
-import { activeCommunityMember, MembershipGuard, requireFeature, DATABASE, validation } from "#platform/api";
+import { activeCommunityMember, CommunityWakeups, MembershipGuard, requireFeature, DATABASE, validation } from "#platform/api";
 import { membership, user } from "#platform/api/schema";
 import type { Transaction } from "./meetups.service.js";
 import { MEETUP_CHAT } from "./meetup-chat.js";
@@ -72,6 +72,7 @@ export class MeetupBallotsService {
     @Inject(MeetupsService) private readonly meetups: MeetupsService,
     @Inject(MEETUP_CHAT) private readonly chat: MeetupChat,
     @Inject(MEETUP_ALERTS) private readonly alert: MeetupAlerts,
+    @Inject(CommunityWakeups) private readonly wakeups: CommunityWakeups,
   ) {}
 
   // The active member and the community's row, once find-a-time is on there.
@@ -159,7 +160,7 @@ export class MeetupBallotsService {
   create(accountId: string, communityId: string, operationKey: string, input: CreateMeetupBallot): MeetupBallotWriteResult {
     const originalFingerprint = fingerprint(input);
     const choices = input.options.map((option) => timeChoice({ ...option, planningZone: input.planningZone }));
-    return this.db.transaction((tx) => {
+    const { created, ...result } = this.db.transaction((tx) => {
       const { membership: actor } = this.access(accountId, communityId);
       const original = tx.select({ id: meetupBallot.id, fingerprint: meetupBallot.createFingerprint, meetupId: meetupBallot.meetupId })
         .from(meetupBallot).where(and(
@@ -167,7 +168,7 @@ export class MeetupBallotsService {
         )).get();
       if (original) {
         if (original.fingerprint !== originalFingerprint) throw operationConflict();
-        return { id: original.id, meetupId: original.meetupId };
+        return { id: original.id, meetupId: original.meetupId, created: false };
       }
       const starts = choices.map((choice, index) => {
         if (!choice) throw inputError("options", `Choose an existing date and time for option ${index + 1} in this planning zone.`);
@@ -186,13 +187,15 @@ export class MeetupBallotsService {
       }).run();
       tx.insert(meetupBallotOption).values(starts.map((startAt) => ({ id: randomUUID(), communityId, ballotId: id, startAt }))).run();
       this.alert(tx, { communityId, id, actorId: actor.id, now, kind: "ballot" });
-      return { id, meetupId: null };
+      return { id, meetupId: null, created: true };
     }, { behavior: "immediate" });
+    if (created) this.wakeups.notify(communityId, "meetups");
+    return result;
   }
 
   change(accountId: string, communityId: string, id: string, operationKey: string, change: Change): MeetupBallotWriteResult {
     const currentFingerprint = fingerprint(change);
-    const { meetupId, changed } = this.db.transaction((tx) => {
+    const { meetupId, changed, replayed } = this.db.transaction((tx) => {
       const { membership: actor } = this.access(accountId, communityId);
       const row = this.find(tx, communityId, id);
       const receipt = { communityId, ballotId: id, memberId: actor.id, operationKey };
@@ -202,7 +205,7 @@ export class MeetupBallotsService {
       )).get();
       if (previous) {
         if (previous.fingerprint !== currentFingerprint) throw operationConflict();
-        return { meetupId: row.meetupId, changed: false };
+        return { meetupId: row.meetupId, changed: false, replayed: true };
       }
       const now = new Date();
       const options = this.options(tx, communityId, id);
@@ -224,9 +227,10 @@ export class MeetupBallotsService {
         }
       }
       tx.insert(meetupBallotMutation).values({ ...receipt, fingerprint: currentFingerprint }).run();
-      return { meetupId, changed: change.action === "convert" && this.chat.roundupChanged(tx, communityId, now) };
+      return { meetupId, changed: change.action === "convert" && this.chat.roundupChanged(tx, communityId, now), replayed: false };
     }, { behavior: "immediate" });
     if (changed) this.chat.wake(communityId);
+    if (!replayed) this.wakeups.notify(communityId, "meetups");
     return { id, meetupId };
   }
 

@@ -17,6 +17,7 @@ import { meetupAncestors } from "./meetup-ancestors";
 import { accessDenied, api, ApiError, jsonPost, NoticeContext, useAction } from "#platform/web";
 import { SuggestedTimes } from "#usual-times/web";
 import { MeetupStatus, MeetupTime, modeLabels, nextMeetupTime } from "./meetup-time";
+import { UnsavedContext, UpdateNotice, useLiveMeetup, useUnsaved } from "./meetup-live";
 import { meetupPath, useMeetupResource, useMeetupWrite } from "./resource";
 import { resolvedOffset, timeProblem, WhichTimeField } from "./time-choice";
 import { ideaAncestors, ideasPath } from "./activity-ideas-links";
@@ -69,9 +70,14 @@ function arrivalNoteChanged(draft: Draft, base: Draft) {
 
 export function EditMeetup({ community, initial }: { community: Community; initial: MeetupDetail }) {
   const resource = useMeetupResource(initial, meetupPath(community.id, initial.id), meetupDetailSchema);
+  // Replies do not change what the form edits, so only a new version of the Meetup is announced.
+  const { report } = useLiveMeetup(resource, (fresh, shown) => fresh.version !== shown.version);
   if (resource.unavailable) return <PageHeader title="This page is unavailable.">It may have been removed, or you may not have access to it.</PageHeader>;
-  return <MeetupForm community={community} latest={resource.data} refresh={resource.refresh}
-    refreshing={resource.refreshing} refreshError={resource.refreshError} denyAccess={resource.denyAccess} />;
+  return <UnsavedContext.Provider value={report}>
+    <MeetupForm community={community} latest={resource.data} refresh={resource.refresh}
+      refreshing={resource.refreshing} refreshError={resource.refreshError} denyAccess={resource.denyAccess} />
+    <UpdateNotice message="This meetup was updated." resource={resource} />
+  </UnsavedContext.Provider>;
 }
 
 export function MeetupForm({ community, latest, source, idea, refresh, refreshing = false, refreshError = "", denyAccess }: {
@@ -107,6 +113,7 @@ export function MeetupForm({ community, latest, source, idea, refresh, refreshin
   const notice = useContext(NoticeContext);
   const params = { slug: community.slug };
   const editing = !!latest;
+  useUnsaved(editing, action.pending);
   const stale = latest?.version !== base.version;
   const canEdit = latest?.canEdit ?? true;
   const canReschedule = latest?.canReschedule ?? true;

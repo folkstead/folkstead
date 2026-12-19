@@ -1,22 +1,33 @@
-import { Body, Controller, Get, Header, HttpCode, Inject, Param, Patch, Post, Put, Req, StreamableFile, UseGuards } from "@nestjs/common";
-import type { Request } from "express";
+import { Body, Controller, Get, Head, Header, HttpCode, Inject, Param, Patch, Post, Put, Req, Res, StreamableFile, UseGuards } from "@nestjs/common";
+import type { OnModuleDestroy } from "@nestjs/common";
+import type { Request, Response } from "express";
 import { createCommunitySchema, expectedCommunityLogoVersionHeader, expectedCommunityLogoVersionSchema, updateAdminPermissionSchema, updateChatHistorySchema, updateCommunityAppearanceSchema, updateCommunityDetailsSchema, updateCommunityTimeZoneSchema } from "#contracts/community";
 import { createOperationHeader, createOperationSchema } from "#contracts/create-operation";
 import { updateNavigationSchema } from "#contracts/areas";
 import { updateFeatureSchema } from "#contracts/features";
 import { updateEmailPolicySchema } from "#contracts/community";
+import type { CommunityLiveEvent } from "#contracts/community-live";
+import { communityLiveTopicSchema } from "#contracts/community-live";
+import { streamWakeups } from "#messaging/api";
 import { LogoService } from "./logo.service.js";
-import { platformAccount, SessionGuard, validation } from "#platform/api";
+import { AUTH, CommunityWakeups, DATABASE, MembershipGuard, platformAccount, SessionGuard, validation } from "#platform/api";
+import type { Database, SessionAuth } from "#platform/api";
 import { CommunitiesService } from "./communities.service.js";
 import { CommunityAreasService } from "./community-areas.service.js";
 
 @Controller("api")
 @UseGuards(SessionGuard)
-export class CommunitiesController {
+export class CommunitiesController implements OnModuleDestroy {
+  private readonly closeStreams = new Set<() => void>();
+
   constructor(
     @Inject(CommunitiesService) private readonly communities: CommunitiesService,
     @Inject(LogoService) private readonly logo: LogoService,
     @Inject(CommunityAreasService) private readonly areas: CommunityAreasService,
+    @Inject(MembershipGuard) private readonly memberships: MembershipGuard,
+    @Inject(CommunityWakeups) private readonly wakeups: CommunityWakeups,
+    @Inject(AUTH) private readonly auth: SessionAuth,
+    @Inject(DATABASE) private readonly db: Database,
   ) {}
 
   @Get("communities/:id/logo")
@@ -51,6 +62,29 @@ export class CommunitiesController {
   @Header("Cache-Control", "no-store")
   home(@Req() request: Request, @Param("id") id: string) {
     return this.areas.home(platformAccount(request).id, id);
+  }
+
+  @Head("communities/:id/events")
+  @HttpCode(204)
+  eventsHead(@Req() request: Request, @Param("id") id: string) {
+    this.memberships.require(platformAccount(request).id, id);
+  }
+
+  // One stream per open community page, whichever areas are on. Its events name only a topic, so a change the member may
+  // not see is never identified to them.
+  @Get("communities/:id/events")
+  events(@Req() request: Request, @Res() response: Response, @Param("id") id: string) {
+    const accountId = platformAccount(request).id;
+    const { membership: member } = this.memberships.require(accountId, id);
+    streamWakeups({
+      request, response, auth: this.auth, db: this.db, accountId, streams: this.closeStreams,
+      authorize: () => {
+        if (this.memberships.require(accountId, id).membership.id !== member.id) throw new Error("Membership changed");
+      },
+      head: () => 0,
+      subscribe: (wake) => this.wakeups.subscribe(id, member.id, wake),
+      data: (_head, topic): CommunityLiveEvent => ({ topic: communityLiveTopicSchema.nullable().parse(topic) }),
+    });
   }
 
   @Post("communities")
@@ -123,5 +157,9 @@ export class CommunitiesController {
   @Get("communities/:slug")
   summary(@Req() request: Request, @Param("slug") slug: string) {
     return this.communities.view(platformAccount(request), slug);
+  }
+
+  onModuleDestroy() {
+    for (const close of [...this.closeStreams]) close();
   }
 }

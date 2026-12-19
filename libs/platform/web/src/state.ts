@@ -111,7 +111,8 @@ interface RefreshOptions {
   beforeApply?: (outcome: { changed: boolean; manual: boolean }) => void;
 }
 
-// Route data plus a refreshable snapshot, revalidated on request and whenever the window regains focus.
+// Route data plus a refreshable snapshot, revalidated on request and whenever the window regains focus. `follow` picks up a
+// change made elsewhere.
 export function useRefreshedResource<T>(initial: T, path: string, schema: z.ZodType<T>, options: RefreshOptions) {
   const router = useRouter();
   const [snapshot, setSnapshot] = useState<{ base: T; data: T }>();
@@ -119,8 +120,12 @@ export function useRefreshedResource<T>(initial: T, path: string, schema: z.ZodT
   const seed = useRef(initial);
   const [refreshing, setRefreshing] = useState(false);
   const [refreshError, setRefreshError] = useState("");
+  const [updateWaiting, setUpdateWaiting] = useState(false);
   const mounted = useRef(false);
   const request = useRef<AbortController>();
+  const running = useRef(false);
+  const followRequest = useRef<AbortController>();
+  const followNext = useRef<(fresh: T, shown: T) => boolean>();
   const data = snapshot?.base === initial ? snapshot.data : initial;
   const current = useRef(data);
   current.current = data;
@@ -132,9 +137,13 @@ export function useRefreshedResource<T>(initial: T, path: string, schema: z.ZodT
     setUnavailable(false);
     setRefreshing(false);
     setRefreshError("");
+    setUpdateWaiting(false);
     return () => {
       mounted.current = false;
+      running.current = false;
+      followNext.current = undefined;
       request.current?.abort();
+      followRequest.current?.abort();
     };
   }, [initial, path]);
 
@@ -147,8 +156,10 @@ export function useRefreshedResource<T>(initial: T, path: string, schema: z.ZodT
     if (!mounted.current) return;
     const base = seed.current;
     request.current?.abort();
+    followRequest.current?.abort();
     const controller = new AbortController();
     request.current = controller;
+    running.current = true;
     const isCurrent = () => mounted.current && !controller.signal.aborted;
     setRefreshing(true);
     setRefreshError("");
@@ -158,6 +169,7 @@ export function useRefreshedResource<T>(initial: T, path: string, schema: z.ZodT
         const changed = JSON.stringify(fresh) !== JSON.stringify(current.current);
         settings.current.beforeApply?.({ changed, manual });
         setSnapshot({ base, data: settings.current.keepEqual && !changed ? current.current : fresh });
+        setUpdateWaiting(false);
       }
     } catch (error) {
       if (!isCurrent()) return;
@@ -167,7 +179,45 @@ export function useRefreshedResource<T>(initial: T, path: string, schema: z.ZodT
         setRefreshError(settings.current.failureMessage);
       }
     } finally {
-      if (isCurrent()) setRefreshing(false);
+      if (isCurrent()) {
+        running.current = false;
+        setRefreshing(false);
+        if (followNext.current) void follow(followNext.current);
+      }
+    }
+  }
+
+  /**
+   * Reads again after a change made elsewhere, without marking the page busy, and answers whether what is shown changed.
+   * While `hold` says the member is in the middle of something, the page keeps what it shows and `updateWaiting` says there
+   * is more to see; `refresh` shows it. A failed read changes nothing: the page still works, and the next change reads again.
+   */
+  async function follow(hold: (fresh: T, shown: T) => boolean): Promise<boolean> {
+    if (!mounted.current) return false;
+    if (running.current) {
+      // The read under way may have started before the change.
+      followNext.current = hold;
+      return false;
+    }
+    followNext.current = undefined;
+    const base = seed.current;
+    followRequest.current?.abort();
+    const controller = new AbortController();
+    followRequest.current = controller;
+    const isCurrent = () => mounted.current && !controller.signal.aborted;
+    try {
+      const fresh = await api(path, schema, { signal: controller.signal });
+      if (!isCurrent()) return false;
+      const changed = JSON.stringify(fresh) !== JSON.stringify(current.current);
+      const held = changed && hold(fresh, current.current);
+      setUpdateWaiting(held);
+      if (!changed || held) return false;
+      settings.current.beforeApply?.({ changed, manual: false });
+      setSnapshot({ base, data: fresh });
+      return true;
+    } catch (error) {
+      if (isCurrent() && accessDenied(error)) await (settings.current.onDenied ?? denyAccess)();
+      return false;
     }
   }
 
@@ -178,7 +228,7 @@ export function useRefreshedResource<T>(initial: T, path: string, schema: z.ZodT
     window.addEventListener("focus", onFocus);
     return () => window.removeEventListener("focus", onFocus);
   }, []);
-  return { data, unavailable, refreshing, refreshError, refresh: () => run(true), denyAccess };
+  return { data, unavailable, refreshing, refreshError, updateWaiting, refresh: () => run(true), follow, denyAccess };
 }
 
 export type LoadState<T> =
@@ -213,6 +263,9 @@ export function useLoad<T>(load: (signal: AbortSignal) => Promise<T>, options: L
   const [result, setResult] = useState<LoadResult<T>>();
   const [resultKey, setResultKey] = useState(key);
   const [attempt, setAttempt] = useState(0);
+  const [quiet, setQuiet] = useState(false);
+  const quietRef = useRef(quiet);
+  quietRef.current = quiet;
   const loadRef = useRef(load);
   loadRef.current = load;
   const onErrorRef = useRef(options.onError);
@@ -231,6 +284,10 @@ export function useLoad<T>(load: (signal: AbortSignal) => Promise<T>, options: L
         if (!controller.signal.aborted) setResult({ key, revision, attempt, state: { status: "ready", data }, data });
       } catch (error) {
         if (controller.signal.aborted) return;
+        if (quietRef.current && !accessDenied(error)) {
+          setResult((previous) => previous?.key === key ? { ...previous, revision, attempt } : { key, revision, attempt, state: { status: "error", error }, data: undefined });
+          return;
+        }
         setResult((previous) => ({ key, revision, attempt, state: { status: "error", error }, data: previous?.key === key ? previous.data : undefined }));
         try {
           await onErrorRef.current?.(error);
@@ -244,18 +301,30 @@ export function useLoad<T>(load: (signal: AbortSignal) => Promise<T>, options: L
 
   useEffect(() => {
     if (!enabled || !refreshOnFocus) return;
-    const onFocus = () => setAttempt((value) => value + 1);
+    const onFocus = () => {
+      setQuiet(false);
+      setAttempt((value) => value + 1);
+    };
     window.addEventListener("focus", onFocus);
     return () => window.removeEventListener("focus", onFocus);
   }, [enabled, refreshOnFocus]);
 
-  const reload = useCallback(() => setAttempt((value) => value + 1), []);
+  const reload = useCallback(() => {
+    setQuiet(false);
+    setAttempt((value) => value + 1);
+  }, []);
+  /** Reads again after a change made elsewhere: never `reloading`, and a failed read keeps what is shown unless access was lost. */
+  const follow = useCallback(() => {
+    setQuiet(true);
+    setAttempt((value) => value + 1);
+  }, []);
   const current = result?.key === key ? result : undefined;
   const state: LoadState<T> = current?.state ?? { status: enabled ? "loading" : "idle" };
   return {
     state,
     data: current?.data,
-    reloading: enabled && current !== undefined && (current.revision !== revision || current.attempt !== attempt),
+    reloading: enabled && current !== undefined && (current.revision !== revision || (current.attempt !== attempt && !quiet)),
     reload,
+    follow,
   };
 }

@@ -4,6 +4,7 @@ import { meetupFeedbackMaxLength, saveMeetupFeedbackSchema } from "@folkstead/co
 import type { MeetupDetail, MeetupFeedback } from "@folkstead/contracts/meetup";
 import { Button, Field, InlineError, Notice } from "@folkstead/ui/controls";
 import { NoticeContext } from "#platform/web";
+import { useUnsaved } from "./meetup-live";
 import { useMeetupWrite } from "./resource";
 
 type Shared = {
@@ -48,6 +49,7 @@ function AuthorNote({ feedback, meetup, path, refreshing, refresh, refreshError,
   const { note, canWrite } = feedback;
   const expectedVersion = note?.version ?? 0;
   const body = draft ?? note?.body ?? "";
+  useUnsaved(body !== (note?.body ?? "") || confirming || action.uncertain, action.pending);
   const organizer = meetup.organizerDisplayName ?? "the organizer";
   const busy = action.pending || refreshing || !!refreshError || action.uncertain;
 

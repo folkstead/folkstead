@@ -19,6 +19,7 @@ const underChat = ["announcements", "direct-messages", "direct-message-photos", 
 const chatOff = first.features.filter((id) => id !== "chat" && !underChat.includes(id));
 
 const streams: string[] = [];
+const communityStream = "/api/communities/" + first.id + "/events";
 class FakeStream {
   constructor(url: string) { streams.push(url); }
   addEventListener() {}
@@ -61,9 +62,9 @@ it("removes the Chat tab from both navs and its card from Home, and asks Chat fo
   expect(chatLinks()).toHaveLength(0);
   expect(headings()).not.toContain("Announcements & Chat");
   expect(container.querySelector("#community-home-unread")).toBeNull();
-  // No unread count, no direct-message count, and no arrival stream or sound: nothing was asked and nothing was opened.
+  // No unread count, no direct-message count, and no arrival stream or sound: only the community's own stream is open.
   expect(chatRequests(fetcher)).toEqual([]);
-  expect(streams).toEqual([]);
+  expect(streams).toEqual([communityStream]);
 });
 
 it("still opens Home and takes Home's one request for the areas that are on, with Chat off", async () => {
@@ -82,7 +83,7 @@ it.each([
   await visit(path);
   expect(container.querySelector("h1")?.textContent).toBe("This page is unavailable.");
   expect(chatRequests(fetcher)).toEqual([]);
-  expect(streams).toEqual([]);
+  expect(streams).toEqual([communityStream]);
 });
 
 it("opens Community Chat while Chat is on, so the old links above are unavailable only because of the switch", async () => {

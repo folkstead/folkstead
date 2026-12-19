@@ -19,7 +19,7 @@ import type { Database, MemberBlocks } from "#platform/api";
 import { canWriteFeedback, feedbackFor, feedbackNote, hasFeedback } from "./meetup-feedback.js";
 import { carriedReplies, saveCarriedReplies } from "./carried-replies.js";
 import { changeWelcome, endWelcome, welcomeFor } from "./meetup-welcome.js";
-import { activeCommunityMember, featureEnabled, MEMBER_BLOCKS, MemberVisibility, MembershipGuard, recordCommunityActivity, requireFeature, DATABASE } from "#platform/api";
+import { activeCommunityMember, CommunityWakeups, featureEnabled, MEMBER_BLOCKS, MemberVisibility, MembershipGuard, recordCommunityActivity, requireFeature, DATABASE } from "#platform/api";
 import { community, communityLogo, membership, user } from "#platform/api/schema";
 import { meetup, meetupAttendanceSharing, meetupChangeNotice, meetupFeedback, meetupMutation, meetupRsvp, meetupSeries, meetupSeriesRule } from "./schema.js";
 import { activeSeries, projectedMeetupSeriesDate, projectedMeetupSeriesDates, refillMeetupSeries, savedMeetupSeriesDate, useMeetupSeriesDate } from "./meetup-series-dates.js";
@@ -209,6 +209,7 @@ export class MeetupsService {
     @Inject(ActivityIdeasService) private readonly ideas: ActivityIdeasService,
     @Inject(MeetupPhotosService) private readonly photos: MeetupPhotosService,
     @Inject(MEETUP_ALERTS) private readonly alert: MeetupAlerts,
+    @Inject(CommunityWakeups) private readonly wakeups: CommunityWakeups,
   ) {}
 
   // The active member and the community's row, once Meetups (or the sub-feature named, which a Meetups switch also covers) is on there.
@@ -527,15 +528,16 @@ export class MeetupsService {
   create(accountId: string, communityId: string, operationKey: string, input: CreateMeetup) {
     const originalFingerprint = fingerprint(input);
     const choice = timeChoice(input);
-    const { id, changed } = this.db.transaction((tx) => {
+    const { id, changed, created } = this.db.transaction((tx) => {
       const { membership: actor } = this.access(accountId, communityId);
       const original = this.originalProposal(tx, actor, operationKey, originalFingerprint);
-      if (original) return { id: original, changed: false };
+      if (original) return { id: original, changed: false, created: false };
       const now = new Date();
       const id = this.insertProposal(tx, communityId, actor.id, operationKey, originalFingerprint, schedule(input, choice), now);
-      return { id, changed: this.chat.roundupChanged(tx, communityId, now) };
+      return { id, changed: this.chat.roundupChanged(tx, communityId, now), created: true };
     }, { behavior: "immediate" });
     if (changed) this.chat.wake(communityId);
+    if (created) this.wakeups.notify(communityId, "meetups");
     return { id };
   }
 
@@ -548,10 +550,10 @@ export class MeetupsService {
   /** Recheck the review and save the first date with its creation receipt in the same transaction. */
   createSeries(accountId: string, communityId: string, operationKey: string, input: CreateMeetup, repeat: SeriesRepeat, revision: string) {
     const originalFingerprint = fingerprint({ input, repeat });
-    const { id, changed } = this.db.transaction((tx) => {
+    const { id, changed, created } = this.db.transaction((tx) => {
       const { membership: actor } = this.access(accountId, communityId);
       const original = this.originalProposal(tx, actor, operationKey, originalFingerprint);
-      if (original) return { id: original, changed: false };
+      if (original) return { id: original, changed: false, created: false };
       const now = new Date();
       const details = schedule(input, timeChoice(input));
       const { endDate, frequency } = repeat;
@@ -566,24 +568,26 @@ export class MeetupsService {
         template: { title, description, mode, location, meetingUrl, arrivalNote },
       }).run();
       const id = this.insertProposal(tx, communityId, actor.id, operationKey, originalFingerprint, details, now, { seriesId, seriesOrdinal: 0 });
-      return { id, changed: this.chat.roundupChanged(tx, communityId, now) };
+      return { id, changed: this.chat.roundupChanged(tx, communityId, now), created: true };
     }, { behavior: "immediate" });
     if (changed) this.chat.wake(communityId);
+    if (created) this.wakeups.notify(communityId, "meetups");
     return { id };
   }
 
   createFromIdea(accountId: string, communityId: string, ideaId: string, operationKey: string, expectedVersion: number, input: CreateMeetup) {
     const proposalFingerprint = fingerprint({ ideaId, input });
-    const { id, changed } = this.db.transaction((tx) => {
+    const { id, changed, created } = this.db.transaction((tx) => {
       const { membership: actor } = this.access(accountId, communityId);
       const original = this.originalProposal(tx, actor, operationKey, proposalFingerprint);
       const now = new Date();
       const id = this.ideas.conversion(tx, actor, ideaId, expectedVersion, () =>
         original ?? this.insertProposal(tx, communityId, actor.id, operationKey, proposalFingerprint, schedule(input, timeChoice(input)), now), now);
       if (original && original !== id) throw operationConflict();
-      return { id, changed: this.chat.roundupChanged(tx, communityId, now) };
+      return { id, changed: this.chat.roundupChanged(tx, communityId, now), created: !original };
     }, { behavior: "immediate" });
     if (changed) this.chat.wake(communityId);
+    if (created) this.wakeups.notify(communityId, "meetups");
     return { id };
   }
 
@@ -626,7 +630,7 @@ export class MeetupsService {
       )).get();
       if (previous) {
         if (previous.fingerprint !== currentFingerprint) throw operationConflict();
-        return { id, changed: false, pending: false };
+        return { id, changed: false, pending: false, replayed: true };
       }
       if (target && saved) useMeetupSeriesDate(tx, communityId, target, now, saved);
       const allowed = permissions(row, actor, now);
@@ -707,13 +711,14 @@ export class MeetupsService {
         }
       }
       tx.insert(meetupMutation).values({ ...receipt, fingerprint: currentFingerprint }).run();
-      if (change.action === "rsvp") return { id, ...notice };
+      if (change.action === "rsvp") return { id, ...notice, replayed: false };
       let changed = withdrawn;
       for (const date of changedMeetups) changed = this.chat.meetupChanged(tx, communityId, date.id, now) || changed;
-      return { id, changed, pending, cancelled };
+      return { id, changed, pending, cancelled, replayed: false };
     }, { behavior: "immediate" });
     if (result.changed) this.chat.wake(communityId);
     if (result.pending) this.attendance.arm();
+    if (!result.replayed) this.wakeups.notify(communityId, "meetups");
     if (change.action === "cancel" || result.cancelled) void this.photos.sweep();
     return { id: result.id };
   }
@@ -774,7 +779,7 @@ export class MeetupsService {
 
   updateWelcome(accountId: string, communityId: string, id: string, operationKey: string, input: ChangeMeetupWelcome) {
     const currentFingerprint = fingerprint({ welcome: input });
-    this.db.transaction((tx) => {
+    const audience = this.db.transaction((tx) => {
       const { membership: actor } = this.access(accountId, communityId);
       const row = this.find(tx, communityId, id);
       const receipt = { communityId, meetupId: id, memberId: actor.id, operationKey };
@@ -784,18 +789,21 @@ export class MeetupsService {
       )).get();
       if (previous) {
         if (previous.fingerprint !== currentFingerprint) throw operationConflict();
-        return;
+        return [];
       }
       if (input.proposalRevision !== row.proposalRevision) throw stale();
-      if (!changeWelcome(tx, this.visibility, row, actor.id, input, new Date())) throw unavailable();
+      const changed = changeWelcome(tx, this.visibility, row, actor.id, input, new Date());
+      if (!changed) throw unavailable();
       tx.insert(meetupMutation).values({ ...receipt, fingerprint: currentFingerprint }).run();
+      return changed;
     }, { behavior: "immediate" });
+    this.wakeups.notifyMembers(communityId, audience, "meetups");
     return { id };
   }
 
   saveFeedback(accountId: string, communityId: string, id: string, operationKey: string, input: SaveMeetupFeedback) {
     const currentFingerprint = fingerprint(input);
-    this.db.transaction((tx) => {
+    const audience = this.db.transaction((tx) => {
       const { membership: actor } = this.access(accountId, communityId, "meetup-feedback");
       const row = this.find(tx, communityId, id);
       const receipt = { communityId, meetupId: id, memberId: actor.id, operationKey };
@@ -805,7 +813,7 @@ export class MeetupsService {
       )).get();
       if (previous) {
         if (previous.fingerprint !== currentFingerprint) throw operationConflict();
-        return;
+        return [];
       }
       const now = new Date();
       const note = feedbackNote(tx, row, actor.id);
@@ -821,7 +829,11 @@ export class MeetupsService {
         communityId, meetupId: id, authorId: actor.id, body: input.body, version: 1, createdAt: now, updatedAt: now,
       }).run();
       tx.insert(meetupMutation).values({ ...receipt, fingerprint: currentFingerprint }).run();
+      // An organizer who cannot see the author never sees the note, so they are not told that it changed either.
+      const readers = this.visibility.visibleIds(tx, { communityId, viewerId: row.organizerId, subjectIds: [actor.id] });
+      return readers.has(actor.id) ? [actor.id, row.organizerId] : [actor.id];
     }, { behavior: "immediate" });
+    this.wakeups.notifyMembers(communityId, audience, "meetups");
     return { id };
   }
 
