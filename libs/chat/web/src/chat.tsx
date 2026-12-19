@@ -6,7 +6,7 @@ import type { ChatChanges, ChatFeed, ChatMessage, ChatPage } from "@folkstead/co
 import type { CreateChatPoll } from "@folkstead/contracts/chat-poll";
 import { hasAdminPermission } from "@folkstead/contracts/community";
 import type { Community } from "@folkstead/contracts/community";
-import { Button, EmptyState, InlineError, PageHeader, Spinner } from "@folkstead/ui/controls";
+import { Avatar, Button, EmptyState, InlineError, PageHeader, Spinner } from "@folkstead/ui/controls";
 import { api, ApiError, communityPath, NoticeContext, openEventStream } from "#platform/web";
 import { ChatActionsHint } from "./chat-message";
 import { clientLink, feedUrl } from "./chat-links";
@@ -273,7 +273,7 @@ function ScopedChatThread({ community, source, initial, contextMessageId, naviga
           })
             : <EmptyState title="No messages yet" headingLevel={3}>Start the conversation when you’re ready.</EmptyState>}
           {outbound && <article className="chat-message own-message chat-outbound" aria-busy={outbound.status === "sending"}>
-            <p className="chat-message-meta"><span className="avatar" aria-hidden="true">{Array.from(community.membership.displayName)[0]}</span><span className="author">{community.membership.displayName}</span></p>{outbound.body && <MessageText body={outbound.body} />}
+            <p className="chat-message-meta"><Avatar name={community.membership.displayName} /><span className="author">{community.membership.displayName}</span></p>{outbound.body && <MessageText body={outbound.body} />}
             {outbound.attachment && <ChatAttachmentCard attachment={outbound.attachment} slug={community.slug} navigate={navigate} />}
             {outbound.status === "failed" && <div className="row"><InlineError>Failed to send</InlineError><Button variant="secondary" onClick={() => void sendRequest(outbound)}>Retry</Button><Button variant="quiet" onClick={() => { releaseAttachment(outbound.attachment); setOutbound(undefined); }}>Discard</Button></div>}
           </article>}
