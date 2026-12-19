@@ -400,12 +400,15 @@ The slice covers, in this order:
    restart steps in a scheduled window. The runbook links it.
 2. Promote ships the current dev build. Before cutover the database holds only
    the schema, since no public route reached it; the operator confirms it has no
-   accounts.
+   accounts. The operator sets `FOLKSTEAD_STAFF_EMAILS` in
+   `/etc/folkstead/app.env` to the owner's address on the server, never in Git
+   or chat, and restarts the service.
 3. DNS: `folkstead.app` and `www.folkstead.app` change from DNS-only A records to
    proxied tunnel CNAMEs. Proposed: a Cloudflare redirect rule sends `www` to the
    apex, Always Use HTTPS is on, and Email Obfuscation and Rocket Loader stay
    off so pages match the archive.
-4. Checks through Cloudflare: health, sign-up, rate limits, and event streams.
+4. Checks through Cloudflare: health, rate limits, and event streams. The
+   owner makes the first sign-up, which also checks sign-up and its email.
 5. The GCE VM's Caddy drops the `folkstead.app` redirects (validate and reload),
    so Caddy stops renewing their certificates.
 6. `promote.yml` gains its final step: public health and HTML matching the

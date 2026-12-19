@@ -118,9 +118,21 @@ Reference: Virtue Crew's [`client/src/terms-of-service.tsx`](https://github.com/
 
 ### Slice 1 · Terms, privacy, and deletion pages
 
-- **Status:** proposed
-- **Gates:** user review of the wording
+- **Status:** in progress
+- **Merge:** after testing
 - **Parity:** L2
+
+Picked for a build by Build: Deployment on Dec 19, 2026, as a prerequisite of
+[deployment/6](deployment.md#slice-6-prod-live-on-folksteadapp) (its decision 17).
+The owner confirmed the pick through the Emotiona build thread, their single
+point of contact for this build.
+
+The owner approved the [wording](mockups/accounts-legal-wording.md) on Dec 19,
+2026, clearing this slice's gate. Folkstead is for adults only: sign-up asks
+people to confirm they are 18 or older, and this slice adds that confirmation.
+The contact address is privacy@folkstead.app. The owner chose to launch without
+the legal review decision 44 asks for and accepts that risk. Until Slice 3
+ships, the deletion page asks people to email privacy@folkstead.app.
 
 **Outcome** Anyone, signed in or not, can read Folkstead's Terms, its Privacy
 Policy, and how to delete an account.
@@ -147,8 +159,14 @@ The wording is its own review before this slice is built.
 
 ### Slice 2 · Accepting the terms
 
-- **Status:** proposed
+- **Status:** in progress
+- **Merge:** after testing
 - **Depends on:** Slice 1
+
+Picked for a build by Build: Deployment on Dec 19, 2026, as a prerequisite of
+[deployment/6](deployment.md#slice-6-prod-live-on-folksteadapp) (its decision 17).
+The owner confirmed the pick through the Emotiona build thread, their single
+point of contact for this build.
 - **Parity:** A6
 
 **Outcome** Everyone accepts the Terms and Privacy Policy once, and again when
@@ -169,8 +187,14 @@ call that skips the page, and the native app.
 
 ### Slice 3 · Delete my account
 
-- **Status:** proposed
+- **Status:** in progress
+- **Merge:** after testing
 - **Depends on:** Slice 1 for the public instructions
+
+Picked for a build by Build: Deployment on Dec 19, 2026, as a prerequisite of
+[deployment/6](deployment.md#slice-6-prod-live-on-folksteadapp) (its decision 17).
+The owner confirmed the pick through the Emotiona build thread, their single
+point of contact for this build.
 - **Parity:** A7
 
 **Outcome** A person deletes their own Folkstead account from the account
