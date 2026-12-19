@@ -1,0 +1,14 @@
+[Unit]
+Description=Verify a Folkstead restore from R2
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+EnvironmentFile=/etc/folkstead-backup/restore-heartbeat.env
+ExecStart=/usr/local/libexec/folkstead-restore drill
+ExecStopPost=/usr/local/libexec/folkstead-backup-heartbeat
+TimeoutStartSec=35min
+MemoryMax=384M
+MemorySwapMax=0
+CPUWeight=20

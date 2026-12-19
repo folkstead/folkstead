@@ -1,0 +1,36 @@
+[Unit]
+Description=Replicate the Folkstead database to R2
+Wants=network-online.target
+After=network-online.target folkstead.service
+ConditionPathExists=/var/lib/folkstead/folkstead.sqlite
+
+[Service]
+Type=exec
+User=folkstead-backup
+Group=folkstead-backup
+SupplementaryGroups=folkstead-data
+RuntimeDirectory=folkstead-litestream
+RuntimeDirectoryMode=0700
+StateDirectory=folkstead-litestream
+StateDirectoryMode=0700
+EnvironmentFile=/etc/folkstead-backup/r2.env
+Environment=AWS_EC2_METADATA_DISABLED=true
+Environment=AWS_CONFIG_FILE=/dev/null AWS_SHARED_CREDENTIALS_FILE=/dev/null
+ExecStart=/opt/folkstead/backup/litestream replicate -config /etc/folkstead-backup/litestream.yml
+Restart=on-failure
+RestartSec=10s
+TimeoutStopSec=45s
+# SQLite and the API share the data directory and WAL files.
+UMask=0007
+MemoryMax=256M
+NoNewPrivileges=yes
+ProtectSystem=strict
+ReadWritePaths=/var/lib/folkstead
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+InaccessiblePaths=-/opt/emotiona -/var/lib/emotiona -/etc/emotiona -/opt/emotiona-dev -/var/lib/emotiona-dev -/etc/emotiona-dev
+RestrictAddressFamilies=AF_INET AF_UNIX
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,11 @@
+[Unit]
+Description=Verify the latest Folkstead backups daily
+
+[Timer]
+OnCalendar=*-*-* 04:35:00 UTC
+AccuracySec=1s
+RandomizedDelaySec=5min
+Persistent=true
+
+[Install]
+WantedBy=timers.target

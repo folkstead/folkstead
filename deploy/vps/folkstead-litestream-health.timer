@@ -1,0 +1,10 @@
+[Unit]
+Description=Verify Folkstead database replication every 15 minutes
+
+[Timer]
+OnCalendar=*-*-* *:00/15:00 UTC
+AccuracySec=1s
+Persistent=true
+
+[Install]
+WantedBy=timers.target

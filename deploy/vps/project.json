@@ -1,0 +1,11 @@
+{
+  "name": "deploy-vps",
+  "projectType": "application",
+  "tags": ["layer:deploy"],
+  "sourceRoot": "deploy/vps",
+  "targets": {
+    "lint": { "command": "eslint deploy/vps" },
+    "typecheck": { "command": "tsc -p deploy/vps --noEmit" },
+    "test": { "command": "vitest run --config deploy/vps/vitest.config.ts" }
+  }
+}
