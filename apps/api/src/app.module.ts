@@ -29,7 +29,7 @@ import { communityPagesBodyLimit } from "#contracts/community-pages";
 import { openDatabase } from "./db/database.js";
 import { InvitationsModule } from "#invitations/api";
 import { activityIdeasLifecycle, meetupMemberLifecycle, MeetupsAreaSource, MeetupsModule, MeetupPhotosShareable, MeetupsShareable, quickInviteLifecycle, QuickInviteShareable } from "#meetups/api";
-import { profileDatesLifecycle, ProfileDatesModule } from "#profile-dates/api";
+import { profileDatesLifecycle, ProfileDatesModule, seedDefaultProfileFields } from "#profile-dates/api";
 import { availableToCallBadge, availableToCallLifecycle, UsualTimesModule } from "#usual-times/api";
 import { MembersModule, ProfilePhotoService } from "#members/api";
 import { memberRemovalLifecycle } from "./members/member-removal-lifecycle.js";
@@ -122,7 +122,9 @@ class AppModule {
       push && reactionPush ? { post: queueChatPostPush(pushFocus), reaction: reactionPush } : {});
     // Core reads Home, unread totals, and the Communities Dashboard through the areas' sources; the same module objects are reused so Nest builds each once.
     const areaSources = areaSourcesFrom([chat, meetups], [ChatAreaSource, MeetupsAreaSource]);
-    const communities = CommunitiesModule.register(database.db, auth, resolve(dirname(config.databasePath), "logos"), areaSources, scheduled);
+    const communities = CommunitiesModule.register(
+      database.db, auth, resolve(dirname(config.databasePath), "logos"), areaSources, scheduled, [seedDefaultProfileFields],
+    );
     return {
       module: AppModule,
       imports: [ChatFeedWakeupsModule, meetups, conversations, chat,

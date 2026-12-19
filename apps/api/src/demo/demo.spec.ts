@@ -383,6 +383,10 @@ it("seeds beside existing sandbox accounts and communities without replacing edi
     if (!dylan) throw new Error("Expected Dylan fixture identity");
     existing.db.insert(platformSchema.membership).values({ id: randomUUID(), communityId: lookalike.id, accountId: dylan.value,
       displayName: "Dylan H", role: "member", createdAt: new Date() }).run();
+    const unrelated = existing.db.select().from(community).where(eq(community.slug, "rummikub")).get();
+    if (!unrelated) throw new Error("Expected user's original community");
+    const unrelatedBefore = await dateSettings(existing, unrelated.id, cookie);
+    const lookalikeBefore = await dateSettings(existing, lookalike.id, demoCookie);
     // The fixture's celebration choice and consent point at the fields this removes, as the member's own date does.
     existing.db.delete(schema.profileCelebrationConsent).where(eq(schema.profileCelebrationConsent.communityId, fixture.id)).run();
     existing.db.delete(schema.profileCelebrationSettings).where(eq(schema.profileCelebrationSettings.communityId, fixture.id)).run();
@@ -391,10 +395,9 @@ it("seeds beside existing sandbox accounts and communities without replacing edi
     expect(existing.db.select().from(user).all()).toHaveLength(26);
     expect((await dateSettings(existing, fixture.id, demoCookie)).fields.filter(({ type }) => type === "date").map(({ name }) => name))
       .toEqual(["Birthday", "First Game"]);
-    const unrelated = existing.db.select().from(community).where(eq(community.slug, "rummikub")).get();
-    if (!unrelated) throw new Error("Expected user's original community");
-    expect(await dateSettings(existing, unrelated.id, cookie)).toEqual({ revision: 0, fields: [], layout: { sections: [] } });
-    expect(await dateSettings(existing, lookalike.id, demoCookie)).toEqual(await dateSettings(existing, unrelated.id, cookie));
+    expect(unrelatedBefore.fields.map(({ name }) => name)).not.toContain("First Game");
+    expect(await dateSettings(existing, unrelated.id, cookie)).toEqual(unrelatedBefore);
+    expect(await dateSettings(existing, lookalike.id, demoCookie)).toEqual(lookalikeBefore);
   } finally { await existing.close(); }
 });
 

@@ -51,7 +51,7 @@ test("owners add a Choice field and members publish their choices only after con
       "Only Me", "Only Me or Selected Members", "Only Me or Community Members", "Only Me, Selected Members, or Community Members",
     ]);
     await expect(inspector.getByText("Community Visible", { exact: true })).toHaveCount(0);
-    await fillDate(page, "Birthday", "month-day");
+    await fillDate(page, "Anniversary", "month-day");
     await expect(page.getByRole("button", { name: "Edit " + field, exact: true })).toContainText("Choice · Community Visible");
 
     await signUp(member, "vol-member@example.test", new URL(memberInvitation).pathname);
