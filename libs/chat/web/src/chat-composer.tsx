@@ -7,6 +7,7 @@ import { areaOn } from "@folkstead/contracts/areas";
 import { canAdminister } from "@folkstead/contracts/community";
 import type { Community } from "@folkstead/contracts/community";
 import { Button, InlineError, Textarea } from "@folkstead/ui/controls";
+import { Icon } from "@folkstead/ui/icons";
 import { messageExcerpt } from "@folkstead/contracts/message-markdown";
 import { clientLink } from "./chat-links";
 import { attachmentId, attachmentTitle, PhotoDraftCard, photoFileProblem, pickedImage, chatAttachment, chatDraft, chatIncoming, chatReply, releaseAttachment, sameAttachment, saveChatAttachment, saveChatDraft, saveChatIncoming, saveChatReply, takeChatAttachment, useMentionSuggestions } from "#messaging/web";
@@ -192,16 +193,16 @@ export function ChatComposer({ composer, community, source, replySource, outboun
         <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true" focusable="false"><path d="M12 5v14M5 12h14" /></svg>
       </Button>
       {menuOpen && <div className="chat-composer-menu" id={menuId}>
-        {photosAllowed && <button type="button" onClick={() => { setMenuOpen(false); fileInput.current?.click(); }}>Add a photo</button>}
+        {photosAllowed && <button type="button" onClick={() => { setMenuOpen(false); fileInput.current?.click(); }}><Icon name="image" size={18} />Add a photo</button>}
         {canShare && <>
-          {meetupsOn && <a href={`/c/${encodeURIComponent(community.slug)}/meetups`} onClick={(event) => { setMenuOpen(false); clientLink(navigate)(event); }}>Share a Meetup</a>}
-          {discussionsOn && <a href={`/c/${encodeURIComponent(community.slug)}/conversations`} onClick={(event) => { setMenuOpen(false); clientLink(navigate)(event); }}>Share a Discussion</a>}
+          {meetupsOn && <a href={`/c/${encodeURIComponent(community.slug)}/meetups`} onClick={(event) => { setMenuOpen(false); clientLink(navigate)(event); }}><Icon name="calendar" size={18} />Share a Meetup</a>}
+          {discussionsOn && <a href={`/c/${encodeURIComponent(community.slug)}/conversations`} onClick={(event) => { setMenuOpen(false); clientLink(navigate)(event); }}><Icon name="list" size={18} />Share a Discussion</a>}
         </>}
         <button type="button" disabled={Boolean(outbound || incoming)} onClick={() => {
           actionsButton.current?.focus();
           setMenuOpen(false);
           setPollOpen(true);
-        }}>Create a poll</button>
+        }}><Icon name="choice" size={18} />Create a poll</button>
       </div>}
     </div>
     {photosAllowed && <input ref={fileInput} type="file" accept="image/*" hidden tabIndex={-1} onChange={(event) => {
