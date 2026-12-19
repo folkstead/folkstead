@@ -197,7 +197,7 @@ Source: `server/src/meetups.ts`, `server/src/meetup-series.ts`, `client/src/meet
 | M5 | Optional description and a location name and address | Description and location | Done | |
 | M6 | Attendee names shown only with consent | One per-community privacy setting, on by default, applied to every reply ([Meetup follow-ups](meetup-follow-ups.md#17-attendance-sharing-from-privacy-settings) Slice 17) | Done | |
 | M7 | Suggested times from saved free time, nearby days, and a fit for each invitee | Usual times, suggested times with counts, and decline reasons with totals for the organizer | Partial | [Meeting slot discovery](meeting-slot-discovery.md) Slices 2–3. Suggestions use usual times, not exact hours (decision 3) |
-| M8 | Propose another time and keep the Yes replies that still fit | Edit with change notices | Partial | *Check* how replies carry over a time change (kept for now per decision 58; can revisit) |
+| M8 | Propose another time and keep the Yes replies that still fit | A new time or length on the same day keeps a Yes that the member’s usual times still cover and asks everyone else again, with a change notice for each | Done | [Carry over Yes replies](meetup-follow-ups.md#slice-24--carry-over-yes-replies-on-same-day-time-change) (decision 58). Uses day parts, not exact hours (decision 3) |
 | M9 | Weekly and daily series with this-date or future changes | Members can review and propose daily or weekly standing schedules, browse their dates and history, and RSVP separately. Organizers can confirm each date and review edits to one date or following dates. Organizers and admins can cancel one date or stop the series from a selected date. The offline fixture reconciles series, saved dates, replies, and old-to-new links. | Done | [Standing schedules](meetup-follow-ups.md#standing-meetup-schedules), [series proposals](meetup-follow-ups.md#slice-22--create-a-standing-schedule), [following-date edits](meetup-follow-ups.md#slice-21--review-changes-to-following-dates), and [synthetic series import](meetup-follow-ups.md#slice-23--import-synthetic-series). |
 | M10 | Add to Google Calendar or download a calendar file | Calendar download and phone calendar | Done | *Check* the Google Calendar link |
 | M11 | Shared Meetup photos with consent, removal, and reporting | An invitation-scoped gallery after the confirmed start, protected uploads with consent, organizer upload controls, and community photo settings | Done | [Meetup follow-ups](meetup-follow-ups.md#13-shared-meetup-photos) Slice 13 |
@@ -378,12 +378,11 @@ about production data handling as part of readiness for a real-data rehearsal.
   that depend on a relationship, including welcome requests and notifications.
   A revoked contact grant should stay revoked after unblock. Check permissions
   while affected features are off as well as on.
-- **M7, M8, M10, and M14, Meetup verification.** In [Meeting slot discovery](meeting-slot-discovery.md),
+- **M7, M10, and M14, Meetup verification.** In [Meeting slot discovery](meeting-slot-discovery.md),
   keep the approved day-part approach to availability (`P2` is closed as
   Different by design per decision 60). In [Meetup follow-ups](meetup-follow-ups.md),
   check live updates (decision 59) and verify that existing calendar file and
-  phone-calendar flows cover Google Calendar users. `M8` is kept for now
-  (decision 58) and can be revisited later.
+  phone-calendar flows cover Google Calendar users.
 - **AD2 and X3, end-to-end checks.** Review last active, community setup/usual-times
   status, and community notification reachability in the
   [member list](community-admin.md#slice-15--last-active) (platform terms

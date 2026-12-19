@@ -47,6 +47,7 @@ describe("UsualTimesPage", () => {
     expect(container.querySelector("h1")?.textContent).toBe("When Are You Usually Free?");
     expect(text()).toContain("Organizers see how many members a time suits, never who.");
     expect(text()).toContain("These times apply in every community you belong to.");
+    expect(text()).toContain("If an organizer moves a meetup to another time on the same day, your Yes stays when these times cover it. Others may guess you’re free then.");
     expect(text()).toContain("If you show Available to call in a community, the badge follows these times.");
     expect(container.querySelector("a")).toBeNull();
     expect(named("Friday evening").getAttribute("aria-pressed")).toBe("true");

@@ -86,7 +86,7 @@ export const helpTopics: readonly HelpTopic[] = [
         id: "how-do-i-tell-organizers-when-i-am-free",
         question: "How do I tell organizers when I am free?",
         answer: <>
-          <p>Open the account menu and choose <strong>Usual Times</strong>. Mark the mornings, afternoons and evenings that usually work for you. Choose <strong>Save times</strong>. The same week applies across your communities. Organizers see how many people a time suits. <Link to="." activeOptions={{ includeHash: true }} hash="how-do-i-reply-to-a-meetup">Reply to each meetup</Link> to say whether you can go.</p>
+          <p>Open the account menu and choose <strong>Usual Times</strong>. Mark the mornings, afternoons and evenings that usually work for you. Choose <strong>Save times</strong>. The same week applies across your communities. Organizers see how many people a time suits. If a meetup moves to another time on the same day and your usual times cover it, your Yes stays. <Link to="." activeOptions={{ includeHash: true }} hash="how-do-i-reply-to-a-meetup">Reply to each meetup</Link> to say whether you can go.</p>
         </>,
       },
       {

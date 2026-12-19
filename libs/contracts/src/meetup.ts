@@ -242,6 +242,8 @@ export const meetupSeriesEditPreviewSchema = z.object({
     adjusted: z.boolean(),
     overridden: z.array(z.enum(["title", "description", "time", "duration", "location", "arrival note"])),
     freshReplies: z.boolean(),
+    /** The date has Yes replies and only moves within its day, so some may stand. Says nothing about which, or how many. */
+    yesMayCarry: z.boolean(),
     replyCount: z.int().nonnegative(),
   })),
   ruleChanged: z.boolean(),
@@ -254,6 +256,8 @@ export const meetupNoticeChangeSchema = z.discriminatedUnion("kind", [
   z.strictObject({
     kind: z.literal("updated"), fields: z.array(meetupChangeFieldSchema).min(1), previousTime: noticeTimeSchema.nullable(),
     previousDurationMinutes: durationSchema.optional(),
+    /** The recipient's own Yes carried over to the new time. Only the recipient ever receives it. */
+    replyCarried: z.literal(true).optional(),
   }),
 ]);
 export const meetupChangeNoticeSchema = z.strictObject({

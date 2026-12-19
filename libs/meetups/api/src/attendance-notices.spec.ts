@@ -125,6 +125,16 @@ it("withdraws every notice for a Meetup and cancels every pending one when it is
   expect(dueOf(scene)).toEqual([null]);
 });
 
+it("keeps the notices of members whose Yes carries over, and cancels every pending time on the old proposal", () => {
+  const scene = world("withdraw-except");
+  answer(scene, "yes", null, start);
+  app.db.transaction((tx) => notices.withdrawAll(tx, scene.communityId, scene.meetupId, at(10), [scene.memberId]), { behavior: "immediate" });
+  expect(withdrawn).toEqual([{
+    communityId: scene.communityId, which: { kind: "meetup-attendance", meetupId: scene.meetupId, exceptMemberIds: [scene.memberId] },
+  }]);
+  expect(dueOf(scene)).toEqual([null]);
+});
+
 it("asks for nothing when Meetups, attendance notices, or Chat is off as it comes due, and settles the due time", () => {
   for (const [name, set] of [
     ["meetups-off", { featureSwitches: '{"meetups":"off"}' }],

@@ -106,6 +106,17 @@ it("withdraws one member's notice or every notice for a Meetup, while Chat is of
   expect(entries(other.communityId).filter(({ removedAt }) => removedAt === null)).toHaveLength(1);
 });
 
+it("withdraws a Meetup's notices except for the members named", () => {
+  const { communityId, alice, bob, meetupId } = world("withdraw-except");
+  for (const memberId of [alice, bob]) expect(post(posts, communityId, { kind: "meetup-attendance", memberId, meetupId, shared: true })).toBe(true);
+  const withdrawExcept = (exceptMemberIds: string[]) => app.db.transaction(
+    (tx) => posts.withdraw(tx, communityId, { kind: "meetup-attendance", meetupId, exceptMemberIds }, new Date()),
+  );
+  expect(withdrawExcept([alice, bob])).toBe(false);
+  expect(withdrawExcept([alice])).toBe(true);
+  expect(entries(communityId).filter(({ removedAt }) => removedAt === null).map(({ authorId }) => authorId)).toEqual([alice]);
+});
+
 it("wakes the community's Chat listeners, and no other community's", () => {
   const woken: string[] = [];
   const stop = [wakeups.subscribe("one", "community", () => woken.push("one")), wakeups.subscribe("two", "community", () => woken.push("two"))];

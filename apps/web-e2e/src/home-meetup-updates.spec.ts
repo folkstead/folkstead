@@ -180,6 +180,61 @@ test("Home shows a reschedule only to members who replied, and dismissal agrees 
   }
 });
 
+test("a Yes that fits the member's usual times stands when the meetup moves within the day", async ({ page, browser }) => {
+  test.setTimeout(120_000);
+  const contexts = await Promise.all([1, 2].map(() => browser.newContext({ viewport: { width: 390, height: 844 }, timezoneId: "Asia/Tokyo" })));
+  try {
+    const [fits, asked] = await Promise.all(contexts.map((context) => context.newPage()));
+    if (!fits || !asked) throw new Error("Expected two member pages");
+    await signUp(page, "carried-owner@example.test");
+    await createCommunity(page, "Carried Garden", "Garden owner");
+    for (const [member, name] of [[fits, "fits"], [asked, "asked"]] as const) {
+      const email = `carried-${name}@example.test`;
+      const invitation = await invite(page, email);
+      await signUp(member, email, new URL(invitation).pathname);
+      await join(member, "Carried Garden", "Garden " + name);
+    }
+    // The meetup is on a Sunday in UTC. Its new time is Sunday evening in Tokyo, where both members are.
+    await fits.goto("/account/usual-times");
+    await fits.getByRole("group", { name: "Usual free times", exact: true }).getByRole("button", { name: "Sunday evening", exact: true }).click();
+    await fits.getByRole("button", { name: "Save times", exact: true }).click();
+    await expect(fits.getByText("Usual times saved.", { exact: true })).toBeVisible();
+
+    const garden = await resolve(page, "Carried Garden");
+    const owner = meetups(page, garden.id);
+    const walk = await owner.propose("Garden walk");
+    for (const member of [fits, asked]) await meetups(member, garden.id).reply(walk, "yes");
+    await owner.transition(walk, "confirm");
+
+    // The organizer is told only that some replies may be kept.
+    await page.goto(`/c/${garden.slug}/meetups/${walk}/edit`);
+    await page.getByLabel("Date and time", { exact: true }).fill("2040-01-15T11:00");
+    await expect(page.getByText(/Some Yes replies may be kept/)).toBeVisible();
+    expect(await noOverflow(page)).toBe(true);
+    await page.getByRole("button", { name: "Save changes", exact: true }).click();
+    await expect(page.getByRole("region", { name: "Meetup summary" }).getByText("Proposed", { exact: true })).toBeVisible();
+
+    for (const width of [390, 320]) {
+      for (const member of [fits, asked]) await member.setViewportSize({ width, height: 844 });
+      for (const [path, name] of [["home", "Updates to Your Meetups"], ["meetups", "Meetup Changes"]] as const) {
+        await fits.goto(`/c/${garden.slug}/${path}`);
+        const kept = fits.getByRole("region", { name, exact: true });
+        await expect(kept.getByText("Your Yes still stands.", { exact: true })).toBeVisible();
+        await expect(kept.getByRole("link", { name: /^RSVP again/ })).toHaveCount(0);
+        expect(await noOverflow(fits)).toBe(true);
+        await asked.goto(`/c/${garden.slug}/${path}`);
+        const again = asked.getByRole("region", { name, exact: true });
+        await expect(again.getByRole("link", { name: /^RSVP again/ })).toBeVisible();
+        await expect(again.getByText("Your Yes still stands.", { exact: true })).toHaveCount(0);
+      }
+    }
+    await fits.goto(`/c/${garden.slug}/meetups/${walk}`);
+    await expect(fits.getByText("Your reply: Yes · In person", { exact: true })).toBeVisible();
+  } finally {
+    await Promise.all(contexts.map((context) => context.close()));
+  }
+});
+
 test("a cancellation stays discoverable on Home after the meetup leaves Next Meetup", async ({ page, browser }) => {
   const memberContext = await browser.newContext({ viewport: { width: 390, height: 844 }, timezoneId: "Asia/Tokyo" });
   try {

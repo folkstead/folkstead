@@ -21,6 +21,7 @@ export function UsualTimesPage({ initial, onSignedOut }: { initial: SelfUsualTim
         <div className="stack-tight">
           <p>{usualTimesCopy.scope}</p>
           <p>{usualTimesCopy.privacy}</p>
+          <p className="hint">{usualTimesCopy.carriedYes}</p>
           <p className="hint">{usualTimesCopy.availableToCall}</p>
         </div>
         <UsualTimesGrid value={draft} onChange={setDraft} disabled={writes.pending} />

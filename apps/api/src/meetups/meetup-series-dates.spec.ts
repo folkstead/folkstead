@@ -201,6 +201,41 @@ it("applies by ordinal, keeps crossed history, and cancels future saved dates af
   expect(dates().filter(({ status }) => status === "cancelled").map(({ id }) => id)).toEqual([cancelled, last]);
 });
 
+it("carries a fitting Yes through single-date and following edits, one date at a time", async () => {
+  const firstStart = startsOn(60);
+  firstStart.setUTCHours(13, 0, 0, 0);
+  const { first, target, dates, input } = createSeries(firstStart);
+  const path = `${meetupsPath()}/${first.id}`;
+  const weekday = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"][firstStart.getUTCDay()];
+  // The first date's afternoon fits. The second date's does not.
+  expect((await send("member", "/api/account/usual-times", { slots: [{ day: weekday, part: "afternoon" }], timeZone: "UTC" }, "PUT")).status).toBe(200);
+  const yes = { ...no, answer: "yes", participationMode: "in-person" };
+  expect((await send("member", path + "/rsvp", yes, "PUT")).status).toBe(200);
+  const second = meetupWriteResultSchema.parse(await (await send("member", `${meetupsPath()}/${target(1)}/rsvp`, yes, "PUT")).json()).id;
+  const apply = async (scope: "one" | "future", startAt: Date) => {
+    const draft = { scope, edit: { ...input, localStart: localTime(startAt), expectedVersion: (await readDetail(first.id)).version } };
+    const preview = meetupSeriesEditPreviewSchema.parse(await (await send("owner", path + "/edit-preview", draft)).json());
+    expect((await send("owner", path + "/series-edit", { ...draft, revision: preview.revision }, "PATCH")).status).toBe(200);
+    return preview.dates;
+  };
+
+  expect(await apply("one", new Date(+firstStart + 60 * minute))).toMatchObject([{ ordinal: 0, freshReplies: true, yesMayCarry: true, replyCount: 1 }]);
+  expect(await readDetail(first.id, "member")).toMatchObject({ proposalRevision: 2, ownRsvp: { answer: "yes", version: 1 } });
+  expect(await readDetail(second, "member")).toMatchObject({ proposalRevision: 1, ownRsvp: { answer: "yes" } });
+
+  // The review says a Yes may stand on either date without saying which one does.
+  const following = await apply("future", new Date(+firstStart + 120 * minute));
+  expect(following.filter(({ saved }) => saved)).toMatchObject([{ ordinal: 0, yesMayCarry: true }, { ordinal: 1, yesMayCarry: true }]);
+  expect(following.filter(({ saved }) => !saved).some(({ yesMayCarry }) => yesMayCarry)).toBe(false);
+  expect((await readDetail(first.id, "member")).ownRsvp.answer).toBe("yes");
+  expect((await readDetail(second, "member")).ownRsvp.answer).toBeNull();
+
+  // A new day asks everyone again.
+  expect((await apply("one", new Date(+firstStart - day)))[0]).toMatchObject({ freshReplies: true, yesMayCarry: false });
+  expect((await readDetail(first.id, "member")).ownRsvp.answer).toBeNull();
+  expect(dates().find(({ id }) => id === first.id)).toMatchObject({ proposalRevision: 4, status: "proposed" });
+});
+
 it("rejects stale reply or date reviews and rolls back and retries a racing write once", async () => {
   const { first, seriesId, target, dates, input } = createSeries(startsOn(130));
   const later = meetupWriteResultSchema.parse(await (await send(

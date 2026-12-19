@@ -115,6 +115,8 @@ test("a first RSVP offers a reminder line, and times saved on the account page p
   await expect(alice.getByText("These times apply in every community you belong to.", { exact: true })).toBeVisible();
   await expect(alice.getByText("Organizers see how many members a time suits, never who.", { exact: true })).toBeVisible();
 
+  await expect(alice.getByText("If an organizer moves a meetup to another time on the same day, your Yes stays when these times cover it. Others may guess you’re free then.", { exact: true })).toBeVisible();
+
   const monday = grid(alice).getByRole("button", { name: "Monday, all day", exact: true });
   await monday.click();
   await expect(pressed(alice)).toHaveCount(3);

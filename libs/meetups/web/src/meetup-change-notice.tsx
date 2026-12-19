@@ -81,7 +81,7 @@ export function MeetupNoticeCard({ notice, community, stale, onDismissed, onDeni
           {otherChanges.length > 0 && <p className="hint">Changed {new Intl.ListFormat("en").format(otherChanges)}.</p>}
           {notice.needsReply ? <Link className="meetup-notice-rsvp" to="/c/$slug/meetups/$meetupId" params={params}>
             RSVP again <span aria-hidden="true">→</span>
-          </Link> : <p className="hint">No new RSVP is needed.</p>}
+          </Link> : <p className="hint">{change.replyCarried ? "Your Yes still stands." : "No new RSVP is needed."}</p>}
         </>}
         <InlineError>{action.status.message}</InlineError>
       </article>

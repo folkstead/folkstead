@@ -1,5 +1,5 @@
 import { Inject, Injectable } from "@nestjs/common";
-import { and, eq, isNull, or } from "drizzle-orm";
+import { and, eq, isNull, notInArray, or } from "drizzle-orm";
 import type { AutomaticPost, AutomaticPostCommunity, AutomaticPosts, AutomaticPostWithdrawal, Database } from "#platform/api";
 import { featureEnabled } from "#platform/api";
 import { recordAttendance, recordCelebration, recordMemberJoined, removeAttendance } from "./chat-notices.js";
@@ -47,6 +47,7 @@ export class ChatAutomaticPosts implements AutomaticPosts {
     const live = tx.select().from(chatMessage).where(and(
       eq(chatMessage.communityId, communityId), eq(chatMessage.feed, "community"), eq(chatMessage.noticeKind, which.kind),
       eq(chatMessage.noticeMeetupId, which.meetupId), which.memberId === undefined ? undefined : eq(chatMessage.authorId, which.memberId),
+      which.exceptMemberIds === undefined ? undefined : notInArray(chatMessage.authorId, [...which.exceptMemberIds]),
       isNull(chatMessage.removedAt),
     )).all();
     for (const notice of live) removeAttendance(tx, notice, now);

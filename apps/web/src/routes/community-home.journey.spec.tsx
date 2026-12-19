@@ -283,6 +283,17 @@ it("shows updates to the member's meetups on Home", async () => {
   expect(section.compareDocumentPosition(replies) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 });
 
+it("tells a member whose Yes carried over that it still stands", async () => {
+  if (rescheduled.change.kind !== "updated") throw new Error("Expected an updated notice");
+  const carried: MeetupChangeNotice = { ...rescheduled, needsReply: false, change: { ...rescheduled.change, replyCarried: true } };
+  mockApi((path) => path === "/api/communities/" + first.slug ? Response.json(first) : Response.json(home(priorities([carried]))));
+  await visit("/c/sunday-table/home");
+  const section = element(updatesSection, HTMLElement);
+  expect(section.textContent).toContain("Your Yes still stands.");
+  expect(section.textContent).not.toContain("No new RSVP is needed.");
+  expect(section.textContent).not.toContain("RSVP again");
+});
+
 it("shows no updates section without updates, while loading, or after a failed load", async () => {
   const pending = Promise.withResolvers<Response>();
   let mode: "empty" | "pending" | "error" = "pending";

@@ -509,6 +509,44 @@ it.each(["reschedule", "cancel"] as const)("removes published and pending attend
   }
 });
 
+it("keeps published and pending attendance notices for a Yes that carries over, and withdraws the others", heavy, async () => {
+  const { app, cookie, createCommunity, addMember, createMeetup, rsvp, changes, notices } = await openScenario();
+  try {
+    const communityId = await createCommunity("Moved plans");
+    for (const person of ["alice", "bob", "carol", "dave"] as const) addMember(communityId, person, person);
+    // Sunday evening covers the Meetup's new time for Alice and Bob only.
+    for (const person of ["alice", "bob"] as const) {
+      expect((await app.request("/api/account/usual-times", {
+        method: "PUT", cookie: cookie(person), json: { slots: [{ day: "sun", part: "evening" }], timeZone: "UTC" },
+      })).status).toBe(200);
+    }
+    const meetupId = await createMeetup(communityId);
+    await rsvp(communityId, meetupId, "alice", "yes");
+    await rsvp(communityId, meetupId, "carol", "yes");
+    expect(app.publishDueAttendance(later())).toBe(1);
+    await rsvp(communityId, meetupId, "bob", "yes");
+    await rsvp(communityId, meetupId, "dave", "yes");
+    const cursor = (await changes(communityId, "owner", 0)).capturedCursor;
+    const arm = vi.spyOn(app.attendanceNotices(), "arm");
+
+    const moved = await app.request(`/api/communities/${communityId}/meetups/${meetupId}`, {
+      method: "PATCH", cookie: cookie("owner"), headers: { "idempotency-key": randomUUID() },
+      json: { ...schedule, localStart: "2040-01-15T16:00", expectedVersion: 1 },
+    });
+    expect(moved.status).toBe(200);
+    expect(arm).toHaveBeenCalledOnce();
+    const names = async () => (await notices(communityId)).map(({ author }) => author?.displayName);
+    expect((await changes(communityId, "owner", cursor)).changes.filter(({ kind }) => kind === "removed")).toHaveLength(1);
+    expect(await names()).toEqual(["alice"]);
+    // Bob's pending notice posts on time. Dave's never does.
+    expect(app.publishDueAttendance(later())).toBe(1);
+    expect(await names()).toEqual(["alice", "bob"]);
+    expect(app.publishDueAttendance(later())).toBe(0);
+  } finally {
+    await app.close();
+  }
+});
+
 it("posts a notice only when the answer moves into Yes, not when a saved Yes is saved again", heavy, async () => {
   const { app, createCommunity, addMember, createMeetup, rsvp, notices } = await openScenario();
   try {
