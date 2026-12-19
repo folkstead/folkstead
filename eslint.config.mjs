@@ -184,7 +184,7 @@ export default tseslint.config(
   {
     files: ["**/*.ts", "**/*.tsx"],
     extends: tseslint.configs.recommendedTypeChecked,
-    languageOptions: { parserOptions: { project: ["./libs/*/tsconfig.json", "./libs/*/*/tsconfig.json", "./apps/*/tsconfig.json", "./tools/tsconfig.json", "./deploy/gce/tsconfig.json"] } },
+    languageOptions: { parserOptions: { project: ["./libs/*/tsconfig.json", "./libs/*/*/tsconfig.json", "./apps/*/tsconfig.json", "./tools/tsconfig.json"] } },
     linterOptions: { noInlineConfig: true, reportUnusedDisableDirectives: "error" },
     plugins: { "@nx": nx },
     rules: {
@@ -194,6 +194,8 @@ export default tseslint.config(
       ...boundaries()
     }
   },
+  { files: ["deploy/gce/**/*.ts"], languageOptions: { parserOptions: { project: "./deploy/gce/tsconfig.json" } } },
+  { files: ["deploy/vps/**/*.ts"], languageOptions: { parserOptions: { project: "./deploy/vps/tsconfig.json" } } },
   ...libraryProjects,
   { files: ["apps/api/**/*.ts"], rules: boundaries(contractsByPath) },
   // The browser tests also serve the web app through its Vite config.

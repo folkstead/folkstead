@@ -1,5 +1,5 @@
 import { defineConfig } from "vitest/config";
 
 export default defineConfig({
-  test: { include: ["deploy/gce/**/*.spec.ts"], environment: "node" },
+  test: { include: ["deploy/vps/**/*.spec.ts"], environment: "node" },
 });

@@ -27,12 +27,21 @@ hostnames afterward. Deploy users have separate forced commands and CI access
 ends at TCP 22 over the tailnet. Each R2 credential is scoped to its app's
 bucket. Coordinate batch jobs so the apps run them at different hours.
 
+Folkstead reserves **04:35–04:40 UTC** for the start of its daily restore check.
+Emotiona's production and dev backup services run continuously and its restore
+drills are manual. Keep manual drills out of Folkstead's restore window.
+The live timer list was checked with the Emotiona operator before selecting this
+slot, after the 04:07 and 04:17 UTC OS jobs.
+[Emotiona's backup runbook](https://github.com/octadecimal/emotiona/blob/9381ad5873a21b7bd5c7b67e869075de02389f21/deploy/vps/BACKUP.md)
+
 | Unit | CPU weight | CPU quota | Memory limit |
 | --- | ---: | ---: | ---: |
 | Emotiona production and its preflight | 100 | | 1 GiB |
 | Emotiona dev and its preflight | 20 | 100% | 768 MiB |
 | Folkstead production | 100 | | 512 MiB |
 | Each Litestream service | | | 256 MiB |
+| Folkstead hourly file sync | 20 | | 128 MiB |
+| Folkstead restore download and isolated startup, sequential | 20 | | 384 MiB |
 
 Emotiona dev also sets `MemorySwapMax=128M`. Set memory and swap limits for
 batch jobs and keep their CPU weight at or below their app's. On the 3.8 GiB
@@ -389,4 +398,207 @@ disposable filesystem with kernel swap operations simulated.
 sudo bash deploy/vps/test-egress.sh
 sudo bash deploy/vps/test-install.sh
 bash deploy/vps/test-promote.sh
+bash deploy/vps/test-heartbeat.sh
 ```
+
+## Production backups
+
+`/var/lib/folkstead/folkstead.sqlite` is the live SQLite database. Litestream
+replicates every 15 minutes to `database/` in R2, with daily snapshots and
+30-day retention. Its private local replication metadata lives in
+`/var/lib/folkstead-litestream`. At four minutes past each UTC hour, rclone
+syncs `logos/`, `chat-photos/`, and `profile-photos/` under R2's `files/`
+prefix. It moves removed or overwritten objects to
+`deleted/YYYY-MM-DD/HHMMSS/` with their original relative paths. The `files/`
+prefix stays empty until members upload files.
+
+The existing `folkstead-backup` IPv4 rules allow DNS through the resolver
+stub and public TCP 443, covering R2 and Healthchecks.io. The app and deploy
+accounts never receive the R2 credentials. The backup services and the
+unprivileged restore download use the same bucket-scoped credential.
+
+### R2 and heartbeat checks
+
+1. In **Cloudflare → R2 Object Storage**, create the private Standard bucket
+   `folkstead-backups`. Keep public access off. Copy the account S3 API
+   endpoint, `https://ACCOUNT_ID.r2.cloudflarestorage.com`.
+2. Under **Manage R2 API tokens**, create an API token with **Object Read &
+   Write**, scoped to **Apply to specific buckets only → folkstead-backups**.
+   Save its S3 **Access Key ID** and **Secret Access Key** in the operator's
+   secret store for recovery. Litestream needs object deletes for retention.
+3. In the bucket's **Settings → Object Lifecycle Rules**, add a rule with the
+   prefix `deleted/` and **Delete objects after 30 days**. Litestream maintains
+   the database chain in `database/` itself. Leave `database/` and `files/`
+   outside this expiry rule.
+4. In the operator's Healthchecks.io project, add three checks with the simple
+   schedule below, connect the operator's email integration, and copy their
+   UUID ping URLs. Each unit reports success only after its job passes and
+   sends `/fail` when systemd reports failure.
+
+| Check | Period | Grace time | Environment file under `/etc/folkstead-backup` |
+| --- | --- | --- | --- |
+| Folkstead Litestream | 15 minutes | 5 minutes | `litestream-heartbeat.env` |
+| Folkstead file copy | 1 hour | 35 minutes | `files-heartbeat.env` |
+| Folkstead restore | 1 day | 45 minutes | `restore-heartbeat.env` |
+
+See [Cloudflare's token instructions](https://developers.cloudflare.com/r2/api/tokens/),
+[R2 lifecycle rules](https://developers.cloudflare.com/r2/buckets/object-lifecycles/),
+and [Healthchecks.io schedules](https://healthchecks.io/docs/).
+
+### Install and test the jobs
+
+Use the reviewed checkout and complete the shared VPS pre-flight above. Check
+`systemctl list-timers --all` for any new conflicts with the restore slot.
+Confirm Folkstead is active and its production SQLite file exists before
+starting replication. Run the base installer first if provisioning a new host.
+
+```bash
+sudo apt-get install sqlite3 unzip
+sudo bash deploy/vps/install-backup.sh
+/opt/folkstead/backup/litestream version
+/opt/folkstead/backup/rclone version
+```
+
+The installer verifies the release archives and extracted Linux x86-64
+binaries using [the recorded pins](backup-binaries.sha256), installs root-owned
+copies, and leaves service activation to the operator. It preserves existing
+operator configuration on reruns.
+
+Create these four files owned by `root:root` with mode `0600`. For a missing
+file, use `sudo install -o root -g root -m 0600 /dev/null PATH`. Edit using
+`sudoedit PATH` and recheck the owner and mode with `sudo stat -c '%U:%G %a' PATH`.
+Keep the values out of shell arguments, logs, Git and chat.
+
+`/etc/folkstead-backup/r2.env` contains:
+
+```ini
+R2_ENDPOINT=https://ACCOUNT_ID.r2.cloudflarestorage.com
+AWS_ACCESS_KEY_ID=R2_S3_ACCESS_KEY_ID
+AWS_SECRET_ACCESS_KEY=R2_S3_SECRET_ACCESS_KEY
+```
+
+Each heartbeat file contains one line, `HEARTBEAT_URL=https://hc-ping.com/UUID`,
+with that check's own UUID. The Litestream units, hourly sync and transient
+restore download receive `r2.env` from systemd. The root
+restore controller and its offline app instance receive no R2 credentials.
+
+Run a write through Folkstead using a disposable fixture. Run the checks in
+this order, waiting for each to pass:
+
+```bash
+sudo systemctl start folkstead-litestream.service
+sudo systemctl start folkstead-litestream-health.service
+sudo systemctl start folkstead-file-backup.service
+sudo systemctl start folkstead-restore-check.service
+sudo journalctl --since today -u folkstead-litestream.service \
+  -u folkstead-litestream-health.service -u folkstead-file-backup.service \
+  -u folkstead-restore-check.service -u folkstead-restore-download.service \
+  -u folkstead-restore-app.service
+```
+
+Check that the replication job reports a positive replica TXID at least as
+large as the local sync TXID. In R2, confirm a database object on the next
+15-minute cycle after a disposable app write. For uploads, add and remove a
+disposable image, run the file job after each action, and confirm it moves
+from `files/` into the dated `deleted/` prefix. The restore must report both
+SQLite checks and app startup success. Confirm that all three Healthchecks.io
+checks received success pings.
+
+Test a failure before enabling the timers. Add a temporary systemd drop-in for
+`folkstead-restore-check.service` and leave its heartbeat handler in place:
+
+```bash
+dropin=/run/systemd/system/folkstead-restore-check.service.d/98-test-failure.conf
+sudo install -d "${dropin%/*}"
+sudo test ! -e "$dropin"
+printf '[Service]\nExecStart=\nExecStart=/usr/bin/false\n' | sudo tee "$dropin" >/dev/null
+sudo systemctl daemon-reload
+if sudo systemctl start folkstead-restore-check.service; then
+  echo 'Expected the restore job to fail' >&2
+fi
+sudo rm -- "$dropin"
+sudo systemctl daemon-reload
+```
+
+Confirm Healthchecks.io got a failure ping and emailed the operator. Rerun the
+real restore service and confirm the recovery ping before enabling the schedules:
+
+```bash
+sudo systemctl start folkstead-restore-check.service
+sudo systemctl enable folkstead-litestream.service
+sudo systemctl enable --now folkstead-litestream-health.timer \
+  folkstead-file-backup.timer folkstead-restore-check.timer
+systemctl list-timers 'folkstead-*'
+```
+
+Only after the VPS restore passes and pings, follow [the GCE retirement
+procedure](../gce/README.md#retire-folkstead-dev-backups).
+
+### Monthly R2 usage check
+
+In **Cloudflare → R2 Object Storage → Overview/Analytics**, check month-to-date
+Class A operations and projected month-end usage across the account. The
+Standard free tier covers 1 million Class A operations, 10 million Class B
+operations and 10 GB-month per month. Review the `folkstead-backups` bucket's
+usage and compare it with the account total, including Emotiona. Record the
+counts and confirm they remain well below the free tier. Check that
+`deleted/` objects expire and that recent database snapshots remain available.
+If growth threatens the free tier, investigate the request and storage trend
+with the operator before changing backup frequency, retention, or billing.
+[R2 pricing and free tier](https://developers.cloudflare.com/r2/pricing/)
+
+## VPS disaster recovery
+
+Recover before exposing the app to traffic. The latest database and latest
+files are captured separately, so they can differ by up to a file-copy interval
+under normal operation. Review recently uploaded or deleted media against the
+database. When recovering an older database, use the relevant objects under
+`deleted/` after reviewing their paths and dates.
+
+1. Rebuild the host using the shared VPS and install procedures above. Keep
+   public ingress closed. Pause Promote and wait for any activation to finish.
+   On an existing VPS, stop the backup timers, both backup jobs and the app.
+   Stop Litestream after the app so it can flush final commits.
+
+   ```bash
+   sudo systemctl stop folkstead-litestream-health.timer folkstead-file-backup.timer folkstead-restore-check.timer
+   sudo systemctl stop folkstead-litestream-health.service folkstead-file-backup.service folkstead-restore-check.service
+   sudo systemctl stop folkstead.service
+   sudo systemctl stop folkstead-litestream.service
+   ```
+
+2. Recreate `/etc/folkstead/app.env` from the operator's secure copy, owned by
+   `root:folkstead` with mode `0640`. Reuse the auth secret when available.
+   A new `BETTER_AUTH_SECRET` signs everyone out. Restore the SMTP and Web
+   Push settings and review origins. Restore the backup environment files
+   from the operator's secret store too. Keep the saved data and release
+   pointers on an existing host until recovery is verified.
+3. Stage and validate the latest data before starting any app release:
+
+   ```bash
+   sudo /usr/local/libexec/folkstead-restore recover
+   ```
+
+   It prints a root-private `/var/lib/folkstead-restore/recover.XXXXXXXX/data`
+   path holding the checked database and downloaded files, with Folkstead
+   data ownership. If recovering from corruption or deletion, inspect the
+   staged data before use. Use Litestream's [timestamp restore instructions](https://litestream.io/reference/restore/)
+   with the same config and a separate private output path if the latest
+   backup contains the damage.
+4. Confirm the stage and live directory share a filesystem. Move the stopped
+   live data directory, including its old database sidecars, to a private
+   sibling named `/var/lib/folkstead.before-recovery-TIMESTAMP` with mode
+   `0700`. Move the staged `data` directory to `/var/lib/folkstead`. Preserve
+   the old Litestream metadata by moving `/var/lib/folkstead-litestream` to a
+   separate private sibling if it exists. Do these moves with the app and
+   both backup jobs stopped, and finish or reverse them before starting any job.
+5. Promote the last compatible verified release if it is missing. Start
+   `folkstead.service`, check `curl -fsS http://127.0.0.1:3082/api/health`,
+   and inspect login and restored uploads. Confirm retention and reapply any
+   known account or data deletions before opening access. Check the tunnel
+   only after loopback and the recovered data pass. Keep the old data offline
+   until the operator accepts recovery.
+6. Resume replication and run the three checks as in
+   [Install and test the jobs](#install-and-test-the-jobs). Confirm pings,
+   re-enable the timers and resume Promote. Remove verified obsolete recovery
+   staging directories under `/var/lib/folkstead-restore` once no job uses them.

@@ -34,13 +34,13 @@ change Folkstead. Every Folkstead resource has its own name.
 | Data | `/var/lib/folkstead` | `/var/lib/virtue-crew` |
 | Configuration | `/etc/folkstead` | `/etc/virtue-crew` |
 | Helpers | `/usr/local/libexec/folkstead-*` | `/usr/local/libexec/virtue-crew-*`, `/usr/local/libexec/backup-cloud.mjs`, `/usr/local/libexec/restore-health.mjs` |
-| Units | `folkstead.service`, `folkstead-backup.*`, `folkstead-restore.*` | `virtue-crew*.service`, `virtue-crew*.timer`, and their drop-ins |
+| Units | `folkstead.service` | `virtue-crew*.service`, `virtue-crew*.timer`, and their drop-ins |
 | SSH | `/etc/ssh/sshd_config.d/91-folkstead.conf`, `/etc/ssh/folkstead-deploy.keys` | `/etc/ssh/sshd_config.d/90-virtue-crew.conf`, `/etc/ssh/virtue-crew-deploy.keys` |
 | sudo | `/etc/sudoers.d/folkstead` | `/etc/sudoers.d/virtue-crew` |
 | Loopback port | 3082 | 3081 |
 | nftables table | `ip folkstead_egress` | `ip virtue_crew_egress` |
 | Caddy site | `dev.folkstead.app`, redirects from `folkstead.app` and `www.folkstead.app` | `www.virtue-crew.com` |
-| Backup bucket | `folkstead-backups-medspread-pixel-f5d8ca` | `virtue-crew-backups-medspread-pixel-f5d8ca` |
+| Backup bucket | Legacy archives in `folkstead-backups-medspread-pixel-f5d8ca` | `virtue-crew-backups-medspread-pixel-f5d8ca` |
 | GitHub identity pool | A new pool, for example `folkstead-github` | `virtue-crew-github` |
 
 Rules for every operator session:
@@ -355,13 +355,12 @@ persona, or reset all data. Never use it for real member data. The demo:
 5. `sudo systemctl start folkstead.service`, check
    `curl -fsS http://127.0.0.1:3082/api/health`, then sign up through
    `https://dev.folkstead.app` and confirm the verification email arrives.
-6. Run a backup and restore check, re-enable deployment, and remove the retired
-   demo directory after confirming it is no longer needed.
+6. Re-enable deployment after verifying the site. Remove the retired demo
+   directory once it is no longer needed.
 
 The app uses implicit TLS on port 465 with the `api_token` user name. The
 egress policy allows TCP 465 to any public IPv4 address, because the relay is an
-anycast host whose addresses change. Backups taken during the demo contain only
-demo data and expire through the 30-day lifecycle rule.
+anycast host whose addresses change.
 
 ## Network policy
 
@@ -371,8 +370,7 @@ policy applies only to the `folkstead` user. It allows replies to Caddy from por
 HTTPS (TCP 443) to public IPv4 addresses. The API restricts Web Push to supported
 browser push hosts and sends directly to the validated endpoint. The policy
 rejects other traffic, including the metadata server,
-Virtue Crew's port 3081, and Caddy's admin API. Backups run as root through
-`gcloud` and the VM identity and are not affected. The file replaces only the
+Virtue Crew's port 3081, and Caddy's admin API. The file replaces only the
 `ip folkstead_egress` table, and Virtue Crew's file replaces only its own table,
 so a restart of either service leaves the other's policy in place.
 
@@ -391,115 +389,36 @@ CI runs `sudo bash deploy/gce/test-egress.sh` on Ubuntu 24.04. The fixture check
 public SMTPS and HTTPS, rejects private and loopback HTTPS, and verifies that
 reloading a stand-in Virtue Crew table leaves Folkstead's table in place.
 
-## Backups and monthly restore checks
+## Retire Folkstead dev backups
 
-The backup runs every hour at half past the hour, UTC, clear of Virtue Crew's
-backup on the hour. It takes an online SQLite backup, checks integrity and foreign
-keys, and uploads an archive containing the snapshot, community logos, the unit
-and its drop-ins, `app.env`, `egress.nft`, `release.txt`, and the demo marker
-when present. Treat archives as production data and credentials.
+Do this only after the production VPS restore check passes and its success
+ping is visible in Healthchecks.io. Dev demo data can be reseeded. Production
+backup and disaster recovery are covered in the [VPS runbook](../vps/README.md#production-backups).
 
-Create the storage and identities once. Use a private regional bucket in
-`us-central1` with uniform bucket-level access, public access prevention, a 30-day
-delete rule, and seven-day soft delete. Grant `roles/storage.objectCreator` on
-the bucket to a dedicated writer and `roles/storage.objectViewer` to a separate
-reader. Grant the VM's service account `roles/iam.serviceAccountTokenCreator` on
-each of those accounts. It also needs `roles/monitoring.metricWriter` in the
-project, which Virtue Crew's backups may already have granted. Create no
-service-account keys.
+On the GCE VM, disable only the old Folkstead timers and wait for any running
+backup or restore to finish.
 
-```sh
-PROJECT=medspread-pixel-f5d8ca
-BUCKET=folkstead-backups-$PROJECT
-VM_SA=$(gcloud compute instances describe medspread-dev --project=$PROJECT --zone=us-west1-b \
-  --format='value(serviceAccounts[0].email)')
-gcloud storage buckets create gs://$BUCKET --project=$PROJECT --location=us-central1 \
-  --uniform-bucket-level-access --public-access-prevention --soft-delete-duration=7d
-printf '{"rule":[{"action":{"type":"Delete"},"condition":{"age":30}}]}\n' > /tmp/folkstead-lifecycle.json
-gcloud storage buckets update gs://$BUCKET --lifecycle-file=/tmp/folkstead-lifecycle.json
-for role in writer reader; do
-  gcloud iam service-accounts create folkstead-backup-$role --project=$PROJECT
-  gcloud iam service-accounts add-iam-policy-binding \
-    folkstead-backup-$role@$PROJECT.iam.gserviceaccount.com --project=$PROJECT \
-    --member="serviceAccount:$VM_SA" --role=roles/iam.serviceAccountTokenCreator
-done
-gcloud storage buckets add-iam-policy-binding gs://$BUCKET \
-  --member="serviceAccount:folkstead-backup-writer@$PROJECT.iam.gserviceaccount.com" --role=roles/storage.objectCreator
-gcloud storage buckets add-iam-policy-binding gs://$BUCKET \
-  --member="serviceAccount:folkstead-backup-reader@$PROJECT.iam.gserviceaccount.com" --role=roles/storage.objectViewer
+```bash
+sudo systemctl disable --now folkstead-backup.timer folkstead-restore.timer
+systemctl is-active folkstead-backup.service folkstead-restore.service
+systemctl list-timers --all 'folkstead-*' 'virtue-crew*'
 ```
 
-On the VM, check that `gcloud`, `sqlite3`, and Node.js 24 are available. The
-helpers are TypeScript files that Node.js 24 runs directly. Install them and the
-units from the reviewed `deploy/gce` directory.
+Expect both Folkstead services inactive and Virtue Crew's timers still present.
+Remove the old Folkstead units and helpers when neither job is running:
 
-```sh
-sudo install -o root -g root -m 0755 database-backup.sh /usr/local/libexec/folkstead-database-backup
-sudo install -o root -g root -m 0644 folkstead-backup-cloud.ts folkstead-restore-health.ts /usr/local/libexec/
-sudo install -o root -g root -m 0644 folkstead-backup.service folkstead-backup.timer \
-  folkstead-restore.service folkstead-restore.timer /etc/systemd/system/
-```
-
-Create `/etc/folkstead/backup.env` owned by `root:root` with mode `0600`.
-
-```ini
-BACKUP_PROJECT=medspread-pixel-f5d8ca
-BACKUP_BUCKET=folkstead-backups-medspread-pixel-f5d8ca
-BACKUP_WRITER=folkstead-backup-writer@medspread-pixel-f5d8ca.iam.gserviceaccount.com
-BACKUP_READER=folkstead-backup-reader@medspread-pixel-f5d8ca.iam.gserviceaccount.com
-```
-
-After the first release is active, run a backup and a restore check before
-enabling the schedules. The restore check downloads the newest archive under
-`hourly/`, validates its entries and database, and starts the installed release
-against a copy as an unprivileged dynamic user with no network. Production data,
-configuration, and Virtue Crew's paths are inaccessible to it. Neither job
-restarts the app.
-
-```sh
+```bash
+sudo rm -f -- /etc/systemd/system/folkstead-backup.service /etc/systemd/system/folkstead-backup.timer \
+  /etc/systemd/system/folkstead-restore.service /etc/systemd/system/folkstead-restore.timer \
+  /usr/local/libexec/folkstead-database-backup /usr/local/libexec/folkstead-backup-cloud.ts \
+  /usr/local/libexec/folkstead-restore-health.ts /etc/folkstead/backup.env
 sudo systemctl daemon-reload
-sudo systemctl start folkstead-backup.service
-sudo systemctl start folkstead-restore.service
-sudo journalctl -u folkstead-backup.service -u folkstead-restore.service --since today
-sudo systemctl enable --now folkstead-backup.timer folkstead-restore.timer
-systemctl list-timers 'folkstead-*'
 ```
 
-The restore check runs at 05:30 Pacific time on the second of each month, a day
-after Virtue Crew's. Both timers catch up after downtime. The jobs publish
-`custom.googleapis.com/folkstead/backup_last_success` and
-`custom.googleapis.com/folkstead/restore_last_success` gauges on the `global`
-resource. Create a monitoring policy that alerts when a two-hour window without a
-backup success persists for one hour.
-
-CI runs `bash deploy/gce/test-database-backup.sh` with substituted cloud and
-systemd commands. The Nx `deploy-gce` project tests the TypeScript helpers.
-
-## Disaster recovery
-
-1. Keep the site closed to public traffic during recovery. Stop
-   `folkstead.service` and pause the Folkstead backup and restore timers only.
-   Preserve the current database, its `-wal` and `-shm` files, logos, settings,
-   and release pointers for investigation.
-2. Choose the newest known-good archive under `hourly/` with an authorized
-   operator identity and download it with `gcloud storage cp` into a mode `0700`
-   directory. Restore a soft-deleted object's generation first if needed.
-3. List entries with `tar -tvzf ARCHIVE` before extracting. Expect only regular
-   files: `folkstead.sqlite`, `release.txt`, `folkstead.service`,
-   `config/app.env`, `config/egress.nft`, optional `dropins/*.conf`,
-   `logos/UUID.webp`, and `.demo-owner`. Reject links, duplicates, and other
-   paths. Extract with `tar --no-same-owner --no-same-permissions` under
-   `umask 077`, then check `sqlite3 -readonly DB 'PRAGMA integrity_check;'`
-   (`ok`) and `'PRAGMA foreign_key_check;'` (no rows).
-4. Read `release.txt` and redeploy that release, or rebuild its commit with
-   [the CI packaging steps](../../.github/workflows/ci.yml). Restore
-   `app.env` as `root:folkstead` `0640` and `egress.nft` as `root:root` `0644` in
-   `/etc/folkstead`. Restore the database, logos, and any `.demo-owner` into
-   `/var/lib/folkstead` owned by `folkstead:folkstead`, files `0600` and
-   directories `0700`, without leftover sidecars.
-5. Start the service, check loopback and public health, resume the timers, and run
-   a fresh backup and restore check. Changes after the snapshot, normally under an
-   hour old, are lost.
+Retire any Folkstead-only Cloud Monitoring alert for these timers. Leave the
+existing archives to age out under their GCE lifecycle policy. Treat them as
+sensitive because they contain the prior site's environment and data. Keep
+Virtue Crew's units, alerts, identities, bucket, and project-level grants.
 
 ## Release recovery and rollback
 

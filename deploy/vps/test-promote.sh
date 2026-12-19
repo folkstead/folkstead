@@ -17,13 +17,13 @@ printf '%s\n' "$NEWEST" > payload/release.txt
 tar -czf folkstead.tar.gz -C payload .
 digest=$(sha256sum folkstead.tar.gz)
 export DIGEST=${digest%% *}
-zip -q artifact.zip folkstead.tar.gz
+"${PYTHON:-python3}" -m zipfile -c artifact.zip folkstead.tar.gz
 mv folkstead.tar.gz expected.tar.gz
 printf '%s\n' "$OLDER" > payload/release.txt
 tar -czf folkstead.tar.gz -C payload .
 digest=$(sha256sum folkstead.tar.gz)
 export OLDER_DIGEST=${digest%% *}
-zip -q older-artifact.zip folkstead.tar.gz
+"${PYTHON:-python3}" -m zipfile -c older-artifact.zip folkstead.tar.gz
 
 cat > bin/gh <<'EOF'
 #!/bin/bash

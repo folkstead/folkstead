@@ -146,7 +146,8 @@ fi
 app_gid=$(run getent group folkstead-data | cut -d: -f3)
 [[ $(stat -c %g "$root/var/lib/folkstead") == "$app_gid" ]]
 for user in folkstead folkstead-backup; do
-  run id -nG "$user" | grep -qw folkstead-data
+  groups=$(run id -nG "$user")
+  [[ " $groups " == *' folkstead-data '* ]]
 done
 [[ $(run id -nG folkstead-deploy) == folkstead-deploy ]]
 [[ $(stat -c %a "$root/opt/folkstead/releases") == 2750 ]]
@@ -182,4 +183,110 @@ if setup; then
 fi
 [[ $(stat -c %i:%s:%a "$root/swapfile") == "$swap_before" ]]
 cmp "$fixture/fstab.before" "$root/etc/fstab"
+
+# Package stub binaries with the real archive formats. Only the downloads are
+# substituted. The restore fixture below exercises SQLite's real checks.
+mkdir -p "$fixture/rclone-fixture"
+cat >"$fixture/litestream" <<'SH'
+#!/bin/bash
+set -euo pipefail
+[[ $1 == restore && $4 == -o && $6 == /var/lib/folkstead/folkstead.sqlite ]]
+cp /restore-fixture.sqlite "$5"
+SH
+cat >"$fixture/rclone-fixture/rclone" <<'SH'
+#!/bin/bash
+set -euo pipefail
+case "$*" in
+  *'copy folkstead:folkstead-backups/files /tmp/folkstead-restore')
+    mkdir -p /tmp/folkstead-restore/chat-photos
+    printf 'downloaded photo\n' >/tmp/folkstead-restore/chat-photos/fixture
+    ;;
+  *'sync /var/lib/folkstead folkstead:folkstead-backups/files --delete-after --backup-dir folkstead:folkstead-backups/deleted/'*)
+    printf '%s\n' "$@" >/var/lib/folkstead/sync-args
+    ;;
+  *) exit 1 ;;
+esac
+SH
+tar -czf "$root/litestream-fixture.tar.gz" -C "$fixture" litestream
+(cd "$fixture" && python3 -m zipfile -c "$root/rclone-fixture.zip" rclone-fixture)
+digest() { sha256sum "$1" | cut -d' ' -f1; }
+{
+  printf 'litestream https://fixture.invalid/litestream.tar.gz litestream %s %s\n' \
+    "$(digest "$root/litestream-fixture.tar.gz")" "$(digest "$fixture/litestream")"
+  printf 'rclone https://fixture.invalid/rclone.zip rclone-fixture/rclone %s %s\n' \
+    "$(digest "$root/rclone-fixture.zip")" "$(digest "$fixture/rclone-fixture/rclone")"
+} >"$root/src/vps/backup-binaries.sha256"
+
+cat >"$root/stubs/curl" <<'SH'
+#!/bin/bash
+set -euo pipefail
+while [[ $1 != --output ]]; do shift; done
+case $3 in
+  https://fixture.invalid/litestream.tar.gz) cat /litestream-fixture.tar.gz >"$2" ;;
+  https://fixture.invalid/rclone.zip) cat /rclone-fixture.zip >"$2" ;;
+  *) exit 1 ;;
+esac
+printf 'download\n' >>/backup-downloads
+if [[ -f /corrupt-download ]]; then printf 'corrupt' >>"$2"; fi
+SH
+
+backup_setup() { run /bin/bash /src/vps/install-backup.sh; }
+touch "$root/corrupt-download"
+if backup_setup >"$fixture/backup-mismatch.log" 2>&1; then
+  echo 'Installer accepted a backup download with a mismatched checksum' >&2
+  exit 1
+fi
+grep -q 'litestream archive checksum mismatch' "$fixture/backup-mismatch.log"
+[[ ! -e $root/opt/folkstead/backup/litestream ]]
+rm -- "$root/corrupt-download"
+
+backup_setup
+for tool in litestream rclone; do
+  [[ $(stat -c %u:%g:%a "$root/opt/folkstead/backup/$tool") == 0:0:755 ]]
+  as_app test ! -w "/opt/folkstead/backup/$tool"
+done
+[[ $(stat -c %u:%g:%a "$root/var/lib/folkstead-restore") == 0:0:700 ]]
+printf 'operator backup fixture\n' >"$root/etc/folkstead-backup/r2.env"
+chmod 0600 "$root/etc/folkstead-backup/r2.env"
+backup_setup
+[[ $(wc -l <"$root/backup-downloads") -eq 3 ]]
+grep -qx 'operator backup fixture' "$root/etc/folkstead-backup/r2.env"
+[[ ! -e $root/etc/systemd/system/timers.target.wants ]]
+
+as_backup() {
+  run setpriv --reuid folkstead-backup --regid folkstead-backup --init-groups \
+    env AWS_ACCESS_KEY_ID=fixture AWS_SECRET_ACCESS_KEY=fixture \
+    R2_ENDPOINT=https://0123456789abcdef0123456789abcdef.r2.cloudflarestorage.com "$@"
+}
+as_backup test ! -r /etc/folkstead-backup/r2.env
+as_backup test ! -x /var/lib/folkstead-restore
+if as_backup /usr/local/libexec/folkstead-backup-files sync; then
+  echo 'File sync accepted a missing database' >&2
+  exit 1
+fi
+[[ ! -e $root/var/lib/folkstead/sync-args ]]
+as_app sqlite3 /var/lib/folkstead/folkstead.sqlite 'CREATE TABLE live(id INTEGER PRIMARY KEY);'
+as_backup /usr/local/libexec/folkstead-backup-files sync
+for dir in logos chat-photos profile-photos; do
+  grep -Fxq "/$dir/**" "$root/var/lib/folkstead/sync-args"
+done
+grep -Eq 'folkstead:folkstead-backups/deleted/[0-9]{4}-[0-9]{2}-[0-9]{2}/[0-9]{6}$' \
+  "$root/var/lib/folkstead/sync-args"
+
+run install -d -o folkstead-backup -g folkstead-data -m 2770 /tmp/folkstead-restore
+run sqlite3 /restore-fixture.sqlite 'CREATE TABLE p (id INTEGER PRIMARY KEY);
+  CREATE TABLE c (p_id INTEGER REFERENCES p(id));'
+as_backup /usr/local/libexec/folkstead-restore-fetch
+grep -Fxq 'downloaded photo' "$root/tmp/folkstead-restore/chat-photos/fixture"
+run sqlite3 /restore-fixture.sqlite 'INSERT INTO c VALUES (42);'
+if as_backup /usr/local/libexec/folkstead-restore-fetch; then
+  echo 'Restore accepted a foreign key violation' >&2
+  exit 1
+fi
+printf 'invalid database fixture\n' >"$root/restore-fixture.sqlite"
+if as_backup /usr/local/libexec/folkstead-restore-fetch; then
+  echo 'Restore accepted a damaged database' >&2
+  exit 1
+fi
+
 echo 'VPS installer checks passed'

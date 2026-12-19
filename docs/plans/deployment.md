@@ -360,53 +360,21 @@ promotion of the same build is harmless. Emotiona stays healthy.
 - **Status:** in progress
 - **Merge:** after testing
 - **Depends on:** Slice 4
-
-Picked for a build from merged Plan PR https://github.com/folkstead/folkstead/pull/389 (848ffe41e456290f7421c5b56b000f1ac15f1df4) on
-Dec 19, 2026.
-
-The user cleared this slice's gate on Dec 19, 2026, in the Build: Deployment thread, choosing to build
-Slices 4 to 6 and "pause before going live". The build creates the R2 bucket, its scoped key and the
-heartbeat checks on free tiers only, and makes server changes only after the Emotiona build thread's go.
 - **Parity:** O1
 
-**Outcome** Prod's database streams to the `folkstead-backups` R2 bucket, its
-photo and logo files are copied there, a scheduled restore check proves the
-backup starts, and the GCE backups retire (Decisions 2 and 7). Prod can lose
-about 15 minutes of database writes and about an hour of new files.
+[PR #400](https://github.com/folkstead/folkstead/pull/400) adds VPS backups to
+R2, a daily isolated restore check, Healthchecks.io alerts and a recovery
+runbook. Production can lose about 15 minutes of database writes and about an
+hour of new files.
 
-The slice covers:
+Rules:
 
-- Litestream as `folkstead-backup`, syncing every 15 minutes (Decision 7), with
-  24-hour snapshots, 30-day retention, `MemoryMax=256M`, and R2 credentials in a
-  root-only file that only its unit reads.
-- Files outside SQLite. The data directory also holds `logos/`, `chat-photos/`,
-  and `profile-photos/`. Today's GCE backups hold only the logos. An
-  hourly `rclone sync` (Decision 14) as `folkstead-backup` (proposed `MemoryMax=128M`,
-  `MemorySwapMax=0`, `CPUWeight=20`), with a dated backup directory for removed
-  files and an R2 lifecycle rule that deletes those after 30 days.
-- A daily restore check at an hour agreed with Emotiona's jobs. A root script
-  restores the newest database and files as `folkstead-backup` into a private
-  directory, which needs the network. It checks integrity and foreign keys, then
-  starts the installed release against the copy with `systemd-run` as a dynamic
-  user with `PrivateNetwork=yes`, as the GCE check does, reusing
-  `folkstead-restore-health`. Limits: `CPUWeight=20`, `MemoryMax=384M`,
-  `MemorySwapMax=0`.
-- Monitoring. The VPS has no Cloud Monitoring agent. The Litestream, file copy,
-  and restore jobs ping a free heartbeat service, which emails the operator when
-  a ping is late (Decision 13).
-- Retiring dev backups once prod's pass: disable the GCE timers, remove
-  `folkstead-backup-cloud.ts` (it needs the GCE metadata identity),
-  `database-backup.sh`, their units and CI tests, and move
-  `folkstead-restore-health` to `deploy/vps`. Demo data needs no backups
-  (Decision 15).
-- The runbook's disaster recovery steps for the VPS, including recreating
-  `app.env` from the operator's copy. A new auth secret signs everyone out.
-- Parity row O1 in [Virtue Crew parity](virtue-crew-parity.md) updated to point
-  at the VPS backups.
-
-**Verify** Litestream reports replication; a write appears in R2 within 15
-minutes. The restore check passes and pings, and a forced failure alerts. The
-month's R2 Class A operations are well under the free tier.
+- Keep the private Standard bucket scoped to Folkstead, with 30-day Litestream
+  retention and a 30-day lifecycle rule only on the deleted-file prefix.
+- Reserve 04:35–04:40 UTC for the restore start on the shared VPS.
+- Verify a replicated write, file archival, a successful restore ping and a
+  failure alert during operator testing. Retire GCE dev backups only after
+  the successful VPS restore ping. Review the account's R2 usage each month.
 
 ### Slice 6: Prod live on folkstead.app
 

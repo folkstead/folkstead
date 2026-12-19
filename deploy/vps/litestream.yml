@@ -1,0 +1,26 @@
+# Credentials and endpoint are loaded by systemd from r2.env.
+snapshot:
+  interval: 24h
+  retention: 720h
+l0-retention-check-interval: 15m
+# Match compaction to the much slower upload cadence to limit R2 requests.
+levels:
+  - interval: 15m
+  - interval: 1h
+  - interval: 4h
+socket:
+  enabled: true
+  path: /run/folkstead-litestream/control.sock
+  permissions: 0600
+dbs:
+  - path: /var/lib/folkstead/folkstead.sqlite
+    meta-path: /var/lib/folkstead-litestream/meta
+    monitor-interval: 15m
+    replica:
+      type: s3
+      bucket: folkstead-backups
+      path: database
+      endpoint: ${R2_ENDPOINT}
+      region: auto
+      force-path-style: true
+      sync-interval: 15m
