@@ -59,6 +59,13 @@ def connect(host, port):
     with socket.create_connection((host, port), timeout=1) as connection:
         assert connection.recv(2) == b'ok'
 
+def reject_connection(host, port):
+    try:
+        socket.create_connection((host, port), timeout=1).close()
+    except OSError:
+        return
+    raise AssertionError(f'{sys.argv[1]} egress to {host}:{port} was allowed')
+
 neighbour = '''add table ip emotiona_egress
 delete table ip emotiona_egress
 table ip emotiona_egress {
@@ -69,10 +76,10 @@ table ip emotiona_egress {
 '''
 
 # All these endpoints answer before the policy is loaded.
-other_apps = [3081, 8080, 8081, 8090, 8091]
+other_apps = [3081, 8080, 8081, 8090, 8091, 20241]
 blocked = [('8.8.8.8', 80), ('10.0.0.2', 443), ('169.254.169.254', 465),
            ('100.64.0.2', 443), ('127.0.0.1', 465), ('9.9.9.9', 443),
-           ('127.0.0.1', 53)] + [('127.0.0.1', port) for port in other_apps]
+           ('127.0.0.1', 53), ('127.0.0.2', 3082)] + [('127.0.0.1', port) for port in other_apps]
 
 if sys.argv[1] == 'peer':
     for port in (80, 443):
@@ -80,7 +87,7 @@ if sys.argv[1] == 'peer':
     server = listen('0.0.0.0', 465)
     print('ready', flush=True)
     echo(server)
-elif sys.argv[1] in ('app', 'client-only'):
+elif sys.argv[1] in ('app', 'deploy', 'backup'):
     assert os.readlink('/proc/self/ns/net') == sys.argv[2], 'service must use the test namespace'
     if sys.argv[1] == 'app':
         for family in (socket.AF_UNIX, socket.AF_INET6):
@@ -97,19 +104,23 @@ elif sys.argv[1] in ('app', 'client-only'):
         dns.sendto(b'query', ('127.0.0.53', 53))
         assert dns.recv(2) == b'ok'
     for host, port in blocked:
+        reject_connection(host, port)
+    if sys.argv[1] == 'deploy':
         try:
-            connect(host, port)
-        except OSError:
-            continue
-        raise AssertionError(f'service egress to {host}:{port} was allowed')
-    if sys.argv[1] == 'client-only':
-        sys.exit(0)
-    server = listen('127.0.0.1', 3082)
-    print('ready', flush=True)
-    echo(server)
+            connect('127.0.0.1', 3082)
+        except OSError as error:
+            raise AssertionError('folkstead-deploy could not reach 127.0.0.1:3082') from error
+    elif sys.argv[1] == 'backup':
+        reject_connection('127.0.0.1', 3082)
+    else:
+        with listen('127.0.0.1', 3082) as server:
+            reject_connection('127.0.0.1', 3082)
+            print('ready', flush=True)
+            echo(server)
 else:
     peer, namespace = sys.argv[1:]
-    for host, port in [('0.0.0.0', port) for port in [53, 443, 465, *other_apps]]:
+    listeners = [('0.0.0.0', port) for port in [53, 443, 465, *other_apps]]
+    for host, port in [*listeners, ('127.0.0.2', 3082)]:
         threading.Thread(target=echo, args=(listen(host, port),), daemon=True).start()
 
     def udp_dns():
@@ -159,9 +170,6 @@ else:
             subprocess.run([nft, '-f', '-'], input=neighbour.encode(), check=True)
             before = subprocess.check_output([nft, 'list', 'table', 'ip', 'emotiona_egress'])
             subprocess.run([*run, '/usr/bin/true'], check=True)
-            for uid in ('61001', '61002'):
-                member = ['setpriv', '--reuid', uid, '--regid', '65534', '--clear-groups']
-                subprocess.run([*member, *python, 'client-only', os.readlink(namespace)], check=True)
             # Sockets owned by other users keep their prior reachability.
             for host, port in blocked:
                 connect(host, port)
@@ -170,6 +178,9 @@ else:
                 try:
                     assert app.stdout.readline() == b'ready\n', 'service egress check failed'
                     connect('127.0.0.1', 3082)
+                    for role, uid in [('deploy', '61001'), ('backup', '61002')]:
+                        member = ['setpriv', '--reuid', uid, '--regid', '65534', '--clear-groups']
+                        subprocess.run([*member, *python, role, os.readlink(namespace)], check=True)
                     after = subprocess.check_output([nft, 'list', 'table', 'ip', 'emotiona_egress'])
                     assert before == after, 'Folkstead changed the neighbouring table'
                     # Reloading the neighbouring policy the way its unit does keeps this table.
