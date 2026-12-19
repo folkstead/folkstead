@@ -336,59 +336,24 @@ table are unchanged. The release Android build's API origin is still
 
 ### Slice 3: VPS runbook and Folkstead host setup
 
-- **Status:** in progress
+- **Status:** merged in #395
 - **Merge:** after testing
 
-Picked for a build from merged Plan PR https://github.com/folkstead/folkstead/pull/389 (848ffe41e456290f7421c5b56b000f1ac15f1df4) on
-Dec 19, 2026.
+Added the [VPS runbook](../../deploy/vps/README.md), a repeatable host
+installer, an ordinary-mode settings template, and a systemd unit that waits
+for the first release. CI checks installer reruns and IPv4 egress isolation
+in disposable Linux fixtures.
 
-The user cleared this slice's gate on Dec 19, 2026, in the Build: Deployment thread, after writing in the
-Emotiona planning thread: "I want you to do any manual steps you're expecting me to do, either in the
-appropriate thread or through here, using the sidebar browser if necessary." The build does the steps
-itself, routes shared-VPS steps through Emotiona's build thread, and asks before any new spending.
+Rules:
 
-**Outcome** A new runbook, `deploy/vps/README.md`, records the shared VPS
-contract and sets up Folkstead's users, directories, settings, unit, network
-policy, and restricted deploy account on the VPS, without starting the app or
-touching Emotiona (Decisions 3, 8, and 10).
-
-The slice covers:
-
-- Pre-flight: memory, swap, disk, listening ports (3082 free; 8080, 8081, 8090,
-  and 8091 belong to Emotiona), the DNS resolver (the policy expects the
-  `systemd-resolved` stub at `127.0.0.53`), and Emotiona's public health, run at
-  the start and end of each operator session.
-- Ensuring the 2 GB swap file with `vm.swappiness=10`, created only if missing.
-- Users `folkstead`, `folkstead-deploy`, and `folkstead-backup`, with the GCE
-  paths `/opt/folkstead/releases`, `/var/lib/folkstead`, and `/etc/folkstead`.
-- Data permissions, following Emotiona's Litestream setup. `/var/lib/folkstead`
-  belongs to a `folkstead-data` group (mode 2770) that holds `folkstead` and
-  `folkstead-backup`, and the app runs with `UMask=0007`. `app.env` stays
-  `root:folkstead` 0640, so the backup user cannot read it.
-- `/etc/folkstead/app.env` in ordinary mode from the start:
-  `FOLKSTEAD_ORIGIN=https://folkstead.app`, a new auth secret, the Cloudflare
-  Email Service relay, `FOLKSTEAD_CLIENT_ADDRESS=cloudflare-tunnel` from Slice 1,
-  and `FOLKSTEAD_NATIVE_ORIGINS=https://android.folkstead.app` so the release
-  Android app can sign in (Decision 12). The operator keeps a copy of these values
-  in a password manager, because backups do not hold them.
-- A VPS `folkstead.service`: the GCE unit with `MemoryMax=512M`,
-  `CPUWeight=100`, a V8 heap cap of 288 MB to leave room for `sharp` and SQLite,
-  and Emotiona's directories in `InaccessiblePaths`.
-- The network policy: the per-user `ip folkstead_egress` table, adapted to allow
-  replies to cloudflared on loopback 3082, DNS to the stub, and SMTPS and HTTPS
-  to public addresses. It blocks Emotiona's ports and the tailnet range. The file
-  replaces only its own table. CI tests `deploy/vps/egress.nft` like the GCE one.
-- The deploy account: the same activator, forced command, and sudo rule as the
-  GCE VM. Its key's `from=` names the tailnet range instead of the IAP range,
-  and an `sshd -T` diff confirms Emotiona's deploy users' settings are unchanged.
-- Rules for operator sessions on a shared host: never restart or edit Emotiona's
-  units, users, or paths; never run `nft flush ruleset`.
-
-**Verify** On the VPS: the unit is enabled but waits for a first release; `nft
-list table ip folkstead_egress` loads; the deploy key rejects shell commands,
-SFTP, and forwarding; `sudo -l -U folkstead-deploy` lists only the two
-Folkstead actions; `folkstead-backup` can read the data directory but not
-`app.env`; Emotiona's health, units, and SSH settings are unchanged.
+- Keep the shared 2 GiB swap file and `vm.swappiness=10`. Use Folkstead's own
+  accounts, paths, loopback port 3082, and systemd limits.
+- Apply shared-host firewall changes through Folkstead's own socket-owner-scoped
+  table. Preserve the rest of the host ruleset.
+- Before reloading shared SSH, compare effective configurations for Emotiona
+  production and dev deployment users and require empty diffs.
+- Keep application secrets in root-owned `app.env` readable by the app group,
+  separate from the data directory shared with the backup user.
 
 ### Slice 4: Promote workflow
 
