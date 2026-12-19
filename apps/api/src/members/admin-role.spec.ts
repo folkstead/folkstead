@@ -108,7 +108,7 @@ it("applies roles and independently configurable permissions only within the mem
   expect((await request(admin, profileFields)).status).toBe(200);
   expect((await request(admin, "/settings/chat-history", { chatHistory: "after-join", expectedChatHistory: "all" })).status).toBe(404);
   const fieldId = randomUUID();
-  app.db.insert(profileDateSettings).values({ communityId, revision: 1 }).run();
+  app.db.insert(profileDateSettings).values({ communityId, revision: 1 }).onConflictDoNothing().run();
   app.db.insert(profileDateField).values({
     id: fieldId, communityId, sectionId: null, name: "Private date", helpText: "", format: "month-day", archived: false, position: 0,
   }).run();

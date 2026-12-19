@@ -76,10 +76,12 @@ async function openScenario() {
     const sections = [{ id: randomUUID(), name: "Dates", icon: null, fieldIds: fields.map(({ id }) => id), subsections: [] }];
     async function layout(archive: string[] = [], names: Record<string, string> = {}) {
       const current = profileDateSettingsSchema.parse(await (await app.request(profile(communityId) + "/settings", { cookie: cookie(owner) })).json());
+      const ownIds = new Set<string>(fields.map(({ id }) => id));
+      const preserved = current.fields.filter(({ id }) => !ownIds.has(id)).map((field) => ({ ...field, archived: true }));
       const response = await app.request(profile(communityId) + "/settings", {
         method: "PUT", cookie: cookie(owner), json: {
           expectedRevision: current.revision,
-          fields: fields.map((field) => ({ ...field, name: names[field.id] ?? field.name, archived: archive.includes(field.id) })),
+          fields: [...preserved, ...fields.map((field) => ({ ...field, name: names[field.id] ?? field.name, archived: archive.includes(field.id) }))],
           layout: { sections: sections.map((section) => ({ ...section, fieldIds: section.fieldIds.filter((id) => !archive.includes(id)) })) },
         },
       });

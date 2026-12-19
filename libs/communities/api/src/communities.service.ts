@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
-import { ConflictException, ForbiddenException, Inject, Injectable } from "@nestjs/common";
+import { ConflictException, ForbiddenException, Inject, Injectable, Optional } from "@nestjs/common";
 import { and, eq, isNotNull, isNull } from "drizzle-orm";
 import type {
   ChatHistorySetting, Community, CommunityDetails, CreateCommunity, UpdateChatHistory, UpdateCommunityAppearance, UpdateCommunityDetails, UpdateCommunityTimeZone, UpdateAdminPermission, AdminPermissions,
@@ -46,6 +46,9 @@ function createFingerprint({ name, purpose, guidelines, theme, displayName }: Cr
 
 type Transaction = Parameters<Parameters<Database["transaction"]>[0]>[0];
 
+export const COMMUNITY_CREATED_HOOKS = Symbol("community-created-hooks");
+export type CommunityCreatedHook = (tx: Transaction, communityId: string) => void;
+
 function preserveLegacyCreateRequest(tx: Transaction, current: typeof community.$inferSelect) {
   // Existing operation keys still refer to the settings before the first edit.
   const creator = tx.select({ id: membership.id, displayName: membership.displayName }).from(membership).where(and(
@@ -63,6 +66,7 @@ export class CommunitiesService {
     @Inject(DATABASE) private readonly db: Database,
     @Inject(MembershipGuard) private readonly memberships: MembershipGuard,
     @Inject(ScheduledPosts) private readonly scheduled: ScheduledPosts,
+    @Optional() @Inject(COMMUNITY_CREATED_HOOKS) private readonly onCreated: readonly CommunityCreatedHook[] = [],
   ) {}
 
   create(accountId: string, operationKey: string, input: CreateCommunity): Community {
@@ -108,6 +112,7 @@ export class CommunitiesService {
         createdAt,
       }).returning().get();
       recordCommunityActivity(tx, { communityId: created.id, kind: "member-joined", actorId: owner.id, subjectId: owner.id }, createdAt);
+      for (const hook of this.onCreated) hook(tx, created.id);
       return project({ community: created, membership: owner });
     }, { behavior: "immediate" });
   }

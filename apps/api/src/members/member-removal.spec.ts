@@ -112,7 +112,7 @@ it("detaches identity, keeps scoped history and counterpart visibility, and rejo
     { communityId: other.id, membershipId: other.members.member, createdAt: now }]).run();
   app.db.insert(meetupAttendanceSharing).values({ communityId, memberId: members.member, shown: false }).run();
   const fieldId = randomUUID();
-  app.db.insert(profileDateSettings).values({ communityId, revision: 1 }).run();
+  app.db.insert(profileDateSettings).values({ communityId, revision: 1 }).onConflictDoNothing().run();
   app.db.insert(profileDateField).values({ id: fieldId, communityId, name: "Private date", helpText: "", format: "full-date", position: 0, archived: false }).run();
   app.db.insert(profileDateEntry).values([{ communityId, fieldId, membershipId: members.member, value: "2001-02-03", shared: false, version: 1 },
     { communityId, fieldId, membershipId: members.peer, value: "2000-01-02", shared: false, version: 1 }]).run();

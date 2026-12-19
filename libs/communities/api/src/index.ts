@@ -4,6 +4,7 @@ export { CommunitiesModule } from "./communities.module.js";
 export { AREA_SOURCES, areaSourcesFrom, quietAreaSources } from "./area-sources.js";
 export type { AreaMember, AreaSource, AreaTransaction } from "./area-sources.js";
 export { CommunitiesService } from "./communities.service.js";
+export type { CommunityCreatedHook } from "./communities.service.js";
 export { dashboardCommunityColumns, projectDashboardCommunity } from "./dashboard-community.js";
 export { assertDisplayNameAvailable } from "./display-names.js";
 export { accountEligibleToJoin } from "./email-policy.js";

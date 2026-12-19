@@ -27,6 +27,8 @@ test("Profile Fields clears its Admin trail when an in-place save or reload lose
 });
 
 async function dragWidget(page: Page, source: Locator, target: Locator, expectDropTarget = true) {
+  await source.scrollIntoViewIfNeeded();
+  await target.scrollIntoViewIfNeeded();
   const from = await source.boundingBox();
   const to = await target.boundingBox();
   if (!from || !to) throw new Error("The drag source or target is outside the layout.");
@@ -54,7 +56,7 @@ test("owners arrange profile dates and members share them independently within e
   test.setTimeout(120_000);
   const memberContext = await browser.newContext({ permissions: ["clipboard-read", "clipboard-write"] });
   try {
-    await page.setViewportSize({ width: 1280, height: 1200 });
+    await page.setViewportSize({ width: 1280, height: 1600 });
     await page.emulateMedia({ reducedMotion: "no-preference" });
     const member = await memberContext.newPage();
     const ownerEmail = "dates-owner@example.test";
@@ -83,21 +85,21 @@ test("owners arrange profile dates and members share them independently within e
     const dateTool = toolbox.getByRole("button", { name: "Add date", exact: true });
     await dateTool.press("Enter");
     await expect(inspector.getByLabel("Field name", { exact: true })).toBeFocused();
-    await fillDate(page, "Birthday", "month-day");
+    await fillDate(page, "Anniversary", "month-day");
     await dragWidget(page, dateTool, mainEnd);
     await expect(inspector.getByText("Dates", { exact: true })).toBeVisible();
     await fillDate(page, "Sober Date", "full-date");
 
     const expectPreviewFields = (names: string[]) => inSampleView(page, (preview) =>
-      expect(preview.getByText(/^(Birthday|Sober Date)$/)).toHaveText(names));
+      expect(preview.getByText(/^(Birthday|Anniversary|Sober Date)$/)).toHaveText(names));
     // The editor lists the same fields in the same order, so checks made during an animation need not leave it.
-    const expectEditorOrder = (names: string[]) => expect.poll(() => page.getByRole("button", { name: /^Edit (Birthday|Sober Date)$/ })
+    const expectEditorOrder = (names: string[]) => expect.poll(() => page.getByRole("button", { name: /^Edit (Birthday|Anniversary|Sober Date)$/ })
       .evaluateAll((buttons) => buttons.map((button) => button.getAttribute("aria-label")))).toEqual(names.map((name) => "Edit " + name));
-    await expectPreviewFields(["Birthday", "Sober Date"]);
+    await expectPreviewFields(["Anniversary", "Birthday", "Sober Date"]);
     await page.getByRole("button", { name: "Move Sober Date up", exact: true }).press("Enter");
     await expect(page.getByRole("button", { name: "Edit Sober Date", exact: true })).toBeFocused();
     await expect(page.getByRole("status").filter({ hasText: "Sober Date moved to position 1." })).toBeAttached();
-    await expectPreviewFields(["Sober Date", "Birthday"]);
+    await expectPreviewFields(["Anniversary", "Sober Date", "Birthday"]);
     const canvas = page.getByRole("region", { name: "Fields and Sections", exact: true });
     await canvas.evaluate(async (element) => {
       await Promise.allSettled(element.getAnimations({ subtree: true }).map((animation) => animation.finished));
@@ -115,7 +117,7 @@ test("owners arrange profile dates and members share them independently within e
     });
     const birthdayHandle = page.getByTitle("Drag Birthday", { exact: true });
     await dragWidget(page, birthdayHandle, page.getByRole("listitem", { name: "Sober Date", exact: true }));
-    await expectEditorOrder(["Birthday", "Sober Date"]);
+    await expectEditorOrder(["Anniversary", "Birthday", "Sober Date"]);
     const shiftedRow = canvas.getByRole("listitem", { name: "Sober Date", exact: true }).locator(".date-field-row");
     expect(await shiftedRow.evaluate(async (row) => {
       await Promise.all(row.getAnimations().map((animation) => animation.ready));
@@ -124,13 +126,13 @@ test("owners arrange profile dates and members share them independently within e
     await canvas.evaluate((element) => element.getAnimations({ subtree: true }).forEach((animation) => animation.finish()));
     await page.emulateMedia({ reducedMotion: "reduce" });
     await dragWidget(page, birthdayHandle, mainEnd);
-    await expectEditorOrder(["Sober Date", "Birthday"]);
+    await expectEditorOrder(["Anniversary", "Sober Date", "Birthday"]);
     expect(await shiftedRow.evaluate((row) => row.getAnimations())).toHaveLength(0);
     await canvas.dispatchEvent("restore-animation");
     await page.emulateMedia({ reducedMotion: "no-preference" });
     await dragWidget(page, birthdayHandle, page.getByRole("heading", { name: "Profile Fields", level: 1 }), false);
     await expect(page.getByRole("status").filter({ hasText: "Drag ended. Layout unchanged." })).toBeAttached();
-    await expectPreviewFields(["Sober Date", "Birthday"]);
+    await expectPreviewFields(["Anniversary", "Sober Date", "Birthday"]);
 
     await page.getByRole("button", { name: "Add section", exact: true }).click();
     const sectionName = page.getByLabel("Section name", { exact: true });
@@ -322,7 +324,7 @@ test("owners arrange profile dates and members share them independently within e
     });
     await page.keyboard.press("Escape");
     await expect(inspector).toHaveCount(0);
-    await page.setViewportSize({ width: 1280, height: 1200 });
+    await page.setViewportSize({ width: 1280, height: 1600 });
     await page.goto(sharedLink.pathname);
     await expect(page.getByText("Sober Date", { exact: true })).toBeVisible();
     await expect(page.getByText("February 29", { exact: true })).toHaveCount(0);
@@ -364,8 +366,8 @@ test("owners arrange profile dates and members share them independently within e
     await expect(member.getByRole("link", { name: "South owner Owner", exact: true })).toBeVisible();
     await expect(member.getByRole("link", { name: "North member (You)", exact: true })).toHaveCount(0);
     await member.getByRole("link", { name: "Profile", exact: true }).click();
-    await expect(member.getByText("There are no profile fields to edit yet.", { exact: true })).toBeVisible();
-    await expect(birthdayMonth).toHaveCount(0);
+    await expect(member.getByRole("textbox", { name: "About Me", exact: true })).toBeVisible();
+    await expect(birthdayMonth).toHaveValue("");
     const sharedMembership = sharedLink.pathname.split("/").at(-1);
     const wrongCommunityProfile = new URL(member.url()).pathname.replace(/\/profile$/, "/members/" + sharedMembership);
     await member.goto(wrongCommunityProfile);

@@ -9,7 +9,8 @@ import { CommunityHelpService } from "./community-help.service.js";
 import { CommunityPagesController } from "./community-pages.controller.js";
 import { CommunityPagesService } from "./community-pages.service.js";
 import { CommunitiesController } from "./communities.controller.js";
-import { CommunitiesService } from "./communities.service.js";
+import { CommunitiesService, COMMUNITY_CREATED_HOOKS } from "./communities.service.js";
+import type { CommunityCreatedHook } from "./communities.service.js";
 import { LOGO_DIRECTORY, LogoService } from "./logo.service.js";
 
 @Module({
@@ -26,11 +27,17 @@ export class CommunitiesModule {
    */
   static register(
     db: Database, auth: SessionAuth, logos: string, areaSources: DynamicModule = quietAreaSources(), scheduled: DynamicModule = ScheduledPostsModule.register(db),
+    onCreated: readonly CommunityCreatedHook[] = [],
   ): DynamicModule {
     return {
       module: CommunitiesModule,
       imports: [areaSources, scheduled],
-      providers: [{ provide: DATABASE, useValue: db }, { provide: AUTH, useValue: auth }, { provide: LOGO_DIRECTORY, useValue: logos }],
+      providers: [
+        { provide: DATABASE, useValue: db },
+        { provide: AUTH, useValue: auth },
+        { provide: LOGO_DIRECTORY, useValue: logos },
+        { provide: COMMUNITY_CREATED_HOOKS, useValue: onCreated },
+      ],
     };
   }
 }
