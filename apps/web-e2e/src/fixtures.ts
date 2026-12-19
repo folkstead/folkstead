@@ -323,8 +323,9 @@ export async function setFeature(page: Page, slug: string, title: string, mode: 
   await expect(saved).toBeVisible();
 }
 
-/** Opens the header's account menu and returns it. */
+/** Opens the header's account menu and returns it. On a phone this first leaves a deeper page, whose bar has no account menu. */
 export async function openAccountMenu(page: Page) {
+  await leaveDeeperPages(page);
   const trigger = page.getByRole("banner").getByRole("button", { name: "Account menu", exact: true });
   if (await trigger.getAttribute("aria-expanded") !== "true") await trigger.click();
   return page.locator("#account-menu");
@@ -349,7 +350,6 @@ async function leaveDeeperPages(page: Page) {
 }
 
 export async function signOut(page: Page) {
-  await leaveDeeperPages(page);
   await (await openAccountMenu(page)).getByRole("button", { name: "Sign out", exact: true }).click();
 }
 

@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { createCommunity, createCommunityWithApi, inviteWithApi, join, signIn, signUp, stubBrowserPush, subscriptionKey } from "./fixtures.js";
+import { createCommunity, createCommunityWithApi, inviteWithApi, join, openAccountMenu, signIn, signUp, stubBrowserPush, subscriptionKey } from "./fixtures.js";
 
 test("saves owner wording and keeps daily check-ins separate on each device at phone width", async ({ browser, page }) => {
   const email = "check-ins-owner@example.test";
@@ -185,7 +185,7 @@ test("opts in on one browser, preserves community choices, and turns off device 
   await signUp(page, "notifications-owner@example.test");
   const name = "Sunday Table and the Neighbors Who Bring Their Friends";
   await createCommunity(page, name, "Sam");
-  await page.getByRole("button", { name: "Account menu", exact: true }).click();
+  await openAccountMenu(page);
   await page.getByRole("link", { name: "Notifications", exact: true }).click();
   const device = page.getByRole("region", { name: "This Device" });
   const alerts = device.getByRole("switch", { name: "Direct messages" });

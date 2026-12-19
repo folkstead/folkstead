@@ -35,7 +35,7 @@ async function expectBadgeInDirectoryAndProfile(page: Page, slug: string) {
   await expect(page.getByText("Monday", { exact: false })).toHaveCount(0);
   await row(page, aliceName).getByRole("link").click();
   await expect(page.getByRole("heading", { name: aliceName, level: 1 })).toBeVisible();
-  await expect(page.locator(".profile-header").getByText(badge, { exact: true })).toBeVisible();
+  await expect(page.locator(".masthead").getByText(badge, { exact: true })).toBeVisible();
   await expect(page.getByText("Monday", { exact: false })).toHaveCount(0);
 }
 
@@ -152,7 +152,7 @@ test("the owner turning the feature off hides the badge and the setting, and tur
   await expect(bob.getByText(badge, { exact: true })).toHaveCount(0);
   await row(bob, aliceName).getByRole("link").click();
   await expect(bob.getByRole("heading", { name: aliceName, level: 1 })).toBeVisible();
-  await expect(bob.locator(".profile-header").getByText(badge, { exact: true })).toHaveCount(0);
+  await expect(bob.locator(".masthead").getByText(badge, { exact: true })).toHaveCount(0);
   expect(await noOverflow(bob)).toBe(true);
 
   await alice.goto("/c/" + first.slug + "/profile");

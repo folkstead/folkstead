@@ -83,6 +83,8 @@ for (const { name, viewport, narrow } of sizes) {
       const profilePath = await member.getByRole("link", { name: /Olive Owner/ }).getAttribute("href");
       if (!profilePath) throw new Error("Expected the owner's profile link");
       await member.goto(profilePath);
+      // On a phone, a profile's two actions are in the bar's menu.
+      if (narrow) await member.getByRole("button", { name: "More actions", exact: true }).click();
       await expect(member.getByRole("button", { name: "Message", exact: true })).toBeVisible();
       await member.goto(`/c/${slug}/chat`);
       await expect(feeds(member).getByRole("link", { name: /^Direct Messages/ })).toBeVisible();
@@ -94,6 +96,7 @@ for (const { name, viewport, narrow } of sizes) {
       await expect(unavailable(member)).toBeVisible();
       await member.goto(profilePath);
       await expect(member.getByRole("heading", { name: "Olive Owner", level: 1 })).toBeVisible();
+      await expect(member.getByRole("button", { name: "Block", exact: true })).toBeVisible();
       await expect(member.getByRole("button", { name: "Message", exact: true })).toHaveCount(0);
       if (narrow) expect(await noSidewaysScroll(member)).toBe(true);
 
@@ -102,6 +105,7 @@ for (const { name, viewport, narrow } of sizes) {
       await member.goto(conversationPath);
       for (const body of ["Hello from Pat.", "Is the hall free on Saturday?", "Yes, it is free."]) await expect(member.getByText(body, { exact: true })).toBeVisible();
       await member.goto(profilePath);
+      if (narrow) await member.getByRole("button", { name: "More actions", exact: true }).click();
       await expect(member.getByRole("button", { name: "Message", exact: true })).toBeVisible();
 
       // Photos in Community Chat off: a photo already sent is hidden, and a photo-only message says so.

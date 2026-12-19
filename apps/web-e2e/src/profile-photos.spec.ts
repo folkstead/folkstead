@@ -90,7 +90,7 @@ for (const viewport of viewports) {
       await expectInitial(directory.getByRole("listitem").filter({ hasText: "Photo owner" }).locator(".avatar"), "PO");
       await own.getByRole("link").click();
       await expect(a.getByRole("heading", { name: "Ana Author", level: 1 })).toBeVisible();
-      await expectPhoto(a.locator(".profile-header .avatar"));
+      await expectPhoto(a.locator(".masthead .avatar"));
 
       // Chat: beside their own message, and beside it for another member, including on the sender card.
       await openChat(a);
