@@ -11,10 +11,11 @@ import type { NestExpressApplication } from "@nestjs/platform-express";
 import { toNodeHandler } from "better-auth/node";
 import express from "express";
 import type { Request } from "express";
+import { z } from "zod";
 import type { AppConfig } from "./config.js";
 import { demoPasskeyOrigin } from "./config.js";
 import { accountChangedCode, accountHeader, passwordResetNoticeSchema } from "../../../libs/contracts/src/account.js";
-import { createAuth } from "./auth/auth.js";
+import { cloudflareClientAddressHeader, createAuth } from "./auth/auth.js";
 import type { PlatformAuth } from "./auth/auth.js";
 import { InvitationEnrollment } from "./auth/invitation-enrollment.js";
 import { InvitationEnrollmentController } from "./auth/invitation-enrollment.controller.js";
@@ -156,6 +157,8 @@ class AppModule {
   }
 }
 
+const clientIp = z.union([z.ipv4(), z.ipv6()]);
+
 export async function createApp(config: AppConfig, mail: MailService, inbox?: TestInbox, testPush?: PushProvider) {
   const database = openDatabase(config.databasePath);
   const adapter = new ExpressAdapter();
@@ -177,15 +180,20 @@ export async function createApp(config: AppConfig, mail: MailService, inbox?: Te
       response.set("Access-Control-Allow-Origin", origin);
       response.set("Access-Control-Allow-Credentials", "true");
       response.set("Access-Control-Expose-Headers", accountHeader);
-      if (request.method === "OPTIONS" && request.get("access-control-request-method")) {
-        response.set({
-          "Access-Control-Allow-Methods": "GET, HEAD, POST, PUT, PATCH, DELETE",
-          "Access-Control-Allow-Headers": "content-type, idempotency-key, x-expected-logo-version, x-photo-consent, " + accountHeader,
-          "Access-Control-Max-Age": "600",
-        });
-        response.status(204).end();
-        return;
-      }
+    }
+    if (config.clientAddress === "cloudflare-tunnel" && /^\/auth(?:\/|$)/i.test(request.path)
+      && !clientIp.safeParse(request.get(cloudflareClientAddressHeader)).success) {
+      response.status(400).json({ code: "INVALID_CLIENT_ADDRESS" });
+      return;
+    }
+    if (native && request.method === "OPTIONS" && request.get("access-control-request-method")) {
+      response.set({
+        "Access-Control-Allow-Methods": "GET, HEAD, POST, PUT, PATCH, DELETE",
+        "Access-Control-Allow-Headers": "content-type, idempotency-key, x-expected-logo-version, x-photo-consent, " + accountHeader,
+        "Access-Control-Max-Age": "600",
+      });
+      response.status(204).end();
+      return;
     }
     if (!["GET", "HEAD", "OPTIONS"].includes(request.method) && origin !== config.origin
       && (localPasskeyOrigin === undefined || origin !== localPasskeyOrigin) && !native) {

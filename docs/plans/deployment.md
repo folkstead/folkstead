@@ -244,34 +244,22 @@ GCE VM, is Slice 6.
 
 ### Slice 1: Client address behind the tunnel
 
-- **Status:** in progress
+- **Status:** merged in #393
 - **Merge:** on green
 
-Picked for a build from merged Plan PR https://github.com/folkstead/folkstead/pull/389 (848ffe41e456290f7421c5b56b000f1ac15f1df4) on
-Dec 19, 2026.
+Added an opt-in mode for Cloudflare Tunnel that keys authentication rate limits
+on the tunnel's client IP header. Caddy uses the existing defaults.
 
-**Outcome** The API can take the client address from Cloudflare's
-`CF-Connecting-IP` header when it runs behind the tunnel, so sign-in rate limits
-count real clients. Dev behind Caddy keeps today's behavior.
+Rules:
 
-The slice covers:
-
-- A setting, for example `FOLKSTEAD_CLIENT_ADDRESS=cloudflare-tunnel`, that makes
-  the auth rate limits read only `CF-Connecting-IP`, through Better Auth's
-  client address headers (Decision 5). `X-Forwarded-For` is ignored. The default
-  stays the forwarded address Caddy sets.
-- `readConfig` accepts the setting only with `FOLKSTEAD_API_HOST=127.0.0.1`, and
-  startup fails otherwise. Loopback keeps remote clients from reaching the API
-  without the tunnel. It does not stop other local processes, which the VPS
-  isolation rules cover.
-- Failing closed: in tunnel mode, `/api/auth/*` requests without a valid
-  `CF-Connecting-IP` are refused. Better Auth 1.7 would otherwise put them in one
-  shared bucket, so a few such requests could block sign-in for everyone.
-
-**Verify** Unit tests: with the setting, two requests with different
-`CF-Connecting-IP` values get separate limits; a spoofed `X-Forwarded-For`
-changes nothing; a request without the header is refused. Without the setting,
-behavior matches today. Startup fails with the setting on another host.
+- Set `FOLKSTEAD_CLIENT_ADDRESS=cloudflare-tunnel` only when the tunnel is the
+  API's sole external ingress. The API requires an explicit
+  `FOLKSTEAD_API_HOST=127.0.0.1` in this mode.
+- Tunnel mode requires one valid IPv4 or IPv6 address in `CF-Connecting-IP` on
+  every `/api/auth/*` request. Requests without one get HTTP 400. Better Auth
+  uses that header alone for rate limiting.
+- Leave `FOLKSTEAD_CLIENT_ADDRESS` unset behind Caddy to keep its
+  `X-Forwarded-For` behavior. Unknown modes fail startup.
 
 ### Slice 2: dev.folkstead.app on the GCE VM
 
