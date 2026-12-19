@@ -685,31 +685,18 @@ so community-wide contact fields stay shared now that reads enforce blocks.
 
 ## Slice 18 · Member Access Status Columns
 
-- **Status:** authorized on Dec 18, 2026
+- **Status:** merged in #382
 - **Depends on:** Slice 15, accounts-and-owner-access/4
 - **Merge:** on green
 - **Parity:** AD2
 
-Reference: Virtue Crew’s admin users list in [`client/src/admin.tsx`](https://github.com/octadecimal/virtue-crew/blob/71c6764517b55f441280e99d41a2d116b75b2beb/client/src/admin.tsx#L349-L408)
+Added community setup status, whether usual times are set, and community
+notification reachability beside the last active date for active and suspended
+members in **Member Access**. Usual times and notifications supply their facts
+through the batched `MemberAccessStatusSource` extension point, so `members`
+imports neither. Reachability leaves out quiet hours and pauses, reads as
+unknown while push is unavailable or in the hosted demo, and is never reachable
+for a suspended member. Device counts, categories, other communities, and
+platform terms acceptance stay out of the response. Adapted from Virtue Crew’s
+[admin users table](https://github.com/octadecimal/virtue-crew/blob/71c6764517b55f441280e99d41a2d116b75b2beb/client/src/admin.tsx#L349-L408)
 (decision 61).
-
-**Outcome** Owners and admins see community-scoped readiness status for each
-member in **Member Access**: last active date, community setup status, usual
-times status, and community notification reachability. Platform terms
-acceptance is omitted from community admins.
-
-- Add a batched `MemberAccessStatusSource` extension interface in
-  `#platform/api` wired in `app.module.ts` so `members` stays independent of
-  `usual-times` and `apps/api/src/notifications`.
-- Expose only coarse, community-scoped values: `setupStatus` (`complete`,
-  `pending`, or `reprompted`), `usualTimesSet` (`boolean`), and
-  `notificationsStatus` (`reachable`, `not-reachable`, or `unknown` when push
-  is unavailable or in hosted demo).
-- Compute notification reachability from active device opt-in and community
-  mute settings **without** quiet hours or pause timing, so private timing
-  preferences are never exposed to admins. Never expose device counts,
-  category breakdowns, or other communities.
-
-**Verify** API and browser checks at phone and desktop widths for active and
-suspended rows, quiet-hours/pause non-leakage, push-unavailable `unknown`
-state, community isolation, and absence of platform terms data.
