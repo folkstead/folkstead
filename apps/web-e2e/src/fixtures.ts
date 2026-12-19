@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createECDH, randomBytes, randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
 import sharp from "sharp";
@@ -51,9 +51,10 @@ const inboxSchema = z.object({ messages: z.array(z.object({ to: z.string(), subj
 /**
  * Creates, verifies, and signs in an account through the auth API, then opens the page the
  * sign-in form leads to. The browser context shares the session cookie. Use signUpWithForm
- * where the sign-up and verification pages themselves are under test.
+ * where the sign-up and verification pages themselves are under test. Account setup is finished
+ * unless `setup` is "open", so other journeys see the pages an established member sees.
  */
-export async function signUp(page: Page, email: string, next?: string) {
+export async function signUp(page: Page, email: string, next?: string, { setup = "finished" }: { setup?: "finished" | "open" } = {}) {
   const { baseURL } = test.info().project.use;
   if (!baseURL) throw new Error("Expected a Playwright baseURL");
   const headers = { origin: new URL(baseURL).origin };
@@ -71,6 +72,7 @@ export async function signUp(page: Page, email: string, next?: string) {
   expect(verified.status(), "verification").toBeLessThan(400);
   const signedIn = await request.post("/api/auth/sign-in/email", { headers, data: { email, password } });
   expect(signedIn.status(), "sign-in").toBe(200);
+  if (setup === "finished") expect((await request.post("/api/account/setup/complete", { headers })).status(), "account setup").toBe(200);
   await page.goto(next ?? "/communities");
 }
 
@@ -120,6 +122,15 @@ export async function createCommunity(page: Page, name: string, displayName: str
     await submit.click();
   }
   await expect(page.getByRole("heading", { name: "Members & Invitations", exact: true })).toBeVisible();
+  await finishCommunitySetup(page, name);
+}
+
+/** Finishes one community's setup through the API, so its Home is the one an established member sees. */
+async function finishCommunitySetup(page: Page, name: string) {
+  const communities = communitySchema.array().parse(await (await page.request.get("/api/me/communities")).json());
+  const id = communities.findLast((community) => community.name === name)?.id;
+  if (!id) throw new Error("Expected to belong to " + name);
+  expect((await page.request.post(`/api/communities/${id}/setup/complete`, { headers: originHeader() })).status(), "community setup").toBe(200);
 }
 
 /** The Origin header the API's same-origin check expects from the test's requests. */
@@ -139,7 +150,9 @@ export async function createCommunityWithApi(page: Page, name: string, displayNa
     data: { name, purpose: "Neighbors sharing food and stories.", displayName, guidelines, theme: "clay" },
   });
   expect(response.status(), "create community").toBe(201);
-  return communitySchema.parse(await response.json());
+  const community = communitySchema.parse(await response.json());
+  await finishCommunitySetup(page, name);
+  return community;
 }
 
 /** Generates an invitation link for an email address through the API, without the owner's Members page or the local inbox. */
@@ -157,7 +170,9 @@ export async function joinWithApi(page: Page, invitation: string, displayName: s
     headers: originHeader(), data: { displayName, guidelinesAccepted: true, guidelines },
   });
   expect(response.status(), "join").toBe(201);
-  return communitySchema.parse(await response.json());
+  const community = communitySchema.parse(await response.json());
+  await finishCommunitySetup(page, community.name);
+  return community;
 }
 
 export async function invite(page: Page, email: string) {
@@ -173,8 +188,15 @@ export async function join(page: Page, name: string, displayName: string) {
   await page.getByLabel(/Your name here/).fill(displayName);
   await page.getByRole("checkbox", { name: "I agree to these community guidelines." }).check();
   await page.getByRole("button", { name: "Join community" }).click();
-  await expect(page).toHaveURL(/\/c\/[^/]+\/home$/);
+  await skipSetup(page);
   await expect(page.getByText("Welcome, " + displayName + ".", { exact: true })).toBeVisible();
+}
+
+/** On the setup page that joining opens, skips what is left and lands on Home. */
+export async function skipSetup(page: Page) {
+  await expect(page).toHaveURL(/\/c\/[^/]+\/setup$/);
+  await page.getByRole("button", { name: "Skip remaining steps", exact: true }).click();
+  await expect(page).toHaveURL(/\/c\/[^/]+\/home$/);
 }
 
 /** Keep the shared bio empty until a field is shared. Call from Edit Profile. */
@@ -379,4 +401,40 @@ export async function breadcrumbLink(page: Page, name: string) {
   await expect(link).toBeVisible();
   expect((await link.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
   return link;
+}
+
+export const subscriptionKey = "synthetic-push-subscription";
+
+/** Stands in for the browser's push service, which the test browser does not have. */
+export async function stubBrowserPush(page: Page) {
+  const key = createECDH("prime256v1");
+  const subscription = {
+    expirationTime: null,
+    keys: { p256dh: key.generateKeys().toString("base64url"), auth: randomBytes(16).toString("base64url") },
+  };
+  await page.addInitScript(({ subscription, subscriptionKey }) => {
+    // Keep the real worker and registration API, with a synthetic permission and provider subscription.
+    const permissionKey = "synthetic-push-permission";
+    Object.defineProperty(Notification, "permission", { get: () => localStorage.getItem(permissionKey) ?? "default" });
+    const device = (endpoint: string) => ({
+      endpoint,
+      toJSON: () => ({ ...subscription, endpoint }),
+      unsubscribe: () => {
+        if (localStorage.getItem(subscriptionKey) === endpoint) localStorage.removeItem(subscriptionKey);
+        return Promise.resolve(true);
+      },
+    });
+    Object.defineProperty(ServiceWorkerRegistration.prototype, "pushManager", { get: () => ({
+      getSubscription: () => {
+        const endpoint = localStorage.getItem(subscriptionKey);
+        return Promise.resolve(endpoint ? device(endpoint) : null);
+      },
+      subscribe: () => {
+        const endpoint = localStorage.getItem(subscriptionKey) ?? `https://updates.push.services.mozilla.com/wpush/v2/${crypto.randomUUID()}`;
+        localStorage.setItem(permissionKey, "granted");
+        localStorage.setItem(subscriptionKey, endpoint);
+        return Promise.resolve(device(endpoint));
+      },
+    }) });
+  }, { subscription, subscriptionKey });
 }

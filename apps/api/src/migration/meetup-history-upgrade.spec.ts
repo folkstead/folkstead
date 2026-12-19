@@ -2,7 +2,7 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { preChatAlertDeviceColumns } from "../testing/pre-chat-alert-device.js";
-import { seedPreActivityIdentities, seedPreActivityMembership } from "../testing/pre-activity-membership.js";
+import { seedPreActivityIdentities, seedPreActivityMembership, preSetupUserColumns, seedPreSetupUser } from "../testing/pre-activity-membership.js";
 import Sqlite from "better-sqlite3";
 import { eq, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/better-sqlite3";
@@ -50,7 +50,7 @@ function triggers(sqlite: Sqlite.Database) {
 
 function existingRows(db: AppDatabase) {
   return {
-    owner: db.select().from(user).where(eq(user.id, "owner")).get(),
+    owner: db.select(preSetupUserColumns).from(user).where(eq(user.id, "owner")).get(),
     credentials: db.select().from(account).all(), passkeys: db.select().from(passkey).all(),
     sessions: db.select().from(session).all(), resets: db.select().from(communityPasswordReset).all(),
     meetup: db.get(sql`SELECT id, community_id, organizer_id, create_operation_key, create_fingerprint, title, description,
@@ -74,10 +74,8 @@ function seedExistingRows(db: AppDatabase) {
     id: communityId, slug: communityId, name: "Garden", purpose: "Grow together", guidelines: "Be kind",
     theme: "grove", emailPolicy: "no-email-required", createdAt: fixtureInstant,
   }).run();
-  db.insert(user).values([
-    { ...timestamps, id: "owner", name: "Owner", email: "owner@example.test", emailVerified: true },
-    { ...timestamps, id: "willow", name: "Willow", username: "willow", email: "willow@folkstead.placeholder.invalid", emailFree: true },
-  ]).run();
+  seedPreSetupUser(db, { ...timestamps, id: "owner", name: "Owner", email: "owner@example.test", emailVerified: true });
+  seedPreSetupUser(db, { ...timestamps, id: "willow", name: "Willow", username: "willow", email: "willow@folkstead.placeholder.invalid", emailFree: true });
   seedPreActivityMembership(db, {
     id: organizerId, accountId: "owner", communityId, displayName: "Owner", role: "owner", createdAt: fixtureInstant,
   });

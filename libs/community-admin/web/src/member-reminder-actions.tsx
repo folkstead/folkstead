@@ -5,7 +5,7 @@ import type { MemberReminderKind } from "@folkstead/contracts/member-reminders";
 import { Button, InlineError } from "@folkstead/ui/controls";
 import { accessDenied, apiAction, ApiError, useAction, useCreateOperation } from "#platform/web";
 
-const labels = { "profile-photo": "Add a profile photo", "usual-times": "Review usual times" };
+const labels = { "profile-photo": "Add a profile photo", "usual-times": "Review usual times", setup: "Ask to repeat setup" };
 
 export function MemberReminderActions({ path, accessVersion, setNotice }: {
   path: string;

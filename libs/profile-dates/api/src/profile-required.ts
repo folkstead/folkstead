@@ -1,6 +1,6 @@
 import { and, eq, inArray, isNotNull } from "drizzle-orm";
 import type { ProfileDateSettings } from "#profile-dates/contracts";
-import { profileDateEntry, profileFieldChoice, profileRequiredDismissal } from "./schema.js";
+import { profileDateEntry, profileDateField, profileFieldChoice, profileRequiredDismissal } from "./schema.js";
 import type { Transaction } from "./profile-date-grants.js";
 
 /** Active required fields in layout order: a section's own fields, then its subsections'. */
@@ -38,4 +38,18 @@ export function readRequired(tx: Transaction, communityId: string, membershipId:
     eq(profileRequiredDismissal.communityId, communityId), eq(profileRequiredDismissal.membershipId, membershipId),
   )).all().map(({ fieldId }) => fieldId));
   return { missing, dismissed: missing.length > 0 && missing.every(({ id }) => dismissedIds.has(id)) };
+}
+
+/**
+ * Guided setup's view of a member's fields: null when the community has none. Setup is done once every required field has a value,
+ * or, where nothing is required, once the member has saved any field.
+ */
+export function profileFieldsSetUp(tx: Transaction, communityId: string, membershipId: string): boolean | null {
+  const fields = tx.select({ id: profileDateField.id, required: profileDateField.required }).from(profileDateField)
+    .where(and(eq(profileDateField.communityId, communityId), eq(profileDateField.archived, false))).all();
+  if (fields.length === 0) return null;
+  const done = completions(tx, communityId, fields.map(({ id }) => id));
+  const filled = ({ id }: { id: string }) => done.get(id)?.has(membershipId) === true;
+  const required = fields.filter((field) => field.required);
+  return required.length > 0 ? required.every(filled) : fields.some(filled);
 }

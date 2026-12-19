@@ -211,6 +211,13 @@ export class PushDevices {
     return { on: false };
   }
 
+  /** Whether this sign-in gets alerts on its device. */
+  sessionReachable(db: Pick<Database, "select">, account: DeviceAccount) {
+    return this.availability() === "available" && db.select({ id: pushDevice.id }).from(pushDevice).where(and(
+      eq(pushDevice.accountId, account.id), eq(pushDevice.sessionId, account.sessionId), exists(activePushSession(db, new Date())),
+    )).get() !== undefined;
+  }
+
   activeDevice(account: DeviceAccount, identity: DeviceIdentity, now = new Date()) {
     this.requireAvailable();
     return findDevice(this.db, account, identity, now);

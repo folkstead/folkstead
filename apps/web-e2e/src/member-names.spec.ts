@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { memberDirectorySchema } from "#members/contracts";
-import { createCommunity, guidelines, hideJoinMonth, invite, join, signUp } from "./fixtures.js";
+import { createCommunity, guidelines, hideJoinMonth, invite, join, signUp, skipSetup } from "./fixtures.js";
 
 const taken = "That name is already used in this community. Choose a different one.";
 
@@ -34,6 +34,7 @@ test("member names are unique within a community, reusable across communities, a
     await expect(second).toHaveURL(/\/invitations\//);
     await name.fill("Robin Reed");
     await second.getByRole("button", { name: "Join community" }).click();
+    await skipSetup(second);
     await expect(second.getByText("Welcome, Robin Reed.", { exact: true })).toBeVisible();
 
     const badgeLabel = "AvailableToTalkAboutYourCommunityAndUpcomingEvents";

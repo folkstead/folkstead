@@ -4,9 +4,16 @@ import type { Community } from "@folkstead/contracts/community";
 import { Button, ChevronIcon, Chip, EmptyState, PageHeader } from "@folkstead/ui/controls";
 import { CommunityMark, communityLogo } from "#platform/web";
 
-export function CommunitiesPage({ communities }: { communities: Community[] }) {
+export function CommunitiesPage({ communities, setupOpen = false }: { communities: Community[]; setupOpen?: boolean }) {
   const id = useId();
   const create = <Button asChild><Link to="/communities/new">Create a community</Link></Button>;
+  const setup = <li>
+    <Link to="/account/setup" aria-labelledby={id + "-setup-title"} aria-describedby={id + "-setup-description"}>
+      <span className="item-title" id={id + "-setup-title"}>Finish Account Setup</span>
+      <span className="hint" id={id + "-setup-description"}>Usual times, notifications, and account recovery.</span>
+      <ChevronIcon />
+    </Link>
+  </li>;
   return (
     <>
       <PageHeader title="Your Communities" barAction="plus" actions={communities.length ? create : undefined}>Choose where you’d like to spend time today.</PageHeader>
@@ -14,6 +21,7 @@ export function CommunitiesPage({ communities }: { communities: Community[] }) {
         <div className="stack">
           <div className="panel settings-list">
             <ul className="item-rows">
+              {setupOpen && setup}
               <li>
                 <Link to="/communities/dashboard" aria-labelledby={id + "-title"} aria-describedby={id + "-description"}>
                   <span className="item-title" id={id + "-title"}>Communities Dashboard</span>
@@ -40,7 +48,10 @@ export function CommunitiesPage({ communities }: { communities: Community[] }) {
           </ul>
         </div>
       ) : (
-        <EmptyState title="No communities yet" action={create}>Create a community, or open an invitation link from someone you know.</EmptyState>
+        <div className="stack">
+          {setupOpen && <div className="panel settings-list"><ul className="item-rows">{setup}</ul></div>}
+          <EmptyState title="No communities yet" action={create}>Create a community, or open an invitation link from someone you know.</EmptyState>
+        </div>
       )}
     </>
   );

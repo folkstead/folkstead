@@ -568,6 +568,13 @@
       "when": 1797671434194,
       "tag": "0080_direct_member_links",
       "breakpoints": true
+    },
+    {
+      "idx": 81,
+      "version": "6",
+      "when": 1797672514305,
+      "tag": "0081_guided_setup",
+      "breakpoints": true
     }
   ]
 }

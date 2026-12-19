@@ -9,6 +9,7 @@ import { Icon } from "@folkstead/ui/icons";
 import { useOnDemand } from "#platform/web";
 import { ChatCommunityScope } from "#messaging/web/shell";
 import { areaWeb } from "../areas";
+import { SetupReturn } from "../setup/setup-return";
 import { CommunityTabsRefContext } from "../sticky-height";
 
 const countLimit = 99;
@@ -102,6 +103,7 @@ export function CommunityFrame({ community, areas = communityAreas }: { communit
           </div>}
         </div>
       </nav>
+      <SetupReturn />
       <Outlet key={community.id} />
       {/* After the page, so the page's own requests and streams start first, as they did when this work was in the frame itself. */}
       {enabled.map(({ id }) => <UnreadWatcher key={id} area={id} community={community} pathname={pathname} onCount={onCount} />)}

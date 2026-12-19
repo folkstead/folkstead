@@ -2,7 +2,7 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { preChatAlertDeviceColumns } from "../testing/pre-chat-alert-device.js";
-import { seedPreActivityIdentities, seedPreActivityMembership } from "../testing/pre-activity-membership.js";
+import { seedPreActivityIdentities, seedPreActivityMembership, seedPreSetupUser } from "../testing/pre-activity-membership.js";
 import Sqlite from "better-sqlite3";
 import { and, eq, exists, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/better-sqlite3";
@@ -59,10 +59,10 @@ function seedLegacyMeetups(db: Database, communityId: string, history: Synthetic
 }
 
 function seedEligibility(db: Database & { $client: Sqlite.Database }, communityId: string, ownerId: string) {
-  db.insert(user).values({
+  seedPreSetupUser(db, {
     id: existingAccount, name: "Email-free fixture", email: placeholderEmail(existingAccount), emailFree: true,
     createdAt: fixtureInstant, updatedAt: fixtureInstant,
-  }).run();
+  });
   seedPreActivityMembership(db, {
     id: existingMember, communityId, accountId: existingAccount, displayName: "Existing fixture member", role: "member", createdAt: fixtureInstant,
   });

@@ -4,6 +4,7 @@ import { communityAreas, homeCards } from "@folkstead/contracts/areas";
 import type { ResolvedArea } from "@folkstead/contracts/areas";
 import { canAdminister } from "@folkstead/contracts/community";
 import type { Community } from "@folkstead/contracts/community";
+import type { CommunitySetup } from "@folkstead/contracts/setup";
 import { Button, ChevronIcon, InlineError, PageHeader, Spinner } from "@folkstead/ui/controls";
 import { communityHomeSchema } from "#communities/contracts";
 import type { CommunityHome } from "#communities/contracts";
@@ -13,6 +14,8 @@ import type { HomeEntry, HomeLoad } from "#platform/web";
 import { requiredProfileCard } from "#profile-dates/web/shell";
 import { areaWeb, homeDownloads, homeParts } from "../areas";
 import { HomeNotificationPrompts } from "../notifications/home-notification-prompts";
+import { SetupCard } from "../setup/setup-card";
+import { loadCommunitySetup } from "../setup/setup-state";
 import { MemberReminders } from "./member-reminders";
 
 type HomeRead = { status: "loading" | "retrying" | "error" | "checking-access" | "access-error" } | { status: "ready"; data: CommunityHome };
@@ -55,6 +58,8 @@ export function CommunityHomePage({ community, accountId, areas = communityAreas
   const hasAreaData = homeParts(community, areas).some(({ data }) => data);
   const parts = useHomeParts(community, areas);
   const [load, setLoad] = useState<HomeRead>({ status: "loading" });
+  // Undefined until the answer arrives. A failed read shows neither the setup card nor the prompts it stands in for.
+  const [setup, setSetup] = useState<CommunitySetup | "failed">();
   const [retry, setRetry] = useState<{ recheckAccess: boolean }>();
   const nextHeading = useRef<HTMLHeadingElement>(null);
   const homeHeader = useRef<HTMLDivElement>(null);
@@ -97,6 +102,11 @@ export function CommunityHomePage({ community, accountId, areas = communityAreas
         if (!await checkAccess(signal)) return;
         setLoad({ status: "loading" });
       }
+      void loadCommunitySetup(id, signal).then((current) => {
+        if (isCurrent()) setSetup(current);
+      }, () => {
+        if (isCurrent()) setSetup((current) => current ?? "failed");
+      });
       try {
         const data = await api(communityPath(id) + "/home", communityHomeSchema, { signal, cache: "no-store" });
         if (isCurrent()) {
@@ -122,6 +132,8 @@ export function CommunityHomePage({ community, accountId, areas = communityAreas
     function onBlur() {
       focused = false;
       request?.abort();
+      // Setup may be finished elsewhere before the member comes back.
+      setSetup(undefined);
       setLoad({ status: "checking-access" });
     }
     function onVisibilityChange() {
@@ -166,6 +178,12 @@ export function CommunityHomePage({ community, accountId, areas = communityAreas
   const aside = cards("aside");
   const mayInvite = canAdminister(role);
   const RequiredProfileCard = requiredProfileCard.peek();
+  const focusTitle = () => homeHeader.current?.querySelector("h1")?.focus();
+  // Setup covers the member's usual times, required fields, and notifications, so Home asks for those only once it is finished.
+  const openSetup = typeof setup === "object" && !setup.complete ? setup : undefined;
+  const setupFinished = typeof setup === "object" && setup.complete;
+  const reminders = (load.status === "ready" ? load.data.reminders ?? [] : [])
+    .filter(({ kind }) => kind !== "usual-times" || setupFinished || setup === "failed");
 
   return (
     <>
@@ -182,7 +200,11 @@ export function CommunityHomePage({ community, accountId, areas = communityAreas
               setRetry({ recheckAccess: false });
             }}>Try again</Button>
           </div>}
-          {load.status === "ready" && <MemberReminders communityId={id} slug={slug} reminders={load.data.reminders ?? []} fallback={homeHeader}
+          {openSetup && <SetupCard communityId={id} slug={slug} setup={openSetup} onDenied={() => setRetry({ recheckAccess: true })} onFinished={(finished) => {
+            setSetup(finished);
+            focusTitle();
+          }} />}
+          {load.status === "ready" && <MemberReminders communityId={id} slug={slug} reminders={reminders} fallback={homeHeader}
             onDenied={() => setRetry({ recheckAccess: true })} onDismissed={(dismissed) => {
               setLoad((current) => current.status === "ready" ? { status: "ready", data: {
                 ...current.data, reminders: current.data.reminders?.filter(({ id: reminderId }) => reminderId !== dismissed),
@@ -193,8 +215,8 @@ export function CommunityHomePage({ community, accountId, areas = communityAreas
             <InlineError>We couldn’t load part of Home.</InlineError>
             <Button variant="quiet" onClick={parts.retry}>Try again</Button>
           </div>}
-          {RequiredProfileCard && <RequiredProfileCard community={community} />}
-          <HomeNotificationPrompts communityId={id} restoreFocus={() => homeHeader.current?.querySelector("h1")?.focus()} />
+          {setupFinished && RequiredProfileCard && <RequiredProfileCard community={community} />}
+          {setupFinished && <HomeNotificationPrompts communityId={id} restoreFocus={focusTitle} />}
           {main}
           {grouped.length > 0 && <div className="panel stack panel-groups">{grouped}</div>}
         </div>

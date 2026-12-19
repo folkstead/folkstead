@@ -3,4 +3,5 @@ export { UsualTimesModule } from "./usual-times.module.js";
 export { accountUsualTimes, availableToCall } from "./schema.js";
 export { availableToCallBadge, availableToCallLifecycle, usualSlotAt } from "./available-to-call.js";
 export { usuallyFreeMembers } from "./usually-free.js";
+export { hasUsualTimes } from "./available-to-call.service.js";
 export { usualTimesReminderIntervalMs } from "./usual-times.service.js";

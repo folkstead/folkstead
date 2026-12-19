@@ -326,7 +326,7 @@ it("keeps the typed name and shows the server's duplicate-name error inline when
   await interact(() => write("[name=displayName]", "Alder Two"));
   await interact(submit);
   expect(accepts).toBe(2);
-  expect(app.state.location.pathname).toBe("/c/sunday-table/home");
+  expect(app.state.location.pathname).toBe("/c/sunday-table/setup");
 });
 
 it("announces a missing guidelines consent and keeps it described by the checkbox", async () => {
@@ -432,7 +432,7 @@ it("blocks stale consent after a failed refresh and accepts only the guidelines 
   const request = fetcher.mock.calls.findLast(([url]) => url === path + "/accept");
   expect(request?.[1]?.body).toBe(JSON.stringify({ displayName: "Alder", guidelinesAccepted: true, guidelines: updated.guidelines }));
   expect(accepts).toBe(2);
-  expect(app.state.location.pathname).toBe("/c/sunday-table/home");
+  expect(app.state.location.pathname).toBe("/c/sunday-table/setup");
 });
 
 it("tells the invitee which Chat history they will be able to read", async () => {

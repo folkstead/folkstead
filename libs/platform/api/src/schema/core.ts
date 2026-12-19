@@ -14,6 +14,9 @@ export const user = sqliteTable("user", {
   createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
   updatedAt: integer("updated_at", { mode: "timestamp_ms" }).notNull(),
   status: text("status", { enum: ["active", "suspended", "staged"] }).notNull().default("active"),
+  // Guided setup. Null completion means it is still open. Steps the member skipped are a JSON array of step ids; everything else is read from saved data.
+  accountSetupCompletedAt: integer("account_setup_completed_at", { mode: "timestamp_ms" }),
+  accountSetupSkippedSteps: text("account_setup_skipped_steps"),
 }, (table) => [uniqueIndex("user_username").on(table.username)]);
 
 export type CommunityEmailPolicy = (typeof communityEmailPolicies)[number];
@@ -53,6 +56,9 @@ export const membership = sqliteTable("membership", {
   // Most recent reported calendar date in this community, with no time of day.
   lastActiveOn: text("last_active_on"),
   showMemberSince: integer("show_member_since", { mode: "boolean" }).notNull().default(true),
+  // Guided setup for this membership alone, kept the same way as the account's.
+  setupCompletedAt: integer("setup_completed_at", { mode: "timestamp_ms" }),
+  setupSkippedSteps: text("setup_skipped_steps"),
   createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
 }, (table) => [
   unique("membership_account").on(table.communityId, table.accountId),
