@@ -369,11 +369,28 @@ need the same thing.
   with its title and status. Use prose for additional context or an instruction.
 - Show times in the member’s local time without a time zone label. Name zones
   only to disambiguate a range that crosses a clock change; otherwise they
-  appear only in profile and scheduling settings.
-  Format when something was posted with `formatPostedAt` (`libs/platform/web/src/posted-at.ts`)
-  and a Meetup’s start with `formatMeetupStart` (`libs/meetups/web/src/meetup-time.tsx`);
-  neither shows a zone label. Times computed in a named zone, such as
-  `timeRange` and the Communities Dashboard agenda, keep their own rule.
+  appear only in profile and scheduling settings. Times computed in a named
+  zone, such as `timeRange` and the Communities Dashboard agenda, keep their
+  own rule.
+- Show near time wherever the exact date is not the point, such as lists,
+  cards, and posts. Use `NearTime` from `#platform/web`, which carries the full
+  date as its title and stays right while the page is open.
+  - A start reads "Today", "Tomorrow", or a weekday through 6 days ahead, then
+    "Mon, Dec 28", with its time (`formatNearStart`). A start from the day
+    before reads "Yesterday".
+  - A countdown such as "in 3 days" (`formatCountdown`) may follow from 2 days
+    ahead, through 6 days in a list and 14 on the Meetup page, which always
+    shows the date.
+  - A posted time reads "Just now", "5 min ago", "3 hr ago", "Yesterday", or
+    "3 days ago" through 6 days, then "Dec 3" (`formatNearPosted`). After other
+    words, as in "Last reply yesterday", use `formatNearPostedInline`.
+  - Add the year only when it differs from the current one.
+- Show the full date where members compare dates, decide by them, or need a
+  record: the Activity Log, reports, Meetup change comparisons, series dates
+  and reviews, ballot options, the cancellation review, the latest-version
+  panel when editing, a Quick Invite’s own page, and accessible names. Use
+  `formatPostedAt` (`libs/platform/web/src/posted-at.ts`) for a posted time and
+  `formatMeetupStart` (`libs/meetups/web/src/meetup-time.tsx`) for a start.
 - Keep content and control positions stable during background refreshes.
   Show an empty state after a successful load returns no items.
 

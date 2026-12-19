@@ -17,7 +17,7 @@ import type { Reply } from "#discussions/contracts";
 import { Avatar, Button, Chip, EmptyState, Field, InlineError, PageHeader } from "@folkstead/ui/controls";
 import { chatPhotoQuote } from "@folkstead/contracts/chat";
 import { messagePlainText } from "@folkstead/contracts/message-markdown";
-import { api, formatPostedAt, NoticeContext, UpdateNotice, useAction, useCreateOperation, useLivePage, useOlderPages, useRefreshedRead, useRefreshedResource, useUnsaved } from "#platform/web";
+import { api, formatNearPosted, formatNearPostedInline, NearTime, NoticeContext, UpdateNotice, useAction, useCreateOperation, useLivePage, useOlderPages, useRefreshedRead, useRefreshedResource, useUnsaved } from "#platform/web";
 import { ChatPhoto, MessageText, PhotoPicker, stageChatThread, useFormPhoto, useMentionSuggestions } from "#messaging/web";
 import { readThread, threadPath, threadsPath } from "./resource";
 import type { OpenThread } from "./resource";
@@ -36,7 +36,7 @@ function Author({ post, nameId }: { post: Reply; nameId?: string }) {
       <Avatar name={post.authorDisplayName} />
       <div>
         <div className="author" id={nameId}>{post.authorDisplayName}</div>
-        <time className="meta" dateTime={post.createdAt}>{formatPostedAt(post.createdAt)}</time>
+        <NearTime className="meta" at={post.createdAt} format={formatNearPosted} />
         {post.mentionsYou && <span className="sr-only">Mentions you</span>}
       </div>
     </div>
@@ -151,7 +151,7 @@ export function ConversationsPage({ community, initial }: {
                 <article className="discussion-row linked-card">
                   <Avatar name={thread.authorDisplayName} />
                   <h3><Link to="/c/$slug/conversations/$threadId" params={{ slug: community.slug, threadId: thread.id }} data-thread-id={thread.id}>{thread.title}</Link></h3>
-                  <p className="meta"><span>{thread.authorDisplayName}</span> · <span className="nowrap">{thread.replyCount === 0 ? "No replies yet" : thread.replyCount === 1 ? "1 reply" : thread.replyCount + " replies"}</span> · <span className="discussion-activity">{thread.replyCount === 0 ? "Started" : "Last reply"} <time dateTime={thread.lastActivityAt}>{formatPostedAt(thread.lastActivityAt)}</time></span></p>
+                  <p className="meta"><span>{thread.authorDisplayName}</span> · <span className="nowrap">{thread.replyCount === 0 ? "No replies yet" : thread.replyCount === 1 ? "1 reply" : thread.replyCount + " replies"}</span> · <span className="discussion-activity">{thread.replyCount === 0 ? "Started" : "Last reply"} <NearTime at={thread.lastActivityAt} format={formatNearPostedInline} /></span></p>
                   <p className="discussion-excerpt">{excerpt(thread)}</p>
                 </article>
               </li>

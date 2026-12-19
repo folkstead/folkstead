@@ -5,8 +5,7 @@ import type { CommunitiesDashboard, DashboardMeetup, DashboardUnreadCommunities 
 import { BackLink, Button, ChevronIcon, Chip, EmptyState, InlineError, PageHeader, Skeleton, SkeletonList, SkeletonRegion } from "@folkstead/ui/controls";
 import { PanelHeading } from "@folkstead/ui/icons";
 import type { IconName } from "@folkstead/ui/icons";
-import { api, ApiError, CommunityMark, communityLogo, localZone, rememberCount, sessionSchema, skeletonCount } from "#platform/web";
-import { groupByDay } from "./dashboard-days";
+import { api, ApiError, CommunityMark, communityLogo, groupByDay, localZone, rememberCount, sessionSchema, skeletonCount, useNow } from "#platform/web";
 /**
  * `refreshing` keeps the last data on screen while a newer copy loads; a skeleton shows only when there is none.
  * `outdated` is a failed refresh: the data stays on screen, with a way to try again.
@@ -53,6 +52,7 @@ function MeetupSection({ id, icon, title, entries, empty, busy, reply }: {
   reply?: boolean;
 }) {
   const zone = localZone();
+  const now = useNow();
   const time = new Intl.DateTimeFormat(undefined, { timeZone: zone, hour: "numeric", minute: "2-digit" });
   const month = new Intl.DateTimeFormat(undefined, { timeZone: zone, month: "short" });
   const day = new Intl.DateTimeFormat(undefined, { timeZone: zone, day: "numeric" });
@@ -73,7 +73,7 @@ function MeetupSection({ id, icon, title, entries, empty, busy, reply }: {
           <span className="dashboard-time meta"><Skeleton shape="inline" width="4em" /></span>
         </a>}
       </SkeletonList> : entries.length ? <div className="dashboard-agenda">
-        {groupByDay(entries, zone, new Date()).map(({ heading, rows }, index) => (
+        {groupByDay(entries, zone, now).map(({ heading, rows }, index) => (
           <Fragment key={index}>
             <h3 className="dashboard-day caption">{heading}</h3>
             <ul className="item-rows dashboard-rows">

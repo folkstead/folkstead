@@ -6,7 +6,7 @@ import type { Community } from "@folkstead/contracts/community";
 import { hasFeature } from "@folkstead/contracts/features";
 import { messagePlainText } from "@folkstead/contracts/message-markdown";
 import { Button, Field, InlineError, PageHeader, Skeleton, SkeletonRegion } from "@folkstead/ui/controls";
-import { accessDenied, api, communityPath, formatPostedAt, openEventStream, rememberCount, skeletonCount } from "#platform/web";
+import { accessDenied, api, communityPath, formatNearPosted, NearTime, openEventStream, rememberCount, skeletonCount } from "#platform/web";
 
 function link(event: MouseEvent<HTMLAnchorElement>, navigate: (url: string) => void) {
   if (event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
@@ -152,7 +152,7 @@ export function ChatSearchPage({ community, q, cursor, navigate }: {
           {!loading && !error && q && items.length === 0 && <p className="hint">No messages found.</p>}
           {!error && items.map((item) => <article className="chat-search-result" key={item.id}>
             <p><strong>{item.feed === "community" ? "Community Chat" : "Announcements"}</strong></p>
-            <p className="meta">{item.author?.displayName ?? "Former member"} · <time dateTime={item.createdAt}>{formatPostedAt(item.createdAt)}</time></p>
+            <p className="meta">{item.author?.displayName ?? "Former member"} · <NearTime at={item.createdAt} format={formatNearPosted} /></p>
             <p className="reading-text">{item.body ? excerpt(messagePlainText(item.body) || item.body, q) : item.photo ? chatPhotoQuote : ""}</p>
             <a href={contextUrl(community.slug, item)} onClick={(event) => link(event, navigate)}>View in conversation</a>
           </article>)}
