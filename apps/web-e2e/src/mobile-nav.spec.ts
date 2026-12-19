@@ -190,6 +190,20 @@ async function expectUsablePage(page: Page) {
   expect(await page.evaluate(() => document.elementFromPoint(window.innerWidth / 2, window.innerHeight / 2)?.closest("main, header, nav") !== null)).toBe(true);
 }
 
+/** Gives the page the bottom inset of a phone with a home indicator, as `env(safe-area-inset-bottom)` reports it. */
+async function addHomeIndicator(page: Page) {
+  const session = await page.context().newCDPSession(page);
+  await session.send("Emulation.setSafeAreaInsetsOverride", { insets: { bottom: 34 } });
+  expect(await page.evaluate(() => {
+    const probe = document.createElement("div");
+    probe.style.paddingBottom = "env(safe-area-inset-bottom)";
+    document.body.append(probe);
+    const inset = getComputedStyle(probe).paddingBottom;
+    probe.remove();
+    return inset;
+  })).toBe("34px");
+}
+
 async function bottomOf(locator: Locator) {
   const box = await locator.boundingBox();
   if (!box) throw new Error("Expected a visible element");
@@ -215,8 +229,9 @@ test("a small phone's More sheet scrolls to its last row, clear of the home indi
   expect(Math.round(await bottomOf(sheet))).toBe(400);
   expect((await sheet.boundingBox())?.height ?? 400).toBeLessThanOrEqual(400 * 0.78 + 1);
   for (const row of await sheet.getByRole("link").all()) expect((await row.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(51.9);
-  // Text twice as large makes the list longer than the sheet. A browser has no home indicator, so its inset is set here.
-  await page.addStyleTag({ content: ":root { font-size: 200% !important; } .sheet { --dialog-padding-end: 34px !important; }" });
+  // Text twice as large makes the list longer than the sheet.
+  await addHomeIndicator(page);
+  await page.addStyleTag({ content: ":root { font-size: 200% !important; }" });
   expect(await sheet.evaluate((element) => element.scrollHeight > element.clientHeight)).toBe(true);
   expect(await sheet.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
   const last = sheet.getByRole("link", { name: "Help", exact: true });
@@ -228,6 +243,7 @@ test("a small phone's More sheet scrolls to its last row, clear of the home indi
   await page.keyboard.press("Shift+Tab");
   await last.focus();
   await expect(last).toBeInViewport({ ratio: 1 });
+  expect(await bottomOf(last), "focus brings the last row clear of the home indicator").toBeLessThanOrEqual(400 - 33);
   // The page behind holds still.
   const held = await page.evaluate(() => window.scrollY);
   await page.mouse.move(160, 20);
@@ -278,11 +294,90 @@ test("an open sheet goes with its page: going back, a wider screen, another comm
   await expect(page.getByRole("heading", { name: "Meetups", exact: true })).toBeVisible();
   await expectUsablePage(page);
 
-  // Signed out in another tab while More is open here.
+  // Signed out in another tab while More is open here. Coming back to this one refreshes the page, which finds the session gone.
+  // Nothing is pressed in the sheet, because a refresh of the page's own can close it first.
   await more.click();
   await expect(sheet).toBeVisible();
   await page.context().clearCookies();
-  await sheet.getByRole("link", { name: "Profile", exact: true }).click();
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
   await expect(page).toHaveURL(/\/sign-in/);
+  await expect(page.getByRole("heading", { name: "Your people are here.", exact: true })).toBeVisible();
   await expectUsablePage(page);
+});
+
+test("without a tab bar, the toast, an update notice, focus and the page's end clear a tray above the home indicator", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 700 });
+  await signUp(page, "tray-inset@example.test");
+  await page.goto("/communities");
+  await expect(page.getByRole("heading", { name: "Your Communities", level: 1 })).toBeVisible();
+  await expect(page.locator(".community-mobile-nav")).toHaveCount(0);
+  await addHomeIndicator(page);
+  // No page without a tab bar has a tray yet, so this one gets a tray's markup and the height `Tray` would share.
+  const places = await page.evaluate(() => {
+    const main = document.querySelector("main");
+    const toast = document.querySelector<HTMLElement>(".toast");
+    if (!main || !toast) throw new Error("Expected the page and the toast");
+    main.insertAdjacentHTML("beforeend", `<div style="height: 1500px"></div><button id="control">Control</button><div style="height: 300px"></div>
+      <div class="live-update"><div class="notice">New updates</div></div><p id="end">The end</p><section class="tray">Decision</section>`);
+    toast.textContent = "Saved.";
+    const tray = document.querySelector(".tray");
+    const notice = document.querySelector(".live-update");
+    const control = document.querySelector<HTMLElement>("#control");
+    const end = document.querySelector("#end");
+    if (!tray || !notice || !control || !end) throw new Error("Expected the added elements");
+    document.documentElement.style.setProperty("--tray-height", `${tray.getBoundingClientRect().height}px`);
+    const bottom = (element: Element) => element.getBoundingClientRect().bottom;
+    window.scrollTo(0, 0);
+    const overlay = { toast: bottom(toast), notice: bottom(notice) };
+    control.scrollIntoView({ block: "nearest" });
+    const focused = bottom(control);
+    window.scrollTo(0, document.documentElement.scrollHeight);
+    const box = tray.getBoundingClientRect();
+    return { ...overlay, focused, end: bottom(end), trayTop: box.top, trayBottom: box.bottom };
+  });
+  expect(places.trayBottom, "the tray itself clears the home indicator").toBeLessThanOrEqual(700 - 34);
+  for (const name of ["toast", "notice", "focused", "end"] as const) expect(places[name], name).toBeLessThanOrEqual(places.trayTop);
+});
+
+test("the page behind a sheet holds still at every width, and does not jump where scrollbars take room", async ({ playwright, baseURL }) => {
+  // Playwright hides scrollbars unless asked not to.
+  const browser = await playwright.chromium.launch({ ignoreDefaultArgs: ["--hide-scrollbars"] });
+  try {
+    const page = await browser.newPage({ baseURL: baseURL ?? "", viewport: { width: 600, height: 500 } });
+    await signUp(page, "sheet-scrollbar@example.test");
+    const community = await createCommunityWithApi(page, "Sheet Scrollbar", "Scrollbar owner");
+    await page.goto(`/c/${community.slug}/home`);
+    await expect(page.getByRole("heading", { name: "Next Meetup", exact: true })).toBeVisible();
+    const width = () => page.evaluate(() => document.querySelector("main")?.getBoundingClientRect().width);
+    const more = page.getByRole("button", { name: "More", exact: true });
+    const filler = await page.addStyleTag({ content: "main > :last-child { margin-bottom: 1500px; }" });
+    expect(await page.evaluate(() => window.innerWidth - document.documentElement.clientWidth), "the scrollbar takes room").toBeGreaterThan(0);
+    const scrolling = await width();
+    await more.click();
+    await expect(page.locator("html")).toHaveCSS("overflow-y", "hidden");
+    expect(await width()).toBe(scrolling);
+    await page.keyboard.press("Escape");
+    // A page too short for a scrollbar gets no empty space for one.
+    await filler.evaluate((style) => { if (style instanceof Element) style.remove(); });
+    await page.setViewportSize({ width: 600, height: 4000 });
+    expect(await page.evaluate(() => window.innerWidth - document.documentElement.clientWidth)).toBe(0);
+    const short = await width();
+    await more.click();
+    expect(await width()).toBe(short);
+    await page.keyboard.press("Escape");
+    // Wider screens have no sheet in the shell yet, so one is added as `Sheet` renders it.
+    await page.setViewportSize({ width: 1000, height: 500 });
+    await page.addStyleTag({ content: "main > :last-child { margin-bottom: 1500px; }" });
+    await page.evaluate(() => {
+      document.body.insertAdjacentHTML("beforeend", `<dialog class="confirm-dialog sheet">A short list</dialog>`);
+      document.querySelector<HTMLDialogElement>("body > dialog.sheet")?.showModal();
+    });
+    await page.mouse.move(40, 300);
+    await page.mouse.wheel(0, 600);
+    await page.evaluate(() => new Promise((resolve) => { requestAnimationFrame(() => requestAnimationFrame(resolve)); }));
+    expect(await page.evaluate(() => window.scrollY)).toBe(0);
+    await expect(page.locator("html")).toHaveCSS("overflow-y", "hidden");
+  } finally {
+    await browser.close();
+  }
 });

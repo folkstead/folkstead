@@ -350,7 +350,8 @@ need the same thing.
   in the page. Render at most one, right after the facts it asks about, so
   assistive technology meets it there. Give it a `label` that names the
   decision. It keeps room for itself at the end of the page, when focus scrolls,
-  and under the toast, so never add spacing for it. Do not put it inside
+  and under the toast, above the bottom bar or the home indicator, so never add
+  spacing for it. Do not put it inside
   anything with a `transform` or a `filter`.
 
 ## Feedback and States

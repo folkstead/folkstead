@@ -89,7 +89,11 @@ export function ModalDialog({ labelledBy, onClose, wide, sheet = false, id, open
   useLayoutEffect(() => {
     const node = dialog.current;
     const openedBy = opener?.current ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null);
-    if (node && !node.open) node.showModal();
+    if (node && !node.open) {
+      // Before the sheet's styles hold the page still, which takes its scrollbar away.
+      if (sheet) node.toggleAttribute("data-page-scrollbar", window.innerWidth > document.documentElement.clientWidth);
+      node.showModal();
+    }
     const stopFollowing = node ? followVisualViewport(node) : undefined;
     // Closing the dialog some other way must leave the page usable.
     return () => {

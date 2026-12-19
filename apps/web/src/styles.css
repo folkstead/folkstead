@@ -259,7 +259,7 @@ main { --main-start: 16px; padding-top: var(--main-start); }
 @media (max-width: 620px) {
   /* The tab bar's height, from community-frame.tsx. Until it is measured: 1px border + 4px top padding + 52px items + bottom inset. */
   :root:has(.community-mobile-nav) { --bottom-bar: var(--tab-bar-height, calc(57px + max(4px, env(safe-area-inset-bottom)))); scroll-padding-bottom: calc(var(--bottom-bar) + var(--tray-room) + 12px); }
-  .shell { padding-bottom: calc(40px + var(--tray-room)); }
+  .shell { padding-bottom: max(40px, calc(var(--bottom-bar) + var(--tray-room) + 16px)); }
   .shell:has(.community-mobile-nav) { padding-bottom: calc(var(--bottom-bar) + var(--tray-room) + 16px); }
   /* Chat docks its composer to the bottom bar with no gap. */
   .shell:has(.chat-page:not(.chat-search-page)):has(.community-mobile-nav) { padding-bottom: var(--bottom-bar); }

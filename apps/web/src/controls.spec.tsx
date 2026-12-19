@@ -669,6 +669,34 @@ describe("Tray", () => {
     }
   });
 
+  it("is in the page from its first render when the keyboard is already open, and moves nothing", () => {
+    // The part of the style sheet that makes a tray float.
+    const style = document.createElement("style");
+    style.textContent = ".tray:not([data-in-page]) { position: fixed; }";
+    document.head.append(style);
+    const shared = vi.spyOn(document.documentElement.style, "setProperty");
+    const scrolled = vi.fn();
+    const view = render(<form><input aria-label="Place" /></form>);
+    try {
+      const input = view.container.querySelector("input");
+      if (!input) throw new Error("Missing field");
+      input.scrollIntoView = scrolled;
+      // Behind a tray at the bottom of the screen.
+      vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 300, 300, 50));
+      input.focus();
+      viewport.resize(360);
+      view.rerender(form);
+      expect(inPage(view.container)).toBe(true);
+      expect(shared.mock.calls.filter(([property]) => property === "--tray-height")).toEqual([]);
+      expect(scrolled).not.toHaveBeenCalled();
+      viewport.resize(640);
+      expect(shared.mock.calls.filter(([property]) => property === "--tray-height")).toEqual([["--tray-height", "50px"]]);
+    } finally {
+      view.cleanup();
+      style.remove();
+    }
+  });
+
   it("stays put for a pinch zoom, a browser bar, and a shorter window with no field in use", () => {
     const view = render(form);
     try {

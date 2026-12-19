@@ -209,7 +209,7 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--primary); }
 .clamp-2 { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 
 /* Toast: the shared save confirmation. */
-.toast { position: fixed; z-index: 5; left: 50%; bottom: calc(24px + var(--bottom-bar, 0px) + var(--tray-room)); display: inline-flex; align-items: center; gap: 8px; width: max-content; max-width: calc(100vw - 32px); margin: 0; padding: 10px 16px; border-radius: var(--radius-full); background: var(--foreground); color: var(--background); font: 600 .875rem/1.3 var(--font-sans); box-shadow: var(--elevation-3); pointer-events: none; transform: translateX(-50%); }
+.toast { position: fixed; z-index: 5; left: 50%; bottom: calc(24px + var(--bottom-bar) + var(--tray-room)); display: inline-flex; align-items: center; gap: 8px; width: max-content; max-width: calc(100vw - 32px); margin: 0; padding: 10px 16px; border-radius: var(--radius-full); background: var(--foreground); color: var(--background); font: 600 .875rem/1.3 var(--font-sans); box-shadow: var(--elevation-3); pointer-events: none; transform: translateX(-50%); }
 .toast::before { content: ""; flex: none; width: 16px; height: 16px; background: currentColor; -webkit-mask: var(--toast-check) center / contain no-repeat; mask: var(--toast-check) center / contain no-repeat; --toast-check: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 8.5l3.2 3.2L13 4.8'/%3E%3C/svg%3E"); }
 .toast:empty { opacity: 0; transform: translate(-50%, 8px); padding: 0; background: none; box-shadow: none; }
 .toast:empty::before { content: none; }
@@ -260,14 +260,15 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--primary); }
 /*
  * Tray: the page's one decision. A panel in the page, which floats above the tab bar on phones while no on-screen keyboard is
  * open. Tray shares its height as --tray-height while it floats or sticks, and the page, the toast and focus keep
- * --tray-room free for it. --bottom-bar is what the app shell keeps at the bottom of the screen.
+ * --tray-room free for it. --bottom-bar is what
+ * the app shell keeps at the bottom of the screen: its tab bar, or the home indicator where there is none.
  */
-:root { --tray-gap: 10px; --tray-room: calc(var(--tray-height, calc(-1 * var(--tray-gap))) + var(--tray-gap)); scroll-padding-bottom: calc(var(--bottom-bar, 0px) + var(--tray-room)); }
+:root { --bottom-bar: env(safe-area-inset-bottom, 0px); --tray-gap: 10px; --tray-room: calc(var(--tray-height, calc(-1 * var(--tray-gap))) + var(--tray-gap)); scroll-padding-bottom: calc(var(--bottom-bar) + var(--tray-room)); }
 .tray { padding: var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-xl); background: var(--popover); box-shadow: var(--elevation-1); }
 
 /* The save bar sticks to the bottom of a wider screen, because the form it saves can be long. */
 .save-bar { display: grid; gap: var(--space-2); padding-inline-start: var(--space-4); }
-.save-bar:not([data-in-page]) { position: sticky; z-index: 3; bottom: var(--tray-gap); box-shadow: var(--elevation-3); }
+.save-bar:not([data-in-page]) { position: sticky; z-index: 3; bottom: calc(var(--bottom-bar) + var(--tray-gap)); box-shadow: var(--elevation-3); }
 .save-bar-messages { display: grid; gap: var(--space-2); }
 .save-bar-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-4); }
 .save-bar-status { display: inline-flex; align-items: center; gap: 8px; margin: 0; font-size: .875rem; font-weight: 600; }
@@ -285,7 +286,10 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--primary); }
 }
 
 /* Sheet: choices over the page. A centered dialog, and a bottom sheet on phones. */
-.sheet { --badge-behind: var(--popover); width: min(28rem, 100% - 2rem); max-width: none; padding: 0 var(--space-3) var(--dialog-padding-end); border-radius: var(--radius-xl); background: var(--popover); scroll-padding-block: 64px var(--space-3); }
+.sheet { --badge-behind: var(--popover); width: min(28rem, 100% - 2rem); max-width: none; padding: 0 var(--space-3) var(--dialog-padding-end); border-radius: var(--radius-xl); background: var(--popover); scroll-padding-block: 64px var(--dialog-padding-end); }
+/* The page behind a sheet holds still. Tied to the open sheet, so nothing can leave it locked. A scrollbar that took room keeps it. */
+:root:has(.sheet[open]) { overflow: hidden; }
+:root:has(.sheet[open][data-page-scrollbar]) { scrollbar-gutter: stable; }
 .sheet[open] { gap: 0; }
 .sheet::backdrop { background: rgb(0 0 0 / 45%); }
 .sheet-header { position: sticky; z-index: 2; top: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0 var(--space-2); padding-block: var(--space-2) var(--space-1); background: var(--popover); }
@@ -304,12 +308,10 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--primary); }
 .sheet-rows a[aria-current="page"], .sheet-rows a[aria-current="page"] > svg { color: var(--primary); }
 
 @media (max-width: 620px) {
-  .tray:not([data-in-page]) { position: fixed; z-index: 3; right: max(10px, env(safe-area-inset-right)); bottom: calc(max(var(--bottom-bar, 0px), env(safe-area-inset-bottom)) + var(--tray-gap)); left: max(10px, env(safe-area-inset-left)); max-height: 60dvh; overflow-y: auto; overscroll-behavior: contain; box-shadow: var(--elevation-3); }
+  .tray:not([data-in-page]) { position: fixed; z-index: 3; right: max(10px, env(safe-area-inset-right)); bottom: calc(var(--bottom-bar) + var(--tray-gap)); left: max(10px, env(safe-area-inset-left)); max-height: 60dvh; overflow-y: auto; overscroll-behavior: contain; box-shadow: var(--elevation-3); }
   .save-bar-row > .row { flex: 1 1 auto; justify-content: flex-end; }
   .sheet { --dialog-padding-end: max(var(--space-3), env(safe-area-inset-bottom)); inset: auto 0 var(--dialog-viewport-bottom, 0px); margin: 0; width: 100%; max-height: min(78dvh, var(--dialog-visible-height) * .9); border-width: 1px 0 0; border-radius: var(--radius-xl) var(--radius-xl) 0 0; }
   .sheet-grab { display: block; grid-column: 1 / -1; width: 36px; height: 4px; margin-inline: auto; border-radius: var(--radius-full); background: var(--border-strong); }
-  /* The page behind a sheet holds still. Tied to the open sheet, so nothing can leave it locked. */
-  :root:has(.sheet[open]) { overflow: hidden; }
 }
 @media (max-width: 620px) and (prefers-reduced-motion: no-preference) {
   .sheet { animation: sheet-enter var(--duration-slow) var(--ease-standard); }
