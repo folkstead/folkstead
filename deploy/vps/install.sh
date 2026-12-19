@@ -1,0 +1,106 @@
+#!/usr/bin/env bash
+# Run as root from a reviewed Folkstead checkout on the shared VPS.
+set -euo pipefail
+umask 022
+
+die() {
+  printf 'install.sh: %s\n' "$*" >&2
+  exit 1
+}
+
+ensure_shared_swap() {
+  local active entry current temp
+  local swap=/swapfile fstab=/etc/fstab config=/etc/sysctl.d/90-shared-server-swap.conf
+  active=$(swapon --show --noheadings --raw --output NAME,TYPE)
+  [[ -z $active || $active == "$swap file" ]] || die "expected only $swap as active swap"
+  [[ ! -L $swap && ! -L $fstab && ! -L $config && -f $fstab ]] ||
+    die "inspect $swap, $fstab and $config before configuring swap"
+  entry=$(awk -v path="$swap" '
+    /^[[:space:]]*#/ { next }
+    $1 == path || $3 == "swap" {
+      if ($1 != path || $3 != "swap" || ++count > 1 || $4 ~ /(^|,)noauto(,|$)/) exit 1
+      print "present"
+    }
+  ' "$fstab") || die "inspect the existing swap entries in $fstab"
+  current=$(sysctl -n vm.swappiness)
+  if [[ -e $config ]]; then
+    if [[ ! -f $config ]] || ! grep -Eq '^[[:space:]]*vm\.swappiness[[:space:]]*=[[:space:]]*10[[:space:]]*$' "$config"; then
+      die "inspect the existing shared swap settings in $config"
+    fi
+  fi
+
+  if [[ $active ]]; then
+    [[ -f $swap && $(stat -c %u:%a "$swap") == 0:600 && $(stat -c %s "$swap") -ge 2147483648 ]] ||
+      die "expected a root-owned $swap of at least 2 GiB with mode 0600"
+    [[ $current == 10 || -f $config ]] || die "existing active swap expects vm.swappiness=10"
+  else
+    [[ ! -e $swap && ! $entry ]] || die "inactive swap setup; inspect $swap and $fstab before retrying"
+    temp=$(mktemp "$swap.XXXXXX")
+    if ! fallocate -l 2147483648 "$temp" || ! mkswap "$temp" >/dev/null || ! ln -T "$temp" "$swap"; then
+      rm -f -- "$temp"
+      die "cannot create the shared 2 GiB swap file"
+    fi
+    rm -- "$temp"
+  fi
+
+  if [[ ! -e $config ]]; then
+    (set -o noclobber; printf 'vm.swappiness=10\n' >"$config")
+  fi
+  if [[ $current != 10 ]]; then sysctl -p "$config"; fi
+  if [[ ! $active ]]; then
+    swapon "$swap" || die "cannot activate $swap; inspect the file before retrying"
+  fi
+  if [[ ! $entry ]]; then printf '\n%s none swap sw 0 0\n' "$swap" >>"$fstab"; fi
+}
+
+ensure_user() {
+  local name=$1 home=$2 shell=$3 account
+  if ! account=$(getent passwd "$name"); then
+    useradd --system --user-group --no-create-home --home-dir "$home" --shell "$shell" "$name"
+    return
+  fi
+  [[ $(id -gn "$name") == "$name" && $account == *":$home:$shell" ]] ||
+    die "existing account $name has unexpected settings"
+}
+
+ensure_dir() {
+  local path=$1 owner=$2 group=$3 mode=$4
+  [[ ! -L $path ]] || die "refusing to follow $path"
+  install -d -o "$owner" -g "$group" -m "$mode" "$path"
+}
+
+main() {
+  local here user
+  [[ $EUID -eq 0 && $# -eq 0 ]] || die "usage: sudo bash deploy/vps/install.sh"
+  here=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+  [[ -f $here/folkstead.service && -f $here/egress.nft && -f $here/../gce/activate-release.sh ]] ||
+    die "run from a checkout with deploy/vps and deploy/gce"
+
+  exec 9>/run/lock/folkstead-vps-install.lock
+  flock -n 9 || die "another Folkstead installer is running"
+  ensure_shared_swap
+  getent group folkstead-data >/dev/null || groupadd --system folkstead-data
+  ensure_user folkstead /var/lib/folkstead /usr/sbin/nologin
+  ensure_user folkstead-backup /var/lib/folkstead /usr/sbin/nologin
+  ensure_user folkstead-deploy /opt/folkstead /bin/sh
+  [[ $(id -Gn folkstead-deploy) == folkstead-deploy ]] ||
+    die "folkstead-deploy must have only its own group"
+  for user in folkstead folkstead-backup; do
+    if ! id -nG "$user" | tr ' ' '\n' | grep -Fx folkstead-data >/dev/null; then
+      usermod -a -G folkstead-data "$user"
+    fi
+  done
+
+  ensure_dir /opt/folkstead root root 0755
+  ensure_dir /opt/folkstead/releases folkstead-deploy folkstead 2750
+  ensure_dir /var/lib/folkstead folkstead folkstead-data 2770
+  ensure_dir /etc/folkstead root folkstead 0750
+  install -d -m 0755 /usr/local/libexec
+  install -o root -g root -m 0644 "$here/../gce/activate-release.sh" /usr/local/libexec/folkstead-activate
+  install -o root -g root -m 0644 "$here/egress.nft" /etc/folkstead/egress.nft
+  install -o root -g root -m 0644 "$here/folkstead.service" /etc/systemd/system/folkstead.service
+  systemctl daemon-reload
+  systemctl enable folkstead.service
+}
+
+main "$@"
