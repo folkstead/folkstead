@@ -62,7 +62,7 @@ test("two phones with Meetups open see each other's changes without reloading, a
     await maybe.check();
     const before = await maybe.boundingBox();
     await page.getByRole("button", { name: "Confirm meetup" }).click();
-    const update = mae.locator(".meetup-update");
+    const update = mae.locator(".live-update");
     await expect(update).toContainText("This meetup was updated.");
     expect((await page.request.patch(`${api}/${id}`, { headers: headers(), data: { ...plan, title: "Seed and plant swap", expectedVersion: 2 } })).status()).toBe(200);
     await expect(page.getByRole("heading", { name: "Seed and plant swap" })).toBeVisible();
@@ -87,7 +87,7 @@ test("two phones with Meetups open see each other's changes without reloading, a
     const title = page.getByLabel("Title", { exact: true });
     await title.fill("My unsaved title");
     expect((await page.request.patch(`${api}/${id}`, { headers: headers(), data: { ...plan, title: "Renamed elsewhere", expectedVersion: 3 } })).status()).toBe(200);
-    await expect(page.locator(".meetup-update")).toContainText("This meetup was updated.");
+    await expect(page.locator(".live-update")).toContainText("This meetup was updated.");
     await expect(title).toHaveValue("My unsaved title");
     // Nothing is unsaved on the other phone, so it simply follows.
     await expect(mae.getByRole("heading", { name: "Renamed elsewhere" })).toBeVisible();

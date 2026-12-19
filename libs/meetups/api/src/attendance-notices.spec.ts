@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { and, eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, expect, it } from "vitest";
-import { ScheduledPosts } from "#platform/api";
+import { CommunityWakeups, ScheduledPosts } from "#platform/api";
 import type { AutomaticPost, AutomaticPostCommunity, AutomaticPosts, AutomaticPostWithdrawal } from "#platform/api";
 import { openFeatureTestApp } from "#platform/api-testing";
 import type { FeatureTestApp } from "#platform/api-testing";
@@ -25,12 +25,13 @@ const delayMs = 1_000;
 const start = new Date("2030-01-01T12:00:00Z");
 const at = (ms: number) => new Date(start.getTime() + ms);
 let app: FeatureTestApp;
+const wakeups = new CommunityWakeups();
 let scheduled: ScheduledPosts;
 let notices: AttendanceNotices;
 
 beforeAll(async () => {
   app = await openFeatureTestApp(() => []);
-  scheduled = new ScheduledPosts(app.db, recording);
+  scheduled = new ScheduledPosts(app.db, recording, wakeups);
   notices = new AttendanceNotices(scheduled, recording, delayMs);
 });
 afterAll(async () => {

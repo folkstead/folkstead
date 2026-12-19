@@ -7,13 +7,12 @@ import type { MeetupCancellation, MeetupDetail } from "@folkstead/contracts/meet
 import { MeetupScope } from "./meetup-scope";
 import { Button, InlineError, Notice, PageHeader } from "@folkstead/ui/controls";
 import { IconTile } from "@folkstead/ui/icons";
-import { api, isNative, NoticeContext, urls, useLoad } from "#platform/web";
+import { api, isNative, NoticeContext, UnsavedContext, UpdateNotice, urls, useLivePage, useLoad, useUnsaved } from "#platform/web";
 import type { OnDemand } from "#platform/web";
 import { stageChatMeetup } from "#messaging/web/shell";
 import { formatMeetupCalendar } from "./meetup-calendar";
 import { answerLabels, declineReasonLabels, meetupCompleted, MeetupStatus, MeetupTime, modeLabels } from "./meetup-time";
 import { useDeviceCalendar } from "./device-calendar/use-device-calendar";
-import { UnsavedContext, UpdateNotice, useLiveMeetup, useUnsaved } from "./meetup-live";
 import { meetupPath, useMeetupResource, useMeetupWrite } from "./resource";
 import { UsualTimesReminderLine } from "#usual-times/web";
 import { MeetupPhotosPanel } from "./meetup-photos";
@@ -35,7 +34,7 @@ export function MeetupDetails({ community, initial, account, messageAction }: {
   const chatOn = hasFeature(community, "chat");
   const resource = useMeetupResource(initial, path, meetupDetailSchema);
   const { data: meetup, unavailable, refresh, refreshing, refreshError, denyAccess } = resource;
-  const { report, unsaved } = useLiveMeetup(resource);
+  const { report, unsaved } = useLivePage("meetups", resource);
   const [cancelling, setCancelling] = useState<{ version: number; following: boolean }>();
   const [attempt, setAttempt] = useState<{ transition: Transition; version: number; following: boolean }>();
   const action = useMeetupWrite(denyAccess);

@@ -2,6 +2,7 @@ import { Inject, Injectable, Module } from "@nestjs/common";
 import type { DynamicModule, OnApplicationBootstrap, OnModuleDestroy } from "@nestjs/common";
 import { AUTOMATIC_POSTS, quietAutomaticPosts } from "./automatic-posts.js";
 import type { AutomaticPosts } from "./automatic-posts.js";
+import { CommunityWakeups, CommunityWakeupsModule } from "./community-wakeups.js";
 import { DATABASE } from "./database.js";
 import type { Database } from "./database.js";
 
@@ -18,7 +19,7 @@ export interface ScheduledPostSource {
   /**
    * Posts what is due at `now`, inside an immediate transaction. Re-read the community's switches
    * here, at the moment of posting (decision 19). Settle what came due even when nothing posts. Returns the communities it
-   * posted to, so their feeds wake.
+   * posted to, so their feeds and open Home pages wake.
    */
   publishDue(tx: Transaction, now: Date): Iterable<string>;
 }
@@ -36,6 +37,7 @@ export class ScheduledPosts implements OnApplicationBootstrap, OnModuleDestroy {
   constructor(
     @Inject(DATABASE) private readonly db: Database,
     @Inject(AUTOMATIC_POSTS) private readonly posts: AutomaticPosts,
+    @Inject(CommunityWakeups) private readonly wakeups: CommunityWakeups,
   ) {}
 
   register(source: ScheduledPostSource) {
@@ -55,7 +57,7 @@ export class ScheduledPosts implements OnApplicationBootstrap, OnModuleDestroy {
 
   /**
    * Publishes what each source has due at `now` (each in its own immediate transaction, so one failing source never
-   * blocks another), wakes the feeds that gained a post, and re-arms the timer. Returns how many communities it posted to.
+   * blocks another), wakes the feeds that gained a post and Home, and re-arms the timer. Returns how many communities it posted to.
    */
   publishDue(now = new Date()) {
     const posted = new Set<string>();
@@ -66,6 +68,7 @@ export class ScheduledPosts implements OnApplicationBootstrap, OnModuleDestroy {
         for (const communityId of communities) {
           posted.add(communityId);
           this.posts.wake(communityId);
+          this.wakeups.notify(communityId, "home");
         }
       } catch (error) {
         failures.push(error);
@@ -122,7 +125,7 @@ export class ScheduledPostsModule {
   static register(db: Database, posts: DynamicModule = quietAutomaticPosts()): DynamicModule {
     return {
       module: ScheduledPostsModule,
-      imports: [posts],
+      imports: [posts, CommunityWakeupsModule],
       providers: [{ provide: DATABASE, useValue: db }, ScheduledPosts],
       exports: [ScheduledPosts, posts],
     };

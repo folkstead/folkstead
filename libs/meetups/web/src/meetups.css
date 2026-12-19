@@ -150,9 +150,3 @@
 }
 .meetup-photo-actions textarea { color: var(--foreground); background: var(--background); }
 .meetup-photo-actions .button { background: transparent; }
-/* After the page's content and stuck to the bottom of the screen, above the phone bar, so an update never moves a draft. */
-.meetup-update { position: sticky; z-index: 1; bottom: var(--space-3); }
-.meetup-update > .notice { margin-top: var(--space-4); box-shadow: var(--elevation-2); }
-@media (max-width: 620px) {
-  .shell:has(.community-mobile-nav) .meetup-update { bottom: calc(64px + env(safe-area-inset-bottom) + var(--space-3)); }
-}

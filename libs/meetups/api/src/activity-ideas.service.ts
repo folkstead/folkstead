@@ -3,7 +3,7 @@ import { ConflictException, Inject, Injectable, NotFoundException } from "@nestj
 import { and, count, desc, eq, exists, gt, inArray, isNull, notInArray, sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 import type { ActivityIdea } from "#contracts/activity-idea";
-import { activeCommunityMember, DATABASE, MEMBER_BLOCKS, MembershipGuard, requireFeature } from "#platform/api";
+import { activeCommunityMember, CommunityWakeups, DATABASE, MEMBER_BLOCKS, MembershipGuard, requireFeature } from "#platform/api";
 import type { Database, MemberBlocks } from "#platform/api";
 import { membership, user } from "#platform/api/schema";
 import { activityIdea, activityIdeaInterest } from "./schema.js";
@@ -52,6 +52,7 @@ export class ActivityIdeasService {
     @Inject(MembershipGuard) private readonly memberships: MembershipGuard,
     @Inject(MEMBER_BLOCKS) private readonly blocks: MemberBlocks,
     @Inject(MEETUP_CHAT) private readonly chat: MeetupChat,
+    @Inject(CommunityWakeups) private readonly wakeups: CommunityWakeups,
   ) {}
 
   private access(accountId: string, communityId: string) {
@@ -143,14 +144,14 @@ export class ActivityIdeasService {
   }
 
   create(accountId: string, communityId: string, operationKey: string, fingerprint: string, input: Pick<Idea, "title" | "description">) {
-    const { id, changed } = this.db.transaction((tx) => {
+    const { id, changed, created } = this.db.transaction((tx) => {
       const actor = this.access(accountId, communityId);
       const original = tx.select({ id: activityIdea.id, fingerprint: activityIdea.createFingerprint }).from(activityIdea).where(and(
         eq(activityIdea.communityId, communityId), eq(activityIdea.authorId, actor.id), eq(activityIdea.createOperationKey, operationKey),
       )).get();
       if (original) {
         if (original.fingerprint !== fingerprint) throw new ConflictException({ code: "ACTIVITY_IDEA_OPERATION_CONFLICT" });
-        return { id: original.id, changed: false };
+        return { id: original.id, changed: false, created: false };
       }
       const id = randomUUID();
       const now = new Date();
@@ -158,9 +159,10 @@ export class ActivityIdeasService {
         ...input, id, communityId, authorId: actor.id, createdAt: now, expiresAt: new Date(now.getTime() + lifetime),
         createOperationKey: operationKey, createFingerprint: fingerprint,
       }).run();
-      return { id, changed: this.chat.roundupChanged(tx, communityId, now) };
+      return { id, changed: this.chat.roundupChanged(tx, communityId, now), created: true };
     }, { behavior: "immediate" });
     if (changed) this.chat.wake(communityId);
+    if (created) this.wakeups.notify(communityId, "activity-ideas", "home");
     return { id };
   }
 
@@ -175,15 +177,18 @@ export class ActivityIdeasService {
   }
 
   interest(accountId: string, communityId: string, id: string, interested: boolean) {
-    return this.db.transaction((tx) => {
+    const changed = this.db.transaction((tx) => {
       const actor = this.access(accountId, communityId);
       this.requireOpen(this.find(tx, actor, id), new Date());
-      if (interested) tx.insert(activityIdeaInterest).values({ communityId, ideaId: id, memberId: actor.id }).onConflictDoNothing().run();
-      else tx.delete(activityIdeaInterest).where(and(
-        eq(activityIdeaInterest.communityId, communityId), eq(activityIdeaInterest.ideaId, id), eq(activityIdeaInterest.memberId, actor.id),
-      )).run();
-      return { id };
+      const saved = interested
+        ? tx.insert(activityIdeaInterest).values({ communityId, ideaId: id, memberId: actor.id }).onConflictDoNothing().run()
+        : tx.delete(activityIdeaInterest).where(and(
+          eq(activityIdeaInterest.communityId, communityId), eq(activityIdeaInterest.ideaId, id), eq(activityIdeaInterest.memberId, actor.id),
+        )).run();
+      return saved.changes > 0;
     }, { behavior: "immediate" });
+    if (changed) this.wakeups.notify(communityId, "activity-ideas", "home");
+    return { id };
   }
 
   private changeOpen(tx: Transaction, idea: Idea, now: Date, expectedVersion: number, changes: Pick<Partial<Idea>, "organizerId" | "closedAt" | "meetupId">) {
@@ -195,37 +200,42 @@ export class ActivityIdeasService {
   }
 
   volunteer(accountId: string, communityId: string, id: string, volunteering: boolean, expectedVersion: number) {
-    return this.db.transaction((tx) => {
+    const changed = this.db.transaction((tx) => {
       const actor = this.access(accountId, communityId);
       const idea = this.find(tx, actor, id);
       const now = new Date();
       this.requireOpen(idea, now);
       const current = idea.organizerId;
       // A claim can be replayed only while it is still the change at the next version.
-      if (volunteering && current === actor.id && idea.version === expectedVersion + 1) return { id };
+      if (volunteering && current === actor.id && idea.version === expectedVersion + 1) return false;
       if (current && current !== actor.id && (!volunteering
         || (this.organizers(tx, communityId, [current]).has(current) && !this.blocks.blockedWith(tx, communityId, current).has(idea.authorId)))) {
         throw new ConflictException({ code: "ACTIVITY_IDEA_ORGANIZER_TAKEN", message: "Another member has offered to organize this idea." });
       }
       if (idea.version !== expectedVersion) throw stale();
       const organizerId = volunteering ? actor.id : null;
-      if (organizerId !== current) this.changeOpen(tx, idea, now, expectedVersion, { organizerId });
-      return { id };
+      if (organizerId === current) return false;
+      this.changeOpen(tx, idea, now, expectedVersion, { organizerId });
+      return true;
     }, { behavior: "immediate" });
+    // Home does not show who organizes an idea.
+    if (changed) this.wakeups.notify(communityId, "activity-ideas");
+    return { id };
   }
 
   close(accountId: string, communityId: string, id: string, expectedVersion: number) {
-    const changed = this.db.transaction((tx) => {
+    const { closed, changed } = this.db.transaction((tx) => {
       const actor = this.access(accountId, communityId);
       const idea = this.find(tx, actor, id);
       if (idea.authorId !== actor.id) throw missing();
       const now = new Date();
-      if (state(idea, now) === "closed" && idea.version === expectedVersion + 1) return false;
+      if (state(idea, now) === "closed" && idea.version === expectedVersion + 1) return { closed: false, changed: false };
       this.requireOpen(idea, now);
       this.changeOpen(tx, idea, now, expectedVersion, { closedAt: now });
-      return this.chat.roundupChanged(tx, communityId, now);
+      return { closed: true, changed: this.chat.roundupChanged(tx, communityId, now) };
     }, { behavior: "immediate" });
     if (changed) this.chat.wake(communityId);
+    if (closed) this.wakeups.notify(communityId, "activity-ideas", "home");
     return { id };
   }
 

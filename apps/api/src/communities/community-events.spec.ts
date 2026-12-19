@@ -3,14 +3,14 @@ import { eq } from "drizzle-orm";
 import sharp from "sharp";
 import { afterAll, afterEach, beforeAll, expect, it, vi } from "vitest";
 import { z } from "zod";
-import { communityLiveEventSchema } from "#contracts/community-live";
-import type { CommunityLiveEvent } from "#contracts/community-live";
+import type { CommunityLiveEvent, CommunityLiveTopic } from "#contracts/community-live";
 import { meetupDetailSchema, meetupSeriesEditPreviewSchema, meetupWriteResultSchema } from "#contracts/meetup";
 import { meetupBallotDetailSchema, meetupBallotWriteResultSchema } from "#meetups/contracts";
 import { meetup } from "../db/schema.js";
 import { blockBetween, setSwitches } from "../testing/community-world.js";
 import { openDirectFixture } from "../testing/direct-messages.js";
 import type { DirectFixture, DirectName } from "../testing/direct-messages.js";
+import { connected, eventsPath, hears, listening, quiet, reading } from "../testing/live-stream.js";
 import { openTestApp } from "../testing/test-app.js";
 
 let f: DirectFixture;
@@ -19,69 +19,9 @@ beforeAll(async () => { f = await openDirectFixture("community-events"); });
 afterAll(async () => f?.close());
 afterEach(() => { vi.useRealTimers(); });
 
-const connected: CommunityLiveEvent = { topic: null };
+/** What a change to a Meetup wakes: the open Meetup pages, and Home. */
+const changed: readonly CommunityLiveTopic[] = ["meetups", "home"];
 const meetupsChanged: CommunityLiveEvent = { topic: "meetups" };
-/** Long enough for a wakeup that should not come to have come. */
-const quiet = 300;
-
-const eventsPath = (communityId = f.communityId) => `/api/communities/${communityId}/events`;
-
-/** Reads whole events, keeping one read in flight across timeouts so nothing is lost. */
-function reading(response: Response) {
-  expect(response.status).toBe(200);
-  expect(response.headers.get("content-type")).toContain("text/event-stream");
-  const reader = response.body?.getReader();
-  if (!reader) throw new Error("Expected an SSE body");
-  const decoder = new TextDecoder();
-  let buffer = "";
-  let received = "";
-  let pending: Promise<ReadableStreamReadResult<Uint8Array>> | undefined;
-  return {
-    get received() { return received; },
-    async next(timeout = 2_000): Promise<CommunityLiveEvent | "closed" | "timeout"> {
-      for (;;) {
-        const boundary = buffer.indexOf("\n\n");
-        if (boundary >= 0) {
-          const raw = buffer.slice(0, boundary);
-          buffer = buffer.slice(boundary + 2);
-          const data = raw.split("\n").find((line) => line.startsWith("data: "));
-          if (!raw.startsWith("event: wakeup") || !data) continue;
-          return communityLiveEventSchema.parse(JSON.parse(data.slice("data: ".length)));
-        }
-        pending ??= reader.read();
-        const result = await Promise.race([pending, new Promise<"timeout">((resolve) => setTimeout(() => resolve("timeout"), timeout))]);
-        if (result === "timeout") return "timeout";
-        pending = undefined;
-        if (result.done) return "closed";
-        const text = decoder.decode(result.value, { stream: true });
-        received += text;
-        buffer += text;
-      }
-    },
-    cancel: () => reader.cancel().catch(() => undefined),
-  };
-}
-
-type Stream = ReturnType<typeof reading>;
-
-/** Opens streams for members of one community, and closes them when the test is done. */
-async function listening<Name extends DirectName>(names: readonly Name[], test: (stream: (name: Name) => Stream) => Promise<void>, communityId = f.communityId) {
-  const streams = new Map<Name, Stream>();
-  try {
-    for (const name of names) {
-      const stream = reading(await f.app.request(eventsPath(communityId), { cookie: f.cookies[name] }));
-      streams.set(name, stream);
-      expect(await stream.next()).toEqual(connected);
-    }
-    await test((name) => {
-      const stream = streams.get(name);
-      if (!stream) throw new Error("No stream for " + name);
-      return stream;
-    });
-  } finally {
-    await Promise.all([...streams.values()].map((stream) => stream.cancel()));
-  }
-}
 
 const meetups = (communityId = f.communityId) => `/api/communities/${communityId}/meetups`;
 const ballots = () => `/api/communities/${f.communityId}/meetup-ballots`;
@@ -123,18 +63,18 @@ async function photoBytes() {
 }
 
 it("opens for active members only and wakes the whole community after a commit with the topic and nothing else", async () => {
-  expect((await f.app.request(eventsPath(), { cookie: f.cookies.bob, method: "HEAD" })).status).toBe(204);
+  expect((await f.app.request(eventsPath(f.communityId), { cookie: f.cookies.bob, method: "HEAD" })).status).toBe(204);
   for (const method of ["GET", "HEAD"]) {
-    expect((await f.app.request(eventsPath(), { method })).status).toBe(401);
+    expect((await f.app.request(eventsPath(f.communityId), { method })).status).toBe(401);
     // Platform staff without a membership, and the owner of another community.
-    expect((await f.app.request(eventsPath(), { cookie: f.cookies.staff, method })).status).toBe(404);
-    expect((await f.app.request(eventsPath(), { cookie: f.cookies.other, method })).status).toBe(404);
+    expect((await f.app.request(eventsPath(f.communityId), { cookie: f.cookies.staff, method })).status).toBe(404);
+    expect((await f.app.request(eventsPath(f.communityId), { cookie: f.cookies.other, method })).status).toBe(404);
     expect((await f.app.request(eventsPath(randomUUID()), { cookie: f.cookies.bob, method })).status).toBe(404);
   }
-  await listening(["alice", "bob"], async (stream) => {
+  await listening(f, ["alice", "bob"], async (stream) => {
     const path = await propose({ title: "Secret supper" });
     for (const name of ["alice", "bob"] as const) {
-      expect(await stream(name).next()).toEqual(meetupsChanged);
+      await hears(stream(name), changed);
       expect(stream(name).received).not.toContain(path.split("/").at(-1));
       expect(stream(name).received).not.toContain("Secret supper");
       expect(stream(name).received).not.toContain(f.communityId);
@@ -146,12 +86,12 @@ it("keeps each community's changes to that community, for a member of both", asy
   const elsewhere = reading(await f.app.request(eventsPath(f.otherCommunityId), { cookie: f.cookies.bob }));
   try {
     expect(await elsewhere.next()).toEqual(connected);
-    await listening(["bob"], async (stream) => {
+    await listening(f, ["bob"], async (stream) => {
       await propose();
-      expect(await stream("bob").next()).toEqual(meetupsChanged);
+      await hears(stream("bob"), changed);
       expect(await elsewhere.next(quiet)).toBe("timeout");
       expect((await send("other", "POST", meetups(f.otherCommunityId), plan)).status).toBe(201);
-      expect(await elsewhere.next()).toEqual(meetupsChanged);
+      await hears(elsewhere, changed);
       expect(await stream("bob").next(quiet)).toBe("timeout");
     });
   } finally {
@@ -160,14 +100,14 @@ it("keeps each community's changes to that community, for a member of both", asy
 });
 
 it("wakes members once for every kind of Meetup change, and not for a refused or repeated one", async () => {
-  await listening(["dave"], async (stream) => {
+  await listening(f, ["dave"], async (stream) => {
     const dave = stream("dave");
-    /** Sends a change, expects one wakeup, then sends the same change again and expects none. */
-    async function change(name: DirectName, method: string, path: string, json: object) {
+    /** Sends a change, expects each topic once, then sends the same change again and expects none. */
+    async function change(name: DirectName, method: string, path: string, json: object, topics = changed) {
       const key = randomUUID();
       const response = await send(name, method, path, json, key);
       expect(response.ok, `${method} ${path}: ${response.status}`).toBe(true);
-      expect(await dave.next(), `${method} ${path}`).toEqual(meetupsChanged);
+      await hears(dave, topics, `${method} ${path}`);
       const repeated = await send(name, method, path, json, key);
       expect(repeated.ok, `repeated ${method} ${path}: ${repeated.status}`).toBe(true);
       expect(await dave.next(quiet), `repeated ${method} ${path}`).toBe("timeout");
@@ -187,13 +127,13 @@ it("wakes members once for every kind of Meetup change, and not for a refused or
     const ballot = { title: "Game night", description: "", planningZone: "UTC", durationMinutes: 90, mode: "in-person", options: [
       { localStart: "2040-02-15T15:00", utcOffsetMinutes: 0 }, { localStart: "2040-02-16T15:00", utcOffsetMinutes: 0 },
     ] };
-    const create = async () => ballots() + "/" + meetupBallotWriteResultSchema.parse(await change("alice", "POST", ballots(), ballot)).id;
+    const create = async () => ballots() + "/" + meetupBallotWriteResultSchema.parse(await change("alice", "POST", ballots(), ballot, ["meetups"])).id;
     const converted = await create();
     const detail = meetupBallotDetailSchema.parse(await (await f.app.request(converted, { cookie: f.cookies.bob })).json());
     const optionId = detail.options[0]?.id;
-    await change("bob", "PUT", converted + "/response", { optionIds: [optionId], expectedVersion: 0 });
+    await change("bob", "PUT", converted + "/response", { optionIds: [optionId], expectedVersion: 0 }, ["meetups"]);
     await change("alice", "POST", converted + "/convert", { optionId, location: "Community room", meetingUrl: "", expectedVersion: 1 });
-    await change("alice", "POST", await create() + "/cancel", { expectedVersion: 1 });
+    await change("alice", "POST", await create() + "/cancel", { expectedVersion: 1 }, ["meetups"]);
   });
 }, 30_000);
 
@@ -201,17 +141,17 @@ it("wakes members for a series edit and not for its preview", async () => {
   const preview = await send("alice", "POST", meetups() + "/series/preview", { ...plan, frequency: "weekly", endDate: "2040-02-12" });
   expect(preview.status).toBe(200);
   const { revision } = z.object({ revision: z.string() }).parse(await preview.json());
-  await listening(["dave"], async (stream) => {
+  await listening(f, ["dave"], async (stream) => {
     const created = await send("alice", "POST", meetups() + "/series", { ...plan, frequency: "weekly", endDate: "2040-02-12", revision });
     expect(created.status).toBe(201);
-    expect(await stream("dave").next()).toEqual(meetupsChanged);
+    await hears(stream("dave"), changed);
     const path = meetups() + "/" + meetupWriteResultSchema.parse(await created.json()).id;
     const { version } = await read("alice", path);
     const draft = { scope: "future", edit: { ...plan, title: "Weekly walk", expectedVersion: version } };
     const review = meetupSeriesEditPreviewSchema.parse(await (await send("alice", "POST", path + "/edit-preview", draft)).json());
     expect(await stream("dave").next(quiet)).toBe("timeout");
     expect((await send("alice", "PATCH", path + "/series-edit", { ...draft, revision: review.revision })).status).toBe(200);
-    expect(await stream("dave").next()).toEqual(meetupsChanged);
+    await hears(stream("dave"), changed);
   });
 });
 
@@ -219,7 +159,7 @@ it("wakes members for a photo added, uploads closed, and a photo removed", async
   const path = await confirmed(["bob"]);
   f.app.db.update(meetup).set({ startAt: new Date() }).where(eq(meetup.id, path.split("/").at(-1) ?? "")).run();
   const body = await photoBytes();
-  await listening(["dave"], async (stream) => {
+  await listening(f, ["dave"], async (stream) => {
     const key = randomUUID();
     const upload = () => f.app.request(path + "/photos", {
       cookie: f.cookies.bob, headers: { "idempotency-key": key, "content-type": "application/octet-stream", "x-photo-consent": "true" }, body,
@@ -240,7 +180,7 @@ it("wakes members for a photo added, uploads closed, and a photo removed", async
 it("tells only the author and the organizer about private feedback, and not the organizer when either blocked the other", async () => {
   const path = await confirmed(["bob", "carol"]);
   f.app.db.update(meetup).set({ startAt: new Date(Date.now() - 60_000) }).where(eq(meetup.id, path.split("/").at(-1) ?? "")).run();
-  await listening(["owner", "alice", "bob", "carol", "dave"], async (stream) => {
+  await listening(f, ["owner", "alice", "bob", "carol", "dave"], async (stream) => {
     const key = randomUUID();
     const note = { body: "Lovely, thank you.", expectedVersion: 0 };
     expect((await send("bob", "PUT", path + "/feedback", note, key)).status).toBe(200);
@@ -265,51 +205,51 @@ it("tells only the members it concerns about a greeting", async () => {
   const change = async (name: DirectName, input: object) => {
     expect((await send(name, "PUT", path + "/welcome", { proposalRevision: 1, ...input })).status).toBe(200);
   };
-  await listening(["owner", "alice", "bob", "carol", "dave"], async (stream) => {
-    async function heardBy(...heard: DirectName[]) {
+  await listening(f, ["owner", "alice", "bob", "carol", "dave"], async (stream) => {
+    async function heardBy(heard: readonly DirectName[], topics: readonly CommunityLiveTopic[] = ["meetups"]) {
       for (const name of ["owner", "alice", "bob", "carol", "dave"] as const) {
-        if (heard.includes(name)) expect(await stream(name).next(), name).toEqual(meetupsChanged);
+        if (heard.includes(name)) await hears(stream(name), topics, name);
       }
       for (const name of ["owner", "alice", "bob", "carol", "dave"] as const) expect(await stream(name).next(quiet), name).toBe("timeout");
     }
     expect((await send("dave", "PUT", path + "/rsvp", rsvp("yes"))).status).toBe(200);
-    await heardBy("owner", "alice", "bob", "carol", "dave");
+    await heardBy(["owner", "alice", "bob", "carol", "dave"], changed);
 
     await change("bob", { action: "volunteer", shareName: true });
-    await heardBy("bob", "owner", "dave");
+    await heardBy(["bob", "owner", "dave"]);
     const offerId = (await welcome("owner"))?.volunteers[0]?.id;
     await change("owner", { action: "request", offerId, shareName: true });
-    await heardBy("owner", "bob");
+    await heardBy(["owner", "bob"]);
     const requestId = (await welcome("owner"))?.greeting?.id;
     await change("bob", { action: "decline", requestId });
-    await heardBy("owner", "bob");
+    await heardBy(["owner", "bob"]);
   });
 }, 30_000);
 
 it("refuses a stale tab whose page belongs to another account", async () => {
   const bob = f.member("bob").accountId;
-  const stale = await f.app.request(eventsPath() + "?account=" + f.member("alice").accountId, { cookie: f.cookies.bob });
+  const stale = await f.app.request(eventsPath(f.communityId) + "?account=" + f.member("alice").accountId, { cookie: f.cookies.bob });
   expect(stale.status).toBe(409);
   expect(z.looseObject({ code: z.string() }).parse(await stale.json()).code).toBe("ACCOUNT_CHANGED");
-  const header = await f.app.request(eventsPath(), { cookie: f.cookies.bob, headers: { "x-folkstead-account": f.member("alice").accountId } });
+  const header = await f.app.request(eventsPath(f.communityId), { cookie: f.cookies.bob, headers: { "x-folkstead-account": f.member("alice").accountId } });
   expect(header.status).toBe(409);
-  const current = reading(await f.app.request(eventsPath() + "?account=" + bob, { cookie: f.cookies.bob }));
+  const current = reading(await f.app.request(eventsPath(f.communityId) + "?account=" + bob, { cookie: f.cookies.bob }));
   expect(await current.next()).toEqual(connected);
   await current.cancel();
 });
 
 it.each(["suspended", "revoked"] as const)("closes instead of delivering once the membership is %s, and again on an idle heartbeat", async (status) => {
   try {
-    await listening(["carol"], async (stream) => {
+    await listening(f, ["carol"], async (stream) => {
       f.setStatus("carol", status);
       await propose();
       expect(await stream("carol").next()).toBe("closed");
       expect(stream("carol").received).not.toContain("meetups");
-      expect((await f.app.request(eventsPath(), { cookie: f.cookies.carol })).status).toBe(404);
+      expect((await f.app.request(eventsPath(f.communityId), { cookie: f.cookies.carol })).status).toBe(404);
     });
     f.setStatus("carol", "active");
     vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
-    await listening(["carol"], async (stream) => {
+    await listening(f, ["carol"], async (stream) => {
       f.setStatus("carol", status);
       const closed = stream("carol").next();
       await vi.advanceTimersByTimeAsync(15_000);
@@ -322,7 +262,7 @@ it.each(["suspended", "revoked"] as const)("closes instead of delivering once th
 
 it("closes on sign-out before the next wakeup", async () => {
   const cookie = await f.app.signIn(f.email("dave"));
-  const dave = reading(await f.app.request(eventsPath(), { cookie }));
+  const dave = reading(await f.app.request(eventsPath(f.communityId), { cookie }));
   expect(await dave.next()).toEqual(connected);
   expect((await f.app.request("/api/auth/sign-out", { cookie, method: "POST", json: {} })).status).toBe(200);
   await propose();
@@ -334,8 +274,8 @@ it("stays available with Chat and Meetups off", async () => {
   setSwitches(f.app, f.communityId, { chat: "off", meetups: "off" });
   try {
     expect((await f.app.request(meetups(), { cookie: f.cookies.bob })).ok).toBe(false);
-    expect((await f.app.request(eventsPath(), { cookie: f.cookies.bob, method: "HEAD" })).status).toBe(204);
-    await listening(["bob"], async (stream) => { expect(await stream("bob").next(quiet)).toBe("timeout"); });
+    expect((await f.app.request(eventsPath(f.communityId), { cookie: f.cookies.bob, method: "HEAD" })).status).toBe(204);
+    await listening(f, ["bob"], async (stream) => { expect(await stream("bob").next(quiet)).toBe("timeout"); });
   } finally {
     setSwitches(f.app, f.communityId, {});
   }

@@ -3,9 +3,8 @@ import type { ComponentType } from "react";
 import type { Community } from "@folkstead/contracts/community";
 import type { ChangeMeetupWelcome, MeetupWelcome } from "@folkstead/contracts/meetup";
 import { Avatar, Button, Chip, InlineError, Notice } from "@folkstead/ui/controls";
-import { NoticeContext, useOnDemand } from "#platform/web";
+import { NoticeContext, useOnDemand, useUnsaved } from "#platform/web";
 import type { OnDemand } from "#platform/web";
-import { useUnsaved } from "./meetup-live";
 import { useMeetupWrite } from "./resource";
 
 export type MeetupMessageAction = ComponentType<{

@@ -7,7 +7,7 @@ import type { Community } from "@folkstead/contracts/community";
 import { meetupWriteResultSchema } from "@folkstead/contracts/meetup";
 import { Button, Chip, EmptyState, Field, InlineError, Notice, PageHeader, Segmented } from "@folkstead/ui/controls";
 import { Icon } from "@folkstead/ui/icons";
-import { accessDenied, api, ApiError, NoticeContext, routeResourceError, useAction, useCreateOperation, useRefreshedResource } from "#platform/web";
+import { accessDenied, api, ApiError, NoticeContext, routeResourceError, UnsavedContext, UpdateNotice, useAction, useCreateOperation, useLivePage, useRefreshedResource, useUnsaved } from "#platform/web";
 import { ideaAncestors, ideasPath } from "./activity-ideas-links";
 
 export function loadIdeas(communityId: string, signal: AbortSignal) {
@@ -49,12 +49,13 @@ export function ActivityIdeas({ community, initial }: { community: Community; in
   const [view, setView] = useState<"open" | "closed">("open");
   const [conflict, setConflict] = useState<{ ideaId: string; message: string }>();
   const resource = useRefreshedResource(initial, ideasPath(community.id), activityIdeasSchema, refreshOptions);
+  const { report } = useLivePage("activity-ideas", resource);
   const filters = useRef<HTMLDivElement>(null);
   useIdeaExpiry(resource.data, resource.refresh);
   if (resource.unavailable) return <IdeaUnavailable />;
   const items = resource.data.filter((idea) => (idea.state === "open") === (view === "open"));
 
-  return <>
+  return <UnsavedContext.Provider value={report}>
     <PageHeader eyebrow={community.name} title="Activity Ideas" ancestors={ideaAncestors(community.slug)} barAction="plus"
       actions={<Button asChild><Link to="/c/$slug/meetups/ideas/new" params={{ slug: community.slug }}>Suggest an activity</Link></Button>}>
       Only the interest count is shared. RSVP separately when an idea becomes a meetup.
@@ -83,23 +84,27 @@ export function ActivityIdeas({ community, initial }: { community: Community; in
           </EmptyState>}
       </div>
     </div>
-  </>;
+    <UpdateNotice message="These ideas were updated." resource={resource} focusAfter={filters} />
+  </UnsavedContext.Provider>;
 }
 
 export function ActivityIdeaDetails({ community, initial }: { community: Community; initial: ActivityIdea }) {
   const resource = useRefreshedResource(initial, ideasPath(community.id, initial.id), activityIdeaSchema, refreshOptions);
+  const { report } = useLivePage("activity-ideas", resource);
+  const refreshButton = useRef<HTMLButtonElement>(null);
   useIdeaExpiry([resource.data], resource.refresh);
   if (resource.unavailable) return <IdeaUnavailable />;
-  return <>
+  return <UnsavedContext.Provider value={report}>
     <PageHeader title={resource.data.title} eyebrow={community.name} ancestors={ideaAncestors(community.slug, true)} />
     <div className="stack">
       <div className="page-toolbar">
-        <Button variant="quiet" pending={resource.refreshing} onClick={() => void resource.refresh()}>Refresh</Button>
+        <Button ref={refreshButton} variant="quiet" pending={resource.refreshing} onClick={() => void resource.refresh()}>Refresh</Button>
       </div>
       <RefreshError message={resource.refreshError} />
       <IdeaCard detail idea={resource.data} community={community} refresh={resource.refresh} blocked={resource.refreshing || !!resource.refreshError} />
     </div>
-  </>;
+    <UpdateNotice message="This idea was updated." resource={resource} focusAfter={refreshButton} />
+  </UnsavedContext.Provider>;
 }
 
 function RefreshError({ message }: { message: string }) {
@@ -187,6 +192,7 @@ function IdeaCard({ idea, community, blocked, refresh, detail, onConflict, onClo
   const open = state === "open";
   const disabled = blocked || action.pending;
   const confirmClose = canClose && closingVersion === version;
+  useUnsaved(confirmClose, action.pending);
   useEffect(() => { if (confirmClose) keepOpen.current?.focus(); }, [confirmClose]);
 
   function update(operation: NonNullable<typeof pending>, body: object, message: string) {

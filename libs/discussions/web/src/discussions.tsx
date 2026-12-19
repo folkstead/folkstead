@@ -13,13 +13,14 @@ import {
   threadPageSchema,
   threadSchema,
 } from "#discussions/contracts";
-import type { Reply, ThreadDetail } from "#discussions/contracts";
+import type { Reply } from "#discussions/contracts";
 import { Avatar, Button, Chip, EmptyState, Field, InlineError, PageHeader } from "@folkstead/ui/controls";
 import { chatPhotoQuote } from "@folkstead/contracts/chat";
 import { messagePlainText } from "@folkstead/contracts/message-markdown";
-import { api, formatPostedAt, NoticeContext, useAction, useCreateOperation, useOlderPages, useRefreshedResource } from "#platform/web";
+import { api, formatPostedAt, NoticeContext, UpdateNotice, useAction, useCreateOperation, useLivePage, useOlderPages, useRefreshedRead, useRefreshedResource, useUnsaved } from "#platform/web";
 import { ChatPhoto, MessageText, PhotoPicker, stageChatThread, useFormPhoto, useMentionSuggestions } from "#messaging/web";
-import { threadPath, threadsPath } from "./resource";
+import { readThread, threadPath, threadsPath } from "./resource";
+import type { OpenThread } from "./resource";
 
 /** A post's text and, below it, its photo, which opens full size from `postPath`. */
 function PostBody({ post, postPath }: { post: Reply; postPath: string }) {
@@ -73,6 +74,10 @@ export function ConversationsPage({ community, initial }: {
   const photo = useFormPhoto({ place: "discussion", enabled: latest.photosEnabled, busy: pending });
   const more = useAction();
   const notice = useContext(NoticeContext);
+  const { report } = useLivePage("discussions", resource);
+  // A new first page drops the pages loaded after it, so a member who has read further is asked first, like one with a draft.
+  useUnsaved(Boolean(title || body || photo.photo) || page.items.length > latest.items.length, pending || more.pending, report);
+  const listHeading = useRef<HTMLHeadingElement>(null);
 
   // A refresh can reorder rows; keep a focused topic link on its topic, or fall back to the list heading.
   useLayoutEffect(() => {
@@ -131,7 +136,7 @@ export function ConversationsPage({ community, initial }: {
       <div className="layout">
         {hasTopics ? <section className="panel discussion-list" aria-labelledby="recent-discussions" aria-busy={more.pending || refreshing}>
           <div className="discussion-list-heading">
-            <h2 className="anchor-target" id="recent-discussions" tabIndex={-1}>Recent Discussions</h2>
+            <h2 className="anchor-target" id="recent-discussions" tabIndex={-1} ref={listHeading}>Recent Discussions</h2>
             <Button variant="quiet" pending={refreshing} aria-disabled={refreshing} onClick={() => {
               if (refreshing) return;
               setAnnouncement("");
@@ -185,6 +190,7 @@ export function ConversationsPage({ community, initial }: {
           </form>
         </section>
       </div>
+      <UpdateNotice message="Discussions were updated." resource={resource} focusAfter={listHeading} />
     </>
   );
 }
@@ -195,20 +201,20 @@ const repliesHeadingId = "replies-heading";
 const replyElementId = (id: string) => "reply-" + id;
 const outcomeControlId = (id: string) => "outcome-control-" + id;
 
-export function ThreadPage({ community, thread, initial }: {
-  community: Community;
-  thread: ThreadDetail;
-  initial: z.infer<typeof replyPageSchema>;
-}) {
+export function ThreadPage({ community, initial }: { community: Community; initial: OpenThread }) {
   const [body, setBody] = useState("");
   const [replied, setReplied] = useState(false);
-  // The save response replaces the loaded detail until the route loads a newer one.
-  const [saved, setSaved] = useState<{ source: ThreadDetail; value: ThreadDetail }>();
   const [saveTarget, setSaveTarget] = useState<string>();
   const [focusTarget, setFocusTarget] = useState<{ id: string; jump: boolean }>();
   const [highlighted, setHighlighted] = useState<string>();
-  const page = useOlderPages(initial);
   const router = useRouter();
+  const resource = useRefreshedRead(initial, threadPath(community.id, initial.topic.id), (signal) => readThread(community.id, initial.topic.id, signal), {
+    failureMessage: "We couldn’t refresh this discussion. Try again.",
+    onDenied: () => router.invalidate(),
+    refreshOnFocus: false,
+  });
+  const { topic: thread, replies } = resource.data;
+  const page = useOlderPages(replies);
   const operation = useCreateOperation();
   const { pending, status, setStatus, run } = useAction();
   const more = useAction();
@@ -218,9 +224,13 @@ export function ThreadPage({ community, thread, initial }: {
   const replyId = useId();
   const mention = useMentionSuggestions({ communityId: community.id, everyone: false, enabled: true, value: body, maxLength: 1_000, onValueChange: setBody });
   const path = threadPath(community.id, thread.id) + "/replies";
-  const detail = saved?.source === thread ? saved.value : thread;
-  const { outcome, canSetOutcome } = detail;
-  const photo = useFormPhoto({ place: "discussion", enabled: detail.photosEnabled, busy: pending });
+  const { outcome, canSetOutcome } = thread;
+  const photo = useFormPhoto({ place: "discussion", enabled: thread.photosEnabled, busy: pending });
+  const { report } = useLivePage("discussions", resource);
+  // New replies drop the older ones loaded after them, so a member who has read further is asked first, like one with a draft.
+  useUnsaved(body !== "" || !!photo.photo || page.items.length > replies.items.length,
+    pending || more.pending || outcomeSave.pending || jumping.pending, report);
+  const repliesHeading = useRef<HTMLHeadingElement>(null);
 
   useEffect(() => {
     if (!replied || pending) return;
@@ -285,7 +295,7 @@ export function ThreadPage({ community, thread, initial }: {
           body: JSON.stringify({ replyId: replyIdToSet }),
         });
         notice(replyIdToSet === null ? "Outcome cleared." : outcome ? "Outcome replaced." : "Outcome marked.");
-        setSaved({ source: thread, value });
+        resource.replace((shown) => ({ ...shown, topic: value }));
         jumping.setStatus({ message: "", fields: {} });
         setFocusTarget({ id: replyIdToSet === null ? repliesHeadingId : replyElementId(replyIdToSet), jump: false });
       } catch (error) {
@@ -345,7 +355,7 @@ export function ThreadPage({ community, thread, initial }: {
         {saveError("clear")}
       </section>}
       <section className="panel form-stack" aria-busy={pending || more.pending || jumping.pending}>
-        <h2 id={repliesHeadingId} tabIndex={-1}>Replies</h2>
+        <h2 id={repliesHeadingId} tabIndex={-1} ref={repliesHeading}>Replies</h2>
         {page.items.length ? <ul className="reply-list">
           {page.items.map((reply) => {
             const isOutcome = outcome?.id === reply.id;
@@ -366,6 +376,7 @@ export function ThreadPage({ community, thread, initial }: {
           })}
         </ul> : <p className="hint">No replies yet.</p>}
         <InlineError>{more.status.message}</InlineError>
+        <InlineError>{resource.refreshError}</InlineError>
         {page.reset && <p className="hint">Showing the latest replies. Load older replies again.</p>}
         {page.nextCursor && <div><Button variant="secondary" disabled={loadingLocked} onClick={() => void more.run(async () => {
           const next = await api(path + "?cursor=" + page.nextCursor, replyPageSchema);
@@ -384,6 +395,7 @@ export function ThreadPage({ community, thread, initial }: {
           <InlineError>{status.message}</InlineError>
         </form>
       </section>
+      <UpdateNotice message="This discussion was updated." resource={resource} focusAfter={repliesHeading} />
     </div>
   );
 }

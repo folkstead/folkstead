@@ -5,7 +5,7 @@ import type { QuickInviteChat, QuickInvite, QuickInviteInput, QuickInviteInteres
 import { quickInviteTimeAllowed } from "#contracts/quick-invite";
 import type { AreaMember } from "#communities/api";
 import type { ChatShareable, ChatShareViewer } from "#messaging/api";
-import { DATABASE, featureEnabled, MembershipGuard, MemberVisibility, requireFeature } from "#platform/api";
+import { CommunityWakeups, DATABASE, featureEnabled, MembershipGuard, MemberVisibility, requireFeature } from "#platform/api";
 import type { Database } from "#platform/api";
 import { membership } from "#platform/api/schema";
 import { MEETUP_CHAT } from "./meetup-chat.js";
@@ -58,6 +58,7 @@ export class QuickInvitesService {
     @Inject(MemberVisibility) private readonly visibility: MemberVisibility,
     @Inject(MEETUP_CHAT) private readonly chat: MeetupChat,
     @Inject(QUICK_INVITE_ALERTS) private readonly alert: QuickInviteAlerts,
+    @Inject(CommunityWakeups) private readonly wakeups: CommunityWakeups,
   ) {}
 
   private access(accountId: string, communityId: string): Viewer {
@@ -160,7 +161,7 @@ export class QuickInvitesService {
         eq(quickInvite.organizerId, viewer.id), eq(quickInvite.createOperationKey, operationKey))).get();
       if (existing) {
         this.checkReceipt(existing.createFingerprint, hash);
-        return { invite: this.project(tx, viewer, existing, now), wake: false };
+        return { invite: this.project(tx, viewer, existing, now), wake: false, changed: false };
       }
       const row = tx.insert(quickInvite).values({
         ...fields(input, now), id: randomUUID(), communityId, organizerId: viewer.id, createOperationKey: operationKey, createFingerprint: hash,
@@ -168,9 +169,10 @@ export class QuickInvitesService {
       const posted = featureEnabled(viewer.community, "chat") && this.chat.quickInvitePosted(tx, communityId, row.id, viewer.id, now);
       const roundupChanged = this.chat.roundupChanged(tx, communityId, now);
       this.alert(tx, { kind: "posted", communityId, inviteId: row.id, actorId: viewer.id, now });
-      return { invite: this.project(tx, viewer, row, now), wake: posted || roundupChanged };
+      return { invite: this.project(tx, viewer, row, now), wake: posted || roundupChanged, changed: true };
     }, { behavior: "immediate" });
     if (result.wake) this.chat.wake(communityId);
+    if (result.changed) this.wakeups.notify(communityId, "quick-invites", "home");
     return result.invite;
   }
 
@@ -190,7 +192,7 @@ export class QuickInvitesService {
       const previous = tx.select({ fingerprint: quickInviteMutation.fingerprint }).from(quickInviteMutation).where(key).get();
       if (previous) {
         this.checkReceipt(previous.fingerprint, hash);
-        return { invite: this.project(tx, viewer, row, now), wake: false };
+        return { invite: this.project(tx, viewer, row, now), wake: false, changed: false };
       }
       if (status(row, now) !== "active") throw new ConflictException({ code: "QUICK_INVITE_CLOSED" });
       if (row.version !== change.input.expectedVersion) throw new ConflictException({ code: "QUICK_INVITE_CHANGED" });
@@ -199,9 +201,10 @@ export class QuickInvitesService {
       const wake = updated.kind !== undefined && this.chat.quickInviteChanged(tx, communityId, id);
       const roundupChanged = (updated.kind === "updated" || updated.kind === "cancelled") && this.chat.roundupChanged(tx, communityId, now);
       if (updated.kind) this.alert(tx, { kind: updated.kind, communityId, inviteId: id, actorId: viewer.id, now });
-      return { invite: this.project(tx, viewer, updated.row, now), wake: wake || roundupChanged };
+      return { invite: this.project(tx, viewer, updated.row, now), wake: wake || roundupChanged, changed: updated.kind !== undefined };
     }, { behavior: "immediate" });
     if (result.wake) this.chat.wake(communityId);
+    if (result.changed) this.wakeups.notify(communityId, "quick-invites", "home");
     return result.invite;
   }
 

@@ -230,7 +230,11 @@ export class MeetupBallotsService {
       return { meetupId, changed: change.action === "convert" && this.chat.roundupChanged(tx, communityId, now), replayed: false };
     }, { behavior: "immediate" });
     if (changed) this.chat.wake(communityId);
-    if (!replayed) this.wakeups.notify(communityId, "meetups");
+    if (!replayed) {
+      // Home shows no ballots, only the Meetup a chosen time becomes.
+      if (change.action === "convert") this.wakeups.notify(communityId, "meetups", "home");
+      else this.wakeups.notify(communityId, "meetups");
+    }
     return { id, meetupId };
   }
 
