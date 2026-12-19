@@ -14,6 +14,8 @@ import type { MailService } from "#platform/api";
 import { signInMethods } from "./sign-in-methods.js";
 import { communityPasswordRecovery } from "./community-password-reset.js";
 
+export const cloudflareClientAddressHeader = "cf-connecting-ip";
+
 const verificationClaims = z.object({ email: z.string(), updateTo: z.string().optional() });
 const passkeyOptionsUser = z.object({ name: z.string(), displayName: z.string() }).passthrough();
 
@@ -33,7 +35,12 @@ export function createAuth(
     database: drizzleAdapter(db, { provider: "sqlite" }),
     trustedOrigins: [config.origin, ...config.nativeOrigins, ...(localPasskeyOrigin ? [localPasskeyOrigin] : [])],
     logger: { disabled: true },
-    advanced: { ...(config.demo ? { cookiePrefix: config.demo.cookiePrefix } : {}), useSecureCookies: !config.local, backgroundTasks: { handler: runInBackground } },
+    advanced: {
+      ...(config.demo ? { cookiePrefix: config.demo.cookiePrefix } : {}),
+      ...(config.clientAddress === "cloudflare-tunnel" ? { ipAddress: { ipAddressHeaders: [cloudflareClientAddressHeader] } } : {}),
+      useSecureCookies: !config.local,
+      backgroundTasks: { handler: runInBackground },
+    },
     rateLimit: { enabled: !config.local },
     plugins: [
       signInMethods(db, config, mail),

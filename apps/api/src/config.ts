@@ -10,6 +10,7 @@ export interface AppConfig {
   secret: string;
   databasePath: string;
   local: boolean;
+  clientAddress?: "cloudflare-tunnel";
   /** Exact WebView origins of the native app that may make credentialed cross-origin calls. */
   nativeOrigins: readonly string[];
   /** Lowercase emails of verified platform accounts that may review sole-owner reports. */
@@ -54,6 +55,13 @@ function readStaffEmails(value: string | undefined): string[] {
 
 export function readConfig(env: NodeJS.ProcessEnv) {
   const local = env.NODE_ENV !== "production";
+  const clientAddress = env.FOLKSTEAD_CLIENT_ADDRESS;
+  if (clientAddress !== undefined && clientAddress !== "cloudflare-tunnel") {
+    throw new Error("FOLKSTEAD_CLIENT_ADDRESS must be cloudflare-tunnel or unset.");
+  }
+  if (clientAddress === "cloudflare-tunnel" && env.FOLKSTEAD_API_HOST !== "127.0.0.1") {
+    throw new Error("FOLKSTEAD_CLIENT_ADDRESS=cloudflare-tunnel requires FOLKSTEAD_API_HOST=127.0.0.1.");
+  }
   const apiPort = port.parse(env.FOLKSTEAD_API_PORT ?? 3001);
   const webPort = port.parse(env.FOLKSTEAD_WEB_PORT ?? 5173);
   const configuredUrl = new URL(env.FOLKSTEAD_ORIGIN ?? (local ? "http://127.0.0.1:" + webPort : ""));
@@ -83,6 +91,7 @@ export function readConfig(env: NodeJS.ProcessEnv) {
   const config: AppConfig = {
     origin: configuredUrl.origin,
     local,
+    ...(clientAddress === undefined ? {} : { clientAddress }),
     nativeOrigins: readNativeOrigins(env.FOLKSTEAD_NATIVE_ORIGINS, local),
     staffEmails: readStaffEmails(env.FOLKSTEAD_STAFF_EMAILS),
     ...(demo ? { demo: { cookiePrefix: demo.cookiePrefix } } : {}),
