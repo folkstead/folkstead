@@ -50,8 +50,10 @@ jobs:
           docs_only=false
           if [[ "$GITHUB_EVENT_NAME" == "pull_request" || "$GITHUB_EVENT_NAME" == "merge_group" ]]; then
             diff_status=0
-            # Markdown, docs images, and standalone plan mockups do not affect builds or
-            # tests. Other HTML and separate mockup assets still run the checks.
+            # Markdown, images anywhere under docs/ (including beside plan mockups), and
+            # standalone plan mockups do not affect builds or tests. Other HTML, non-image
+            # mockup assets such as CSS and scripts, and images outside docs/ still run the
+            # checks.
             git diff --quiet --no-renames "$base" HEAD -- . \
               ':(exclude,glob)**/*.md' \
               ':(exclude,glob)docs/**/*.png' \
