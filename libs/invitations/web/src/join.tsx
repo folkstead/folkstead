@@ -45,7 +45,7 @@ export function JoinPage({ token, preview, onJoined, enrollment = false }: {
 }) {
   const navigate = useNavigate();
   const destination = "/invitations/" + encodeURIComponent(token);
-  const [displayName, setDisplayName] = useState("");
+  const [displayName, setDisplayName] = useState(preview.proposedDisplayName ?? "");
   const [username, setUsername] = useState("");
   const [consent, setConsent] = useState<string>();
   const [refreshed, setRefreshed] = useState<InvitationPreview>();
@@ -150,7 +150,7 @@ export function JoinPage({ token, preview, onJoined, enrollment = false }: {
     <div className="account-page">
       <PageHeader eyebrow="You’re invited" title={"A seat at " + current.name + "."}>{current.purpose}</PageHeader>
       <div className="layout">
-        <form className="panel form-stack" onSubmit={join} aria-busy={pending} data-release-editing={Boolean(displayName || username || consent) || pending || undefined}>
+        <form className="panel form-stack" onSubmit={join} aria-busy={pending} data-release-editing={displayName !== (preview.proposedDisplayName ?? "") || Boolean(username || consent) || pending || undefined}>
           {enrollment && <>
             <p>Already have a Folkstead account? <Link to="/sign-in" search={{ next: destination }}>Sign in to join</Link>.</p>
             <Field label="Username" hint="Your sign-in name is private. Use 3–32 letters, numbers, dashes, or underscores." error={status.fields.username?.[0]}
@@ -160,7 +160,7 @@ export function JoinPage({ token, preview, onJoined, enrollment = false }: {
               controlProps={{ name: "password", type: "password", autoComplete: "new-password", minLength: 8, maxLength: 128, required: true, disabled: pending }} />
             <hr className="rule" />
           </>}
-          <Field label="Your name here" hint="This profile is visible only within this community." error={nameError}
+          <Field label="Your name here" hint={(preview.proposedDisplayName ? "You can change this suggested name. " : "") + "This profile is visible only within this community."} error={nameError}
             controlProps={{ name: "displayName", value: displayName, onChange: (event) => setDisplayName(event.target.value), required: true, maxLength: 60, disabled: pending }} />
           <hr className="rule" />
           <section className="join-guidelines">

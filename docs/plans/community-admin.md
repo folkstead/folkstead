@@ -555,38 +555,29 @@ Rules:
 
 ## Slice 12 · Add a Member Directly
 
-- **Status:** authorized on Dec 18, 2026
+- **Status:** merged in #PRNUM
 - **Depends on:** Slice 10, community-email-policy/1
 - **Merge:** on green
 - **Parity:** J2
 
-Reference: `POST members` in [`members.ts`](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/server/src/members.ts).
+Owners and delegated admins can enter a display name in Members & Invitations
+and share a single-use link. The person opens it, chooses their own username
+and password, and joins with that name (decision 53).
 
-**Outcome** An admin sets someone up without the back and forth of an
-invitation: they enter a display name and hand over a single-use link.
+Rules:
 
-- Available only in communities whose email policy is `no-email-required`, so
-  no admin can bypass an owner’s verified-email requirement (rechecked at
-  redemption).
-- Controlled by an independent `addMembers` admin permission, on by default
-  for admins and switchable by the owner (decision 22); malformed stored
-  permission records fail closed (`false`).
-- The admin enters a display name and receives a single-use 7-day revocable
-  link storing that proposed display name alongside the admin-only label.
-  Creation checks for an existing name clash as a non-blocking hint; redemption
-  enforces uniqueness and lets the recipient adjust the pre-filled name.
-- Opening the link lets the person choose their own username and password
-  (never set or seen by an admin), accept community guidelines, and arrive in
-  the community with that name (decision 53).
-- A signed-in member of another community can redeem the link without revealing
-  their other membership, subject to the existing second-community recovery
-  requirement for email-free accounts.
-
-**Verify** The link works once, expires after 7 days, and can be revoked;
-display-name uniqueness is enforced at redemption while allowing edits;
-verified-email-required communities reject creation and redemption; the
-`addMembers` owner toggle gates admin access; and a signed-in member of another
-community can join without exposing that membership.
+- The owner controls the `addMembers` permission, which is on by default for
+  admins (decision 22). A malformed stored permission record turns it off.
+- Links can be created and redeemed only while the community’s email policy is
+  `no-email-required`. A link made before the owner requires verified email is
+  refused at redemption, even for a verified account.
+- Each link works once, expires after 7 days, and can be revoked from the
+  invitations list, where it appears under the entered name. Anyone holding
+  the link can see the suggested name.
+- A name clash is a hint when the link is created. Joining enforces unique
+  names and lets the person edit the suggestion.
+- A member of another community can join without revealing that membership.
+  An account without an email still needs a passkey first (decision 42).
 
 ## Slice 13 · Remove a Member for Good
 

@@ -20,6 +20,11 @@ export const generateUnboundInvitationSchema = z.strictObject({
   recipientLabel: recipientLabelSchema.optional(),
 });
 
+export const addMemberDirectlySchema = z.strictObject({
+  operationId: createOperationSchema.shape.operationKey,
+  displayName: displayNameSchema,
+});
+
 export const invitationRegistrationSchema = z.strictObject({
   enrollmentKey: z.string().regex(/^[A-Za-z0-9_-]{43}$/),
   username: usernameSchema,
@@ -57,17 +62,26 @@ export const generatedUnboundInvitationSchema = z.object({
   url: z.url().optional(),
 });
 
+export const directMemberLinkSchema = generatedUnboundInvitationSchema.extend({
+  // A hint for the admin. Joining is what enforces unique names.
+  nameTaken: z.boolean(),
+});
+
 export const invitationPreviewSchema = z.object({
   name: z.string(),
   purpose: z.string(),
   guidelines: z.string(),
   // Absent while Chat is off or locked, so the join page says nothing about Chat.
   chatHistory: chatHistoryAccessSchema.optional(),
+  // The name an admin suggested when adding someone directly. Absent from every other link.
+  proposedDisplayName: displayNameSchema.optional(),
 });
 
 export type Invitation = z.infer<typeof invitationSchema>;
 export type BoundInvitation = z.infer<typeof boundInvitationSchema>;
 export type UnboundInvitation = z.infer<typeof unboundInvitationSchema>;
 export type GenerateUnboundInvitation = z.input<typeof generateUnboundInvitationSchema>;
+export type AddMemberDirectly = z.infer<typeof addMemberDirectlySchema>;
+export type DirectMemberLink = z.infer<typeof directMemberLinkSchema>;
 export type AcceptInvitation = z.infer<typeof acceptInvitationSchema>;
 export type InvitationPreview = z.infer<typeof invitationPreviewSchema>;

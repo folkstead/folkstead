@@ -1,6 +1,6 @@
 import { Body, Controller, Delete, Get, HttpCode, Inject, Param, Post, Req, UseGuards } from "@nestjs/common";
 import type { Request } from "express";
-import { acceptInvitationSchema, generateUnboundInvitationSchema, issueInvitationSchema } from "#invitations/contracts";
+import { acceptInvitationSchema, addMemberDirectlySchema, generateUnboundInvitationSchema, issueInvitationSchema } from "#invitations/contracts";
 import { platformAccount, SessionGuard, validation } from "#platform/api";
 import { InvitationsService } from "./invitations.service.js";
 
@@ -35,6 +35,11 @@ export class InvitationsController {
   @Post("communities/:id/invitations/generate-unbound")
   generateUnbound(@Req() request: Request, @Param("id") id: string, @Body() body: unknown) {
     return this.invitations.generateUnbound(platformAccount(request).id, id, validation(generateUnboundInvitationSchema, body));
+  }
+
+  @Post("communities/:id/invitations/direct-member")
+  addMemberDirectly(@Req() request: Request, @Param("id") id: string, @Body() body: unknown) {
+    return this.invitations.addMemberDirectly(platformAccount(request).id, id, validation(addMemberDirectlySchema, body));
   }
 
   @Post("communities/:id/invitations/:invitationId/retry")

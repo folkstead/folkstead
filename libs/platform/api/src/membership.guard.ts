@@ -27,6 +27,7 @@ const storedAdminPermissionsSchema = adminPermissionsSchema.extend({
   activityLog: adminPermissionsSchema.shape.activityLog.default(true),
   removeMembers: adminPermissionsSchema.shape.removeMembers.default(true),
   memberReminders: adminPermissionsSchema.shape.memberReminders.default(true),
+  addMembers: adminPermissionsSchema.shape.addMembers.default(true),
 });
 
 export function storedAdminPermissions(row: { adminPermissions: string }): AdminPermissions {
@@ -36,7 +37,7 @@ export function storedAdminPermissions(row: { adminPermissions: string }): Admin
   } catch {
     // A malformed value must not turn delegation on.
   }
-  return { announcements: false, settings: false, profileFields: false, activityLog: false, removeMembers: false, memberReminders: false };
+  return { announcements: false, settings: false, profileFields: false, activityLog: false, removeMembers: false, memberReminders: false, addMembers: false };
 }
 
 type AccessLevel = "owner" | "admin" | AdminPermission;

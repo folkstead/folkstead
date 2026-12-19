@@ -52,12 +52,12 @@ it("preserves bound invitations and their staged and admitted enrollments on upg
         {
           id: "accepted", communityId: "garden", email: "joined@example.test", tokenHash: "accepted-hash",
           expiresAt: new Date(2000), acceptedAt: new Date(500), revokedAt: null, createdAt: new Date(0),
-          deliveryStatus: "not_requested", recipientLabel: null, operationId: null,
+          deliveryStatus: "not_requested", recipientLabel: null, proposedDisplayName: null, operationId: null,
         },
         {
           id: "pending", communityId: "garden", email: "pending@example.test", tokenHash: "pending-hash",
           expiresAt: new Date(2000), acceptedAt: null, revokedAt: null, createdAt: new Date(0),
-          deliveryStatus: "sent", recipientLabel: null, operationId: null,
+          deliveryStatus: "sent", recipientLabel: null, proposedDisplayName: null, operationId: null,
         },
       ]);
       const enrollments = () => upgraded.db.select().from(invitationEnrollment).orderBy(asc(invitationEnrollment.keyHash)).all();
