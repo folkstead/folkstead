@@ -14,7 +14,7 @@ import type {
 } from "@folkstead/contracts/meetup";
 import { Button, Field, InlineError, Notice, PageHeader, SectionHeading } from "@folkstead/ui/controls";
 import { meetupAncestors } from "./meetup-ancestors";
-import { accessDenied, api, ApiError, jsonPost, NoticeContext, UnsavedContext, UpdateNotice, useAction, useLivePage, useUnsaved } from "#platform/web";
+import { accessDenied, api, ApiError, jsonPost, NoticeContext, PageUnavailable, UnsavedContext, UpdateNotice, useAction, useLivePage, useUnsaved } from "#platform/web";
 import { SuggestedTimes } from "#usual-times/web";
 import { MeetupStatus, MeetupTime, modeLabels, nextMeetupTime } from "./meetup-time";
 import { meetupPath, useMeetupResource, useMeetupWrite } from "./resource";
@@ -71,7 +71,7 @@ export function EditMeetup({ community, initial }: { community: Community; initi
   const resource = useMeetupResource(initial, meetupPath(community.id, initial.id), meetupDetailSchema);
   // Replies do not change what the form edits, so only a new version of the Meetup is announced.
   const { report } = useLivePage("meetups", resource, (fresh, shown) => fresh.version !== shown.version);
-  if (resource.unavailable) return <PageHeader title="This page is unavailable.">It may have been removed, or you may not have access to it.</PageHeader>;
+  if (resource.unavailable) return <PageUnavailable />;
   return <UnsavedContext.Provider value={report}>
     <MeetupForm community={community} latest={resource.data} refresh={resource.refresh}
       refreshing={resource.refreshing} refreshError={resource.refreshError} denyAccess={resource.denyAccess} />
@@ -273,11 +273,9 @@ export function MeetupForm({ community, latest, source, idea, refresh, refreshin
 
   return (
     <>
-      {refresh && <div className="page-toolbar">
-        <Button variant="quiet" pending={refreshing} onClick={() => void refresh()}>Refresh</Button>
-      </div>}
-      <PageHeader eyebrow={community.name} title={editing ? "Edit Meetup" : "Propose a Meetup"}
-        ancestors={idea ? ideaAncestors(community.slug, true) : meetupAncestors(community.slug, latest ?? source)}>
+      <PageHeader plain eyebrow={community.name} title={editing ? "Edit Meetup" : "Propose a Meetup"}
+        ancestors={idea ? ideaAncestors(community.slug, true) : meetupAncestors(community.slug, latest ?? source)}
+        actions={refresh && [{ label: "Refresh", icon: "refresh", variant: "quiet", pending: refreshing, onSelect: () => void refresh() }]}>
         Meetup details are visible to members of {community.name}.
       </PageHeader>
       <InlineError className="meetup-page-error">{refreshError}</InlineError>

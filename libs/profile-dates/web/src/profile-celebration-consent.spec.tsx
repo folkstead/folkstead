@@ -1,3 +1,4 @@
+import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from "@tanstack/react-router";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
@@ -46,23 +47,28 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function render(initial: SelfProfileDates) {
-  act(() => root.render(<NoticeContext.Provider value={(message) => notices.push(message)}>
+async function render(initial: SelfProfileDates) {
+  const page = () => <NoticeContext.Provider value={(message) => notices.push(message)}>
     <ProfileDateEditor community={community} initial={initial} />
-  </NoticeContext.Provider>));
+  </NoticeContext.Provider>;
+  const router = createRouter({ routeTree: createRootRoute({ component: page }), history: createMemoryHistory() });
+  await act(async () => {
+    await router.load();
+    root.render(<RouterProvider router={router} />);
+  });
 }
 
 const toggle = () => [...container.querySelectorAll<HTMLInputElement>("input[type=checkbox]")].find((input) => input.labels?.[0]?.textContent === label);
 const flush = () => act(() => new Promise((resolve) => setTimeout(resolve, 0)));
 
-it("renders nothing without a celebrated date", () => {
-  render(profile(null));
+it("renders nothing without a celebrated date", async () => {
+  await render(profile(null));
   expect(toggle()).toBeUndefined();
   expect(container.textContent).not.toContain(label);
 });
 
-it("renders directly under the celebrated date, with its hint, and not under other dates", () => {
-  render(profile({ fieldId: soberId, consent: false }));
+it("renders directly under the celebrated date, with its hint, and not under other dates", async () => {
+  await render(profile({ fieldId: soberId, consent: false }));
   const control = toggle();
   expect(control?.checked).toBe(false);
   const forms = [...container.querySelectorAll("form")];
@@ -81,7 +87,7 @@ it("saves a consent, confirms it, and keeps it", async () => {
     bodies.push(JSON.parse(typeof init?.body === "string" ? init.body : "{}"));
     return Promise.resolve(Response.json({ consent: true }));
   }));
-  render(profile({ fieldId: soberId, consent: false }));
+  await render(profile({ fieldId: soberId, consent: false }));
   act(() => toggle()?.click());
   await flush();
   expect(bodies).toEqual([{ consent: true }]);
@@ -96,7 +102,7 @@ it("withdraws a consent", async () => {
     bodies.push(JSON.parse(typeof init?.body === "string" ? init.body : "{}"));
     return Promise.resolve(Response.json({ consent: false }));
   }));
-  render(profile({ fieldId: soberId, consent: true }));
+  await render(profile({ fieldId: soberId, consent: true }));
   expect(toggle()?.checked).toBe(true);
   act(() => toggle()?.click());
   await flush();
@@ -108,7 +114,7 @@ it("withdraws a consent", async () => {
 it("is disabled inside its own control while saving", async () => {
   let finish: (response: Response) => void = () => undefined;
   vi.stubGlobal("fetch", vi.fn<typeof fetch>(() => new Promise<Response>((resolve) => { finish = resolve; })));
-  render(profile({ fieldId: soberId, consent: false }));
+  await render(profile({ fieldId: soberId, consent: false }));
   act(() => toggle()?.click());
   expect(toggle()?.disabled).toBe(true);
   expect(toggle()?.labels?.[0]?.textContent).toBe(label);
@@ -119,7 +125,7 @@ it("is disabled inside its own control while saving", async () => {
 
 it("reverts and shows the error inline when saving fails", async () => {
   vi.stubGlobal("fetch", vi.fn<typeof fetch>(() => Promise.resolve(Response.json({ code: "PROFILE_CELEBRATION_UNAVAILABLE" }, { status: 409 }))));
-  render(profile({ fieldId: soberId, consent: false }));
+  await render(profile({ fieldId: soberId, consent: false }));
   act(() => toggle()?.click());
   await flush();
   expect(toggle()?.checked).toBe(false);
@@ -130,24 +136,24 @@ it("reverts and shows the error inline when saving fails", async () => {
 
 it("shows a general error when the request fails", async () => {
   vi.stubGlobal("fetch", vi.fn<typeof fetch>(() => Promise.resolve(new Response(null, { status: 500 }))));
-  render(profile({ fieldId: soberId, consent: true }));
+  await render(profile({ fieldId: soberId, consent: true }));
   act(() => toggle()?.click());
   await flush();
   expect(toggle()?.checked).toBe(true);
   expect(container.querySelector("[role=alert]")?.textContent).toBe("We couldn't complete your request. Please try again.");
 });
 
-it("shows nothing while Celebrations is off, when the profile carries no celebration, and makes no request", () => {
+it("shows nothing while Celebrations is off, when the profile carries no celebration, and makes no request", async () => {
   const fetcher = vi.fn<typeof fetch>();
   vi.stubGlobal("fetch", fetcher);
-  render(profile(null));
+  await render(profile(null));
   expect(toggle()).toBeUndefined();
   expect(fetcher).not.toHaveBeenCalled();
 });
 
 it("shows the existing unavailable page when the choice is refused with 404 because Celebrations was just turned off", async () => {
   vi.stubGlobal("fetch", vi.fn<typeof fetch>(() => Promise.resolve(new Response(null, { status: 404 }))));
-  render(profile({ fieldId: soberId, consent: false }));
+  await render(profile({ fieldId: soberId, consent: false }));
   act(() => toggle()?.click());
   await flush();
   expect(container.querySelector("h1")?.textContent).toBe("This page is unavailable.");

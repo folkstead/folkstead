@@ -12,3 +12,8 @@ export function useMediaQuery(query: string) {
     () => typeof window.matchMedia === "function" && window.matchMedia(query).matches,
   );
 }
+
+/** Whether the screen is phone width, where the top bar holds the way back and the page's actions. */
+export function usePhone() {
+  return useMediaQuery("(max-width: 620px)");
+}

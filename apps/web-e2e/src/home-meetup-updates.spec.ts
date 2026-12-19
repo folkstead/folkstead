@@ -213,7 +213,7 @@ test("a Yes that fits the member's usual times stands when the meetup moves with
     await expect(page.getByText(/Some Yes replies may be kept/)).toBeVisible();
     expect(await noOverflow(page)).toBe(true);
     await page.getByRole("button", { name: "Save changes", exact: true }).click();
-    await expect(page.getByRole("region", { name: "Meetup summary" }).getByText("Proposed", { exact: true })).toBeVisible();
+    await expect(page.locator(".masthead").getByText("Proposed", { exact: true })).toBeVisible();
 
     for (const width of [390, 320]) {
       for (const member of [fits, asked]) await member.setViewportSize({ width, height: 844 });

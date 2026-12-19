@@ -7,7 +7,7 @@ import { meetupPageSchema } from "@folkstead/contracts/meetup";
 import type { MeetupListSummary } from "@folkstead/contracts/meetup";
 import type { MeetupBallotList } from "#meetups/contracts";
 import { Button, EmptyState, InlineError, PageHeader, SectionHeading } from "@folkstead/ui/controls";
-import { accessDenied, api, UpdateNotice, useAction, useCommunityLiveTopic, useOlderPages } from "#platform/web";
+import { accessDenied, api, PageUnavailable, UpdateNotice, useAction, useCommunityLiveTopic, useOlderPages } from "#platform/web";
 import { BallotSection, useBallotList } from "./ballot-section";
 import { MeetupNoticeCard } from "./meetup-change-notice";
 import { answerLabels, MeetupStatus, MeetupTime } from "./meetup-time";
@@ -55,8 +55,8 @@ function MeetupsFrame({ community, view, upcomingTab, refresh, children }: {
   const params = { slug: community.slug };
   return (
     <>
-      <PageHeader eyebrow={community.name} title="Meetups" barAction="plus"
-        actions={<Button asChild><Link to="/c/$slug/meetups/new" params={params}>Propose a meetup</Link></Button>} />
+      <PageHeader eyebrow={community.name} title="Meetups"
+        actions={[{ label: "Propose a meetup", icon: "plus", variant: "primary", link: <Link to="/c/$slug/meetups/new" params={params} /> }]} />
       <div className="stack">
         <nav className="row" aria-label="Plan a meetup">
           <Button asChild variant="secondary"><Link to="/c/$slug/meetups/quick-invites" params={params}>Quick Invites</Link></Button>
@@ -104,7 +104,7 @@ export function MeetupList({ community, initial, ballots: initialBallots, view, 
   const chosen = useChosenView(community.slug, view);
   const switching = chosen !== view;
   const upcomingTab = useRef<HTMLAnchorElement>(null);
-  if (resource.unavailable) return <PageHeader title="This page is unavailable.">It may have been removed, or you may not have access to it.</PageHeader>;
+  if (resource.unavailable) return <PageUnavailable />;
   return (
     <MeetupsFrame community={community} view={chosen} upcomingTab={upcomingTab} refresh={{
       busy: resource.refreshing,

@@ -7,7 +7,7 @@ import { quickInviteSchema, quickInvitesSchema, quickInviteTimeAllowed } from "@
 import type { QuickInvite, QuickInvites } from "@folkstead/contracts/quick-invite";
 import { Avatar, Button, Chip, EmptyState, Field, InlineError, PageHeader, SectionHeading } from "@folkstead/ui/controls";
 import { Icon } from "@folkstead/ui/icons";
-import { api, formatNearStart, NearTime, UnsavedContext, UpdateNotice, useLivePage, useRefreshedResource, useUnsaved } from "#platform/web";
+import { api, formatNearStart, NearTime, PageUnavailable, UnsavedContext, UpdateNotice, useLivePage, useRefreshedResource, useUnsaved } from "#platform/web";
 import "./meetups.css";
 import { meetupAncestors } from "./meetup-ancestors";
 import { formatMeetupStart } from "./meetup-time";
@@ -46,10 +46,10 @@ export function QuickInviteList({ community, initial, view, messageAction }: {
     ...invites.active.filter(({ startAt }) => Date.parse(startAt) <= now).reverse().map((item) => ({ ...item, status: "ended" as const })),
     ...invites.history,
   ];
-  if (resource.unavailable) return <EmptyState title="Quick invites are unavailable." />;
+  if (resource.unavailable) return <PageUnavailable />;
   return <UnsavedContext.Provider value={report}>
-    <PageHeader title="Quick Invites" eyebrow={community.name} ancestors={meetupAncestors(community.slug)} barAction="plus"
-      actions={<Button asChild><Link to="/c/$slug/meetups/quick-invites/new" params={params}>New quick invite</Link></Button>}>
+    <PageHeader title="Quick Invites" eyebrow={community.name} ancestors={meetupAncestors(community.slug)}
+      actions={[{ label: "New quick invite", icon: "plus", variant: "primary", link: <Link to="/c/$slug/meetups/quick-invites/new" params={params} /> }]}>
       Find company for something starting in the next 24 hours.
     </PageHeader>
     <div className="stack">
@@ -91,7 +91,7 @@ export function QuickInviteDetails({ community, initial, messageAction }: {
     failureMessage: "We couldn’t refresh this invite. Try again.",
   });
   const { report } = useLivePage("quick-invites", resource);
-  if (resource.unavailable) return <EmptyState title="This invite is unavailable." />;
+  if (resource.unavailable) return <PageUnavailable />;
   return <UnsavedContext.Provider value={report}>
     <PageHeader title={resource.data.title} eyebrow={community.name} ancestors={ancestors(community.slug)} />
     <InviteCard community={community} invite={resource.data} detail refresh={resource.refresh} onSaved={(saved) => resource.replace(() => saved)}
@@ -202,7 +202,7 @@ export function EditQuickInvite({ community, initial }: { community: Community; 
   });
   // Interest does not change what the form edits, so only a new version of the invite is announced.
   const { report } = useLivePage("quick-invites", resource, (fresh, shown) => fresh.version !== shown.version);
-  if (resource.unavailable) return <EmptyState title="This invite is unavailable." />;
+  if (resource.unavailable) return <PageUnavailable />;
   return <UnsavedContext.Provider value={report}>
     <QuickInviteForm community={community} latest={resource.data} refresh={resource.refresh} refreshError={resource.refreshError} />
     <UpdateNotice message="This invite was updated." resource={resource} />
@@ -260,7 +260,7 @@ export function QuickInviteForm({ community, latest, refresh, refreshError = "" 
   }
 
   return <>
-    <PageHeader title={latest ? "Edit Quick Invite" : "New Quick Invite"} eyebrow={community.name} ancestors={ancestors(params.slug)}>
+    <PageHeader plain title={latest ? "Edit Quick Invite" : "New Quick Invite"} eyebrow={community.name} ancestors={ancestors(params.slug)}>
       Choose a start time in the next 24 hours.
     </PageHeader>
     {isClosed ? <EmptyState title="This invite is unavailable for editing." /> : <form className="panel form-stack" onSubmit={submit} aria-busy={action.pending || undefined}>

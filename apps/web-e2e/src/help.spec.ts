@@ -57,6 +57,7 @@ test("account and community Help use the same topics and support keyboard answer
   await expect(privacy).toBeFocused();
   await expect(page.getByText("A required answer can still be private.", { exact: false })).toBeVisible();
 
+  await page.getByRole("banner").getByRole("link", { name: /^Back to / }).press("Enter");
   await page.getByRole("button", { name: "Account menu" }).press("Enter");
   await page.getByRole("link", { name: "Help", exact: true }).press("Enter");
   await expect(page).toHaveURL(/\/help$/);

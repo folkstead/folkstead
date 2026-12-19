@@ -37,7 +37,7 @@ export function CommunityAdminPage({ community, openReports }: { community: Comm
   ));
   const mayAnnounce = hasFeature(community, "announcements") && hasAdminPermission(community.membership, "announcements");
   return <>
-    <PageHeader eyebrow={community.name} title="Admin">{owner ? "Manage this community’s settings." : "You’re an admin for " + community.name + "."}</PageHeader>
+    <PageHeader plain eyebrow={community.name} title="Admin">{owner ? "Manage this community’s settings." : "You’re an admin for " + community.name + "."}</PageHeader>
     {!owner && <div className="row admin-role-summary">
       <Chip tone="accent">{community.membership.displayName} · Admin</Chip>
       {hasFeature(community, "meetups") && <p className="hint">You can edit or cancel any Meetup{mayAnnounce ? " and post announcements in Chat" : ""}.</p>}
@@ -70,7 +70,7 @@ export function AdminSection({ slug, parent, children }: { slug: string; parent?
 
 export function CelebrationsPage({ community, celebrations }: { community: Community; celebrations: CelebrationSettings }) {
   return <>
-    <PageHeader eyebrow={community.name} title="Celebrations">Choose which date Community Chat celebrates.</PageHeader>
+    <PageHeader plain eyebrow={community.name} title="Celebrations">Choose which date Community Chat celebrates.</PageHeader>
     <MilestoneCelebrationsForm community={community} settings={celebrations} />
   </>;
 }
@@ -78,7 +78,7 @@ export function CelebrationsPage({ community, celebrations }: { community: Commu
 export function PrivacyAndAccessPage({ community, chatHistory }: { community: Community; chatHistory: ChatHistoryAccess | undefined }) {
   const { slug } = community;
   return <>
-    <PageHeader eyebrow={community.name} title="Privacy & Access" />
+    <PageHeader plain eyebrow={community.name} title="Privacy & Access" />
     <div className="stack">
       {community.membership.role === "owner" && <NotificationLimit key={community.id} communityId={community.id} name={community.name} />}
       {community.membership.role === "owner" && <DailyCheckInSettings key={`check-ins-${community.id}`} communityId={community.id} />}

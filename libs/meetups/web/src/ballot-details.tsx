@@ -10,7 +10,7 @@ import {
 import type { MeetupBallotDetail, MeetupBallotState } from "#meetups/contracts";
 import { Button, Chip, Field, InlineError, Notice, PageHeader, SectionHeading } from "@folkstead/ui/controls";
 import { meetupAncestors } from "./meetup-ancestors";
-import { localZone, NoticeContext } from "#platform/web";
+import { localZone, NoticeContext, PageUnavailable } from "#platform/web";
 import { modeLabels, timeRange } from "./meetup-time";
 import { ballotPath, useMeetupResource, useMeetupWrite } from "./resource";
 
@@ -219,13 +219,11 @@ export function BallotDetails({ community, initial }: { community: Community; in
     });
   }
 
-  if (unavailable) return <PageHeader title="This page is unavailable.">It may have been removed, or you may not have access to it.</PageHeader>;
+  if (unavailable) return <PageUnavailable />;
   return (
     <>
-      <div className="page-toolbar">
-        <Button variant="quiet" pending={refreshing} onClick={() => void refresh()}>Refresh</Button>
-      </div>
-      <PageHeader eyebrow={community.name} title={ballot.title} ancestors={meetupAncestors(community.slug)} />
+      <PageHeader eyebrow={community.name} title={ballot.title} ancestors={meetupAncestors(community.slug)}
+        actions={[{ label: "Refresh", icon: "refresh", variant: "quiet", pending: refreshing, onSelect: () => void refresh() }]} />
       <InlineError className="meetup-page-error">{refreshError}</InlineError>
       <div className="layout">
         <section className="panel stack meetup-info" aria-label="Ballot details">

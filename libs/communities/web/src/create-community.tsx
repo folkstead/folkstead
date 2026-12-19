@@ -10,7 +10,7 @@ import {
   currentTimeZoneName,
 } from "@folkstead/contracts/community";
 import type { Community, CreateCommunity } from "@folkstead/contracts/community";
-import { BackLink, Button, Field, InlineError, PageHeader } from "@folkstead/ui/controls";
+import { Button, Field, InlineError, PageHeader } from "@folkstead/ui/controls";
 import { api, ApiError, CommunityPreview, localZone, useAction, useCreateOperation } from "#platform/web";
 import { invalidLogo, logoHint, logoTypes, ThemePicker, uploadCommunityLogo, validLogo } from "./community-appearance-controls";
 
@@ -103,9 +103,10 @@ export function CreateCommunityPage({ onCreated }: { onCreated: () => void }) {
 
   return (
     <div className="account-page">
-      {stage === 1 && !created && <BackLink><Link to="/communities">Back to Your Communities</Link></BackLink>}
       <div ref={heading}>
         <PageHeader
+          plain
+          back={{ label: "Your Communities", link: <Link to="/communities" /> }}
           eyebrow={recovery ? "Your community is ready" : stage === 1 ? "Step 1 of 2" : "Create a Community · Step 2 of 2"}
           title={recovery ? "Community Logo" : stage === 1 ? "Create a Community" : "Make it feel like your place."}
         >

@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { staffChatReportItemSchema, staffChatReportListSchema } from "@folkstead/contracts/chat-reports";
 import type { StaffChatReportItem, StaffChatReportList } from "@folkstead/contracts/chat-reports";
-import { BackLink, PageHeader } from "@folkstead/ui/controls";
+import { PageHeader } from "@folkstead/ui/controls";
 import { api, routeResourceError } from "#platform/web";
 import { ReportDetailView, ReportList, staffOutcomes } from "#community-admin/web";
 
@@ -23,7 +23,7 @@ const staffNote = "Staff can see reported messages only, and each view is logged
 /** Platform staff review the reports about a community's only owner. They reach nothing else in the community. */
 export function StaffReportsPage({ initial }: { initial: StaffChatReportList }) {
   return <>
-    <PageHeader title="Staff Reports">{staffNote}</PageHeader>
+    <PageHeader plain title="Staff Reports" back={{ label: "Your Communities", link: <Link to="/communities" /> }}>{staffNote}</PageHeader>
     <ReportList initial={initial}
       loadMore={(cursor) => api("/api/staff/chat-reports?cursor=" + encodeURIComponent(cursor), staffChatReportListSchema)}
       link={(report, content) => <Link to="/staff/reports/$reportId" params={{ reportId: report.id }}>{content}</Link>} />
@@ -32,8 +32,7 @@ export function StaffReportsPage({ initial }: { initial: StaffChatReportList }) 
 
 export function StaffReportPage({ initial }: { initial: StaffChatReportItem }) {
   return <>
-    <BackLink><Link to="/staff/reports">Back to Staff Reports</Link></BackLink>
-    <PageHeader title="Report Details" />
+    <PageHeader plain title="Report Details" back={{ label: "Staff Reports", link: <Link to="/staff/reports" /> }} />
     <ReportDetailView key={initial.id} initial={initial} path={"/api/staff/chat-reports/" + encodeURIComponent(initial.id)}
       schema={staffChatReportItemSchema} outcomes={staffOutcomes} messageLink={() => null}
       guidance={<p>{staffNote}</p>} />

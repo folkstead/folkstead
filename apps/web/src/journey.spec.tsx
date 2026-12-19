@@ -6,9 +6,9 @@ it("shows the status page as a page header with one way forward", async () => {
   mockApi(() => new Response(null, { status: 404 }));
   await visit("/not-a-page");
   expect(container.querySelector("main h1")?.textContent).toBe("This page is unavailable.");
-  expect(container.querySelector("main .status-page .intro p")?.textContent).toBe("It may have been removed, or you may not have access to it.");
+  expect(container.querySelector("main .masthead .intro p")?.textContent).toBe("It may have been removed, or you may not have access to it.");
   expect(container.querySelector("main .panel")).toBeNull();
-  expect(Array.from(container.querySelectorAll("main a")).filter((link) => link.textContent === "Your Communities")).toHaveLength(1);
+  expect(Array.from(container.querySelectorAll("main a")).filter((link) => link.textContent === "Back to Your Communities")).toHaveLength(1);
 });
 
 it("names each page in the browser title", async () => {
@@ -34,9 +34,9 @@ it("opens the account menu with the email and account actions, and closes it wit
   ]);
   // Development builds put the debug links between the account links and Sign out.
   expect(menu.querySelectorAll("hr")).toHaveLength(2);
-  expect(Array.from(menu.querySelectorAll("button")).map((entry) => entry.textContent)).toEqual(["Sign out", `Folkstead v${import.meta.env.VITE_FOLKSTEAD_APP_VERSION}`]);
+  expect(Array.from(menu.querySelectorAll("button")).map((entry) => entry.textContent)).toEqual(["Light", "Dark", "Sign out", `Folkstead v${import.meta.env.VITE_FOLKSTEAD_APP_VERSION}`]);
   expect(menu.querySelector("button.account-version")?.getAttribute("aria-label")).toBe(`Open changelog, version ${import.meta.env.VITE_FOLKSTEAD_APP_VERSION}`);
-  const signOutButton = element("#account-menu button", HTMLButtonElement);
+  const signOutButton = element("#account-menu > button", HTMLButtonElement);
   signOutButton.focus();
   await interact(() => {
     signOutButton.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
@@ -136,7 +136,7 @@ it("closes the account menu on an outside press and when focus leaves it", async
   });
   expect(container.querySelector("#account-menu")).toBeNull();
   await interact(() => trigger.click());
-  const signOutButton = element("#account-menu button", HTMLButtonElement);
+  const signOutButton = element("#account-menu > button", HTMLButtonElement);
   signOutButton.focus();
   await interact(() => signOutButton.dispatchEvent(new FocusEvent("focusout", { bubbles: true, relatedTarget: document.body })));
   expect(container.querySelector("#account-menu")).toBeNull();
@@ -148,7 +148,7 @@ it("keeps the Sign out label while pending and reports a failure inside the open
   signOutRequest.mockReturnValueOnce(pending.promise);
   await visit("/communities");
   await interact(() => element('button[aria-label="Account menu"]', HTMLButtonElement).click());
-  const signOutButton = element("#account-menu button", HTMLButtonElement);
+  const signOutButton = element("#account-menu > button", HTMLButtonElement);
   await interact(() => signOutButton.click());
   expect(signOutButton.textContent).toBe("Sign out");
   expect(signOutButton.disabled).toBe(true);

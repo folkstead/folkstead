@@ -30,22 +30,6 @@ async function documentTop(locator: Locator) {
   return locator.evaluate((element) => element.getBoundingClientRect().top + window.scrollY);
 }
 
-/**
- * Taps an action that the phone bar shows only while the page title is scrolled under it. Playwright's click first
- * scrolls its target into view, and Chrome scrolls even for this always-visible sticky button, which can bring the
- * title back, withdraw the action, and leave the click waiting for a button that no longer exists. A member's tap
- * scrolls nothing, so wait for the compact bar to settle, check that the button is what receives a tap at its
- * centre, and tap there.
- */
-async function tapBarAction(page: Page, action: Locator) {
-  const header = page.getByRole("banner");
-  await expect.poll(async () => (await box(header)).height).toBe(44);
-  const { x, y, width, height } = await box(action);
-  const point = { x: x + width / 2, y: y + height / 2 };
-  await expect.poll(() => action.evaluate((element, { x, y }) => element.contains(document.elementFromPoint(x, y)), point)).toBe(true);
-  await page.mouse.click(point.x, point.y);
-}
-
 async function scrollPadding(page: Page) {
   return page.evaluate(() => Number.parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop));
 }
@@ -112,7 +96,6 @@ test("on a desktop the bar shrinks to 44px, stays at the top, and docks the comm
   expect((await box(brand)).width).toBeGreaterThanOrEqual(43.9);
   // Shrunk visuals keep full-size hit targets.
   for (const control of [
-    header.getByRole("button", { name: /^Switch to (light|dark) mode$/ }),
     header.getByRole("button", { name: "Account menu", exact: true }),
     header.getByRole("button", { name: /, switch community$/ }),
   ]) {
@@ -191,66 +174,63 @@ test("the header measures tabs that mount after entering a community in-app", as
   await expect(current).toHaveText("Features");
 });
 
-test("on a phone the page title and its opted-in action move into the bar once the heading scrolls under it", async ({ page }) => {
+test("on a phone a main page keeps its community and account, and a deeper page's title fades into its bar without moving anything", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 700 });
   await signUp(page, "sticky-phone@example.test");
-  await createCommunity(page, "Sticky Phone", "Phone owner");
-  const mobileNav = page.getByRole("navigation", { name: "Community mobile", exact: true });
-  await mobileNav.getByRole("link", { name: "Meetups", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Meetups", exact: true })).toBeVisible();
-  await makeTall(page);
-
+  const community = await createCommunityWithApi(page, "Sticky Phone", "Phone owner");
   const header = page.getByRole("banner");
-  const barTitle = header.locator(".topbar-title");
-  const barAction = header.getByRole("button", { name: "Propose a meetup", exact: true });
-  await expect(barTitle).toHaveCount(0);
-  await expect(barAction).toHaveCount(0);
-  expect(await scrollPadding(page)).toBeGreaterThanOrEqual(44);
+  const switcher = header.getByRole("button", { name: "Sticky Phone, switch community", exact: true });
+  const account = header.getByRole("button", { name: "Account menu", exact: true });
+  const tint = () => header.evaluate((element) => getComputedStyle(element).backgroundColor);
 
-  await scrollTo(page, 600);
-  await expect(barTitle).toHaveText("Meetups");
-  await expect(barTitle).toHaveAttribute("aria-hidden", "true");
-  // The heading stays the one page title.
-  await expect(page.getByRole("heading", { name: "Meetups", exact: true })).toHaveCount(1);
-  await expect.poll(async () => (await box(header)).height).toBe(44);
-  expect((await box(header)).y).toBe(0);
-  const action = await box(barAction);
-  expect(action.width).toBe(44);
-  expect(action.height).toBe(44);
-  expect(await fits(page)).toBe(true);
-  const switcher = await box(header.getByRole("button", { name: /, switch community$/ }));
-  expect(switcher.height).toBeGreaterThanOrEqual(43.9);
-  expect(switcher.x + switcher.width).toBeLessThanOrEqual(action.x + 1);
-
-  await tapBarAction(page, barAction);
-  await expect(page).toHaveURL(/\/c\/sticky-phone\/meetups\/new$/);
-  await expect(page.getByRole("heading", { name: "Propose a Meetup", exact: true })).toBeVisible();
-
-  // Back at the top the title returns to the page and the bar to its resting state.
-  await page.goBack();
+  await page.goto(`/c/${community.slug}/meetups`);
   await expect(page.getByRole("heading", { name: "Meetups", exact: true })).toBeVisible();
-  await scrollTo(page, 0);
-  await expect(barTitle).toHaveCount(0);
-  await expect(barAction).toHaveCount(0);
-
-  // Your Communities opts in too, so its create action moves into the bar and still works.
-  await page.goto("/communities");
-  await expect(page.getByRole("heading", { name: "Your Communities", exact: true })).toBeVisible();
   await makeTall(page);
+  expect(await header.getByRole("button").all()).toHaveLength(2);
+  await expect(header.getByRole("link")).toHaveCount(0);
+  const resting = await tint();
+  expect((await box(header)).height).toBe(52);
   await scrollTo(page, 600);
-  await expect(barTitle).toHaveText("Your Communities");
-  await expect(header.getByRole("button", { name: "Create a community", exact: true })).toHaveCount(1);
-  await tapBarAction(page, header.getByRole("button", { name: "Create a community", exact: true }));
-  await expect(page).toHaveURL(/\/communities\/new$/);
+  // Scrolled, the bar turns to the page's color with a hairline, and holds the same two controls at the same size.
+  await expect.poll(tint).not.toBe(resting);
+  expect(await box(header)).toEqual({ x: 0, y: 0, width: 390, height: 52 });
+  await expect(switcher).toBeVisible();
+  await expect(account).toHaveText("PO");
+  await expect(header.locator(".topbar-title")).toHaveCount(0);
+  // The page's own action stays on the page.
+  await expect(page.getByRole("main").getByRole("link", { name: "Propose a meetup", exact: true })).toHaveCount(1);
 
-  // A page that is not opted in hands over its title only, even though its header has an action.
-  await page.goto("/c/sticky-phone/admin/members-and-invitations");
-  await expect(page.getByRole("heading", { name: "Members & Invitations", exact: true })).toBeVisible();
+  await page.goto(`/c/${community.slug}/admin/features`);
+  const title = page.getByRole("heading", { name: "Features", level: 1, exact: true });
+  await expect(title).toBeVisible();
   await makeTall(page);
+  await waitForRouteToSettle(page);
+  const back = header.getByRole("link", { name: "Back to Admin", exact: true });
+  const barTitle = header.locator(".topbar-title");
+  await expect(back).toHaveText("Admin");
+  await expect(switcher).toHaveCount(0);
+  await expect(account).toHaveCount(0);
+  await expect(barTitle).toHaveText("");
+  // The empty title has no height yet, but its width is already kept for it.
+  const layout = async () => {
+    const { x, width } = await box(barTitle);
+    return { bar: await box(header), back: await box(back), title: await documentTop(title), barTitle: { x, width } };
+  };
+  const before = await layout();
   await scrollTo(page, 600);
-  await expect(header.getByRole("navigation", { name: "Breadcrumb" }).locator('[aria-current="page"]')).toHaveText("Members & Invitations");
-  await expect(header.getByRole("button", { name: "View member directory", exact: true })).toHaveCount(0);
+  await expect(barTitle).toHaveText("Features");
+  await expect(barTitle).toHaveAttribute("aria-hidden", "true");
+  expect(await layout()).toEqual(before);
+  // The heading stays the one page title.
+  await expect(page.getByRole("heading", { name: "Features", level: 1, exact: true })).toHaveCount(1);
   expect(await fits(page)).toBe(true);
+  expect(await scrollPadding(page)).toBeGreaterThanOrEqual(52);
+  await scrollTo(page, 0);
+  await expect(barTitle).toHaveText("");
+
+  await back.click();
+  await expect(page).toHaveURL(`/c/${community.slug}/admin`);
+  await expect(switcher).toBeVisible();
 });
 
 test("a direct nested Admin link has sticky ancestors on desktop and a named parent on phones", async ({ page }) => {
@@ -264,11 +244,12 @@ test("a direct nested Admin link has sticky ancestors on desktop and a named par
     await page.goto(detail);
     const title = page.getByRole("heading", { name: "Discussions", exact: true, level: 1 });
     const trail = page.getByRole("navigation", { name: "Breadcrumb", exact: true });
-    const current = trail.locator('[aria-current="page"]');
+    const phone = width <= 620;
+    const current = page.getByRole("banner").locator(phone ? ".topbar-title > span" : '[aria-current="page"]');
     const parent = trail.getByRole("link", { name: "Back to Features", exact: true });
     await expect(title).toBeVisible();
     await expect(current).toHaveCount(0);
-    await expect(trail.getByRole("link", { name: "Back to Admin", exact: true })).toHaveCount(width > 620 ? 1 : 0);
+    await expect(trail.getByRole("link", { name: "Back to Admin", exact: true })).toHaveCount(phone ? 0 : 1);
     await expect(parent).toHaveAttribute("href", `${admin}/features`);
     await makeTall(page);
     await parent.focus();
@@ -285,37 +266,54 @@ test("a direct nested Admin link has sticky ancestors on desktop and a named par
     await parent.focus();
     await expect(parent).toBeFocused();
     expect(await page.evaluate(() => window.scrollY)).toBe(scrolledPosition);
-    if (width === 280) {
-      await expect.poll(async () => Math.round((await box(page.getByRole("banner"))).height)).toBe(72);
-      await expect.poll(() => scrollPadding(page)).toBeGreaterThanOrEqual(80);
+    if (phone) {
+      expect((await box(page.getByRole("banner"))).height).toBe(52);
+      await expect.poll(() => scrollPadding(page)).toBeGreaterThanOrEqual(60);
     }
     await parent.press("Enter");
     await expect(page).toHaveURL(`${admin}/features`);
     await page.goBack();
     await expect(title).toBeVisible();
-    if (width > 620) {
+    if (!phone) {
       const grandparent = trail.getByRole("link", { name: "Back to Admin", exact: true });
       await grandparent.press("Enter");
       await expect(page).toHaveURL(admin);
     }
   }
 
-  // Enlarge the text while still matching the narrow-screen rule for the extra row.
+  // Enlarged text grows the bar, so the way back is never cut off, and an anchor still lands below it.
+  await page.setViewportSize({ width: 320, height: 700 });
   await page.goto(detail);
   await page.addStyleTag({ content: ":root { font-size: 32px; }" });
-  expect(await page.evaluate(() => matchMedia("(max-width: 620px) and (max-width: 18.6875em)").matches)).toBe(true);
   await makeTall(page);
   await scrollTo(page, 400);
   const header = page.getByRole("banner");
-  const current = header.locator('.breadcrumb-current [aria-current="page"]');
-  await expect(current).toHaveText("Discussions");
-  const lineHeight = await current.evaluate((element) => Number.parseFloat(getComputedStyle(element).lineHeight));
+  const back = header.getByRole("link", { name: "Back to Features", exact: true });
   const bar = await box(header);
-  const label = await box(current);
-  expect(label.height).toBeGreaterThanOrEqual(Math.floor(lineHeight));
-  expect(label.y).toBeGreaterThanOrEqual(bar.y + 44);
+  const label = await box(back.locator("span"));
+  expect(label.y).toBeGreaterThanOrEqual(bar.y);
   expect(label.y + label.height).toBeLessThanOrEqual(bar.y + bar.height);
+  expect(await back.locator("span").evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
+  expect(await fits(page)).toBe(true);
   await expect.poll(() => scrollPadding(page)).toBeGreaterThanOrEqual(bar.height + 8);
+});
+
+test("at 320px with text at twice its size, a bar that grows never covers the masthead", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 700 });
+  await signUp(page, "sticky-enlarged@example.test");
+  // The longest way back beside an action.
+  await page.goto("/communities/dashboard");
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await page.addStyleTag({ content: ":root { font-size: 200%; }" });
+  await waitForRouteToSettle(page);
+  const bar = await box(page.getByRole("banner"));
+  expect(bar.height).toBeGreaterThan(52);
+  expect((await box(page.locator(".topbar-slot"))).height).toBe(bar.height);
+  expect((await box(page.locator(".masthead"))).y).toBeGreaterThanOrEqual(bar.y + bar.height);
+  expect(await fits(page)).toBe(true);
+  // Members' fonts differ in width, so a word that just fits here must still wrap when it is wider.
+  await page.addStyleTag({ content: "* { letter-spacing: .1em !important; }" });
+  expect(await fits(page)).toBe(true);
 });
 
 test("Meetup parent links fit long titles, respect the docked tabs and clear when access changes", async ({ page }) => {
@@ -335,7 +333,6 @@ test("Meetup parent links fit long titles, respect the docked tabs and clear whe
   const header = page.getByRole("banner");
   const trail = header.getByRole("navigation", { name: "Breadcrumb", exact: true });
   const list = trail.getByRole("link", { name: "Back to Meetups", exact: true });
-  const current = trail.locator('[aria-current="page"]');
   const editHeading = page.getByRole("heading", { name: "Edit Meetup", exact: true, level: 1 });
   const tabs = page.getByRole("navigation", { name: "Community", exact: true });
 
@@ -346,7 +343,8 @@ test("Meetup parent links fit long titles, respect the docked tabs and clear whe
     if (enlarged) await page.addStyleTag({ content: ":root { font-size: 150%; }" });
     await makeTall(page);
     const desktop = width >= 621;
-    const parent = trail.getByRole("link", { name: desktop ? "Back to " + title : "Meetup: " + title, exact: true });
+    const current = header.locator(desktop ? '[aria-current="page"]' : ".topbar-title > span");
+    const parent = trail.getByRole("link", { name: "Back to " + (desktop ? "" : "Meetup: ") + title, exact: true });
     await expect(parent).toHaveAttribute("href", meetup);
     await expect(parent).toHaveText(desktop ? title : "Meetup");
     await expect(current).toHaveCount(0);
@@ -354,13 +352,16 @@ test("Meetup parent links fit long titles, respect the docked tabs and clear whe
 
     await scrollTo(page, 500);
     await expect(current).toHaveText("Edit Meetup");
-    await expect.poll(async () => Math.round((await box(header)).height)).toBe(44);
+    const barHeight = desktop ? 44 : 52;
+    await expect.poll(async () => Math.round((await box(header)).height)).toBe(barHeight);
     if (enlarged) expect((await box(tabs)).height).toBeGreaterThan(44);
-    const occupied = 44 + (desktop ? (await box(tabs)).height : 0);
+    const occupied = barHeight + (desktop ? (await box(tabs)).height : 0);
     await expect.poll(() => scrollPadding(page)).toBeGreaterThanOrEqual(occupied + 7);
     await page.getByRole("heading", { name: "Where", exact: true }).evaluate((element) => element.scrollIntoView());
     await expect.poll(async () => (await box(page.getByRole("heading", { name: "Where", exact: true }))).y).toBeGreaterThanOrEqual(occupied);
-    for (const control of [parent, header.getByRole("button", { name: /switch community$/ }), header.getByRole("button", { name: "Account menu" })]) {
+    const others = desktop ? [header.getByRole("button", { name: /switch community$/ }), header.getByRole("button", { name: "Account menu" })]
+      : [header.getByRole("button", { name: "Refresh", exact: true })];
+    for (const control of [parent, ...others]) {
       const hit = await box(control);
       expect(hit.height).toBeGreaterThanOrEqual(44);
       expect(hit.width).toBeGreaterThanOrEqual(44);
@@ -387,7 +388,7 @@ test("Meetup parent links fit long titles, respect the docked tabs and clear whe
       await expect(trail).toBeVisible();
       await makeTall(page);
       await scrollTo(page, 500);
-      await expect(current).toHaveText(target === edit ? "Edit Meetup" : title);
+      await expect(header.locator(width > 620 ? '[aria-current="page"]' : ".topbar-title > span")).toHaveText(target === edit ? "Edit Meetup" : title);
       const apiPath = `**${base}/${id}`;
       await page.route(apiPath, (route) => route.fulfill({ status: 404, json: { message: "Unavailable" } }));
       const unavailable = page.getByRole("heading", { name: "This page is unavailable.", level: 1 });
@@ -395,11 +396,15 @@ test("Meetup parent links fit long titles, respect the docked tabs and clear whe
       const refresh = page.getByRole("button", { name: "Refresh", exact: true });
       if (await refresh.isVisible()) await refresh.click({ timeout: 5_000 }).catch(() => undefined);
       await expect(unavailable).toBeVisible();
-      await expect(trail).toHaveCount(0);
-      await expect(header.getByRole("link", { name: "folkstead", exact: true })).toBeVisible();
+      // Nothing of the meetup is left in the header; the way out is Home.
+      await expect(page.getByRole("link", { name: "Back to Home", exact: true })).toHaveAttribute("href", `/c/${community.slug}/home`);
+      await expect(header).not.toContainText(title);
+      await expect(header.getByRole("link", { name: "Back to Meetups", exact: true })).toHaveCount(0);
+      await expect(header.getByRole("button", { name: "Refresh", exact: true })).toHaveCount(0);
       await page.unroute(apiPath);
     }
   }
+  await page.setViewportSize({ width: 1280, height: 760 });
   await page.goto(edit);
   await expect(trail).toBeVisible();
   await (await openCommunitySwitcher(page)).getByRole("link", { name: other.name, exact: true }).click();
@@ -407,30 +412,31 @@ test("Meetup parent links fit long titles, respect the docked tabs and clear whe
   await expect(trail).toHaveCount(0);
 });
 
-test("the phone bar never overflows at 320px, even with the title and action handed over", async ({ page }) => {
+test("at 320px a long community name truncates and both controls stay 44px", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 640 });
   await signUp(page, "sticky-narrow@example.test");
-  await createCommunity(page, "Sticky Narrow Neighborhood Gardening Society", "Narrow owner");
+  const community = await createCommunityWithApi(page, "Sticky Narrow Neighborhood Gardening Society", "Narrow owner");
+  await page.goto(`/c/${community.slug}/meetups`);
   const mobileNav = page.getByRole("navigation", { name: "Community mobile", exact: true });
-  await mobileNav.getByRole("link", { name: "Meetups", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Meetups", exact: true })).toBeVisible();
   await makeTall(page);
-  expect(await fits(page)).toBe(true);
-  await scrollTo(page, 600);
   const header = page.getByRole("banner");
-  await expect(header.locator(".topbar-title")).toHaveText("Meetups");
-  await expect(header.getByRole("button", { name: "Propose a meetup", exact: true })).toBeVisible();
-  expect(await fits(page)).toBe(true);
-  await expect.poll(async () => (await box(header)).height).toBeLessThanOrEqual(44);
-  // Everything in the row stays inside the viewport and keeps its 44px target.
-  for (const control of await header.getByRole("button").all()) {
-    if (!(await control.isVisible())) continue;
-    const hit = await box(control);
-    expect(hit.x).toBeGreaterThanOrEqual(0);
-    expect(hit.x + hit.width).toBeLessThanOrEqual(320);
-    expect(hit.height).toBeGreaterThanOrEqual(43.9);
+  for (const top of [0, 600]) {
+    await scrollTo(page, top);
+    expect(await fits(page)).toBe(true);
+    expect((await box(header)).height).toBe(52);
+    const name = header.locator(".community-switcher-name");
+    expect(await name.evaluate((element) => element.scrollWidth > element.clientWidth), "the name is cut with an ellipsis").toBe(true);
+    const switcher = await box(header.getByRole("button", { name: /, switch community$/ }));
+    const account = await box(header.getByRole("button", { name: "Account menu", exact: true }));
+    expect(switcher.x).toBeGreaterThanOrEqual(0);
+    expect(switcher.x + switcher.width).toBeLessThanOrEqual(account.x);
+    expect(account.x + account.width).toBeLessThanOrEqual(320);
+    for (const control of [switcher, account]) {
+      expect(control.height).toBeGreaterThanOrEqual(43.9);
+      expect(control.width).toBeGreaterThanOrEqual(43.9);
+    }
   }
-  await expect(header.getByRole("button", { name: "Account menu", exact: true })).toBeVisible();
 
   // The switcher's sheet still opens above the bottom bar from the sticky bar.
   await header.getByRole("button", { name: /, switch community$/ }).click();
@@ -460,43 +466,60 @@ test("a chat page keeps today's header: it scrolls away and hands nothing over",
   await expect.poll(async () => (await box(header)).y).toBeLessThan(0);
   expect((await box(header)).height).toBe(resting.height);
   await expect(header.locator(".topbar-title")).toHaveCount(0);
-  await expect(header.getByRole("button", { name: "Propose a meetup", exact: true })).toHaveCount(0);
-  await expect(page.getByRole("link", { name: "folkstead", exact: true })).toBeVisible();
+  await expect(header.getByRole("button", { name: "Sticky Chat, switch community", exact: true })).toBeVisible();
 });
 
-test("on a phone, keyboard focus on the bar's action keeps the page where it is and the action in the bar", async ({ page }) => {
+test("on a phone Meetup, Tab goes from the skip link to the way back, the actions, and the page, and moves nothing", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 700 });
   await signUp(page, "sticky-focus@example.test");
-  await createCommunity(page, "Sticky Focus", "Focus owner");
-  await page.goto("/communities");
-  await expect(page.getByRole("heading", { name: "Your Communities", exact: true })).toBeVisible();
+  const community = await createCommunityWithApi(page, "Sticky Focus", "Focus owner");
+  const created = await page.request.post(`/api/communities/${community.id}/meetups`, {
+    headers: { origin: new URL(page.url()).origin, "idempotency-key": randomUUID() },
+    data: { title: "Garden walk", localStart: "2040-01-15T15:00", planningZone: "America/New_York", utcOffsetMinutes: -300, durationMinutes: 60, mode: "in-person", location: "Garden gate" },
+  });
+  const { id } = meetupWriteResultSchema.parse(await created.json());
+  await page.goto(`/c/${community.slug}/meetups/${id}`);
+  await expect(page.getByRole("heading", { name: "Garden walk", exact: true })).toBeVisible();
   await makeTall(page);
-  await scrollTo(page, 600);
+  await waitForRouteToSettle(page);
   const header = page.getByRole("banner");
-  const action = header.getByRole("button", { name: "Create a community", exact: true });
-  await expect(action).toHaveCount(1);
-  await expect.poll(async () => (await box(header)).height).toBe(44);
+  const back = header.getByRole("link", { name: "Back to Meetups", exact: true });
+  const refresh = header.getByRole("button", { name: "Refresh", exact: true });
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("link", { name: "Skip to content", exact: true })).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(back).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(refresh).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("main").locator(":focus")).toHaveCount(1);
 
-  // Tab through the bar to the action, as a keyboard user would. The bar is always in view, so no step scrolls.
-  await header.getByRole("link", { name: "folkstead", exact: true }).focus();
-  expect(await page.evaluate(() => window.scrollY)).toBe(600);
-  for (let step = 0; step < 3 && !(await action.evaluate((element) => element === document.activeElement)); step += 1) {
-    await page.keyboard.press("Tab");
+  // A slow refresh keeps its icon until the spinner is due, after the shared delay.
+  const answer = Promise.withResolvers<void>();
+  await page.route(`**/api/communities/${community.id}/meetups/${id}`, async (route) => {
+    await answer.promise;
+    await route.continue();
+  }, { times: 1 });
+  await refresh.click();
+  await expect(refresh).toHaveAttribute("aria-busy", "true");
+  const reveal = (selector: string) => refresh.locator(selector).evaluate((element) => {
+    const { animationName, animationDelay } = getComputedStyle(element);
+    return { animationName, animationDelay };
+  });
+  expect(await reveal("xpath=./*[name()='svg']")).toEqual({ animationName: "loading-hide", animationDelay: "0.2s" });
+  expect(await reveal(".button-spinner")).toEqual({ animationName: "loading-reveal", animationDelay: "0.2s" });
+  answer.resolve();
+  await expect(refresh).not.toHaveAttribute("aria-busy");
+
+  // The bar is always in view, so focus on it scrolls nothing.
+  await scrollTo(page, 600);
+  for (const control of [back, refresh]) {
+    await control.focus();
+    await expect(control).toBeFocused();
     expect(await page.evaluate(() => window.scrollY)).toBe(600);
   }
-  await expect(action).toBeFocused();
-  // A screen reader moving focus programmatically scrolls nothing either.
-  await page.evaluate(() => {
-    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
-  });
-  await action.evaluate((element) => {
-    if (element instanceof HTMLElement) element.focus();
-  });
-  expect(await page.evaluate(() => window.scrollY)).toBe(600);
-  await expect(action).toBeFocused();
-
-  await page.keyboard.press("Enter");
-  await expect(page).toHaveURL(/\/communities\/new$/);
+  await back.press("Enter");
+  await expect(page).toHaveURL(new RegExp(`/c/${community.slug}/meetups`));
 });
 
 test("on a desktop, keyboard focus on the bar and the docked tabs keeps the page where it is", async ({ page }) => {

@@ -116,17 +116,20 @@ face for page titles, display lines, date tiles, and mark initials only. Use wei
   label and its control, and 4px between an item title and its detail.
   Panels pad 20px (16px on narrow phones).
 - Use two breakpoints. Phones are 620px wide or less: the bottom bar replaces
-  the tabs, the header shows icons only, and two columns become one. Narrow
+  the tabs, the header becomes one of the phone bars, and two columns become
+  one. Narrow
   phones are 440px or less: panels tighten and rows stack. A feature may add
   its own breakpoint only for a layout no other page has, with a comment that
   says why. Design the phone layout first.
-- The top bar stays at the top of the screen. Once the page scrolls, it
-  shrinks to 44px: the brand name folds into the mark and its controls look
-  smaller while keeping 44px targets. On wider screens the community tabs dock
-  under it. On phones, once the page title scrolls under the bar, the bar shows
-  the title, and a page can opt in to showing its main action there as an icon
-  button. Chat keeps its own full-height layout and a header that does not
-  shrink.
+- The top bar stays at the top of the screen. On phones it is 52px tall, grows
+  with enlarged text, and never shrinks. It shares the masthead's tint until
+  the page scrolls, then takes the page's color and a hairline. Nothing in it
+  or under it moves. On wider screens it shrinks to 44px once the page
+  scrolls: the brand name folds into the mark, its controls look smaller while
+  keeping 44px targets, and the community tabs dock under it. Chat keeps its
+  own full-height layout and a header that scrolls away.
+- Never put `filter`, `backdrop-filter`, `transform`, or `will-change` on the
+  bar. The phone switcher sheet is fixed inside it.
 - A form reads best at 28rem or narrower. Do not stretch a short form to the
   page width.
 - Interactive targets are at least 44px in both dimensions. A title that
@@ -197,21 +200,27 @@ need the same thing.
   The control is 48px tall. An error has an icon beside its message and a 2px
   `destructive` edge on the control, and neither moves the control's text.
   Keep guidance for the whole form in its introduction.
-- **Back link.** Use `BackLink` for the way back to a parent page: a chevron
-  and "Back to" plus the destination's name in Title Case, such as "Back to
-  Meetups". It sits above the page header, in supporting text color, with a
-  44px target. A page has at most one. Top-level destinations do not have
-  one.
-- **Page toolbar.** When a page has both a back link and a refresh, put them
-  on one row above the header with `.page-toolbar`: back link at the start,
-  the `quiet` Refresh at the end.
-- **Page header.** Use `PageHeader` on every page: an optional eyebrow, the
-  page title, an optional one-sentence description, and optional actions. On
-  a community page the eyebrow is the community name. `PageHeader` also sets
-  the browser's page title to the title, the eyebrow, and Folkstead. Put the
-  page's main action in the header actions; it wraps below the title on
-  phones. A header has at most one action; link to secondary destinations
-  from the content.
+- **Back link.** Every page below a main page names its parent, with
+  `ancestors` or `back` on `PageHeader`. Name the destination in Title Case.
+  On phones the link is in the bar: "Meetups", read as "Back to Meetups". On
+  wider screens community pages have the breadcrumb, and other pages have the
+  link above the title. Either is a 44px target, and a page shows it once. Top-level
+  destinations do not have one. A step without its own address passes a button
+  as `back`.
+- **Page actions.** Declare a page's actions once, as data, with `actions` on
+  `PageHeader`: a label, an icon, and a link or a handler. They are buttons
+  beside the title. On a phone page with a way back they move into the bar:
+  one is an icon button, and several go in a More actions menu. Mark refresh
+  `quiet`, and pass `pending` so the spinner takes the icon's place.
+- **Page header.** Use `PageHeader` on every page. It draws the masthead: the
+  community's `secondary` fading into the canvas, with an optional eyebrow, the
+  title in the Display role, and an optional one-sentence description. Pass
+  `plain`, which drops the tint, when the page is a job: create and edit forms,
+  account pages, Admin, sign-in, and errors. On a community page the eyebrow is
+  the community name; phones show it only on pages whose bar has the way back.
+  `PageHeader` also sets the browser's page title to the title, the eyebrow,
+  and Folkstead. Text anywhere in the fade meets 4.5:1 in every palette and
+  mode.
 - **Section headings.** Use `SectionHeading` around the `h2` or `h3` of every
   section the product names. Write it in Title Case. `count` adds an accent
   number with a label that says it in full, such as "3 meetups", and `link`
@@ -488,25 +497,43 @@ tab order.
 
 ## Platform Header
 
-The header is one row at every width: the brand, the community switcher, the
-display mode icon button, and the account menu. The switcher is a pill beside
-the brand: inside a community it shows that community's mark and name, and on
-platform pages it reads Communities. It opens a menu under the header, or a
+The header is one row at every width. Above 620px it holds the brand, the
+community switcher, the breadcrumb on deeper community pages, and the account
+menu. On phones it is one of three bars:
+
+- **Place bar**, on a community's main pages: the community switcher and the
+  account menu.
+- **Detail bar**, on every page with a parent: the way back, the page's title
+  once it has scrolled under the bar, and the page's actions. It has no
+  switcher or account menu. The copy of the title is hidden from assistive
+  technology, because the page's `h1` says it.
+- **Brand**, on Your Communities, signed-out pages, and an opened invitation.
+
+A failed, offline, or unavailable page goes back to Home in a community that
+loaded, or else to Your Communities, and names nothing that was there.
+
+The switcher shows the community's mark and name, and reads Communities on
+platform pages. Beside the brand it is a pill; in the place bar it has no
+border, and a long name truncates. It opens a menu under the header, or a
 bottom sheet on phones, that lists the member's communities with unread counts,
 then Communities Dashboard, Your Communities, and Create a community, each
-with a bare muted line icon and no tile. On
-phones the switcher replaces the wordmark and version so a long name can
-truncate. Development builds and the hosted demo add a Debug menu while signed out, just before
-the display mode button. The account menu shows who is signed in, Usual Times,
-Notifications, Staff Reports for staff, the Debug links in those builds (Local Demo, Local Test Inbox), Sign out, and the version, which is a button that opens the
-changelog at every width (on phones it is the only way in, because the header
-drops its own version button). Signed-out pages show the brand, the version, and
-display mode only.
+with a bare muted line icon and no tile.
 
-Keep community content out of the header apart from the switcher's mark and name.
-Inside a community, the eyebrow on each page names the community (phones keep it
-for assistive technology only, because the switcher shows it), and the tabs or
-bottom bar carry its navigation. See the [reference decision](plans/reference-findings.md#platform-header-and-wayfinding)
+The account button shows the member's initials inside a community and a person
+icon elsewhere, and is always named "Account menu". The menu shows who is
+signed in, Usual Times, Notifications, Sign-in Methods, Help, the staff pages
+for staff, Light and Dark, the Debug links in development builds and the hosted
+demo (Local Demo, Local Test Inbox), Sign out, and the version, which is a
+button that opens the changelog at every width. Signed-out pages show the
+brand and a display mode button, with a Debug menu just before it in those
+builds.
+
+Keep community content out of the header apart from the switcher's mark and
+name, the member's initials, and the current page's own title and parents.
+Inside a community, the eyebrow on each page names the community, and the tabs
+or bottom bar carry its navigation. On main pages a phone keeps the eyebrow for
+assistive technology only, because the place bar shows the name. See the
+[reference decision](plans/reference-findings.md#platform-header-and-wayfinding)
 for the Virtue Crew source and Folkstead's differences.
 
 ## Community Navigation

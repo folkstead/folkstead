@@ -36,5 +36,5 @@ export { CommunityLiveProvider, useCommunityLiveTopic } from "./community-live";
 export { UnsavedContext, UpdateNotice, useLivePage, useUnsaved } from "./live-page";
 export { areaPages, onDemand, useOnDemand } from "./on-demand";
 export type { OnDemand } from "./on-demand";
-export { RouteFailure } from "./route-failure";
+export { PageUnavailable, RouteFailure, WayOutContext } from "./route-failure";
 export { localZone } from "./time-zone";

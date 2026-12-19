@@ -49,7 +49,7 @@ export function ActivityLogPage({ community }: { community: Community }) {
   }
 
   return <AdminSection slug={community.slug}>
-    <PageHeader eyebrow={community.name} title="Activity Log">Membership and moderation activity from the last {activityRetentionDays} days.</PageHeader>
+    <PageHeader plain eyebrow={community.name} title="Activity Log">Membership and moderation activity from the last {activityRetentionDays} days.</PageHeader>
     {denied ? <EmptyState title="Activity Log unavailable" /> : <div className="stack">
       <form className="activity-search" aria-label="Search activity" onSubmit={submit}>
         <Field label="Display name" hint="Enter a full current or former display name." controlProps={{

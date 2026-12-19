@@ -201,7 +201,7 @@ it("shows a shared leap day inside its headings and keeps a name-only profile av
 });
 
 it("marks dates shared with selected members and explains the choice once", () => {
-  act(() => root.render(<SharedProfile communityId={community.id} membershipId={membershipId} communityName="The Grove" actions={<a href="/edit">Edit Profile</a>} profile={{
+  act(() => root.render(<SharedProfile communityId={community.id} membershipId={membershipId} communityName="The Grove" actions={[{ label: "Edit Profile", icon: "pencil", link: <a href="/edit" /> }]} profile={{
     displayName: "Rae", photoVersion: null, isViewer: false, owner: false, badges: [], layout: groupedLayout,
     fields: [{ ...birthday, audience: "selected-members" as const }],
   }} />));
@@ -221,15 +221,15 @@ it("marks dates shared with selected members and explains the choice once", () =
 it("shows the Available to call badge beside the Owner chip, only when it is true", () => {
   const profile = { displayName: "Rae", photoVersion: null, isViewer: false, owner: true, fields: [], layout: { sections: [] } };
   act(() => root.render(<SharedProfile communityId={community.id} membershipId={membershipId} profile={{ ...profile, badges: [{ feature: "available-to-call", label: "Available to call" }] }} />));
-  expect([...container.querySelectorAll(".profile-header .chip")].map((chip) => chip.textContent)).toEqual(["Owner", "Available to call"]);
+  expect([...container.querySelectorAll(".profile-badges .chip")].map((chip) => chip.textContent)).toEqual(["Owner", "Available to call"]);
   act(() => root.render(<SharedProfile communityId={community.id} membershipId={membershipId} profile={{ ...profile, owner: false, badges: [] }} />));
-  expect(container.querySelector(".profile-header .chip")).toBeNull();
+  expect(container.querySelector(".profile-badges .chip")).toBeNull();
 });
 
 it("draws a badge for a feature it has never heard of, from data", () => {
   const profile = { displayName: "Rae", photoVersion: null, isViewer: false, owner: false, fields: [], layout: { sections: [] } };
   act(() => root.render(<SharedProfile communityId={community.id} membershipId={membershipId} profile={{ ...profile, badges: [{ feature: "something-new", label: "On a walk" }] }} />));
-  expect([...container.querySelectorAll(".profile-header .chip")].map((chip) => chip.textContent)).toEqual(["On a walk"]);
+  expect([...container.querySelectorAll(".profile-badges .chip")].map((chip) => chip.textContent)).toEqual(["On a walk"]);
 });
 
 it("shows the chosen section icon beside the section heading only, and the calendar when none is chosen", () => {
@@ -254,8 +254,8 @@ it("shows a join month alone in the bio header and keeps the own edit action", (
   for (const isViewer of [true, false]) {
     const profile = { displayName: "Rae", photoVersion: null, isViewer, owner: true, badges: [], fields: [], layout: { sections: [] }, memberSince: "2026-03" };
     act(() => root.render(<SharedProfile communityId={community.id} membershipId={membershipId} profile={profile}
-      actions={isViewer && <a href="/edit">Edit Profile</a>} />));
-    expect(container.querySelector(".profile-header")?.textContent).toContain("Member since March 2026");
+      actions={isViewer ? [{ label: "Edit Profile", icon: "pencil", link: <a href="/edit" /> }] : undefined} />));
+    expect(container.querySelector(".masthead")?.textContent).toContain("Member since March 2026");
     expect(container.textContent).not.toContain("Nothing shared");
     expect(container.querySelectorAll('a[href="/edit"]')).toHaveLength(isViewer ? 1 : 0);
     expect(container.querySelector(".profile-facts")).toBeNull();
@@ -264,11 +264,11 @@ it("shows a join month alone in the bio header and keeps the own edit action", (
 
 it("explains an empty own profile, offers Edit Profile, and says what other members see", () => {
   const empty = { displayName: "Rae", photoVersion: null, isViewer: true, owner: false, badges: [], fields: [], layout: { sections: [] } };
-  act(() => root.render(<SharedProfile communityId={community.id} membershipId={membershipId} communityName="The Grove" actions={<a href="/edit">Edit Profile</a>} profile={empty} />));
+  act(() => root.render(<SharedProfile communityId={community.id} membershipId={membershipId} communityName="The Grove" actions={[{ label: "Edit Profile", icon: "pencil", link: <a href="/edit" /> }]} profile={empty} />));
   expect(container.querySelector("h2")?.textContent).toBe("Nothing shared with the community yet");
   expect(container.querySelectorAll('a[href="/edit"]')).toHaveLength(1);
 
-  act(() => root.render(<SharedProfile communityId={community.id} membershipId={membershipId} communityName="The Grove" actions={<a href="/edit">Edit Profile</a>} profile={{
+  act(() => root.render(<SharedProfile communityId={community.id} membershipId={membershipId} communityName="The Grove" actions={[{ label: "Edit Profile", icon: "pencil", link: <a href="/edit" /> }]} profile={{
     ...empty, layout: groupedLayout, fields: [{ ...birthday, audience: "community-members" as const }],
   }} />));
   expect(container.textContent).toContain("This is what other members see.");
@@ -443,7 +443,7 @@ it("prompts for missing required fields, labels each required field, and drops t
 it("shows the Owner label on the full profile only for an owner", () => {
   const profile = { displayName: "Rae", photoVersion: null, isViewer: false, owner: true, badges: [], fields: [], layout: { sections: [] } };
   act(() => root.render(<SharedProfile communityId={community.id} membershipId={membershipId} profile={profile} />));
-  expect(container.querySelector(".profile-header .chip")?.textContent).toBe("Owner");
+  expect(container.querySelector(".profile-badges .chip")?.textContent).toBe("Owner");
   act(() => root.render(<SharedProfile communityId={community.id} membershipId={membershipId} profile={{ ...profile, owner: false, badges: [] }} />));
-  expect(container.querySelector(".profile-header .chip")).toBeNull();
+  expect(container.querySelector(".profile-badges .chip")).toBeNull();
 });

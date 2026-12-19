@@ -148,7 +148,10 @@ Virtue Crew, read-only, commit
   own fixed layout. Verify by scrolling a long community page at desktop width
   and at 390px and 320px: the bar stays pinned, the tabs dock on desktop, the
   title appears in the bar on phones, Tab through the bar leaves the page
-  where it is, and nothing scrolls sideways.
+  where it is, and nothing scrolls sideways. Superseded on phones by the
+  [mobile redesign](mobile-redesign.md#slice-3-phone-bars-and-masthead):
+  the bar stays 52px, main pages keep the community and account in it, and
+  actions no longer move into it on scroll.
 - [L211-L213](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/client/src/styles.css#L211-L213)
   and [L1006-L1009](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/client/src/styles.css#L1006-L1009):
   bordered card panels; quiet empty states. Carried forward. Different: light
@@ -176,7 +179,7 @@ seeded demo at 390px and 1280px, light and dark, including Clay:
 
 - Sign-in: serif title, white fields with visible edges, a filled "Sign in"
   button that is not underlined.
-- Your Communities: a two-row phone header, buttons that wrap under the title,
+- Your Communities: a one-row phone header, buttons that wrap under the title,
   cards with hairline edges.
 - A community Home at phone width: translucent blurred bottom bar, accent
   current item with an icon pill, and the last action scrolls clear of the bar.

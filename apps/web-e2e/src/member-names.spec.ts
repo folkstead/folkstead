@@ -86,16 +86,16 @@ test("member names are unique within a community, reusable across communities, a
       await route.fulfill({ response, json: { ...profile, badges } });
     });
     await ownerLink.click();
-    const badge = second.locator(".profile-header").getByText(badgeLabel, { exact: true });
+    const badge = second.locator(".masthead").getByText(badgeLabel, { exact: true });
     await expect(badge).toBeVisible();
     expect(await badge.evaluate((element) => element.getBoundingClientRect().right <= innerWidth)).toBe(true);
     expect(await second.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-    await expect(second.locator(".profile-header time")).toHaveText(/^[A-Z][a-z]+ \d{4}$/);
+    await expect(second.locator(".masthead time")).toHaveText(/^[A-Z][a-z]+ \d{4}$/);
     await expect(second.getByText("Nothing shared with you yet")).toHaveCount(0);
     await page.goto("/c/name-table/profile#privacy");
     await hideJoinMonth(page);
     await second.reload();
-    await expect(second.locator(".profile-header time")).toHaveCount(0);
+    await expect(second.locator(".masthead time")).toHaveCount(0);
     const empty = second.getByRole("heading", { name: "Nothing shared with you yet" }).locator("..");
     await expect(empty).toBeVisible();
     // The Message action can move both elements between browser calls.
@@ -103,7 +103,8 @@ test("member names are unique within a community, reusable across communities, a
       if (!badgeElement || !emptyPanel) throw new Error("Expected to see the profile badge and the following panel.");
       return emptyPanel.getBoundingClientRect().top - badgeElement.getBoundingClientRect().bottom;
     });
-    expect(gap).toBeCloseTo(24, 0);
+    // The phone masthead's bottom padding.
+    expect(gap).toBeCloseTo(22, 0);
     await second.unroute(badgeRoute);
 
     await page.goto("/communities");

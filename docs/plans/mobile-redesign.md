@@ -213,49 +213,24 @@ Rules:
 
 ### Slice 3: Phone bars and masthead
 
-- **Status:** in progress
+- **Status:** merged in #391
 - **Depends on:** Slice 1
 - **Parity:** X1
-- **Merge:** after testing
+- **Merge:** on green
 
-Picked for a build from merged Plan PR https://github.com/folkstead/folkstead/pull/385 (0c0b346cedaedfb279a6e3b25c0bb537fc4b6956) on
-Dec 19, 2026.
+Every page opens with a masthead. On phones the bar above it holds the community and the account on main pages, and the way back, the title, and the
+page's actions on deeper pages. Every deeper page now names its parent, and Light and Dark are in the account menu. The
+[UI style guide](../ui-style-guide.md#platform-header) documents both.
 
-Mockup: [Phone bars and masthead](mockups/mobile-redesign/3.html)
+Rules:
 
-**Outcome** Every page opens with a masthead under a calm bar that says where you are.
-
-**Changes for members** On phones the header shows only the community and your account on main pages, and only the way back on deeper pages. Light and
-Dark move into the account menu.
-
-The masthead is built from Slice 1's Display role and tint. The bar and the masthead ship together because they share that tint. The slice covers:
-
-- `PageHeader` draws the masthead for every page. A page passes `plain` when it is a job (decision 7): create and edit forms, account pages, Admin,
-  sign-in, and errors. Above 620px the band sits inside the content column with a 22px radius.
-- Place bar on Home, Meetups, Discussions, Members, Profile, and Admin, and above Chat's current header until Slice 11. Your Communities shows the
-  brand and the account button. Signed-out pages and an opened invitation keep the brand, version, and display mode button.
-- Detail bar everywhere else. Its link is the page's `BackLink` or else its nearest breadcrumb, and appears once: in the bar on phones ("Meetups",
-  read as "Back to Meetups") and above the header on wider screens, where breadcrumbs stay. The title that fades in is hidden from assistive
-  technology, because the `h1` already says it.
-- Page actions are declared once. On phones one action is an icon button and several go in a More actions menu; on wider screens they stay buttons.
-  This replaces `.page-toolbar` and `barAction`.
-- The bar grows with enlarged text. It still uses no `filter`, `backdrop-filter`, `transform`, or `will-change`, because the switcher sheet is fixed
-  inside it.
-- The account button shows the member's initials inside a community and the person icon elsewhere, always named "Account menu". The menu gains Light
-  and Dark (default 10) at every width, and the saved choice still applies before first paint.
-- Every page with a detail bar names its parent, because the bar is the only way out where there are no tabs. These name none today. Notifications,
-  Usual Times, Sign-in Methods, Account Setup, platform Help, and the two Staff lists go back to Your Communities. Community Help and Community Setup
-  go to Home, Edit Profile to Profile, and Search Messages and Daily Tips to Chat. A page opened from a setup checklist goes back to the checklist. A
-  failed, offline, or unavailable page goes to Home inside a community that loaded, or else to Your Communities, and names nothing that was there.
-- Documents: Platform Header, the top bar rule in Spacing and Layout, and the Back link, Page toolbar, and Page header components. Supersede the
-  shrinking bar in [Visual foundation](visual-foundation.md), the phone rules in [Sticky breadcrumbs](sticky-breadcrumbs.md) decisions 2 and 3, the
-  bar title in [UI hierarchy](ui-hierarchy.md) Slice 3, and the phone brand link in [Open your last community on launch](last-community-on-launch.md).
-
-**Verify** Update the `page-title`, `scroll-state`, and `community-switcher` specs, the `sticky-header`, `mobile-nav`, `community-switcher`,
-`display-mode`, `community-themes`, `last-community`, and `community-navigation` journeys, `chooseDisplayMode` in their shared `theme.ts`, and those
-that select Refresh or "Back to". A test walks every route and finds a place bar, the brand, or a back link, including on a failed and an unavailable
-page. At 320px a long community name truncates and both controls stay 44px. On a Meetup, Tab goes skip link, back, actions, page. Scroll: the title
-appears and nothing moves.
+- `PageHeader` draws the masthead and fills the bar. A page passes `plain` when it is a job, and its way back as `ancestors` or `back`.
+- Declare a page's actions once, as data in `actions`. They are buttons in the masthead, and move into the bar on a phone page with a way back.
+- A page without `ancestors` or `back` gets the place bar, so every new deeper page names its parent. The `page-bars` journey walks every route.
+- A page that cannot be shown renders `PageUnavailable`, which goes to Home or Your Communities and names nothing that was there.
+- The phone bar is 52px, grows with enlarged text, and keeps room for the title, so nothing moves on scroll. Give it no `filter`, `backdrop-filter`,
+  `transform`, or `will-change`.
+- On phones the bar wears the community's palette, like the masthead. Text in the fade is checked in all twenty palette and mode combinations.
 
 ### Slice 4: Sheets, tray, and tab bar
 

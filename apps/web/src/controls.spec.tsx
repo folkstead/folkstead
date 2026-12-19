@@ -25,12 +25,11 @@ function render(element: ReactElement) {
 }
 
 it("renders a PageHeader with a focusable title, the eyebrow before it, and actions after the intro", () => {
-  const view = render(<PageHeader eyebrow="Garden Club" title="Meetups" actions={<a href="/new">Propose</a>}>Plan together.</PageHeader>);
+  const view = render(<PageHeader eyebrow="Garden Club" title="Meetups" actions={[{ label: "Propose", icon: "plus", link: <a href="/new" /> }]}>Plan together.</PageHeader>);
   try {
-    const wrapper = view.container.firstElementChild;
-    expect(wrapper?.className).toBe("page-header");
-    const [intro, actions] = Array.from(wrapper?.children ?? []);
-    expect(intro?.className).toBe("intro");
+    const header = view.container.querySelector(".masthead > .page-header");
+    const [main, actions] = Array.from(header?.children ?? []);
+    const intro = main?.querySelector("section.intro");
     expect(actions?.className).toBe("page-header-actions");
     expect(actions?.textContent).toBe("Propose");
     const title = intro?.querySelector("h1");
@@ -43,10 +42,13 @@ it("renders a PageHeader with a focusable title, the eyebrow before it, and acti
   }
 });
 
-it("renders a plain intro section when a PageHeader has no actions", () => {
-  const view = render(<PageHeader title="Members" />);
+it("marks a plain PageHeader, puts its way back above the title, and leaves out actions it does not have", () => {
+  const view = render(<PageHeader plain title="Notifications" back={{ label: "Your Communities", link: <a href="/communities" /> }} />);
   try {
-    expect(view.container.innerHTML).toBe('<section class="intro"><h1 tabindex="-1">Members</h1></section>');
+    expect(view.container.querySelector(".masthead")?.hasAttribute("data-plain")).toBe(true);
+    expect(view.container.querySelector(".masthead")?.firstElementChild?.matches('a.back-link[href="/communities"]')).toBe(true);
+    expect(view.container.querySelector("a")?.textContent).toBe("Back to Your Communities");
+    expect(view.container.querySelector(".page-header-actions")).toBeNull();
   } finally {
     view.cleanup();
   }

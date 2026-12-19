@@ -217,8 +217,7 @@ export function CommunityHomePage({ community, accountId, areas = communityAreas
   return (
     <>
       <div className="community-home-header" ref={homeHeader}>
-        <CommunityMark name={community.name} logo={communityLogo(community)} />
-        <PageHeader eyebrow={community.name} title="Home">Welcome, {community.membership.displayName}.</PageHeader>
+        <PageHeader eyebrow={community.name} title="Home" lead={<CommunityMark name={community.name} logo={communityLogo(community)} />}>Welcome, {community.membership.displayName}.</PageHeader>
       </div>
       <div className="layout community-home">
         <div className="stack">

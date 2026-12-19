@@ -16,7 +16,7 @@ const reportsPath = (community: Community) => communityPath(community.id) + "/ch
 export function CommunityReportsPage({ community, initial }: { community: Community; initial: ChatReportList }) {
   const base = reportsPath(community);
   return <>
-    <PageHeader eyebrow={community.name} title="Reports">Review reports about messages and photos in {community.name}.</PageHeader>
+    <PageHeader plain eyebrow={community.name} title="Reports">Review reports about messages and photos in {community.name}.</PageHeader>
     <ReportList initial={initial}
       loadMore={(cursor) => api(base + "?cursor=" + encodeURIComponent(cursor), chatReportListSchema)}
       link={(report, content) => <Link to="/c/$slug/admin/reports/$reportId" params={{ slug: community.slug, reportId: report.id }}>{content}</Link>} />
@@ -79,7 +79,7 @@ function RemoveReportedPhoto({ community, photo }: { community: Community; photo
 
 export function CommunityReportPage({ community, initial }: { community: Community; initial: ChatReportDetail }) {
   return <AdminSection slug={community.slug} parent={{ label: "Reports", link: <Link to="/c/$slug/admin/reports" params={{ slug: community.slug }} /> }}>
-    <PageHeader eyebrow={community.name} title="Report Details" />
+    <PageHeader plain eyebrow={community.name} title="Report Details" />
     <ReportDetailView key={initial.id} initial={initial} path={reportsPath(community) + "/" + encodeURIComponent(initial.id)}
       schema={chatReportDetailSchema} outcomes={(report) => report.feed === "direct" ? directOwnerOutcomes : ownerOutcomes}
       messageLink={(report) => <MessageLink community={community} report={report} />}

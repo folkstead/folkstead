@@ -76,7 +76,7 @@ export function AppearancePage({ community }: { community: Community }) {
   const theme = draft?.theme ?? community.theme;
   const action = useSettingsSave(communityPath(community.id) + "/settings/appearance", "Community appearance saved.", () => setDraft(undefined));
   return <>
-    <PageHeader eyebrow={community.name} title="Appearance">Choose your community’s theme.</PageHeader>
+    <PageHeader plain eyebrow={community.name} title="Appearance">Choose your community’s theme.</PageHeader>
     <div className="layout">
       <form className="panel form-stack appearance-settings" aria-busy={action.pending} data-release-editing={(!!draft && draft.theme !== draft.expectedTheme) || action.pending || undefined} onSubmit={(event) => {
         event.preventDefault();
@@ -231,7 +231,7 @@ export function CommunityDetailsPage({ community }: { community: Community }) {
 
   const changed = !!draft && (details.name !== draft.expected.name || details.purpose !== draft.expected.purpose || details.guidelines !== draft.expected.guidelines);
   return <>
-    <PageHeader eyebrow={community.name} title="Community Details" />
+    <PageHeader plain eyebrow={community.name} title="Community Details" />
     <div className="layout">
       <form className="panel form-stack" aria-label="Community Details" aria-busy={action.pending} data-release-editing={changed || action.pending || undefined} onSubmit={save}>
         <Field label="Community name" hint="Changing the name keeps your existing community link." error={action.status.fields.name?.[0]}

@@ -172,6 +172,8 @@ Rules:
 
 - Use 15px/600 for menu destinations and resting tabs, 14px for docked tabs
   and a 17px bold serif title when the page heading scrolls off a phone.
+  Superseded in part by the [mobile redesign](mobile-redesign.md#slice-3-phone-bars-and-masthead):
+  a phone's bar title is 1rem and shows only on pages with a way back.
 - Keep the shared page header spacing. Leave 4px between a preview title
   and its detail. Show invitation consequences in body text.
 - Keep the account menu scrollable on short screens. Keep focus on Try again

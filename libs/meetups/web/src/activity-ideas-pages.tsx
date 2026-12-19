@@ -7,7 +7,7 @@ import type { Community } from "@folkstead/contracts/community";
 import { meetupWriteResultSchema } from "@folkstead/contracts/meetup";
 import { Button, Chip, EmptyState, Field, InlineError, Notice, PageHeader, Segmented } from "@folkstead/ui/controls";
 import { Icon } from "@folkstead/ui/icons";
-import { accessDenied, api, ApiError, NoticeContext, routeResourceError, UnsavedContext, UpdateNotice, useAction, useCreateOperation, useLivePage, useRefreshedResource, useUnsaved } from "#platform/web";
+import { accessDenied, api, ApiError, NoticeContext, PageUnavailable, routeResourceError, UnsavedContext, UpdateNotice, useAction, useCreateOperation, useLivePage, useRefreshedResource, useUnsaved } from "#platform/web";
 import { ideaAncestors, ideasPath } from "./activity-ideas-links";
 
 export function loadIdeas(communityId: string, signal: AbortSignal) {
@@ -41,10 +41,6 @@ function useIdeaExpiry(ideas: readonly ActivityIdea[], refresh: () => Promise<vo
   }, [next]);
 }
 
-function IdeaUnavailable() {
-  return <PageHeader title="This page is unavailable.">It may have been removed, or you may not have access to it.</PageHeader>;
-}
-
 export function ActivityIdeas({ community, initial }: { community: Community; initial: ActivityIdea[] }) {
   const [view, setView] = useState<"open" | "closed">("open");
   const [conflict, setConflict] = useState<{ ideaId: string; message: string }>();
@@ -52,12 +48,12 @@ export function ActivityIdeas({ community, initial }: { community: Community; in
   const { report } = useLivePage("activity-ideas", resource);
   const filters = useRef<HTMLDivElement>(null);
   useIdeaExpiry(resource.data, resource.refresh);
-  if (resource.unavailable) return <IdeaUnavailable />;
+  if (resource.unavailable) return <PageUnavailable />;
   const items = resource.data.filter((idea) => (idea.state === "open") === (view === "open"));
 
   return <UnsavedContext.Provider value={report}>
-    <PageHeader eyebrow={community.name} title="Activity Ideas" ancestors={ideaAncestors(community.slug)} barAction="plus"
-      actions={<Button asChild><Link to="/c/$slug/meetups/ideas/new" params={{ slug: community.slug }}>Suggest an activity</Link></Button>}>
+    <PageHeader eyebrow={community.name} title="Activity Ideas" ancestors={ideaAncestors(community.slug)}
+      actions={[{ label: "Suggest an activity", icon: "plus", variant: "primary", link: <Link to="/c/$slug/meetups/ideas/new" params={{ slug: community.slug }} /> }]}>
       Only the interest count is shared. RSVP separately when an idea becomes a meetup.
     </PageHeader>
     <div className="stack">
@@ -93,13 +89,12 @@ export function ActivityIdeaDetails({ community, initial }: { community: Communi
   const { report } = useLivePage("activity-ideas", resource);
   const refreshButton = useRef<HTMLButtonElement>(null);
   useIdeaExpiry([resource.data], resource.refresh);
-  if (resource.unavailable) return <IdeaUnavailable />;
+  if (resource.unavailable) return <PageUnavailable />;
   return <UnsavedContext.Provider value={report}>
-    <PageHeader title={resource.data.title} eyebrow={community.name} ancestors={ideaAncestors(community.slug, true)} />
+    <PageHeader title={resource.data.title} eyebrow={community.name} ancestors={ideaAncestors(community.slug, true)} actions={[{
+      label: "Refresh", icon: "refresh", variant: "quiet", pending: resource.refreshing, onSelect: () => void resource.refresh(), controlRef: refreshButton,
+    }]} />
     <div className="stack">
-      <div className="page-toolbar">
-        <Button ref={refreshButton} variant="quiet" pending={resource.refreshing} onClick={() => void resource.refresh()}>Refresh</Button>
-      </div>
       <RefreshError message={resource.refreshError} />
       <IdeaCard detail idea={resource.data} community={community} refresh={resource.refresh} blocked={resource.refreshing || !!resource.refreshError} />
     </div>
@@ -140,7 +135,7 @@ export function SuggestActivity({ community }: { community: Community }) {
     });
   }
   return <>
-    <PageHeader title="Suggest an Activity" eyebrow={community.name} ancestors={ideaAncestors(community.slug, true)} />
+    <PageHeader plain title="Suggest an Activity" eyebrow={community.name} ancestors={ideaAncestors(community.slug, true)} />
     <form className="panel form-stack meetup-form" onSubmit={submit} aria-busy={action.pending}
       data-release-editing={Boolean(title || description) || action.pending || undefined} noValidate>
       <Field label="Title" error={action.status.fields.title?.[0]} controlProps={{

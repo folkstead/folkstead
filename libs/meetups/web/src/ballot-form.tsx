@@ -124,7 +124,7 @@ export function BallotForm({ community }: { community: Community }) {
 
   return (
     <>
-      <PageHeader eyebrow={community.name} title="Find a Time" ancestors={meetupAncestors(community.slug)}>
+      <PageHeader plain eyebrow={community.name} title="Find a Time" ancestors={meetupAncestors(community.slug)}>
         Offer two or three times. Members choose every time that works for them.
       </PageHeader>
       <form ref={form} className="panel form-stack meetup-form" onSubmit={submit} aria-busy={action.pending} data-release-editing={unsaved || undefined} noValidate>

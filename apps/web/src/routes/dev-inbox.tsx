@@ -37,10 +37,9 @@ export function DevInboxPage() {
 
   return (
     <>
-      <div className="row spread">
-        <PageHeader title="Local Test Inbox">Open the email sent to the address you used in this test.</PageHeader>
-        <Button variant="secondary" disabled={pending} onClick={() => void refresh()}>Refresh inbox</Button>
-      </div>
+      <PageHeader plain title="Local Test Inbox" actions={[{
+        label: "Refresh inbox", icon: "refresh", disabled: pending, onSelect: () => void refresh(),
+      }]}>Open the email sent to the address you used in this test.</PageHeader>
       <InlineError>{status.message}</InlineError>
       <section className="stack" aria-busy={pending}>
         {messages.length ? [...messages].reverse().map((message, index) => (

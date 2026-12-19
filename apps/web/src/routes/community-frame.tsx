@@ -1,15 +1,14 @@
 import { Link, Outlet, useRouterState } from "@tanstack/react-router";
-import { useCallback, useContext, useEffect, useId, useRef, useState } from "react";
+import { useCallback, useContext, useEffect, useId, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { areaForPath, communityAreas, communityTabs, enabledAreas, phoneBarTabs } from "@folkstead/contracts/areas";
 import type { AreaId, CommunityTab, ResolvedArea } from "@folkstead/contracts/areas";
 import type { Community } from "@folkstead/contracts/community";
 import { UnreadCount } from "@folkstead/ui/controls";
 import { Icon } from "@folkstead/ui/icons";
-import { CommunityLiveProvider, useOnDemand } from "#platform/web";
+import { CommunityLiveProvider, useOnDemand, WayOutContext } from "#platform/web";
 import { ChatCommunityScope } from "#messaging/web/shell";
 import { areaWeb } from "../areas";
-import { SetupReturn } from "../setup/setup-return";
 import { CommunityTabsRefContext } from "../sticky-height";
 
 const countLimit = 99;
@@ -42,6 +41,11 @@ export function CommunityFrame({ community, areas = communityAreas }: { communit
   const tabsRef = useContext(CommunityTabsRefContext);
   const section = pathname.split("/")[3] ?? "";
   const unreadId = useId();
+  // Home itself leads out of the community, so a Home that fails never links to itself.
+  const onHome = section === "home";
+  const wayOut = useMemo(() => onHome
+    ? { label: "Your Communities", link: <Link to="/communities" /> }
+    : { label: "Home", link: <Link to="/c/$slug/home" params={{ slug: community.slug }} /> }, [community.slug, onHome]);
   const enabled = enabledAreas(community, areas);
   const tabs = communityTabs(community, areas);
   const barTabs = tabs.slice(0, phoneBarTabs);
@@ -80,6 +84,8 @@ export function CommunityFrame({ community, areas = communityAreas }: { communit
         {tabs.map((tab) => <TabLink key={tab.area} tab={tab} params={params} describedBy={describedBy(tab)}>{tab.label}{badge(tab)}</TabLink>)}
         <Link to="/c/$slug/help" params={params}>Help</Link>
       </nav>
+      <WayOutContext.Provider value={wayOut}><Outlet key={community.id} /></WayOutContext.Provider>
+      {/* At the bottom of the screen, so after the page: from the top bar, Tab goes on to the page itself. */}
       <nav className="community-mobile-nav" aria-label="Community mobile">
         {barTabs.map((tab) => <TabLink key={tab.area} tab={tab} params={params} describedBy={describedBy(tab)}>
           <TabIcon tab={tab} /><span>{tab.label}</span>{badge(tab)}
@@ -103,8 +109,6 @@ export function CommunityFrame({ community, areas = communityAreas }: { communit
           </div>}
         </div>
       </nav>
-      <SetupReturn />
-      <Outlet key={community.id} />
       {/* After the page, so the page's own requests and streams start first, as they did when this work was in the frame itself. */}
       {enabled.map(({ id }) => <UnreadWatcher key={id} area={id} community={community} pathname={pathname} onCount={onCount} />)}
       {enabled.map(({ id }) => <AreaWork key={id} area={id} community={community} pathname={pathname} />)}

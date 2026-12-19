@@ -1,3 +1,4 @@
+import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from "@tanstack/react-router";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -16,8 +17,9 @@ beforeEach(async () => {
   notices = [];
   document.body.append(container);
   root = createRoot(container);
+  const app = createRouter({ routeTree: createRootRoute({ component: NotificationsPage }), history: createMemoryHistory() });
   await act(() => {
-    root.render(<NoticeContext.Provider value={(text) => { notices.push(text); }}><NotificationsPage /></NoticeContext.Provider>);
+    root.render(<NoticeContext.Provider value={(text) => { notices.push(text); }}><RouterProvider router={app} /></NoticeContext.Provider>);
     return Promise.resolve();
   });
 });

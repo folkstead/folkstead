@@ -99,28 +99,33 @@ it("the preview follows the viewer's mode until a preview mode is chosen", async
   }
 });
 
-it("the header toggle starts in light mode on a dark device, switches the mode, and saves the choice for this browser", async () => {
+it("the account menu’s choice starts in light mode on a dark device, switches the mode, and saves the choice for this browser", async () => {
   mockAdmin();
-  vi.stubGlobal("matchMedia", () => ({ matches: true, addEventListener: () => undefined, removeEventListener: () => undefined }));
-  const toggle = () => element('header button.display-mode', HTMLButtonElement);
+  vi.stubGlobal("matchMedia", (query: string) => ({ matches: query.includes("prefers-color-scheme"), addEventListener: () => undefined, removeEventListener: () => undefined }));
+  const choice = (label: string) => {
+    const found = Array.from(container.querySelectorAll<HTMLButtonElement>('#account-menu [aria-label="Display mode"] button')).find((entry) => entry.textContent === label);
+    if (!found) throw new Error("Expected the choice " + label);
+    return found;
+  };
   try {
     setDisplayMode("light");
     localStorage.clear();
     await visit("/c/sunday-table/admin/appearance");
     expect(document.documentElement.dataset.mode).toBe("light");
-    expect(toggle().getAttribute("aria-label")).toBe("Switch to dark mode");
-    expect(toggle().textContent).toBe("");
+    expect(container.querySelector("header button.display-mode")).toBeNull();
+    await interact(() => element('button[aria-label="Account menu"]', HTMLButtonElement).click());
+    expect(choice("Light").getAttribute("aria-pressed")).toBe("true");
     expect(localStorage.getItem("folkstead.display-mode")).toBeNull();
 
-    await interact(() => toggle().click());
+    await interact(() => choice("Dark").click());
     expect(document.documentElement.dataset.mode).toBe("dark");
     expect(localStorage.getItem("folkstead.display-mode")).toBe("dark");
-    expect(toggle().getAttribute("aria-label")).toBe("Switch to light mode");
+    expect(choice("Dark").getAttribute("aria-pressed")).toBe("true");
 
-    await interact(() => toggle().click());
+    await interact(() => choice("Light").click());
     expect(document.documentElement.dataset.mode).toBe("light");
     expect(localStorage.getItem("folkstead.display-mode")).toBe("light");
-    expect(toggle().getAttribute("aria-label")).toBe("Switch to dark mode");
+    expect(choice("Light").getAttribute("aria-pressed")).toBe("true");
   } finally {
     setDisplayMode("light");
     localStorage.clear();

@@ -24,7 +24,7 @@ function enrollmentKey(token: string) {
 export function InvitationUnavailable({ token }: { token: string }) {
   return (
     <div className="status-page account-page">
-      <PageHeader title="This invitation is unavailable.">It may have expired, been used, or been sent to a different email address.</PageHeader>
+      <PageHeader plain title="This invitation is unavailable.">It may have expired, been used, or been sent to a different email address.</PageHeader>
       <div className="stack">
         <p>Sign in with the verified email that received the invitation, or ask the sender for a new link.</p>
         <p><Link to="/account/sign-in">Add or verify an email for your account</Link></p>
@@ -148,7 +148,7 @@ export function JoinPage({ token, preview, onJoined, enrollment = false }: {
   const consentError = status.fields.guidelinesAccepted?.[0];
   return (
     <div className="account-page">
-      <PageHeader eyebrow="You’re invited" title={"A seat at " + current.name + "."}>{current.purpose}</PageHeader>
+      <PageHeader plain eyebrow="You’re invited" title={"A seat at " + current.name + "."}>{current.purpose}</PageHeader>
       <div className="layout">
         <form className="panel form-stack" onSubmit={join} aria-busy={pending} data-release-editing={displayName !== (preview.proposedDisplayName ?? "") || Boolean(username || consent) || pending || undefined}>
           {enrollment && <>

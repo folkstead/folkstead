@@ -90,6 +90,8 @@ test("blocking from a member profile works even when Direct Messages is off and 
     await bob.goto(`/c/${maple.slug}/members`);
     await bob.getByRole("link", { name: "Alice Maple" }).click();
     await expect(bob.getByRole("link", { name: "(415) 555-0188", exact: true })).toBeVisible();
+    // Direct Messages is on here, so the phone bar holds Message and Block in its menu.
+    await bob.getByRole("button", { name: "More actions", exact: true }).click();
     await expect(bob.getByRole("button", { name: "Block", exact: true })).toBeVisible();
 
     // Back in Cedar Hall: unblocking restores community-wide phone, while Selected Members email stays permanently revoked.

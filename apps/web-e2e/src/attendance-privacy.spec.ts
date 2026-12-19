@@ -15,7 +15,7 @@ test("a join month alone keeps the bio and Edit Profile usable at phone and desk
   for (const width of [320, 390, 1280]) {
     await page.setViewportSize({ width, height: 844 });
     await expect(page.getByRole("heading", { name, exact: true })).toBeVisible();
-    await expect(page.locator(".profile-header")).toContainText(/Member since [A-Z][a-z]+ \d{4}/);
+    await expect(page.locator(".masthead")).toContainText(/Member since [A-Z][a-z]+ \d{4}/);
     await expect(page.getByText("Nothing shared with the community yet")).toHaveCount(0);
     await expect(edit).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
@@ -27,14 +27,14 @@ test("a join month alone keeps the bio and Edit Profile usable at phone and desk
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.goto(bio);
   await expect(page.getByText("Nothing shared with the community yet")).toBeVisible();
-  await expect(page.locator(".profile-header time")).toHaveCount(0);
+  await expect(page.locator(".masthead time")).toHaveCount(0);
   await edit.click();
   const sharing = page.getByRole("checkbox", { name: "Show when I joined this community" });
   await expect(sharing).not.toBeChecked();
   await sharing.click();
   await expect(page.getByText("Your profile shows when you joined.")).toBeVisible();
   await page.goto(bio);
-  await expect(page.locator(".profile-header time")).toBeVisible();
+  await expect(page.locator(".masthead time")).toBeVisible();
 });
 
 const sizes = [{ name: "phone", width: 390, height: 844 }, { name: "desktop", width: 1280, height: 800 }] as const;

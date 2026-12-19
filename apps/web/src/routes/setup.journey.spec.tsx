@@ -82,7 +82,7 @@ it("keeps the steps and offers a retry when a skip cannot be saved", async () =>
   expect(skipButton("Account Recovery")?.disabled).toBe(false);
 });
 
-it("opens a step with a way back to the checklist, and shows none when the page is opened directly", async () => {
+it("opens a step with a way back to the checklist, and to the page’s own parent when it is opened directly", async () => {
   mockSetup(accountSetup(), communitySetup());
   const usualTimes = Promise.withResolvers<Response>();
   mockSetup(accountSetup(), communitySetup(), (path) => path === "/api/account/usual-times" ? usualTimes.promise : undefined);
@@ -90,13 +90,13 @@ it("opens a step with a way back to the checklist, and shows none when the page 
   await interact(() => { void app.navigate({ to: "/account/usual-times", state: { setupReturn: { slug: first.slug } } }); });
   // The checklist stays on screen while the next page loads, and must not link back to itself.
   expect(container.querySelector("h1")?.textContent).toBe("Community Setup");
-  expect(container.querySelector(".back-link")).toBeNull();
+  expect(container.querySelector(".back-link")?.textContent).toBe("Back to Home");
   await interact(() => usualTimes.resolve(Response.json({ slots: [], reminder: null })));
   expect(container.querySelector("h1")?.textContent).toBe("When Are You Usually Free?");
   expect(container.querySelector(".back-link")?.textContent).toBe("Back to Community Setup");
   expect(element(".back-link", HTMLAnchorElement).getAttribute("href")).toBe("/c/sunday-table/setup");
   await interact(() => { void app.navigate({ to: "/account/sign-in" }); });
-  expect(container.querySelector(".back-link")).toBeNull();
+  expect(container.querySelector(".back-link")?.textContent).toBe("Back to Your Communities");
 });
 
 it("replaces Home's other prompts with one setup card until setup is finished", async () => {

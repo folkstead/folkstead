@@ -3,8 +3,8 @@ import type { ReactElement } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { PageHeader } from "@folkstead/ui/controls";
-import { PageTitleContext, createPageTitleStore } from "@folkstead/ui/page-title";
-import type { PageTitleHandoff } from "@folkstead/ui/page-title";
+import { PageReturnContext, PageTitleContext, createPageTitleStore } from "@folkstead/ui/page-title";
+import type { PageAction, PageTitleHandoff } from "@folkstead/ui/page-title";
 
 interface ObservedEntry {
   isIntersecting: boolean;
@@ -36,11 +36,14 @@ const belowTheFold: ObservedEntry = { isIntersecting: false, boundingClientRect:
 
 beforeEach(() => {
   FakeObserver.instances = [];
+  // jsdom lays nothing out, so every title would measure as scrolled past the top.
+  vi.spyOn(HTMLHeadingElement.prototype, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 100, 300, 32));
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   vi.stubGlobal("IntersectionObserver", FakeObserver);
 });
 
 afterEach(() => {
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
 
@@ -76,19 +79,19 @@ it("reports the page title and whether it has scrolled under the bar, and clears
   const report = vi.fn<(handoff: PageTitleHandoff | undefined) => void>();
   const view = render(<PageTitleContext.Provider value={report}><PageHeader eyebrow="Garden Club" title="Meetups" /></PageTitleContext.Provider>);
   try {
-    expect(report).toHaveBeenLastCalledWith({ title: "Meetups", hidden: false });
+    expect(report).toHaveBeenLastCalledWith({ title: "Meetups", hidden: false, plain: false });
     const watching = observer();
     // The observer's top edge sits below the 44px compact bar.
     expect(watching.options.rootMargin).toBe("-44px 0px 0px 0px");
     expect(watching.observed).toEqual([view.container.querySelector("h1")]);
 
     watching.report(scrolledUnder);
-    expect(report).toHaveBeenLastCalledWith({ title: "Meetups", hidden: true });
+    expect(report).toHaveBeenLastCalledWith({ title: "Meetups", hidden: true, plain: false });
     watching.report(inView);
-    expect(report).toHaveBeenLastCalledWith({ title: "Meetups", hidden: false });
+    expect(report).toHaveBeenLastCalledWith({ title: "Meetups", hidden: false, plain: false });
     // A title still below the viewport has not been scrolled past.
     watching.report(belowTheFold);
-    expect(report).toHaveBeenLastCalledWith({ title: "Meetups", hidden: false });
+    expect(report).toHaveBeenLastCalledWith({ title: "Meetups", hidden: false, plain: false });
 
     view.unmount();
     expect(watching.disconnected).toBe(true);
@@ -103,74 +106,73 @@ it("reports a changed title", () => {
   const view = render(<PageTitleContext.Provider value={report}><PageHeader title="Meetups" /></PageTitleContext.Provider>);
   try {
     view.rerender(<PageTitleContext.Provider value={report}><PageHeader title="Discussions" /></PageTitleContext.Provider>);
-    expect(report).toHaveBeenLastCalledWith({ title: "Discussions", hidden: false });
+    expect(report).toHaveBeenLastCalledWith({ title: "Discussions", hidden: false, plain: false });
   } finally {
     view.cleanup();
   }
 });
 
-it("behaves as before without a provider: it observes nothing and renders the same markup", () => {
-  const view = render(<PageHeader title="Members" actions={<a href="/x">Go</a>} barAction="plus" />);
+const propose: PageAction = { label: "Propose a meetup", icon: "plus", link: <a href="/new" /> };
+const meetups = { label: "Meetups", link: <a href="/meetups" /> };
+
+function phone() {
+  vi.stubGlobal("matchMedia", (query: string) => ({ matches: query === "(max-width: 620px)" }));
+}
+
+it("draws its own actions and way back without a bar to hold them, at any width", () => {
+  phone();
+  const view = render(<PageHeader title="Garden Walk" back={meetups} actions={[propose]} />);
   try {
-    expect(FakeObserver.instances).toHaveLength(0);
-    expect(view.container.innerHTML).toBe('<div class="page-header"><section class="intro"><h1 tabindex="-1">Members</h1></section><div class="page-header-actions"><a href="/x">Go</a></div></div>');
+    expect(view.container.querySelector("a.back-link")?.textContent).toBe("Back to Meetups");
+    expect(view.container.querySelector(".page-header-actions a")?.textContent).toBe("Propose a meetup");
   } finally {
     view.cleanup();
   }
 });
 
-it("skips the handoff in a browser without IntersectionObserver", () => {
+it("hands the way back and the actions to a phone's bar instead of drawing them", () => {
+  phone();
+  const report = vi.fn<(handoff: PageTitleHandoff | undefined) => void>();
+  const actions = [propose];
+  const view = render(<PageTitleContext.Provider value={report}><PageHeader title="Garden Walk" ancestors={[meetups]} actions={actions} /></PageTitleContext.Provider>);
+  try {
+    expect(report.mock.lastCall?.[0]?.ancestors).toEqual([meetups]);
+    expect(report.mock.lastCall?.[0]?.actions).toBe(actions);
+    expect(view.container.querySelector("a")).toBeNull();
+    observer().report(scrolledUnder);
+    expect(report.mock.lastCall?.[0]).toMatchObject({ hidden: true, actions });
+  } finally {
+    view.cleanup();
+  }
+});
+
+it("keeps a phone page's actions in the header when the page has no parent", () => {
+  phone();
+  const view = render(<PageTitleContext.Provider value={() => undefined}><PageHeader title="Meetups" actions={[propose]} /></PageTitleContext.Provider>);
+  try {
+    expect(view.container.querySelector(".page-header-actions a")?.textContent).toBe("Propose a meetup");
+  } finally {
+    view.cleanup();
+  }
+});
+
+it("goes back to the checklist that opened the page instead of the page's own parent", () => {
+  const view = render(<PageReturnContext.Provider value={{ label: "Account Setup", link: <a href="/account/setup" /> }}>
+    <PageHeader title="Notifications" back={{ label: "Your Communities", link: <a href="/communities" /> }} />
+  </PageReturnContext.Provider>);
+  try {
+    expect(Array.from(view.container.querySelectorAll("a"), (link) => link.textContent)).toEqual(["Back to Account Setup"]);
+  } finally {
+    view.cleanup();
+  }
+});
+
+it("reports the page without watching its title in a browser without IntersectionObserver", () => {
   vi.stubGlobal("IntersectionObserver", undefined);
   const report = vi.fn<(handoff: PageTitleHandoff | undefined) => void>();
-  const view = render(<PageTitleContext.Provider value={report}><PageHeader title="Members" /></PageTitleContext.Provider>);
+  const view = render(<PageTitleContext.Provider value={report}><PageHeader plain title="Members" /></PageTitleContext.Provider>);
   try {
-    expect(report).not.toHaveBeenCalled();
-    expect(view.container.querySelector("h1")?.textContent).toBe("Members");
-  } finally {
-    view.cleanup();
-  }
-});
-
-it("hands its first action to the bar only when the page opts in, and activates the original element", () => {
-  const onClick = vi.fn((event: { preventDefault: () => void }) => event.preventDefault());
-  const report = vi.fn<(handoff: PageTitleHandoff | undefined) => void>();
-  const header = (barAction: "plus" | undefined) => (
-    <PageTitleContext.Provider value={report}>
-      <PageHeader title="Meetups" actions={<><a href="/new" onClick={onClick}> Propose a meetup </a><button type="button">Other</button></>} barAction={barAction} />
-    </PageTitleContext.Provider>
-  );
-  const view = render(header("plus"));
-  try {
-    observer().report(scrolledUnder);
-    const handoff = report.mock.lastCall?.[0];
-    expect(handoff?.hidden).toBe(true);
-    expect(handoff?.action?.label).toBe("Propose a meetup");
-    expect(onClick).not.toHaveBeenCalled();
-    handoff?.action?.activate();
-    expect(onClick).toHaveBeenCalledTimes(1);
-    // The action is not rendered a second time by the header itself.
-    expect(view.container.querySelectorAll("a")).toHaveLength(1);
-  } finally {
-    view.cleanup();
-  }
-
-  report.mockClear();
-  FakeObserver.instances = [];
-  const optedOut = render(header(undefined));
-  try {
-    observer().report(scrolledUnder);
-    expect(report).toHaveBeenLastCalledWith({ title: "Meetups", hidden: true });
-  } finally {
-    optedOut.cleanup();
-  }
-});
-
-it("offers no bar action when an opted-in header has no actions", () => {
-  const report = vi.fn<(handoff: PageTitleHandoff | undefined) => void>();
-  const view = render(<PageTitleContext.Provider value={report}><PageHeader title="Discussions" barAction="plus" /></PageTitleContext.Provider>);
-  try {
-    observer().report(scrolledUnder);
-    expect(report).toHaveBeenLastCalledWith({ title: "Discussions", hidden: true });
+    expect(report.mock.lastCall?.[0]).toMatchObject({ title: "Members", plain: true });
   } finally {
     view.cleanup();
   }
@@ -181,15 +183,15 @@ it("keeps the latest handoff in a store that tells subscribers only about change
   const listener = vi.fn();
   const unsubscribe = store.subscribe(listener);
   expect(store.get()).toBeUndefined();
-  store.report({ title: "Meetups", hidden: false });
-  store.report({ title: "Meetups", hidden: false });
+  store.report({ title: "Meetups", hidden: false, plain: false });
+  store.report({ title: "Meetups", hidden: false, plain: false });
   expect(listener).toHaveBeenCalledTimes(1);
-  store.report({ title: "Meetups", hidden: true });
-  expect(store.get()).toEqual({ title: "Meetups", hidden: true });
+  store.report({ title: "Meetups", hidden: true, plain: false });
+  expect(store.get()).toEqual({ title: "Meetups", hidden: true, plain: false });
   expect(listener).toHaveBeenCalledTimes(2);
   store.report(undefined);
   expect(store.get()).toBeUndefined();
   unsubscribe();
-  store.report({ title: "Members", hidden: false });
+  store.report({ title: "Members", hidden: false, plain: false });
   expect(listener).toHaveBeenCalledTimes(3);
 });

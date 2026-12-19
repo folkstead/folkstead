@@ -12,13 +12,13 @@
  * Usual Times' and Chat's shared rules come before this file, from leading-styles.css.
  */
 
-.shell { margin-inline: auto; max-width: 960px; padding: 8px max(20px, env(safe-area-inset-right)) 40px max(20px, env(safe-area-inset-left)); }
+.shell { --shell-start: max(20px, env(safe-area-inset-left)); --shell-end: max(20px, env(safe-area-inset-right)); margin-inline: auto; max-width: 960px; padding: 8px var(--shell-end) 40px var(--shell-start); }
 /* Touch tablets fill the viewport edge to edge and step up the type scale (18px base) for tablet viewing distance. */
 @media (min-width: 621px) and (hover: none) and (pointer: coarse) {
   :root { font-size: 112.5%; }
   .shell { max-width: none; }
 }
-.skip-link { position: absolute; z-index: 10; left: 12px; top: -64px; padding: 10px 14px; border-radius: var(--radius-md); background: var(--foreground); color: var(--background); font-weight: 600; text-decoration: none; }
+.skip-link { position: absolute; z-index: 10; left: 12px; top: -6rem; padding: 10px 14px; border-radius: var(--radius-md); background: var(--foreground); color: var(--background); font-weight: 600; text-decoration: none; }
 .skip-link:focus { top: 8px; }
 main:focus { outline: none; }
 .topbar { display: flex; justify-content: space-between; align-items: center; gap: 8px 16px; min-height: 56px; padding: 6px 0; }
@@ -26,7 +26,8 @@ main:focus { outline: none; }
 .header-brand { display: flex; align-items: center; gap: 4px; min-width: 0; }
 
 /*
- * Sticky header. The slot keeps the bar's full height, so shrinking the bar never moves the page. Nothing here may put
+ * Sticky header. On wider screens the slot keeps the bar's full height, so shrinking the bar never moves the page. A phone's bar
+ * never shrinks: it starts at 52px and grows with enlarged text. Nothing here may put
  * a filter, backdrop-filter, transform or will-change on the slot or the bar: the phone community switcher opens a
  * position: fixed sheet from inside it. Stacking: the slot (7) sits above the docked tabs (4), the toast and the
  * switcher scrim (5), and the bottom bar (2), and under the route progress line (20); the account menu (6) and the
@@ -34,29 +35,34 @@ main:focus { outline: none; }
  */
 :root { --topbar-height: 56px; --topbar-compact: 44px; --community-nav-height: 44px; --scroll-clearance: var(--sticky-clearance, calc(var(--topbar-compact) + 8px)); }
 .topbar-slot { display: contents; }
-.shell:not(:has(.chat-page)) .topbar-slot { display: block; position: sticky; top: 0; z-index: 7; height: var(--topbar-height); pointer-events: none; }
-.shell:not(:has(.chat-page)) .topbar { pointer-events: auto; height: var(--topbar-height); min-height: 0; background: var(--background); box-shadow: inset 0 -1px 0 transparent; }
-.shell[data-scrolled]:not(:has(.chat-page)) .topbar { height: var(--topbar-compact); padding-block: 0; box-shadow: inset 0 -1px 0 var(--border); }
-/* The brand mark shrinks and the name folds away; the name stays in the accessibility tree as the link's name. */
-.shell:not(:has(.chat-page)) .brand-mark { width: 28px; height: 28px; }
-.shell:not(:has(.chat-page)) .brand-name { display: inline-block; max-width: 8rem; overflow: hidden; }
-.shell[data-scrolled]:not(:has(.chat-page)) .brand { min-width: 44px; justify-content: center; gap: 0; }
-.shell[data-scrolled]:not(:has(.chat-page)) .brand-mark { width: 22px; height: 22px; }
-.shell[data-scrolled]:not(:has(.chat-page)) .brand-name { max-width: 0; opacity: 0; }
-/* The switcher's pill is drawn by ::before so that it can shrink while the button keeps its 44px hit target. */
-.shell:not(:has(.chat-page)) .community-switcher-trigger { position: relative; isolation: isolate; border-color: transparent; background: transparent; }
-.shell:not(:has(.chat-page)) .community-switcher-trigger::before { content: ""; position: absolute; z-index: -1; inset: 0; border: 1px solid var(--border); border-radius: var(--radius-full); background: var(--card); }
-.shell:not(:has(.chat-page)) .community-switcher-trigger:is(:hover, [aria-expanded="true"]) { background: transparent; }
-.shell:not(:has(.chat-page)) .community-switcher-trigger:is(:hover, [aria-expanded="true"])::before { background: var(--muted); }
-.shell:not(:has(.chat-page)) .community-switcher-trigger:focus-visible { outline: none; }
-.shell:not(:has(.chat-page)) .community-switcher-trigger:focus-visible::before { outline: 3px solid var(--ring); outline-offset: 2px; }
-.shell[data-scrolled]:not(:has(.chat-page)) .community-switcher-trigger { font-size: var(--type-meta-size); }
-.shell[data-scrolled]:not(:has(.chat-page)) .community-switcher-trigger::before { inset: 6px 0; }
-.shell[data-scrolled]:not(:has(.chat-page)) .community-switcher-trigger .community-mark .mark { width: 20px; height: 20px; border-radius: 6px; font-size: 11px; }
-/* The display mode, account and debug buttons keep their 44px boxes; only the icons shrink. */
-.shell[data-scrolled]:not(:has(.chat-page)) .display-mode svg { width: 17px; height: 17px; }
-.shell[data-scrolled]:not(:has(.chat-page)) .account-trigger svg { width: 18px; height: 18px; }
-.shell[data-scrolled]:not(:has(.chat-page)) .debug-trigger svg { width: 16px; height: 16px; }
+.shell:not(:has(.chat-page)) .topbar-slot { display: block; position: sticky; top: 0; z-index: 7; pointer-events: none; }
+.shell:not(:has(.chat-page)) .topbar { pointer-events: auto; background: var(--background); box-shadow: inset 0 -1px 0 transparent; }
+/* Wider screens: the bar shrinks once the page is scrolled. */
+@media (min-width: 621px) {
+  .shell:not(:has(.chat-page)) .topbar-slot { height: var(--topbar-height); }
+  .shell:not(:has(.chat-page)) .topbar { height: var(--topbar-height); min-height: 0; }
+  .shell[data-scrolled]:not(:has(.chat-page)) .topbar { height: var(--topbar-compact); padding-block: 0; box-shadow: inset 0 -1px 0 var(--border); }
+  /* The brand mark shrinks and the name folds away; the name stays in the accessibility tree as the link's name. */
+  .shell:not(:has(.chat-page)) .brand-mark { width: 28px; height: 28px; }
+  .shell:not(:has(.chat-page)) .brand-name { display: inline-block; max-width: 8rem; overflow: hidden; }
+  .shell[data-scrolled]:not(:has(.chat-page)) .brand { min-width: 44px; justify-content: center; gap: 0; }
+  .shell[data-scrolled]:not(:has(.chat-page)) .brand-mark { width: 22px; height: 22px; }
+  .shell[data-scrolled]:not(:has(.chat-page)) .brand-name { max-width: 0; opacity: 0; }
+  /* The switcher's pill is drawn by ::before so that it can shrink while the button keeps its 44px hit target. */
+  .shell:not(:has(.chat-page)) .community-switcher-trigger { position: relative; isolation: isolate; border-color: transparent; background: transparent; }
+  .shell:not(:has(.chat-page)) .community-switcher-trigger::before { content: ""; position: absolute; z-index: -1; inset: 0; border: 1px solid var(--border); border-radius: var(--radius-full); background: var(--card); }
+  .shell:not(:has(.chat-page)) .community-switcher-trigger:is(:hover, [aria-expanded="true"]) { background: transparent; }
+  .shell:not(:has(.chat-page)) .community-switcher-trigger:is(:hover, [aria-expanded="true"])::before { background: var(--muted); }
+  .shell:not(:has(.chat-page)) .community-switcher-trigger:focus-visible { outline: none; }
+  .shell:not(:has(.chat-page)) .community-switcher-trigger:focus-visible::before { outline: 3px solid var(--ring); outline-offset: 2px; }
+  .shell[data-scrolled]:not(:has(.chat-page)) .community-switcher-trigger { font-size: var(--type-meta-size); }
+  .shell[data-scrolled]:not(:has(.chat-page)) .community-switcher-trigger::before { inset: 6px 0; }
+  .shell[data-scrolled]:not(:has(.chat-page)) .community-switcher-trigger .community-mark .mark { width: 20px; height: 20px; border-radius: 6px; font-size: 11px; }
+  /* The display mode, account and debug buttons keep their 44px boxes; only the icons shrink. */
+  .shell[data-scrolled]:not(:has(.chat-page)) .display-mode svg { width: 17px; height: 17px; }
+  .shell[data-scrolled]:not(:has(.chat-page)) .account-trigger svg { width: 18px; height: 18px; }
+  .shell[data-scrolled]:not(:has(.chat-page)) .debug-trigger svg { width: 16px; height: 16px; }
+}
 /* Scrolled anchors, focus and scrollIntoView land below the bar, and below the docked tabs on a desktop. */
 :root:has(.topbar):not(:has(.chat-page)) { scroll-padding-top: var(--scroll-clearance); }
 /* The bar and the docked tabs never leave the view, so focusing one of their controls must not scroll the page to clear that padding. */
@@ -66,7 +72,7 @@ main:focus { outline: none; }
   .shell[data-scrolled]:not(:has(.chat-page)) .community-nav a { padding-inline: 10px; font-size: var(--type-label-size); }
   :root:has(.community-nav) { --scroll-clearance: var(--sticky-clearance, calc(var(--topbar-compact) + var(--community-nav-height) + 8px)); }
 }
-@media (prefers-reduced-motion: no-preference) {
+@media (min-width: 621px) and (prefers-reduced-motion: no-preference) {
   .shell:not(:has(.chat-page)) .topbar { transition: height 160ms var(--ease-standard), padding-block 160ms var(--ease-standard), box-shadow 160ms var(--ease-standard); }
   .shell:not(:has(.chat-page)) .brand { transition: gap 160ms var(--ease-standard); }
   .shell:not(:has(.chat-page)) .brand-mark { transition: width 160ms var(--ease-standard), height 160ms var(--ease-standard); }
@@ -84,11 +90,10 @@ main:focus { outline: none; }
 .brand-mark-tile { fill: var(--primary); }
 .brand-mark-glyph { fill: var(--primary-foreground); }
 .brand-mark-roof { fill: none; stroke: var(--primary-foreground); stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; }
-main { padding-top: 16px; }
+main { --main-start: 16px; padding-top: var(--main-start); }
 .password-reset-notice { margin-bottom: var(--space-4); }
 .status-page { display: grid; gap: var(--space-6); max-width: 34rem; }
-.status-page > .intro { margin-bottom: 0; }
-.account-page .intro > .reading-text { overflow-wrap: anywhere; }
+.status-page > .masthead { margin-bottom: 0; }
 .account-page :is(.preview, .join-guidelines) > .section-heading { margin-bottom: var(--space-1); }
 .account-page .preview { overflow-wrap: anywhere; }
 .account-page .theme-field legend { font: var(--type-label-weight) var(--type-label-size)/var(--type-label-line) var(--font-sans); }
@@ -188,6 +193,15 @@ main { padding-top: 16px; }
 .menu-popover .error { padding-inline: 10px; }
 .menu-popover .account-version { margin: 4px 0 0; border-top: 1px solid var(--border); border-radius: 0 0 var(--radius-md) var(--radius-md); color: var(--muted-foreground); font-size: var(--type-meta-size); line-height: var(--type-meta-line); font-weight: var(--type-meta-weight); }
 .menu-popover .account-version:hover { color: var(--foreground); text-decoration: underline; }
+/* The member's initials, in ink so they never read as the community's own mark. */
+.account-trigger .avatar { width: 32px; height: 32px; background: var(--foreground); color: var(--background); font-size: min(.75rem, 14px); }
+.account-display-mode { padding: 6px 10px; }
+.account-display-mode .segmented { display: flex; }
+/* A menu's rows are full-width and left-aligned; these two stay a segmented switch. */
+.account-display-mode .segmented > button { flex: 1; justify-content: center; border-radius: 9px; color: var(--muted-foreground); font-size: .875rem; }
+.account-display-mode .segmented > button:is(:hover, [aria-pressed="true"]) { color: var(--foreground); }
+.account-display-mode .segmented > button[aria-pressed="false"]:hover { background: transparent; }
+.account-display-mode .segmented > button[aria-pressed="true"]:hover { background: var(--raised); }
 .account-identity { display: grid; gap: var(--space-1); padding: 6px 10px 10px; margin: 0 0 var(--space-1); border-bottom: 1px solid var(--border); font-size: var(--type-label-size); line-height: var(--type-label-line); font-weight: var(--type-label-weight); overflow-wrap: anywhere; }
 
 /* Community switcher: a pill in the header that opens a menu, or a bottom sheet on phones. The pill is a fixed 18rem (it shrinks only when the header is short of room) and its menu matches it edge to edge. */
@@ -258,7 +272,7 @@ main { padding-top: 16px; }
 
 @media (max-width: 620px) {
   .layout, .auth-layout, .community-list, .meetup-fields { grid-template-columns: minmax(0, 1fr); }
-  .shell { padding-inline: max(14px, env(safe-area-inset-left)) max(14px, env(safe-area-inset-right)); }
+  .shell { --shell-start: max(14px, env(safe-area-inset-left)); --shell-end: max(14px, env(safe-area-inset-right)); }
 }
 @import "../../../libs/chat/web/src/chat-phone.css";
 
@@ -268,44 +282,38 @@ main { padding-top: 16px; }
   /* Chat docks its composer to the bottom bar with no gap; the bar is 1px border + 4px top padding + 52px items + bottom inset. */
   .shell:has(.chat-page:not(.chat-search-page)):has(.community-mobile-nav) { padding-bottom: calc(57px + max(4px, env(safe-area-inset-bottom))); }
   .community-nav { display: none; }
-  .shell { padding-top: 4px; }
-  .topbar { min-height: 52px; padding-block: 4px; }
-  main { padding-top: 12px; }
-  .brand { font-size: 1.1875rem; gap: 8px; }
-  /* The switcher fills the room the wordmark leaves (the pill spans to the header's actions, its name taking the slack so the chevron sits at the right); the wordmark stays for assistive technology. */
-  .topbar { column-gap: 4px; }
-  .header-brand:has(.community-switcher) { flex: 1 1 0; gap: 2px; }
-  .community-switcher { flex: 1 1 0; width: auto; }
-  .community-switcher-trigger { flex: 1 1 0; max-width: none; }
-  .community-switcher-name { flex: 1; text-align: start; }
-  /* Every pixel counts beside the three header buttons: a short name must not truncate at 360px. */
-  .community-switcher-trigger, .community-switcher[data-current-community] .community-switcher-trigger { gap: 6px; padding-inline: 10px 6px; }
-  .community-switcher[data-current-community] .community-switcher-trigger { padding-inline-start: 6px; }
-  .header-brand:has(.community-switcher) .brand { flex: none; min-width: 44px; justify-content: center; }
-  .header-brand:has(.community-switcher) .brand-name { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .shell { padding-top: 0; }
+  main { --main-start: 12px; }
+  :root { --topbar-height: 52px; --topbar-compact: 52px; }
+  /* The bar spans the screen in the masthead's tint, and settles on the canvas once the page is scrolled or when it is plain. */
+  .shell .topbar[data-bar] { gap: 4px; min-height: 52px; margin-inline: calc(-1 * var(--shell-start)) calc(-1 * var(--shell-end)); padding: 4px max(6px, env(safe-area-inset-right)) 4px max(8px, env(safe-area-inset-left)); background: var(--secondary); color: var(--foreground); }
+  .shell .topbar[data-plain], .shell[data-scrolled] .topbar[data-bar] { background: var(--background); }
+  .shell[data-scrolled] .topbar[data-bar] { box-shadow: inset 0 -1px 0 var(--border); }
   .topbar-actions { flex: none; }
-  :root { --topbar-height: 52px; }
-  /* Once the page's title has scrolled under the bar, the bar shows it, with the page's opted-in action as a plus button.
-     The row is [mark] [title] [switcher, shrinking to fit] [action] [account]; the display mode and debug buttons step aside so it never overflows at 320px. */
-  .topbar-title { flex: 0 1 auto; min-width: 0; max-width: 7rem; margin-inline: 4px 2px; overflow: hidden; color: var(--foreground); font: var(--type-page-weight) var(--type-item-size)/1.2 var(--font-heading); text-overflow: ellipsis; white-space: nowrap; }
-  .topbar[data-titled] .community-switcher { min-width: 4rem; }
-  .topbar[data-titled] :is(.display-mode, .debug-menu) { display: none; }
-  .topbar[data-breadcrumb] .brand { display: none; }
-  .topbar[data-breadcrumb]:not([data-titled]) .breadcrumb { flex: none; }
-  .topbar[data-breadcrumb][data-titled] .community-switcher { flex: 0 0 52px; min-width: 52px; margin-inline-start: auto; }
-  .topbar[data-breadcrumb][data-titled] .community-switcher-trigger { gap: 2px; }
-  .topbar[data-breadcrumb][data-titled] .community-switcher-name { display: none; }
-  .breadcrumb-parent { flex: none; padding-inline-end: 4px; }
-  .breadcrumb li:first-child { flex: none; }
-  .breadcrumb-current { padding-inline: 2px; }
-  .topbar-action { position: relative; isolation: isolate; display: grid; flex: none; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; background: transparent; color: var(--primary-foreground); cursor: pointer; touch-action: manipulation; }
-  .topbar-action::before { content: ""; position: absolute; z-index: -1; inset: 6px; border-radius: var(--radius-full); background: var(--primary); }
-  .topbar-action:hover::before { opacity: .88; }
-  .topbar-action:focus-visible { outline: none; }
-  .topbar-action:focus-visible::before { outline: 3px solid var(--ring); outline-offset: 2px; }
+  .header-brand { flex: 1 1 0; }
+  .brand { gap: 8px; padding-inline-start: 6px; }
+  .community-switcher { width: auto; max-width: 100%; }
+  .community-switcher-trigger, .community-switcher[data-current-community] .community-switcher-trigger { padding-inline: 6px; border: 0; border-radius: 12px; background: transparent; font-size: 1.0625rem; font-weight: 700; }
+  .community-switcher-trigger:is(:hover, [aria-expanded="true"]), .topbar-back:hover, .bar-button:is(:hover, [aria-expanded="true"]), .topbar .account-trigger:is(:hover, [aria-expanded="true"]) { background: color-mix(in srgb, var(--foreground) 8%, transparent); }
+  .community-switcher-trigger .community-mark .mark { width: 30px; height: 30px; border-radius: 9px; font-size: 15px; }
+  .topbar-way-back { display: flex; flex: 0 1 auto; min-width: 0; }
+  .topbar-back { display: flex; align-items: center; gap: 4px; min-width: 44px; min-height: 44px; padding-inline: 6px 8px; border-radius: 12px; color: var(--primary); font: 600 .9375rem/1.2 var(--font-sans); text-align: start; text-decoration: none; cursor: pointer; }
+  .topbar-back > span { min-width: 0; overflow-wrap: anywhere; }
+  .topbar-back:disabled { opacity: .55; cursor: default; }
+  .topbar-title { flex: 1 1 0; min-width: 0; overflow: hidden; color: var(--foreground); font: 700 1rem/1.3 var(--font-heading); text-align: center; text-overflow: ellipsis; white-space: nowrap; }
+  .page-actions { position: relative; }
+  .page-actions .menu-popover svg { flex: none; margin-inline-end: 10px; color: var(--muted-foreground); }
+  .bar-button { display: grid; flex: none; place-items: center; width: 44px; height: 44px; border-radius: var(--radius-full); color: var(--foreground); cursor: pointer; touch-action: manipulation; }
+  .bar-button:disabled { cursor: default; }
+  .bar-button:disabled:not([aria-busy]) { opacity: .5; }
+  .bar-button[aria-busy] { position: relative; }
+  .bar-button[aria-busy] > svg { animation: loading-hide 0s linear var(--loading-delay) both; }
   @media (prefers-reduced-motion: no-preference) {
-    .topbar-title { animation: topbar-title-enter var(--duration-base) var(--ease-standard); }
+    .shell .topbar[data-bar] { transition: background-color 160ms var(--ease-standard), box-shadow 160ms var(--ease-standard); }
+    .topbar-title > span { animation: topbar-title-enter var(--duration-base) var(--ease-standard); }
   }
+  /* A notice above a tinted masthead takes the tint, so the bar, the notice and the masthead stay one surface. */
+  main:has(.masthead:not([data-plain])) > .password-reset-notice { margin: calc(-1 * var(--main-start)) calc(-1 * var(--shell-end)) var(--main-start) calc(-1 * var(--shell-start)); padding: 6px var(--shell-end) 12px var(--shell-start); background: var(--secondary); }
   /* Inside a community the switcher names it, so the page's eyebrow (the same name) stays for assistive technology only. */
   .shell:has(.community-switcher[data-current-community]) .eyebrow { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   /* The menu becomes a bottom sheet above the bottom bar (2) and the toast (5), over a dimmed page. */
@@ -326,21 +334,7 @@ main { padding-top: 16px; }
 }
 
 @media (max-width: 319px) {
-  body:has(.topbar[data-breadcrumb]) { min-width: 0; }
-}
-/* At very narrow widths or enlarged text, the controls and 8ch of title can need a second row. */
-@media (max-width: 620px) and (max-width: 18.6875em) {
-  .shell:not(:has(.chat-page)):has(.topbar[data-breadcrumb]) {
-    /* The breadcrumb's .9375rem text has a 1.2 line height. Leave room for that line and its spacing. */
-    --breadcrumb-title-row: max(28px, calc(1.125rem + 4px));
-    --topbar-height: calc(52px + var(--breadcrumb-title-row));
-    --topbar-compact: calc(44px + var(--breadcrumb-title-row));
-  }
-  .shell:not(:has(.chat-page)) .topbar[data-breadcrumb] {
-    position: relative;
-    padding-block-end: var(--breadcrumb-title-row);
-  }
-  .breadcrumb .breadcrumb-current { position: absolute; inset: auto 0 0; height: var(--breadcrumb-title-row); }
+  body:has(.topbar:is([data-breadcrumb], [data-bar="detail"])) { min-width: 0; }
 }
 
 @keyframes community-sheet-enter {
@@ -352,7 +346,7 @@ main { padding-top: 16px; }
 }
 
 @keyframes topbar-title-enter {
-  from { opacity: 0; transform: translateY(6px); }
+  from { opacity: 0; }
 }
 
 @import "../../../libs/members/web/src/members.css";

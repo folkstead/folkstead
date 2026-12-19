@@ -1,8 +1,9 @@
 import { Slot, Slottable } from "@radix-ui/react-slot";
 import { forwardRef, useContext, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import type { ComponentProps, ComponentPropsWithoutRef, ReactNode } from "react";
-import { PageAncestorsContext, PageSampleContext, PageTitleContext, StickyHeightContext, compactBarHeight } from "./page-title";
-import type { PageAncestor, PageTitleHandoff } from "./page-title";
+import { PageAncestorsContext, PageReturnContext, PageSampleContext, PageTitleContext, StickyHeightContext, drawLink } from "./page-title";
+import type { PageAction, PageAncestor, PageBack, PageTitleHandoff } from "./page-title";
+import { usePhone } from "./media-query";
 import { Icon } from "./icons";
 
 type ButtonProps = ComponentPropsWithoutRef<"button"> & {
@@ -31,7 +32,8 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
   );
 });
 
-function SpinnerRing() {
+/** The bare ring, for a fixed slot whose control already says it is busy. */
+export function SpinnerRing() {
   return (
     <svg className="spinner-ring" aria-hidden="true" focusable="false" viewBox="0 0 24 24" width="100%" height="100%"
       fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
@@ -178,11 +180,22 @@ export function Toast({ children }: Pick<ComponentProps<"p">, "children">) {
 interface PageHeaderProps {
   eyebrow?: string | undefined;
   title: string;
+  /** One line under the title. */
   children?: ReactNode;
-  actions?: ReactNode;
-  /** Opts in to showing the first action as an icon button in the phone bar once the title has scrolled under it. */
-  barAction?: "plus" | undefined;
-  ancestors?: readonly PageAncestor[];
+  /** The page is a job, such as a form, an account page or an error: the masthead has no tint. */
+  plain?: boolean;
+  /** The parent page, when the wider bar has no breadcrumbs for it. Phones show it in the bar, wider screens above the title. */
+  back?: PageBack | undefined;
+  /** The parents, for breadcrumbs on wider screens. The nearest one is the way back on phones, unless `back` is given. */
+  ancestors?: readonly PageAncestor[] | undefined;
+  /** The page's actions, the main one first. The header or the phone bar draws them. */
+  actions?: readonly PageAction[] | undefined;
+  /** Beside the title, such as a member's photo. */
+  lead?: ReactNode;
+  /** Above the title, such as a status. */
+  status?: ReactNode;
+  /** Under the description, such as a date and a place. */
+  details?: ReactNode;
 }
 
 /** The page title, plus the community eyebrow and the product name, as the browser's document title. */
@@ -190,17 +203,32 @@ function documentTitle(title: string, eyebrow: string | undefined) {
   return [title.replace(/\.$/, ""), eyebrow, "Folkstead"].filter(Boolean).join(" \u00b7 ");
 }
 
-/** Every routed page renders one PageHeader, which also names the page for the browser and assistive technology. */
-export function PageHeader({ eyebrow, title, children, actions, barAction, ancestors: ownAncestors }: PageHeaderProps) {
+/**
+ * Every routed page renders one PageHeader. It draws the masthead and names the page for the browser and assistive
+ * technology. A page with a way back (`back`, or the last of its `ancestors`) gets the detail bar on phones, which then holds
+ * the way back and the actions; every other page gets the place bar.
+ */
+export function PageHeader({ eyebrow, title, children, plain = false, back: ownBack, ancestors: ownAncestors, actions, lead, status, details }: PageHeaderProps) {
   const sample = useContext(PageSampleContext);
   const report = useContext(PageTitleContext);
   const inheritedAncestors = useContext(PageAncestorsContext);
+  const pageReturn = useContext(PageReturnContext);
+  const phone = usePhone();
   const ancestors = ownAncestors ?? inheritedAncestors;
-  const stickyHeight = useContext(StickyHeightContext);
-  const cutoff = ancestors?.length ? stickyHeight : compactBarHeight;
+  const back = pageReturn ?? ownBack;
+  const cutoff = useContext(StickyHeightContext);
   const titleRef = useRef<HTMLHeadingElement>(null);
-  const actionsRef = useRef<HTMLDivElement>(null);
-  const offersAction = barAction !== undefined && Boolean(actions);
+  const hidden = useRef(false);
+  // The phone bar of a page with a way back draws the link and the actions, so the header leaves them out.
+  const inBar = phone && !sample && report !== undefined && (back !== undefined || Boolean(ancestors?.length));
+  const handoff = () => {
+    const next: PageTitleHandoff = { title, hidden: hidden.current, plain };
+    if (back) next.back = back;
+    if (ancestors?.length) next.ancestors = ancestors;
+    if (actions?.length) next.actions = actions;
+    return next;
+  };
+  const latest = useRef(handoff);
   useEffect(() => {
     if (!sample) document.title = documentTitle(title, eyebrow);
   }, [sample, title, eyebrow]);
@@ -210,39 +238,60 @@ export function PageHeader({ eyebrow, title, children, actions, barAction, ances
   useLayoutEffect(() => {
     const heading = titleRef.current;
     if (sample || !report || !heading) return;
-    if (typeof IntersectionObserver === "undefined" && !ancestors?.length) return;
-    const firstAction = () => actionsRef.current?.querySelector<HTMLElement>("a, button");
-    const send = (hidden: boolean) => {
-      const label = offersAction ? firstAction()?.textContent?.trim() : undefined;
-      const handoff: PageTitleHandoff = { title, hidden };
-      if (label) handoff.action = { label, activate: () => firstAction()?.click() };
-      if (ancestors?.length) handoff.ancestors = ancestors;
-      report(handoff);
-    };
-    send(Boolean(ancestors?.length && heading.getBoundingClientRect().bottom <= cutoff));
+    hidden.current = heading.getBoundingClientRect().bottom <= cutoff;
     if (typeof IntersectionObserver === "undefined") return;
-    // A title entirely covered by the sticky header and tabs moves into the trail.
+    // A title entirely covered by the sticky header and tabs moves into the bar.
     const observer = new IntersectionObserver((entries) => {
-      const latest = entries[entries.length - 1];
-      if (latest) send(latest.boundingClientRect.bottom <= cutoff);
+      const entry = entries[entries.length - 1];
+      if (!entry) return;
+      hidden.current = entry.boundingClientRect.bottom <= cutoff;
+      report(latest.current());
     }, { rootMargin: `-${cutoff}px 0px 0px 0px` });
     observer.observe(heading);
     return () => observer.disconnect();
-  }, [sample, report, title, offersAction, ancestors, cutoff]);
-  const intro = (
-    <section className="intro">
-      {eyebrow && <p className="eyebrow">{eyebrow}</p>}
-      {sample ? <h2>{title}</h2> : <h1 tabIndex={-1} ref={titleRef}>{title}</h1>}
-      {children && <p className="reading-text">{children}</p>}
-    </section>
-  );
-  if (!actions) return intro;
+  }, [sample, report, cutoff]);
+  // Every render, because the actions close over the page's current state. Only the bar listens.
+  useLayoutEffect(() => {
+    latest.current = handoff;
+    if (!sample) report?.(handoff());
+  });
   return (
-    <div className="page-header">
-      {intro}
-      <div className="page-header-actions" ref={actionsRef}>{actions}</div>
+    <div className="masthead" data-plain={plain || sample || undefined}>
+      {back && !sample && !inBar && <PageBackLink back={back} />}
+      <div className="page-header">
+        <div className="masthead-main">
+          {lead}
+          <section className="intro">
+            {status && <div className="masthead-status">{status}</div>}
+            {eyebrow && <p className="eyebrow">{eyebrow}</p>}
+            {sample ? <h2>{title}</h2> : <h1 className="display" tabIndex={-1} ref={titleRef}>{title}</h1>}
+            {children && <p className="reading-text">{children}</p>}
+            {details}
+          </section>
+        </div>
+        {Boolean(actions?.length) && !inBar && <div className="page-header-actions">
+          {actions?.map((action) => <PageActionButton key={action.label} action={action} />)}
+        </div>}
+      </div>
     </div>
   );
+}
+
+/** The way back, above the title: "Back to Meetups". */
+function PageBackLink({ back }: { back: PageBack }) {
+  const label = "Back to " + back.label;
+  return <BackLink>{"link" in back
+    ? drawLink(back.link, {}, label)
+    : <button type="button" disabled={back.disabled} onClick={back.onSelect}>{label}</button>}</BackLink>;
+}
+
+/** One page action as a button with its words. A PageHeader draws its own. */
+export function PageActionButton({ action }: { action: PageAction }) {
+  const variant = action.variant ?? "secondary";
+  if (action.link) return <Button asChild variant={variant}>{drawLink(action.link, {}, action.label)}</Button>;
+  const { label, onSelect, pending, disabled, expanded, controlRef } = action;
+  return <Button ref={controlRef ?? null} type="button" variant={variant} pending={pending} disabled={disabled} aria-expanded={expanded}
+    onClick={onSelect}>{label}</Button>;
 }
 
 export function ChevronIcon({ direction = "forward" }: { direction?: "forward" | "back" }) {

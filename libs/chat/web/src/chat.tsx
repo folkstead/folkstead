@@ -243,7 +243,7 @@ function ScopedChatThread({ community, source, initial, contextMessageId, naviga
   const shown = messages.filter((message) => !message.notice || (source.active === "community" && !message.removed));
   const unreadBelow = shown.filter((message) => !message.isOwn && !message.removed && !message.notice && message.sequence > read.readSequence).length;
   return <section className="chat-page" data-change-cursor={cursor} data-thread={source.kind}>
-    <PageHeader eyebrow={community.name} title="Chat" />
+    <PageHeader eyebrow={community.name} title="Chat" plain />
     <div className="chat-workspace">
       <ChatRail community={community} active={source.active} navigate={navigate} />
       <div className="chat-panel panel">

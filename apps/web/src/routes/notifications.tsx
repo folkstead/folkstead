@@ -1,3 +1,4 @@
+import { Link } from "@tanstack/react-router";
 import { useContext, useEffect, useId, useState } from "react";
 import { Button, InlineError, PageHeader, SectionHeading, Spinner } from "@folkstead/ui/controls";
 import { notificationSettingsSchema } from "@folkstead/contracts/notifications";
@@ -11,7 +12,7 @@ const options = [{ value: true, label: "On" }, { value: false, label: "Off" }] a
 export function NotificationsPage() {
   const settings = useLoad((signal) => api("/api/notifications", notificationSettingsSchema, { signal }), { key: "account-notifications" });
   return <div className="account-page">
-    <PageHeader title="Notifications">Choose which alerts reach this device and what they show.</PageHeader>
+    <PageHeader plain title="Notifications" back={{ label: "Your Communities", link: <Link to="/communities" /> }}>Choose which alerts reach this device and what they show.</PageHeader>
     <div className="stack">
       {settings.data && <>
         <DeviceNotifications mode={settings.data.deviceAlerts} hasCheckIns={settings.data.communities.some(({ dailyCheckIns }) => dailyCheckIns)} />

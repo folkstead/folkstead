@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { signUp } from "./fixtures.js";
+import { openAccountMenu, signUp } from "./fixtures.js";
 
 const current = "1.0.0";
 const release = (version: string, note: string) => ({ version, date: "2026-11-30", changes: [note], commitSha: "ad6d0133ef63235e1efee10df3711623ef905676" });
@@ -37,8 +37,7 @@ test("a newer release waits for unsaved input and other dialogs, then refreshes 
   await page.keyboard.press("Escape");
   await expect(update).toBeHidden();
   // A signed-in phone's header has no version button; the account menu's version opens the same changelog.
-  await page.getByRole("banner").getByRole("button", { name: "Account menu", exact: true }).click();
-  await page.locator("#account-menu").getByRole("button", { name: /^Open changelog, version / }).click();
+  await (await openAccountMenu(page)).getByRole("button", { name: /^Open changelog, version / }).click();
   const history = page.getByRole("dialog", { name: "Changelog", exact: true });
   await expect(history).toBeVisible();
   served = [release("1.11.0", "Release notes 0"), ...releases];
@@ -77,6 +76,9 @@ test("a newer release waits for unsaved input and other dialogs, then refreshes 
   await expect(update).toBeHidden();
   await check();
   await expect(update).toBeHidden();
+  // Back on the form, whose own address the refresh below must keep.
+  await page.goBack();
+  await expect(name).toBeVisible();
   served = [release("1.12.0", "Release notes 00"), ...served];
   await check();
   await expect(update.getByRole("heading", { level: 3 })).toHaveText(["v1.12.0", "v1.11.0", "v1.10.0", "v1.2.0"]);

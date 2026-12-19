@@ -78,7 +78,7 @@ test("opens the private dashboard, recovers from failed refreshes and discards a
   await expect(page.getByRole("heading", { name: "Communities Dashboard", exact: true })).toBeVisible();
   await expect(page.getByRole("heading", { name: "No communities yet", exact: true })).toBeVisible();
 
-  await page.getByRole("main").getByRole("link", { name: "Your Communities", exact: true }).click();
+  await page.getByRole("link", { name: "Back to Your Communities", exact: true }).click();
   const communityName = "Dashboard Garden";
   await createCommunity(page, communityName, "Garden owner");
   await goToYourCommunities(page);

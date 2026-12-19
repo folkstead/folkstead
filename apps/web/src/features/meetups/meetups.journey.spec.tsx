@@ -652,7 +652,7 @@ it("loads Meetups again after leaving the page, changing community, or signing o
   expect(listCalls(fetcher, "upcoming")).toBe(2);
   signOutRequest.mockResolvedValue({ error: null });
   await interact(() => element('button[aria-label="Account menu"]', HTMLButtonElement).click());
-  await interact(() => element("#account-menu button", HTMLButtonElement).click());
+  await interact(() => element("#account-menu > button", HTMLButtonElement).click());
   expect(app.state.location.pathname).toBe("/sign-in");
   await interact(() => void app.navigate({ to: "/c/$slug/meetups", params: { slug: first.slug } }));
   expect(container.textContent).toContain("Soon supper");

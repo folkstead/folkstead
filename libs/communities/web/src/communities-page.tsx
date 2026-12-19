@@ -16,7 +16,9 @@ export function CommunitiesPage({ communities, setupOpen = false }: { communitie
   </li>;
   return (
     <>
-      <PageHeader title="Your Communities" barAction="plus" actions={communities.length ? create : undefined}>Choose where you’d like to spend time today.</PageHeader>
+      <PageHeader title="Your Communities" actions={communities.length ? [{
+        label: "Create a community", icon: "plus", variant: "primary", link: <Link to="/communities/new" />,
+      }] : undefined}>Choose where you’d like to spend time today.</PageHeader>
       {communities.length ? (
         <div className="stack">
           <div className="panel settings-list">

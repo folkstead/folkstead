@@ -40,7 +40,7 @@ test("the owner enables a replacement Daily Tip and a member opens the active li
     await expect(member.getByText(text, { exact: true })).toBeVisible();
     await expect(member.getByText("Belong to more than one community?", { exact: false })).toHaveCount(0);
     expect(await member.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
-    await member.getByRole("link", { name: "Back to Community Chat" }).click();
+    await member.getByRole("link", { name: "Back to Chat" }).click();
     await expect(card).toHaveCount(1);
 
     await setFeature(page, community.slug, "Daily Tip", "Off");

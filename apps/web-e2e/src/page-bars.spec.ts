@@ -1,0 +1,140 @@
+import { randomUUID } from "node:crypto";
+import { expect, test } from "@playwright/test";
+import type { Page } from "@playwright/test";
+import { z } from "zod";
+import { chatMessageSchema } from "../../../libs/contracts/src/chat.js";
+import { meetupSeriesProposalPreviewSchema, meetupWriteResultSchema } from "../../../libs/contracts/src/meetup.js";
+import { memberAccessListSchema } from "#members/contracts";
+import { createCommunityWithApi, inviteWithApi, joinWithApi, signUp, waitForRouteToSettle } from "./fixtures.js";
+
+/** The pages with nothing above them. Every other page must name its parent, so one added later without a parent fails here. */
+const placePages = [
+  "/c/$slug/home", "/c/$slug/meetups", "/c/$slug/conversations", "/c/$slug/members", "/c/$slug/profile", "/c/$slug/admin",
+  // Chat's feeds share the place bar above Chat's own header.
+  "/c/$slug/chat", "/c/$slug/chat/announcements", "/c/$slug/chat/messages", "/c/$slug/chat/messages/new", "/c/$slug/chat/messages/$conversationId",
+];
+const brandPages = ["/communities", "/invitations/$token", "/dev/demo", "/dev/inbox"];
+const signedOutPages = ["/sign-in", "/sign-up", "/forgot-password", "/reset-password"];
+/** Addresses that show no page of their own. */
+const redirects = ["/", "/staff", "/c/$slug/welcome", "/c/$slug/invitations", "/c/$slug/settings/profile-dates"];
+/** The frame around a community's pages. Nothing links to it, and it draws the place bar with no page inside. */
+const frames = ["/c/$slug"];
+
+/** Every route the running app has. */
+async function routePaths(page: Page) {
+  return z.string().array().min(1).parse(await page.evaluate(() => {
+    const router: unknown = Reflect.get(window, "__TSR_ROUTER__");
+    const routes: unknown = typeof router === "object" && router !== null ? Reflect.get(router, "routesByPath") : undefined;
+    return typeof routes === "object" && routes !== null ? Object.keys(routes) : [];
+  })).map((path) => path.replace(/(.)\/$/, "$1"));
+}
+
+/** What a phone's bar offers, and anything that would scroll sideways, repeat the way back, or be hard to tap. */
+async function inspect(page: Page) {
+  await waitForRouteToSettle(page);
+  await expect(page.locator("main h1").first()).toBeAttached();
+  const title = await page.locator("main h1").first().textContent();
+  return {
+    shown: title !== "This page is unavailable." && title !== "We couldn’t load this page.",
+    ...await page.evaluate(() => {
+      const visible = (selector: string) => [...document.querySelectorAll(selector)].filter((element) => element.getClientRects().length > 0);
+      const bar = document.querySelector("header.topbar");
+      const ways: Record<string, string> = { ".topbar-back": "back", ".community-switcher-trigger": "community", ".brand": "brand" };
+      return {
+        waysOut: Object.entries(ways).flatMap(([selector, name]) => visible("header " + selector).map(() => name)),
+        backInPage: visible("main .back-link").length,
+        height: bar?.getBoundingClientRect().height,
+        small: visible("header :is(a, button)").filter((element) => {
+          const box = element.getBoundingClientRect();
+          return box.width < 43.9 || box.height < 43.9;
+        }).map((element) => element.getAttribute("aria-label") ?? element.textContent),
+        overflow: document.documentElement.scrollWidth - window.innerWidth,
+      };
+    }),
+  };
+}
+
+const sound = (wayOut: "back" | "community" | "brand") => ({ shown: true, waysOut: [wayOut], backInPage: 0, height: 52, small: [], overflow: 0 });
+
+test("on a phone every page has one way out in its bar, and every page with a parent names it", async ({ page, browser }) => {
+  test.setTimeout(240_000);
+  await page.setViewportSize({ width: 320, height: 700 });
+  await page.goto("/sign-in");
+  const paths = await routePaths(page);
+  for (const path of signedOutPages) {
+    await page.goto(path);
+    expect(await inspect(page), path).toEqual(sound("brand"));
+  }
+
+  const [alderContext, birchContext] = [await browser.newContext(), await browser.newContext()];
+  try {
+    const [alder, birch] = [await alderContext.newPage(), await birchContext.newPage()];
+    // The owner is also on the staff, so the staff pages load.
+    await signUp(page, "page-bars-staff@example.test");
+    const community = await createCommunityWithApi(page, "Page Bars Neighborhood Gardening Society", "Bars owner");
+    for (const [member, name] of [[alder, "Alder"], [birch, "Birch"]] as const) {
+      const email = `page-bars-${name.toLowerCase()}@example.test`;
+      await signUp(member, email);
+      await joinWithApi(member, await inviteWithApi(page, community.id, email), name);
+    }
+    const api = `/api/communities/${community.id}`;
+    const write = async (from: Page, path: string, data: object, method: "post" | "put" = "post"): Promise<unknown> => {
+      const response = await from.request[method](api + path, { headers: { origin: new URL(page.url()).origin, "idempotency-key": randomUUID() }, data });
+      expect(response.status(), path).toBeLessThan(300);
+      return response.status() === 204 ? undefined : response.json();
+    };
+    const id = (created: unknown) => meetupWriteResultSchema.parse(created).id;
+    const report = async (author: Page, reporter: Page) => {
+      const message = chatMessageSchema.parse(await write(author, "/chat/community/messages", { body: "A message to look at." }));
+      return id(await write(reporter, `/chat/community/messages/${message.id}/reports`, { expectedMessageVersion: message.version }));
+    };
+
+    // These two are off in a new community, and their pages are unavailable until they are on.
+    for (const feature of ["daily-tip", "celebrations"]) {
+      const response = await page.request.patch(`${api}/features/${feature}`, { headers: { origin: new URL(page.url()).origin }, data: { mode: "on", expectedMode: "off" } });
+      expect(response.status(), feature).toBeLessThan(300);
+    }
+
+    const when = { planningZone: "America/New_York", durationMinutes: 60, mode: "in-person" };
+    const meetup = { ...when, title: "Garden walk", localStart: "2040-01-15T15:00", utcOffsetMinutes: -300, location: "Garden gate" };
+    const series = { ...meetup, title: "Weekly walk", frequency: "weekly", endDate: "2040-02-12" };
+    const { revision } = meetupSeriesProposalPreviewSchema.parse(await write(page, "/meetups/series/preview", series));
+    const occurrence = id(await write(page, "/meetups/series", { ...series, revision }));
+    const { seriesId } = z.object({ seriesId: z.uuid() }).parse(await (await page.request.get(`${api}/meetups/${occurrence}`)).json());
+    const pageId = randomUUID();
+    await write(page, "/settings/pages", { revision: 0, pages: [{ id: pageId, title: "House rules", body: "Close the gate." }] }, "put");
+    const roster = memberAccessListSchema.parse(await (await page.request.get(`${api}/members/access`)).json());
+    const membershipId = roster.members.find(({ displayName }) => displayName === "Alder")?.membershipId;
+    const ids = {
+      $meetupId: id(await write(page, "/meetups", meetup)),
+      $seriesId: seriesId,
+      $ballotId: id(await write(page, "/meetup-ballots", { ...when, title: "Garden supper", description: "",
+        options: [{ localStart: "2040-01-15T15:00", utcOffsetMinutes: -300 }, { localStart: "2040-01-16T15:00", utcOffsetMinutes: -300 }] })),
+      $ideaId: id(await write(page, "/activity-ideas", { title: "Seed swap", description: "" })),
+      $inviteId: id(await write(page, "/meetups/quick-invites", { title: "Coffee", startAt: new Date(Date.now() + 3_600_000).toISOString(), mode: "in-person", place: "Patio", address: "" })),
+      $threadId: id(await write(page, "/threads", { title: "Tool library", body: "What should we lend?" })),
+      $membershipId: membershipId,
+      $conversationId: id(await write(page, "/direct-messages", { memberId: membershipId })),
+      $pageId: pageId,
+      $featureId: "discussions",
+      $communityId: community.id,
+      $token: new URL(await inviteWithApi(page, community.id, "page-bars-guest@example.test")).pathname.split("/").at(-1),
+    };
+    // Reports about the only owner go to the staff, and the others to the community's admins.
+    const reports = { staff: await report(page, alder), community: await report(alder, birch) };
+
+    for (const path of paths) {
+      if ([...signedOutPages, ...redirects, ...frames].includes(path)) continue;
+      const address = Object.entries(ids).reduce((address, [param, value]) => address.replace(param, value ?? "missing"), path)
+        .replace("$slug", community.slug).replace("$reportId", path.startsWith("/staff") ? reports.staff : reports.community);
+      expect(address, "every route parameter has real data here").not.toContain("$");
+      await test.step(path, async () => {
+        await page.goto(address);
+        const wayOut = placePages.includes(path) ? "community" : brandPages.includes(path) ? "brand" : "back";
+        expect.soft(await inspect(page), path).toEqual(sound(wayOut));
+      });
+    }
+  } finally {
+    await Promise.all([alderContext.close(), birchContext.close()]);
+  }
+});

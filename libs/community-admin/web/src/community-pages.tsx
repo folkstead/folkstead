@@ -1,10 +1,10 @@
-import { useId, useLayoutEffect, useState } from "react";
+import { useId, useLayoutEffect, useRef, useState } from "react";
 import type { Community } from "@folkstead/contracts/community";
 import {
   communityPageLimit, communityPageSchema, communityPageTextLength, communityPageTitleLength, communityPagesSettingsSchema,
 } from "@folkstead/contracts/community-pages";
 import type { CommunityPage, CommunityPagesSettings } from "@folkstead/contracts/community-pages";
-import { Button, ChevronIcon, Field, MoveControls, PageHeader, SectionHeading } from "@folkstead/ui/controls";
+import { Button, Field, MoveControls, PageHeader, SectionHeading } from "@folkstead/ui/controls";
 import { ModalDialog } from "@folkstead/ui/modal-dialog";
 import { DiscardChangesDialog, UnsavedChangesGuard } from "@folkstead/ui/unsaved-changes";
 import { communityPath, formatDay } from "#platform/web";
@@ -12,7 +12,6 @@ import { SettingsSaveFeedback, useSettingsSave } from "./community-settings";
 
 type PageEdit = { base: CommunityPagesSettings; page: CommunityPage };
 type Move = { id: string; offset: -1 | 1; destination: number; revision: number };
-const addButtonId = "add-community-page";
 const titleInputId = "community-page-title";
 const editButtonId = (id: string) => "edit-community-page-" + id;
 const pageRowId = (id: string) => "community-page-row-" + id;
@@ -34,6 +33,7 @@ export function CommunityPagesPage({ community, initial }: { community: Communit
   const [focus, setFocus] = useState<string>();
   const [announcement, setAnnouncement] = useState("");
   const deleteHeadingId = useId();
+  const addButton = useRef<HTMLButtonElement | null>(null);
   const prior = edit?.base.pages.find(({ id }) => id === edit.page.id);
   const changed = edit !== undefined && (edit.page.title !== (prior?.title ?? "") || edit.page.body !== (prior?.body ?? ""));
   const action = useSettingsSave(communityPath(community.id) + "/settings/pages", "Community page saved.", finishEditing, communityPagesSettingsSchema, "PUT");
@@ -41,7 +41,7 @@ export function CommunityPagesPage({ community, initial }: { community: Communit
 
   useLayoutEffect(() => {
     if (action.pending || !focus) return;
-    (document.getElementById(focus) ?? document.getElementById(addButtonId))?.focus();
+    (document.getElementById(focus) ?? addButton.current)?.focus();
     setFocus(undefined);
   }, [action.pending, focus]);
 
@@ -113,8 +113,8 @@ export function CommunityPagesPage({ community, initial }: { community: Communit
     const { page, base } = edit;
     const update = (field: "title" | "body", value: string) => setEdit({ base, page: { ...page, [field]: value } });
     return <>
-      <button type="button" className="back-link" disabled={locked} onClick={leaveEditor}><ChevronIcon direction="back" />Back to Community Pages</button>
-      <PageHeader eyebrow={community.name} title={prior ? "Edit Page" : "Add Page"}>{prior && <LastChanged at={prior.updatedAt} />}</PageHeader>
+      <PageHeader plain eyebrow={community.name} title={prior ? "Edit Page" : "Add Page"}
+        back={{ label: "Community Pages", onSelect: leaveEditor, disabled: locked }}>{prior && <LastChanged at={prior.updatedAt} />}</PageHeader>
       <form className="panel form-stack max-w-xl" aria-label={prior ? "Edit page" : "Add page"} aria-busy={action.pending}
         data-release-editing={changed || action.pending || undefined} onSubmit={(event) => {
           event.preventDefault();
@@ -152,9 +152,10 @@ export function CommunityPagesPage({ community, initial }: { community: Communit
   }
 
   return <>
-    <PageHeader eyebrow={community.name} title="Community Pages" actions={
-      <Button id={addButtonId} type="button" disabled={locked || initial.pages.length >= communityPageLimit} onClick={() => startEditing()}>Add page</Button>
-    }>Only members can read these pages in About. They won’t appear on invitations.</PageHeader>
+    <PageHeader plain eyebrow={community.name} title="Community Pages" actions={[{
+      label: "Add page", icon: "plus", variant: "primary", disabled: locked || initial.pages.length >= communityPageLimit,
+      onSelect: () => startEditing(), controlRef: addButton,
+    }]}>Only members can read these pages in About. They won’t appear on invitations.</PageHeader>
     <section className="panel stack" aria-labelledby="community-page-order" aria-busy={action.pending}>
       <div className="row spread">
         <SectionHeading><h2 id="community-page-order" className="mb-0" tabIndex={-1}>Page Order</h2></SectionHeading>

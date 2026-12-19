@@ -101,7 +101,7 @@ export function FeaturesPage({ community, settings, records = featureRecords }: 
     { title: "Extras", list: visible.filter(({ parent, group }) => parent === null && group === "extra") },
   ].filter(({ list }) => list.length > 0);
   return <>
-    <PageHeader eyebrow={community.name} title="Features">Choose which features your community uses. Turning a feature off hides it and keeps its content.</PageHeader>
+    <PageHeader plain eyebrow={community.name} title="Features">Choose which features your community uses. Turning a feature off hides it and keeps its content.</PageHeader>
     <div className="stack">
       {sections.map(({ title, list }) => <section key={title} aria-labelledby={id + title}>
         <SectionHeading><h2 id={id + title}>{title}</h2></SectionHeading>
@@ -119,7 +119,7 @@ export function FeaturePage({ community, record, mode, ancestorOff, ancestorLock
   community: Community; record: FeatureRecordOf<string>; mode: FeatureMode; ancestorOff?: string; ancestorLocked?: string; locked?: FeatureLock; needs?: string;
 }) {
   if (locked) return <>
-    <PageHeader eyebrow={community.name} title={record.title}>{record.summary}</PageHeader>
+    <PageHeader plain eyebrow={community.name} title={record.title}>{record.summary}</PageHeader>
     <Notice label="Locked">
       <p><strong>{record.title} is locked.</strong></p>
       <p>{featureLockReasons[locked]}</p>
@@ -157,7 +157,7 @@ function FeatureForm({ community, record, mode, ancestorOff, ancestorLocked, nee
     }
   }, [confirming]);
   return <>
-    <PageHeader eyebrow={community.name} title={record.title}>{record.summary}</PageHeader>
+    <PageHeader plain eyebrow={community.name} title={record.title}>{record.summary}</PageHeader>
     <form ref={form} className="panel form-stack" aria-busy={action.pending} data-release-editing={changed || action.pending || undefined} onSubmit={(event) => {
       event.preventDefault();
       if (!draft || !changed) return;
