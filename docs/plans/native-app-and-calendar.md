@@ -66,7 +66,9 @@ plugin sources.
 ## Slices
 
 Store submission (signing, listing, review, App Links, branding assets) is a
-separate decision and is not part of these slices.
+separate decision and is not part of these slices. For iOS App Store review
+requirements, APNs push, and the pre-submission checklist, see
+[iOS App Store readiness](ios-app-store.md).
 
 ## Slice 1 — Android app foundation
 

@@ -5,7 +5,7 @@
 Seven product decisions confirmed on Dec 11, 2026; slices and technical design
 await review. Not authorized for implementation.
 
-[Planning index](../plans.md) · [Virtue Crew parity](virtue-crew-parity.md#notifications)
+[Planning index](../plans.md) · [Virtue Crew parity](virtue-crew-parity.md#notifications) · [iOS App Store readiness](ios-app-store.md)
 
 ## Goal
 
@@ -120,10 +120,10 @@ the night's alerts in a burst.
 
 ### Operations
 
-- The service's outbound firewall allows only mail today
-  (`deploy/gce/egress.nft`). Push needs HTTPS to the push services. Change the
-  policy in the same slice and extend `test-egress.sh`; the
-  [deployment plan](deployment.md) already lists push egress as open.
+- The service's outbound firewall (`deploy/gce/egress.nft`) already permits
+  public IPv4 HTTPS (TCP 443) for Web Push alongside SMTPS (TCP 465), while the
+  API restricts push endpoints to known push services. iOS push (APNs) is
+  tracked in [iOS App Store readiness](ios-app-store.md#slice-1--ios-push-notifications-apns).
 - Notifications are off in the hosted demo.
 - Jobs and registrations hold no message text. Backups therefore carry no
   notification content, and a restore cannot replay old alerts because
