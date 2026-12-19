@@ -291,7 +291,9 @@ test("an open sheet goes with its page: going back, a wider screen, another comm
 
   await (await openCommunitySwitcher(page)).getByRole("link", { name: second.name, exact: true }).click();
   await expect(page).toHaveURL(`/c/${second.slug}/meetups`);
+  // Both communities' pages have this heading, so it alone does not say the second one has loaded.
   await expect(page.getByRole("heading", { name: "Meetups", exact: true })).toBeVisible();
+  await waitForRouteToSettle(page);
   await expectUsablePage(page);
 
   // Signed out in another tab while More is open here. Coming back to this one refreshes the page, which finds the session gone.
