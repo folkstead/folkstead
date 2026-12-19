@@ -58,9 +58,9 @@ test("owners add Text, Link, and single Choice fields and members publish each o
 
     await toolbox.getByRole("button", { name: "Add link", exact: true }).press("Enter");
     await expect(inspector.getByText(/^Members enter an https link\./)).toBeVisible();
-    await fillLink(page, "Website");
+    await fillLink(page, "Personal blog");
     await expect(inspector).toHaveCount(0);
-    await page.getByRole("button", { name: "Edit Website", exact: true }).click();
+    await page.getByRole("button", { name: "Edit Personal blog", exact: true }).click();
     await expect(inspector.getByRole("heading", { name: "Link Field", exact: true })).toBeVisible();
     await expect(inspector.getByText("Community Visible · Sharing fixed", { exact: true })).toBeVisible();
     await inspector.getByRole("button", { name: "Discard", exact: true }).click();
@@ -80,7 +80,7 @@ test("owners add Text, Link, and single Choice fields and members publish each o
 
     for (const [name, detail] of [
       ["Home town", "Short text · Community Visible"], ["About me", "Multiline text · Community Visible"],
-      ["Website", "Link · Community Visible"], ["Preferred contact", "Single choice · Community Visible"],
+      ["Personal blog", "Link · Community Visible"], ["Preferred contact", "Single choice · Community Visible"],
     ] as const) {
       await expect(page.getByRole("button", { name: "Edit " + name, exact: true })).toContainText(detail);
     }
@@ -119,17 +119,17 @@ test("owners add Text, Link, and single Choice fields and members publish each o
     await about.getByRole("checkbox", { name: textConfirmation, exact: true }).check();
     await save("About me", "About me saved and shown on your profile.");
 
-    const website = formOf("Website");
-    const websiteBox = website.getByRole("textbox", { name: "Website", exact: true });
+    const website = formOf("Personal blog");
+    const websiteBox = website.getByRole("textbox", { name: "Personal blog", exact: true });
     await websiteBox.fill("http://example.test");
     const before = writes.length;
-    await website.getByRole("button", { name: "Save Website", exact: true }).click();
+    await website.getByRole("button", { name: "Save Personal blog", exact: true }).click();
     await expect(website.getByRole("alert")).toHaveText("Use a link that starts with https://.");
     expect(writes).toHaveLength(before);
     await websiteBox.fill("www.example.com/me");
     await expect(website.getByRole("alert")).toHaveCount(0);
     await website.getByRole("checkbox", { name: linkConfirmation, exact: true }).check();
-    await save("Website", "Website saved and shown on your profile.");
+    await save("Personal blog", "Personal blog saved and shown on your profile.");
     await expect(websiteBox).toHaveValue("https://www.example.com/me");
 
     const contact = formOf("Preferred contact");
@@ -163,7 +163,7 @@ test("owners add Text, Link, and single Choice fields and members publish each o
     await expect(anchor).toHaveAttribute("target", "_blank");
     await expect(anchor).toHaveAttribute("rel", "noopener noreferrer nofollow");
     await expect(viewer.locator(".profile-facts > div").filter({ hasText: "Preferred contact" })).toContainText("Phone");
-    await expect(viewer.locator(".profile-facts dt")).toHaveText(["About me", "Website", "Preferred contact"]);
+    await expect(viewer.locator(".profile-facts dt")).toHaveText(["About me", "Personal blog", "Preferred contact"]);
     await expect(viewer.getByText("Home town", { exact: true })).toHaveCount(0);
 
     // 5. On a phone a long unbroken word wraps, and neither the profile nor the settings scroll sideways.
