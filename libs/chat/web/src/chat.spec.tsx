@@ -704,7 +704,7 @@ it("renders shared discussions in the feed, a plain no-longer-available line, an
   expect(rows[0]?.querySelector(".chat-card-kind")?.textContent).toBe("Discussion");
   expect(link?.getAttribute("href")).toBe("/c/sunday-table/conversations/" + topic.id);
   expect(rows[1]?.querySelector(".chat-gone")?.textContent).toBe("This discussion is no longer available.");
-  expect(rows[1]?.querySelector(".chat-card, .chat-card-kind, a")).toBeNull();
+  expect(rows[1]?.querySelector(".chat-card-kind, a")).toBeNull();
   expect(rows[1]?.textContent).not.toContain("Discussion" + "This");
   expect(rows[1]?.textContent).not.toContain(topic.id);
   expect(rows[2]?.textContent).toContain("Message removed");
@@ -872,7 +872,7 @@ it("shows a plain no-longer-available line for a Meetup that is off, and the car
   await renderChat([gone, live]);
   const rows = [...container.querySelectorAll(".chat-message")];
   expect(rows[0]?.querySelector(".chat-gone")?.textContent).toBe("This meetup is no longer available.");
-  expect(rows[0]?.querySelector(".chat-card, .chat-card-kind, a")).toBeNull();
+  expect(rows[0]?.querySelector(".chat-card-kind, a")).toBeNull();
   expect(rows[1]?.querySelector(".chat-gone")).toBeNull();
   expect(rows[1]?.querySelector(".chat-card a")?.getAttribute("href")).toBe("/c/sunday-table/meetups/" + meetup.id);
 });

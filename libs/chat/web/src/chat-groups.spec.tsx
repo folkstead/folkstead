@@ -146,6 +146,20 @@ it("labels days in near time", async () => {
   expect(days.map((day) => day.getAttribute("aria-label"))).toEqual(days.map((day) => day.textContent));
 });
 
+describe("a shared item that is gone", () => {
+  const items = { meetup: { meetup: { available: false } }, discussion: { thread: { available: false } } } as const;
+
+  // The focus ring, highlight, mention bar, and room for reactions are drawn on these three shapes only.
+  it.each([
+    ["meetup", null], ["meetup", "Who is coming?"], ["discussion", null], ["discussion", "Have a read"],
+  ] as const)("keeps the card shape for a %s with the caption %s", async (kind, body) => {
+    await render(page([message(1, "09:00", { body, ...items[kind], reactions: [{ emoji: "love", count: 1, isOwn: false }] })]));
+    const line = container.querySelector(".chat-message-body > .chat-card:last-child > .chat-gone");
+    expect(line?.textContent).toBe("This " + kind + " is no longer available.");
+    expect(container.querySelectorAll(".chat-message-body > .chat-bubble")).toHaveLength(body ? 1 : 0);
+  });
+});
+
 describe("the band", () => {
   const handoffs: (PageTitleHandoff | undefined)[] = [];
   const renderInShell = (feed: "community" | "announcements" = "community") => act(() => Promise.resolve(root.render(

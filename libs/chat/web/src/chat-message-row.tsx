@@ -37,15 +37,18 @@ function ChatMeetupCard({ meetup, slug, navigate, id }: ChatCardProps & { meetup
   </div>;
 }
 
+/** A shared item this viewer can no longer open: one plain line in the card shape, which carries the focus ring and highlight. */
+function ChatGoneCard({ id, children }: { id: string | undefined; children: string }) {
+  return <div className="chat-card" id={id}><p className="hint chat-gone">{children}</p></div>;
+}
+
 function ChatMessageMeetup({ meetup, ...props }: ChatCardProps & { meetup: SharedMeetupCard }) {
-  if (!meetup.available) return <p className="hint chat-gone" id={props.id}>This meetup is no longer available.</p>;
+  if (!meetup.available) return <ChatGoneCard id={props.id}>This meetup is no longer available.</ChatGoneCard>;
   return <ChatMeetupCard meetup={meetup} {...props} />;
 }
 
 function ChatThreadCard({ thread, slug, navigate, id }: ChatCardProps & { thread: SharedThread }) {
-  if (!thread.available) {
-    return <p className="hint chat-gone" id={id}>This discussion is no longer available.</p>;
-  }
+  if (!thread.available) return <ChatGoneCard id={id}>This discussion is no longer available.</ChatGoneCard>;
   return <div className="chat-card" id={id}>
     <span className="chat-card-kind">Discussion</span>
     <a className="item-title" href={`/c/${encodeURIComponent(slug)}/conversations/${encodeURIComponent(thread.id)}`} onClick={clientLink(navigate)}>{thread.title}</a>
