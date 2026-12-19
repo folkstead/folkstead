@@ -260,6 +260,8 @@ main { padding-top: 16px; }
 @media (max-width: 620px) {
   html:has(.community-mobile-nav) { scroll-padding-bottom: calc(76px + env(safe-area-inset-bottom)); }
   .shell:has(.community-mobile-nav) { padding-bottom: calc(76px + env(safe-area-inset-bottom)); }
+  /* Chat docks its composer to the bottom bar with no gap; the bar is 1px border + 4px top padding + 52px items + bottom inset. */
+  .shell:has(.chat-page:not(.chat-search-page)):has(.community-mobile-nav) { padding-bottom: calc(57px + max(4px, env(safe-area-inset-bottom))); }
   .community-nav { display: none; }
   .shell { padding-top: 4px; }
   .topbar { min-height: 52px; padding-block: 4px; }
