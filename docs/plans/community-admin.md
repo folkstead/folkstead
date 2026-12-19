@@ -663,28 +663,17 @@ Rules:
 
 ## Slice 16 · Amber Palette and Virtue Crew Identity
 
-- **Status:** authorized on Dec 18, 2026
+- **Status:** merged in #375
 - **Depends on:** Slice 6
 - **Merge:** on green
 - **Parity:** X5
 
-Reference: Virtue Crew’s [`client/tailwind.config.ts`](https://github.com/octadecimal/virtue-crew/blob/71c6764517b55f441280e99d41a2d116b75b2beb/client/tailwind.config.ts#L7-L20)
-and [`client/public/icons`](https://github.com/octadecimal/virtue-crew/tree/71c6764517b55f441280e99d41a2d116b75b2beb/client/public/icons)
-(decision 62).
-
-**Outcome** Add **Amber** as Folkstead’s tenth curated community palette so
-Virtue Crew keeps its warm amber identity in dark mode (`#e9a45f` primary,
-`#211509` foreground, `#f3b97a` ring) paired with a high-contrast warm amber
-light version (`#7a4a12` primary, `#ffffff` foreground, `#8f591a` ring).
-
-- Keep Folkstead’s shared neutrals and personal Light/Dark display-mode choice
-  (intentional differences from Virtue Crew’s dark-only fixed skin).
-- Update the Virtue Crew synthetic identity importer (`import-identities.ts`) to
-  configure `amber` instead of `grove`.
-- Verify all twenty palette and mode combinations for WCAG contrast and unique
-  primaries in `community-themes.spec.ts`, and verify community logo upload and
-  isolation with a synthetic image (real logo upload belongs to the cutover
-  runbook).
+Added **Amber** as Folkstead’s tenth curated palette (dark `#e9a45f` / `#211509`
+matching Virtue Crew at `71c6764`, light `#7a4a12` / `#ffffff`) while keeping
+Folkstead’s shared neutrals and personal display-mode choice. Updated the
+synthetic identity importer to configure `amber` and verified WCAG contrast and
+unique primaries across all twenty palette and mode combinations. Real logo
+upload uses the existing community logo upload flow at cutover.
 
 ## Slice 17 · Community-Scoped Blocking Verification and Profile Block
 
