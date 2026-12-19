@@ -602,3 +602,62 @@ test("Markdown renders in Chat and Discussions while quotes and search results s
   await expect(page.getByText("Reply posted.", { exact: true })).toBeVisible();
   await expect(page.locator(".reply-list .message-text em")).toHaveText("soft");
 });
+
+test("touch tablets fill the shell edge to edge and dock Chat without changing desktop", async ({ page, browser }) => {
+  const tabletContext = await browser.newContext({ viewport: { width: 820, height: 1180 }, isMobile: true, hasTouch: true });
+  try {
+    const tablet = await tabletContext.newPage();
+    await signUp(tablet, "chat-tablet-owner@example.test");
+    await createCommunity(tablet, "Tablet Garden", "Tablet owner");
+
+    // Touch tablet portrait & landscape: full-bleed shell on Home and Chat, no header jump, flush Chat split view.
+    for (const viewport of [{ width: 820, height: 1180 }, { width: 1180, height: 820 }]) {
+      await tablet.setViewportSize(viewport);
+      await tablet.getByRole("link", { name: "Home", exact: true }).click();
+      await expect(tablet.getByRole("heading", { name: "Next Meetup", exact: true })).toBeVisible();
+      const homeShell = await tablet.locator(".shell").boundingBox();
+      const homeBrand = await tablet.getByRole("banner").getByRole("link", { name: "folkstead", exact: true }).boundingBox();
+      const homeNav = await tablet.getByRole("navigation", { name: "Community", exact: true }).getByRole("link", { name: "Home", exact: true }).boundingBox();
+      if (!homeShell || !homeBrand || !homeNav) throw new Error("Expected tablet Home geometry");
+      expect(homeShell.x).toBe(0);
+      expect(homeShell.width).toBe(viewport.width);
+
+      await openChat(tablet);
+      const chatShell = await tablet.locator(".shell").boundingBox();
+      const chatBrand = await tablet.getByRole("banner").getByRole("link", { name: "folkstead", exact: true }).boundingBox();
+      const chatNav = await tablet.getByRole("navigation", { name: "Community", exact: true }).getByRole("link", { name: "Home", exact: true }).boundingBox();
+      const feeds = await tablet.getByRole("navigation", { name: "Chat feeds" }).boundingBox();
+      const panel = await tablet.locator(".chat-panel").boundingBox();
+      if (!chatShell || !chatBrand || !chatNav || !feeds || !panel) throw new Error("Expected tablet Chat geometry");
+      expect(chatShell.x).toBe(0);
+      expect(chatShell.width).toBe(viewport.width);
+      expect(Math.abs(chatBrand.x - homeBrand.x)).toBeLessThanOrEqual(1);
+      expect(Math.abs(chatNav.x - homeNav.x)).toBeLessThanOrEqual(1);
+      expect(feeds.x).toBe(0);
+      expect(Math.abs(feeds.x + feeds.width - panel.x)).toBeLessThanOrEqual(1);
+      expect(Math.abs(panel.x + panel.width - viewport.width)).toBeLessThanOrEqual(1);
+      expect(Math.abs(panel.y + panel.height - viewport.height)).toBeLessThanOrEqual(1);
+      expect(await tablet.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(viewport.width);
+    }
+
+    await send(tablet, "Checking tablet landscape bubble measure.");
+    const bubble = await message(tablet, "Checking tablet landscape bubble measure.").boundingBox();
+    if (!bubble) throw new Error("Expected tablet chat bubble");
+    expect(bubble.width).toBeLessThanOrEqual(42 * 16 + 1);
+  } finally {
+    await tabletContext.close();
+  }
+
+  // Desktop at the same 1180x820 viewport keeps the centered 960px shell and carded Chat panel.
+  await page.setViewportSize({ width: 1180, height: 820 });
+  await signUp(page, "chat-desktop-width@example.test");
+  await createCommunity(page, "Desktop Width Garden", "Desktop owner");
+  await openChat(page);
+  const desktopShell = await page.locator(".shell").boundingBox();
+  const desktopPanel = await page.locator(".chat-panel").boundingBox();
+  if (!desktopShell || !desktopPanel) throw new Error("Expected desktop Chat geometry");
+  expect(desktopShell.width).toBe(960);
+  expect(desktopShell.x).toBeGreaterThan(0);
+  expect(desktopPanel.x + desktopPanel.width).toBeLessThan(1180);
+  expect(desktopPanel.y + desktopPanel.height).toBeLessThan(820);
+});

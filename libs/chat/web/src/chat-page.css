@@ -146,3 +146,20 @@
 .mention-option[aria-selected="true"], .mention-option:hover { background: var(--muted); }
 .chat-composer > .mention-list { inset-inline: 20px auto; max-width: calc(100% - 40px); }
 .chat-replying { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--space-2); padding: var(--space-2) var(--space-3); border-radius: var(--radius-md); background: var(--muted); }
+
+/* Touch tablets: dock the split view flush to the screen edges and cap bubble width so landscape lines stay readable. */
+@media (min-width: 621px) and (hover: none) and (pointer: coarse) {
+  .shell:has(.chat-page:not(.chat-search-page)) { padding-inline: 0; padding-bottom: 0; }
+  .shell:has(.chat-page:not(.chat-search-page)) .topbar { padding-inline: max(20px, env(safe-area-inset-left)) max(20px, env(safe-area-inset-right)); }
+  .shell:has(.chat-page:not(.chat-search-page)) .community-nav { padding-inline: max(20px, env(safe-area-inset-left)) max(20px, env(safe-area-inset-right)); margin-bottom: 0; }
+  .shell:has(.chat-page:not(.chat-search-page)) > main > .password-reset-notice { margin-inline: max(20px, env(safe-area-inset-left)) max(20px, env(safe-area-inset-right)); }
+  .chat-page:not(.chat-search-page) .chat-workspace { grid-template-columns: clamp(13.5rem, 23vw, 16rem) minmax(0, 1fr); gap: 0; }
+  .chat-page:not(.chat-search-page) .chat-feeds { align-self: stretch; padding: 12px 12px max(16px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left)); border-inline-end: 1px solid var(--border); }
+  .chat-page:not(.chat-search-page) .chat-panel { border: 0; border-radius: 0; box-shadow: none; }
+  .chat-page:not(.chat-search-page) .chat-header { padding-inline-end: max(8px, env(safe-area-inset-right)); }
+  .chat-page:not(.chat-search-page) .chat-timeline { padding-inline: var(--space-4) max(var(--space-4), env(safe-area-inset-right)); }
+  .chat-page:not(.chat-search-page) .chat-action-hint { padding-inline-end: max(var(--space-4), env(safe-area-inset-right)); }
+  .chat-page:not(.chat-search-page) .chat-composer { padding-inline-end: max(20px, env(safe-area-inset-right)); padding-bottom: max(var(--space-3), env(safe-area-inset-bottom)); }
+  .chat-page:not(.chat-search-page) .chat-composer > .mention-list { max-width: calc(100% - 20px - max(20px, env(safe-area-inset-right))); }
+  .chat-message { max-width: 42rem; }
+}
