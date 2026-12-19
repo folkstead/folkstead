@@ -178,34 +178,20 @@ result in [Reference findings](reference-findings.md).
 
 ### Slice 1: Shared visual language
 
-- **Status:** in progress
+- **Status:** merged in #388
 - **Merge:** on green
 
-Picked for a build from merged Plan PR https://github.com/folkstead/folkstead/pull/385 (0c0b346cedaedfb279a6e3b25c0bb537fc4b6956) on
-Dec 19, 2026.
+Every page uses ink titles, small section labels, rounder buttons and fields, and the new feature surface, date tile, notices, badges, and initials.
+The [UI style guide](../ui-style-guide.md) documents them.
 
-Mockup: [Shared visual language](mockups/mobile-redesign/1.html)
+Rules:
 
-**Outcome** The tokens, type roles, and shared controls of the new language are documented, and every page uses them.
-
-**Changes for members** Titles turn from accent to ink, section headings become small labels without icons, buttons and fields are rounder, and date
-tiles look like a calendar.
-
-The slice covers:
-
-- Decisions 3, 4, 5, and 9 at every width, except the top bar. `PanelHeading` becomes `SectionHeading`, with slots for a count and one link (default
-  3). `IconTile` stays for settings rows and facts.
-- `.featured-surface` becomes the feature surface. An `info` `Notice` becomes an unboxed row with a status label; a `danger` confirmation keeps its
-  surface.
-- Fields: 48px control, 12px radius, hint, then an error with an icon and a 2px destructive edge that does not move the text. The unread badge is
-  18px, ringed in the color behind it. `Avatar` shows two initials, or one for a single word.
-- Documents: Visual Language, Color and Themes, Typography, Surfaces and Elevation, and the Fields, Notices, Icon tiles, Badges, and Avatars
-  components. Supersede Card icons in [Visual foundation](visual-foundation.md) and the featured roles in [UI hierarchy](ui-hierarchy.md) Slices 1 and
-  2.
-
-**Verify** Extend `controls.spec.tsx` for the heading, notice, and initials, including an emoji and a non-Latin name. Extend `expectReadable` with any
-missing pair and run `community-themes` and `display-mode`. At 390px, Home, a Meetup, Members, and Admin show ink titles and labels without icons. At
-320px a field error keeps the next field in line.
+- Use `SectionHeading` for each section the product names, with a `count` and one `link` when needed. Text a member or owner wrote never goes in it,
+  so profile sections keep a plain heading and the icon their owner chose.
+- A `Notice` with a `label` is an open row. A `danger` notice without one is a confirmation and keeps a surface.
+- An `UnreadCount` on anything but a card sets `--badge-behind` to the color behind it.
+- One event gets a `.calendar-tile`. A list of events gets day headings and no tile.
+- Text stays at 0.75rem or larger, including a tile's month and a notice's status, where the mockups drew it smaller.
 
 ### Slice 2: Near-time dates
 
