@@ -1,8 +1,8 @@
-# Deploy Folkstead on the shared GCE VM
+# Deploy Folkstead dev on the shared GCE VM
 
 [Deployment plan](../../docs/plans/deployment.md) · [Development guide](../../docs/development.md)
 
-Folkstead runs beside Virtue Crew on the VM `medspread-dev` (project
+Folkstead dev runs beside Virtue Crew on the VM `medspread-dev` (project
 `medspread-pixel-f5d8ca`, zone `us-west1-b`, static address `34.3.102.31`). This
 setup adapts Virtue Crew's
 [GCE deployment at `129cfe1`](https://github.com/octadecimal/virtue-crew/tree/129cfe19776d396367aba4bea42b42416d7152ee/deploy/gce).
@@ -13,11 +13,13 @@ CI builds a Linux x64 archive on Node.js 24 and restarts it with production
 settings. A master push publishes the archive. When deployment is enabled, the
 `deploy` job checks its commit is still current master and streams it through
 IAP to the VM. There, `folkstead-deploy` unpacks it into `/opt/folkstead/releases`,
-restarts `folkstead.service`, and checks loopback health. Data stays in
-`/var/lib/folkstead` across deploys and reboots.
+restarts `folkstead.service`, and checks loopback health. The job then checks
+HTTPS and records the verified archive in GitHub's `dev-release` environment.
+Data stays in `/var/lib/folkstead` across deploys and reboots.
 
-The live site currently runs the [public demo](#public-demo-mode). Keep
-`FOLKSTEAD_DEPLOY_ENABLED` unset until the VM setup below is complete.
+[`dev.folkstead.app`](https://dev.folkstead.app) runs the [public demo](#public-demo-mode).
+For an installed demo at the apex, follow [Move the existing demo to dev](#move-the-existing-demo-to-dev).
+For a fresh setup, keep `FOLKSTEAD_DEPLOY_ENABLED` unset until the VM setup below is complete.
 
 ## Isolation from Virtue Crew
 
@@ -37,7 +39,7 @@ change Folkstead. Every Folkstead resource has its own name.
 | sudo | `/etc/sudoers.d/folkstead` | `/etc/sudoers.d/virtue-crew` |
 | Loopback port | 3082 | 3081 |
 | nftables table | `ip folkstead_egress` | `ip virtue_crew_egress` |
-| Caddy site | `folkstead.app`, `www.folkstead.app` | `www.virtue-crew.com` |
+| Caddy site | `dev.folkstead.app`, redirects from `folkstead.app` and `www.folkstead.app` | `www.virtue-crew.com` |
 | Backup bucket | `folkstead-backups-medspread-pixel-f5d8ca` | `virtue-crew-backups-medspread-pixel-f5d8ca` |
 | GitHub identity pool | A new pool, for example `folkstead-github` | `virtue-crew-github` |
 
@@ -104,7 +106,7 @@ swapon --show && free -m
    Virtue Crew's `virtue-crew-github` pool. Map `google.subject=assertion.sub` and
    `attribute.repository_id=assertion.repository_id`. Find the numeric IDs with
    `gh api repos/folkstead/folkstead --jq '[.id, .owner.id]'` and restrict the
-   provider to master pushes of this workflow in the `production` environment.
+   provider to master pushes of this workflow in the `dev` environment.
 
    ```cel
    assertion.repository_id == 'REPO_ID' &&
@@ -112,7 +114,7 @@ swapon --show && free -m
    assertion.ref == 'refs/heads/master' &&
    assertion.event_name == 'push' &&
    assertion.workflow_ref == 'folkstead/folkstead/.github/workflows/ci.yml@refs/heads/master' &&
-   assertion.environment == 'production'
+   assertion.environment == 'dev'
    ```
 
 2. On the deploy service account grant `roles/iam.workloadIdentityUser` to
@@ -122,8 +124,12 @@ swapon --show && free -m
    with `compute.instances.get` and `compute.instances.list` and grant it in the
    project. The existing IAP SSH ingress from `35.235.240.0/20` covers the tunnel.
    The account needs no metadata write, OS Login, or Virtue Crew grants.
-3. Create a GitHub environment named `production`, limited to `master`. Generate a
-   dedicated Ed25519 key with an empty passphrase. Pin the VM host key from
+3. Create a GitHub environment named `dev`, limited to `master`. Create the
+   separate `dev-release` environment for verified release records without
+   credentials. Set its **Deployment branches and tags** to **No restriction**
+   and leave deployment protection rules disabled. The record uses the commit
+   SHA as its ref, which a branch policy would reject. Generate a dedicated
+   Ed25519 key with an empty passphrase. Pin the VM host key from
    `/etc/ssh/ssh_host_ed25519_key.pub`, read in a trusted operator session.
 
    | Name | Kind | Value |
@@ -134,16 +140,68 @@ swapon --show && free -m
    | `FOLKSTEAD_GCP_WIF_PROVIDER` | Variable | `projects/POOL_PROJECT_NUMBER/locations/global/workloadIdentityPools/POOL_ID/providers/PROVIDER_ID` |
    | `FOLKSTEAD_GCP_DEPLOY_SERVICE_ACCOUNT` | Variable | Deploy service account email |
    | `FOLKSTEAD_SSH_KNOWN_HOST` | Variable | `folkstead-gce ssh-ed25519 BASE64_HOST_PUBLIC_KEY` |
-   | `FOLKSTEAD_URL` | Variable | `https://folkstead.app` |
+   | `FOLKSTEAD_URL` | Variable | `https://dev.folkstead.app` |
    | `FOLKSTEAD_SSH_PRIVATE_KEY` | Secret | The dedicated private key |
 
 4. Add the `Production release` check to the required checks for `master` and the
    merge queue, beside `CI`, so release packaging and the VM script tests gate merges.
-5. In Cloudflare DNS, point `folkstead.app` and `www.folkstead.app` at
+5. In Cloudflare DNS, point `dev.folkstead.app`, `folkstead.app`, and `www.folkstead.app` at
    `34.3.102.31` with A records set to **DNS only**. Caddy obtains the
    certificates, and the API's sign-in rate limits rely on Caddy forwarding the
    real client address. Proxying through Cloudflare needs a separate review of
    certificates and forwarded addresses.
+
+## Move the existing demo to dev
+
+Complete steps 1–5 before the Slice 2 PR merges. Run only the cutover steps for
+an existing install. Use the reviewed PR's `folkstead.caddy` when editing the VM.
+
+1. In GitHub **Settings → Secrets and variables → Actions → Variables**, set the
+   repository variable `FOLKSTEAD_DEPLOY_ENABLED=false`. In **Actions**, wait
+   for active or queued **Deploy Folkstead** jobs and any in-flight runs that
+   could still start one to finish.
+2. In the Cloudflare DNS console, add a **DNS only** A record for
+   `dev.folkstead.app` pointing at `34.3.102.31`. Keep the apex and www
+   records in place through this cutover. `android.folkstead.app` is an
+   Android WebView origin and has no DNS record or Caddy site.
+3. On the VM, run [Pre-flight](#pre-flight). Follow [Caddy](#caddy) to back up the
+   Caddyfile, replace the installed Folkstead blocks, validate and reload. Keep
+   the Virtue Crew blocks intact.
+4. Set `FOLKSTEAD_ORIGIN=https://dev.folkstead.app` with
+   `sudoedit /etc/folkstead/app.env`. Keep `FOLKSTEAD_DEMO=1`, the current
+   auth secret, and the existing demo data directory.
+
+   ```sh
+   sudo systemctl restart folkstead.service
+   curl -fsS http://127.0.0.1:3082/api/health
+   curl -fsS https://dev.folkstead.app/api/health
+   curl -fsSI 'https://folkstead.app/x?from=demo'
+   curl -fsSI 'https://www.folkstead.app/x?from=demo'
+   curl -fsS https://www.virtue-crew.com/api/health
+   sudo /usr/sbin/nft list table ip virtue_crew_egress
+   ```
+
+   Both old hostnames should return 302 with
+   `Location: https://dev.folkstead.app/x?from=demo`. Check Local Demo on
+   a phone and desktop at the new address before approving the merge.
+5. In GitHub **Settings → Environments**, replace `production` with `dev`:
+   create `dev`, copy the branch policy and Folkstead deploy variables and
+   re-enter the SSH secret from its original source. Set
+   `FOLKSTEAD_URL=https://dev.folkstead.app`. Once the new environment is
+   configured, remove the old `production` environment. Add `dev-release`
+   for the verified release records. Set its **Deployment branches and tags**
+   to **No restriction** and leave deployment protection rules disabled. The
+   record uses the commit SHA as its ref, which a branch policy would reject.
+   In Google Cloud **IAM & Admin → Workload
+   Identity Federation**, edit only the Folkstead provider's attribute
+   condition. Change its environment clause to
+   `assertion.environment == 'dev'` and preserve every other clause.
+
+After the Slice 2 PR merges:
+
+6. Re-enable deployment and run CI on the current master commit as described in
+   [First deployment](#first-deployment). Confirm the successful `dev-release`
+   record matches the archive that dev serves.
 
 ## One-time VM setup
 
@@ -202,7 +260,7 @@ only these keys in it. Create it without printing the secret:
 ```sh
 (
   umask 077
-  printf 'FOLKSTEAD_ORIGIN=https://folkstead.app\nBETTER_AUTH_SECRET=%s\nFOLKSTEAD_DEMO=1\n' \
+  printf 'FOLKSTEAD_ORIGIN=https://dev.folkstead.app\nBETTER_AUTH_SECRET=%s\nFOLKSTEAD_DEMO=1\n' \
     "$(openssl rand -hex 32)" | sudo tee /etc/folkstead/app.env >/dev/null
 )
 sudo chown root:folkstead /etc/folkstead/app.env
@@ -216,8 +274,10 @@ starting until the first release is activated.
 
 ### Caddy
 
-Point DNS at the VM before this step. Back up the active Caddyfile, append the
-Folkstead site blocks, validate, and reload. Check the live service's environment
+Point DNS at the VM before this step. Back up the active Caddyfile and use
+`sudoedit` to replace the two installed Folkstead blocks with `folkstead.caddy`.
+For a fresh VM setup, add the blocks once. Review the diff to confirm only
+Folkstead blocks changed. Check the live service's environment
 with `systemctl cat caddy`. If it uses an `EnvironmentFile`, validate with the same
 file, for example `sudo systemd-run --wait --pipe -p EnvironmentFile=FILE /usr/bin/caddy validate ...`.
 
@@ -225,27 +285,34 @@ file, for example `sudo systemd-run --wait --pipe -p EnvironmentFile=FILE /usr/b
 backup="/etc/caddy/Caddyfile.before-folkstead-$(date -u +%Y%m%dT%H%M%SZ)"
 sudo cp -a /etc/caddy/Caddyfile "$backup"
 curl -fsS -o /dev/null -w '%{http_code}\n' https://www.virtue-crew.com/     # 200 before
-printf '\n' | sudo tee -a /etc/caddy/Caddyfile >/dev/null
-sudo tee -a /etc/caddy/Caddyfile < folkstead.caddy >/dev/null
-if sudo caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile; then
+sudoedit /etc/caddy/Caddyfile
+sudo diff -u "$backup" /etc/caddy/Caddyfile
+if sudo caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile &&
   sudo systemctl reload caddy
+then
+  curl -fsS -o /dev/null -w '%{http_code}\n' https://www.virtue-crew.com/   # 200 after
 else
   sudo cp -a "$backup" /etc/caddy/Caddyfile
 fi
-curl -fsS -o /dev/null -w '%{http_code}\n' https://www.virtue-crew.com/     # 200 after
 ```
 
-If Virtue Crew does not return 200 after the reload, restore the backup and
-reload again. Caddy forwards HTTPS traffic for `folkstead.app` to `127.0.0.1:3082`
-and redirects `www.folkstead.app` to it. Keep 3082 off public ingress.
+If Virtue Crew does not return 200 after the reload, restore the backup,
+validate it, and reload again. Caddy proxies `dev.folkstead.app` to
+`127.0.0.1:3082`. The apex and www redirect with HTTP 302, preserving the
+path and query. Keep 3082 off public ingress.
 
 ## First deployment
 
 Set the repository variable `FOLKSTEAD_DEPLOY_ENABLED=true`. Push an approved
 change to master, or use **Re-run all jobs** on the current master CI run. The
-deploy job checks HTTPS health and that `https://folkstead.app/` serves the
+deploy job checks HTTPS health and that `https://dev.folkstead.app/` serves the
 tested release's HTML. On the VM, `readlink /opt/folkstead/releases/current`
-shows the running commit SHA and Actions artifact ID. Run [Pre-flight](#pre-flight)
+shows the running commit SHA and Actions artifact ID. Confirm the corresponding
+GitHub deployment in `dev-release` has status `success` and a payload with
+`commit`, `artifact_id`, and `tarball_sha256`. Compare the digest to the
+SHA-256 of `folkstead.tar.gz` inside that Actions artifact. A skipped
+superseded run can show success in `dev`; only `dev-release` records
+successful activations verified through HTTPS. Run [Pre-flight](#pre-flight)
 again and confirm Virtue Crew is healthy.
 
 To pause deployments, set `FOLKSTEAD_DEPLOY_ENABLED=false` and let any active
@@ -253,7 +320,7 @@ deployment finish.
 
 ## Public demo mode
 
-While `/etc/folkstead/app.env` contains `FOLKSTEAD_DEMO=1`, the site is a public
+While `/etc/folkstead/app.env` contains `FOLKSTEAD_DEMO=1`, the dev site is a public
 demo. Anyone can open **Local Demo** (account menu, or **Debug** when signed out), seed the examples, enter as a
 persona, or reset all data. Never use it for real member data. The demo:
 
@@ -287,7 +354,7 @@ persona, or reset all data. Never use it for real member data. The demo:
 
 5. `sudo systemctl start folkstead.service`, check
    `curl -fsS http://127.0.0.1:3082/api/health`, then sign up through
-   `https://folkstead.app` and confirm the verification email arrives.
+   `https://dev.folkstead.app` and confirm the verification email arrives.
 6. Run a backup and restore check, re-enable deployment, and remove the retired
    demo directory after confirming it is no longer needed.
 

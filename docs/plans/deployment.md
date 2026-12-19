@@ -2,11 +2,9 @@
 
 **Status:** active
 
-Approved. Shared VM with Virtue Crew for now; the live site runs the public
-demo. On Dec 19, 2026, the user confirmed splitting Folkstead into a dev
+Approved. On Dec 19, 2026, the user confirmed splitting Folkstead into a dev
 instance on the GCE VM and a prod instance on the OVHcloud VPS that runs
-Emotiona ([Decisions](#decisions) 3 to 10). The slices for that split are
-proposed; none is authorized.
+Emotiona ([Decisions](#decisions) 3 to 10).
 
 [Index](../plans.md) · [VM runbook](../../deploy/gce/README.md) ·
 [Architecture](architecture.md) · [Development guide](../development.md) ·
@@ -21,11 +19,9 @@ GCE VM.
 
 ## Current deployment
 
-This section describes the setup before the dev and prod slices. Slice 2 moves
-it to `dev.folkstead.app`, and Slice 6 rewrites it for prod.
-
-Merges to `master` deploy automatically to `https://folkstead.app` once the
-operator enables deployment. Folkstead runs on the existing GCE VM
+Merges to `master` deploy automatically to `https://dev.folkstead.app` once
+the operator enables deployment. Until Slice 6, `folkstead.app` and
+`www.folkstead.app` redirect to dev with HTTP 302. Dev runs on the existing GCE VM
 `medspread-dev` (project `medspread-pixel-f5d8ca`, zone `us-west1-b`, static
 address `34.3.102.31`) beside Virtue Crew, behind the same Caddy. The user approved
 sharing the VM on 2026-12-11. The VM is an e2-micro with about 950 MB of memory,
@@ -37,7 +33,7 @@ name, user, path, port, nftables table, unit, SSH and sudo file, bucket, service
 account, and identity pool. The [runbook](../../deploy/gce/README.md#isolation-from-virtue-crew)
 lists both sides and the operator rules.
 
-Until the user decides otherwise, the site runs in [public demo mode](#public-demo-mode).
+Dev runs in [public demo mode](#public-demo-mode).
 
 ## Decisions
 
@@ -137,8 +133,8 @@ Intentional differences:
 
 ## Public demo mode
 
-The user asked for the live site to run the debug demo with seeding during early
-development and accepted that it is public. With `FOLKSTEAD_DEMO=1` in
+The user asked for `dev.folkstead.app` to run the debug demo with public
+seeding. With `FOLKSTEAD_DEMO=1` in
 `/etc/folkstead/app.env` and `NODE_ENV=production`, the API:
 
 - requires an explicit `FOLKSTEAD_DATA_DIR` and an HTTPS origin;
@@ -165,23 +161,27 @@ The app's SMTP transport uses implicit TLS on 465 with the URL's credentials.
 
 ## Operator setup
 
-These steps set up the GCE VM, which becomes dev in Slice 2. Slice 2 updates
-this section and [Public demo mode](#public-demo-mode); the VPS steps live in its
-own runbook from Slice 3. The [runbook](../../deploy/gce/README.md) covers each step:
+These steps set up the GCE VM for dev. The
+[GCE runbook](../../deploy/gce/README.md) covers each step and the
+[cutover of the existing demo](../../deploy/gce/README.md#move-the-existing-demo-to-dev).
+The VPS steps live in its own runbook from Slice 3.
 
 1. Pre-flight checks for memory, disk, ports, and Virtue Crew health, plus a
    recommended 1 GB swap file.
 2. A new workload identity pool and provider, separate from Virtue Crew's
    `virtue-crew-github`, restricted to this repository, master pushes,
-   `ci.yml`, and the `production` environment. A dedicated deploy service account
+   `ci.yml`, and the `dev` environment. A dedicated deploy service account
    with IAP access to port 22 only.
-3. The `production` GitHub environment's variables and secret, and the
-   `Production release` required check.
-4. Cloudflare DNS-only A records for `folkstead.app` and `www.folkstead.app`.
+3. The `dev` GitHub environment's variables and secret, the `dev-release`
+   environment for verified release records, and the `Production release`
+   required check.
+4. Cloudflare DNS-only A records for `dev.folkstead.app`, `folkstead.app`, and
+   `www.folkstead.app`.
 5. VM users, directories, activator, unit, policy, sudo rule, SSH drop-in (with a
    check that Virtue Crew's effective SSH settings are unchanged), and `app.env`.
-6. Appending the Caddy site blocks with a backup, validation, reload (never
-   restart), and a Virtue Crew health check.
+6. Installing the Caddy site blocks with a backup, validation, reload (never
+   restart), and a Virtue Crew health check. On an existing install, replace
+   the Folkstead blocks.
 7. The backup bucket, writer and reader service accounts, helpers, units, and
    monitoring policy.
 
@@ -263,64 +263,31 @@ Rules:
 
 ### Slice 2: dev.folkstead.app on the GCE VM
 
-- **Status:** in progress
+- **Status:** merged in #394
 - **Merge:** after testing
 
-Picked for a build from merged Plan PR https://github.com/folkstead/folkstead/pull/389 (848ffe41e456290f7421c5b56b000f1ac15f1df4) on
-Dec 19, 2026.
-
-The user cleared this slice's gate on Dec 19, 2026, in the Build: Deployment thread, after writing in the
-Emotiona planning thread: "I want you to do any manual steps you're expecting me to do, either in the
-appropriate thread or through here, using the sidebar browser if necessary." The build does the steps
-itself, routes shared-VPS steps through Emotiona's build thread, and asks before any new spending.
-
-**Outcome** Master deploys to `https://dev.folkstead.app` in public demo mode on
-the GCE VM (Decisions 3 and 4), and records each build dev actually serves.
-Until Slice 6, `folkstead.app` redirects there.
+Master deploys the public demo to `dev.folkstead.app` on the GCE VM. Caddy
+proxies dev to port 3082 and temporarily redirects the apex and www to dev,
+preserving the path and query.
 
 **Changes for members** The demo moves to `dev.folkstead.app`. Old links to
 `folkstead.app` redirect to it. Demo sign-ins and passkeys made at the old
 address stop working; reset or reseed the demo.
 
-The slice covers, in this order:
+Rules:
 
-- Pausing deploys with `FOLKSTEAD_DEPLOY_ENABLED=false` and waiting for any
-  running deploy.
-- A Cloudflare DNS-only A record for `dev.folkstead.app` pointing at the VM, like
-  today's (Decision 5).
-- `folkstead.caddy`: a `dev.folkstead.app` site to port 3082, and temporary
-  (302, not 301) redirects from `folkstead.app` and `www.folkstead.app` to it,
-  so browsers do not cache them past Slice 6. The new blocks replace the
-  installed Folkstead blocks rather than being appended, with the runbook's
-  backup, validate, and reload steps.
-- `FOLKSTEAD_ORIGIN=https://dev.folkstead.app` in `app.env`. The demo data
-  directory stays.
-- The GitHub `production` environment becomes `dev`, with
-  `FOLKSTEAD_URL=https://dev.folkstead.app`. The deploy job uses environment
-  `dev` and concurrency group `folkstead-dev`. The workload identity provider's
-  condition changes to `assertion.environment == 'dev'`. The `Production
-  release` check keeps its name so required checks need no change.
-- A dev release record. The `Production release` job outputs the release
-  tarball's SHA-256. Only after activation and the HTTPS checks pass, the deploy
-  job creates a GitHub deployment in a separate `dev-release` environment whose
-  payload holds the commit, artifact ID, and tarball SHA-256, and marks it
-  successful. The automatic `dev` deployment also succeeds when the job skips a
-  superseded commit, so Promote never reads it.
-- Re-enabling deploys.
-- Dev backups keep running until Slice 5 retires them.
-- The runbook, and this plan's current-deployment, public demo, and operator
-  setup text, name the VM as dev.
-- Android release builds keep `https://folkstead.app` and
-  `https://android.folkstead.app`. `android.folkstead.app` never gets DNS or a
-  site.
-
-**Verify** A master merge deploys, the deploy job's HTTPS checks pass against
-`https://dev.folkstead.app`, and a `dev-release` deployment with the right
-commit, artifact ID, and digest appears. A superseded master run records none.
-`https://folkstead.app/anything` answers 302 to the same path on dev. **Local
-Demo** seeds on a phone and a desktop browser. Virtue Crew's health and egress
-table are unchanged. The release Android build's API origin is still
-`https://folkstead.app`.
+- Deploy through the `dev` environment and serialize activations in
+  `folkstead-dev`. The [GCE runbook](../../deploy/gce/README.md#move-the-existing-demo-to-dev)
+  covers the operator cutover.
+- Use successful `dev-release` deployments as the source for Promote. The
+  payload contains `commit`, `artifact_id` (a decimal string), and
+  `tarball_sha256` (lowercase hex). Record it only after activation and HTTPS
+  verification. A superseded run records none.
+- Use HTTP 302 on the old hosts through Slice 6. Release Android keeps
+  `https://folkstead.app` as its API origin and
+  `https://android.folkstead.app` as its WebView origin. The WebView origin
+  needs no site or DNS record.
+- Keep dev backups running until Slice 5 retires them.
 
 ### Slice 3: VPS runbook and Folkstead host setup
 
@@ -514,7 +481,8 @@ restart. Dev still deploys on merge.
 - CI: `CI` (lint, type check, unit tests, build, browser journeys) and
   `Production release` (archive restart in both modes and the VM script tests).
 - Deploy job: loopback readiness on the VM, then public HTTPS health and HTML
-  matching the archive. After Slice 2 it checks `https://dev.folkstead.app`.
+  matching the archive at `https://dev.folkstead.app`, then a successful
+  `dev-release` record for the archive.
 - Promote, from Slice 4: the tarball's digest and `release.txt` match the
   `dev-release` record, loopback readiness on the VPS, then, from Slice 6, public health and
   HTML matching the archive at `https://folkstead.app`.

@@ -13,6 +13,7 @@ import { join, resolve } from "node:path";
 const port = 3082;
 const base = `http://127.0.0.1:${port}`;
 const origin = "https://folkstead.app";
+const demoOrigin = "https://dev.folkstead.app";
 const account = { email: "release-check@example.test", password: "test-release-password", name: "Release check" };
 
 async function start(release: string, dataDirectory: string, secret: string, mode: Record<string, string> = {}) {
@@ -120,15 +121,20 @@ try {
   assert.ok(readdirSync(dataDirectory).includes("folkstead.sqlite"), "The database must live in FOLKSTEAD_DATA_DIR");
   assert.throws(() => readFileSync(join(dataDirectory, ".demo-owner")), "Ordinary data must not be marked as demo data");
 
-  const demo = await start(release, demoDirectory, secret, { FOLKSTEAD_DEMO: "1", FOLKSTEAD_SMTP_URL: "", FOLKSTEAD_SMTP_FROM: "" });
+  const demo = await start(release, demoDirectory, secret, {
+    FOLKSTEAD_ORIGIN: demoOrigin,
+    FOLKSTEAD_DEMO: "1",
+    FOLKSTEAD_SMTP_URL: "",
+    FOLKSTEAD_SMTP_FROM: "",
+  });
   try {
     assert.equal((await fetch(`${base}/api/dev/demo`)).status, 200);
-    assert.equal((await post("/api/dev/demo/reset")).status, 200);
-    const entered = await post("/api/dev/demo/enter/dylan-h");
+    assert.equal((await post("/api/dev/demo/reset", undefined, demoOrigin)).status, 200);
+    const entered = await post("/api/dev/demo/enter/dylan-h", undefined, demoOrigin);
     assert.equal(entered.status, 200);
     assert.ok(entered.headers.getSetCookie().some((cookie) => /^__Secure-folkstead-demo-[0-9a-f]{16}\.session_token=.*; Secure/i.test(cookie)),
       "Demo sessions must use Secure, demo-scoped cookies");
-    assert.equal((await post("/api/dev/demo/reset", undefined, "https://attacker.example")).status, 403);
+    assert.equal((await post("/api/dev/demo/reset", undefined, origin)).status, 403);
     assert.equal((await fetch(`${base}/api/dev/inbox`)).status, 200);
     assert.equal(await (await fetch(`${base}/dev/demo`)).text(), indexHtml);
   } finally {
