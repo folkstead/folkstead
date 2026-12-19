@@ -337,8 +337,8 @@ Add these secrets and variables to `prod`.
    successful GitHub deployment in `dev-release`.
 2. In GitHub **Actions → Promote → Run workflow**, select `master`. Leave
    **commit** blank to use the newest successful `dev-release`, or enter the
-   full lowercase SHA of a specific verified dev release. Check the recorded
-   SHA for the intended build before dispatching.
+   full lowercase SHA of the build you tested to pin the selection if another
+   dev release may finish before the job starts.
 3. Check the run for the verified commit and artifact ID and the VPS's
    successful loopback readiness check. Promote downloads the recorded artifact
    by ID, verifies its SHA-256 and `release.txt`, and streams the same tarball
@@ -350,7 +350,8 @@ To manually switch to the previous retained release, run this command on the VPS
 and check that it reports the expected release and exits successfully.
 
 ```bash
-sudo -u folkstead-deploy env -i /usr/local/libexec/folkstead-activate rollback
+sudo -u folkstead-deploy /usr/bin/env -i PATH=/usr/sbin:/usr/bin:/sbin:/bin \
+  /bin/bash /usr/local/libexec/folkstead-activate rollback
 ```
 
 GitHub keeps new master release artifacts for 90 days. Previously uploaded
