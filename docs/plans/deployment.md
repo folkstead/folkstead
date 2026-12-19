@@ -67,6 +67,21 @@ Until the user decides otherwise, the site runs in [public demo mode](#public-de
    it: everything fits the current 3.8 GB (user, Dec 19, 2026).
 10. Folkstead and Emotiona each keep a plan. Both runbooks list the
     [shared VPS contract](#shared-vps-contract) (user, Dec 19, 2026).
+11. The [shared VPS contract](#shared-vps-contract), as written here and in
+    Emotiona's plan, is confirmed (user, Dec 19, 2026).
+12. Prod sets `FOLKSTEAD_NATIVE_ORIGINS=https://android.folkstead.app` so the
+    release Android app can use prod (user left it to the plan, Dec 19, 2026).
+13. Prod monitoring uses a free external heartbeat service that emails the
+    operator when a ping is late (user, Dec 19, 2026).
+14. An hourly `rclone sync` copies prod's photos and logos to R2 (user, Dec 19,
+    2026).
+15. Dev stops backing up its demo data once prod backups pass (user, Dec 19,
+    2026).
+16. The `prod` GitHub environment requires no reviewer: starting Promote by hand
+    is the approval (user, Dec 19, 2026).
+17. Before real members use prod, the accounts plan's terms and privacy pages,
+    terms acceptance, and account deletion slices must be merged, so Slice 6
+    depends on them (user left it to the plan, Dec 19, 2026).
 
 ## Reference
 
@@ -175,10 +190,9 @@ Set `FOLKSTEAD_DEPLOY_ENABLED=true` only after these steps.
 ## Shared VPS contract
 
 Folkstead prod shares the VPS with Emotiona prod and dev. These values are the
-proposal agreed with Emotiona's plan, [emotiona hosting/12 to 18](https://github.com/octadecimal/emotiona/blob/main/docs/plans/hosting.md)
-([emotiona#466](https://github.com/octadecimal/emotiona/pull/466)). They are not
-yet user decisions, so Slice 3 gates on the user confirming them. Both runbooks
-list them, and a change updates both.
+contract agreed with Emotiona's plan, [emotiona hosting/12 to 18](https://github.com/octadecimal/emotiona/blob/main/docs/plans/hosting.md)
+([emotiona#466](https://github.com/octadecimal/emotiona/pull/466)), confirmed by
+the user (Decision 11). Both runbooks list them, and a change updates both.
 
 | Item | Emotiona prod | Emotiona dev | Folkstead prod |
 | --- | --- | --- | --- |
@@ -312,8 +326,7 @@ table are unchanged. The release Android build's API origin is still
 ### Slice 3: VPS runbook and Folkstead host setup
 
 - **Status:** proposed
-- **Gates:** the user confirms the [shared VPS contract](#shared-vps-contract);
-  operator approval for server changes on the VPS and the Cloudflare email token
+- **Gates:** operator approval for server changes on the VPS and the Cloudflare email token
 
 **Outcome** A new runbook, `deploy/vps/README.md`, records the shared VPS
 contract and sets up Folkstead's users, directories, settings, unit, network
@@ -336,8 +349,8 @@ The slice covers:
 - `/etc/folkstead/app.env` in ordinary mode from the start:
   `FOLKSTEAD_ORIGIN=https://folkstead.app`, a new auth secret, the Cloudflare
   Email Service relay, `FOLKSTEAD_CLIENT_ADDRESS=cloudflare-tunnel` from Slice 1,
-  and, as proposed, `FOLKSTEAD_NATIVE_ORIGINS=https://android.folkstead.app` so
-  the release Android app can sign in. The operator keeps a copy of these values
+  and `FOLKSTEAD_NATIVE_ORIGINS=https://android.folkstead.app` so the release
+  Android app can sign in (Decision 12). The operator keeps a copy of these values
   in a password manager, because backups do not hold them.
 - A VPS `folkstead.service`: the GCE unit with `MemoryMax=512M`,
   `CPUWeight=100`, a V8 heap cap of 288 MB to leave room for `sharp` and SQLite,
@@ -381,8 +394,8 @@ The slice covers:
   optional commit input accepts only a commit with such a record.
 - It downloads the recorded artifact by ID, and refuses to ship unless the
   tarball's SHA-256 and `release.txt` match the record.
-- A `prod` GitHub environment limited to `master`. Proposed: no required
-  reviewer, since only operators can run the workflow; the user may add one.
+- A `prod` GitHub environment limited to `master`. No required
+  reviewer: starting the workflow is the approval (Decision 16).
 - Joining the tailnet with a Folkstead-only OAuth client and tag, as Emotiona's
   deploy does. The tailnet rule lets that tag reach only the VPS's SSH port.
   `folkstead-deploy` runs `activate <commit>-<artifact>`.
@@ -415,8 +428,8 @@ The slice covers:
   24-hour snapshots, 30-day retention, `MemoryMax=256M`, and R2 credentials in a
   root-only file that only its unit reads.
 - Files outside SQLite. The data directory also holds `logos/`, `chat-photos/`,
-  and `profile-photos/`. Today's GCE backups hold only the logos. Proposed: an
-  hourly `rclone sync` as `folkstead-backup` (proposed `MemoryMax=128M`,
+  and `profile-photos/`. Today's GCE backups hold only the logos. An
+  hourly `rclone sync` (Decision 14) as `folkstead-backup` (proposed `MemoryMax=128M`,
   `MemorySwapMax=0`, `CPUWeight=20`), with a dated backup directory for removed
   files and an R2 lifecycle rule that deletes those after 30 days.
 - A daily restore check at an hour agreed with Emotiona's jobs. A root script
@@ -426,14 +439,14 @@ The slice covers:
   user with `PrivateNetwork=yes`, as the GCE check does, reusing
   `folkstead-restore-health`. Limits: `CPUWeight=20`, `MemoryMax=384M`,
   `MemorySwapMax=0`.
-- Monitoring. The VPS has no Cloud Monitoring agent. Proposed: the Litestream,
-  file copy, and restore jobs ping a free heartbeat service, which emails the
-  operator when a ping is late.
+- Monitoring. The VPS has no Cloud Monitoring agent. The Litestream, file copy,
+  and restore jobs ping a free heartbeat service, which emails the operator when
+  a ping is late (Decision 13).
 - Retiring dev backups once prod's pass: disable the GCE timers, remove
   `folkstead-backup-cloud.ts` (it needs the GCE metadata identity),
   `database-backup.sh`, their units and CI tests, and move
   `folkstead-restore-health` to `deploy/vps`. Demo data needs no backups
-  (proposed).
+  (Decision 15).
 - The runbook's disaster recovery steps for the VPS, including recreating
   `app.env` from the operator's copy. A new auth secret signs everyone out.
 - Parity row O1 in [Virtue Crew parity](virtue-crew-parity.md) updated to point
@@ -446,9 +459,10 @@ month's R2 Class A operations are well under the free tier.
 ### Slice 6: Prod live on folkstead.app
 
 - **Status:** proposed
-- **Depends on:** Slice 1, Slice 5, and the Emotiona pull request adding
-  Folkstead's tunnel hostnames merged and applied
-- **Gates:** the user confirms the launch prerequisites; operator approval for
+- **Depends on:** Slice 1, Slice 5, accounts-and-owner-access/1,
+  accounts-and-owner-access/2, accounts-and-owner-access/3 (Decision 17), and
+  the Emotiona pull request adding Folkstead's tunnel hostnames merged and applied
+- **Gates:** operator approval for
   the tunnel restart window, the DNS cutover, and the first public deployment
 - **Parity:** O4
 
@@ -523,9 +537,6 @@ restart. Dev still deploys on merge.
 - The VM's service account, `virtue-crew-runtime`, also impersonates
   Folkstead's backup identities until Slice 5 retires dev backups. Changing the VM's account
   requires stopping the VM, so it stays an operator decision.
-- Launch prerequisites in [accounts](accounts-and-owner-access.md), such as the
-  terms and account deletion slices, before real members use prod. Slice 6 gates
-  on the user confirming them.
 - Virtue Crew's move to the VPS (Decision 6). It needs its own data-move plan and
   approval, which belongs with Virtue Crew, not here. Loopback port 3081 on the
   VPS is reserved for it. Until it moves, its real member data stays on the
