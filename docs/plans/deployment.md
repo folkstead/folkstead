@@ -275,64 +275,31 @@ behavior matches today. Startup fails with the setting on another host.
 
 ### Slice 2: dev.folkstead.app on the GCE VM
 
-- **Status:** in progress
+- **Status:** merged in #394
 - **Merge:** after testing
 
-Picked for a build from merged Plan PR https://github.com/folkstead/folkstead/pull/389 (848ffe41e456290f7421c5b56b000f1ac15f1df4) on
-Dec 19, 2026.
-
-The user cleared this slice's gate on Dec 19, 2026, in the Build: Deployment thread, after writing in the
-Emotiona planning thread: "I want you to do any manual steps you're expecting me to do, either in the
-appropriate thread or through here, using the sidebar browser if necessary." The build does the steps
-itself, routes shared-VPS steps through Emotiona's build thread, and asks before any new spending.
-
-**Outcome** Master deploys to `https://dev.folkstead.app` in public demo mode on
-the GCE VM (Decisions 3 and 4), and records each build dev actually serves.
-Until Slice 6, `folkstead.app` redirects there.
+Master deploys the public demo to `dev.folkstead.app` on the GCE VM. Caddy
+proxies dev to port 3082 and temporarily redirects the apex and www to dev,
+preserving the path and query.
 
 **Changes for members** The demo moves to `dev.folkstead.app`. Old links to
 `folkstead.app` redirect to it. Demo sign-ins and passkeys made at the old
 address stop working; reset or reseed the demo.
 
-The slice covers, in this order:
+Rules:
 
-- Pausing deploys with `FOLKSTEAD_DEPLOY_ENABLED=false` and waiting for any
-  running deploy.
-- A Cloudflare DNS-only A record for `dev.folkstead.app` pointing at the VM, like
-  today's (Decision 5).
-- `folkstead.caddy`: a `dev.folkstead.app` site to port 3082, and temporary
-  (302, not 301) redirects from `folkstead.app` and `www.folkstead.app` to it,
-  so browsers do not cache them past Slice 6. The new blocks replace the
-  installed Folkstead blocks rather than being appended, with the runbook's
-  backup, validate, and reload steps.
-- `FOLKSTEAD_ORIGIN=https://dev.folkstead.app` in `app.env`. The demo data
-  directory stays.
-- The GitHub `production` environment becomes `dev`, with
-  `FOLKSTEAD_URL=https://dev.folkstead.app`. The deploy job uses environment
-  `dev` and concurrency group `folkstead-dev`. The workload identity provider's
-  condition changes to `assertion.environment == 'dev'`. The `Production
-  release` check keeps its name so required checks need no change.
-- A dev release record. The `Production release` job outputs the release
-  tarball's SHA-256. Only after activation and the HTTPS checks pass, the deploy
-  job creates a GitHub deployment in a separate `dev-release` environment whose
-  payload holds the commit, artifact ID, and tarball SHA-256, and marks it
-  successful. The automatic `dev` deployment also succeeds when the job skips a
-  superseded commit, so Promote never reads it.
-- Re-enabling deploys.
-- Dev backups keep running until Slice 5 retires them.
-- The runbook, and this plan's current-deployment, public demo, and operator
-  setup text, name the VM as dev.
-- Android release builds keep `https://folkstead.app` and
-  `https://android.folkstead.app`. `android.folkstead.app` never gets DNS or a
-  site.
-
-**Verify** A master merge deploys, the deploy job's HTTPS checks pass against
-`https://dev.folkstead.app`, and a `dev-release` deployment with the right
-commit, artifact ID, and digest appears. A superseded master run records none.
-`https://folkstead.app/anything` answers 302 to the same path on dev. **Local
-Demo** seeds on a phone and a desktop browser. Virtue Crew's health and egress
-table are unchanged. The release Android build's API origin is still
-`https://folkstead.app`.
+- Deploy through the `dev` environment and serialize activations in
+  `folkstead-dev`. The [GCE runbook](../../deploy/gce/README.md#move-the-existing-demo-to-dev)
+  covers the operator cutover.
+- Use successful `dev-release` deployments as the source for Promote. The
+  payload contains `commit`, `artifact_id` (a decimal string), and
+  `tarball_sha256` (lowercase hex). Record it only after activation and HTTPS
+  verification. A superseded run records none.
+- Use HTTP 302 on the old hosts through Slice 6. Release Android keeps
+  `https://folkstead.app` as its API origin and
+  `https://android.folkstead.app` as its WebView origin. The WebView origin
+  needs no site or DNS record.
+- Keep dev backups running until Slice 5 retires them.
 
 ### Slice 3: VPS runbook and Folkstead host setup
 
