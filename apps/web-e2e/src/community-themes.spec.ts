@@ -7,8 +7,9 @@ const lightInk = "rgb(54, 73, 97)";
 const darkInk = "rgb(168, 195, 228)";
 const lightClay = "rgb(121, 70, 53)";
 const darkClay = "rgb(228, 167, 140)";
+const darkAmber = "rgb(233, 164, 95)";
 const darkGrove = "rgb(159, 204, 163)";
-const themeNames = ["Grove", "Clay", "Ink", "Tide", "Plum", "Berry", "Ochre", "Olive", "Slate"];
+const themeNames = ["Grove", "Clay", "Ink", "Tide", "Plum", "Berry", "Ochre", "Amber", "Olive", "Slate"];
 
 function root(page: Page) {
   return page.locator("html");
@@ -169,6 +170,7 @@ test("owners preview each theme in Light and Dark without changing the page or t
       await expect(filled).toHaveCSS("color", colors["primary-foreground"] ?? "");
       primaries.push(colors.primary ?? "");
       if (theme === "Clay" && mode === "Dark") expect(colors.primary).toBe(darkClay);
+      if (theme === "Amber" && mode === "Dark") expect(colors.primary).toBe(darkAmber);
     }
   }
   expect(new Set(primaries).size).toBe(themeNames.length * 2);

@@ -10,6 +10,7 @@ export const themeNames = {
   plum: "Plum",
   berry: "Berry",
   ochre: "Ochre",
+  amber: "Amber",
   olive: "Olive",
   slate: "Slate",
 } satisfies Record<Community["theme"], string>;
