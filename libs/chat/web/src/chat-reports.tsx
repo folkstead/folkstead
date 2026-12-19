@@ -6,7 +6,7 @@ import { chatReportFeedLabels, chatReportPreviewSchema, chatReportReasonMaxLengt
 import type { ChatReportMine, ChatReportPreview } from "#chat/contracts";
 import type { Community } from "@folkstead/contracts/community";
 import { hasFeature } from "@folkstead/contracts/features";
-import { BackLink, Button, Chip, EmptyState, Field, InlineError, PageHeader, Skeleton, SkeletonRegion } from "@folkstead/ui/controls";
+import { Button, Chip, EmptyState, Field, InlineError, PageHeader, Skeleton, SkeletonRegion } from "@folkstead/ui/controls";
 import { api, ApiError, formatDay, NoticeContext, useCreateOperation } from "#platform/web";
 import { attachmentQuote } from "./thread-messages";
 
@@ -212,8 +212,7 @@ export function MyReportsPage({ community, initial, navigate }: {
   };
   const chat = `/c/${encodeURIComponent(community.slug)}/chat`;
   return <>
-    <BackLink><a href={chat} onClick={link}>Back to Chat</a></BackLink>
-    <PageHeader eyebrow={community.name} title="My Reports">Reports you sent about other members’ messages. They are kept for 30 days.</PageHeader>
+    <PageHeader eyebrow={community.name} title="My Reports" back={{ label: "Chat", link: <a href={chat} onClick={link} /> }}>Reports you sent about other members’ messages. They are kept for 30 days.</PageHeader>
     {initial.items.length === 0
       ? <EmptyState title="No reports">When you report a message, you can follow it here.</EmptyState>
       : <ul className="panel item-rows report-rows" aria-label="Your reports">

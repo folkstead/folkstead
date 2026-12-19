@@ -8,7 +8,7 @@ import {
 } from "#profile-dates/contracts";
 import type { SelfProfileDates } from "#profile-dates/contracts";
 import { Button, Field, InlineError, PageHeader, SectionHeading } from "@folkstead/ui/controls";
-import { accessDenied, api, apiAction, ApiError, communityPath, jsonPost, NoticeContext, urls, useAction } from "#platform/web";
+import { accessDenied, api, apiAction, ApiError, communityPath, jsonPost, NoticeContext, PageUnavailable, urls, useAction } from "#platform/web";
 import { ProfilePhotoEditor } from "./profile-photo-editor";
 import { ProfileDateLayout, ProfileDateValue } from "./member-profile-layout";
 import { ProfileChoiceField, sameChoices, savedChoice } from "./profile-choice-field";
@@ -389,17 +389,19 @@ function MemberDateEditor({ community, initial, onAccessDenied, onPhotoChanged, 
     </form>;
   }
 
-  if (unavailable) return <PageHeader title="This page is unavailable.">It may have been removed, or you may not have access to it.</PageHeader>;
+  if (unavailable) return <PageUnavailable />;
   return <>
-    <PageHeader eyebrow={community.name} title="Edit Profile" actions={<>
-      <Button type="button" variant="secondary" onClick={() => void copyLink()}>Copy profile link</Button>
-      <Button type="button" variant="quiet" disabled={action.pending}
-        pending={action.pending && !mutation} onClick={() => {
+    <PageHeader eyebrow={community.name} title="Edit Profile" plain actions={[
+      { label: "Copy profile link", icon: "link", onSelect: () => void copyLink() },
+      {
+        label: "Refresh", icon: "refresh", variant: "quiet", disabled: action.pending, pending: action.pending && !mutation,
+        onSelect: () => {
           setMutation(undefined);
           if (directory.status !== "idle") void loadDirectory();
           void action.run((isCurrent) => refresh(isCurrent));
-        }}>Refresh</Button>
-    </>}>Your name here is {profile.displayName}. Choose what other members can see on your profile.</PageHeader>
+        },
+      },
+    ]}>Your name here is {profile.displayName}. Choose what other members can see on your profile.</PageHeader>
     <div className="stack">
       <ProfilePhotoEditor communityId={community.id} membershipId={profile.membershipId} displayName={profile.displayName}
         photoVersion={profile.photoVersion} onChanged={onPhotoChanged} onAccessDenied={() => void loseAccess()} />

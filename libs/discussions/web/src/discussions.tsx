@@ -131,8 +131,8 @@ export function ConversationsPage({ community, initial }: {
   const excerpt = (thread: Reply) => messagePlainText(thread.body) || thread.body || (thread.photo ? chatPhotoQuote : "");
   return (
     <>
-      <PageHeader eyebrow={community.name} title="Discussions" barAction="plus" actions={hasTopics
-        ? <Button asChild variant="secondary"><a href="#start-discussion">Start a discussion</a></Button> : undefined}>Ask a question, share an idea, or decide something together.</PageHeader>
+      <PageHeader eyebrow={community.name} title="Discussions" actions={hasTopics
+        ? [{ label: "Start a discussion", icon: "plus", link: <a href="#start-discussion" /> }] : undefined}>Ask a question, share an idea, or decide something together.</PageHeader>
       <div className="layout">
         {hasTopics ? <section className="panel discussion-list" aria-labelledby="recent-discussions" aria-busy={more.pending || refreshing}>
           <div className="discussion-list-heading">

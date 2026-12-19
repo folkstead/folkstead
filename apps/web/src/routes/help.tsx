@@ -1,5 +1,6 @@
 import { Link, useRouter, useRouterState } from "@tanstack/react-router";
 import { useEffect, useRef } from "react";
+import type { Community } from "@folkstead/contracts/community";
 import type { CommunityHelpQuestion } from "@folkstead/contracts/community-help";
 import { Button, InlineError, PageHeader, SectionHeading } from "@folkstead/ui/controls";
 import { useAction } from "#platform/web";
@@ -8,15 +9,15 @@ import { helpTopics } from "./help-content";
 const communityTopicId = "community-questions";
 const communityAnswerId = (id: string) => `community-question-${id}`;
 
-export function HelpPage({ communityName, questions }: { communityName?: string; questions?: readonly CommunityHelpQuestion[] | null }) {
+export function HelpPage({ community, questions }: { community?: Pick<Community, "name" | "slug">; questions?: readonly CommunityHelpQuestion[] | null }) {
   const { hash, pathname } = useRouterState({ select: (state) => state.location });
   const router = useRouter();
   const retry = useAction();
   const content = useRef<HTMLDivElement>(null);
   const localTargetAvailable = hash === communityTopicId ? !!questions?.length : !!questions?.some(({ id }) => communityAnswerId(id) === hash);
-  const topics = communityName && questions?.length ? [{
+  const topics = community && questions?.length ? [{
     id: communityTopicId,
-    title: communityName,
+    title: community.name,
     questions: questions.map(({ id, question, answer }) => ({
       id: communityAnswerId(id),
       question,
@@ -35,7 +36,9 @@ export function HelpPage({ communityName, questions }: { communityName?: string;
 
   return (
     <>
-      <PageHeader title="Help" eyebrow={communityName}>
+      <PageHeader title="Help" eyebrow={community?.name} back={community
+        ? { label: "Home", link: <Link to="/c/$slug/home" params={{ slug: community.slug }} /> }
+        : { label: "Your Communities", link: <Link to="/communities" /> }}>
         Each community chooses which features to use. On a phone, look under <strong>More</strong> for pages that aren’t in the bottom bar.
       </PageHeader>
       <div className="stack max-w-prose" ref={content}>

@@ -105,7 +105,7 @@ export function NavigationPage({ community }: { community: Community }) {
   </li>;
 
   return <>
-    <PageHeader eyebrow={community.name} title="Navigation">Choose the order of your community’s tabs. Every member sees the same order.</PageHeader>
+    <PageHeader plain eyebrow={community.name} title="Navigation">Choose the order of your community’s tabs. Every member sees the same order.</PageHeader>
     <div className="layout">
       <form className="panel form-stack" aria-busy={action.pending} data-release-editing={changed || action.pending || undefined} onSubmit={(event) => {
         event.preventDefault();

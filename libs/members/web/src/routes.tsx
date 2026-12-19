@@ -1,12 +1,16 @@
 import { createRoute, notFound, useRouter } from "@tanstack/react-router";
-import type { ComponentType } from "react";
+import type { ComponentType, ReactNode } from "react";
 import type { Community } from "@folkstead/contracts/community";
 import { areaOn } from "@folkstead/contracts/areas";
+import type { PageAction } from "@folkstead/ui/page-title";
 import { areaPages, onDemand } from "#platform/web";
 import type { CommunityParent, OnDemand, OwnRouter } from "#platform/web";
 
-/** What a member's profile shows beside another member's name: the app passes Direct Messages' Message action, which Members does not know. */
-export type MemberAction = ComponentType<{ community: Community; membershipId: string; navigate(url: string): void }>;
+/** Draws the profile with an action for another member: the app passes Direct Messages' Message action, which Members does not know. */
+export type MemberAction = ComponentType<{
+  community: Community; membershipId: string; navigate(url: string): void;
+  children: (action: PageAction | undefined, error: string | undefined) => ReactNode;
+}>;
 
 /** The directory, downloaded when a member first opens it. A community with the directory off never downloads it. */
 export const membersPages = onDemand(() => import("./members-pages"));
@@ -54,7 +58,8 @@ export function membersRoutes(community: CommunityParent, { messageAction }: { m
       const profile = memberProfile.useLoaderData<OwnRouter<typeof memberProfile>>();
       const MessageAction = messageAction.on(current) ? messageAction.part.peek() : undefined;
       return <MemberProfilePage community={current} membershipId={membershipId} profile={profile}
-        action={MessageAction && <MessageAction community={current} membershipId={membershipId} navigate={(url) => appRouter.history.push(url)} />} />;
+        withMessage={MessageAction && ((children) => <MessageAction community={current} membershipId={membershipId}
+          navigate={(url) => appRouter.history.push(url)}>{children}</MessageAction>)} />;
     },
   });
 

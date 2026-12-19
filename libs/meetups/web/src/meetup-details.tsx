@@ -7,7 +7,7 @@ import type { MeetupCancellation, MeetupDetail } from "@folkstead/contracts/meet
 import { MeetupScope } from "./meetup-scope";
 import { Button, InlineError, Notice, PageHeader, SectionHeading } from "@folkstead/ui/controls";
 import { IconTile } from "@folkstead/ui/icons";
-import { api, isNative, NoticeContext, UnsavedContext, UpdateNotice, urls, useLivePage, useLoad, useUnsaved } from "#platform/web";
+import { api, isNative, NoticeContext, PageUnavailable, UnsavedContext, UpdateNotice, urls, useLivePage, useLoad, useUnsaved } from "#platform/web";
 import type { OnDemand } from "#platform/web";
 import { stageChatMeetup } from "#messaging/web/shell";
 import { formatMeetupCalendar } from "./meetup-calendar";
@@ -126,29 +126,27 @@ export function MeetupDetails({ community, initial, account, messageAction }: {
     });
   }
 
-  if (unavailable) return <PageHeader title="This page is unavailable.">It may have been removed, or you may not have access to it.</PageHeader>;
+  if (unavailable) return <PageUnavailable />;
   return (
     <UnsavedContext.Provider value={report}>
-      <div className="page-toolbar">
-        <Button ref={refreshButton} variant="quiet" pending={refreshing} onClick={() => { void refresh(); setGalleryRefresh((current) => current + 1); }}>Refresh</Button>
-      </div>
+      <PageHeader eyebrow={community.name} title={meetup.title} ancestors={meetupAncestors(community.slug)}
+        actions={[{
+          label: "Refresh", icon: "refresh", variant: "quiet", pending: refreshing, controlRef: refreshButton,
+          onSelect: () => {
+            void refresh();
+            setGalleryRefresh((current) => current + 1);
+          },
+        }]}
+        lead={<div className="calendar-tile calendar-tile--lg" aria-hidden="true">
+          <span className="calendar-tile-month">{heroMonth}</span>
+          <span className="calendar-tile-day">{heroDay}</span>
+        </div>}
+        status={<MeetupStatus meetup={meetup} />}
+        details={<div className="meetup-hero-meta">
+          <MeetupTime meetup={meetup} />
+          <p className="meta">{meetup.organizerDisplayName ? "Organized by " + meetup.organizerDisplayName : "Organizer unavailable"}</p>
+        </div>} />
       <InlineError className="meetup-page-error">{refreshError}</InlineError>
-      <section className="panel meetup-hero" aria-label="Meetup summary">
-        <div className="meetup-hero-main">
-          <div className="calendar-tile calendar-tile--lg" aria-hidden="true">
-            <span className="calendar-tile-month">{heroMonth}</span>
-            <span className="calendar-tile-day">{heroDay}</span>
-          </div>
-          <div className="meetup-hero-content stack-tight">
-            <MeetupStatus meetup={meetup} />
-            <PageHeader eyebrow={community.name} title={meetup.title} ancestors={meetupAncestors(community.slug)} />
-            <div className="meetup-hero-meta">
-              <MeetupTime meetup={meetup} />
-              <p className="meta">{meetup.organizerDisplayName ? "Organized by " + meetup.organizerDisplayName : "Organizer unavailable"}</p>
-            </div>
-          </div>
-        </div>
-      </section>
       <div className="layout meetup-detail-layout">
         <section className="panel stack meetup-info" aria-label="Meetup details">
           {(meetup.location || meetup.meetingUrl || meetup.arrivalNote) && <dl className="meetup-facts">

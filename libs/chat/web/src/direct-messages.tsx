@@ -1,5 +1,6 @@
 import { useRouter } from "@tanstack/react-router";
 import { useContext, useEffect, useId, useRef, useState } from "react";
+import type { ReactNode } from "react";
 import type { ChatChanges, ChatMessage, ChatPage } from "@folkstead/contracts/chat";
 import type { Community } from "@folkstead/contracts/community";
 import { hasFeature } from "@folkstead/contracts/features";
@@ -9,6 +10,7 @@ import {
 import type { DirectConversation, DirectMessage, DirectMessagePage } from "#direct-messages/contracts";
 import type { MemberDirectory } from "#members/contracts";
 import { Avatar, Button, ChevronIcon, EmptyState, Field, InlineError, Notice, PageHeader, Skeleton, SkeletonList, Spinner } from "@folkstead/ui/controls";
+import type { PageAction } from "@folkstead/ui/page-title";
 import { accessDenied, api, ApiError, communityPath, NoticeContext, skeletonCount, useCreateOperation } from "#platform/web";
 import { clientLink, conversationUrl, messagesUrl } from "./chat-links";
 import { ConversationLink, NewMessageLink, conversationName } from "./chat-rail";
@@ -244,7 +246,7 @@ export function DirectMessagesPage({ community, navigate }: { community: Communi
   useLiveDirectInbox(community);
   const inbox = useDirectInbox(community.id);
   return <section className="chat-page" data-thread="direct-list">
-    <PageHeader eyebrow={community.name} title="Chat" />
+    <PageHeader eyebrow={community.name} title="Chat" plain />
     <div className="chat-workspace">
       <ChatRail community={community} active="messages" navigate={navigate} />
       <div className="chat-panel panel">
@@ -323,7 +325,7 @@ export function NewMessagePage({ community, directory, navigate }: { community: 
   const shown = term ? others.filter((member) => member.displayName.toLocaleLowerCase().includes(term)) : others;
   useEffect(() => { heading.current?.focus({ preventScroll: true }); }, []);
   return <section className="chat-page" data-thread="direct-new">
-    <PageHeader eyebrow={community.name} title="Chat" />
+    <PageHeader eyebrow={community.name} title="Chat" plain />
     <div className="chat-workspace">
       <ChatRail community={community} active="messages" navigate={navigate} />
       <div className="chat-panel panel">
@@ -354,8 +356,10 @@ export function NewMessagePage({ community, directory, navigate }: { community: 
 }
 
 /** The Message action on another member's profile. Direct Messages off never renders it, so its list is never read. It waits for the list while unknown. */
-export function MessageMemberAction({ community, membershipId, navigate, label, disabled, variant }: {
+/** Opens a direct message to a member: a button, or with `children` whatever they draw from it, such as a page header's action. */
+export function MessageMemberAction({ community, membershipId, navigate, label, disabled, variant, children }: {
   community: Community; membershipId: string; navigate?: Navigate; label?: string; disabled?: boolean; variant?: "primary" | "secondary";
+  children?: (action: PageAction | undefined, error: string | undefined) => ReactNode;
 }) {
   const inbox = useDirectInbox(community.id);
   const opener = useOpenConversation(community, navigate);
@@ -363,7 +367,13 @@ export function MessageMemberAction({ community, membershipId, navigate, label, 
   useEffect(() => {
     if (on && inbox.status === "idle") void loadDirectInbox(community.id);
   }, [community.id, on, inbox.status]);
-  if (!on || inbox.status !== "ready") return null;
+  const shown = on && inbox.status === "ready";
+  if (children) {
+    return children(shown ? {
+      label: label ?? "Message", icon: "chat", pending: opener.pending !== undefined, onSelect: () => void opener.open(membershipId),
+    } : undefined, shown ? opener.error : undefined);
+  }
+  if (!shown) return null;
   return <div className="chat-dm-profile-action">
     <Button type="button" variant={variant ?? (label ? "primary" : "secondary")} disabled={disabled} pending={opener.pending !== undefined} aria-disabled={opener.pending !== undefined}
       onClick={() => { if (!disabled && opener.pending === undefined) void opener.open(membershipId); }}>{label ?? "Message"}</Button>

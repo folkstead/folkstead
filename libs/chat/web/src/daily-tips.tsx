@@ -1,5 +1,5 @@
 import type { Community } from "@folkstead/contracts/community";
-import { Button, PageHeader } from "@folkstead/ui/controls";
+import { PageHeader } from "@folkstead/ui/controls";
 import { MessageText } from "#messaging/web";
 import { clientLink, feedUrl } from "./chat-links";
 import "./daily-tips.css";
@@ -16,9 +16,8 @@ export function DailyTipCard({ id, text, slug, navigate }: { id: string; text: s
 
 export function DailyTipsPage({ community, tips, navigate }: { community: Community; tips: string[]; navigate: Navigate }) {
   return <>
-    <PageHeader eyebrow={community.name} title="Daily Tips" actions={<Button variant="secondary" asChild>
-      <a href={feedUrl(community.slug, "community")} onClick={clientLink(navigate)}>Back to Community Chat</a>
-    </Button>} />
+    <PageHeader eyebrow={community.name} title="Daily Tips"
+      back={{ label: "Chat", link: <a href={feedUrl(community.slug, "community")} onClick={clientLink(navigate)} /> }} />
     <ol className="panel daily-tip-list">
       {tips.map((tip, index) => <li key={index}><MessageText body={tip} /></li>)}
     </ol>

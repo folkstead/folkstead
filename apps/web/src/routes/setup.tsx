@@ -128,7 +128,8 @@ export function SetupPage({ community = null, initial }: { community?: Community
         : "Settle in at your own pace. Skip anything you’d rather do later.";
 
   return <div className="account-page">
-    <PageHeader {...(community ? { eyebrow: community.name } : {})} title={community ? "Community Setup" : "Account Setup"}>{description}</PageHeader>
+    <PageHeader plain eyebrow={community?.name} title={community ? "Community Setup" : "Account Setup"}
+      back={slug === null ? { label: "Your Communities", link: <Link to="/communities" /> } : { label: "Home", link: <Link to="/c/$slug/home" params={{ slug }} /> }}>{description}</PageHeader>
     <div className="stack">
       <section className="panel" aria-label="Setup steps" aria-busy={action.pending}>
         <ol className="item-rows setup-steps">

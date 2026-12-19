@@ -1,4 +1,4 @@
-import { useRouter } from "@tanstack/react-router";
+import { Link, useRouter } from "@tanstack/react-router";
 import { useContext, useState } from "react";
 import type { FormEvent } from "react";
 import { z } from "zod";
@@ -124,7 +124,7 @@ export function SignInSettings({ current, token }: {
   const pending = (name: string) => action.pending && operation === name;
   const error = (name: string) => operation === name ? action.status.message : "";
   return <div className="account-page">
-    <PageHeader title="Sign-in Methods">Manage how you sign in to Folkstead. Your communities don’t see these details.</PageHeader>
+    <PageHeader plain title="Sign-in Methods" back={{ label: "Your Communities", link: <Link to="/communities" /> }}>Manage how you sign in to Folkstead. Your communities don’t see these details.</PageHeader>
     <div className="stack">
       {token && !current.email && <section className="panel form-stack">
         <SectionHeading><h2>Verify Your Email</h2></SectionHeading>

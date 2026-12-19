@@ -1,18 +1,17 @@
-import { Link, Outlet, createRootRoute, createRoute, createRouter, notFound, redirect, useMatch, useRouter, useRouterState } from "@tanstack/react-router";
+import { Outlet, createRootRoute, createRoute, createRouter, notFound, redirect, useMatch, useRouter, useRouterState } from "@tanstack/react-router";
 import type { ParsedLocation } from "@tanstack/react-router";
-import { cloneElement, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { communitiesSchema, communityViewSchema } from "@folkstead/contracts/community";
-import type { Community, CommunityView } from "@folkstead/contracts/community";
+import type { CommunityView } from "@folkstead/contracts/community";
 import { communityHelpSchema } from "@folkstead/contracts/community-help";
 import { communityPageIdSchema } from "@folkstead/contracts/community-pages";
 import { hasFeature } from "@folkstead/contracts/features";
 import { invitationPreviewSchema } from "#invitations/contracts";
 import { staffSessionSchema } from "@folkstead/contracts/chat-reports";
-import { Button, ChevronIcon, PageHeader, Toast } from "@folkstead/ui/controls";
-import { Icon } from "@folkstead/ui/icons";
-import { PageTitleContext, StickyHeightContext, createPageTitleStore, usePageTitleHandoff } from "@folkstead/ui/page-title";
-import type { PageTitleHandoff, PageTitleStore } from "@folkstead/ui/page-title";
-import { accessDenied, accountStorageKey, api, ApiError, communityPath, forgetAccount, launchSlug, onDemand, rememberedCommunityId, rememberLastCommunity, RouteFailure, setDisplayMode, useDisplayMode, NoticeContext, sessionSchema, useNotice, idSearch, routeResourceError } from "#platform/web";
+import { Toast } from "@folkstead/ui/controls";
+import { PageReturnContext, PageTitleContext, StickyHeightContext, createPageTitleStore } from "@folkstead/ui/page-title";
+import type { PageTitleHandoff } from "@folkstead/ui/page-title";
+import { accessDenied, accountStorageKey, api, ApiError, communityPath, forgetAccount, launchSlug, onDemand, rememberedCommunityId, rememberLastCommunity, PageUnavailable, RouteFailure, NoticeContext, sessionSchema, useNotice, idSearch, routeResourceError } from "#platform/web";
 import type { AccountSession } from "#platform/web";
 import { communityAdminRoute, communityAdminRoutes, legacyCommunityAdminRoutes } from "#community-admin/web/shell";
 import { attendancePrivacy, meetupRoutes } from "#meetups/web/shell";
@@ -24,7 +23,6 @@ import { communitiesRoutes, communityAboutRoutes } from "#communities/web";
 import { accountWork, areaSignInReturns, homeDownloads, startAreaParts } from "./areas";
 import type { SignInReturn } from "./areas";
 import { ReleaseUpdate } from "./changelog";
-import { AccountMenu } from "./routes/account-menu";
 import { HelpPage } from "./routes/help";
 import { NotificationsPage } from "./routes/notifications";
 import { watchBrowserPush } from "./notifications/browser-push";
@@ -32,9 +30,8 @@ import { usePushFocus } from "./notifications/push-focus";
 import { AuthPage, PasswordResetNotice } from "./routes/auth";
 import { loadSignInSettings, SignInSettings, verifyEmailFragment } from "./routes/sign-in-settings";
 import { CommunityFrame } from "./routes/community-frame";
-import { SetupReturn } from "./setup/setup-return";
+import { useSetupReturn } from "./setup/setup-return";
 import { useCommunityActivity } from "./routes/community-activity";
-import { CommunitySwitcher } from "./routes/community-switcher";
 import { discussionRoutes } from "#discussions/web/shell";
 import { DevDemoPage } from "./routes/dev-demo";
 import { DevInboxPage } from "./routes/dev-inbox";
@@ -42,9 +39,7 @@ import { InvitationUnavailable, JoinPage } from "#invitations/web";
 import { CommunityHomePage } from "./routes/community-home";
 import { membersRoutes } from "#members/web/shell";
 import { hostedBuild, hostedDemo } from "./hosted-demo";
-import { DebugLinks, useDebugLinks } from "./debug-links";
-import { useDisclosure } from "./menu";
-import { useMediaQuery } from "./media-query";
+import { TopBar } from "./top-bar";
 import { useScrolled } from "./scroll-state";
 import { CommunityTabsRefContext, useStickyHeight } from "./sticky-height";
 
@@ -85,11 +80,11 @@ function Shell() {
   }, [accountId]);
   const scrolled = useScrolled();
   const titleStore = useMemo(createPageTitleStore, [pathname, session?.id, currentCommunity?.id]);
-  // A chat page lays out its own header and scrolls inside itself, so it never hands its title to the bar.
+  // A chat page scrolls inside itself and hides its title, so the bar never shows that title.
   const reportTitle = useCallback((handoff: PageTitleHandoff | undefined) => {
-    if (handoff && mainRef.current?.querySelector(".chat-page")) return;
-    titleStore.report(handoff);
+    titleStore.report(handoff?.hidden && mainRef.current?.querySelector(".chat-page") ? { ...handoff, hidden: false } : handoff);
   }, [titleStore]);
+  const setupReturn = useSetupReturn();
   useEffect(() => {
     if (!signedIn && pathname === "/sign-in") clearChatDrafts();
     // A tab that opens Sign in or Sign up while signed out acts as whoever signs in next.
@@ -148,9 +143,7 @@ function Shell() {
             {session?.passwordResetNotice && <PasswordResetNotice key={session.passwordResetNotice} noticeId={session.passwordResetNotice} />}
             <CommunityTabsRefContext.Provider value={tabsRef}>
               <StickyHeightContext.Provider value={stickyHeight}>
-                {/* A community page shows it below the community tabs instead. */}
-                {currentCommunity === undefined && signedIn && <SetupReturn />}
-                <Outlet />
+                <PageReturnContext.Provider value={setupReturn}><Outlet /></PageReturnContext.Provider>
               </StickyHeightContext.Provider>
             </CommunityTabsRefContext.Provider>
           </main>
@@ -160,129 +153,6 @@ function Shell() {
         </div>
       </PageTitleContext.Provider>
     </NoticeContext.Provider>
-  );
-}
-
-/**
- * The sticky top bar. Its slot keeps the bar's full height, so the bar can shrink on scroll without moving the page.
- * On a phone, once the page title has scrolled under the bar the bar shows it, with the page's opted-in action.
- */
-function TopBar({ session, current, titles }: { session: AccountSession | undefined; current: Community | undefined; titles: PageTitleStore }) {
-  const handoff = usePageTitleHandoff(titles);
-  const phone = useMediaQuery("(max-width: 620px)");
-  const shown = phone && handoff?.hidden ? handoff : undefined;
-  const breadcrumb = current && handoff?.ancestors?.length ? handoff : undefined;
-  const action = shown?.action ? (
-    <button type="button" className="topbar-action" aria-label={shown.action.label} onClick={shown.action.activate}>
-      <Icon name="plus" size={18} />
-    </button>
-  ) : null;
-  return (
-    <div className="topbar-slot">
-      <header className="topbar" data-titled={shown ? "" : undefined} data-breadcrumb={breadcrumb ? "" : undefined}>
-        <div className="header-brand">
-          <Link to="/communities" activeOptions={{ exact: true }} className="brand">
-            {/* The house from public/icons/folkstead.svg, drawn with theme tokens. */}
-            <svg className="brand-mark" aria-hidden="true" viewBox="0 0 80 80" width="28" height="28">
-              <rect className="brand-mark-tile" width="80" height="80" rx="20" />
-              <path className="brand-mark-roof" d="M18 42 L40 22 L62 42 M24 37 V62 H56 V37" />
-              <rect className="brand-mark-glyph" x="35" y="47" width="10" height="15" rx="3" />
-              <circle className="brand-mark-glyph" cx="40" cy="36" r="3.5" />
-            </svg>
-            <span className="brand-name">folkstead</span>
-          </Link>
-          {/* The page's own heading stays the one page title; this copy is only a visual handoff. */}
-          {shown && !breadcrumb && <span className="topbar-title" aria-hidden="true">{shown.title}</span>}
-          {phone && breadcrumb && <Breadcrumb handoff={breadcrumb} phone />}
-          {session && <CommunitySwitcher accountId={session.id} current={current} />}
-          {!phone && breadcrumb && <Breadcrumb handoff={breadcrumb} phone={false} />}
-        </div>
-        <div className="topbar-actions">
-          {session ? <>
-            {action}
-            <nav className="account-nav" aria-label="Account">
-              <DisplayModeControl />
-              <AccountMenu key={session.id} email={session.email} accountId={session.id} />
-            </nav>
-          </> : <>
-            {action}
-            <DebugMenu />
-            <DisplayModeControl />
-          </>}
-        </div>
-      </header>
-    </div>
-  );
-}
-
-function Breadcrumb({ handoff, phone }: { handoff: PageTitleHandoff; phone: boolean }) {
-  const ancestors = phone ? handoff.ancestors?.slice(-1) : handoff.ancestors;
-  return <nav className="breadcrumb" aria-label="Breadcrumb">
-    <ol>
-      {ancestors?.map(({ label, phoneLabel, link }, index) => <li key={index} data-resource={phoneLabel ? "" : undefined}>
-        {!phone && <ChevronIcon />}
-        {cloneElement(link, {
-          className: "breadcrumb-parent",
-          activeOptions: { exact: true },
-          "aria-label": phone && phoneLabel ? phoneLabel + ": " + label : "Back to " + label,
-          children: <>{phone && <ChevronIcon direction="back" />}<span>{phone && phoneLabel ? phoneLabel : label}</span></>,
-        })}
-      </li>)}
-      {handoff.hidden && <li className="breadcrumb-current">
-        {!phone && <ChevronIcon />}
-        <span aria-current="page">{handoff.title}</span>
-      </li>}
-    </ol>
-  </nav>;
-}
-
-function DisplayModeControl() {
-  // The button names the mode it switches to; each choice is saved for this browser.
-  const next = useDisplayMode() === "dark" ? "light" : "dark";
-  return (
-    <button type="button" className="display-mode" aria-label={next === "dark" ? "Switch to dark mode" : "Switch to light mode"}
-      onClick={() => setDisplayMode(next)}>
-      {next === "dark" ? (
-        <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-          <path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z" />
-        </svg>
-      ) : (
-        <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
-          <circle cx="12" cy="12" r="4" />
-          <path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4" />
-        </svg>
-      )}
-    </button>
-  );
-}
-
-function DebugMenu() {
-  const href = useRouterState({ select: (state) => state.location.href });
-  const { open, setOpen, containerRef, triggerRef, onKeyDown, onBlur } = useDisclosure(href);
-  const { shown, hasDemo } = useDebugLinks();
-
-  if (!shown) return null;
-  return (
-    <div className="debug-menu" ref={containerRef} onKeyDown={onKeyDown} onBlur={onBlur}>
-      <button
-        type="button"
-        className="debug-trigger"
-        aria-label="Debug"
-        aria-expanded={open}
-        aria-controls={open ? "debug-menu" : undefined}
-        onClick={() => setOpen((current) => !current)}
-        ref={triggerRef}
-      >
-        <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
-          <path d="M9 8.5h6M12 5v2M8 11H4m16 0h-4M8 15H5m14 0h-3M9 18l-2 2m8-2 2 2" />
-          <path d="M8 12.5a4 4 0 0 1 8 0v2a4 4 0 0 1-8 0v-2Z" />
-          <path d="M12 12v6" />
-        </svg>
-      </button>
-      {open && <div className="menu-popover debug-popover" id="debug-menu">
-        <DebugLinks hasDemo={hasDemo} onSelect={() => setOpen(false)} />
-      </div>}
-    </div>
   );
 }
 
@@ -317,15 +187,6 @@ function keptQuery(pathname: string, query: URLSearchParams) {
     if (kept) return kept;
   }
   return "";
-}
-
-function RouteUnavailable() {
-  return (
-    <div className="status-page">
-      <PageHeader title="This page is unavailable.">It may have been removed, or you may not have access to it.</PageHeader>
-      <div><Button asChild variant="secondary"><Link to="/communities">Your Communities</Link></Button></div>
-    </div>
-  );
 }
 
 /**
@@ -501,7 +362,7 @@ const communityHelp = createRoute({
   }),
   component: function CommunityHelp() {
     const { community: current } = communityHelp.useRouteContext();
-    return <HelpPage communityName={current.name} questions={communityHelp.useLoaderData()} />;
+    return <HelpPage community={current} questions={communityHelp.useLoaderData()} />;
   },
 });
 
@@ -657,7 +518,7 @@ export const router = createRouter({
     ...devRoutes(),
   ]),
   defaultErrorComponent: RouteFailure,
-  defaultNotFoundComponent: RouteUnavailable,
+  defaultNotFoundComponent: PageUnavailable,
   defaultGcTime: 0,
 });
 

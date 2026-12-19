@@ -3,15 +3,23 @@ import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { staffSessionSchema } from "@folkstead/contracts/chat-reports";
 import { accountSetupSchema } from "@folkstead/contracts/setup";
-import { api, useSignOut } from "#platform/web";
+import { api, setDisplayMode, useDisplayMode, useSignOut } from "#platform/web";
 import { useChangelogDialog } from "../changelog";
 import { DebugLinks, useDebugLinks } from "../debug-links";
 import { useDisclosure } from "../menu";
 import { accountSetupPath } from "../setup/setup-state";
-import { InlineError } from "@folkstead/ui/controls";
+import { Avatar, InlineError, Segmented } from "@folkstead/ui/controls";
+
+const displayModeOptions = [{ value: "light", label: "Light" }, { value: "dark", label: "Dark" }] as const;
 
 /** Who is signed in, and the account actions that do not belong in the page header. Communities live in the switcher. */
-export function AccountMenu({ email, accountId }: { email: string | null; accountId: string }) {
+export function AccountMenu({ email, accountId, name }: {
+  email: string | null;
+  accountId: string;
+  /** The member's name in the community that is open, for the initials. Elsewhere the button shows a person. */
+  name?: string | undefined;
+}) {
+  const displayMode = useDisplayMode();
   const href = useRouterState({ select: (state) => state.location.href });
   const { open, setOpen, containerRef, triggerRef, onKeyDown, onBlur } = useDisclosure(href);
   const { pending, error, signOut } = useSignOut();
@@ -46,10 +54,10 @@ export function AccountMenu({ email, accountId }: { email: string | null; accoun
           onClick={() => setOpen((current) => !current)}
           ref={triggerRef}
         >
-          <svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+          {name !== undefined ? <Avatar name={name} /> : <svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
             <circle cx="12" cy="8.5" r="3.5" />
             <path d="M5 20c.6-3.6 3.4-5.5 7-5.5s6.4 1.9 7 5.5" />
-          </svg>
+          </svg>}
         </button>
         {open && <div className="menu-popover" id="account-menu">
           <p className="account-identity"><span className="meta">{email === null ? "Signed in" : "Signed in as"}</span>{email !== null && <span>{email}</span>}</p>
@@ -60,6 +68,9 @@ export function AccountMenu({ email, accountId }: { email: string | null; accoun
           <Link to="/help">Help</Link>
           {isStaff && <Link to="/staff/reports">Staff Reports</Link>}
           {isStaff && <Link to="/staff/communities">Staff Communities</Link>}
+          <div className="account-display-mode">
+            <Segmented label="Display mode" value={displayMode} options={displayModeOptions} onChange={setDisplayMode} />
+          </div>
           {debug.shown && <>
             <hr />
             <DebugLinks hasDemo={debug.hasDemo} onSelect={() => setOpen(false)} />

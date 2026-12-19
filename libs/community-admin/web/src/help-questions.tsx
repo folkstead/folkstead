@@ -73,7 +73,7 @@ export function HelpQuestionsPage({ community, initial }: { community: Community
   }
 
   return <>
-    <PageHeader eyebrow={community.name} title="Help Questions">These questions appear first on your community’s Help page.</PageHeader>
+    <PageHeader plain eyebrow={community.name} title="Help Questions">These questions appear first on your community’s Help page.</PageHeader>
     <form className="panel form-stack max-w-md" aria-busy={action.pending} data-release-editing={changed || action.pending || undefined} onSubmit={(event) => {
       event.preventDefault();
       if (!draft || !changed || locked) return;

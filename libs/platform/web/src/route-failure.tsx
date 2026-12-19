@@ -1,6 +1,8 @@
 import { Link, useRouter } from "@tanstack/react-router";
 import type { ErrorComponentProps } from "@tanstack/react-router";
+import { createContext, useContext } from "react";
 import { Button, PageHeader } from "@folkstead/ui/controls";
+import type { PageAncestor } from "@folkstead/ui/page-title";
 
 /**
  * True when the browser could not fetch a part of the app that downloads on demand. The messages are the ones Chrome,
@@ -9,6 +11,19 @@ import { Button, PageHeader } from "@folkstead/ui/controls";
 function failedDownload(error: unknown): error is Error {
   return error instanceof Error && ["Failed to fetch dynamically imported module", "error loading dynamically imported module", "Importing a module script failed"]
     .some((start) => error.message.startsWith(start));
+}
+
+/**
+ * Where a failed or unavailable page leads. The community frame provides Home once its community has loaded, so a page that
+ * could not load still names nothing that was there.
+ */
+export const WayOutContext = createContext<PageAncestor>({ label: "Your Communities", link: <Link to="/communities" /> });
+
+/** The page shown for an address that is gone, off, or not the member's to see. It never says which. */
+export function PageUnavailable() {
+  return <PageHeader plain title="This page is unavailable." back={useContext(WayOutContext)} ancestors={[]}>
+    It may have been removed, or you may not have access to it.
+  </PageHeader>;
 }
 
 /** Downloads that failed and were tried again in place, for as long as this page stays open. */
@@ -35,11 +50,8 @@ export function RouteFailure({ error, reset }: ErrorComponentProps) {
   }
   return (
     <div className="status-page">
-      <PageHeader title="We couldn’t load this page.">Check your connection and try again.</PageHeader>
-      <div className="row">
-        <Button onClick={retry}>Try again</Button>
-        <Button asChild variant="secondary"><Link to="/communities">Your Communities</Link></Button>
-      </div>
+      <PageHeader plain title="We couldn’t load this page." back={useContext(WayOutContext)} ancestors={[]}>Check your connection and try again.</PageHeader>
+      <div><Button onClick={retry}>Try again</Button></div>
     </div>
   );
 }

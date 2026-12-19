@@ -38,23 +38,25 @@ export function DevDemoPage() {
       window.location.assign("/");
     });
   }
-  return <section className="panel form-stack" aria-busy={pending}>
-    <PageHeader title="Local Demo">Explore nine example communities as eight different people.</PageHeader>
-    <p>{hostedBuild
-      ? "This is a public demo. Anyone can reset it, so don’t enter real personal information."
-      : "This .folkstead-demo sandbox belongs only to this checkout. It is separate from ordinary local data and other worktrees."}</p>
-    <InlineError>{status.message}</InlineError>
-    {!loaded && <Button variant="secondary" disabled={pending} onClick={() => void refresh()}>Retry loading demo</Button>}
-    <div className="row">
-      <Button disabled={pending || !loaded} onClick={() => void seed(false)}>Seed examples</Button>
-      <Button variant="secondary" disabled={pending || !loaded} onClick={() => void seed(true)}>Reset and reseed</Button>
-    </div>
-    <p className="hint">Seed keeps your edits. Reset permanently removes all users, communities, sessions, invitations, content, uploads, and inbox messages in {hostedBuild ? "this demo" : "this checkout’s demo sandbox"}, then recreates the examples.</p>
-    <div className="form-stack">
-      <Field as="select" label="Person" hint={selected.summary}
-        controlProps={{ value: persona, onChange: (event) => setPersona(event.target.value), disabled: pending || !loaded || !seeded,
-          children: demoPersonas.map(({ key, name }) => <option key={key} value={key}>{name}</option>) }} />
-      <Button disabled={pending || !loaded || !seeded} onClick={() => void enter(selected.key)}>Enter as {selected.name}</Button>
-    </div>
-  </section>;
+  return <>
+    <PageHeader plain title="Local Demo">Explore nine example communities as eight different people.</PageHeader>
+    <section className="panel form-stack" aria-busy={pending}>
+      <p>{hostedBuild
+        ? "This is a public demo. Anyone can reset it, so don’t enter real personal information."
+        : "This .folkstead-demo sandbox belongs only to this checkout. It is separate from ordinary local data and other worktrees."}</p>
+      <InlineError>{status.message}</InlineError>
+      {!loaded && <Button variant="secondary" disabled={pending} onClick={() => void refresh()}>Retry loading demo</Button>}
+      <div className="row">
+        <Button disabled={pending || !loaded} onClick={() => void seed(false)}>Seed examples</Button>
+        <Button variant="secondary" disabled={pending || !loaded} onClick={() => void seed(true)}>Reset and reseed</Button>
+      </div>
+      <p className="hint">Seed keeps your edits. Reset permanently removes all users, communities, sessions, invitations, content, uploads, and inbox messages in {hostedBuild ? "this demo" : "this checkout’s demo sandbox"}, then recreates the examples.</p>
+      <div className="form-stack">
+        <Field as="select" label="Person" hint={selected.summary}
+          controlProps={{ value: persona, onChange: (event) => setPersona(event.target.value), disabled: pending || !loaded || !seeded,
+            children: demoPersonas.map(({ key, name }) => <option key={key} value={key}>{name}</option>) }} />
+        <Button disabled={pending || !loaded || !seeded} onClick={() => void enter(selected.key)}>Enter as {selected.name}</Button>
+      </div>
+    </section>
+  </>;
 }

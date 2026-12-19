@@ -160,7 +160,7 @@ export function AuthPage({ mode, next, token, communityToken }: AuthPageProps) {
 
   return (
     <div className="account-page">
-      <PageHeader title={signupComplete ? "Check Your Email" : titles[mode]}>{signupComplete ? undefined : descriptions[mode]}</PageHeader>
+      <PageHeader plain title={signupComplete ? "Check Your Email" : titles[mode]}>{signupComplete ? undefined : descriptions[mode]}</PageHeader>
       <div className="auth-layout">
         <form className="panel form-stack" onSubmit={submit} aria-busy={pending} data-release-editing={pending || undefined}>
           {!invalidReset && !signupComplete && <>

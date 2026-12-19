@@ -1,7 +1,7 @@
 import { Link, createRoute, notFound } from "@tanstack/react-router";
 import type { Community } from "@folkstead/contracts/community";
 import { communityPageIdSchema, communityPageListSchema, communityPageSchema } from "@folkstead/contracts/community-pages";
-import { BackLink, ChevronIcon, PageHeader, SectionHeading } from "@folkstead/ui/controls";
+import { ChevronIcon, PageHeader, SectionHeading } from "@folkstead/ui/controls";
 import { accessDenied, api, communityPath } from "#platform/web";
 import type { CommunityParent, OwnRouter } from "#platform/web";
 
@@ -34,7 +34,6 @@ export function communityAboutRoutes(community: CommunityParent) {
       const { community: current } = about.useRouteContext<OwnRouter<typeof about>>();
       const { pages } = about.useLoaderData<OwnRouter<typeof about>>();
       return <>
-        <BackLink><Link to="/c/$slug/home" params={{ slug: current.slug }}>Back to Home</Link></BackLink>
         <PageHeader eyebrow={current.name} title="About" ancestors={[
           { label: "Home", link: <Link to="/c/$slug/home" params={{ slug: current.slug }} /> },
         ]} />
@@ -74,7 +73,6 @@ export function communityAboutRoutes(community: CommunityParent) {
       const { community: current } = detail.useRouteContext<OwnRouter<typeof detail>>();
       const { title, body } = detail.useLoaderData<OwnRouter<typeof detail>>();
       return <>
-        <BackLink><Link to="/c/$slug/about" params={{ slug: current.slug }} activeOptions={{ exact: true }}>Back to About</Link></BackLink>
         <PageHeader eyebrow={current.name} title={title} ancestors={[
           { label: "About", link: <Link to="/c/$slug/about" params={{ slug: current.slug }} /> },
         ]} />

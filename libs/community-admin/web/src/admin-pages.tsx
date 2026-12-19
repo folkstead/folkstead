@@ -111,11 +111,9 @@ export async function loadMembersAndInvitations(communityId: string, signal: Abo
 export function MembersAndInvitationsPage({ community, initial }: { community: Community; initial: Awaited<ReturnType<typeof loadMembersAndInvitations>> }) {
   const setNotice = useContext(NoticeContext);
   return <AdminSection slug={community.slug}>
-    <PageHeader eyebrow={community.name} title="Members & Invitations" actions={areaOn(community.features, "members") ? (
-      <Button asChild variant="secondary">
-        <Link to="/c/$slug/members" params={{ slug: community.slug }}>View member directory</Link>
-      </Button>
-    ) : undefined}>Invite people and manage member access.</PageHeader>
+    <PageHeader plain eyebrow={community.name} title="Members & Invitations" actions={areaOn(community.features, "members") ? [{
+      label: "View member directory", icon: "users", link: <Link to="/c/$slug/members" params={{ slug: community.slug }} />,
+    }] : undefined}>Invite people and manage member access.</PageHeader>
     <div className="stack">
       <MembershipManagement key={community.id} community={community} initial={initial.access} setNotice={setNotice} />
       <InvitationsPage key={community.id + "-invitations"} community={community} initial={initial.invitations} setNotice={setNotice} />

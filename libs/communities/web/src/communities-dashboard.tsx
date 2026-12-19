@@ -2,7 +2,7 @@ import { Link, useRouter } from "@tanstack/react-router";
 import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import { communitiesDashboardSchema, dashboardMeetupLimit } from "#communities/contracts";
 import type { CommunitiesDashboard, DashboardMeetup, DashboardUnreadCommunities } from "#communities/contracts";
-import { BackLink, Button, ChevronIcon, Chip, EmptyState, InlineError, PageHeader, SectionHeading, Skeleton, SkeletonList, SkeletonRegion } from "@folkstead/ui/controls";
+import { Button, ChevronIcon, Chip, EmptyState, InlineError, PageHeader, SectionHeading, Skeleton, SkeletonList, SkeletonRegion } from "@folkstead/ui/controls";
 import { api, ApiError, CommunityMark, communityLogo, groupByDay, localZone, rememberCount, sessionSchema, skeletonCount, useNow } from "#platform/web";
 /**
  * `refreshing` keeps the last data on screen while a newer copy loads; a skeleton shows only when there is none.
@@ -196,11 +196,8 @@ export function CommunitiesDashboardPage({ accountId }: { accountId: string }) {
   const refreshing = load.status === "refreshing";
   return (
     <>
-      <div className="page-toolbar">
-        <BackLink><Link to="/communities">Back to Your Communities</Link></BackLink>
-        <Button variant="quiet" pending={holding || refreshing} onClick={() => void refresh()}>Refresh</Button>
-      </div>
-      <PageHeader title="Communities Dashboard">What’s coming up and what’s new across your communities.</PageHeader>
+      <PageHeader title="Communities Dashboard" back={{ label: "Your Communities", link: <Link to="/communities" /> }}
+        actions={[{ label: "Refresh", icon: "refresh", variant: "quiet", pending: holding || refreshing, onSelect: () => void refresh() }]}>What’s coming up and what’s new across your communities.</PageHeader>
       {holding && <SkeletonRegion label="Loading dashboard" />}
       {(load.status === "error" || load.status === "retrying") && <div className="panel">
         <div className="row">

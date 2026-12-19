@@ -1,7 +1,4 @@
 /* Imported from styles.css at this block's place in the cascade; see the comment there. */
-.community-home-header { display: flex; align-items: center; gap: var(--space-4); margin-bottom: var(--space-6); overflow-wrap: anywhere; }
-.community-home-header .mark { margin: 0; }
-.community-home-header .intro { margin-bottom: 0; min-width: 0; }
 .community-home { grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: var(--space-4); overflow-wrap: anywhere; }
 .community-home-updates { display: grid; gap: var(--space-3); }
 .community-home-updates .section-heading { margin-bottom: var(--space-1); }

@@ -3,6 +3,7 @@ import { useCallback, useContext, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { areaOn } from "@folkstead/contracts/areas";
 import type { Community } from "@folkstead/contracts/community";
+import type { PageAction } from "@folkstead/ui/page-title";
 import { Button, InlineError, Notice } from "@folkstead/ui/controls";
 import { PageAncestorsContext } from "@folkstead/ui/page-title";
 import { memberBlockStatusSchema } from "#members/contracts";
@@ -21,12 +22,12 @@ export function loadMemberProfile(communityId: string, membershipId: string, sig
     .catch(routeResourceError);
 }
 
-/** Another member's profile shows `action` beside their name; the viewer's own shows Edit Profile instead. */
-export function MemberProfilePage({ community, membershipId, profile, action }: {
+/** Another member's profile offers the action `withMessage` gives it; the viewer's own offers Edit Profile instead. */
+export function MemberProfilePage({ community, membershipId, profile, withMessage }: {
   community: Community;
   membershipId: string;
   profile: SharedMemberProfile;
-  action: ReactNode;
+  withMessage?: ((children: (action: PageAction | undefined, error: string | undefined) => ReactNode) => ReactNode) | undefined;
 }) {
   const router = useRouter();
   const setNotice = useContext(NoticeContext);
@@ -61,34 +62,42 @@ export function MemberProfilePage({ community, membershipId, profile, action }: 
   const ancestors = areaOn(community.features, "members")
     ? [{ label: "Members", link: <Link to="/c/$slug/members" params={{ slug: community.slug }} /> }]
     : undefined;
-  const memberActions = <div className="row">
-    {action}
-    {blockedByMe
-      ? <Button type="button" variant="secondary" pending={pending} onClick={() => applyBlock(false)}>Unblock</Button>
-      : <Button ref={blockTrigger} type="button" variant="quiet" disabled={pending} aria-expanded={confirmingBlock}
-        onClick={() => { setConfirmingBlock((open) => !open); setStatus({ message: "", fields: {} }); }}>
-        Block
-      </Button>}
-  </div>;
+  // Without the directory there is no Members page to go back to.
+  const back = ancestors ? undefined : { label: "Home", link: <Link to="/c/$slug/home" params={{ slug: community.slug }} /> };
+  const blockAction: PageAction = blockedByMe
+    ? { label: "Unblock", icon: "block", pending, onSelect: () => applyBlock(false) }
+    : {
+      label: "Block", icon: "block", variant: "quiet", disabled: pending, expanded: confirmingBlock, controlRef: blockTrigger,
+      onSelect: () => {
+        setConfirmingBlock((open) => !open);
+        setStatus({ message: "", fields: {} });
+      },
+    };
+  const editAction: PageAction = { label: "Edit Profile", icon: "pencil", link: <Link to="/c/$slug/profile" params={{ slug: community.slug }} /> };
 
-  return <PageAncestorsContext.Provider value={ancestors}>
-    <OwnProfileRequiredPrompt community={community} isViewer={profile.isViewer} />
-    {!profile.isViewer && blockedByMe && <Notice label="Blocked">
-      <p>You blocked {profile.displayName} in {community.name}. Phone numbers, email addresses, and call availability stay hidden while blocked.</p>
-    </Notice>}
-    {!profile.isViewer && confirmingBlock && !blockedByMe && <Notice tone="danger">
-      <div className="stack-tight">
-        <h2 ref={focusConfirm} tabIndex={-1}>Block {profile.displayName} in {community.name}?</h2>
-        <p>This stops direct messages between you, hides phone numbers and email addresses both ways, permanently withdraws Selected Members sharing between you, hides call availability, and ends any Meetup greeting. It applies only to {community.name}.</p>
-        <div className="row">
-          <Button type="button" variant="danger" pending={pending} onClick={() => applyBlock(true)}>Confirm block</Button>
-          <Button type="button" variant="quiet" disabled={pending} onClick={cancelBlock}>Cancel</Button>
-        </div>
+  const page = (message?: PageAction, messageError?: string) => <PageAncestorsContext.Provider value={ancestors}>
+    <SharedProfile profile={profile} communityId={community.id} membershipId={membershipId} communityName={community.name} back={back}
+      actions={profile.isViewer ? [editAction] : message ? [message, blockAction] : [blockAction]}>
+      <div className="stack profile-notices">
+        <OwnProfileRequiredPrompt community={community} isViewer={profile.isViewer} />
+        {!profile.isViewer && blockedByMe && <Notice label="Blocked">
+          <p>You blocked {profile.displayName} in {community.name}. Phone numbers, email addresses, and call availability stay hidden while blocked.</p>
+        </Notice>}
+        {!profile.isViewer && confirmingBlock && !blockedByMe && <Notice tone="danger">
+          <div className="stack-tight">
+            <h2 ref={focusConfirm} tabIndex={-1}>Block {profile.displayName} in {community.name}?</h2>
+            <p>This stops direct messages between you, hides phone numbers and email addresses both ways, permanently withdraws Selected Members sharing between you, hides call availability, and ends any Meetup greeting. It applies only to {community.name}.</p>
+            <div className="row">
+              <Button type="button" variant="danger" pending={pending} onClick={() => applyBlock(true)}>Confirm block</Button>
+              <Button type="button" variant="quiet" disabled={pending} onClick={cancelBlock}>Cancel</Button>
+            </div>
+          </div>
+        </Notice>}
+        <InlineError>{messageError}</InlineError>
+        {status.message && <InlineError>{status.message}</InlineError>}
       </div>
-    </Notice>}
-    {status.message && <InlineError>{status.message}</InlineError>}
-    <SharedProfile profile={profile} communityId={community.id} membershipId={membershipId} communityName={community.name} actions={profile.isViewer
-      ? <Button asChild variant="secondary"><Link to="/c/$slug/profile" params={{ slug: community.slug }}>Edit Profile</Link></Button>
-      : memberActions} />
+    </SharedProfile>
   </PageAncestorsContext.Provider>;
+
+  return withMessage && !profile.isViewer ? withMessage(page) : page();
 }
