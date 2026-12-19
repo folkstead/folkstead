@@ -107,6 +107,12 @@ test("Chat navigation and search fit phone and desktop viewports", async ({ page
       if (!send || !mobileNav) throw new Error("Expected composer and mobile navigation");
       return send.y + send.height - mobileNav.y;
     }).toBeLessThanOrEqual(0);
+    await expect.poll(async () => {
+      const composer = await page.locator(".chat-composer").boundingBox();
+      const mobileNav = await page.getByRole("navigation", { name: "Community mobile" }).boundingBox();
+      if (!composer || !mobileNav) throw new Error("Expected composer and mobile navigation");
+      return Math.abs(composer.y + composer.height - mobileNav.y);
+    }).toBeLessThanOrEqual(1);
 
     await search.click();
     const card = page.locator(".chat-search-panel");
