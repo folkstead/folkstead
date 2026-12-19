@@ -191,7 +191,7 @@ cat >"$fixture/litestream" <<'SH'
 #!/bin/bash
 set -euo pipefail
 [[ $1 == restore && $4 == -o && $6 == /var/lib/folkstead/folkstead.sqlite ]]
-cp /restore-fixture.sqlite "$5"
+install -m 0640 /restore-fixture.sqlite "$5"
 SH
 cat >"$fixture/rclone-fixture/rclone" <<'SH'
 #!/bin/bash
@@ -333,6 +333,7 @@ run install -d -o folkstead-backup -g folkstead-data -m 2770 /tmp/folkstead-rest
 run sqlite3 /restore-fixture.sqlite 'CREATE TABLE p (id INTEGER PRIMARY KEY);
   CREATE TABLE c (p_id INTEGER REFERENCES p(id));'
 as_backup /usr/local/libexec/folkstead-restore-fetch
+[[ $(run stat -c '%G:%a' /tmp/folkstead-restore/folkstead.sqlite) == folkstead-data:660 ]]
 grep -Fxq 'downloaded photo' "$root/tmp/folkstead-restore/chat-photos/fixture"
 run sqlite3 /restore-fixture.sqlite 'INSERT INTO c VALUES (42);'
 if as_backup /usr/local/libexec/folkstead-restore-fetch; then
