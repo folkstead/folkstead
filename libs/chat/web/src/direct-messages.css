@@ -34,3 +34,8 @@
 .chat-dm-pending { flex: none; display: grid; place-items: center; width: 24px; height: 24px; }
 .chat-dm-profile-action { display: grid; gap: var(--space-2); justify-items: start; }
 .chat-page[data-thread="direct"] .chat-header > h2, .chat-page[data-thread="direct-new"] .chat-header > h2 { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+
+@media (min-width: 621px) and (hover: none) and (pointer: coarse) {
+  .chat-page:not(.chat-search-page) .chat-panel > .chat-dm-notice { margin-inline-end: max(20px, env(safe-area-inset-right)); margin-bottom: max(var(--space-3), env(safe-area-inset-bottom)); }
+  .chat-page:not(.chat-search-page) .chat-dm-picker { padding-inline-end: max(20px, env(safe-area-inset-right)); padding-bottom: max(var(--space-4), env(safe-area-inset-bottom)); }
+}
