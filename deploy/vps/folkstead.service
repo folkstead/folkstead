@@ -1,0 +1,52 @@
+[Unit]
+Description=Folkstead
+ConditionPathExists=/opt/folkstead/releases/current/dist/api/apps/api/src/main.js
+Wants=systemd-resolved.service
+After=systemd-resolved.service
+
+[Service]
+User=folkstead
+Group=folkstead
+SupplementaryGroups=folkstead-data
+# The app resolves dist/web and apps/api/migrations from its working directory.
+WorkingDirectory=/opt/folkstead/releases/current
+# The installer provisions the setgid data directory for the app and backup user.
+UMask=0007
+EnvironmentFile=/etc/folkstead/app.env
+Environment=NODE_ENV=production
+Environment=FOLKSTEAD_API_HOST=127.0.0.1
+Environment=FOLKSTEAD_API_PORT=3082
+Environment=FOLKSTEAD_DATA_DIR=/var/lib/folkstead
+# Leave cgroup memory for SQLite, sharp and other native allocations.
+Environment=NODE_OPTIONS=--max-old-space-size=288
+ExecStartPre=+/usr/sbin/nft -f /etc/folkstead/egress.nft
+ExecStart=/opt/folkstead/node/node-v24.23.0-linux-x64/bin/node dist/api/apps/api/src/main.js
+Restart=on-failure
+RestartSec=3s
+TimeoutStopSec=15s
+MemoryMax=512M
+CPUWeight=100
+NoNewPrivileges=true
+ProtectSystem=strict
+ReadWritePaths=/var/lib/folkstead
+ProtectHome=true
+ProtectProc=invisible
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+LockPersonality=true
+CapabilityBoundingSet=
+InaccessiblePaths=-/opt/virtue-crew -/var/lib/virtue-crew -/etc/virtue-crew -/opt/medspread -/var/lib/medspread -/etc/medspread
+InaccessiblePaths=-/opt/emotiona -/var/lib/emotiona -/etc/emotiona -/usr/local/lib/emotiona -/var/lib/emotiona-deploy -/var/lib/emotiona-backup -/var/lib/emotiona-restore
+InaccessiblePaths=-/opt/emotiona-dev -/var/lib/emotiona-dev -/etc/emotiona-dev -/usr/local/lib/emotiona-dev -/var/lib/emotiona-dev-deploy -/var/lib/emotiona-dev-backup -/var/lib/emotiona-dev-restore
+InaccessiblePaths=-/etc/cloudflared
+RestrictAddressFamilies=AF_INET
+SystemCallArchitectures=native
+SystemCallFilter=~io_uring_setup
+SystemCallErrorNumber=EPERM
+
+[Install]
+WantedBy=multi-user.target
