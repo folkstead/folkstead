@@ -444,35 +444,22 @@ Title.
 
 ### Slice 9: Communities Dashboard
 
-- **Status:** in progress
+- **Status:** merged in #401
 - **Depends on:** Slice 2, Slice 3
-- **Merge:** after testing
+- **Merge:** on green
 
-Picked for a build from merged Plan PR https://github.com/folkstead/folkstead/pull/385 (0c0b346cedaedfb279a6e3b25c0bb537fc4b6956) on
-Dec 19, 2026.
+The dashboard is one agenda across communities called Your Week, with the member's answer on each row, a switch for what needs a reply, and one unread
+row per community. Its totals count every Meetup, and it leaves out organizers who have a block with the member. The
+[UI style guide](../ui-style-guide.md#components) documents the agenda.
 
-Mockup: [Communities Dashboard](mockups/mobile-redesign/9.html)
+Rules:
 
-**Outcome** The dashboard is one agenda across communities, with a filter for what needs a reply.
-
-**Changes for members** Upcoming Meetups and Needs Your Reply become one list called Your Week.
-
-It needs Slice 3's platform masthead and Slice 2's day headings, but no sheet or tray. The slice covers:
-
-- Each Meetup in the response gains the member's answer, duration, and whether they organize it, and both lists gain totals (default 13). It stays one
-  read over active memberships with Meetups on, and gains Home's block rule for each community.
-- Display line "Your Week", the counts as a sentence, and a hidden `h1` of Communities Dashboard.
-- A shared agenda in `libs/platform/web`, beside `groupByDay`, which `libs/ui` cannot import: day heading, time gutter, title, supporting line, and
-  one chip. Rows here add the community's mark and name. The lists merge by start with no Meetup twice. If one was cut short, the agenda ends there
-  and says so, so a day never looks emptier than it is.
-- Agenda, Needs reply, and Unread as the segmented switch, with the server's totals. Unread has one row per community that names its feeds and links
-  to the first, Announcements before Community Chat. Above 620px it is the second column instead.
-- A confirmed Meetup with no answer has no chip.
-- Documents: the agenda component. Supersede the panels, count pills, and unread lists in [Communities Dashboard](communities-dashboard.md) Slice 4.
-
-**Verify** Cover totals, answers, a blocked organizer, and isolation between two accounts in the communities contract and API specs, and merging,
-cut-off, and filters in `communities-dashboard.journey.spec.tsx`. Update `communities-dashboard` and `community-live-updates`. At 320px with long
-names the time gutter stays aligned and no row has a date tile. Choose Needs reply: only Reply rows remain, and the count matches.
+- Draw a list of events with `Agenda` from `#platform/web`, and its loading state with `AgendaSkeleton`. A row is one link with at most one chip, and
+  names its community only where rows come from several.
+- `ReplyChip` is the only source of the words Reply, Organizing, Going, Maybe, and Can’t go. A confirmed Meetup with no answer has no chip.
+- A list merged from several that a limit cut short ends where the first was cut, and says so.
+- A total comes from the same query as its list, so it follows the same block and access rules.
+- New fields in the dashboard response stay optional to the page, for a release in progress.
 
 ### Slice 10: Your Communities and switcher details
 
