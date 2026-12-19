@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
-import { communitySwitcherButton, createCommunity, signIn, signOut, signUp } from "./fixtures.js";
-import { accentTokens, chooseDisplayMode, contrast, displayMode, expectReadable, luminance, rgb, savedDisplayMode, tokens, withoutAccents } from "./theme.js";
+import { createCommunity, openAccountMenu, signIn, signOut, signUp } from "./fixtures.js";
+import { accentTokens, chooseDisplayMode, contrast, displayMode, displayModeChoice, expectReadable, luminance, rgb, savedDisplayMode, tokens, withoutAccents } from "./theme.js";
 
 function colorScheme(page: Page) {
   return page.evaluate(() => getComputedStyle(document.documentElement).colorScheme);
@@ -111,7 +111,8 @@ test("Dark mode covers signed-out and community pages, keeps the shell on Grove,
   expect(luminance(rgb(await page.evaluate(() => getComputedStyle(document.documentElement).backgroundColor)))).toBeLessThan(0.2);
 
   // Keyboard focus stays visible against the dark surfaces.
-  const control = displayMode(page);
+  await expect(displayMode(page)).toHaveCount(0);
+  const control = page.getByRole("banner").getByRole("button", { name: "Account menu", exact: true });
   await control.focus();
   await page.keyboard.press("Shift+Tab");
   await page.keyboard.press("Tab");
@@ -144,7 +145,8 @@ test("Dark mode covers signed-out and community pages, keeps the shell on Grove,
   await signIn(page, "display-mode-owner@example.test");
   await expect(page.getByRole("heading", { name: "Your Communities", exact: true })).toBeVisible();
   expect(await savedDisplayMode(page)).toBe("dark");
-  await expect(displayMode(page)).toHaveAccessibleName("Switch to light mode");
+  await openAccountMenu(page);
+  await expect(displayModeChoice(page, "dark")).toHaveAttribute("aria-pressed", "true");
   await expect.poll(() => colorScheme(page)).toBe("dark");
 });
 
@@ -196,13 +198,19 @@ test("the phone header stays on one row with wide fonts", async ({ page }) => {
   for (const width of [390, 320]) {
     await page.setViewportSize({ width, height: 844 });
     const brandRow = await top(header.getByRole("link", { name: "folkstead", exact: true }));
-    expect(Math.abs(await top(displayMode(page)) - brandRow)).toBeLessThanOrEqual(8);
     expect(Math.abs(await top(header.getByRole("button", { name: "Account menu", exact: true })) - brandRow)).toBeLessThanOrEqual(8);
-    expect(Math.abs(await top(communitySwitcherButton(page)) - brandRow)).toBeLessThanOrEqual(8);
     expect((await header.boundingBox())?.height ?? 0).toBeLessThanOrEqual(60);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   }
-  await page.getByRole("button", { name: "Account menu", exact: true }).click();
-  await expect(page.locator("#account-menu")).toBeVisible();
+  // The account menu holds Light and Dark, each a full-size target.
+  await openAccountMenu(page);
+  for (const mode of ["light", "dark"] as const) {
+    const box = await displayModeChoice(page, mode).boundingBox();
+    expect(box?.height ?? 0).toBeGreaterThanOrEqual(43.9);
+    expect(box?.width ?? 0).toBeGreaterThanOrEqual(44);
+  }
+  await displayModeChoice(page, "dark").click();
+  await expect.poll(() => colorScheme(page)).toBe("dark");
+  await expect(displayModeChoice(page, "dark")).toBeFocused();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });

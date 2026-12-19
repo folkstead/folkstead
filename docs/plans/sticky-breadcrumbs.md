@@ -31,9 +31,15 @@ link and from the bottom of a long page at desktop and phone widths.
    Add a second sticky row only as a last resort if the required information
    and controls cannot fit in one row (user, Dec 13, 2026).
 2. On nested phone pages, use the labeled parent link in the logo's slot
-   (user, Dec 13, 2026).
+   (user, Dec 13, 2026). Superseded by the
+   [mobile redesign](mobile-redesign.md#slice-3-phone-bars-and-masthead):
+   the parent link now has a bar of its own, with the page's title and actions
+   and no switcher or account menu, and every page with a parent has one.
 3. Use the Folkstead wordmark's font family throughout the breadcrumb, including
-   the current page label (user, Dec 13, 2026).
+   the current page label (user, Dec 13, 2026). Superseded on phones by the
+   [mobile redesign](mobile-redesign.md#slice-3-phone-bars-and-masthead):
+   the way back uses the interface font in the accent color, and the title the
+   heading font.
 4. Pages with sticky breadcrumbs supply canonical parent links from the
    currently visible resource and feature state ([PR #285](https://github.com/folkstead/folkstead/pull/285)).
 

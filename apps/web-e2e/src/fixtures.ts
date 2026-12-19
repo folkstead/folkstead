@@ -330,7 +330,26 @@ export async function openAccountMenu(page: Page) {
   return page.locator("#account-menu");
 }
 
+/**
+ * On a phone a deeper page's bar holds only the way back, so follow it, as a member does, to a page whose bar has the
+ * account menu. At other widths, and on main pages, this does nothing.
+ */
+async function leaveDeeperPages(page: Page) {
+  const account = page.getByRole("banner").getByRole("button", { name: "Account menu", exact: true });
+  const back = page.getByRole("banner").locator(".topbar-back");
+  for (let pages = 0; pages < 4; pages++) {
+    await waitForRouteToSettle(page);
+    await expect(account.or(back).first()).toBeVisible();
+    if (await account.isVisible()) return;
+    const left = page.url();
+    await back.click();
+    await expect(page).not.toHaveURL(left);
+  }
+  await expect(account).toBeVisible();
+}
+
 export async function signOut(page: Page) {
+  await leaveDeeperPages(page);
   await (await openAccountMenu(page)).getByRole("button", { name: "Sign out", exact: true }).click();
 }
 
@@ -350,6 +369,7 @@ export async function openCommunitySwitcher(page: Page) {
 
 /** Reaches the Your Communities page through the header switcher, at every width. */
 export async function goToYourCommunities(page: Page) {
+  await leaveDeeperPages(page);
   await (await openCommunitySwitcher(page)).getByRole("link", { name: "Your Communities", exact: true }).click();
 }
 
@@ -388,14 +408,15 @@ export async function expectUnclippedFocusRing(target: Locator, clippingAncestor
   expect(focus.clipped, "the scrollport clips the keyboard focus ring").toBeLessThanOrEqual(1);
 }
 
-/** The shared back link, which must be a full-size touch target. */
+/** The page's one way back to its parent, which must be a full-size touch target. It is in the bar on phones. */
 export async function backLink(page: Page, name: string) {
-  const link = page.getByRole("main").getByRole("link", { name, exact: true });
+  const link = page.getByRole("link", { name, exact: true });
   await expect(link).toBeVisible();
   expect((await link.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
   return link;
 }
 
+/** The same link, which must be in the header's breadcrumb. */
 export async function breadcrumbLink(page: Page, name: string) {
   const link = page.getByRole("navigation", { name: "Breadcrumb", exact: true }).getByRole("link", { name, exact: true });
   await expect(link).toBeVisible();

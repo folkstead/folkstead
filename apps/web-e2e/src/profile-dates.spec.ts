@@ -7,7 +7,6 @@ test("Profile Fields clears its Admin trail when an in-place save or reload lose
   const community = await createCommunityWithApi(page, "Profile Fields Unavailable", "Owner");
   const path = `/c/${community.slug}/admin/profile-fields`;
   const apiPath = `**/api/communities/${community.id}/profile-dates/settings`;
-  const header = page.getByRole("banner");
   for (const conflict of [false, true]) {
     await page.setViewportSize({ width: conflict ? 390 : 1280, height: 760 });
     await page.goto(path);
@@ -19,8 +18,8 @@ test("Profile Fields clears its Admin trail when an in-place save or reload lose
     await inspector.getByRole("button", { name: "Add field", exact: true }).click();
     if (conflict) await inspector.getByRole("button", { name: "Discard draft and reload", exact: true }).click();
     await expect(page.getByRole("heading", { name: "This page is unavailable.", level: 1 })).toBeVisible();
-    await expect(header.getByRole("navigation", { name: "Breadcrumb" })).toHaveCount(0);
-    await expect(header.getByRole("link", { name: "folkstead", exact: true })).toHaveAttribute("href", "/communities");
+    await expect(page.getByRole("link", { name: "Back to Admin", exact: true })).toHaveCount(0);
+    await expect(page.getByRole("link", { name: "Back to Home", exact: true })).toHaveAttribute("href", `/c/${community.slug}/home`);
     await expect(page).toHaveURL(path);
     await page.unroute(apiPath);
   }

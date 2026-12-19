@@ -2,6 +2,7 @@ import { Link, useRouter } from "@tanstack/react-router";
 import type { ErrorComponentProps } from "@tanstack/react-router";
 import { createContext, useContext } from "react";
 import { Button, PageHeader } from "@folkstead/ui/controls";
+import { PageReturnContext } from "@folkstead/ui/page-title";
 import type { PageAncestor } from "@folkstead/ui/page-title";
 
 /**
@@ -21,9 +22,14 @@ export const WayOutContext = createContext<PageAncestor>({ label: "Your Communit
 
 /** The page shown for an address that is gone, off, or not the member's to see. It never says which. */
 export function PageUnavailable() {
-  return <PageHeader plain title="This page is unavailable." back={useContext(WayOutContext)} ancestors={[]}>
-    It may have been removed, or you may not have access to it.
-  </PageHeader>;
+  return <FailureHeader title="This page is unavailable.">It may have been removed, or you may not have access to it.</FailureHeader>;
+}
+
+/** Offers only the way out, never the parent or the setup checklist of the page that is not shown. */
+function FailureHeader({ title, children }: { title: string; children: string }) {
+  return <PageReturnContext.Provider value={undefined}>
+    <PageHeader plain title={title} back={useContext(WayOutContext)} ancestors={[]}>{children}</PageHeader>
+  </PageReturnContext.Provider>;
 }
 
 /** Downloads that failed and were tried again in place, for as long as this page stays open. */
@@ -50,7 +56,7 @@ export function RouteFailure({ error, reset }: ErrorComponentProps) {
   }
   return (
     <div className="status-page">
-      <PageHeader plain title="We couldn’t load this page." back={useContext(WayOutContext)} ancestors={[]}>Check your connection and try again.</PageHeader>
+      <FailureHeader title="We couldn’t load this page.">Check your connection and try again.</FailureHeader>
       <div><Button onClick={retry}>Try again</Button></div>
     </div>
   );

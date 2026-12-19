@@ -135,13 +135,16 @@ test("mobile community navigation stays reachable and reserves content space", a
   expect(barBox.y + barBox.height).toBe(geometry.viewport);
   expect(submitBox.y + submitBox.height).toBeLessThanOrEqual(barBox.y);
 
-  await nav.getByRole("link", { name: "Help", exact: true }).press("Tab");
-  await expect(page.getByRole("link", { name: "Start a discussion", exact: true })).toBeFocused();
+  // The bottom bar follows the page, so Tab goes through the page before it. Leaving More closes it.
+  await home.focus();
+  await expect(more).toHaveAttribute("aria-expanded", "false");
+  await page.keyboard.press("Shift+Tab");
+  await expect(page.getByRole("main").locator(":focus")).toHaveCount(1);
+  await page.getByRole("link", { name: "Start a discussion", exact: true }).focus();
   await page.keyboard.press("Tab");
   await expect(page.getByRole("region", { name: "Recent Discussions" }).getByRole("button", { name: "Refresh", exact: true })).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(page.getByRole("link", { name: "Existing Discussion", exact: true })).toBeFocused();
-  await expect(more).toHaveAttribute("aria-expanded", "false");
 
   await page.setViewportSize({ width: 320, height: 250 });
   await more.click();

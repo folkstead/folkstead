@@ -15,9 +15,9 @@ export function BarActions({ actions }: { actions: readonly PageAction[] }) {
   return actions.length === 1 ? <BarAction action={first} /> : <MoreActions actions={actions} />;
 }
 
-/** The icon, or a spinner in the same place while the action runs. */
+/** The icon, and while the action runs a spinner that takes its place after the loading delay. */
 function ActionIcon({ name, pending }: { name: PageAction["icon"]; pending: boolean | undefined }) {
-  return pending ? <span className="bar-button-spinner"><SpinnerRing /></span> : <Icon name={name} size={22} />;
+  return <><Icon name={name} size={22} />{pending && <span className="button-spinner"><SpinnerRing /></span>}</>;
 }
 
 function BarAction({ action }: { action: PageAction }) {

@@ -111,7 +111,7 @@ checked against that commit.
 | Skip link "Skip to content" | [`client/src/main.tsx#L404`](https://github.com/octadecimal/virtue-crew/blob/59f08a4f1139973cdc8a1db63acb170598594282/client/src/main.tsx#L404), [`client/src/styles.css#L137-L139`](https://github.com/octadecimal/virtue-crew/blob/59f08a4f1139973cdc8a1db63acb170598594282/client/src/styles.css#L137-L139) | Same label, first focus stop, hidden until focused | Moves focus without changing the URL hash, because the router owns the URL |
 | Focus `main` and scroll to top on every path change | [`client/src/main.tsx#L365-L368`](https://github.com/octadecimal/virtue-crew/blob/59f08a4f1139973cdc8a1db63acb170598594282/client/src/main.tsx#L365-L368) | The new page is always made known to assistive technology | Announce the title in a status region and move focus only when it was lost after a navigation the member started. Folkstead's tabs and More menu keep or return focus on purpose, and a journey covers it |
 | One-row header of brand and navigation; Sign out lives on Profile | [`client/src/main.tsx#L405-L412`](https://github.com/octadecimal/virtue-crew/blob/59f08a4f1139973cdc8a1db63acb170598594282/client/src/main.tsx#L405-L412), [`client/src/profile.tsx#L254-L264`](https://github.com/octadecimal/virtue-crew/blob/59f08a4f1139973cdc8a1db63acb170598594282/client/src/profile.tsx#L254-L264) | One row at every width | Folkstead has a platform level above communities, so account actions sit in an account menu in the header, not on a community Profile |
-| Back link with an arrow, and a toolbar holding it | [`client/src/main.tsx#L545`](https://github.com/octadecimal/virtue-crew/blob/59f08a4f1139973cdc8a1db63acb170598594282/client/src/main.tsx#L545), [`client/src/styles.css#L172-L190`](https://github.com/octadecimal/virtue-crew/blob/59f08a4f1139973cdc8a1db63acb170598594282/client/src/styles.css#L172-L190), [`client/src/meetups.tsx#L1067-L1068`](https://github.com/octadecimal/virtue-crew/blob/59f08a4f1139973cdc8a1db63acb170598594282/client/src/meetups.tsx#L1067-L1068) | Arrow, "Back to" plus destination, one row with the refresh | Chevron, supporting text color, and a 44px target, in a shared `BackLink` |
+| Back link with an arrow, and a toolbar holding it | [`client/src/main.tsx#L545`](https://github.com/octadecimal/virtue-crew/blob/59f08a4f1139973cdc8a1db63acb170598594282/client/src/main.tsx#L545), [`client/src/styles.css#L172-L190`](https://github.com/octadecimal/virtue-crew/blob/59f08a4f1139973cdc8a1db63acb170598594282/client/src/styles.css#L172-L190), [`client/src/meetups.tsx#L1067-L1068`](https://github.com/octadecimal/virtue-crew/blob/59f08a4f1139973cdc8a1db63acb170598594282/client/src/meetups.tsx#L1067-L1068) | Arrow, "Back to" plus destination | Chevron and a 44px target, drawn by `PageHeader`, with the refresh among the page's actions |
 | `theme-color` meta | [`client/index.html#L6`](https://github.com/octadecimal/virtue-crew/blob/59f08a4f1139973cdc8a1db63acb170598594282/client/index.html#L6) | Present | Follows the viewer's display mode at runtime |
 | Save toast with a dismiss button, pause on hover and focus, 5 seconds | [`client/src/ui.tsx#L173-L195`](https://github.com/octadecimal/virtue-crew/blob/59f08a4f1139973cdc8a1db63acb170598594282/client/src/ui.tsx#L173-L195) | A brief shared confirmation | No dismiss control and no interaction: Folkstead's toast sits above the phone bottom bar and must never take a tap |
 | Document titles per page | Checked `client/src/main.tsx` and `client/index.html`; not found | None | New in Folkstead |
@@ -144,3 +144,21 @@ at `129cfe1` for the [mobile redesign](mobile-redesign.md), Slice 1.
   an icon and a thicker edge.
 - **No equivalent found** in that file for section labels with a count and link,
   date tiles, or notices with a status label. These are Folkstead's own design.
+
+## Phone Bars and Masthead
+
+Checked Virtue Crew's phone styles for its
+[top bar and bottom tabs](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/client/src/styles.css#L2031-L2099)
+at `129cfe1` for the [mobile redesign](mobile-redesign.md), Slice 3.
+
+- **Carried forward:** a bar pinned to the top, a labeled bottom bar on phones, and
+  scroll padding so anchors and focus land below the bar.
+- **Different on purpose:** two bars instead of one. Folkstead has many
+  communities, so main pages keep the switcher and account in reach, and it has
+  deeper pages, so those give the bar to the way back, the title, and the
+  page's actions. The bar shares the masthead's tint until the page scrolls.
+- **No equivalent found** in those lines for a masthead, a title that appears in
+  the bar, or a menu of page actions. These are Folkstead's own design.
+
+Verify with the `sticky-header` journey and at 390px: open Meetups, then a
+Meetup, scroll it, and go back.

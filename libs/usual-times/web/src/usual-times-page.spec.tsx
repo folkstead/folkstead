@@ -1,3 +1,4 @@
+import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from "@tanstack/react-router";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -27,8 +28,11 @@ afterEach(() => {
 });
 
 async function show(initial: SelfUsualTimes = { slots: [], reminder: "setup" }) {
+  const page = () => <NoticeContext.Provider value={notice}><UsualTimesPage initial={initial} onSignedOut={signedOut} /></NoticeContext.Provider>;
+  const router = createRouter({ routeTree: createRootRoute({ component: page }), history: createMemoryHistory() });
   await act(async () => {
-    root.render(<NoticeContext.Provider value={notice}><UsualTimesPage initial={initial} onSignedOut={signedOut} /></NoticeContext.Provider>);
+    await router.load();
+    root.render(<RouterProvider router={router} />);
     await Promise.resolve();
   });
 }
@@ -49,7 +53,7 @@ describe("UsualTimesPage", () => {
     expect(text()).toContain("These times apply in every community you belong to.");
     expect(text()).toContain("If an organizer moves a meetup to another time on the same day, your Yes stays when these times cover it. Others may guess you’re free then.");
     expect(text()).toContain("If you show Available to call in a community, the badge follows these times.");
-    expect(container.querySelector("a")).toBeNull();
+    expect([...container.querySelectorAll("a")].map((link) => link.textContent)).toEqual(["Back to Your Communities"]);
     expect(named("Friday evening").getAttribute("aria-pressed")).toBe("true");
     expect(text()).not.toContain("Not now");
   });

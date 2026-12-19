@@ -1,5 +1,6 @@
 import { expect } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
+import { openAccountMenu } from "./fixtures.js";
 
 type Rgb = [number, number, number];
 
@@ -9,7 +10,7 @@ export function withoutAccents(colors: Record<string, string>) {
   return Object.fromEntries(Object.entries(colors).filter(([name]) => !accentTokens.some((accent) => accent === name)));
 }
 
-/** The header's display mode toggle, named for the mode it switches to. */
+/** The header's display mode toggle, named for the mode it switches to. Signed in, the account menu has the choice instead. */
 export function displayMode(page: Page) {
   return page.getByRole("banner").getByRole("button", { name: /^Switch to (light|dark) mode$/ });
 }
@@ -19,17 +20,33 @@ export function savedDisplayMode(page: Page) {
   return page.evaluate(() => localStorage.getItem("folkstead.display-mode"));
 }
 
-/** Uses the header toggle to choose a mode, then checks the page shows it and the browser saved it. */
+/** The account menu's Light and Dark buttons. Open the menu first. */
+export function displayModeChoice(page: Page, mode: "light" | "dark") {
+  return page.locator("#account-menu").getByRole("group", { name: "Display mode", exact: true })
+    .getByRole("button", { name: mode === "dark" ? "Dark" : "Light", exact: true });
+}
+
+/** Chooses a mode, in the account menu or with the signed-out header's toggle, then checks the page shows it and the browser saved it. */
 export async function chooseDisplayMode(page: Page, mode: "light" | "dark") {
   const html = page.locator("html");
-  // Before any choice the page shows Light without saving it; switch away and back to save it.
-  if (await html.getAttribute("data-mode") === mode && await savedDisplayMode(page) !== mode) {
-    await displayMode(page).click();
-    await expect(html).not.toHaveAttribute("data-mode", mode);
+  const account = page.getByRole("banner").getByRole("button", { name: "Account menu", exact: true });
+  await expect(account.or(displayMode(page))).toBeVisible();
+  if (await account.isVisible()) {
+    await openAccountMenu(page);
+    await displayModeChoice(page, mode).click();
+    await expect(displayModeChoice(page, mode)).toHaveAttribute("aria-pressed", "true");
+    await page.keyboard.press("Escape");
+    await expect(page.locator("#account-menu")).toHaveCount(0);
+  } else {
+    // Before any choice the page shows Light without saving it; switch away and back to save it.
+    if (await html.getAttribute("data-mode") === mode && await savedDisplayMode(page) !== mode) {
+      await displayMode(page).click();
+      await expect(html).not.toHaveAttribute("data-mode", mode);
+    }
+    if (await html.getAttribute("data-mode") !== mode) await displayMode(page).click();
+    await expect(displayMode(page)).toHaveAccessibleName(mode === "dark" ? "Switch to light mode" : "Switch to dark mode");
   }
-  if (await html.getAttribute("data-mode") !== mode) await displayMode(page).click();
   await expect(html).toHaveAttribute("data-mode", mode);
-  await expect(displayMode(page)).toHaveAccessibleName(mode === "dark" ? "Switch to light mode" : "Switch to dark mode");
   await expect.poll(() => savedDisplayMode(page)).toBe(mode);
 }
 

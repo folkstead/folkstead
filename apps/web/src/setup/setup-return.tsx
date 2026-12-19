@@ -8,9 +8,11 @@ import "./setup-state";
  * so it survives a reload and never reaches the URL.
  */
 export function useSetupReturn(): PageBack | undefined {
-  // The address changes before its page shows. Until then, keep what belongs to the page on screen, so nothing moves.
+  // The address changes before its page shows. Until then, keep what belongs to the page on screen, so nothing moves. An
+  // address with no page of its own never matches, so the end of the navigation settles it too.
   const arrived = useRouterState({
-    select: ({ location, matches }) => matches.at(-1)?.pathname === location.pathname ? location.state.setupReturn ?? null : undefined,
+    select: ({ location, matches, status }) => status === "idle" || matches.at(-1)?.pathname.replace(/\/$/, "") === location.pathname
+      ? location.state.setupReturn ?? null : undefined,
   });
   const shown = useRef<typeof arrived>();
   if (arrived !== undefined) shown.current = arrived;

@@ -96,9 +96,11 @@ for (const { name, viewport, narrow } of sizes) {
       await expect(member.getByRole("heading", { name: "This page is unavailable.", exact: true })).toBeVisible();
       await member.goto(profilePath ?? "");
       await expect(member.getByRole("heading", { name: "Olive Owner", level: 1 })).toBeVisible();
-      await expect(member.getByRole("navigation", { name: "Breadcrumb", exact: true })).toHaveCount(0);
+      await expect(member.getByRole("link", { name: "Back to Members", exact: true })).toHaveCount(0);
       const header = member.getByRole("banner");
-      await expect(header.getByRole("link", { name: "folkstead", exact: true })).toHaveAttribute("href", "/communities");
+      // With no directory to go back to, a phone's way back is Home; wider screens keep the brand and the tabs.
+      if (narrow) await expect(await breadcrumbLink(member, "Back to Home")).toHaveAttribute("href", `/c/${slug}/home`);
+      else await expect(header.getByRole("link", { name: "folkstead", exact: true })).toHaveAttribute("href", "/communities");
       if (narrow) {
         await member.addStyleTag({ content: "main > :last-child::after { content: ''; display: block; height: 1600px; }" });
         await waitForRouteToSettle(member);

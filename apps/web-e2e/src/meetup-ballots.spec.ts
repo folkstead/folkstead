@@ -181,7 +181,7 @@ test("a member finds a time with a ballot, members choose, and the organizer pro
     await setFeature(page, community.slug, "Find a Time", "Off");
     await voter.goto(ballotPath);
     await expect(voter.getByRole("heading", { name: "This page is unavailable.", exact: true })).toBeVisible();
-    await expect(voter.getByRole("navigation", { name: "Breadcrumb", exact: true })).toHaveCount(0);
+    await expect(voter.getByRole("link", { name: "Back to Meetups", exact: true })).toHaveCount(0);
     expect(errors).toEqual([]);
   } finally {
     await Promise.all([organizerContext.close(), voterContext.close(), outsiderContext.close()]);

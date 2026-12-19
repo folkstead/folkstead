@@ -98,6 +98,47 @@ it("holds several actions in one More actions menu and returns focus to its butt
   expect(document.activeElement).toBe(trigger);
 });
 
+it("keeps an action's icon until its spinner is due", async () => {
+  const app = createRouter({ routeTree: createRootRoute({ component: () => <BarActions actions={[{ label: "Refresh", icon: "refresh", pending: true, onSelect: () => undefined }]} /> }), history: createMemoryHistory() });
+  await interact(() => root.render(<RouterProvider router={app} />));
+  const refresh = element('button[aria-label="Refresh"]', HTMLButtonElement);
+  expect(refresh.querySelector(":scope > svg")).not.toBeNull();
+  // The stylesheet reveals every .button-spinner after --loading-delay.
+  expect(refresh.querySelector(":scope > .button-spinner")).not.toBeNull();
+});
+
+it("drops a setup checklist's way back with the page it opened, even when the next page cannot be shown", async () => {
+  let firstLoads = true;
+  mockApi((path) => {
+    if (path === "/api/communities/" + first.slug) return firstLoads ? Response.json(first) : Response.json(null, { status: 500 });
+    if (path === "/api/communities/" + second.slug) return Response.json(second);
+    if (path === "/api/account/usual-times") return Response.json({ slots: [], reminder: null });
+    return path.endsWith("/threads/" + meetupId) ? Response.json(null, { status: 500 }) : Response.json(home());
+  });
+  const app = await visitAnother("/c/sunday-table/home");
+  const openStep = async () => {
+    await interact(() => { void app.navigate({ to: "/account/usual-times", state: { setupReturn: { slug: first.slug } } }); });
+    expect(back()?.getAttribute("aria-label")).toBe("Back to Community Setup");
+  };
+  const elsewhere = "/c/" + second.slug;
+  for (const path of [elsewhere + "/nothing-here", elsewhere + "/conversations/" + meetupId]) {
+    await openStep();
+    await interact(() => { void app.navigate({ href: path }); });
+    expect(back()?.getAttribute("aria-label"), path).toBe("Back to Home");
+    expect(back()?.getAttribute("href"), path).toBe(elsewhere + "/home");
+  }
+  // A main page has no way back at all.
+  await openStep();
+  await interact(() => { void app.navigate({ href: elsewhere + "/home" }); });
+  expect(back()).toBeNull();
+  // The step itself fails before its community loads.
+  await openStep();
+  firstLoads = false;
+  await interact(() => { void app.navigate({ to: "/c/$slug/profile", params: { slug: first.slug }, state: { setupReturn: { slug: first.slug } } }); });
+  expect(main()).toContain("We couldn’t load this page.");
+  expect(back()?.getAttribute("aria-label")).toBe("Back to Your Communities");
+});
+
 /*
  * Every route the app has, read from the router, so a page added later is checked too. Each fails in three ways, before and
  * after its community loads, and must still offer a way out that names nothing the page held.

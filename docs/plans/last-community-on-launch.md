@@ -32,6 +32,8 @@ Approved by the user on Dec 11, 2026:
   launch opens **Your Communities** without an error and forgets the value.
 - The header brand links to **Your Communities** (`/communities`) directly.
   Only a launch opens the last community, so the brand keeps its meaning.
+  Since the [mobile redesign](mobile-redesign.md#slice-3-phone-bars-and-masthead),
+  phones show no brand inside a community; the switcher opens Your Communities.
 
 Design decisions made with the slice:
 
@@ -74,7 +76,8 @@ for the community switcher; see
   Communities**, not the first member's community.
 - If the membership list fails to load, the launch opens **Your Communities**
   and keeps the record.
-- The header brand opens **Your Communities** from inside a community.
+- The header brand opens **Your Communities** from inside a community on wider
+  screens. On phones the switcher does.
 - A sign-in with `next` and an invitation link still open their destinations.
 
 ## Out of scope

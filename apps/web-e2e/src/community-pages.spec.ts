@@ -99,7 +99,7 @@ test("members read ordered plain-text pages from Home, and links survive edits a
     await expect(article.locator("strong")).toHaveCount(0);
     await expect(article.locator("p")).toHaveCSS("white-space", "pre-wrap");
     await expect.poll(() => reader.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
-    await reader.getByRole("main").getByRole("link", { name: "Back to About" }).press("Enter");
+    await reader.getByRole("link", { name: "Back to About", exact: true }).press("Enter");
     await expect(links).toHaveCount(3);
     await readerContext.clearCookies();
     await reader.goto(savedLink);

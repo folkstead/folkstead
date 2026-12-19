@@ -18,7 +18,7 @@
   :root { font-size: 112.5%; }
   .shell { max-width: none; }
 }
-.skip-link { position: absolute; z-index: 10; left: 12px; top: -64px; padding: 10px 14px; border-radius: var(--radius-md); background: var(--foreground); color: var(--background); font-weight: 600; text-decoration: none; }
+.skip-link { position: absolute; z-index: 10; left: 12px; top: -6rem; padding: 10px 14px; border-radius: var(--radius-md); background: var(--foreground); color: var(--background); font-weight: 600; text-decoration: none; }
 .skip-link:focus { top: 8px; }
 main:focus { outline: none; }
 .topbar { display: flex; justify-content: space-between; align-items: center; gap: 8px 16px; min-height: 56px; padding: 6px 0; }
@@ -35,10 +35,11 @@ main:focus { outline: none; }
  */
 :root { --topbar-height: 56px; --topbar-compact: 44px; --community-nav-height: 44px; --scroll-clearance: var(--sticky-clearance, calc(var(--topbar-compact) + 8px)); }
 .topbar-slot { display: contents; }
-.shell:not(:has(.chat-page)) .topbar-slot { display: block; position: sticky; top: 0; z-index: 7; height: var(--topbar-height); pointer-events: none; }
+.shell:not(:has(.chat-page)) .topbar-slot { display: block; position: sticky; top: 0; z-index: 7; pointer-events: none; }
 .shell:not(:has(.chat-page)) .topbar { pointer-events: auto; background: var(--background); box-shadow: inset 0 -1px 0 transparent; }
 /* Wider screens: the bar shrinks once the page is scrolled. */
 @media (min-width: 621px) {
+  .shell:not(:has(.chat-page)) .topbar-slot { height: var(--topbar-height); }
   .shell:not(:has(.chat-page)) .topbar { height: var(--topbar-height); min-height: 0; }
   .shell[data-scrolled]:not(:has(.chat-page)) .topbar { height: var(--topbar-compact); padding-block: 0; box-shadow: inset 0 -1px 0 var(--border); }
   /* The brand mark shrinks and the name folds away; the name stays in the accessibility tree as the link's name. */
@@ -193,7 +194,7 @@ main { --main-start: 16px; padding-top: var(--main-start); }
 .menu-popover .account-version { margin: 4px 0 0; border-top: 1px solid var(--border); border-radius: 0 0 var(--radius-md) var(--radius-md); color: var(--muted-foreground); font-size: var(--type-meta-size); line-height: var(--type-meta-line); font-weight: var(--type-meta-weight); }
 .menu-popover .account-version:hover { color: var(--foreground); text-decoration: underline; }
 /* The member's initials, in ink so they never read as the community's own mark. */
-.account-trigger .avatar { width: 32px; height: 32px; background: var(--foreground); color: var(--background); font-size: .75rem; }
+.account-trigger .avatar { width: 32px; height: 32px; background: var(--foreground); color: var(--background); font-size: min(.75rem, 14px); }
 .account-display-mode { padding: 6px 10px; }
 .account-display-mode .segmented { display: flex; }
 /* A menu's rows are full-width and left-aligned; these two stay a segmented switch. */
@@ -285,7 +286,6 @@ main { --main-start: 16px; padding-top: var(--main-start); }
   main { --main-start: 12px; }
   :root { --topbar-height: 52px; --topbar-compact: 52px; }
   /* The bar spans the screen in the masthead's tint, and settles on the canvas once the page is scrolled or when it is plain. */
-  .shell .topbar-slot { height: auto; }
   .shell .topbar[data-bar] { gap: 4px; min-height: 52px; margin-inline: calc(-1 * var(--shell-start)) calc(-1 * var(--shell-end)); padding: 4px max(6px, env(safe-area-inset-right)) 4px max(8px, env(safe-area-inset-left)); background: var(--secondary); color: var(--foreground); }
   .shell .topbar[data-plain], .shell[data-scrolled] .topbar[data-bar] { background: var(--background); }
   .shell[data-scrolled] .topbar[data-bar] { box-shadow: inset 0 -1px 0 var(--border); }
@@ -306,7 +306,8 @@ main { --main-start: 16px; padding-top: var(--main-start); }
   .bar-button { display: grid; flex: none; place-items: center; width: 44px; height: 44px; border-radius: var(--radius-full); color: var(--foreground); cursor: pointer; touch-action: manipulation; }
   .bar-button:disabled { cursor: default; }
   .bar-button:disabled:not([aria-busy]) { opacity: .5; }
-  .bar-button-spinner { width: 20px; height: 20px; }
+  .bar-button[aria-busy] { position: relative; }
+  .bar-button[aria-busy] > svg { animation: loading-hide 0s linear var(--loading-delay) both; }
   @media (prefers-reduced-motion: no-preference) {
     .shell .topbar[data-bar] { transition: background-color 160ms var(--ease-standard), box-shadow 160ms var(--ease-standard); }
     .topbar-title > span { animation: topbar-title-enter var(--duration-base) var(--ease-standard); }

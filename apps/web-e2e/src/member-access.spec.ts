@@ -158,7 +158,7 @@ test("owners suspend and restore a member from Admin", async ({ page }) => {
   await expect(communitySwitcherButton(page)).toBeVisible();
   await page.goto("/c/access-circle/welcome");
   await expect(page.getByRole("heading", { name: "This page is unavailable.", exact: true })).toBeVisible();
-  await expect(page.getByRole("main").getByRole("link", { name: "Your Communities", exact: true })).toHaveCount(1);
+  await expect(page.getByRole("link", { name: "Back to Your Communities", exact: true })).toHaveCount(1);
   await expect(page.getByRole("main").locator(".panel")).toHaveCount(0);
 
   await signOut(page);

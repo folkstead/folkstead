@@ -159,11 +159,11 @@ test("a member of two communities switches between them from the header on deskt
     await expect(composer).toHaveValue("");
 
     // The account menu keeps identity and sign out; communities moved to the switcher.
-    const account = await openAccountMenu(member);
-    await expect(account).toContainText(memberEmail);
-    await expect(account.getByRole("link", { name: "Your Communities", exact: true })).toHaveCount(0);
-    await expect(account.getByRole("link", { name: "Communities Dashboard", exact: true })).toHaveCount(0);
-    await expect(account.getByRole("button", { name: "Sign out", exact: true })).toBeVisible();
+    const accountMenu = await openAccountMenu(member);
+    await expect(accountMenu).toContainText(memberEmail);
+    await expect(accountMenu.getByRole("link", { name: "Your Communities", exact: true })).toHaveCount(0);
+    await expect(accountMenu.getByRole("link", { name: "Communities Dashboard", exact: true })).toHaveCount(0);
+    await expect(accountMenu.getByRole("button", { name: "Sign out", exact: true })).toBeVisible();
     await member.keyboard.press("Escape");
 
     // Just above the phone breakpoint the pill gives way before the header overflows.
@@ -185,8 +185,8 @@ test("a member of two communities switches between them from the header on deskt
     const name = member.locator(".community-switcher-name");
     expect(await name.evaluate((element) => element.scrollWidth > element.clientWidth), "a long name is cut with an ellipsis").toBe(true);
     const phoneTrigger = await trigger.boundingBox();
-    const display = await header.getByRole("button", { name: /^Switch to (light|dark) mode$/ }).boundingBox();
-    expect((phoneTrigger?.x ?? 0) + (phoneTrigger?.width ?? 0)).toBeLessThanOrEqual(display?.x ?? 0);
+    const account = await header.getByRole("button", { name: "Account menu", exact: true }).boundingBox();
+    expect((phoneTrigger?.x ?? 0) + (phoneTrigger?.width ?? 0)).toBeLessThanOrEqual(account?.x ?? 0);
     const narrow = await switcherRoom(member);
     expect(narrow.gap, `at 360px the trigger leaves room to spare (${JSON.stringify(narrow)})`).toBeLessThanOrEqual(6);
 
@@ -240,12 +240,12 @@ test("a member of two communities switches between them from the header on deskt
     await expect(trigger).toHaveAccessibleName(`${north}, switch community`);
     expect(await fitsHorizontally(member)).toBe(true);
 
-    // The trigger fills the header's free room up to the actions (the phone's 4px column gap plus rounding),
-    // with the chevron at its right end, so a name is cut only when the header has no room left. This is font-independent.
+    // The trigger is as wide as its name needs, with the chevron at its right end, so a name that fits is never cut.
     await member.setViewportSize({ width: 390, height: 844 });
     await expect(name).toHaveText(north);
+    expect(await name.evaluate((element) => element.scrollWidth <= element.clientWidth), "a name that fits is shown whole").toBe(true);
     const room = await switcherRoom(member);
-    expect(room.gap, `at 390px the trigger leaves room to spare (${JSON.stringify(room)})`).toBeLessThanOrEqual(6);
+    expect(room.gap).toBeGreaterThanOrEqual(0);
     expect(room.chevronInset, `at 390px the chevron is not at the trigger's right end (${JSON.stringify(room)})`).toBeLessThanOrEqual(12);
     expect(await fitsHorizontally(member)).toBe(true);
 

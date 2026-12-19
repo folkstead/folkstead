@@ -145,7 +145,7 @@ test("a verified owner invites a member who joins and persists a conversation", 
       const buttons = [...element.querySelectorAll("button")].map(button => button.getAttribute("aria-label") ?? button.textContent?.trim());
       return buttons;
     });
-    expect(topbarButtons).toEqual([expect.stringMatching(/^Switch to (light|dark) mode$/), "Account menu"]);
+    expect(topbarButtons).toEqual(["Account menu"]);
 
     // Desktop has the same switcher in the header, so the account menu does not repeat its links.
     const desktopHeader = page.getByRole("banner");
