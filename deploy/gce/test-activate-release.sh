@@ -135,6 +135,9 @@ deploy "$first" || fail 'Activation rejected a release that becomes ready after 
 
 deploy "$second"
 [[ $(cat releases/running) == "$second" && $(readlink releases/previous) == "$first" ]]
+deploy "$second"
+[[ $(cat releases/running) == "$second" && $(readlink releases/current) == "$second" ]]
+[[ $(readlink releases/previous) == "$first" ]] || fail 'Repeat activation lost the rollback target'
 printf '%s\n' "$second" > releases/slow
 touch releases/fail-html
 before=$(cat releases/clock)

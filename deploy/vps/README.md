@@ -292,6 +292,73 @@ repeat its dev health check if applicable. Keep the initial admin session
 until the SSH checks pass. Preserve the SSH and service diffs with the
 operator's verification record.
 
+## 6. Configure production promotion
+
+Create the GitHub Actions environment `prod`. Set its deployment branch policy
+to **Selected branches and tags** and add only the branch `master`. Leave
+required reviewers unset. Starting **Promote** is the approval to deploy.
+
+Before issuing the OAuth credentials, add a tag owned by tailnet admins and a
+grant limited to the VPS's tailnet IPv4 address and TCP 22. Replace
+`<VPS tailnet IPv4>` below with that address and merge these entries into the
+existing tailnet policy.
+
+```jsonc
+"tagOwners": {
+  "tag:folkstead-deploy": ["autogroup:admin"],
+},
+"hosts": {
+  "folkstead-vps": "<VPS tailnet IPv4>",
+},
+"grants": [
+  { "src": ["tag:folkstead-deploy"], "dst": ["folkstead-vps"], "ip": ["tcp:22"] },
+],
+```
+
+Check that no other rule grants this tag access through a wildcard or a
+broader source. CI uses OpenSSH with the forced command installed above.
+Create a Folkstead-only OAuth client with **Auth Keys: Write** and scope it to
+`tag:folkstead-deploy` only. The workflow uses the client to join the tailnet
+as an ephemeral runner. [Emotiona's deploy reference](https://github.com/octadecimal/emotiona/blob/bb2202bdaa8061eb75fa1dda9fdd2d8ad48e4d4e/deploy/ci/README.md)
+
+Add these secrets and variables to `prod`.
+
+| Kind | Name | Value |
+| --- | --- | --- |
+| Secret | `TS_OAUTH_CLIENT_ID` | Folkstead OAuth client ID |
+| Secret | `TS_OAUTH_SECRET` | Folkstead OAuth client secret |
+| Secret | `FOLKSTEAD_DEPLOY_SSH_KEY` | Private key matching the Folkstead deploy public key installed on the VPS |
+| Variable | `FOLKSTEAD_VPS_HOST` | VPS tailnet IPv4 address |
+| Variable | `FOLKSTEAD_VPS_KNOWN_HOSTS` | OpenSSH `known_hosts` entry for that IPv4 address, using the host key verified from the VPS console |
+
+## 7. Promote and roll back
+
+1. Verify the intended release on `https://dev.folkstead.app` and confirm its
+   successful GitHub deployment in `dev-release`.
+2. In GitHub **Actions → Promote → Run workflow**, select `master`. Leave
+   **commit** blank to use the newest successful `dev-release`, or enter the
+   full lowercase SHA of a specific verified dev release. Check the recorded
+   SHA for the intended build before dispatching.
+3. Check the run for the verified commit and artifact ID and the VPS's
+   successful loopback readiness check. Promote downloads the recorded artifact
+   by ID, verifies its SHA-256 and `release.txt`, and streams the same tarball
+   to the VPS. A repeat activation restarts Folkstead, checks readiness again
+   and preserves the rollback target. This workflow checks loopback only.
+
+The activator restores the prior service state if a new release fails readiness.
+To manually switch to the previous retained release, run this command on the VPS
+and check that it reports the expected release and exits successfully.
+
+```bash
+sudo -u folkstead-deploy env -i /usr/local/libexec/folkstead-activate rollback
+```
+
+GitHub keeps new master release artifacts for 90 days. Previously uploaded
+artifacts keep their original expiry. Re-promoting an older dev commit requires
+its artifact to still be available. Migrations go forward only. Roll back or
+re-promote an older release only if no newer migration has run against the
+production database.
+
 ## Isolated tests
 
 On a Linux test machine with systemd and nftables, CI exercises actual TCP and
@@ -301,4 +368,5 @@ disposable filesystem with kernel swap operations simulated.
 ```bash
 sudo bash deploy/vps/test-egress.sh
 sudo bash deploy/vps/test-install.sh
+bash deploy/vps/test-promote.sh
 ```
