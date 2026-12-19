@@ -47,6 +47,12 @@ it("sums up the week with the server's totals, leaving out what is empty", async
   expect(viewButton("Needs reply")?.textContent).toBe("Needs reply21 21 meetups");
 });
 
+it("starts the summary with a capital when unread feeds are all there is", async () => {
+  serve({ unreadCommunityChat: [dashboardCommunity] });
+  await visit("/communities/dashboard");
+  expect(summary()).toBe("Unread in 1 community");
+});
+
 it("merges both lists into one agenda by day, with the member's answer or Reply on each row", async () => {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date(2026, 11, 12, 9, 0));
@@ -133,7 +139,7 @@ it("shows one unread row per community that names its feeds and opens Announceme
   expect(unreadSection().querySelector(".community-mark")?.getAttribute("data-theme")).toBe("tide");
 });
 
-it("offers Unread as a view on phones only, where each view stands alone", async () => {
+it("offers Unread as a view on phones only, and shows it under the agenda but not under Needs reply", async () => {
   asPhone(true);
   serve({ upcoming: [on(1, 1)], upcomingTotal: 1, unreadCommunityChat: [dashboardCommunity] });
   await visit("/communities/dashboard");

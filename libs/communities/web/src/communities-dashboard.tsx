@@ -38,7 +38,7 @@ function WeekSummary({ data }: { data: CommunitiesDashboard }) {
   const parts = [
     totals.needsReply > 0 && <Fragment key="replies"><Count value={totals.needsReply} one="reply" many="replies" /> needed</Fragment>,
     totals.upcoming > 0 && <Fragment key="meetups"><Count value={totals.upcoming} one="meetup" many="meetups" /> coming up</Fragment>,
-    unread > 0 && <Fragment key="unread">unread in <Count value={unread} one="community" many="communities" /></Fragment>,
+    unread > 0 && <Fragment key="unread">{totals.needsReply + totals.upcoming > 0 ? "unread" : "Unread"} in <Count value={unread} one="community" many="communities" /></Fragment>,
   ].filter((part) => part !== false);
   if (parts.length === 0) return <>You’re all caught up.</>;
   return <>{parts.map((part, index) => <Fragment key={index}>{index > 0 && " · "}{part}</Fragment>)}</>;
