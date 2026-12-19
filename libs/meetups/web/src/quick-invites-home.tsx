@@ -1,9 +1,9 @@
 import { Link } from "@tanstack/react-router";
 import { Button, InlineError, SkeletonRows } from "@folkstead/ui/controls";
 import { PanelHeading } from "@folkstead/ui/icons";
+import { formatNearStart, NearTime } from "#platform/web";
 import type { HomeCardProps } from "#platform/web";
 import type { MeetupPriorities } from "./home-cards";
-import { formatMeetupStart } from "./meetup-time";
 import { quickInviteLocation, useInviteTime } from "./quick-invite-resource";
 
 export function QuickInvitesHomeCard({ community, load, onRetry }: HomeCardProps<MeetupPriorities>) {
@@ -21,7 +21,7 @@ export function QuickInvitesHomeCard({ community, load, onRetry }: HomeCardProps
     {active.length > 0 && <ul className="item-rows">{active.map((invite) => <li key={invite.id}>
       <Link to="/c/$slug/meetups/quick-invites/$inviteId" params={{ ...params, inviteId: invite.id }}>
         <span className="item-title">{invite.title}</span>
-        <span className="meta"><time dateTime={invite.startAt}>{formatMeetupStart(invite.startAt)}</time> · {quickInviteLocation(invite)}</span>
+        <span className="meta"><NearTime at={invite.startAt} format={formatNearStart} /> · {quickInviteLocation(invite)}</span>
       </Link>
     </li>)}</ul>}
     <div><Button asChild><Link to="/c/$slug/meetups/quick-invites/new" params={params}>Anyone free?</Link></Button></div>

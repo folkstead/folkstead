@@ -12,7 +12,7 @@
     "emitDeclarationOnly": true,
     "outDir": "../../../dist/out-tsc/libs/communities/web"
   },
-  "include": ["src/**/*.ts", "src/**/*.tsx", "vite.config.ts"],
+  "include": ["src/**/*.ts", "src/**/*.tsx"],
   "references": [
     { "path": "../../platform/web" },
     { "path": "../../ui" },

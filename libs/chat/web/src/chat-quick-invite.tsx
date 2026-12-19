@@ -4,8 +4,8 @@ import type { Community } from "@folkstead/contracts/community";
 import { quickInviteChatSchema, quickInviteSchema } from "@folkstead/contracts/quick-invite";
 import type { QuickInvite, QuickInviteChat } from "@folkstead/contracts/quick-invite";
 import { Chip } from "@folkstead/ui/controls";
-import { accessDenied, api } from "#platform/web";
-import { formatMeetupStart, QuickInviteInterest, quickInviteLocation, quickInvitePath, useInviteTime } from "#meetups/web/shell";
+import { accessDenied, api, formatNearStart, NearTime } from "#platform/web";
+import { QuickInviteInterest, quickInviteLocation, quickInvitePath, useInviteTime } from "#meetups/web/shell";
 import { MessageMemberAction } from "./direct-messages";
 
 
@@ -29,7 +29,7 @@ export function ChatQuickInviteCard({ card, community, navigate }: {
       <Link className="item-title" to="/c/$slug/meetups/quick-invites/$inviteId" params={{ slug: community.slug, inviteId: invite.id }}>{invite.title}</Link>
       <Chip>{ended ? "Ended" : invite.isOrganizer ? "Your invite" : invite.interestCount + " interested"}</Chip>
     </div>
-    <p><time dateTime={invite.startAt}>{formatMeetupStart(invite.startAt)}</time></p>
+    <p><NearTime at={invite.startAt} format={formatNearStart} /></p>
     {!ended && <>
       <p>{quickInviteLocation(invite)}</p>
       <p className="meta">Organized by {invite.isOrganizer ? "you" : invite.organizer.displayName} · Closes at the start time</p>

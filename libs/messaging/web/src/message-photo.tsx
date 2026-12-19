@@ -4,7 +4,7 @@ import { chatPhotoHourlyLimit, chatPhotoMaxBytes } from "@folkstead/contracts/ch
 import { chatPhotosOffCode, chatPhotoUploadSchema } from "@folkstead/contracts/chat";
 import type { ChatPhoto as StoredPhoto, ChatPhotoUpload } from "@folkstead/contracts/chat";
 import { Button, InlineError } from "@folkstead/ui/controls";
-import { api, ApiError, formatPostedAt, urls } from "#platform/web";
+import { api, ApiError, formatNearPosted, NearTime, urls } from "#platform/web";
 
 /**
  * Photos in a message, shared by Chat, direct messages, and Discussions: the checks on a chosen file, the words for a
@@ -89,7 +89,7 @@ export function PhotoViewer({ message, name, src, photo, onClose, children }: {
     <div className="chat-photo-bar">
       <p className="chat-photo-sender">
         <span>{name}</span>
-        <time dateTime={message.createdAt}>{formatPostedAt(message.createdAt)}</time>
+        <NearTime at={message.createdAt} format={formatNearPosted} />
       </p>
       <div className="chat-photo-actions">
         <Button asChild variant="quiet"><a href={src} download="photo.webp">Save</a></Button>

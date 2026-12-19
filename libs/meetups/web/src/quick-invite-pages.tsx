@@ -7,7 +7,7 @@ import { quickInviteSchema, quickInvitesSchema, quickInviteTimeAllowed } from "@
 import type { QuickInvite, QuickInvites } from "@folkstead/contracts/quick-invite";
 import { Avatar, Button, Chip, EmptyState, Field, InlineError, PageHeader } from "@folkstead/ui/controls";
 import { Icon } from "@folkstead/ui/icons";
-import { api, UnsavedContext, UpdateNotice, useLivePage, useRefreshedResource, useUnsaved } from "#platform/web";
+import { api, formatNearStart, NearTime, UnsavedContext, UpdateNotice, useLivePage, useRefreshedResource, useUnsaved } from "#platform/web";
 import "./meetups.css";
 import { meetupAncestors } from "./meetup-ancestors";
 import { formatMeetupStart } from "./meetup-time";
@@ -20,10 +20,6 @@ export const loadQuickInvite = (communityId: string, id: string, signal: AbortSi
 
 function ancestors(slug: string) {
   return [...meetupAncestors(slug), { label: "Quick Invites", link: <Link to="/c/$slug/meetups/quick-invites" params={{ slug }} /> }];
-}
-
-function InviteTime({ startAt }: { startAt: string }) {
-  return <time dateTime={startAt}>{formatMeetupStart(startAt)}</time>;
 }
 
 function InviteStatus({ status }: { status: "ended" | "cancelled" }) {
@@ -76,7 +72,7 @@ export function QuickInviteList({ community, initial, view, messageAction }: {
           <ul className="item-rows">{history.map((invite) => <li key={invite.id} className="row spread">
             <div className="stack-tight">
               <Link className="item-title reading-text" to="/c/$slug/meetups/quick-invites/$inviteId" params={{ ...params, inviteId: invite.id }}>{invite.title}</Link>
-              <p className="meta"><InviteTime startAt={invite.startAt} /></p>
+              <p className="meta"><NearTime at={invite.startAt} format={formatNearStart} /></p>
               </div>
             <InviteStatus status={invite.status} />
           </li>)}</ul>
@@ -135,7 +131,9 @@ function InviteCard({ community, invite, detail = false, refresh, onSaved, onPro
       {current !== "active" ? <InviteStatus status={current} />
         : <Chip tone={invite.isOrganizer ? "accent" : undefined}>{invite.isOrganizer ? "Your invite" : invite.interestCount + " interested"}</Chip>}
     </div>
-    <p className="row"><Icon name="clock" size={16} /><InviteTime startAt={invite.startAt} /></p>
+    <p className="row"><Icon name="clock" size={16} />{detail
+      ? <time dateTime={invite.startAt}>{formatMeetupStart(invite.startAt)}</time>
+      : <NearTime at={invite.startAt} format={formatNearStart} />}</p>
     {current === "active" && <>
       <p className="reading-text">{quickInviteLocation(invite)}</p>
       <p className="meta">Organized by {invite.isOrganizer ? "you" : invite.organizer.displayName} · Closes at the start time</p>

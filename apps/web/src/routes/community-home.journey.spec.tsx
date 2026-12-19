@@ -437,6 +437,32 @@ it("keeps Home content, focus, and a retry when a background re-read fails after
   expect(reads).toBe(3);
 });
 
+it("reads tomorrow's meetup in near time, counts down the next few days, and keeps full dates in a change notice", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date(2026, 11, 19, 9, 0));
+  try {
+    const local = (day: number, hour: number) => new Date(2026, 11, day, hour).toISOString();
+    const moved: MeetupChangeNotice = {
+      ...rescheduled, currentTime: { startAt: local(20, 19), planningZone: "UTC" },
+      change: { kind: "updated", fields: ["start"], previousTime: { startAt: local(21, 19), planningZone: "UTC" } },
+    };
+    const priority = (id: string, title: string, startAt: string) => ({ id, title, startAt });
+    mockApi((path) => Response.json(path === "/api/communities/" + first.slug ? first : home({
+      ...emptyPriorities,
+      nextConfirmed: priority("80e00c4e-ecd4-4cca-9348-debd9889221a", "Grove coffee", local(20, 19)),
+      needsReply: [priority("80e00c4e-ecd4-4cca-9348-debd9889221b", "Rehearsal", local(22, 7)), priority("80e00c4e-ecd4-4cca-9348-debd9889221c", "Fitting", local(28, 11))],
+      changeNotices: [moved],
+    })));
+    await visit("/c/sunday-table/home");
+    const times = (selector: string) => Array.from(element(selector, HTMLElement).querySelectorAll("time"), (time) => time.textContent?.replace(/\u202f/g, " "));
+    expect(times('section[aria-labelledby="community-home-next"]')).toEqual(["Tomorrow, 7:00 PM"]);
+    expect(times('section[aria-labelledby="community-home-replies"]')).toEqual(["Tuesday, 7:00 AM · in 3 days", "Mon, Dec 28, 11:00 AM"]);
+    expect(times(updatesSection)).toEqual(["Mon, Dec 21, 2026, 7:00 PM", "Sun, Dec 20, 2026, 7:00 PM"]);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
 const activitySection = 'section[aria-labelledby="community-home-activity"]';
 const activityId = "9d2f3c52-6f0e-4b7a-9a51-0b6d0f4f6a11";
 const recentActivity: CommunityActivityItem[] = [

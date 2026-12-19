@@ -290,6 +290,10 @@ format and now uses `formatPostedAt` too. The Communities Dashboard no longer
 has a Meetup start copy: since PR #141 its agenda shows only the hour and
 minute in a named zone under day headings, so it keeps its own format.
 
+**Superseded in part** by [Mobile redesign](mobile-redesign.md#slice-2-near-time-dates)
+Slice 2: lists, cards, and posts now show near time through `NearTime`. Both
+functions below stay for the places that need the full date.
+
 **Add**
 
 - `formatPostedAt(value: string): string` in a new `apps/web/src/posted-at.ts`:
