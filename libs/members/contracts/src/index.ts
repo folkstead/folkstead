@@ -46,3 +46,8 @@ export const removeMembershipSchema = z.strictObject({
   expectedAccessVersion: z.number().int().nonnegative(),
 });
 export type RemoveMembership = z.infer<typeof removeMembershipSchema>;
+
+export const memberBlockStatusSchema = z.strictObject({
+  blockedByMe: z.boolean(),
+});
+export type MemberBlockStatus = z.infer<typeof memberBlockStatusSchema>;

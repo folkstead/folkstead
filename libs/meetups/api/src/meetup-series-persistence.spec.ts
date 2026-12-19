@@ -93,7 +93,8 @@ function relatedRecords(sqlite: Sqlite.Database) {
 }
 
 function triggers(sqlite: Sqlite.Database) {
-  return sqlite.prepare("SELECT name, sql FROM sqlite_schema WHERE type = 'trigger' ORDER BY name").all();
+  return z.array(z.object({ name: z.string(), sql: z.string().nullable() }))
+    .parse(sqlite.prepare("SELECT name, sql FROM sqlite_schema WHERE type = 'trigger' ORDER BY name").all());
 }
 
 function expectWelcomeTriggers(sqlite: Sqlite.Database) {
@@ -102,13 +103,12 @@ function expectWelcomeTriggers(sqlite: Sqlite.Database) {
   for (const [kind, change] of [
     ["member", "UPDATE membership SET status = 'suspended' WHERE id = 'member-volunteer'"],
     ["account", "UPDATE user SET email_verified = 0 WHERE id = 'account-account'"],
-    ["block", "INSERT INTO direct_block (community_id, conversation_id, blocker_id, created_at) VALUES ('first', 'direct', 'first-owner', 0)"],
   ] as const) {
     expect(request.get(`${kind}-request`)).toEqual({ status: "accepted" });
     expect(offer.get(`${kind}-offer`)).toEqual({ id: `${kind}-offer` });
     sqlite.exec(change);
     expect(request.get(`${kind}-request`)).toEqual({ status: "ended" });
-    expect(offer.get(`${kind}-offer`)).toEqual(kind === "block" ? { id: "block-offer" } : undefined);
+    expect(offer.get(`${kind}-offer`)).toEqual(undefined);
   }
 }
 
@@ -161,7 +161,9 @@ it("upgrades populated Meetup history and related records with access triggers i
       expect(relatedRecords(sqlite)).toMatchObject(saved);
       expect(sqlite.prepare("SELECT meetup_photo_id FROM chat_message WHERE id IN ('chat-poll', 'meetup-card')").all())
         .toEqual([{ meetup_photo_id: null }, { meetup_photo_id: null }]);
-      expect(triggers(sqlite)).toEqual(expect.arrayContaining(savedTriggers));
+      const expectedTriggers = savedTriggers.filter(({ name }) => name !== "meetup_welcome_blocked_pair");
+      expect(triggers(sqlite)).toEqual(expect.arrayContaining(expectedTriggers));
+      expect(triggers(sqlite).some(({ name }) => name === "meetup_welcome_blocked_pair")).toBe(false);
       expectWelcomeTriggers(sqlite);
       expect(sqlite.pragma("foreign_key_check")).toEqual([]);
     } finally {

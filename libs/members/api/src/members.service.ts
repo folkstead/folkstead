@@ -1,11 +1,11 @@
-import { ConflictException, Inject, Injectable } from "@nestjs/common";
+import { BadRequestException, ConflictException, Inject, Injectable } from "@nestjs/common";
 import { and, eq, inArray } from "drizzle-orm";
 import { memberRemovalReasonLabels } from "#members/contracts";
-import type { MemberAccessEntry, MemberAccessList, MemberDirectory, RemoveMembership, UpdateMemberAccess, UpdateMemberRole } from "#members/contracts";
+import type { MemberAccessEntry, MemberAccessList, MemberBlockStatus, MemberDirectory, RemoveMembership, UpdateMemberAccess, UpdateMemberRole } from "#members/contracts";
 import { MESSAGE_PHOTOS } from "#messaging/api";
 import type { MessagePhotos } from "#messaging/api";
-import { activeCommunityMember, communityActivityClaim, findActivePlatformAccount, MemberBadges, MemberLifecycle, MembershipGuard, missingCommunity, DATABASE, photoVersion, recordCommunityActivity, requireFeature } from "#platform/api";
-import type { Database, FeatureRow } from "#platform/api";
+import { activeCommunityMember, communityActivityClaim, findActivePlatformAccount, MEMBER_BLOCKS, MemberBadges, MemberLifecycle, MembershipGuard, missingCommunity, DATABASE, photoVersion, recordCommunityActivity, requireFeature } from "#platform/api";
+import type { Database, FeatureRow, MemberBlocks } from "#platform/api";
 import { memberPhoto, memberReminder, membership, user } from "#platform/api/schema";
 import { ProfilePhotoService } from "./profile-photo.service.js";
 
@@ -14,6 +14,7 @@ export class MembersService {
   constructor(
     @Inject(DATABASE) private readonly db: Database,
     @Inject(MembershipGuard) private readonly memberships: MembershipGuard,
+    @Inject(MEMBER_BLOCKS) private readonly blocks: MemberBlocks,
     @Inject(MemberBadges) private readonly memberBadges: MemberBadges,
     @Inject(MemberLifecycle) private readonly lifecycle: MemberLifecycle,
     @Inject(ProfilePhotoService) private readonly photos: ProfilePhotoService,
@@ -30,6 +31,23 @@ export class MembersService {
   // The same people for features that pick them, such as New Message and Selected Members; they stay open with the directory off.
   choices(accountId: string, communityId: string): MemberDirectory {
     return this.directory(this.memberships.require(accountId, communityId));
+  }
+
+  // Community-scoped block/unblock from a member's profile. Works even while Direct Messages is off.
+  setBlocked(accountId: string, communityId: string, membershipId: string, blocked: boolean): MemberBlockStatus {
+    return this.db.transaction((tx) => {
+      const { membership: viewer } = this.memberships.require(accountId, communityId);
+      if (membershipId === viewer.id) throw new BadRequestException({ code: "MEMBER_BLOCK_SELF" });
+      const target = tx.select({ id: membership.id }).from(membership)
+        .innerJoin(user, eq(user.id, membership.accountId))
+        .where(and(eq(membership.communityId, communityId), eq(membership.id, membershipId), activeCommunityMember())).get();
+      if (!target) throw missingCommunity();
+      const changed = this.blocks.setBlocked?.(tx, { communityId, blockerId: viewer.id, blockedId: target.id, blocked }) ?? false;
+      if (blocked && changed) {
+        this.lifecycle.blocked(tx, { communityId, blockerId: viewer.id, blockedId: target.id });
+      }
+      return { blockedByMe: blocked };
+    }, { behavior: "immediate" });
   }
 
   private directory(viewer: { community: FeatureRow & { id: string }; membership: { id: string } }): MemberDirectory {

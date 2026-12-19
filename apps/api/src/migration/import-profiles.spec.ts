@@ -166,7 +166,7 @@ it("imports a scoped profile over a seeded database upgrade and serves only auth
         { member: owner.id, type: "phone", value: "+14155550101", shared: true },
         { member: owner.id, type: "email", value: "Fixture@example.test", shared: false },
         { member: owner.id, type: "date", value: "2020-02-29", shared: true },
-        { member: blocker.id, type: "email", value: "blocked@example.test", shared: false },
+        { member: blocker.id, type: "email", value: "blocked@example.test", shared: true },
         { member: blocker.id, type: "date", value: "2021-02-28", shared: false },
         { member: peer.id, type: "phone", value: "+14155550110", shared: false },
       ]));

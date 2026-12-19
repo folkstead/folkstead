@@ -1,5 +1,5 @@
 import { ConflictException } from "@nestjs/common";
-import { and, eq, exists, inArray, ne, sql } from "drizzle-orm";
+import { and, eq, exists, inArray, ne, or, sql } from "drizzle-orm";
 import type { Database, MemberLifecycleSource } from "#platform/api";
 import { activeCommunityMember } from "#platform/api";
 import { membership, user } from "#platform/api/schema";
@@ -43,6 +43,19 @@ export function revokeReceivedGrants(tx: Transaction, communityId: string, recip
 }
 
 /**
+ * Permanently withdraws Selected Members grants in both directions between a blocked pair,
+ * bumping affected entry versions so stale forms cannot silently restore them.
+ */
+export function revokePairGrants(tx: Transaction, communityId: string, firstId: string, secondId: string) {
+  const between = or(
+    and(eq(profileDateGrant.membershipId, firstId), eq(profileDateGrant.recipientId, secondId)),
+    and(eq(profileDateGrant.membershipId, secondId), eq(profileDateGrant.recipientId, firstId)),
+  );
+  bumpEntriesWithGrants(tx, communityId, between);
+  tx.delete(profileDateGrant).where(and(eq(profileDateGrant.communityId, communityId), between)).run();
+}
+
+/**
  * What Profile Dates does when a member's access changes (decisions 16 and 31 in docs/plans/community-features.md): dates
  * shared with a member who is suspended or leaves are withdrawn, in the transaction that changes their access, and stay
  * withdrawn when access returns. Profile fields are core, so this names no feature. Folkstead has no flow yet for deleting
@@ -62,6 +75,9 @@ export const profileDatesLifecycle: MemberLifecycleSource = {
       tx.delete(table).where(and(eq(table.communityId, communityId), eq(table.membershipId, membershipId))).run();
     }
   },
+  blocked(tx, { communityId, blockerId, blockedId }) {
+    revokePairGrants(tx, communityId, blockerId, blockedId);
+  },
   accountDeleted: () => undefined,
 };
 
@@ -75,9 +91,16 @@ export function replaceGrants(
   for (const recipientId of recipientIds) tx.insert(profileDateGrant).values({ ...scope, recipientId }).run();
 }
 
-/** One response for every unavailable recipient so it cannot be used to probe other memberships. */
-export function requireAvailableRecipients(tx: Transaction, communityId: string, actorId: string, recipientIds: string[]) {
+/** One response for every unavailable recipient (including blocked pairs) so it cannot be used to probe memberships or blocks. */
+export function requireAvailableRecipients(
+  tx: Transaction, communityId: string, actorId: string, recipientIds: string[], blockedIds: ReadonlySet<string> = new Set(),
+) {
   if (recipientIds.length === 0) return;
+  if (recipientIds.some((id) => blockedIds.has(id))) {
+    throw new ConflictException({
+      code: "PROFILE_DATE_RECIPIENTS_UNAVAILABLE", message: "Some selected members are no longer available.",
+    });
+  }
   const available = tx.select({ id: membership.id }).from(membership).innerJoin(user, eq(user.id, membership.accountId))
     .where(and(
       eq(membership.communityId, communityId), inArray(membership.id, recipientIds), ne(membership.id, actorId),

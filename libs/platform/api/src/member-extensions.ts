@@ -25,6 +25,10 @@ export const MEMBER_BLOCKS = Symbol("member-blocks");
 export interface MemberBlocks {
   /** Members with a block in either direction with `memberId`, in this community. Asked whether or not the feature that records blocks is on. */
   blockedWith(db: Reader, communityId: string, memberId: string): Set<string>;
+  /** Whether `blockerId` has personally blocked `blockedId` in this community. */
+  blockedBy?(db: Reader, communityId: string, blockerId: string, blockedId: string): boolean;
+  /** Sets or clears `blockerId`'s block on `blockedId` inside `tx`, even while Direct Messages is off. Returns true when state changed. */
+  setBlocked?(tx: Transaction, pair: { communityId: string; blockerId: string; blockedId: string; blocked: boolean }): boolean;
 }
 
 /** The token for the list of {@link MemberBadgeSource}s. */
@@ -56,6 +60,8 @@ export interface MemberLifecycleSource {
   left(tx: Transaction, member: { communityId: string; membershipId: string }): void;
   /** Remove personal state while keeping shared history and any remaining participant's access. */
   removed?(tx: Transaction, member: { communityId: string; membershipId: string }): void;
+  /** Runs inside the block transaction when a new community-scoped block is inserted. */
+  blocked?(tx: Transaction, pair: { communityId: string; blockerId: string; blockedId: string }): void;
   accountDeleted(tx: Transaction, accountId: string): void;
 }
 
@@ -132,6 +138,10 @@ export class MemberLifecycle {
 
   removed(tx: Transaction, member: { communityId: string; membershipId: string }): void {
     for (const source of this.sources) source.removed?.(tx, member);
+  }
+
+  blocked(tx: Transaction, pair: { communityId: string; blockerId: string; blockedId: string }): void {
+    for (const source of this.sources) source.blocked?.(tx, pair);
   }
 
   accountDeleted(tx: Transaction, accountId: string): void {

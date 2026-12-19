@@ -91,6 +91,16 @@ export class MembersController {
     await this.photos.remove(platformAccount(request).id, id);
   }
 
+  @Put(":membershipId/block")
+  block(@Req() request: Request, @Param("id") id: string, @Param("membershipId") membershipId: string) {
+    return this.members.setBlocked(platformAccount(request).id, id, membershipId, true);
+  }
+
+  @Delete(":membershipId/block")
+  unblock(@Req() request: Request, @Param("id") id: string, @Param("membershipId") membershipId: string) {
+    return this.members.setBlocked(platformAccount(request).id, id, membershipId, false);
+  }
+
   @Delete(":membershipId")
   @HttpCode(204)
   async remove(@Req() request: Request, @Param("id") id: string, @Param("membershipId") membershipId: string, @Body() body: unknown) {

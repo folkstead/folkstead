@@ -10,7 +10,7 @@ import type {
   CelebrationConsent, CelebrationSettings, ProfileChoiceSelection, ProfileDateFormat, ProfileDateSettings, ProfileDateSharing, ProfileField, ProfileSectionIcon, RequiredProfile, RequiredProfileCounts, SelfProfileDates, SharedMemberProfile, UpdateProfileDateSettings,
 } from "#profile-dates/contracts";
 import { updateMemberSharingSchema } from "#contracts/community";
-import type { Database } from "#platform/api";
+import type { Database, MemberBlocks } from "#platform/api";
 import {
   profileCelebrationConsent, profileDateEntry, profileDateField, profileDateGrant, profileDateSection, profileDateSettings, profileFieldOption,
   profileRequiredDismissal,
@@ -23,7 +23,7 @@ import type { Transaction } from "./profile-date-grants.js";
 import { readChoices, readOptions, replaceChoices, requireFieldOptions, saveOptions } from "./profile-field-choices.js";
 import type { ChoiceOption } from "./profile-field-choices.js";
 import { completions, readRequired, requiredFields } from "./profile-required.js";
-import { activeCommunityMember, featureEnabled, MemberBadges, MembershipGuard, missingCommunity, DATABASE, photoVersion, requireFeature, validation } from "#platform/api";
+import { activeCommunityMember, featureEnabled, MEMBER_BLOCKS, MemberBadges, MembershipGuard, missingCommunity, DATABASE, photoVersion, requireFeature, validation } from "#platform/api";
 import { memberPhoto, membership, user } from "#platform/api/schema";
 
 const nameCollator = new Intl.Collator(undefined, { sensitivity: "base" });
@@ -214,6 +214,7 @@ export class ProfileDatesService {
     @Inject(DATABASE) private readonly db: Database,
     @Inject(MembershipGuard) private readonly memberships: MembershipGuard,
     @Inject(ProfileCelebrationChanges) private readonly celebrationChanges: ProfileCelebrationChanges,
+    @Inject(MEMBER_BLOCKS) private readonly blocks: MemberBlocks,
     @Inject(MemberBadges) private readonly memberBadges: MemberBadges,
   ) {}
 
@@ -526,6 +527,9 @@ export class ProfileDatesService {
           eq(membership.communityId, communityId), eq(membership.id, membershipId), activeCommunityMember(),
         )).get();
       if (!subject) throw missingCommunity();
+      const isViewer = viewer.id === membershipId;
+      const blockedPair = !isViewer && this.blocks.blockedWith(tx, communityId, viewer.id).has(membershipId);
+      const blockedByMe = !isViewer && (this.blocks.blockedBy?.(tx, communityId, viewer.id, membershipId) ?? false);
       const { layout, fields: definitions } = this.readSettings(tx, communityId);
       const rows = tx.select({
         id: profileDateField.id, name: profileDateField.name, type: profileDateField.type, format: profileDateField.format, value: profileDateEntry.value,
@@ -542,8 +546,10 @@ export class ProfileDatesService {
       const fields: SharedMemberProfile["fields"] = [];
       for (const { value, shared, sharing, granted, format, type, ...field } of rows) {
         if (value === null || sharing === "community-visible") continue;
+        // Phone and email are hidden both ways while blocked, even when shared with Community Members; Selected Members grants are also hidden.
+        if (blockedPair && (type === "phone" || type === "email")) continue;
         const audience = shared && allowsCommunityMembers(sharing) ? "community-members"
-          : granted !== null && allowsSelectedMembers(sharing) ? "selected-members" : null;
+          : !blockedPair && granted !== null && allowsSelectedMembers(sharing) ? "selected-members" : null;
         if (audience === null) continue;
         if (type === "phone" || type === "email") fields.push({ ...field, type, value, audience });
         else if (type === "date" && (format === "month-day" || format === "full-date")) fields.push({ ...field, type, format, value, audience });
@@ -581,7 +587,7 @@ export class ProfileDatesService {
         }
       }
       return {
-        displayName: subject.displayName, photoVersion: subject.storageKey === null ? null : photoVersion(subject.storageKey), owner: subject.role === "owner", ...(subject.role === "admin" ? { admin: true } : {}), isViewer: viewer.id === membershipId, fields,
+        displayName: subject.displayName, photoVersion: subject.storageKey === null ? null : photoVersion(subject.storageKey), owner: subject.role === "owner", ...(subject.role === "admin" ? { admin: true } : {}), isViewer, ...(!isViewer ? { blockedByMe } : {}), fields,
         ...(subject.showMemberSince ? { memberSince: new Intl.DateTimeFormat("en-CA", {
           timeZone: viewerCommunity.timeZone, month: "2-digit", year: "numeric",
         }).format(subject.createdAt) } : {}),
@@ -639,7 +645,7 @@ export class ProfileDatesService {
             throw invalidInput("value", "Use the format shown for this date.");
           }
           recipientIds = [...new Set(input.recipientIds)];
-          requireAvailableRecipients(tx, communityId, actor.id, recipientIds);
+          requireAvailableRecipients(tx, communityId, actor.id, recipientIds, this.blocks.blockedWith(tx, communityId, actor.id));
           break;
         case "choice":
           optionIds = [...new Set(input.optionIds)];

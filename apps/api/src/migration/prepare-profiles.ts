@@ -124,10 +124,8 @@ export async function prepareProfiles(source: SyntheticCommunity, fixture: Synth
         continue;
       }
       const communityWide = contact.audience === "everyone";
-      const blocked = communityWide && blockedWith.has(memberId);
-      if (blocked) issues.push({ reason: "unrepresentable-contact-audience", source: { kind: "contactAudiences", id: memberId, field } });
-      else mappedAudiences++;
-      entries.push({ field, memberId, value, shared: communityWide && !blocked });
+      mappedAudiences++;
+      entries.push({ field, memberId, value, shared: communityWide });
       if (contact.audience === "selected") selected.add(`${memberId}:${field}`);
     }
     if (sobriety) {
