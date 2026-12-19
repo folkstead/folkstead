@@ -13,7 +13,7 @@ import {
 import type { BoundInvitation, Invitation } from "#invitations/contracts";
 import { hasAdminPermission } from "@folkstead/contracts/community";
 import type { Community } from "@folkstead/contracts/community";
-import { Button, Chip, Field, InlineError } from "@folkstead/ui/controls";
+import { Button, Chip, Field, InlineError, SectionHeading } from "@folkstead/ui/controls";
 import { accessDenied, api, apiAction, ApiError, communityLogo, communityPath, CommunityPreview, isNative, jsonPost, urls, useAction } from "#platform/web";
 
 function tone(invitation: Invitation) {
@@ -287,7 +287,7 @@ export function InvitationsPage({ community, initial, setNotice }: {
     <>
       <div className="layout invitation-layout">
         <section className="panel form-stack" aria-busy={pending}>
-          <h2>Invite People</h2>
+          <SectionHeading><h2>Invite People</h2></SectionHeading>
           <form className="form-stack" data-release-editing={email !== "" || pending || undefined} onSubmit={issue}>
             <Field label="Member’s email address" error={emailError} controlProps={{ name: "email", type: "email", autoComplete: "off", maxLength: 254, required: true, value: email, disabled: pending || stale, onChange: (event) => { setEmail(event.target.value); setUnconfirmedEmail(undefined); } }} />
             <div className="row"><Button type="submit" disabled={pending || stale}>Send invitation</Button><Button type="button" variant="secondary" disabled={pending || stale} onClick={() => void run(generate)}>Generate invite</Button></div>
@@ -304,7 +304,7 @@ export function InvitationsPage({ community, initial, setNotice }: {
           {!generated?.direct && shareLink}
           {hasAdminPermission(community.membership, "addMembers") && <>
             <hr className="rule" />
-            <h2>Add a Member Directly</h2>
+            <SectionHeading><h2>Add a Member Directly</h2></SectionHeading>
             {community.emailPolicy === "no-email-required" ? <form className="form-stack" onSubmit={addMemberDirectly}
               data-release-editing={memberName !== "" || pending || undefined}>
               <p>Enter a name and share the link privately. It works once and expires in 7 days. The person chooses their own username and password.</p>
@@ -316,7 +316,7 @@ export function InvitationsPage({ community, initial, setNotice }: {
           </>}
           {generated?.direct && shareLink}
           <hr className="rule" />
-          <h2 ref={invitationHeading} tabIndex={-1}>Invitations</h2>
+          <SectionHeading><h2 ref={invitationHeading} tabIndex={-1}>Invitations</h2></SectionHeading>
           {invitations.length ? (
             <ul className="item-rows member-rows">
               {invitations.map((invitation) => {

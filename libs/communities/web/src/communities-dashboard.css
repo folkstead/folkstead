@@ -9,25 +9,21 @@
 @media (max-width: 620px) {
   .dashboard-replies { order: -1; }
 }
-.chip.dashboard-count { margin-inline-start: auto; flex: none; padding: 2px 8px; border: 0; color: var(--muted-foreground); font-variant-numeric: tabular-nums; }
-.dashboard-day { margin: var(--space-4) 0 var(--space-1); color: var(--primary); letter-spacing: .06em; text-transform: uppercase; }
+.dashboard-day { margin: var(--space-4) 0 var(--space-1); color: var(--foreground); letter-spacing: .06em; text-transform: uppercase; }
 .dashboard-day:first-child { margin-top: var(--space-2); }
 .dashboard-rows > li > .dashboard-row { display: flex; align-items: center; gap: var(--space-3); min-height: 48px; color: var(--foreground); }
-.dashboard-rows > li > .dashboard-row--meetup { display: grid; grid-template-columns: auto auto minmax(0, 1fr) auto; align-items: center; column-gap: var(--space-3); row-gap: var(--space-1); padding-block: var(--space-3); }
-.dashboard-date { display: grid; flex: none; grid-column: 1; grid-row: 1 / span 2; }
-.dashboard-row--meetup > .community-mark { grid-column: 2; grid-row: 1 / span 2; }
+.dashboard-rows > li > .dashboard-row--meetup { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; column-gap: var(--space-3); row-gap: var(--space-1); padding-block: var(--space-3); }
+.dashboard-row--meetup > .community-mark { grid-column: 1; grid-row: 1 / span 2; }
 .dashboard-row--meetup > .community-mark .mark { width: 24px; height: 24px; border-radius: 7px; font-size: 13px; }
-.dashboard-row--meetup > .dashboard-row-body { grid-column: 3; grid-row: 1 / span 2; }
-.dashboard-row--meetup > .dashboard-time { grid-column: 4; grid-row: 1; justify-self: end; text-align: end; width: auto; white-space: nowrap; }
+.dashboard-row--meetup > .dashboard-row-body { grid-column: 2; grid-row: 1 / span 2; }
+.dashboard-row--meetup > .dashboard-time { grid-column: 3; grid-row: 1; justify-self: end; text-align: end; width: auto; white-space: nowrap; }
 .dashboard-row--meetup:not(:has(.chip)) > .dashboard-time { grid-row: 1 / span 2; }
-.dashboard-row--meetup > .chip { grid-column: 4; grid-row: 2; justify-self: end; }
+.dashboard-row--meetup > .chip { grid-column: 3; grid-row: 2; justify-self: end; }
 .dashboard-time { flex: none; width: 4.6em; }
 .dashboard-row-body { display: grid; flex: 1; min-width: 0; gap: var(--space-1); }
-.dashboard-row-body .item-title { color: inherit; }
 .dashboard-row .chip, .dashboard-row .chevron { flex: none; }
 .dashboard-row .chevron { color: var(--muted-foreground); }
 @media (max-width: 440px) {
   .dashboard-rows > li > .dashboard-row--meetup { column-gap: var(--space-2); }
-  .dashboard-date .calendar-tile { width: 38px; height: 42px; }
   .dashboard-row--meetup > .community-mark .mark { width: 20px; height: 20px; border-radius: 6px; font-size: 11px; }
 }

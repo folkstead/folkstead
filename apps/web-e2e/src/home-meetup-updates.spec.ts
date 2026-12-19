@@ -5,6 +5,7 @@ import { communitiesSchema } from "../../../libs/contracts/src/community.js";
 import { meetupDetailSchema, meetupPrioritiesSchema, meetupWriteResultSchema } from "../../../libs/contracts/src/meetup.js";
 import { communityHomeSchema } from "#communities/contracts";
 import { createCommunity, goToYourCommunities, invite, join, signUp, waitForRouteToSettle } from "./fixtures.js";
+import { tokens } from "./theme.js";
 
 test.use({ viewport: { width: 390, height: 844 }, timezoneId: "Asia/Tokyo" });
 
@@ -362,18 +363,21 @@ test("featured meetup titles lead sections while linked community titles keep th
   const category = next.getByRole("heading", { name: "Next Meetup", level: 2, exact: true });
   const title = next.getByRole("heading", { name: "Garden gathering", level: 3, exact: true });
   const section = page.getByRole("heading", { name: "Needs Your Reply", exact: true });
-  await expect(category).toHaveCSS("font-size", "14px");
-  await expect(category).toHaveCSS("font-weight", "600");
-  await expect(category.locator('svg[aria-hidden="true"]')).toHaveCSS("width", "18px");
+  for (const label of [category, section]) {
+    await expect(label).toHaveCSS("font-size", "12px");
+    await expect(label).toHaveCSS("font-weight", "700");
+    await expect(label).toHaveCSS("text-transform", "uppercase");
+    await expect(label.locator("svg")).toHaveCount(0);
+  }
+  await expect(next).toHaveCSS("border-radius", "22px");
   await expect(next).toHaveCSS("border-top-width", "1px");
   await expect(next.locator("time")).toHaveCSS("font-size", "16px");
   await expect(next.locator("time")).toHaveCSS("font-variant-numeric", "normal");
   await expect(title).toHaveCSS("font-size", "24px");
   await expect(title).toHaveCSS("font-weight", "700");
-  await expect(section).toHaveCSS("font-size", "20px");
   await page.goto(`/c/${community.slug}/meetups`);
   const confirmed = page.getByRole("heading", { name: "Next Confirmed Meetup", level: 2, exact: true });
-  await expect(confirmed).toHaveCSS("font-size", "14px");
+  await expect(confirmed).toHaveCSS("font-size", "12px");
   await expect(confirmed.locator("svg")).toHaveCount(0);
   const featured = page.locator(".meetup-next");
   const featuredTitle = featured.getByRole("heading", { name: "Garden gathering" });
@@ -382,6 +386,56 @@ test("featured meetup titles lead sections while linked community titles keep th
   await expect(featured.locator("time")).toHaveCSS("font-variant-numeric", "normal");
   await expect(featuredTitle).toHaveCSS("font-size", "24px");
   await expect(featuredTitle.getByRole("link")).toHaveCSS("font-weight", "700");
+  const colors = await tokens(featured);
+  await expect(featuredTitle.getByRole("link")).toHaveCSS("color", colors.foreground ?? "");
+
+  await page.goto(`/c/${community.slug}/meetups/${id}`);
+  const month = page.locator(".calendar-tile-month");
+  await expect(month).toHaveCSS("background-color", colors.primary ?? "");
+  await expect(month).toHaveCSS("color", colors["primary-foreground"] ?? "");
+
+  // At 320px an error thickens the edge and adds a line, but neither its own text nor the next field shifts sideways.
+  await page.setViewportSize({ width: 320, height: 800 });
+  await page.goto(`/c/${community.slug}/meetups/new`);
+  const titleField = page.getByLabel("Title", { exact: true });
+  const fields = [titleField, page.getByLabel("Description", { exact: true })];
+  const line = () => Promise.all(fields.map((field) => field.evaluate((element) => {
+    const { left, width } = element.getBoundingClientRect();
+    const { borderLeftWidth, paddingLeft } = getComputedStyle(element);
+    return { left, width, borderLeftWidth, paddingLeft };
+  })));
+  await expect(titleField).toBeVisible();
+  const before = await line();
+  expect(before[0]).toEqual(before[1]);
+  await page.getByRole("button", { name: "Propose meetup", exact: true }).click();
+  await expect(page.getByText("Enter a title.", { exact: true })).toBeVisible();
+  expect(await line()).toEqual(before);
+  expect(await noOverflow(page)).toBe(true);
+
+  // No page has a long heading, a count, and a short link together yet, so fill a real one out.
+  const crowded = await page.locator(".section-heading").first().evaluate((row) => {
+    const heading = row.querySelector("h2");
+    if (!heading) throw new Error("Expected a section heading");
+    heading.textContent = "Upcoming Meetups From Every Community";
+    const count = document.createElement("span");
+    count.className = "section-heading-count";
+    count.textContent = "12";
+    const link = document.createElement("a");
+    link.href = "#all";
+    link.textContent = "All";
+    row.append(count, link);
+    const box = (element: Element) => {
+      const { top, right, bottom, left, width, height } = element.getBoundingClientRect();
+      return { top, right, bottom, left, width, height };
+    };
+    return { row: box(row), heading: box(heading), count: box(count), link: box(link) };
+  });
+  expect(crowded.count.top).toBeGreaterThanOrEqual(crowded.heading.bottom - 1);
+  expect(crowded.count.left).toBeGreaterThanOrEqual(crowded.row.left);
+  expect(crowded.link.width).toBeGreaterThanOrEqual(44);
+  expect(crowded.link.height).toBeGreaterThanOrEqual(44);
+  expect(crowded.link.right).toBeLessThanOrEqual(crowded.row.right + 0.5);
+  await page.setViewportSize({ width: 1280, height: 720 });
   await goToYourCommunities(page);
   const dashboard = page.getByRole("link", { name: "Communities Dashboard", exact: true });
   await expect(dashboard.locator(".item-title")).toHaveCSS("font-size", "17px");

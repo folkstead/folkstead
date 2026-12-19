@@ -86,6 +86,7 @@ export function expectReadable(colors: Record<string, string>, mode: "light" | "
     ["foreground", "muted"], ["foreground", "field"], ["muted-foreground", "muted"], ["primary", "muted"],
     ["destructive", "destructive-surface"], ["success", "success-surface"],
     ["muted-foreground", "secondary"], ["foreground", "popover"], ["primary", "popover"], ["foreground", "destructive-surface"], ["muted-foreground", "destructive-surface"],
+    ["destructive", "field"], ["destructive", "muted"], ["destructive", "secondary"], ["destructive", "popover"], ["success", "secondary"],
     ["primary", "destructive-surface"], ["foreground", "raised"], ["muted-foreground", "raised"],
   ];
   for (const [foreground, background] of text) {

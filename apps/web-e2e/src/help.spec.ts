@@ -112,6 +112,9 @@ test("owners publish ordered community questions and members can open stable pla
   await expect(topics.first()).toHaveText(community.name);
   const local = page.getByRole("region", { name: community.name, exact: true });
   await expect(local.locator("summary")).toHaveText([firstQuestion, secondQuestion, thirdQuestion]);
+  // The owner wrote this name, so it keeps its case. Headings the product names are labels.
+  await expect(local.getByRole("heading", { name: community.name, exact: true })).toHaveCSS("text-transform", "none");
+  await expect(page.getByRole("heading", { name: "Getting Started", exact: true })).toHaveCSS("text-transform", "uppercase");
   await local.getByText(firstQuestion, { exact: true }).click();
   const link = await local.getByRole("link", { name: `Link to this answer: ${firstQuestion}` }).getAttribute("href");
   if (!link) throw new Error("Expected a permanent community answer link");

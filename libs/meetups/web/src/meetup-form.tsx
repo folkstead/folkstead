@@ -12,7 +12,7 @@ import {
 import type {
   CreateMeetup, MeetupDetail, MeetupSeriesEdit, MeetupSeriesEditPreview, MeetupSeriesProposal, MeetupSeriesProposalPreview,
 } from "@folkstead/contracts/meetup";
-import { Button, Field, InlineError, Notice, PageHeader } from "@folkstead/ui/controls";
+import { Button, Field, InlineError, Notice, PageHeader, SectionHeading } from "@folkstead/ui/controls";
 import { meetupAncestors } from "./meetup-ancestors";
 import { accessDenied, api, ApiError, jsonPost, NoticeContext, UnsavedContext, UpdateNotice, useAction, useLivePage, useUnsaved } from "#platform/web";
 import { SuggestedTimes } from "#usual-times/web";
@@ -283,7 +283,7 @@ export function MeetupForm({ community, latest, source, idea, refresh, refreshin
       <InlineError className="meetup-page-error">{refreshError}</InlineError>
       {!canEdit && <p role="status" className="hint">This meetup can no longer be edited. Your draft is still here.</p>}
       {latest && (stale || action.conflict) && <section className="panel stack-tight meetup-review" aria-label="Latest meetup details">
-        <h2>Review the Latest Meetup</h2>
+        <SectionHeading><h2>Review the Latest Meetup</h2></SectionHeading>
         <MeetupStatus meetup={latest} />
         <p className="reading-text">{latest.title}</p>
         <MeetupTime meetup={latest} />
@@ -298,8 +298,7 @@ export function MeetupForm({ community, latest, source, idea, refresh, refreshin
           onClick={() => review(latest)}>{stale ? "Use latest version with my changes" : "Review changes again"}</Button></div>}
       </section>}
       <form ref={form} className="panel form-stack meetup-form" onSubmit={submit} aria-busy={pending} data-release-editing={unsaved || undefined} noValidate>
-        {idea && <Notice className="stack-tight">
-          <h2>From Activity Ideas</h2>
+        {idea && <Notice label="From Activity Ideas" className="stack-tight">
           <p><Link to="/c/$slug/meetups/ideas/$ideaId" params={{ ...params, ideaId: idea.id }}>{idea.title}</Link></p>
           <p className="hint">Proposing this meetup closes the idea. Everyone will need to RSVP separately.</p>
         </Notice>}
@@ -317,7 +316,7 @@ export function MeetupForm({ community, latest, source, idea, refresh, refreshin
           }} />}
         <fieldset className="form-stack meetup-fieldset" disabled={action.uncertain}>
         <section className="form-stack meetup-form-group" aria-labelledby="meetup-what-heading">
-          <h2 id="meetup-what-heading">What</h2>
+          <SectionHeading><h2 id="meetup-what-heading">What</h2></SectionHeading>
           <Field label="Title" error={fieldError("title")} controlProps={{ name: "title", value: draft.title, maxLength: 120,
             required: true, disabled, onChange: (event) => change("title", event.target.value) }} />
           <Field as="textarea" label="Description" error={fieldError("description")} controlProps={{ name: "description",
@@ -325,7 +324,7 @@ export function MeetupForm({ community, latest, source, idea, refresh, refreshin
         </section>
         {canReschedule && <>
           <section className="form-stack meetup-form-group" aria-labelledby="meetup-when-heading">
-            <h2 id="meetup-when-heading">When</h2>
+            <SectionHeading><h2 id="meetup-when-heading">When</h2></SectionHeading>
             <SuggestedTimes communityId={community.id} planningZone={draft.planningZone} disabled={disabled} actionLabel="Use"
               usedStarts={[draft.localStart]} onUse={(localStart, label) => {
                 change("localStart", localStart);
@@ -366,7 +365,7 @@ export function MeetupForm({ community, latest, source, idea, refresh, refreshin
             {standing && endDateField && <div className="meetup-fields">{endDateField}</div>}
           </section>
           <section className="form-stack meetup-form-group" aria-labelledby="meetup-where-heading">
-            <h2 id="meetup-where-heading">Where</h2>
+            <SectionHeading><h2 id="meetup-where-heading">Where</h2></SectionHeading>
             <Field as="select" label="Participation mode" error={fieldError("mode")} controlProps={{
               name: "mode", value: draft.mode, disabled: disabled || editFollowing,
               onChange: (event) => {
@@ -386,13 +385,15 @@ export function MeetupForm({ community, latest, source, idea, refresh, refreshin
           </section>
         </>}
         {editFollowing && <p className="hint">Use Only this meetup to change the participation mode, planning zone, or meeting link.</p>}
-        {editing && canReschedule && !series && <p className={scheduleEdit || noteEdit ? "notice" : "hint"} role="status">
-          {scheduleEdit && yesMayCarry(draft, base.draft)
-            ? "Saving this time change will return the meetup to Proposed. Some Yes replies may be kept. Other members will need to RSVP again."
-            : scheduleEdit ? "Saving these schedule or joining changes will return the meetup to Proposed. Members will need to RSVP again."
-            : noteEdit ? "Members who replied will see that the arrival note changed. Their replies are kept."
-            : "Changes to the schedule or joining details can require fresh replies. Title, description, and arrival note changes keep replies."}
-        </p>}
+        {editing && canReschedule && !series && <div role="status">
+          {scheduleEdit ? <Notice label="New replies needed"><p>
+            {yesMayCarry(draft, base.draft)
+              ? "Saving this time change will return the meetup to Proposed. Some Yes replies may be kept. Other members will need to RSVP again."
+              : "Saving these schedule or joining changes will return the meetup to Proposed. Members will need to RSVP again."}
+          </p></Notice>
+            : noteEdit ? <Notice label="Replies kept"><p>Members who replied will see that the arrival note changed. Their replies are kept.</p></Notice>
+            : <p className="hint">Changes to the schedule or joining details can require fresh replies. Title, description, and arrival note changes keep replies.</p>}
+        </div>}
         {editing && !canReschedule && <p className="hint">This edit is limited to the title and description.</p>}
         </fieldset>
         {reviewed && <MeetupSeriesEditReview review={reviewed.impact} following={editFollowing} />}

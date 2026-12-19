@@ -14,7 +14,7 @@ import {
   threadSchema,
 } from "#discussions/contracts";
 import type { Reply } from "#discussions/contracts";
-import { Avatar, Button, Chip, EmptyState, Field, InlineError, PageHeader } from "@folkstead/ui/controls";
+import { Avatar, Button, Chip, EmptyState, Field, InlineError, PageHeader, SectionHeading } from "@folkstead/ui/controls";
 import { chatPhotoQuote } from "@folkstead/contracts/chat";
 import { messagePlainText } from "@folkstead/contracts/message-markdown";
 import { api, formatNearPosted, formatNearPostedInline, NearTime, NoticeContext, UpdateNotice, useAction, useCreateOperation, useLivePage, useOlderPages, useRefreshedRead, useRefreshedResource, useUnsaved } from "#platform/web";
@@ -136,7 +136,7 @@ export function ConversationsPage({ community, initial }: {
       <div className="layout">
         {hasTopics ? <section className="panel discussion-list" aria-labelledby="recent-discussions" aria-busy={more.pending || refreshing}>
           <div className="discussion-list-heading">
-            <h2 className="anchor-target" id="recent-discussions" tabIndex={-1} ref={listHeading}>Recent Discussions</h2>
+            <SectionHeading><h2 className="anchor-target" id="recent-discussions" tabIndex={-1} ref={listHeading}>Recent Discussions</h2></SectionHeading>
             <Button variant="quiet" pending={refreshing} aria-disabled={refreshing} onClick={() => {
               if (refreshing) return;
               setAnnouncement("");
@@ -172,7 +172,7 @@ export function ConversationsPage({ community, initial }: {
         )}
         <section className="panel" aria-busy={pending}>
           <div className="discussion-form-heading">
-            <h2 className="anchor-target" id="start-discussion" tabIndex={-1}>Start a Discussion</h2>
+            <SectionHeading><h2 className="anchor-target" id="start-discussion" tabIndex={-1}>Start a Discussion</h2></SectionHeading>
             {hasTopics && <a href="#recent-discussions">Browse discussions</a>}
           </div>
           <form className="form-stack" data-release-editing={Boolean(title || body || photo.photo) || pending || undefined} onSubmit={submit}>
@@ -344,7 +344,7 @@ export function ThreadPage({ community, initial }: { community: Community; initi
         </div>}
       </article>
       {outcome && <section className="panel post" aria-labelledby="outcome-heading" data-mentions-you={outcome.mentionsYou || undefined}>
-        <h2 id="outcome-heading">Outcome</h2>
+        <SectionHeading><h2 id="outcome-heading">Outcome</h2></SectionHeading>
         <Author post={outcome} />
         <PostBody post={outcome} postPath={path + "/" + encodeURIComponent(outcome.id)} />
         <div className="post-actions outcome-actions">
@@ -355,7 +355,7 @@ export function ThreadPage({ community, initial }: { community: Community; initi
         {saveError("clear")}
       </section>}
       <section className="panel form-stack" aria-busy={pending || more.pending || jumping.pending}>
-        <h2 id={repliesHeadingId} tabIndex={-1} ref={repliesHeading}>Replies</h2>
+        <SectionHeading><h2 id={repliesHeadingId} tabIndex={-1} ref={repliesHeading}>Replies</h2></SectionHeading>
         {page.items.length ? <ul className="reply-list">
           {page.items.map((reply) => {
             const isOutcome = outcome?.id === reply.id;

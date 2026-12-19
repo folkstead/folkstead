@@ -6,7 +6,7 @@ import { communitySchema } from "@folkstead/contracts/community";
 import { acceptInvitationSchema, invitationPreviewSchema, invitationRegistrationSchema } from "#invitations/contracts";
 import { signInStatusSchema } from "@folkstead/contracts/account";
 import type { InvitationPreview } from "#invitations/contracts";
-import { Button, Field, InlineError, PageHeader } from "@folkstead/ui/controls";
+import { Button, Field, InlineError, PageHeader, SectionHeading } from "@folkstead/ui/controls";
 import { api, ApiError, CommunityPreview, flushSession, forgetAccount, jsonPost, SignOut, useAction } from "#platform/web";
 
 const admittedSchema = z.object({ slug: z.string() });
@@ -164,7 +164,7 @@ export function JoinPage({ token, preview, onJoined, enrollment = false }: {
             controlProps={{ name: "displayName", value: displayName, onChange: (event) => setDisplayName(event.target.value), required: true, maxLength: 60, disabled: pending }} />
           <hr className="rule" />
           <section className="join-guidelines">
-            <h2>Our Guidelines</h2>
+            <SectionHeading><h2>Our Guidelines</h2></SectionHeading>
             {needsRefresh ? <p>The community guidelines changed. Load the latest guidelines before joining.</p> : <p className="reading-text">{current.guidelines}</p>}
           </section>
           {/* Absent while the community has Chat off, so nothing describes Chat. */}

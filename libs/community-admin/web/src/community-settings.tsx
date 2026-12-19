@@ -7,8 +7,7 @@ import { chatHistoryAccessSchema, chatHistorySettingSchema, communityDetailsSche
 import type { ChatHistoryAccess, Community, CommunityDetails } from "@folkstead/contracts/community";
 import { celebrationSettingsSchema } from "#profile-dates/contracts";
 import type { CelebrationSettings } from "#profile-dates/contracts";
-import { Button, Field, InlineError, PageHeader } from "@folkstead/ui/controls";
-import { PanelHeading } from "@folkstead/ui/icons";
+import { Button, Field, InlineError, PageHeader, SectionHeading } from "@folkstead/ui/controls";
 import { api, ApiError, communityLogo, CommunityMark, communityPath, jsonPost, NoticeContext, useAction } from "#platform/web";
 import { AppearancePreview } from "./appearance-preview";
 import { invalidLogo, logoHint, logoTypes, ThemePicker, uploadCommunityLogo, validLogo } from "#communities/web";
@@ -105,7 +104,7 @@ export function ChatHistoryForm({ community, chatHistory }: { community: Communi
     event.preventDefault();
     if (draft && changed) action.save({ chatHistory: draft.value, expectedChatHistory: draft.expected });
   }}>
-    <PanelHeading icon="chat"><h2 id="chat-history-heading">Chat History</h2></PanelHeading>
+    <SectionHeading><h2 id="chat-history-heading">Chat History</h2></SectionHeading>
     <fieldset className="theme-field" disabled={action.pending}>
       <legend>Chat history for new members</legend>
       <div className="stack-tight">
@@ -198,7 +197,7 @@ export function TimeZoneForm({ community }: { community: Community }) {
     event.preventDefault();
     if (draft && changed) action.save({ timeZone: draft.value, expectedTimeZone: draft.expected });
   }}>
-    <PanelHeading icon="clock"><h2 id="time-zone-heading">Time Zone</h2></PanelHeading>
+    <SectionHeading><h2 id="time-zone-heading">Time Zone</h2></SectionHeading>
     <Field as="select" label="Community time zone" hint="Decides when a day starts for Chat’s scheduled posts, and is the starting zone for new Meetups."
       error={action.status.fields.timeZone?.[0]} controlProps={{
         name: "timeZone", value, disabled: action.pending,
@@ -297,7 +296,7 @@ function CommunityLogoForm({ community }: { community: Community }) {
   }
 
   return <form className="panel form-stack" aria-label="Community Logo" aria-busy={pending} data-release-editing={!!selection || pending || undefined} onSubmit={save}>
-    <h2>Community Logo</h2>
+    <SectionHeading><h2>Community Logo</h2></SectionHeading>
     <div className="logo-current">
       <CommunityMark name={community.name} logo={communityLogo(community)} />
       <p className="hint">{community.hasLogo ? "Current logo" : "No logo has been added."}</p>

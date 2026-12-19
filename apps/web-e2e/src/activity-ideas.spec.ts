@@ -58,7 +58,7 @@ test("a phone member organizes an activity idea and the desktop author sees the 
     const plan = card.getByRole("link", { name: "Create Meetup from idea" });
     await plan.focus();
     await phone.keyboard.press("Enter");
-    await expect(phone.getByRole("heading", { name: "From Activity Ideas" })).toBeVisible();
+    await expect(phone.getByText("From Activity Ideas", { exact: true })).toBeVisible();
     await expect(phone.getByLabel("Title", { exact: true })).toHaveValue(title);
     await expect(phone.getByLabel("Description", { exact: true })).toHaveValue(description);
     await expect(phone.getByLabel("Date and time", { exact: true })).toHaveValue("");

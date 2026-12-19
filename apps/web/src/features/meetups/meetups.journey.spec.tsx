@@ -437,6 +437,7 @@ it("edits the arrival note without asking for fresh replies and drops it for an 
   await interact(() => write("[name=arrivalNote]", "Look for the green flag."));
   expect(container.textContent).toContain("Members who replied will see that the arrival note changed. Their replies are kept.");
   expect(container.textContent).not.toContain("will return the meetup to Proposed");
+  expect(container.querySelector("form [role=status] .notice > .notice-status")?.textContent).toBe("Replies kept");
   await interact(() => select("mode", "online"));
   expect(container.querySelector("[name=arrivalNote]")).toBeNull();
   await interact(submit);
@@ -454,8 +455,14 @@ it("says some Yes replies may be kept only for a new time on the same day", asyn
   const everyone = "Saving these schedule or joining changes will return the meetup to Proposed. Members will need to RSVP again.";
   const start = element("[name=localStart]", HTMLInputElement).value;
   const location = element("[name=location]", HTMLInputElement).value;
+  const status = element("form [role=status]", HTMLElement);
+  expect(status.querySelector(".notice")).toBeNull();
   await interact(() => write("[name=localStart]", start.slice(0, 10) + "T12:34"));
   expect(container.textContent).toContain(kept);
+  // The live region was there before the change, so the label and the text are announced together, once.
+  expect(Array.from(container.querySelectorAll("form [role=status]"))).toEqual([status]);
+  expect(status.querySelector(".notice > .notice-status")?.textContent).toBe("New replies needed");
+  expect(status.textContent).toContain(kept);
   await interact(() => write("[name=location]", "Somewhere else"));
   expect(container.textContent).toContain(everyone);
   expect(container.textContent).not.toContain(kept);

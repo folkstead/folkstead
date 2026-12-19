@@ -60,12 +60,7 @@ export function Icon({ name, size = 20, className }: { name: IconName; size?: nu
   );
 }
 
-/** An icon in a tinted rounded square, for settings rows (md) and panel headings (sm). */
+/** An icon in a tinted rounded square, for settings rows (md) and smaller facts (sm). */
 export function IconTile({ name, size = "md" }: { name: IconName; size?: "md" | "sm" }) {
   return <span className="icon-tile" data-size={size} data-icon={name} aria-hidden="true"><Icon name={name} size={size === "sm" ? 18 : 20} /></span>;
-}
-
-/** A panel heading with a tinted icon tile beside it. Wrap the heading element: `<PanelHeading icon="calendar"><h2>…</h2></PanelHeading>`. */
-export function PanelHeading({ icon, children }: { icon: IconName; children: ReactNode }) {
-  return <div className="panel-heading"><IconTile name={icon} size="sm" />{children}</div>;
 }

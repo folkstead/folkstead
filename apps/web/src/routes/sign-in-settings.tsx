@@ -3,7 +3,7 @@ import { useContext, useState } from "react";
 import type { FormEvent } from "react";
 import { z } from "zod";
 import { contactEmailSchema, signInSettingsSchema, signInStatusSchema, usernameSchema } from "@folkstead/contracts/account";
-import { Button, Field, InlineError, Notice, PageHeader } from "@folkstead/ui/controls";
+import { Button, Field, InlineError, Notice, PageHeader, SectionHeading } from "@folkstead/ui/controls";
 import { api, ApiError, auth, browserPasskeys, formText, jsonPost, NoticeContext, useAction } from "#platform/web";
 import { passkeyAuth } from "../passkey-client";
 
@@ -127,13 +127,13 @@ export function SignInSettings({ current, token }: {
     <PageHeader title="Sign-in Methods">Manage how you sign in to Folkstead. Your communities don’t see these details.</PageHeader>
     <div className="stack">
       {token && !current.email && <section className="panel form-stack">
-        <h2>Verify Your Email</h2>
+        <SectionHeading><h2>Verify Your Email</h2></SectionHeading>
         <p>Confirm that you want to add this email address to your Folkstead account.</p>
         <InlineError>{error("verify")}</InlineError>
         <div><Button type="button" disabled={action.pending} pending={pending("verify")} onClick={verifyEmail}>Verify email</Button></div>
       </section>}
       <section className="panel form-stack">
-        <h2>Username</h2>
+        <SectionHeading><h2>Username</h2></SectionHeading>
         {current.username ? <p>{current.username}</p> : <form className="form-stack" onSubmit={(event) => change("username", event)}>
           <Field label="Username" hint="Use 3–32 letters, numbers, dashes, or underscores."
             controlProps={{ name: "username", autoComplete: "username", autoCapitalize: "none", spellCheck: false, required: true, maxLength: 128, disabled: action.pending }} />
@@ -143,18 +143,18 @@ export function SignInSettings({ current, token }: {
         </form>}
       </section>
       <section className="panel form-stack">
-        <h2>Email Address</h2>
+        <SectionHeading><h2>Email Address</h2></SectionHeading>
         {current.email ? <p>{current.email}</p> : <form className="form-stack" onSubmit={(event) => change("email", event)}>
           <p>A verified email lets you reset your password and join communities that require an address.</p>
           <Field label="Email address" controlProps={{ name: "email", type: "email", autoComplete: "email", required: true, maxLength: 254, disabled: action.pending }} />
           <Field label="Current password" controlProps={{ name: "password", type: "password", autoComplete: "current-password", required: true, maxLength: 128, disabled: action.pending }} />
           <InlineError>{error("email")}</InlineError>
           <div><Button type="submit" disabled={action.pending} pending={pending("email")}>Send verification email</Button></div>
-          {emailSent && <Notice role="status">Check your email for a verification link. Open it while signed in to this account.</Notice>}
+          {emailSent && <Notice label="Email sent" role="status">Check your email for a verification link. Open it while signed in to this account.</Notice>}
         </form>}
       </section>
       <section className="panel form-stack">
-        <h2>Passkeys</h2>
+        <SectionHeading><h2>Passkeys</h2></SectionHeading>
         {current.passkeys ? <>
           <p>Add a passkey on a second device or security key as a backup.</p>
           {current.passkeys.length > 0 && <ul className="item-rows">
@@ -175,7 +175,7 @@ export function SignInSettings({ current, token }: {
         </> : <p>Open Folkstead in a browser that supports passkeys to manage them.</p>}
       </section>
       <section className="panel form-stack">
-        <h2>Other Sessions</h2>
+        <SectionHeading><h2>Other Sessions</h2></SectionHeading>
         <p>Sign out everywhere else if you lose a device or security key.</p>
         <InlineError>{error("sessions")}</InlineError>
         <div><Button type="button" variant="secondary" disabled={action.pending} pending={pending("sessions")} onClick={endOtherSessions}>End other sessions</Button></div>

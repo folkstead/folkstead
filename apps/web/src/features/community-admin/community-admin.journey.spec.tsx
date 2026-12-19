@@ -167,9 +167,10 @@ it("gives Admin pages a breadcrumb link with a decorative chevron", async () => 
   expect(back?.textContent).toBe("Admin");
   expect(back?.parentElement?.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
   expect(container.querySelector(".eyebrow")?.textContent).toBe("Sunday Table");
-  const headings = Array.from(container.querySelectorAll(".panel-heading"), (heading) => [heading.querySelector("h2")?.textContent, heading.querySelector(".icon-tile")?.getAttribute("data-icon")]);
-  expect(headings).toEqual([["Notification Detail", "shield"], ["Daily Check-ins", "phone"], ["Joining the Community", "users"],
-    ["Community Visibility", "shield"], ["Chat History", "chat"], ["Direct Messages and Photos", "chat"], ["Profile Fields", "calendar"]]);
+  const headings = Array.from(container.querySelectorAll(".section-heading"));
+  expect(headings.map((heading) => heading.querySelector("h2")?.textContent)).toEqual(["Notification Detail", "Daily Check-ins", "Joining the Community",
+    "Community Visibility", "Chat History", "Direct Messages and Photos", "Profile Fields"]);
+  expect(headings.some((heading) => heading.querySelector("svg"))).toBe(false);
   expect(container.textContent).toContain("Text, Link, and Choice fields, such as Volunteer interests, are Community Visible: a member\u2019s details appear on their profile for Community Members only after they confirm, and they can save a draft first or leave the field blank.");
 });
 

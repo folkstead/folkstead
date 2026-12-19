@@ -119,7 +119,7 @@ test("opens the private dashboard, recovers from failed refreshes and discards a
   await expect(upcoming.getByRole("heading", { level: 3 })).toHaveText("Sunday, Jan 15, 2040");
   await expect(link.locator(".community-mark")).toHaveAttribute("data-theme", "clay");
   await expect(link.locator(".community-mark .mark")).toHaveText("D");
-  await expect(upcoming.locator(".dashboard-count")).toHaveText(/1\s*1 meetup/);
+  await expect(upcoming.locator(".section-heading-count")).toHaveText(/1\s*1 meetup/);
   await expect(link.locator(".chip")).toHaveCount(0);
   await expect(link).toHaveAttribute("href", `/c/${slug}/meetups/${id}`);
   await link.press("Enter");

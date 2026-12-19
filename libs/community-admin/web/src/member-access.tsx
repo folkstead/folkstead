@@ -6,7 +6,7 @@ import type { MemberAccessEntry, MemberAccessList, MemberRemovalReason } from "#
 import { hasAdminPermission } from "@folkstead/contracts/community";
 import type { Community } from "@folkstead/contracts/community";
 import { communityPasswordResetLinkSchema } from "@folkstead/contracts/account";
-import { Button, Chip, Field, InlineError, Segmented, Select } from "@folkstead/ui/controls";
+import { Avatar, Button, Chip, Field, InlineError, SectionHeading, Segmented, Select } from "@folkstead/ui/controls";
 import { accessDenied, api, apiAction, ApiError, communityPath, isNative, jsonPost, useAction } from "#platform/web";
 import { MemberReminderActions } from "./member-reminder-actions";
 
@@ -173,7 +173,7 @@ export function MemberAccess({ community, initial, setNotice, permissionsControl
     <section ref={section} className="panel form-stack member-access" aria-labelledby="member-access-heading" aria-busy={pending}>
       <div className="stack-tight">
         <div className="row member-access-header">
-          <h2 id="member-access-heading" ref={heading} tabIndex={-1}>Member Access</h2>
+          <SectionHeading><h2 id="member-access-heading" ref={heading} tabIndex={-1}>Member Access</h2></SectionHeading>
           {permissionsControl}
         </div>
         <p className="hint">{owner
@@ -199,7 +199,7 @@ export function MemberAccess({ community, initial, setNotice, permissionsControl
           return <li key={member.membershipId}>
             <div className="member-row">
               <div className="member-row-identity">
-                <span className="avatar" aria-hidden="true">{Array.from(member.displayName.trim())[0] ?? "?"}</span>
+                <Avatar name={member.displayName} />
                 <div className="stack-tight">
                   <strong className="item-title">{member.displayName}</strong>
                   <span className="hint">{roleLabels[member.role]}</span>

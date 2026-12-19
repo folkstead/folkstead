@@ -126,6 +126,8 @@ Rules:
   for emphasis and let links inherit the heading's size and weight.
 - Give loading titles the same role as the loaded content. Keep field-specific
   instructions and errors with the input.
+- Superseded in part by the [mobile redesign](mobile-redesign.md), Slice 1: the
+  section role for groups is now a 12px uppercase label.
 - Use the featured role (24px/700) for the next event on Home and Meetups,
   the section role (20px/700) for groups and the item role (17px/600) for
   Your Communities card headings. Keep 4px between a row title and its detail.
@@ -142,6 +144,10 @@ and community cards keep community names visible alongside their details.
 
 Rules:
 
+- Superseded in part by the [mobile redesign](mobile-redesign.md), Slice 1:
+  `.featured-surface` has a hairline edge and a 22px radius with no top edge,
+  `SectionHeading` replaces `.featured-label`, and the Next Meetup heading has
+  no calendar icon.
 - Use `.featured-surface` for the secondary fill and 1px primary top edge,
   `.featured-label` for the category and `.featured-title` for the event name.
 - Keep Home's Next Meetup h2 as the focus target after the last dismissal.

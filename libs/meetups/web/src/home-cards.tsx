@@ -2,8 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { useEffect } from "react";
 import type { z } from "zod";
 import type { meetupPrioritiesSchema } from "@folkstead/contracts/meetup";
-import { Button, InlineError, Skeleton, SkeletonRegion, SkeletonRows } from "@folkstead/ui/controls";
-import { Icon, PanelHeading } from "@folkstead/ui/icons";
+import { Button, InlineError, SectionHeading, Skeleton, SkeletonRegion, SkeletonRows } from "@folkstead/ui/controls";
 import { formatCountdown, formatNearStart, NearTime, rememberCount, skeletonCount } from "#platform/web";
 import type { HomeCardProps } from "#platform/web";
 import { MeetupUpdates } from "./meetup-updates";
@@ -20,9 +19,7 @@ export function NextMeetupCard({ community, load, onRetry, focusFallback }: Home
   const next = load.status === "ready" ? load.data.nextConfirmed : null;
   return (
     <section className="panel featured-surface community-home-next" aria-labelledby="community-home-next">
-      <h2 className="featured-label community-home-next-label" id="community-home-next" tabIndex={-1} ref={focusFallback}>
-        <Icon name="calendar" size={18} />Next Meetup
-      </h2>
+      <SectionHeading><h2 id="community-home-next" tabIndex={-1} ref={focusFallback}>Next Meetup</h2></SectionHeading>
       {load.status === "loading" && <SkeletonRegion className="stack-tight" label="Loading meetups">
         <p className="featured-title" aria-hidden="true"><Skeleton shape="inline" width="60%" /></p>
         <p aria-hidden="true"><Skeleton shape="inline" width="12rem" /></p>
@@ -62,7 +59,7 @@ export function NeedsYourReplyCard({ community, load }: HomeCardProps<MeetupPrio
   }, [count, id]);
   return (
     <section aria-labelledby="community-home-replies">
-      <PanelHeading icon="reply"><h2 id="community-home-replies">Needs Your Reply</h2></PanelHeading>
+      <SectionHeading><h2 id="community-home-replies">Needs Your Reply</h2></SectionHeading>
       {load.status === "loading" && <SkeletonRows label="Checking for replies you owe" count={skeletonCount("needs-your-reply", id)} />}
       {load.status === "error" && <p className="hint">Unavailable.</p>}
       {load.status === "ready" && (load.data.needsReply.length ? <ul className="item-rows">
@@ -85,7 +82,7 @@ export function IdeasGainingInterestCard({ community, load }: HomeCardProps<Meet
   const params = { slug: community.slug };
   return (
     <section aria-labelledby="community-home-activity-ideas">
-      <PanelHeading icon="lightbulb"><h2 id="community-home-activity-ideas">Ideas Gaining Interest</h2></PanelHeading>
+      <SectionHeading><h2 id="community-home-activity-ideas">Ideas Gaining Interest</h2></SectionHeading>
       <ul className="item-rows">
         {ideas.map(({ id, title, interestCount }) => (
           <li key={id}>

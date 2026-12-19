@@ -8,8 +8,12 @@ sees. Token values live in `libs/ui/src/tokens.css` and shared controls live in
 ## Visual Language
 
 - Use warm neutral surfaces and let the community palette supply the only
-  color. Accent color belongs on the main action, links, the current
-  navigation item, the community mark, the eyebrow, and one featured surface.
+  color. Accent color belongs on actions and status: the main action, links
+  in text, the current navigation item, counts, and status labels. The
+  community mark, the eyebrow, and one feature surface carry it too.
+- Titles are ink (`foreground`), also when they link. Show that a title links
+  with its card or row and with an underline on hover and focus.
+- Name a section with a small label, not a heading with an icon.
 - Keep chrome quiet. Navigation and account controls use text and spacing, not
   boxes. Content carries the emphasis.
 - Prefer one clear action to several equal ones. A view or panel has at most
@@ -31,9 +35,9 @@ Use tokens by role. Do not write literal colors in feature styles.
 | `muted` | Neutral hover, segmented tracks, chips, disabled fields |
 | `popover` | Menus and other floating surfaces |
 | `raised` | The current choice in a segmented switch, lifted above its `muted` track |
-| `secondary` | Accent-tinted surface: featured panel, preview, current item |
+| `secondary` | Accent-tinted surface: feature surface, preview, current item |
 | `foreground`, `muted-foreground` | Text and supporting text |
-| `primary`, `primary-foreground` | Main action, links, current navigation, marks |
+| `primary`, `primary-foreground` | Main action, links in text, current navigation, marks, status labels, counts, and the month on a date tile |
 | `border`, `border-strong` | Dividers and panel edges; boundaries of controls |
 | `destructive`, `destructive-surface` | Errors and destructive actions |
 | `success`, `success-surface` | Confirmations |
@@ -65,21 +69,24 @@ Use tokens by role. Do not write literal colors in feature styles.
 ## Typography
 
 Use the system sans for interface text and the brand wordmark, and the heading
-face for page titles and mark initials only. Use weights 400, 600, and 700.
+face for page titles, display lines, date tiles, and mark initials only. Use weights 400, 600, and 700.
 
 | Role | Element or class | Size / line height | Weight |
 | --- | --- | --- | --- |
 | Brand wordmark | `.brand` | 1.1875rem, system sans, tracking -0.025em | 700 |
 | Page title | `h1` | 1.75–2.125rem / 1.15, heading face | 700 |
+| Display | `.display`, one line that opens a page | 1.75rem / 1.15, heading face, tracking -0.015em | 700 |
 | Featured title | Next event on Home and Meetups | 1.5rem / 1.3 | 700 |
-| Section title | `h2` | 1.25rem / 1.3 | 700 |
-| Item title | `h3`, `.item-title` | 1.0625rem / 1.35 | 600 |
+| Section label | `SectionHeading` | 0.75rem / 1.4, muted, uppercase, tracking 0.08em | 700 |
+| Section title | `h2` outside `SectionHeading`, such as a dialog title or an owner's section name | 1.25rem / 1.3 | 700 |
+| Item title | `h3`, `.item-title` | 1.0625rem / 1.35, `foreground` | 600 |
 | Body | `p`, prose and essential facts | 1rem / 1.55 | 400 |
 | Label | Field name or compact category | 0.875rem / 1.4 | 600 |
 | Supporting text | `.hint` | 0.875rem / 1.5, muted | 400 |
 | Metadata | `.meta`, with tabular digits in time columns | 0.8125rem / 1.5, muted | 400 |
 | Caption | `.caption` for short counts and dividers | 0.75rem / 1.4 | 600 |
-| Eyebrow and notice status | `.eyebrow`, `.notice-status` | 0.8125rem, accent | 600 |
+| Eyebrow | `.eyebrow` | 0.8125rem, accent | 600 |
+| Notice status | `Notice` with a `label` | 0.75rem / 1.4, accent or `destructive`, uppercase, tracking 0.08em | 700 |
 | Button and back link | `.button`, `.back-link` | 0.9375rem | 600 |
 | Compact status and count chips | `.chip`, `.unread-count` | 0.75rem / 1.2 and 1 respectively | 600 |
 | Tab | Segmented switch or community navigation | 0.875–0.9375rem before the header shrinks | 600 |
@@ -87,12 +94,14 @@ face for page titles and mark initials only. Use weights 400, 600, and 700.
 - Use one `h1` per page and choose subsequent heading levels for the document
   outline. Links inherit the heading's size and weight.
 - Choose the visual role for the content. A community card on Your Communities
-  uses an `h2` with item type. On Home and Meetups, use the primary label
-  style for the category `h2` and featured type for the event `h3`. On Home,
+  uses an `h2` with item type. On Home and Meetups, use a section label for
+  the category `h2` and featured type for the event `h3`. On Home,
   show the start time in foreground body text. Match both skeleton lines
   to the loaded type roles and reserve the `h3` for a real event name.
 - Keep prose under about 65 characters per line.
 - Do not transform the case of names or content supplied by members or owners.
+  A section label and a notice status are uppercased by CSS, so write them in
+  the usual case and never put such text in them.
 - Keep text at 0.75rem or larger. Only bottom-bar labels may be smaller.
 - Text inputs use 1rem so phones do not zoom on focus.
 
@@ -130,16 +139,17 @@ face for page titles and mark initials only. Use weights 400, 600, and 700.
 | --- | --- | --- |
 | Canvas | The page | `background`, no edge |
 | Panel | A group read together | `card`, hairline edge, `--elevation-1`, 16px radius |
-| Featured panel | The next event on Home and Meetups, or the Highlight inside the Appearance preview | `secondary`, 1px `primary` top edge, no shadow |
+| Feature surface | The most urgent thing on the page: the next event on Home and Meetups, or the Highlight inside the Appearance preview | `.featured-surface`: `secondary`, hairline `primary` edge at 18%, 22px radius, no shadow |
 | Preview container | Sign-in, community previews and the outer Appearance sample | 3px `primary` top edge, no shadow. Use `secondary` except in Appearance, where the sample uses the selected mode's `background`. |
 | Inset | A sub-group inside a panel | `muted` or `secondary`, 10px radius, no edge |
-| Notice | A change or a decision the member should not miss | Tone surface (`secondary` or `destructive-surface`), hairline tone edge, 10px radius, no shadow |
+| Notice | A change or a decision the member should not miss | With a status label, an open row with no surface. A `danger` confirmation has `destructive-surface`, a hairline tone edge, and 16px radius. An update notice that floats over the page has `card` and `--elevation-2`. |
 | Floating | Menus and dialogs | `popover`, hairline edge, `--elevation-3` |
 | Toast | A brief save confirmation | Inverted `foreground` fill, no edge, `--elevation-3` |
 
 - Do not nest panels. Inside a panel, separate groups with a divider or an
   inset.
-- Use at most one featured panel in a page region.
+- A screen has at most one feature surface.
+- Buttons and text fields have a 12px radius (`--radius-control`).
 - `--elevation-2` is for surfaces that stay put while content moves under
   them, such as the Chat jump button, and for the hover state of a linked
   card.
@@ -184,6 +194,8 @@ need the same thing.
   the control. Put the label above the control and mark optional fields there.
   Put instructions needed to answer one field, such as a required format or
   who can see the answer, directly below that input. Put errors below the hint.
+  The control is 48px tall. An error has an icon beside its message and a 2px
+  `destructive` edge on the control, and neither moves the control's text.
   Keep guidance for the whole form in its introduction.
 - **Back link.** Use `BackLink` for the way back to a parent page: a chevron
   and "Back to" plus the destination's name in Title Case, such as "Back to
@@ -200,6 +212,16 @@ need the same thing.
   page's main action in the header actions; it wraps below the title on
   phones. A header has at most one action; link to secondary destinations
   from the content.
+- **Section headings.** Use `SectionHeading` around the `h2` or `h3` of every
+  section the product names. Write it in Title Case. `count` adds an accent
+  number with a label that says it in full, such as "3 meetups", and `link`
+  adds one link at the end. The heading element keeps its own `id`, `ref`, and
+  `tabIndex`, and its accessible name leaves out the count. Keep a plain
+  heading for text a member or owner wrote, and for a dialog's title.
+- **Date tiles.** Use `.calendar-tile` (46px, or 56px with
+  `.calendar-tile--lg`) for one event: the month in a filled `primary` band
+  over the day. Hide it from assistive technology beside a real `<time>`. A
+  list of events gets day headings instead, never both.
 - **Panels and rows.** Use `.panel` for groups and divided rows for lists.
   A row has a title, one line of supporting text or meta, and at most one
   trailing action or status. Use `.item-rows` for a list of linked rows. To
@@ -226,14 +248,16 @@ need the same thing.
   Neutral by default; use the accent, success, or danger tone only when the
   status needs it. Show unread items with an accent dot or count beside the
   title, plus text that says what is unread. Use `UnreadCount` for the
-  count and show 99+ above 99. Use `Chip` with `success` for a confirmed
+  count and show 99+ above 99. The badge is 18px with a ring in the color
+  behind it: `card`, unless its container sets `--badge-behind`. Use `Chip` with `success` for a confirmed
   state, `danger` for a cancelled one, and `accent` for the member's own
   choice.
 - **Notices.** Use `Notice` for an inline message about a change or a
-  decision: `info` for an update, `danger` for a cancellation or the
-  confirmation of a destructive action. Lead with a short status label, then
-  the item title as the link to its source. In an info notice use links and
-  `quiet` buttons. Do not nest notices.
+  decision. Give it a `label`, a word or two that says what happened, such as
+  "Schedule updated", then the item title as the link to its source. It is
+  then an open row, with `tone="danger"` for a cancellation. To confirm a
+  destructive action, use `tone="danger"` with no label, which keeps a
+  surface. Do not nest notices.
 - **View switches and tabs.** Use underlined tabs for destinations and a
   segmented switch for views of the same list. The current view is raised,
   not primary-filled. Use `Segmented` for a switch that changes a view in
@@ -241,15 +265,15 @@ need the same thing.
   its own URL, use links inside `nav.segmented` and mark the current one with
   `aria-current="page"`.
 - **Icon tiles.** Use `IconTile` for a decorative icon in a tinted square
-  beside a settings row (large) or, through `PanelHeading`, a panel heading
-  (small). Icons are `aria-hidden` and never replace the text. Do not add them
+  beside a settings row (large) or a fact (small). A profile section keeps the
+  small tile with the icon its owner chose. Section headings have none. Icons are `aria-hidden` and never replace the text. Do not add them
   to buttons, the desktop community tabs, member lists, or community cards. The
   community switcher's three platform links carry bare 20px muted icons.
-  On Home, give only **Next Meetup** a bare 18px calendar and keep the other
-  panel heading tiles. **Next Confirmed Meetup** on Meetups is text only. See
-  [Card icons](plans/visual-foundation.md#card-icons).
 - **Avatars and marks.** People are circles. Communities are rounded squares.
-  Fall back to the first letter of the name. Use the large avatar beside a
+  Without a photo, a person shows the first letters of the first and last
+  words of the name, or one letter for a single word, in capitals. Emoji and
+  punctuation are skipped unless the name has nothing else. A community mark
+  shows one letter. Use the large avatar beside a
   profile title.
 - **Choosing people.** Use a list of checkbox rows with each person's avatar
   and name, in place, under the control that opens it. Show who is selected

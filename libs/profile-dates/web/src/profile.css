@@ -4,7 +4,9 @@
 .profile-header-body { display: grid; gap: var(--space-2); min-width: 0; overflow-wrap: anywhere; }
 .profile-header-body > :is(.intro, .page-header) { margin-bottom: 0; }
 .profile-header .chip, .profile-section .profile-facts .chip { max-width: 100%; border-radius: var(--space-3); }
-.profile-section > .panel-heading { margin-bottom: 0; }
+/* An owner names the section and picks its icon, so it keeps its own words and icon instead of a section label. */
+.profile-section-heading { display: flex; align-items: center; gap: var(--space-3); }
+.profile-section-heading > h2 { min-width: 0; margin: 0; }
 .profile-subsection { gap: var(--space-3); }
 .profile-facts { margin: 0; }
 .profile-facts > div { padding-block: var(--space-3); }
@@ -26,7 +28,7 @@
 
 /* Profile photo */
 .profile-photo { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: var(--space-4); }
-.profile-photo h2, .photo-dialog h2 { margin: 0; }
+.profile-photo .section-heading, .photo-dialog h2 { margin: 0; }
 .photo-dialog { position: fixed; inset: 0; margin: auto; width: min(100% - 2rem, 26rem); max-height: 90dvh; padding: var(--space-4); overflow-y: auto; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--card); color: var(--foreground); box-shadow: var(--elevation-3); overscroll-behavior: contain; }
 .photo-dialog[open] { display: grid; gap: var(--space-3); align-content: start; }
 .photo-dialog::backdrop { background: rgb(0 0 0 / 55%); }

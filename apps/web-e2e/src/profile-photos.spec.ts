@@ -22,9 +22,9 @@ async function expectPhoto(avatar: Locator) {
   await expect.poll(() => image.evaluate((element) => element instanceof HTMLImageElement && element.complete ? element.naturalWidth : 0)).toBeGreaterThan(0);
 }
 
-async function expectInitial(avatar: Locator, initial: string) {
+async function expectInitial(avatar: Locator, initials: string) {
   await expect(avatar.locator("img")).toHaveCount(0);
-  await expect(avatar).toHaveText(initial);
+  await expect(avatar).toHaveText(initials);
 }
 
 async function openChat(page: Page) {
@@ -55,7 +55,7 @@ for (const viewport of viewports) {
       // Add a photo with a crop, using the keyboard on the zoom slider.
       await a.goto(`/c/${slug}/profile`);
       const group = a.getByRole("group", { name: "Profile Photo", exact: true });
-      await expectInitial(group.locator(".avatar"), "A");
+      await expectInitial(group.locator(".avatar"), "AA");
       await group.getByRole("button", { name: "Add photo", exact: true }).click();
       await a.getByLabel("Choose a profile photo").setInputFiles({ name: "ana.png", mimeType: "image/png", buffer: await portrait() });
       const crop = a.getByRole("dialog", { name: "Profile photo", exact: true });
@@ -87,7 +87,7 @@ for (const viewport of viewports) {
       const directory = a.getByRole("list", { name: "Members", exact: true });
       const own = directory.getByRole("listitem").filter({ hasText: "Ana Author" });
       await expectPhoto(own.locator(".avatar"));
-      await expectInitial(directory.getByRole("listitem").filter({ hasText: "Photo owner" }).locator(".avatar"), "P");
+      await expectInitial(directory.getByRole("listitem").filter({ hasText: "Photo owner" }).locator(".avatar"), "PO");
       await own.getByRole("link").click();
       await expect(a.getByRole("heading", { name: "Ana Author", level: 1 })).toBeVisible();
       await expectPhoto(a.locator(".profile-header .avatar"));
@@ -114,13 +114,13 @@ for (const viewport of viewports) {
       await a.goto(`/c/${slug}/profile`);
       await group.getByRole("button", { name: "Remove photo", exact: true }).click();
       await expect(a.getByText("Profile photo removed.", { exact: true })).toBeVisible();
-      await expectInitial(group.locator(".avatar"), "A");
+      await expectInitial(group.locator(".avatar"), "AA");
       await expect(group.getByRole("button", { name: "Add photo", exact: true })).toBeVisible();
 
       await b.reload();
       await expect(b.getByRole("heading", { name: "Community Chat", exact: true })).toBeVisible();
       const reloaded = b.getByRole("article").filter({ hasText: "Hello with a face" });
-      await expectInitial(reloaded.getByRole("button", { name: "View profile for Ana Author", exact: true }).locator(".avatar"), "A");
+      await expectInitial(reloaded.getByRole("button", { name: "View profile for Ana Author", exact: true }).locator(".avatar"), "AA");
     } finally {
       await Promise.all(contexts.map((context) => context.close()));
     }

@@ -6,7 +6,7 @@ import type { Community } from "@folkstead/contracts/community";
 import { meetupModeSchema, meetupTimeOptions } from "@folkstead/contracts/meetup";
 import type { CreateMeetup } from "@folkstead/contracts/meetup";
 import { createMeetupBallotSchema, meetupBallotMaxOptions } from "#meetups/contracts";
-import { Button, Field, InlineError, PageHeader } from "@folkstead/ui/controls";
+import { Button, Field, InlineError, PageHeader, SectionHeading } from "@folkstead/ui/controls";
 import { meetupAncestors } from "./meetup-ancestors";
 import { NoticeContext } from "#platform/web";
 import { SuggestedTimes } from "#usual-times/web";
@@ -134,7 +134,7 @@ export function BallotForm({ community }: { community: Community }) {
           <Field as="textarea" label="Description" error={fieldError("description")} controlProps={{ name: "description",
             value: draft.description, maxLength: 3_000, disabled, onChange: (event) => change("description", event.target.value) }} />
           <section className="form-stack meetup-form-group" aria-labelledby="ballot-when-heading" data-testid="ballot-times">
-            <h2 id="ballot-when-heading">When</h2>
+            <SectionHeading><h2 id="ballot-when-heading">When</h2></SectionHeading>
             <div className="meetup-fields">
               <Field label="Duration (minutes)" error={fieldError("durationMinutes")} controlProps={{ name: "durationMinutes", type: "number",
                 min: 1, max: 1440, value: draft.durationMinutes, required: true, disabled, onChange: (event) => change("durationMinutes", event.target.value) }} />
@@ -174,7 +174,7 @@ export function BallotForm({ community }: { community: Community }) {
             <p>The organizer sees how many members can make each time, not who chose it. In a small group, totals can sometimes reveal individual choices.</p>
           </section>
           <section className="form-stack meetup-form-group" aria-labelledby="ballot-participation-heading">
-            <h2 id="ballot-participation-heading">Participation</h2>
+            <SectionHeading><h2 id="ballot-participation-heading">Participation</h2></SectionHeading>
             <Field as="select" label="Participation mode" hint={joinHints[draft.mode]} error={fieldError("mode")} controlProps={{
               name: "mode", value: draft.mode, disabled,
               onChange: (event) => {

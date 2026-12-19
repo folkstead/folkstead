@@ -2,8 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { useId } from "react";
 import { hasFeature } from "@folkstead/contracts/features";
 import type { ChatUnreadSummary } from "#chat/contracts";
-import { Button, InlineError, Skeleton, SkeletonRegion, UnreadCount } from "@folkstead/ui/controls";
-import { PanelHeading } from "@folkstead/ui/icons";
+import { Button, InlineError, SectionHeading, Skeleton, SkeletonRegion, UnreadCount } from "@folkstead/ui/controls";
 import type { HomeCardProps } from "#platform/web";
 
 const displayLimit = 99;
@@ -30,7 +29,7 @@ export function UnreadFeeds({ community, load, onRetry }: HomeCardProps<ChatUnre
   const errorId = id + "-error";
   return (
     <section aria-labelledby="community-home-unread">
-      <PanelHeading icon="megaphone"><h2 id="community-home-unread">{shownFeeds.length === feeds.length ? "Announcements & Chat" : "Community Chat"}</h2></PanelHeading>
+      <SectionHeading><h2 id="community-home-unread">{shownFeeds.length === feeds.length ? "Announcements & Chat" : "Community Chat"}</h2></SectionHeading>
       <ul className="item-rows" aria-busy={load.status === "loading"}>
         {shownFeeds.map(({ feed, name, to, one, many }) => {
           const count = load.status === "ready" ? load.data[feed] : undefined;

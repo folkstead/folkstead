@@ -75,7 +75,7 @@ async function type(value: string) {
 describe("organizer", () => {
   it("lists each note with its author, keeping line breaks as text", async () => {
     await show({ role: "organizer", notes: [{ authorDisplayName: "Ana", body: "Lovely.\n<b>Thanks</b>", updatedAt: "2020-06-15T19:00:00.000Z" }] });
-    expect(text()).toContain("Private feedback");
+    expect(text()).toContain("Private Feedback");
     expect(text()).toContain("Only you can read feedback members send about this meetup.");
     expect(container.querySelector("h3")?.textContent).toBe("Ana");
     expect(container.querySelector(".reading-text")?.textContent).toBe("Lovely.\n<b>Thanks</b>");

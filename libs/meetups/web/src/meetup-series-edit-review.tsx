@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import type { MeetupSeriesEditPreview } from "@folkstead/contracts/meetup";
+import { SectionHeading } from "@folkstead/ui/controls";
 import { MeetupTime } from "./meetup-time";
 
 function renewal(count: number, mayCarry: boolean) {
@@ -15,7 +16,7 @@ export function MeetupSeriesEditReview({ review, following }: { review: MeetupSe
   const staleReplies = stale.reduce((total, date) => total + date.replyCount, 0);
   const overrides = review.dates.filter((date) => date.overridden.length > 0).length;
   return <section className="stack-tight meetup-review" aria-labelledby="meetup-edit-review">
-    <h2 id="meetup-edit-review" ref={heading} tabIndex={-1}>Review Meetup Changes</h2>
+    <SectionHeading><h2 id="meetup-edit-review" ref={heading} tabIndex={-1}>Review Meetup Changes</h2></SectionHeading>
     {following && <p className="hint">Saved dates and up to eight weeks of upcoming dates are shown. The changes apply from this date in the series schedule.</p>}
     {cancellations > 0 && <p>{cancellations} {cancellations === 1 ? "saved meetup will be cancelled." : "saved meetups will be cancelled."}</p>}
     {staleReplies > 0 && <p>{renewal(staleReplies, stale.some((date) => date.yesMayCarry && date.replyCount > 0))}</p>}

@@ -259,7 +259,7 @@ function IdeaCard({ idea, community, blocked, refresh, detail, onConflict, onClo
         {canClose && <Button type="button" variant="quiet" ref={close} disabled={disabled || confirmClose}
           onClick={() => setClosingVersion(version)}>Close idea</Button>}
       </div>
-      {confirmClose && <Notice className="stack-tight">
+      {confirmClose && <Notice tone="danger" className="stack-tight">
         <p>Close “{title}”? Members won’t be able to offer to organize or show interest.</p>
         <div className="row">
           <Button variant="quiet" ref={keepOpen} disabled={disabled} onClick={() => {

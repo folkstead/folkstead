@@ -2,9 +2,7 @@ import { Link, useRouter } from "@tanstack/react-router";
 import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import { communitiesDashboardSchema, dashboardMeetupLimit } from "#communities/contracts";
 import type { CommunitiesDashboard, DashboardMeetup, DashboardUnreadCommunities } from "#communities/contracts";
-import { BackLink, Button, ChevronIcon, Chip, EmptyState, InlineError, PageHeader, Skeleton, SkeletonList, SkeletonRegion } from "@folkstead/ui/controls";
-import { PanelHeading } from "@folkstead/ui/icons";
-import type { IconName } from "@folkstead/ui/icons";
+import { BackLink, Button, ChevronIcon, Chip, EmptyState, InlineError, PageHeader, SectionHeading, Skeleton, SkeletonList, SkeletonRegion } from "@folkstead/ui/controls";
 import { api, ApiError, CommunityMark, communityLogo, groupByDay, localZone, rememberCount, sessionSchema, skeletonCount, useNow } from "#platform/web";
 /**
  * `refreshing` keeps the last data on screen while a newer copy loads; a skeleton shows only when there is none.
@@ -21,13 +19,8 @@ function keepData(load: DashboardLoad): DashboardLoad {
 }
 const dashboardPath = "/api/me/communities/dashboard";
 
-function SectionCount({ count, singular, plural }: { count: number; singular: string; plural: string }) {
-  return (
-    <Chip className="dashboard-count">
-      <span aria-hidden="true">{count}</span>
-      <span className="sr-only">{count} {count === 1 ? singular : plural}</span>
-    </Chip>
-  );
+function sectionCount(count: number | undefined, singular: string, plural: string) {
+  return count ? { value: count, label: `${count} ${count === 1 ? singular : plural}` } : undefined;
 }
 
 /** The community's own mark in its palette, as in the community switcher. */
@@ -40,9 +33,8 @@ function RowMark({ row }: { row: DashboardUnreadCommunities[number] }) {
   );
 }
 
-function MeetupSection({ id, icon, title, entries, empty, busy, reply }: {
+function MeetupSection({ id, title, entries, empty, busy, reply }: {
   id: string;
-  icon: IconName;
   title: string;
   /** Undefined while the dashboard loads. */
   entries: DashboardMeetup[] | undefined;
@@ -54,17 +46,11 @@ function MeetupSection({ id, icon, title, entries, empty, busy, reply }: {
   const zone = localZone();
   const now = useNow();
   const time = new Intl.DateTimeFormat(undefined, { timeZone: zone, hour: "numeric", minute: "2-digit" });
-  const month = new Intl.DateTimeFormat(undefined, { timeZone: zone, month: "short" });
-  const day = new Intl.DateTimeFormat(undefined, { timeZone: zone, day: "numeric" });
   return (
     <section className="stack-tight" aria-labelledby={id} aria-busy={busy || undefined}>
-      <PanelHeading icon={icon}>
-        <h2 id={id}>{title}</h2>
-        {entries?.length ? <SectionCount count={entries.length} singular="meetup" plural="meetups" /> : undefined}
-      </PanelHeading>
+      <SectionHeading count={sectionCount(entries?.length, "meetup", "meetups")}><h2 id={id}>{title}</h2></SectionHeading>
       {entries === undefined ? <SkeletonList label={`Loading ${title.toLowerCase()}`} count={skeletonCount(id, undefined, dashboardMeetupLimit)} className="item-rows dashboard-rows">
         {(index) => <a aria-hidden="true" className="dashboard-row dashboard-row--meetup">
-          <span className="dashboard-date"><Skeleton width={42} height={46} /></span>
           <span className="community-mark"><Skeleton width={24} height={24} /></span>
           <span className="dashboard-row-body">
             <span className="item-title"><Skeleton shape="inline" width={index % 2 ? "45%" : "60%"} /></span>
@@ -77,28 +63,19 @@ function MeetupSection({ id, icon, title, entries, empty, busy, reply }: {
           <Fragment key={index}>
             <h3 className="dashboard-day caption">{heading}</h3>
             <ul className="item-rows dashboard-rows">
-              {rows.map((row) => {
-                const start = new Date(row.startAt);
-                return (
-                  <li key={row.id}>
-                    <Link className="dashboard-row dashboard-row--meetup" to="/c/$slug/meetups/$meetupId" params={{ slug: row.communitySlug, meetupId: row.id }}>
-                      <span className="dashboard-date" data-theme={row.communityTheme} aria-hidden="true">
-                        <span className="calendar-tile">
-                          <span className="calendar-tile-month">{month.format(start)}</span>
-                          <span className="calendar-tile-day">{day.format(start)}</span>
-                        </span>
-                      </span>
-                      <RowMark row={row} />
-                      <span className="dashboard-row-body">
-                        <span className="item-title">{row.title}</span>
-                        <span className="meta">{row.communityName}</span>
-                      </span>
-                      <time className="dashboard-time meta" dateTime={row.startAt}>{time.format(start)}</time>
-                      {reply && <Chip tone="accent">Reply</Chip>}
-                    </Link>
-                  </li>
-                );
-              })}
+              {rows.map((row) => (
+                <li key={row.id}>
+                  <Link className="dashboard-row dashboard-row--meetup" to="/c/$slug/meetups/$meetupId" params={{ slug: row.communitySlug, meetupId: row.id }}>
+                    <RowMark row={row} />
+                    <span className="dashboard-row-body">
+                      <span className="item-title">{row.title}</span>
+                      <span className="meta">{row.communityName}</span>
+                    </span>
+                    <time className="dashboard-time meta" dateTime={row.startAt}>{time.format(new Date(row.startAt))}</time>
+                    {reply && <Chip tone="accent">Reply</Chip>}
+                  </Link>
+                </li>
+              ))}
             </ul>
           </Fragment>
         ))}
@@ -107,9 +84,8 @@ function MeetupSection({ id, icon, title, entries, empty, busy, reply }: {
   );
 }
 
-function UnreadSection({ id, icon, feedName, to, unread, busy }: {
+function UnreadSection({ id, feedName, to, unread, busy }: {
   id: string;
-  icon: IconName;
   feedName: "Announcements" | "Community Chat";
   to: "/c/$slug/chat/announcements" | "/c/$slug/chat";
   /** Undefined while the dashboard loads. */
@@ -118,10 +94,7 @@ function UnreadSection({ id, icon, feedName, to, unread, busy }: {
 }) {
   return (
     <section className="stack-tight" aria-labelledby={id} aria-busy={busy || undefined}>
-      <PanelHeading icon={icon}>
-        <h2 id={id}>Unread {feedName}</h2>
-        {unread?.length ? <SectionCount count={unread.length} singular="community" plural="communities" /> : undefined}
-      </PanelHeading>
+      <SectionHeading count={sectionCount(unread?.length, "community", "communities")}><h2 id={id}>Unread {feedName}</h2></SectionHeading>
       {unread === undefined ? <SkeletonList label={`Loading unread ${feedName.toLowerCase()}`} count={skeletonCount(id, undefined)} className="item-rows dashboard-rows">
         {(index) => <a aria-hidden="true" className="dashboard-row">
           <span className="community-mark"><Skeleton width={28} height={28} /></span>
@@ -246,14 +219,14 @@ export function CommunitiesDashboardPage({ accountId }: { accountId: string }) {
       )}
       {(holding || data?.hasCommunities) && <div className="stack dashboard-grid" aria-hidden={holding || undefined}>
         <div className="panel dashboard-upcoming">
-          <MeetupSection id="upcoming-meetups" icon="calendar" title="Upcoming Meetups" entries={data?.upcoming} empty="No upcoming meetups." busy={refreshing} />
+          <MeetupSection id="upcoming-meetups" title="Upcoming Meetups" entries={data?.upcoming} empty="No upcoming meetups." busy={refreshing} />
         </div>
         <div className="panel panel--accent-top dashboard-replies">
-          <MeetupSection id="needs-your-reply" icon="reply" title="Needs Your Reply" entries={data?.needsReply} empty="No meetups need your reply." busy={refreshing} reply />
+          <MeetupSection id="needs-your-reply" title="Needs Your Reply" entries={data?.needsReply} empty="No meetups need your reply." busy={refreshing} reply />
         </div>
         <div className="panel stack panel-groups dashboard-unread">
-          <UnreadSection id="unread-announcements" icon="megaphone" feedName="Announcements" to="/c/$slug/chat/announcements" unread={data?.unreadAnnouncements} busy={refreshing} />
-          <UnreadSection id="unread-community-chat" icon="chat" feedName="Community Chat" to="/c/$slug/chat" unread={data?.unreadCommunityChat} busy={refreshing} />
+          <UnreadSection id="unread-announcements" feedName="Announcements" to="/c/$slug/chat/announcements" unread={data?.unreadAnnouncements} busy={refreshing} />
+          <UnreadSection id="unread-community-chat" feedName="Community Chat" to="/c/$slug/chat" unread={data?.unreadCommunityChat} busy={refreshing} />
         </div>
       </div>}
     </>

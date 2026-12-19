@@ -4,7 +4,7 @@ import type { Community } from "@folkstead/contracts/community";
 import { availableToCallSettingSchema, saveAvailableToCallSchema } from "#usual-times/contracts";
 import type { AvailableToCallSetting as Setting } from "#usual-times/contracts";
 import type { MemberSettingPart } from "#platform/web";
-import { InlineError } from "@folkstead/ui/controls";
+import { InlineError, SectionHeading } from "@folkstead/ui/controls";
 import { accessDenied, api, ApiError, communityPath, NoticeContext, useAction } from "#platform/web";
 import { deviceTimeZone, putJson } from "./use-usual-times-save";
 
@@ -49,7 +49,7 @@ export function AvailableToCallSetting({ community, initial, onAccessDenied }: {
 
   return (
     <section className="panel stack" aria-busy={action.pending}>
-      <h2>Available to Call</h2>
+      <SectionHeading><h2>Available to Call</h2></SectionHeading>
       <label className="check-row">
         <input type="checkbox" checked={setting.on} disabled={action.pending || blockedOn} onChange={(event) => change(event.target.checked)} />
         Show when I’m available to call

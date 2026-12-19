@@ -61,13 +61,10 @@ export function MeetupNoticeCard({ notice, community, stale, onDismissed, onDeni
   }
 
   return (
-    <Notice asChild tone={change.kind === "cancelled" ? "danger" : "info"}>
+    <Notice asChild tone={change.kind === "cancelled" ? "danger" : "info"} label={status}>
       <article className="meetup-notice">
         <div className="meetup-notice-heading">
-          <div>
-            <p className="notice-status">{status}</p>
-            <h3><Link to="/c/$slug/meetups/$meetupId" params={params}>{notice.title}</Link></h3>
-          </div>
+          <h3><Link to="/c/$slug/meetups/$meetupId" params={params}>{notice.title}</Link></h3>
           <Button variant="quiet" type="button" className="meetup-notice-dismiss" aria-label={`Dismiss change for ${notice.title}`}
             pending={action.pending} disabled={stale} onClick={dismiss}>
             <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M4 4l8 8M12 4l-8 8" /></svg>

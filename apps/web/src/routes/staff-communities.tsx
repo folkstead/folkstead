@@ -4,7 +4,7 @@ import { featureAvailabilityLabels, featureAvailabilitySchema, featureLockReason
 import type { FeatureAvailability } from "@folkstead/contracts/features";
 import { staffCommunityDetailSchema, staffCommunityListSchema } from "@folkstead/contracts/staff-communities";
 import type { StaffCommunityChange, StaffCommunityDetail, StaffCommunityList } from "@folkstead/contracts/staff-communities";
-import { BackLink, Field, PageHeader } from "@folkstead/ui/controls";
+import { BackLink, Field, PageHeader, SectionHeading } from "@folkstead/ui/controls";
 import { SettingsSave, useSettingsSave } from "#community-admin/web";
 import { api, routeResourceError } from "#platform/web";
 
@@ -97,7 +97,7 @@ export function StaffCommunityPage({ detail }: { detail: StaffCommunityDetail })
       <SettingsSave {...action} changed={changed} />
     </form>
     <section className="stack" aria-labelledby="staff-community-changes">
-      <h2 id="staff-community-changes">Recent Changes</h2>
+      <SectionHeading><h2 id="staff-community-changes">Recent Changes</h2></SectionHeading>
       {detail.changes.length === 0 ? <p className="hint">No changes yet.</p> : <ul className="stack-tight">
         {detail.changes.map((change) => <li key={change.id}>
           <p>{describe(change)}</p>

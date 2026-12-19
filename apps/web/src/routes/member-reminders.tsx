@@ -2,8 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { useRef } from "react";
 import type { RefObject } from "react";
 import type { MemberReminder } from "@folkstead/contracts/member-reminders";
-import { Button, InlineError } from "@folkstead/ui/controls";
-import { PanelHeading } from "@folkstead/ui/icons";
+import { Button, InlineError, SectionHeading } from "@folkstead/ui/controls";
 import { accessDenied, apiAction, communityPath, useAction } from "#platform/web";
 
 const titles = { "profile-photo": "Add a profile photo", "usual-times": "Review your usual times" };
@@ -19,7 +18,7 @@ export function MemberReminders({ communityId, slug, reminders, fallback, onDism
   const heading = useRef<HTMLHeadingElement>(null);
   if (!reminders.length) return null;
   return <section className="panel stack" aria-labelledby="home-member-reminders">
-    <PanelHeading icon="list"><h2 id="home-member-reminders" ref={heading} tabIndex={-1}>Reminders for You</h2></PanelHeading>
+    <SectionHeading><h2 id="home-member-reminders" ref={heading} tabIndex={-1}>Reminders for You</h2></SectionHeading>
     <ul className="item-rows">
       {reminders.map((reminder) => <ReminderRow key={reminder.id} reminder={reminder} communityId={communityId} slug={slug}
         onDenied={onDenied} onDismissed={(id, restoreFocus) => {

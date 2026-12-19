@@ -1,8 +1,7 @@
 import { meetupReminderLeadTimes } from "@folkstead/contracts/notifications";
 import type { CheckInTimes, MeetupReminderMinutes, NotificationCategories } from "@folkstead/contracts/notifications";
 import { useContext } from "react";
-import { Button, Chip, Field, InlineError, Spinner } from "@folkstead/ui/controls";
-import { PanelHeading } from "@folkstead/ui/icons";
+import { Button, Chip, Field, InlineError, SectionHeading, Spinner } from "@folkstead/ui/controls";
 import { NoticeContext, useAction, useLoad } from "#platform/web";
 import { loadBrowserPush, turnPushOff, turnPushOn } from "./browser-push";
 import { DeviceCheckIns } from "./device-check-ins";
@@ -80,7 +79,7 @@ export function DeviceNotifications({ mode, hasCheckIns }: { mode: "available" |
 
   return <section className="panel form-stack" aria-labelledby="notification-device-heading" aria-busy={busy || undefined}>
     <div className="notification-pair">
-      <PanelHeading icon="phone"><h2 id="notification-device-heading">This Device</h2></PanelHeading>
+      <SectionHeading><h2 id="notification-device-heading">This Device</h2></SectionHeading>
       <div className="notification-status">
         {busy && !current ? <Spinner label="Preparing device notifications" /> : reason ? <Chip>{reason === "blocked" ? "Blocked" : "Unavailable"}</Chip>
           : current && <Chip tone={enabled ? "success" : undefined}>{enabled ? "On" : "Off"}</Chip>}

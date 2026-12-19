@@ -1,8 +1,7 @@
 import { useContext, useId, useState } from "react";
 import { effectiveNotificationDetail, notificationDetails, notificationDetailSchema, notificationPreferencesSchema } from "@folkstead/contracts/notifications";
 import type { NotificationCommunity, NotificationPreferencesUpdate } from "@folkstead/contracts/notifications";
-import { Field, InlineError, Spinner } from "@folkstead/ui/controls";
-import { PanelHeading } from "@folkstead/ui/icons";
+import { Field, InlineError, SectionHeading, Spinner } from "@folkstead/ui/controls";
 import { api, ApiError, CommunityMark, communityPath, jsonPost, NoticeContext, NotificationSample, notificationDetailDescriptions, notificationDetailLabels, useAction } from "#platform/web";
 
 const feedMutes = [
@@ -12,7 +11,7 @@ const feedMutes = [
 
 export function CommunityNotifications({ communities }: { communities: NotificationCommunity[] }) {
   return <section className="panel form-stack" aria-labelledby="notification-communities-heading">
-    <PanelHeading icon="users"><h2 id="notification-communities-heading">Your Communities</h2></PanelHeading>
+    <SectionHeading><h2 id="notification-communities-heading">Your Communities</h2></SectionHeading>
     <p className="hint">Mute a community or choose what appears on your lock screen. These settings apply to all your devices, even if alerts are off here.</p>
     {communities.length ? <ul className="notification-communities">
       {communities.map((community) => <CommunityPreferences key={community.id} initial={community} />)}

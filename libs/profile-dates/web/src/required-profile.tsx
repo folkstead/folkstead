@@ -4,8 +4,7 @@ import type { ReactNode } from "react";
 import type { Community } from "@folkstead/contracts/community";
 import { requiredProfileSchema } from "#profile-dates/contracts";
 import type { SelfProfileDates } from "#profile-dates/contracts";
-import { Button, InlineError, Notice } from "@folkstead/ui/controls";
-import { PanelHeading } from "@folkstead/ui/icons";
+import { Button, InlineError, Notice, SectionHeading } from "@folkstead/ui/controls";
 import { accessDenied, api, apiAction, communityPath, jsonPost, useAction, useLoad } from "#platform/web";
 
 const list = new Intl.ListFormat("en", { style: "long", type: "conjunction" });
@@ -37,7 +36,7 @@ export function missingSummary(names: string[]) {
 /** The persistent prompt: it cannot be dismissed and goes away once every required field has a value. */
 export function RequiredPrompt({ names, children }: { names: string[]; children?: ReactNode }) {
   if (names.length === 0) return null;
-  return <Notice role="group" aria-label="Required profile fields">
+  return <Notice label="Required" role="group" aria-label="Required profile fields">
     <p>Your community asks every member to complete {names.length === 1 ? "this detail" : "these details"}: {missingSummary(names)}.</p>
     {children}
   </Notice>;
@@ -81,7 +80,7 @@ export function RequiredProfileCard({ community }: { community: Community }): Re
     }, "We couldn’t save that. Try again.");
   }
   return <section className="panel stack-tight" aria-labelledby="community-home-required" aria-busy={action.pending}>
-    <PanelHeading icon="info"><h2 id="community-home-required">Complete Your Profile</h2></PanelHeading>
+    <SectionHeading><h2 id="community-home-required">Complete Your Profile</h2></SectionHeading>
     <p>{community.name} asks every member to add: {missingSummary(missing.map(({ name }) => name))}.</p>
     <InlineError>{action.status.message}</InlineError>
     <div className="row">

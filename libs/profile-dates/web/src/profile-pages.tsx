@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { memberSharingSchema } from "@folkstead/contracts/community";
 import type { Community, MemberSharing } from "@folkstead/contracts/community";
+import { SectionHeading } from "@folkstead/ui/controls";
 import { selfProfileDatesSchema } from "#profile-dates/contracts";
 import { api, communityPath, PrivacySetting } from "#platform/web";
 
@@ -20,7 +21,7 @@ export function ProfilePrivacy({ community, initial, onAccessDenied, children }:
   children: ReactNode;
 }) {
   return <section id="privacy" className="panel stack">
-    <h2>Privacy</h2>
+    <SectionHeading><h2>Privacy</h2></SectionHeading>
     <PrivacySetting path={sharingPath(community.id)} name="showMemberSince" initial={initial} onAccessDenied={onAccessDenied}
       label="Show when I joined this community"
       hint={`Members of ${community.name} can see the month and year you joined on your profile.`}

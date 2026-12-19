@@ -2,8 +2,7 @@ import { useRouter } from "@tanstack/react-router";
 import { useState } from "react";
 import { adminPermissionsSchema } from "@folkstead/contracts/community";
 import type { AdminPermission, AdminPermissions, Community } from "@folkstead/contracts/community";
-import { Button, InlineError, Spinner } from "@folkstead/ui/controls";
-import { PanelHeading } from "@folkstead/ui/icons";
+import { Button, InlineError, SectionHeading, Spinner } from "@folkstead/ui/controls";
 import { accessDenied, api, ApiError, communityPath, jsonPost, useAction, useLoad } from "#platform/web";
 
 const permissions: ReadonlyArray<{ key: AdminPermission; label: string }> = [
@@ -45,7 +44,7 @@ export function AdminPermissionsPanel({ community, setNotice }: { community: Com
   }
 
   return <section id="admin-permissions-panel" className="panel form-stack" aria-labelledby="admin-permissions-heading">
-    <PanelHeading icon="shield"><h2 id="admin-permissions-heading">Admin Permissions</h2></PanelHeading>
+    <SectionHeading><h2 id="admin-permissions-heading">Admin Permissions</h2></SectionHeading>
     <p className="hint">These choices apply to every admin in {community.name}. Only you can change them or appoint admins.</p>
     <fieldset className="theme-field admin-permission-options" aria-label="Admin permissions"
       disabled={!current || action.pending || load.reloading || load.state.status !== "ready"}

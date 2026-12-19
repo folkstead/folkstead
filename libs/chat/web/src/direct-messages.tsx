@@ -8,7 +8,7 @@ import {
 } from "#direct-messages/contracts";
 import type { DirectConversation, DirectMessage, DirectMessagePage } from "#direct-messages/contracts";
 import type { MemberDirectory } from "#members/contracts";
-import { Button, ChevronIcon, EmptyState, Field, InlineError, Notice, PageHeader, Skeleton, SkeletonList, Spinner } from "@folkstead/ui/controls";
+import { Avatar, Button, ChevronIcon, EmptyState, Field, InlineError, Notice, PageHeader, Skeleton, SkeletonList, Spinner } from "@folkstead/ui/controls";
 import { accessDenied, api, ApiError, communityPath, NoticeContext, skeletonCount, useCreateOperation } from "#platform/web";
 import { clientLink, conversationUrl, messagesUrl } from "./chat-links";
 import { ConversationLink, NewMessageLink, conversationName } from "./chat-rail";
@@ -169,13 +169,13 @@ function ComposerNotice({ community, conversation, onChanged }: {
     }
   }
   if (conversation.blockedByMe) {
-    return <Notice className="chat-dm-notice" role="status" aria-busy={pending}>
+    return <Notice label="Blocked" className="chat-dm-notice" role="status" aria-busy={pending}>
       <p>You blocked {name}.</p>
       <div className="row"><Button type="button" variant="secondary" pending={pending} onClick={() => void unblock()}>Unblock</Button></div>
       <InlineError>{error}</InlineError>
     </Notice>;
   }
-  return <Notice className="chat-dm-notice" role="status">
+  return <Notice label="Read only" className="chat-dm-notice" role="status">
     <p>{cannotSendNotice}</p>
   </Notice>;
 }
@@ -341,7 +341,7 @@ export function NewMessagePage({ community, directory, navigate }: { community: 
               : <ul className="chat-dm-items" aria-label="Members">
                 {shown.map((member) => <li key={member.membershipId}>
                   <button type="button" className="chat-dm-pick" aria-disabled={opener.pending !== undefined} onClick={() => { if (opener.pending === undefined) void opener.open(member.membershipId); }}>
-                    <span className="avatar" aria-hidden="true">{Array.from(member.displayName.trim())[0] ?? "?"}</span>
+                    <Avatar name={member.displayName} />
                     <span className="chat-dm-name">{member.displayName}</span>
                     <span className="chat-dm-pending">{opener.pending === member.membershipId && <Spinner label="Opening conversation" />}</span>
                   </button>

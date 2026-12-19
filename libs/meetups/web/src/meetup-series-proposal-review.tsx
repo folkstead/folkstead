@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from "react";
 import type { MeetupSeriesProposal, MeetupSeriesProposalPreview } from "@folkstead/contracts/meetup";
-import { Button } from "@folkstead/ui/controls";
+import { Button, SectionHeading } from "@folkstead/ui/controls";
 
 const dayOptions: Intl.DateTimeFormatOptions = { weekday: "short", month: "short", day: "numeric", year: "numeric" };
 const clockOptions: Intl.DateTimeFormatOptions = { hour: "numeric", minute: "2-digit" };
@@ -46,7 +46,7 @@ export function MeetupSeriesProposalReview({ input, review, disabled }: {
   }
 
   return <section className="stack-tight meetup-review meetup-form-group meetup-proposal-review" aria-labelledby={headingId}>
-    <h2 id={headingId} ref={heading} tabIndex={-1}>Review Meetup Dates</h2>
+    <SectionHeading><h2 id={headingId} ref={heading} tabIndex={-1}>Review Meetup Dates</h2></SectionHeading>
     <p><strong>Every {frequency === "daily" ? "day" : localWeekday.format(firstWallTime)} at {wallClock.format(firstWallTime)} · {planningZone}</strong></p>
     <p className="hint">{endDate ? "Ends on " + endDay.format(new Date(endDate + "T00:00Z")) : "No end date"} · {review.dates.length} {review.dates.length === 1 ? "date" : "dates"} in the first eight weeks</p>
     {hiddenClockChanges.length > 0 && <p className="hint">
