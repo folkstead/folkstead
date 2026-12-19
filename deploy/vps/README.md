@@ -121,10 +121,13 @@ the `folkstead` group so the app can read them. The data directory belongs to
 `folkstead:folkstead-data`, mode `2770`, with `folkstead` and
 `folkstead-backup` in that group. The service's `UMask=0007` allows group
 access to its data. The IPv4 egress rules match the three Folkstead socket
-owners and restrict them to loopback replies on 3082, the local DNS stub,
-and public TCP 443/465. The app unit limits outbound address families to
-IPv4. Keep that same restriction on future Folkstead services that depend
-on this policy.
+owners and allow loopback replies from port 3082, the local DNS stub, and
+public TCP 443/465. Among these accounts, only `folkstead-deploy` can open a
+new loopback connection to `127.0.0.1:3082` for the activator's readiness
+probes. The table rejects all other new connections to loopback services from
+these accounts, apart from DNS through the stub.
+The app unit limits outbound address families to IPv4. Keep that same
+restriction on future Folkstead services that depend on this policy.
 
 ## 3. Configure ordinary mode
 
@@ -261,6 +264,19 @@ diff -u "$baseline/emotiona-units" "$baseline/emotiona-units.after"
 The Node tree can contain symlinks. Check their ownership along with the other
 entries. Linux ignores symlink mode bits, so apply the mode check to the other
 entries and test effective write access as each Folkstead account.
+
+After loading the table, verify the activator's loopback access as its own user.
+
+```bash
+sudo -u folkstead-deploy curl -sS -o /dev/null --max-time 3 http://127.0.0.1:3082/
+```
+
+Expect success when the app is serving. Before the first release, the service is
+stopped and a connection refused error confirms the probe got past nftables.
+If curl only reports a generic connection failure, rerun it with `-v` and check
+the TCP connection error. The firewall can report `No route to host` when it
+rejects the probe. Continue after a successful request, or after a confirmed
+connection refusal if the service is stopped.
 
 From a second tailnet session using the deployment key, set `deploy_key` to
 its private key path and `vps_addr` to the VPS tailnet IPv4 address. Run the
