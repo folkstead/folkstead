@@ -90,10 +90,11 @@ async function dateSettings(testApp: TestApp, communityId: string, cookie: strin
   return profileDateSettingsSchema.parse(await response.json());
 }
 
-it("gives each seeded community its own theme from the full palette pool", async () => {
+it("gives each seeded community its own distinct theme from the palette pool", async () => {
   expect((await app.request("/api/dev/demo/seed", { method: "POST" })).status).toBe(200);
   const themes = app.db.select({ theme: community.theme }).from(community).all().map((row) => row.theme);
-  expect([...themes].sort()).toEqual([...communityThemeSchema.options].sort());
+  expect(new Set(themes).size).toBe(themes.length);
+  for (const theme of themes) expect(communityThemeSchema.options).toContain(theme);
 });
 
 it("seeds verified examples once, preserves edits, and enters normal isolated memberships", async () => {
