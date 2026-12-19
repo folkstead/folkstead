@@ -105,7 +105,7 @@ type FeedFloors = Record<ChatFeed, number>;
 
 // The highest sequence in each feed that this membership may not see (0 when it can read everything),
 // captured once, when the membership joined.
-function historyFloors(db: ReadDatabase, communityId: string, memberId: string): FeedFloors {
+export function historyFloors(db: ReadDatabase, communityId: string, memberId: string): FeedFloors {
   const floors: FeedFloors = { community: 0, announcements: 0 };
   for (const row of db.select({ feed: chatReadPosition.feed, floor: chatReadPosition.historyFloor }).from(chatReadPosition).where(and(
     eq(chatReadPosition.communityId, communityId), eq(chatReadPosition.memberId, memberId),
@@ -114,7 +114,7 @@ function historyFloors(db: ReadDatabase, communityId: string, memberId: string):
 }
 
 // The one visibility rule for Chat reads: a message at or below the member's floor does not exist for them.
-function visible(floors: FeedFloors) {
+export function visible(floors: FeedFloors) {
   return or(
     and(eq(chatMessage.feed, "community"), gt(chatMessage.sequence, floors.community)),
     and(eq(chatMessage.feed, "announcements"), gt(chatMessage.sequence, floors.announcements)),

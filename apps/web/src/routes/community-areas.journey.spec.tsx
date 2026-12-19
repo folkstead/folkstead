@@ -175,7 +175,7 @@ describe("Home", () => {
   };
 
   function mockHome(entries: unknown[]) {
-    return mockCommunity(undefined, (path) => path.endsWith("/home") ? Response.json({ areas: entries }) : Response.json({}));
+    return mockCommunity(undefined, (path) => path.endsWith("/home") ? Response.json({ areas: entries, recentActivity: [] }) : Response.json({}));
   }
 
   it("draws every card with every area on", async () => {

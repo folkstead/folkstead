@@ -47,7 +47,7 @@ describe("an area that is off", () => {
     const cards = present(areaWeb.meetups.home).cards;
     const load = vi.spyOn(cards, "load");
     const peek = vi.spyOn(cards, "peek");
-    mockCommunity((path) => path === homePath ? Response.json({ areas: [] }) : Response.json({}));
+    mockCommunity((path) => path === homePath ? Response.json({ areas: [], recentActivity: [] }) : Response.json({}));
     await visitAreas(switchedOff("meetups"), "/c/sunday-table/home");
     expect(container.querySelector("h1")?.textContent).toBe("Home");
     expect(load).not.toHaveBeenCalled();
@@ -58,7 +58,7 @@ describe("an area that is off", () => {
     const frame = present(areaWeb.chat.frame);
     const load = vi.spyOn(frame, "load");
     const peek = vi.spyOn(frame, "peek");
-    mockCommunity((path) => path === homePath ? Response.json({ areas: [] }) : Response.json({}));
+    mockCommunity((path) => path === homePath ? Response.json({ areas: [], recentActivity: [] }) : Response.json({}));
     await visitAreas(switchedOff("chat"), "/c/sunday-table/home");
     expect(container.querySelector("h1")?.textContent).toBe("Home");
     expect(load).not.toHaveBeenCalled();
@@ -71,7 +71,7 @@ describe("an area that is off", () => {
     const peeks = parts.map((part) => vi.spyOn(part, "peek"));
     const fetcher = mockApi((path) => {
       if (path === "/api/communities/" + first.slug) return Response.json({ ...first, features: first.features.filter((id) => id !== "chat") });
-      return path === homePath ? Response.json({ areas: [{ id: "meetups", data: home().areas[0]?.data }] }) : Response.json({});
+      return path === homePath ? Response.json({ areas: [{ id: "meetups", data: home().areas[0]?.data }], recentActivity: [] }) : Response.json({});
     });
     await visit("/c/sunday-table/home");
     expect(container.querySelector("h1")?.textContent).toBe("Home");
@@ -82,7 +82,7 @@ describe("an area that is off", () => {
 
   it("is unlike an area that is on, whose frame parts the frame asks for", async () => {
     const peek = vi.spyOn(present(areaWeb.chat.frame), "peek");
-    mockCommunity((path) => path === homePath ? Response.json({ areas: [] }) : Response.json({}));
+    mockCommunity((path) => path === homePath ? Response.json({ areas: [], recentActivity: [] }) : Response.json({}));
     await visitAreas(communityAreas, "/c/sunday-table/home");
     expect(peek).toHaveBeenCalled();
   });

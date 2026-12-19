@@ -35,7 +35,7 @@ beforeEach(() => {
 function mockCommunity(features: readonly string[], extra: Handler = () => Response.json({})) {
   return mockApi((path, options) => {
     if (path === "/api/communities/" + first.slug) return Response.json({ ...first, membership: { ...first.membership, role: "member" }, features });
-    if (path === homePath) return Response.json(features.includes("chat") ? home() : { areas: [{ id: "meetups", data: priorities([]) }] });
+    if (path === homePath) return Response.json(features.includes("chat") ? home() : { areas: [{ id: "meetups", data: priorities([]) }], recentActivity: [] });
     return extra(path, options);
   });
 }

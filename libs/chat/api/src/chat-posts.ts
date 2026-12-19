@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { Inject, Injectable, Module } from "@nestjs/common";
 import type { DynamicModule } from "@nestjs/common";
-import { and, eq, inArray, isNull, ne, sql } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, isNull, ne, sql } from "drizzle-orm";
 import { meetupPhoto } from "#meetups/api/schema";
 import { MEETUP_CHAT } from "#meetups/api";
 import type { MeetupChat } from "#meetups/api";
@@ -13,6 +13,7 @@ import { ChatAutomaticPosts } from "./automatic-posts.js";
 import { ChatFeedWakeups, ChatFeedWakeupsModule, recordChatChange, recordMeetupPhotoChange, reserveSequence } from "./feed-changes.js";
 import { refreshDailyRoundup } from "./daily-roundup.js";
 
+type Reader = Pick<Database, "select">;
 type Transaction = Parameters<Parameters<Database["transaction"]>[0]>[0];
 
 /**
@@ -82,6 +83,28 @@ export class ChatMeetupLink implements MeetupChat {
     )).all();
     for (const notice of notices) updateAttendanceSharing(tx, notice, shown, now);
     return notices.length > 0;
+  }
+
+  quickInvitesPostedAt(db: Reader, communityId: string, inviteIds: readonly string[]) {
+    const posts = db.select({ inviteId: chatMessage.quickInviteId, createdAt: chatMessage.createdAt }).from(chatMessage).where(and(
+      eq(chatMessage.communityId, communityId), isNotNull(chatMessage.quickInviteId), inArray(chatMessage.quickInviteId, [...inviteIds]),
+    )).all();
+    return new Map(posts.flatMap(({ inviteId, createdAt }) => inviteId === null ? [] : [[inviteId, createdAt] as const]));
+  }
+
+  attendancePostedAt(db: Reader, communityId: string, meetupIds: readonly string[]) {
+    const notices = db.select({ meetupId: chatMessage.noticeMeetupId, memberId: chatMessage.authorId, createdAt: chatMessage.createdAt })
+      .from(chatMessage).where(and(
+        eq(chatMessage.communityId, communityId), eq(chatMessage.noticeKind, "meetup-attendance"),
+        inArray(chatMessage.noticeMeetupId, [...meetupIds]), isNull(chatMessage.removedAt),
+      )).all();
+    const times = new Map<string, Map<string, Date>>();
+    for (const { meetupId, memberId, createdAt } of notices) {
+      if (meetupId === null) continue;
+      const members = times.get(meetupId) ?? new Map<string, Date>();
+      times.set(meetupId, members.set(memberId, createdAt));
+    }
+    return times;
   }
 
   wake(communityId: string) {

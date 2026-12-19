@@ -10,6 +10,7 @@ import { MeetupBallotsService } from "./meetup-ballots.service.js";
 import { MeetupsController } from "./meetups.controller.js";
 import { AUTH, CommunityWakeupsModule, SessionGuard, MembershipGuard, DATABASE, ScheduledPostsModule } from "#platform/api";
 import { ATTENDANCE_NOTICE_DELAY_MS, AttendanceNotices, defaultAttendanceNoticeDelayMs } from "./attendance-notices.js";
+import { MeetupsActivity } from "./meetups-activity.js";
 import { MeetupsAreaSource } from "./meetups-area-source.js";
 import { MeetupsService } from "./meetups.service.js";
 import { QuickInvitesController } from "./quick-invites.controller.js";
@@ -29,7 +30,7 @@ import { MeetupSeriesRefill } from "./meetup-series-dates.js";
   controllers: [MeetupPhotosController, QuickInvitesController, ActivityIdeasController, AttendanceSharingController, MeetupsController, MeetupBallotsController],
   providers: [
     MeetupPhotosService, MeetupPhotosShareable, QuickInvitesService, QuickInviteShareable, SessionGuard, MembershipGuard,
-    ActivityIdeasService, MeetupsService, MeetupBallotsService, AttendanceSharingService, AttendanceNotices, MeetupsAreaSource,
+    ActivityIdeasService, MeetupsService, MeetupBallotsService, AttendanceSharingService, AttendanceNotices, MeetupsActivity, MeetupsAreaSource,
     MeetupsShareable, MeetupSeriesRefill,
   ],
   // Core reads Meetups' Home data through MeetupsAreaSource; Chat shares a Meetup through MeetupsShareable.
