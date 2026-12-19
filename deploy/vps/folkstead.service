@@ -20,7 +20,7 @@ Environment=FOLKSTEAD_DATA_DIR=/var/lib/folkstead
 # Leave cgroup memory for SQLite, sharp and other native allocations.
 Environment=NODE_OPTIONS=--max-old-space-size=288
 ExecStartPre=+/usr/sbin/nft -f /etc/folkstead/egress.nft
-ExecStart=/usr/local/bin/node dist/api/apps/api/src/main.js
+ExecStart=/opt/folkstead/node/node-v24.23.0-linux-x64/bin/node dist/api/apps/api/src/main.js
 Restart=on-failure
 RestartSec=3s
 TimeoutStopSec=15s

@@ -340,9 +340,10 @@ table are unchanged. The release Android build's API origin is still
 - **Merge:** after testing
 
 Added the [VPS runbook](../../deploy/vps/README.md), a repeatable host
-installer, an ordinary-mode settings template, and a systemd unit that waits
-for the first release. CI checks installer reruns and IPv4 egress isolation
-in disposable Linux fixtures.
+installer with a checksum-pinned Node.js runtime under `/opt/folkstead/node`,
+an ordinary-mode settings template, and a systemd unit that waits
+for the first release. CI checks checksum rejection, installer reruns and IPv4
+egress isolation in disposable Linux fixtures.
 
 Rules:
 

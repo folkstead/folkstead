@@ -69,6 +69,46 @@ ensure_dir() {
   install -d -o "$owner" -g "$group" -m "$mode" "$path"
 }
 
+check_node() {
+  local directory=$1 version=$2 path
+  for path in "$directory" "$directory/bin" "$directory/bin/node"; do
+    [[ ! -L $path && $(stat -c %u:%g:%a -- "$path") == 0:0:755 ]] ||
+      die "unexpected ownership or mode for $path"
+  done
+  [[ -f $directory/bin/node && $("$directory/bin/node" --version) == "$version" ]] ||
+    die "expected Node.js $version at $directory/bin/node"
+}
+
+ensure_node() (
+  local manifest=$1 digest archive extra version release destination scratch
+  local runtimes=/opt/folkstead/node
+  [[ $(uname -m) == x86_64 ]] || die 'the pinned Node.js build requires x86-64'
+  read -r digest archive extra <"$manifest"
+  [[ ! $extra && $digest =~ ^[0-9a-f]{64}$ && $archive =~ ^node-(v24\.[0-9]+\.[0-9]+)-linux-x64\.tar\.xz$ ]] ||
+    die "invalid Node.js pin in $manifest"
+  version=${BASH_REMATCH[1]}
+  release=${archive%.tar.xz}
+  destination=$runtimes/$release
+
+  ensure_dir /opt/folkstead root root 0755
+  ensure_dir "$runtimes" root root 0755
+  if [[ -e $destination || -L $destination ]]; then
+    check_node "$destination" "$version"
+    printf 'Node.js %s is already installed\n' "$version"
+    return
+  fi
+
+  scratch=$(mktemp -d "$runtimes/.node-install.XXXXXXXX")
+  trap 'rm -rf -- "$scratch"' EXIT
+  cd -- "$scratch"
+  curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' \
+    --retry 2 --max-time 120 --output "$archive" "https://nodejs.org/dist/$version/$archive"
+  sha256sum --check --strict "$manifest" || die 'Node archive checksum mismatch'
+  tar --extract --xz --file "$archive" --no-same-owner --no-same-permissions
+  check_node "$release" "$version"
+  mv -T -- "$release" "$destination"
+)
+
 main() {
   local here user
   [[ $EUID -eq 0 && $# -eq 0 ]] || die "usage: sudo bash deploy/vps/install.sh"
@@ -78,6 +118,7 @@ main() {
 
   exec 9>/run/lock/folkstead-vps-install.lock
   flock -n 9 || die "another Folkstead installer is running"
+  ensure_node "$here/node.sha256"
   ensure_shared_swap
   getent group folkstead-data >/dev/null || groupadd --system folkstead-data
   ensure_user folkstead /var/lib/folkstead /usr/sbin/nologin
@@ -91,7 +132,6 @@ main() {
     fi
   done
 
-  ensure_dir /opt/folkstead root root 0755
   ensure_dir /opt/folkstead/releases folkstead-deploy folkstead 2750
   ensure_dir /var/lib/folkstead folkstead folkstead-data 2770
   ensure_dir /etc/folkstead root folkstead 0750

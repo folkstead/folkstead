@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Exercise real user, group and file updates in a disposable chroot.
-# Only swap activation, sysctl and systemd's running manager are simulated.
+# The download, swap activation, sysctl and systemd's running manager are simulated.
 set -euo pipefail
 
 if [[ ${1:-} != --isolated ]]; then
@@ -39,6 +39,31 @@ printf 'passwd: files\ngroup: files\nshadow: files\n' >"$root/etc/nsswitch.conf"
 cp -p ../gce/activate-release.sh "$root/src/gce/"
 cp ./* "$root/src/vps/"
 
+node_release=node-v24.23.0-linux-x64
+node_binary="/opt/folkstead/node/$node_release/bin/node"
+mkdir -p "$fixture/$node_release/bin"
+printf '#!/bin/bash\nprintf "v24.23.0\\n"\n' >"$fixture/$node_release/bin/node"
+chmod 0755 "$fixture/$node_release/bin/node"
+tar -cJf "$root/node-fixture.tar.xz" -C "$fixture" "$node_release"
+fixture_sha=$(sha256sum "$root/node-fixture.tar.xz" | cut -d' ' -f1)
+printf '%s  %s.tar.xz\n' "$fixture_sha" "$node_release" >"$root/src/vps/node.sha256"
+
+cat >"$root/stubs/curl" <<'SH'
+#!/bin/bash
+set -euo pipefail
+output=
+while (( $# > 1 )); do
+  if [[ $1 == --output ]]; then
+    output=$2
+    shift
+  fi
+  shift
+done
+[[ $1 == https://nodejs.org/dist/v24.23.0/node-v24.23.0-linux-x64.tar.xz && -n $output ]]
+printf 'download\n' >>/node-downloads
+cp /node-fixture.tar.xz "$output"
+if [[ -e /corrupt-download ]]; then printf 'corrupt' >>"$output"; fi
+SH
 cat >"$root/stubs/swapon" <<'SH'
 #!/bin/bash
 set -euo pipefail
@@ -83,6 +108,7 @@ mount --bind "$fixture/libexec" "$local_mount"
 
 run() { chroot "$root" /usr/bin/env PATH=/stubs:/usr/sbin:/usr/bin:/sbin:/bin "$@"; }
 setup() { run /bin/bash /src/vps/install.sh; }
+as_app() { run setpriv --reuid folkstead --regid folkstead --init-groups "$@"; }
 
 printf 'emotiona unit fixture\n' >"$root/etc/systemd/system/emotiona.service"
 printf 'emotiona data fixture\n' >"$root/var/lib/emotiona"
@@ -90,7 +116,23 @@ printf 'emotiona data fixture\n' >"$root/var/lib/emotiona"
 printf '60\n' >"$root/swappiness"
 printf 'UUID=test / ext4 defaults 0 1\n' >"$root/etc/fstab"
 
+touch "$root/corrupt-download"
+if setup >"$fixture/mismatch.log" 2>&1; then
+  echo 'Installer accepted a Node download with a mismatched checksum' >&2
+  exit 1
+fi
+grep -q 'Node archive checksum mismatch' "$fixture/mismatch.log"
+[[ -z $(find "$root/opt/folkstead/node" -mindepth 1 -print -quit) && ! -s $root/swap-state ]]
+rm -- "$root/corrupt-download"
+
 setup
+[[ $(as_app "$node_binary" --version) == v24.23.0 ]]
+[[ $(stat -c %u:%g "$root$node_binary") == 0:0 ]]
+as_app test ! -w "$node_binary"
+as_app test ! -w "${node_binary%/*}"
+if [[ $local_mount == "$root/usr/local" ]]; then
+  [[ ! -e $root/usr/local/bin/node && ! -L $root/usr/local/bin/node ]]
+fi
 [[ $(cat "$root/swap-state") == '/swapfile file' ]]
 [[ $(cat "$root/swappiness") == 10 ]]
 [[ $(grep -c '^/swapfile ' "$root/etc/fstab") == 1 ]]
@@ -103,6 +145,7 @@ done
 [[ $(run id -nG folkstead-deploy) == folkstead-deploy ]]
 [[ $(stat -c %a "$root/opt/folkstead/releases") == 2750 ]]
 [[ $(run /usr/bin/systemctl --root=/ is-enabled folkstead.service) == enabled ]]
+grep -Fxq "ExecStart=$node_binary dist/api/apps/api/src/main.js" "$root/etc/systemd/system/folkstead.service"
 
 # Simulate an operator's secret and a deployment already present on rerun.
 printf 'operator fixture\n' >"$root/etc/folkstead/app.env"
@@ -111,8 +154,11 @@ chown "0:$app_gid" "$root/etc/folkstead/app.env"
 chmod 0640 "$root/etc/folkstead/app.env"
 printf 'release fixture\n' >"$root/opt/folkstead/releases/operator-fixture"
 swap_before=$(stat -c %i:%s:%a "$root/swapfile")
+node_before=$(stat -c %i "$root$node_binary")
 cp "$root/etc/fstab" "$fixture/fstab.before"
 setup
+[[ $(stat -c %i "$root$node_binary") == "$node_before" ]]
+[[ $(wc -l <"$root/node-downloads") -eq 2 ]]
 [[ $(stat -c %i:%s:%a "$root/swapfile") == "$swap_before" ]]
 cmp "$fixture/fstab.before" "$root/etc/fstab"
 grep -qx 'operator fixture' "$root/etc/folkstead/app.env"

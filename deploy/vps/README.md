@@ -64,7 +64,8 @@ preflight() {
   sudo ss -lnut '( sport = :53 )'
   systemctl is-active systemd-resolved.service
   getent ahostsv4 smtp.mx.cloudflare.net
-  /usr/local/bin/node --version
+  uname -m
+  command -v curl sha256sum tar xz
   /usr/sbin/nft --version
   curl -fsS --max-time 10 https://emotiona.app/api/health
   printf '\n'
@@ -81,8 +82,8 @@ test -z "$(ss -H -ltn '( sport = :3082 )')"
 emotiona_units >"$baseline/emotiona-units"
 ```
 
-Check for the 127.0.0.53 DNS stub on TCP and UDP, Node 24, and successful
-Emotiona health. Check `https://dev.emotiona.app/api/health` too if the dev
+Check for the 127.0.0.53 DNS stub on TCP and UDP, an `x86_64` architecture,
+and successful Emotiona health. Check `https://dev.emotiona.app/api/health` too if the dev
 hostname is already serving. Expect ports 8080/8081 and 8090/8091 to be either
 owned by the corresponding Emotiona instance or idle, and 3081 reserved. Swap
 should be the agreed active file or absent. Stop for an unexpected swap
@@ -92,8 +93,21 @@ device, port owner, resolver, or health result.
 
 ```bash
 sudo bash deploy/vps/install.sh
+/opt/folkstead/node/node-v24.23.0-linux-x64/bin/node --version
 sudo /usr/sbin/nft --check --file /etc/folkstead/egress.nft
 sudo /usr/sbin/nft --file /etc/folkstead/egress.nft
+```
+
+The installer fetches the pinned Node.js Linux x64 archive from nodejs.org and
+checks [the recorded SHA-256](node.sha256) before extraction. The digest comes
+from [the release's SHASUMS256.txt](https://nodejs.org/dist/v24.23.0/SHASUMS256.txt).
+The runtime directory is owned by root and readable and executable by the app.
+Reruns reuse a valid installation. Expect `v24.23.0` from the version check.
+The service uses the absolute path. For an operator shell that needs `node`,
+optionally export the versioned path for that session.
+
+```bash
+export PATH=/opt/folkstead/node/node-v24.23.0-linux-x64/bin:$PATH
 ```
 
 The installer creates the service, deploy and backup accounts and enables
@@ -214,6 +228,7 @@ On the VPS, check the first-release state, table, permissions and shared baselin
 ```bash
 systemctl is-enabled folkstead.service
 test "$(systemctl show -p ActiveState --value folkstead.service)" = inactive
+test "$(sudo -u folkstead /opt/folkstead/node/node-v24.23.0-linux-x64/bin/node --version)" = v24.23.0
 sudo test ! -e /opt/folkstead/releases/current/dist/api/apps/api/src/main.js
 sudo /usr/sbin/nft list table ip folkstead_egress
 sudo -l -U folkstead-deploy
