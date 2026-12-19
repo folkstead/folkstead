@@ -61,7 +61,8 @@ time.meta, .meta time { font-variant-numeric: tabular-nums; }
 
 /* Surfaces */
 .panel, .preview { padding: 20px; border-radius: var(--radius-lg); }
-.panel { background: var(--card); border: 1px solid var(--border); box-shadow: var(--elevation-1); }
+.panel { background: var(--card); border: 1px solid var(--border); box-shadow: var(--elevation-1), var(--panel-highlight); }
+.panel--accent-top { border-top: 2px solid var(--primary); }
 .featured-surface { background: var(--secondary); border: 1px solid color-mix(in srgb, var(--primary) 16%, transparent); border-top-color: var(--primary); box-shadow: none; }
 .preview { background: var(--secondary); border: 1px solid color-mix(in srgb, var(--primary) 16%, transparent); border-top: 3px solid var(--primary); box-shadow: none; }
 .preview p + p { margin-top: 12px; }
@@ -157,6 +158,14 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--primary); }
 .settings-list .item-rows > li > a:has(> .icon-tile) > * { grid-column: 2; }
 .settings-list .item-rows > li > a:has(> .icon-tile) > .icon-tile { grid-column: 1; grid-row: 1 / span 2; align-self: center; }
 .settings-list .item-rows > li > a:has(> .icon-tile) > svg { grid-column: 3; }
+
+/* Tear-off calendar date tile: decorative month/day stamp beside real accessible <time> text. */
+.calendar-tile { display: flex; flex: none; flex-direction: column; align-items: center; justify-content: center; width: 42px; height: 46px; border: 1px solid var(--border); border-radius: 11px; background: var(--muted); text-align: center; line-height: 1; }
+.calendar-tile-month { color: var(--primary); font-size: .5625rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+.calendar-tile-day { margin-top: 2px; color: var(--foreground); font-family: var(--font-heading); font-size: 1.0625rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.calendar-tile--lg { width: 56px; height: 60px; border-radius: 14px; background: var(--card); box-shadow: var(--elevation-1), var(--panel-highlight); }
+.calendar-tile--lg .calendar-tile-month { font-size: .625rem; }
+.calendar-tile--lg .calendar-tile-day { font-size: 1.4375rem; }
 
 /* Icon tile: a decorative icon in a tinted square. Large beside settings rows, small beside panel headings. */
 .icon-tile { display: inline-grid; place-items: center; flex: none; width: 40px; height: 40px; border-radius: var(--radius-md); background: var(--secondary); color: var(--primary); }

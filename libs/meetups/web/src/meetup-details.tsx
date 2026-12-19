@@ -6,7 +6,7 @@ import { meetupAnswerSchema, meetupCancellationPreviewSchema, meetupDetailSchema
 import type { MeetupCancellation, MeetupDetail } from "@folkstead/contracts/meetup";
 import { MeetupScope } from "./meetup-scope";
 import { Button, InlineError, Notice, PageHeader } from "@folkstead/ui/controls";
-import { Icon } from "@folkstead/ui/icons";
+import { IconTile } from "@folkstead/ui/icons";
 import { api, isNative, NoticeContext, urls, useLoad } from "#platform/web";
 import type { OnDemand } from "#platform/web";
 import { stageChatMeetup } from "#messaging/web/shell";
@@ -66,6 +66,10 @@ export function MeetupDetails({ community, initial, account, messageAction }: {
   const showReasons = reasons !== null && meetup.counts.no > 0;
   const timeLeads = reasons !== null && reasons.time > reasons.place && reasons.time > reasons.notThisTime;
   const joinUrl = /^https:\/\//i.test(meetup.meetingUrl) && meetup.canJoin ? meetup.meetingUrl : undefined;
+  const startDate = new Date(meetup.startAt);
+  const heroMonth = new Intl.DateTimeFormat(undefined, { month: "short" }).format(startDate);
+  const heroDay = new Intl.DateTimeFormat(undefined, { day: "numeric" }).format(startDate);
+  const responseTotal = meetup.counts.yes + meetup.counts.maybe + meetup.counts.no + (meetup.awaitingReplyCount ?? 0);
 
   useEffect(() => {
     if (meetup.id === initial.id) return;
@@ -123,23 +127,30 @@ export function MeetupDetails({ community, initial, account, messageAction }: {
       <div className="page-toolbar">
         <Button variant="quiet" pending={refreshing} onClick={() => { void refresh(); setGalleryRefresh((current) => current + 1); }}>Refresh</Button>
       </div>
-      <PageHeader eyebrow={community.name} title={meetup.title} ancestors={meetupAncestors(community.slug)} />
       <InlineError className="meetup-page-error">{refreshError}</InlineError>
-      <div className="layout">
-        <section className="panel stack meetup-info" aria-label="Meetup details">
-          <MeetupStatus meetup={meetup} />
-          <div className="meetup-fact-icon">
-            <Icon name="clock" size={16} />
-            <div className="stack-tight">
+      <section className="panel meetup-hero" aria-label="Meetup summary">
+        <div className="meetup-hero-main">
+          <div className="calendar-tile calendar-tile--lg" aria-hidden="true">
+            <span className="calendar-tile-month">{heroMonth}</span>
+            <span className="calendar-tile-day">{heroDay}</span>
+          </div>
+          <div className="meetup-hero-content stack-tight">
+            <MeetupStatus meetup={meetup} />
+            <PageHeader eyebrow={community.name} title={meetup.title} ancestors={meetupAncestors(community.slug)} />
+            <div className="meetup-hero-meta">
               <MeetupTime meetup={meetup} />
               <p className="meta">{meetup.organizerDisplayName ? "Organized by " + meetup.organizerDisplayName : "Organizer unavailable"}</p>
             </div>
           </div>
+        </div>
+      </section>
+      <div className="layout meetup-detail-layout">
+        <section className="panel stack meetup-info" aria-label="Meetup details">
           {(meetup.location || meetup.meetingUrl || meetup.arrivalNote) && <dl className="meetup-facts">
-            {meetup.location && <div><dt><Icon name="map-pin" size={16} />Location</dt><dd className="reading-text">{meetup.location}</dd></div>}
-            {meetup.arrivalNote && <div><dt><Icon name="compass" size={16} />Arrival note</dt><dd className="reading-text">{meetup.arrivalNote}</dd></div>}
+            {meetup.location && <div><dt><IconTile name="map-pin" size="sm" />Location</dt><dd className="reading-text">{meetup.location}</dd></div>}
+            {meetup.arrivalNote && <div><dt><IconTile name="compass" size="sm" />Arrival note</dt><dd className="reading-text">{meetup.arrivalNote}</dd></div>}
             {meetup.meetingUrl && <div>
-              <dt><Icon name="link" size={16} />Meeting URL</dt>
+              <dt><IconTile name="link" size="sm" />Meeting URL</dt>
               <dd className="reading-text">{meetup.meetingUrl}</dd>
               {joinUrl && <dd>
                 {refreshing || refreshError ? <Button disabled>Join online</Button>
@@ -147,7 +158,7 @@ export function MeetupDetails({ community, initial, account, messageAction }: {
               </dd>}
             </div>}
           </dl>}
-          {meetup.description && <p className="reading-text">{meetup.description}</p>}
+          {meetup.description && <p className="reading-text meetup-description">{meetup.description}</p>}
           {meetup.sourceIdea && <p className="hint">From Activity Ideas{" · "}
             <Link to="/c/$slug/meetups/ideas/$ideaId" params={{ slug: community.slug, ideaId: meetup.sourceIdea.id }}>{meetup.sourceIdea.title}</Link>
           </p>}
@@ -232,12 +243,20 @@ export function MeetupDetails({ community, initial, account, messageAction }: {
             </div>
           )}
         </section>
-        <section className="panel stack meetup-info" aria-label="Attendance and RSVP">
-          <div className="stack-tight">
+        <section className="panel panel--accent-top stack meetup-info meetup-rsvp-panel" aria-label="Attendance and RSVP">
+          <RsvpControls meetup={meetup} slug={community.slug} namesOn={namesOn} path={path} refreshing={refreshing} refresh={refresh} refreshError={refreshError} denyAccess={denyAccess}
+            onSaved={showSavedDate} onAnswered={() => setAnsweredRsvps((count) => count + 1)} />
+          <UsualTimesReminderLine check={answeredRsvps} />
+          <div className="stack-tight meetup-attendance-block">
             <h2>Attendance</h2>
+            {responseTotal > 0 && <div className="meetup-ratio-bar" aria-hidden="true">
+              {meetup.counts.yes > 0 && <span className="meetup-ratio-yes" style={{ width: `${(meetup.counts.yes / responseTotal) * 100}%` }} />}
+              {meetup.counts.maybe > 0 && <span className="meetup-ratio-maybe" style={{ width: `${(meetup.counts.maybe / responseTotal) * 100}%` }} />}
+              {meetup.counts.no > 0 && <span className="meetup-ratio-no" style={{ width: `${(meetup.counts.no / responseTotal) * 100}%` }} />}
+            </div>}
             <dl className="meetup-counts">
               {meetupAnswerSchema.options.map((answer) => (
-                <div key={answer}><dt>{answerLabels[answer]}</dt><dd>{meetup.counts[answer]}</dd></div>
+                <div key={answer} data-answer={answer}><dt>{answerLabels[answer]}</dt><dd>{meetup.counts[answer]}</dd></div>
               ))}
             </dl>
             {meetup.awaitingReplyCount !== null && <p className="hint">Awaiting replies: {meetup.awaitingReplyCount}</p>}
@@ -255,13 +274,10 @@ export function MeetupDetails({ community, initial, account, messageAction }: {
                 <Button asChild variant="secondary"><Link to="/c/$slug/meetups/$meetupId/edit" params={params}>Change the time</Link></Button>
               </div>}
             </div>}
-            {namesOn && meetup.attendees.length > 0 && <ul className="stack-tight meetup-attendees">{meetup.attendees.map((person, index) => (
+            {namesOn && meetup.attendees.length > 0 && <ul className="meetup-attendees">{meetup.attendees.map((person, index) => (
               <li key={index}>{person.displayName} <span className="hint">· {answerLabels[person.answer]} · {modeLabels[person.participationMode]}</span></li>
             ))}</ul>}
           </div>
-          <RsvpControls meetup={meetup} slug={community.slug} namesOn={namesOn} path={path} refreshing={refreshing} refresh={refresh} refreshError={refreshError} denyAccess={denyAccess}
-            onSaved={showSavedDate} onAnswered={() => setAnsweredRsvps((count) => count + 1)} />
-          <UsualTimesReminderLine check={answeredRsvps} />
         </section>
         {meetup.welcome && <MeetupWelcomePanel key={meetup.proposalRevision} welcome={meetup.welcome} community={community}
           proposalRevision={meetup.proposalRevision} expiresAt={start + meetup.durationMinutes * 60_000}

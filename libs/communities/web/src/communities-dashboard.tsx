@@ -54,6 +54,8 @@ function MeetupSection({ id, icon, title, entries, empty, busy, reply }: {
 }) {
   const zone = localZone();
   const time = new Intl.DateTimeFormat(undefined, { timeZone: zone, hour: "numeric", minute: "2-digit" });
+  const month = new Intl.DateTimeFormat(undefined, { timeZone: zone, month: "short" });
+  const day = new Intl.DateTimeFormat(undefined, { timeZone: zone, day: "numeric" });
   return (
     <section className="stack-tight" aria-labelledby={id} aria-busy={busy || undefined}>
       <PanelHeading icon={icon}>
@@ -61,32 +63,42 @@ function MeetupSection({ id, icon, title, entries, empty, busy, reply }: {
         {entries?.length ? <SectionCount count={entries.length} singular="meetup" plural="meetups" /> : undefined}
       </PanelHeading>
       {entries === undefined ? <SkeletonList label={`Loading ${title.toLowerCase()}`} count={skeletonCount(id, undefined, dashboardMeetupLimit)} className="item-rows dashboard-rows">
-        {(index) => <a aria-hidden="true" className="dashboard-row">
-          <span className="dashboard-time meta"><Skeleton shape="inline" width="80%" /></span>
-          <span className="community-mark"><Skeleton width={28} height={28} /></span>
+        {(index) => <a aria-hidden="true" className="dashboard-row dashboard-row--meetup">
+          <span className="dashboard-date"><Skeleton width={42} height={46} /></span>
+          <span className="community-mark"><Skeleton width={24} height={24} /></span>
           <span className="dashboard-row-body">
             <span className="item-title"><Skeleton shape="inline" width={index % 2 ? "45%" : "60%"} /></span>
             <span className="meta"><Skeleton shape="inline" width={index % 2 ? "30%" : "40%"} /></span>
           </span>
+          <span className="dashboard-time meta"><Skeleton shape="inline" width="4em" /></span>
         </a>}
       </SkeletonList> : entries.length ? <div className="dashboard-agenda">
         {groupByDay(entries, zone, new Date()).map(({ heading, rows }, index) => (
           <Fragment key={index}>
             <h3 className="dashboard-day caption">{heading}</h3>
             <ul className="item-rows dashboard-rows">
-              {rows.map((row) => (
-                <li key={row.id}>
-                  <Link className="dashboard-row" to="/c/$slug/meetups/$meetupId" params={{ slug: row.communitySlug, meetupId: row.id }}>
-                    <time className="dashboard-time meta" dateTime={row.startAt}>{time.format(new Date(row.startAt))}</time>
-                    <RowMark row={row} />
-                    <span className="dashboard-row-body">
-                      <span className="item-title">{row.title}</span>
-                      <span className="meta">{row.communityName}</span>
-                    </span>
-                    {reply && <Chip tone="accent">Reply</Chip>}
-                  </Link>
-                </li>
-              ))}
+              {rows.map((row) => {
+                const start = new Date(row.startAt);
+                return (
+                  <li key={row.id}>
+                    <Link className="dashboard-row dashboard-row--meetup" to="/c/$slug/meetups/$meetupId" params={{ slug: row.communitySlug, meetupId: row.id }}>
+                      <span className="dashboard-date" data-theme={row.communityTheme} aria-hidden="true">
+                        <span className="calendar-tile">
+                          <span className="calendar-tile-month">{month.format(start)}</span>
+                          <span className="calendar-tile-day">{day.format(start)}</span>
+                        </span>
+                      </span>
+                      <RowMark row={row} />
+                      <span className="dashboard-row-body">
+                        <span className="item-title">{row.title}</span>
+                        <span className="meta">{row.communityName}</span>
+                      </span>
+                      <time className="dashboard-time meta" dateTime={row.startAt}>{time.format(start)}</time>
+                      {reply && <Chip tone="accent">Reply</Chip>}
+                    </Link>
+                  </li>
+                );
+              })}
             </ul>
           </Fragment>
         ))}
@@ -232,14 +244,14 @@ export function CommunitiesDashboardPage({ accountId }: { accountId: string }) {
           Join or create a community to see its meetups and messages here.
         </EmptyState>
       )}
-      {(holding || data?.hasCommunities) && <div className="stack" aria-hidden={holding || undefined}>
-        <div className="panel">
+      {(holding || data?.hasCommunities) && <div className="stack dashboard-grid" aria-hidden={holding || undefined}>
+        <div className="panel dashboard-upcoming">
           <MeetupSection id="upcoming-meetups" icon="calendar" title="Upcoming Meetups" entries={data?.upcoming} empty="No upcoming meetups." busy={refreshing} />
         </div>
-        <div className="panel">
+        <div className="panel panel--accent-top dashboard-replies">
           <MeetupSection id="needs-your-reply" icon="reply" title="Needs Your Reply" entries={data?.needsReply} empty="No meetups need your reply." busy={refreshing} reply />
         </div>
-        <div className="panel stack panel-groups">
+        <div className="panel stack panel-groups dashboard-unread">
           <UnreadSection id="unread-announcements" icon="megaphone" feedName="Announcements" to="/c/$slug/chat/announcements" unread={data?.unreadAnnouncements} busy={refreshing} />
           <UnreadSection id="unread-community-chat" icon="chat" feedName="Community Chat" to="/c/$slug/chat" unread={data?.unreadCommunityChat} busy={refreshing} />
         </div>
