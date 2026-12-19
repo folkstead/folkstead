@@ -244,7 +244,11 @@ GCE VM, is Slice 6.
 
 ### Slice 1: Client address behind the tunnel
 
-- **Status:** proposed
+- **Status:** in progress
+- **Merge:** on green
+
+Picked for a build from merged Plan PR https://github.com/folkstead/folkstead/pull/389 (848ffe41e456290f7421c5b56b000f1ac15f1df4) on
+Dec 19, 2026.
 
 **Outcome** The API can take the client address from Cloudflare's
 `CF-Connecting-IP` header when it runs behind the tunnel, so sign-in rate limits
