@@ -313,10 +313,16 @@ Rules:
 
 ### Slice 4: Promote workflow
 
-- **Status:** proposed
-- **Depends on:** Slice 2 and Slice 3
-- **Gates:** operator approval for the `prod` GitHub environment, the tailnet
-  credentials and access rule for CI, and the first promotion
+- **Status:** in progress
+- **Merge:** after testing
+
+Picked for a build from merged Plan PR https://github.com/folkstead/folkstead/pull/389 (848ffe41e456290f7421c5b56b000f1ac15f1df4) on
+Dec 19, 2026.
+
+The user cleared this slice's gate on Dec 19, 2026, in the Build: Deployment thread, choosing to build
+Slices 4 to 6 and "pause before going live". The build sets up the `prod` environment and the tailnet
+credentials and rule itself. The first promotion waits for the user's approval, which the Emotiona build
+thread relays. Shared-VPS steps go through that thread, and new spending needs the user's approval.
 
 **Outcome** A manual **Promote** workflow ships the exact tarball dev serves to
 the VPS, and activates it on loopback (Decision 4). Nothing routes public
@@ -353,8 +359,10 @@ promotion of the same build is harmless. Emotiona stays healthy.
 
 - **Status:** proposed
 - **Depends on:** Slice 4
-- **Gates:** operator approval for the R2 bucket, its scoped key, server
-  changes, and the heartbeat service
+
+The user cleared this slice's gate on Dec 19, 2026, in the Build: Deployment thread, choosing to build
+Slices 4 to 6 and "pause before going live". The build creates the R2 bucket, its scoped key and the
+heartbeat checks on free tiers only, and makes server changes only after the Emotiona build thread's go.
 - **Parity:** O1
 
 **Outcome** Prod's database streams to the `folkstead-backups` R2 bucket, its
