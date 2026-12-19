@@ -16,6 +16,10 @@ it("requires age confirmation and passes it to email signup", async () => {
     submit();
   });
   expect(signup).not.toHaveBeenCalled();
+  const error = element("#signup-age-error", HTMLElement);
+  expect(error.textContent).toBe("Confirm you’re 18 or older to create an account.");
+  expect(confirmation?.getAttribute("aria-invalid")).toBe("true");
+  expect(confirmation?.getAttribute("aria-describedby")).toBe(error.id);
   await interact(() => {
     confirmation?.click();
     submit();

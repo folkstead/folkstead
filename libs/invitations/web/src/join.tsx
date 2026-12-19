@@ -80,28 +80,21 @@ export function JoinPage({ token, preview, onJoined, enrollment = false }: {
   function join(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (needsRefresh) return;
-    const parsed = acceptInvitationSchema.safeParse({ displayName, guidelinesAccepted: consent === current.guidelines, guidelines: current.guidelines });
-    if (!parsed.success) {
-      const { fieldErrors } = z.flattenError(parsed.error);
-      setStatus({
-        message: "Complete the highlighted fields.",
-        fields: {
-          ...(fieldErrors.displayName ? { displayName: ["Enter the name you’d like to use here."] } : {}),
-          ...(fieldErrors.guidelinesAccepted ? { guidelinesAccepted: ["Accept the guidelines to join."] } : {}),
-        },
-      });
-      return;
-    }
+    const acceptance = { displayName, guidelinesAccepted: consent === current.guidelines, guidelines: current.guidelines };
+    const parsed = acceptInvitationSchema.safeParse(acceptance);
     const form = new FormData(event.currentTarget);
     const credentials = enrollment ? invitationRegistrationSchema.safeParse({
-      username, password: form.get("password"), ageConfirmed: form.has("ageConfirmed"), enrollmentKey: enrollmentKey(token), acceptance: parsed.data,
+      username, password: form.get("password"), ageConfirmed: form.has("ageConfirmed"), enrollmentKey: enrollmentKey(token), acceptance,
     }) : undefined;
-    if (credentials && !credentials.success) {
-      const { fieldErrors } = z.flattenError(credentials.error);
-      setStatus({ message: "Check the highlighted fields.", fields: {
-        ...(fieldErrors.username ? { username: ["Use 3–32 letters, numbers, dashes, or underscores."] } : {}),
-        ...(fieldErrors.password ? { password: ["Use at least 8 characters."] } : {}),
-        ...(fieldErrors.ageConfirmed ? { ageConfirmed: [ageConfirmationError] } : {}),
+    if (!parsed.success || (credentials && !credentials.success)) {
+      const profileErrors = parsed.success ? {} : z.flattenError(parsed.error).fieldErrors;
+      const accountErrors = credentials && !credentials.success ? z.flattenError(credentials.error).fieldErrors : {};
+      setStatus({ message: "Complete the highlighted fields.", fields: {
+        ...(profileErrors.displayName ? { displayName: ["Enter the name you’d like to use here."] } : {}),
+        ...(profileErrors.guidelinesAccepted ? { guidelinesAccepted: ["Accept the guidelines to join."] } : {}),
+        ...(accountErrors.username ? { username: ["Use 3–32 letters, numbers, dashes, or underscores."] } : {}),
+        ...(accountErrors.password ? { password: ["Use at least 8 characters."] } : {}),
+        ...(accountErrors.ageConfirmed ? { ageConfirmed: [ageConfirmationError] } : {}),
       } });
       return;
     }

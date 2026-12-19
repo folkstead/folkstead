@@ -49,6 +49,7 @@ export function AuthPage({ mode, next, token, communityToken }: AuthPageProps) {
   const communityReset = communityToken !== undefined;
   const invalidReset = mode === "reset" && (communityReset ? !/^[A-Za-z0-9_-]{43}$/.test(communityToken) : !token);
   const communityResetUnavailable = "This reset link is unavailable. Ask your community’s owner or an admin for help.";
+  const ageError = status.fields.ageConfirmed?.[0];
 
   function setError(message: string) {
     setStatus({ message, fields: {} });
@@ -70,7 +71,7 @@ export function AuthPage({ mode, next, token, communityToken }: AuthPageProps) {
     const data = new FormData(event.currentTarget);
     const ageConfirmed = data.has("ageConfirmed");
     if (mode === "signup" && !ageConfirmed) {
-      setError(ageConfirmationError);
+      setStatus({ message: "", fields: { ageConfirmed: [ageConfirmationError] } });
       return;
     }
     const email = formText(data, "email").trim();
@@ -185,10 +186,14 @@ export function AuthPage({ mode, next, token, communityToken }: AuthPageProps) {
               disabled: pending,
               required: true,
             }} />}
-            {mode === "signup" && <label className="check check-row">
-              <input type="checkbox" name="ageConfirmed" required disabled={pending} />
-              <span>{ageConfirmationLabel}</span>
-            </label>}
+            {mode === "signup" && <div className="field">
+              <label className="check check-row">
+                <input type="checkbox" name="ageConfirmed" required disabled={pending} aria-invalid={!!ageError}
+                  aria-describedby={ageError ? "signup-age-error" : undefined} />
+                <span>{ageConfirmationLabel}</span>
+              </label>
+              <InlineError id="signup-age-error">{ageError}</InlineError>
+            </div>}
             <Button type="submit" disabled={pending} pending={pending && !resending && !usingPasskey}>{action}</Button>
             {mode === "signin" && browserPasskeys() && <Button type="button" variant="secondary"
               disabled={pending} pending={pending && usingPasskey} onClick={signInWithPasskey}>Sign in with a passkey</Button>}

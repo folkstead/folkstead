@@ -20,6 +20,7 @@ test("reads all three public documents signed out on a phone", async ({ page }) 
   await page.getByRole("link", { name: "Privacy Policy" }).click();
   await expect(page).toHaveURL(/\/privacy$/);
   await expect(page.getByText("Effective [Effective date]", { exact: true })).toBeVisible();
+  await expect(page.getByText(/^\[Operator legal name\] operates Folkstead\./)).toBeVisible();
 
   for (const source of ["/sign-in", "/sign-up"]) {
     await page.goto(source);
@@ -30,6 +31,8 @@ test("reads all three public documents signed out on a phone", async ({ page }) 
     await links.getByRole("link", { name: "Terms of Service" }).click();
     await expect(page.getByRole("heading", { level: 1, name: "Terms of Service" })).toBeVisible();
     await expect(page.getByText(/governed by \[Governing law\]/)).toBeVisible();
+    await page.getByRole("link", { name: "How to Delete Your Account", exact: true }).click();
+    await expect(page).toHaveURL(/\/account-deletion$/);
   }
 });
 

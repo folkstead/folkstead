@@ -101,7 +101,7 @@ main { --main-start: 16px; padding-top: var(--main-start); }
 .auth-layout { display: grid; grid-template-columns: minmax(0, 28rem) minmax(0, 22rem); gap: var(--space-6); align-items: start; }
 .auth-links { display: flex; flex-wrap: wrap; gap: 0 20px; margin-block: -8px; font-size: var(--type-label-size); line-height: var(--type-label-line); font-weight: var(--type-label-weight); }
 .auth-links a { display: inline-flex; align-items: center; min-width: 44px; min-height: 44px; }
-.legal-page { max-inline-size: 70ch; }
+.legal-page { max-inline-size: 65ch; }
 .legal-document { display: grid; gap: var(--space-3); overflow-wrap: anywhere; }
 .legal-document h2 { margin-block: var(--space-4) 0; }
 .legal-document :is(ul, ol) { padding-inline-start: 1.5em; }

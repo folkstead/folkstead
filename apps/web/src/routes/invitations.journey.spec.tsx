@@ -20,6 +20,44 @@ it("carries invitation links through sign-in and account creation", async () => 
   expect(new URL(signupLink?.getAttribute("href") ?? "", location.origin).searchParams.get("next")).toBe("/invitations/welcome-recipient");
 });
 
+it("requires age confirmation before submitting invitation enrollment and describes the error", async () => {
+  const path = "/api/invitations/age-check/enrollment";
+  const fetcher = mockApi((url, options) => {
+    if (url === path && !options?.method) return Response.json({ name: first.name, purpose: first.purpose, guidelines: first.guidelines });
+    if (url === path) return new Response(null, { status: 503 });
+    return new Response(null, { status: 401 });
+  });
+  await visit("/invitations/age-check");
+  const age = element("[name=ageConfirmed]", HTMLInputElement);
+  expect(age.required).toBe(true);
+  expect(age.validity.valueMissing).toBe(true);
+
+  await interact(submit);
+  const ageError = element("#join-age-error", HTMLElement);
+  expect(ageError.textContent).toBe("Confirm you’re 18 or older to create an account.");
+  expect(age.getAttribute("aria-invalid")).toBe("true");
+  expect(age.getAttribute("aria-describedby")).toBe(ageError.id);
+  expect(container.textContent).toContain("Enter the name you’d like to use here.");
+  expect(container.textContent).toContain("Accept the guidelines to join.");
+
+  await interact(() => {
+    write("[name=username]", "willow");
+    write("[name=password]", "long-test-password");
+    write("[name=displayName]", "Willow");
+    element("[name=guidelinesAccepted]", HTMLInputElement).click();
+    submit();
+  });
+  expect(fetcher.mock.calls.some(([url, options]) => url === path && options?.method === "POST")).toBe(false);
+  await interact(() => {
+    age.click();
+    submit();
+  });
+  const posts = fetcher.mock.calls.filter(([url, options]) => url === path && options?.method === "POST");
+  expect(posts).toHaveLength(1);
+  const body = posts[0]?.[1]?.body;
+  expect(JSON.parse(typeof body === "string" ? body : "null")).toMatchObject({ ageConfirmed: true });
+});
+
 it("shows failed invitation delivery and keeps the revoked link visible after replacing it", async () => {
   const path = "/api/communities/" + first.id + "/invitations";
   const failed = {
