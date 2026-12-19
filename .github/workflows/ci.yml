@@ -412,6 +412,7 @@ jobs:
     timeout-minutes: 20
     outputs:
       artifact-id: ${{ steps.release.outputs.artifact-id }}
+      tarball-sha256: ${{ steps.package.outputs.sha256 }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
@@ -454,6 +455,7 @@ jobs:
             echo "The web build carries a development version instead of $FOLKSTEAD_APP_VERSION"; exit 1
           fi
       - name: Package the Linux x64 release
+        id: package
         shell: bash
         run: |
           set -euo pipefail
@@ -470,6 +472,8 @@ jobs:
           (cd "$release" && npx --yes pnpm@12.26.0 install --prod --frozen-lockfile --config.package-import-method=copy)
           tar -czf "$RUNNER_TEMP/folkstead.tar.gz" --owner=0 --group=0 --numeric-owner \
             --mode='u+rwX,g+rX,o-rwx' -C "$release" .
+          digest=$(sha256sum "$RUNNER_TEMP/folkstead.tar.gz")
+          echo "sha256=${digest%% *}" >> "$GITHUB_OUTPUT"
       - name: Restart the extracted release with production settings
         shell: bash
         run: |
@@ -517,13 +521,14 @@ jobs:
           vars.FOLKSTEAD_DEPLOY_ENABLED == 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
-    environment: production
+    environment: dev
     concurrency:
-      group: folkstead-production
+      group: folkstead-dev
       queue: max
     permissions:
       contents: read
       actions: read
+      deployments: write
       id-token: write
     steps:
       - name: Check current master
@@ -550,6 +555,7 @@ jobs:
           workload_identity_provider: ${{ vars.FOLKSTEAD_GCP_WIF_PROVIDER }}
           service_account: ${{ vars.FOLKSTEAD_GCP_DEPLOY_SERVICE_ACCOUNT }}
       - name: Activate and verify HTTPS
+        id: activate
         if: steps.current.outputs.ok == 'true'
         shell: bash
         env:
@@ -561,12 +567,14 @@ jobs:
           DEPLOY_KEY: ${{ secrets.FOLKSTEAD_SSH_PRIVATE_KEY }}
           KNOWN_HOST: ${{ vars.FOLKSTEAD_SSH_KNOWN_HOST }}
           ARTIFACT_ID: ${{ needs.production.outputs.artifact-id }}
+          TARBALL_SHA256: ${{ needs.production.outputs.tarball-sha256 }}
         run: |
           set -euo pipefail
           : "${DEPLOY_KEY:?Set FOLKSTEAD_SSH_PRIVATE_KEY}" "${KNOWN_HOST:?Set FOLKSTEAD_SSH_KNOWN_HOST}"
           [[ "$PROJECT" =~ ^[a-z][a-z0-9-]+$ && "$ZONE" =~ ^[a-z0-9-]+$ && "$VM" =~ ^[a-z][a-z0-9-]*$ ]]
-          [[ "$URL" =~ ^https://[a-z0-9.-]+$ ]]
+          [[ "$URL" == https://dev.folkstead.app ]] || { echo "Set FOLKSTEAD_URL to https://dev.folkstead.app"; exit 1; }
           [[ "$GITHUB_SHA" =~ ^[0-9a-f]{40}$ && "$ARTIFACT_ID" =~ ^[1-9][0-9]*$ ]]
+          [[ "$TARBALL_SHA256" =~ ^[0-9a-f]{64}$ ]]
           ssh_dir=$(mktemp -d)
           trap 'rm -rf -- "$ssh_dir"' EXIT
           umask 077
@@ -574,6 +582,7 @@ jobs:
           unset DEPLOY_KEY
           printf '%s\n' "$KNOWN_HOST" > "$ssh_dir/known_hosts"
           package="$RUNNER_TEMP/folkstead.tar.gz"
+          printf '%s  %s\n' "$TARBALL_SHA256" "$package" | sha256sum --check --status
           [[ "$(tar -xOzf "$package" ./release.txt)" == "$GITHUB_SHA" ]]
 
           master=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/master" --jq '.object.sha')
@@ -591,3 +600,30 @@ jobs:
           tar -xOzf "$package" ./dist/web/index.html > "$RUNNER_TEMP/expected.html"
           curl "${flags[@]}" --output "$RUNNER_TEMP/served.html" "$URL/"
           cmp "$RUNNER_TEMP/expected.html" "$RUNNER_TEMP/served.html"
+          echo "verified=true" >> "$GITHUB_OUTPUT"
+      - name: Record the verified dev release
+        if: steps.activate.outputs.verified == 'true'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          URL: ${{ vars.FOLKSTEAD_URL }}
+          ARTIFACT_ID: ${{ needs.production.outputs.artifact-id }}
+          TARBALL_SHA256: ${{ needs.production.outputs.tarball-sha256 }}
+        run: |
+          set -euo pipefail
+          deployment_id=$(
+            jq -n --arg commit "$GITHUB_SHA" --arg artifact_id "$ARTIFACT_ID" \
+              --arg tarball_sha256 "$TARBALL_SHA256" '{
+                ref: $commit,
+                environment: "dev-release",
+                auto_merge: false,
+                required_contexts: [],
+                payload: {commit: $commit, artifact_id: $artifact_id, tarball_sha256: $tarball_sha256}
+              }' |
+              gh api --method POST "repos/$GITHUB_REPOSITORY/deployments" --input - --jq '.id'
+          )
+          [[ "$deployment_id" =~ ^[1-9][0-9]*$ ]]
+          gh api "repos/$GITHUB_REPOSITORY/deployments/$deployment_id/statuses" \
+            -f state=success -f environment_url="$URL" \
+            -f log_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" \
+            -F auto_inactive=false --silent

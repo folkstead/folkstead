@@ -1,7 +1,7 @@
-folkstead.app {
+dev.folkstead.app {
 	reverse_proxy 127.0.0.1:3082
 }
 
-www.folkstead.app {
-	redir https://folkstead.app{uri} permanent
+folkstead.app, www.folkstead.app {
+	redir https://dev.folkstead.app{uri} 302
 }
