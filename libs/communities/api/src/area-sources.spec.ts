@@ -162,14 +162,14 @@ it("merges what each area contributes into one dashboard response, giving each a
 it("does not call an area that is on in none of the account's communities", async () => {
   const page = await dashboard(carol);
   expect(page).toEqual({
-    hasCommunities: true, upcoming: [], needsReply: [], unreadAnnouncements: [],
+    hasCommunities: true, upcoming: [], upcomingTotal: 0, needsReply: [], needsReplyTotal: 0, unreadAnnouncements: [],
     unreadCommunityChat: [expect.objectContaining({ communityId: directoryOff.id })],
   });
   expect(dashboardCalls()).toEqual([{ area: "chat", kind: "dashboard", memberIds: [carolMembership] }]);
 });
 
 it("gives an account with no communities an empty dashboard without calling any area", async () => {
-  expect(await dashboard(outsider)).toEqual({ hasCommunities: false, upcoming: [], needsReply: [], unreadAnnouncements: [], unreadCommunityChat: [] });
+  expect(await dashboard(outsider)).toEqual({ hasCommunities: false, upcoming: [], upcomingTotal: 0, needsReply: [], needsReplyTotal: 0, unreadAnnouncements: [], unreadCommunityChat: [] });
   expect(calls).toEqual([]);
 });
 
@@ -197,7 +197,7 @@ it("passes no suspended or former membership to any area", async () => {
   calls.length = 0;
   app.db.update(membership).set({ status: "revoked" }).where(eq(membership.accountId, carolId)).run();
   try {
-    expect(await dashboard(carol)).toEqual({ hasCommunities: false, upcoming: [], needsReply: [], unreadAnnouncements: [], unreadCommunityChat: [] });
+    expect(await dashboard(carol)).toEqual({ hasCommunities: false, upcoming: [], upcomingTotal: 0, needsReply: [], needsReplyTotal: 0, unreadAnnouncements: [], unreadCommunityChat: [] });
     expect(calls).toEqual([]);
   } finally {
     app.db.update(membership).set({ status: "active" }).where(eq(membership.accountId, carolId)).run();

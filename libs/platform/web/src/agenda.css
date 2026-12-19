@@ -1,0 +1,21 @@
+/* The agenda: day headings over cards of rows, each with a time gutter, a title, one supporting line and one chip. */
+.agenda { display: grid; gap: var(--space-5); }
+.agenda-day > :is(h3, h4, .agenda-heading) { margin: 0 2px var(--space-2); font: 700 .9375rem/1.3 var(--font-sans); }
+.agenda-day > :is(h3, h4) > small { margin-inline-start: var(--space-1); color: var(--muted-foreground); font-size: .8125rem; font-weight: 400; }
+.agenda-rows { container-type: inline-size; margin: 0; padding: 0; }
+/* The gutter is the same width in every row, so times line up and titles start together. */
+.agenda-rows > li > a { grid-template-columns: 3.25rem minmax(0, 1fr) auto; align-content: start; align-items: start; min-height: 56px; padding: var(--space-3) 14px; border-radius: var(--radius-lg); color: var(--foreground); }
+.agenda-rows > li > a > .agenda-time { grid-column: 1; padding-top: .125rem; font: 600 .8125rem/1.5 var(--font-sans); font-variant-numeric: tabular-nums; }
+.agenda-time > small { display: block; color: var(--muted-foreground); font-size: .75rem; font-weight: 400; }
+.agenda-rows > li > a > .agenda-body { display: grid; grid-column: 2; gap: var(--space-1); min-width: 0; }
+/* As tall as a community mark, so a row is the same height loading, with a mark, and with text alone. */
+.agenda-support { display: flex; align-items: center; gap: 6px; min-width: 0; min-height: 22px; color: var(--muted-foreground); font-size: var(--type-meta-size); line-height: var(--type-meta-line); }
+.agenda-support > .community-mark > .mark { width: 22px; height: 22px; font-size: 12px; }
+.agenda-community { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.agenda-rows > li > a > .chip { grid-column: 3; }
+.agenda-rows .chip { display: inline-flex; align-items: center; gap: var(--space-1); white-space: nowrap; }
+.agenda-rows .chip > svg { flex: none; width: 12px; height: 12px; stroke-width: 2.5; }
+/* With little room, or enlarged text, the chip goes under the words instead of squeezing them. */
+@container (max-width: 19rem) {
+  .agenda-rows > li > a > .chip { grid-column: 2; justify-self: start; margin-top: var(--space-1); }
+}

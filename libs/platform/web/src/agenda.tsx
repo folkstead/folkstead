@@ -1,0 +1,114 @@
+import { useId } from "react";
+import type { ReactNode } from "react";
+import type { Community } from "@folkstead/contracts/community";
+import type { MeetupListSummary } from "@folkstead/contracts/meetup";
+import { ChevronIcon, Chip, Skeleton, SkeletonRegion } from "@folkstead/ui/controls";
+import { Icon } from "@folkstead/ui/icons";
+import { drawLink } from "@folkstead/ui/page-title";
+import type { BareLink } from "@folkstead/ui/page-title";
+import { CommunityMark, communityLogo } from "./community-mark";
+import { groupByDay } from "./day-groups";
+import { formatCountdown, formatFullTime } from "./near-time";
+import { localZone } from "./time-zone";
+import { useNow } from "./use-now";
+
+/** One event in an agenda. The whole row is its link, so nothing in it may be a link or a button of its own. */
+export interface AgendaRow {
+  id: string;
+  startAt: string;
+  title: string;
+  /** Where the row goes, without words: `<Link to="..." params={...} />`. */
+  link: BareLink;
+  /** Names the community, with its mark, where rows come from several. */
+  community?: Pick<Community, "id" | "name" | "theme" | "hasLogo" | "logoVersion">;
+  /** The supporting line inside one community, such as how to join and who organizes it. */
+  detail?: ReactNode;
+  /** One status at the end: a `ReplyChip`, or a `Chip` for something else. */
+  chip?: ReactNode;
+}
+
+/** The time as the viewer writes it, with AM or PM on a line of its own so the digits line up. */
+function ClockTime({ at, zone }: { at: string; zone: string }) {
+  const parts = new Intl.DateTimeFormat(undefined, { timeZone: zone, hour: "numeric", minute: "2-digit" }).formatToParts(Date.parse(at));
+  return (
+    <time className="agenda-time" dateTime={at} title={formatFullTime(at, zone)}>
+      {parts.map(({ type, value }, index) => type === "dayPeriod" ? <small key={index}>{value}</small> : value)}
+    </time>
+  );
+}
+
+/**
+ * Events in the order given, grouped under a heading for each day in the viewer's zone. Each row has a time gutter, a title,
+ * one supporting line, and at most one chip. Rows never have a date tile, because the heading gives the date.
+ */
+export function Agenda({ rows, headingLevel = 3 }: { rows: readonly AgendaRow[]; headingLevel?: 3 | 4 }) {
+  const id = useId();
+  const zone = localZone();
+  const now = useNow();
+  const Heading = headingLevel === 3 ? "h3" : "h4";
+  return (
+    <div className="agenda">
+      {groupByDay([...rows], zone, now).map(({ heading, date, rows: day }, index) => {
+        const countdown = day[0] && formatCountdown(day[0].startAt, zone, now);
+        return (
+          <div className="agenda-day" key={index}>
+            <Heading id={`${id}-${index}`}>{heading} <small>{date}{countdown && ` \u00b7 ${countdown}`}</small></Heading>
+            <ul className="panel item-rows agenda-rows" aria-labelledby={`${id}-${index}`}>
+              {day.map(({ id: rowId, startAt, title, link, community, detail, chip }) => (
+                <li key={rowId}>{drawLink(link, {}, <>
+                  <ClockTime at={startAt} zone={zone} />
+                  <span className="agenda-body">
+                    <span className="item-title">{title}</span>
+                    {community ? <span className="agenda-support">
+                      <span className="community-mark" data-theme={community.theme}><CommunityMark name={community.name} logo={communityLogo(community)} /></span>
+                      <span className="agenda-community">{community.name}</span>
+                    </span> : detail && <span className="agenda-support">{detail}</span>}
+                  </span>
+                  {chip}
+                </>)}</li>
+              ))}
+            </ul>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+/** Rows of an agenda that is loading, two to a day, from the same parts as the real ones. */
+export function AgendaSkeleton({ label, count }: { label: string; count: number }) {
+  const days = Array.from({ length: Math.ceil(Math.max(1, count) / 2) }, (_, day) => Math.min(2, Math.max(1, count) - day * 2));
+  return (
+    <SkeletonRegion label={label} className="agenda">
+      {days.map((rows, day) => (
+        <div className="agenda-day" key={day} aria-hidden="true">
+          <p className="agenda-heading"><Skeleton shape="inline" width="8em" /></p>
+          <ul className="panel item-rows agenda-rows">
+            {Array.from({ length: rows }, (_, index) => (
+              <li key={index}><a>
+                <span className="agenda-time"><Skeleton shape="inline" width="2.5em" /><small><Skeleton shape="inline" width="1.5em" /></small></span>
+                <span className="agenda-body">
+                  <span className="item-title"><Skeleton shape="inline" width={index % 2 ? "55%" : "70%"} /></span>
+                  <span className="agenda-support"><Skeleton shape="inline" width={index % 2 ? "35%" : "45%"} /></span>
+                </span>
+              </a></li>
+            ))}
+          </ul>
+        </div>
+      ))}
+    </SkeletonRegion>
+  );
+}
+
+/** What a member's row says about their reply: it is still needed, they organize the Meetup, or their answer. */
+export type ReplyState = "needed" | "organizing" | NonNullable<MeetupListSummary["ownAnswer"]>;
+
+const replyWords: Record<ReplyState, string> = { needed: "Reply", organizing: "Organizing", yes: "Going", maybe: "Maybe", no: "Can\u2019t go" };
+
+export function ReplyChip({ state }: { state: ReplyState }) {
+  return (
+    <Chip tone={state === "needed" ? "accent" : state === "yes" ? "success" : undefined}>
+      {state === "yes" && <Icon name="check" size={12} />}{replyWords[state]}{state === "needed" && <ChevronIcon />}
+    </Chip>
+  );
+}

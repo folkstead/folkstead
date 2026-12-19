@@ -231,6 +231,17 @@ need the same thing.
   `.calendar-tile--lg`) for one event: the month in a filled `primary` band
   over the day. Hide it from assistive technology beside a real `<time>`. A
   list of events gets day headings instead, never both.
+- **Agenda.** Use `Agenda` from `#platform/web` for a list of events. Each day
+  has a heading, "Today", "Tomorrow", or a weekday, with the date and a
+  countdown beside it in muted text, over a card of rows. A row is one link
+  with a time gutter of fixed width, the title, one supporting line, and at
+  most one chip. Where rows come from several communities the supporting line
+  is the community's mark and name, which truncates; inside one community it is
+  text. With little room the chip moves under the words. A row never has a date
+  tile. Use `ReplyChip` for the member's reply: Reply, Organizing, Going, Maybe,
+  or Can’t go. A confirmed event without an answer has no chip. Where a server
+  limit cuts the list short, say so under it, and end a list merged from several
+  where the first of them was cut, so no day looks emptier than it is.
 - **Panels and rows.** Use `.panel` for groups and divided rows for lists.
   A row has a title, one line of supporting text or meta, and at most one
   trailing action or status. Use `.item-rows` for a list of linked rows. To
@@ -403,7 +414,7 @@ need the same thing.
 - Show times in the member’s local time without a time zone label. Name zones
   only to disambiguate a range that crosses a clock change; otherwise they
   appear only in profile and scheduling settings. Times computed in a named
-  zone, such as `timeRange` and the Communities Dashboard agenda, keep their
+  zone, such as `timeRange`, keep their
   own rule.
 - Show near time wherever the exact date is not the point, such as lists,
   cards, and posts. Use `NearTime` from `#platform/web`, which carries the full

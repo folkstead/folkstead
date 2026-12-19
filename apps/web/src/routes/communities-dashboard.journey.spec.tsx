@@ -13,91 +13,158 @@ const dashboardMeetup = (n: number, startAt: string, community: Partial<typeof d
   id: "5f0f2bd5-8f0e-4a41-9d7c-6c1b7d2c3a1" + n, title: "Garden swap " + n, startAt, ...dashboardCommunity, ...community,
 });
 
-it("shows the dashboard as three panels with four named sections", async () => {
-  mockApi((path) => {
-    if (path === dashboardApi) return Response.json(emptyDashboard);
-    return new Response(null, { status: 404 });
-  });
+/** The switch between views, whose buttons carry the server's totals. */
+const viewButton = (name: string) => Array.from(container.querySelectorAll<HTMLButtonElement>("[role=group][aria-label=Show] button")).find(({ textContent }) => textContent?.startsWith(name));
+const week = () => element("section[aria-labelledby=your-week]", HTMLElement);
+const unreadSection = () => element("section[aria-labelledby=dashboard-unread]", HTMLElement);
+const titles = () => Array.from(week().querySelectorAll("li .item-title"), ({ textContent }) => textContent);
+const summary = () => container.querySelector(".dashboard-summary")?.textContent?.replaceAll("\u00a0", " ");
+const serve = (data: object) => mockApi((path) => path === dashboardApi ? Response.json({ ...emptyDashboard, ...data }) : new Response(null, { status: 404 }));
+/** Matches the phone breakpoint, or none, as a browser of that width would. */
+const asPhone = (phone: boolean) => vi.stubGlobal("matchMedia", (query: string) => ({ matches: phone && query === "(max-width: 620px)", media: query, addEventListener: () => undefined, removeEventListener: () => undefined }));
+
+it("names the page for assistive technology, shows Your Week, and says when there is nothing to do", async () => {
+  serve({});
   await visit("/communities/dashboard");
-  expect(container.querySelector("main .intro p")?.textContent).toBe("What\u2019s coming up and what\u2019s new across your communities.");
-  const panels = Array.from(container.querySelectorAll("main .stack > .panel"));
-  expect(panels.map((panel) => Array.from(panel.querySelectorAll("section h2"), (heading) => heading.textContent))).toEqual([
-    ["Upcoming Meetups"],
-    ["Needs Your Reply"],
-    ["Unread Announcements", "Unread Community Chat"],
-  ]);
-  expect(panels[2]?.classList.contains("panel-groups")).toBe(true);
-  expect(container.querySelector(".section-heading-count")).toBeNull();
+  expect(Array.from(container.querySelectorAll("h1"), ({ textContent }) => textContent)).toEqual(["Communities Dashboard"]);
+  expect(container.querySelector("h2.display")?.textContent).toBe("Your Week");
+  expect(summary()).toBe("You\u2019re all caught up.");
+  expect(Array.from(container.querySelectorAll("main .dashboard-grid :is(h2, h3)"), ({ textContent }) => textContent)).toEqual(["No upcoming meetups", "Unread"]);
+  expect(unreadSection().textContent).toContain("You\u2019re caught up.");
+  expect(container.querySelector("main .dashboard-grid .unread-count")).toBeNull();
+  await interact(() => viewButton("Needs reply")?.click());
+  expect(week().querySelector("h3")?.textContent).toBe("No replies needed");
 });
 
-it("groups dashboard meetups by local day with counts, themed marks, and a Reply chip only where a reply is needed", async () => {
+it("sums up the week with the server's totals, leaving out what is empty", async () => {
+  const meetup = dashboardMeetup(1, "2040-01-15T10:00:00.000Z");
+  serve({ upcoming: [meetup], upcomingTotal: 1, needsReplyTotal: 0, unreadCommunityChat: [dashboardCommunity] });
+  await visit("/communities/dashboard");
+  expect(summary()).toBe("1 meetup coming up \u00b7 unread in 1 community");
+  serve({ upcoming: [meetup], upcomingTotal: 34, needsReply: [dashboardMeetup(2, "2040-01-16T10:00:00.000Z")], needsReplyTotal: 21 });
+  await interact(() => button("Refresh")?.click());
+  expect(summary()).toBe("21 replies needed \u00b7 34 meetups coming up");
+  expect(viewButton("Needs reply")?.textContent).toBe("Needs reply21 21 meetups");
+});
+
+it("starts the summary with a capital when unread feeds are all there is", async () => {
+  serve({ unreadCommunityChat: [dashboardCommunity] });
+  await visit("/communities/dashboard");
+  expect(summary()).toBe("Unread in 1 community");
+});
+
+it("merges both lists into one agenda by day, with the member's answer or Reply on each row", async () => {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date(2026, 11, 12, 9, 0));
   try {
     const local = (...args: [number, number, number, number, number]) => new Date(...args).toISOString();
-    const upcoming = [
-      dashboardMeetup(1, local(2026, 11, 12, 18, 30)),
-      dashboardMeetup(2, local(2026, 11, 13, 11, 0), { communityName: "Morning Grove", communitySlug: "morning-grove", communityTheme: "tide" }),
-      dashboardMeetup(3, local(2026, 11, 13, 15, 0)),
-      dashboardMeetup(4, local(2026, 11, 15, 7, 0)),
-      dashboardMeetup(5, local(2027, 0, 4, 10, 0)),
-    ];
-    const needsReply = [dashboardMeetup(6, local(2026, 11, 14, 12, 0), { communityTheme: "berry" })];
-    mockApi((path) => {
-      if (path === dashboardApi) return Response.json({ ...emptyDashboard, upcoming, needsReply, unreadAnnouncements: [dashboardCommunity] });
-      return new Response(null, { status: 404 });
+    const grove = { communityName: "Morning Grove", communitySlug: "morning-grove", communityTheme: "tide" };
+    serve({
+      upcoming: [
+        { ...dashboardMeetup(1, local(2026, 11, 12, 18, 30)), ownAnswer: "yes" },
+        { ...dashboardMeetup(2, local(2026, 11, 13, 11, 0), grove), ownAnswer: null },
+        { ...dashboardMeetup(3, local(2026, 11, 13, 15, 0)), ownAnswer: "maybe" },
+        { ...dashboardMeetup(4, local(2026, 11, 15, 7, 0)), ownAnswer: "no" },
+        { ...dashboardMeetup(5, local(2027, 0, 4, 10, 0)), ownAnswer: null, viewerIsOrganizer: true },
+      ], upcomingTotal: 5,
+      needsReply: [{ ...dashboardMeetup(6, local(2026, 11, 13, 12, 0), { communityTheme: "berry" }), ownAnswer: null }], needsReplyTotal: 1,
     });
     await visit("/communities/dashboard");
-    const section = (id: string) => element(`section[aria-labelledby=${id}]`, HTMLElement);
-    const days = (id: string) => Array.from(section(id).querySelectorAll("h3.dashboard-day"), (heading) => heading.textContent);
-    expect(days("upcoming-meetups")).toEqual(["Today", "Tomorrow", "Tuesday, Dec 15", "Monday, Jan 4, 2027"]);
-    expect(days("needs-your-reply")).toEqual(["Monday, Dec 14"]);
-    const grouped = Array.from(section("upcoming-meetups").querySelectorAll(".dashboard-agenda > ul"), (list) => list.children.length);
-    expect(grouped).toEqual([1, 2, 1, 1]);
+    expect(Array.from(week().querySelectorAll("h3"), ({ textContent }) => textContent)).toEqual([
+      "Today Sat, Dec 12", "Tomorrow Sun, Dec 13", "Tuesday Dec 15 \u00b7 in 3 days", "Monday Jan 4, 2027",
+    ]);
+    const rows = Array.from(week().querySelectorAll("li > a"));
+    expect(rows.map((row) => [row.querySelector(".item-title")?.textContent, row.querySelector(".chip")?.textContent])).toEqual([
+      ["Garden swap 1", "Going"], ["Garden swap 2", undefined], ["Garden swap 6", "Reply"], ["Garden swap 3", "Maybe"],
+      ["Garden swap 4", "Can\u2019t go"], ["Garden swap 5", "Organizing"],
+    ]);
+    expect(rows[0]?.getAttribute("href")).toBe("/c/sunday-table/meetups/5f0f2bd5-8f0e-4a41-9d7c-6c1b7d2c3a11");
+    expect(rows[1]?.querySelector(".agenda-community")?.textContent).toBe("Morning Grove");
+    expect(rows[1]?.querySelector(".community-mark")?.getAttribute("data-theme")).toBe("tide");
+    expect(container.querySelector(".calendar-tile")).toBeNull();
 
-    const first = element("section[aria-labelledby=upcoming-meetups] a", HTMLAnchorElement);
-    expect(first.getAttribute("href")).toBe("/c/sunday-table/meetups/5f0f2bd5-8f0e-4a41-9d7c-6c1b7d2c3a11");
-    expect(first.querySelector("time")?.getAttribute("datetime")).toBe(upcoming[0]?.startAt);
-    expect(first.querySelector("time")?.textContent).toMatch(/^6:30\sPM$/);
-    expect(first.querySelector(".item-title")?.textContent).toBe("Garden swap 1");
-    expect(first.querySelector(".dashboard-row-body .meta")?.textContent).toBe("Sunday Table");
-    expect(first.querySelector(".calendar-tile")).toBeNull();
-    expect(first.querySelector(".community-mark")?.getAttribute("data-theme")).toBe("clay");
-    expect(first.querySelector(".mark")?.textContent).toBe("S");
-    const grove = section("upcoming-meetups").querySelector('a[href^="/c/morning-grove/"] .community-mark');
-    expect(grove?.getAttribute("data-theme")).toBe("tide");
-    expect(grove?.querySelector(".mark")?.textContent).toBe("M");
-    expect(section("needs-your-reply").querySelector(".community-mark")?.getAttribute("data-theme")).toBe("berry");
-
-    expect(section("upcoming-meetups").querySelectorAll(".chip")).toHaveLength(0);
-    expect(Array.from(section("needs-your-reply").querySelectorAll("a .chip"), (chip) => chip.textContent)).toEqual(["Reply"]);
-    expect(section("needs-your-reply").querySelector("a .chip")?.getAttribute("data-tone")).toBe("accent");
-    const count = (id: string) => section(id).querySelector(".section-heading-count");
-    expect(count("upcoming-meetups")?.firstElementChild?.textContent).toBe("5");
-    expect(count("upcoming-meetups")?.firstElementChild?.getAttribute("aria-hidden")).toBe("true");
-    expect(count("upcoming-meetups")?.lastElementChild?.textContent).toBe("5 meetups");
-    expect(count("needs-your-reply")?.lastElementChild?.textContent).toBe("1 meetup");
-    expect(count("unread-announcements")?.lastElementChild?.textContent).toBe("1 community");
-    expect(count("unread-community-chat")).toBeNull();
-
-    const unread = element("section[aria-labelledby=unread-announcements] a", HTMLAnchorElement);
-    expect(unread.getAttribute("href")).toBe("/c/sunday-table/chat/announcements");
-    expect(unread.getAttribute("aria-label")).toBe("Sunday Table, Announcements");
-    expect(unread.querySelector(".community-mark")?.getAttribute("data-theme")).toBe("clay");
-    expect(unread.querySelector("svg.chevron")).not.toBeNull();
+    await interact(() => viewButton("Needs reply")?.click());
+    expect(viewButton("Needs reply")?.getAttribute("aria-pressed")).toBe("true");
+    expect(titles()).toEqual(["Garden swap 6"]);
+    expect(Array.from(week().querySelectorAll(".chip"), ({ textContent }) => textContent)).toEqual(["Reply"]);
+    await interact(() => viewButton("Agenda")?.click());
+    expect(titles()).toHaveLength(6);
   } finally {
     vi.useRealTimers();
   }
 });
 
-it("shows a community's logo in its dashboard mark", async () => {
-  const meetup = dashboardMeetup(1, "2040-01-15T10:00:00.000Z", { communityHasLogo: true, communityLogoVersion: "0123456789abcdef" });
-  mockApi((path) => {
-    if (path === dashboardApi) return Response.json({ ...emptyDashboard, upcoming: [meetup] });
-    return new Response(null, { status: 404 });
-  });
+// Times on one far day, so only the order and the cut matter. Ids end in the number given, which settles equal starts.
+const on = (n: number, minute: number) => dashboardMeetup(n, `2040-01-15T10:${String(minute).padStart(2, "0")}:00.000Z`);
+const cutNote = "This list ends here.";
+it.each([
+  { name: "neither list is cut short", upcoming: [on(1, 1), on(3, 9)], needsReply: [on(2, 5)], totals: [2, 1], shown: [1, 2, 3], cut: false },
+  { name: "only the confirmed list is cut short", upcoming: [on(1, 1), on(3, 5)], needsReply: [on(2, 3), on(4, 9)], totals: [7, 2], shown: [1, 2, 3], cut: true },
+  { name: "only the reply list is cut short", upcoming: [on(1, 1), on(3, 9)], needsReply: [on(2, 5)], totals: [2, 4], shown: [1, 2], cut: true },
+  { name: "both are cut short, ending at the earlier end", upcoming: [on(1, 1), on(3, 5)], needsReply: [on(2, 3), on(4, 8)], totals: [9, 9], shown: [1, 2, 3], cut: true },
+  { name: "a start ties with the cut, shown only up to the last known Meetup", upcoming: [on(1, 1), on(3, 5)], needsReply: [on(2, 5), on(4, 5)], totals: [3, 2], shown: [1, 2, 3], cut: true },
+  { name: "a Meetup is in both lists, shown once and waiting for a reply", upcoming: [on(1, 1), on(2, 5)], needsReply: [on(2, 5), on(3, 6)], totals: [2, 2], shown: [1, 2, 3], cut: false },
+  { name: "equal starts follow the server's order by id", upcoming: [on(2, 5), on(4, 5)], needsReply: [on(1, 5), on(3, 5)], totals: [2, 2], shown: [1, 2, 3, 4], cut: false },
+])("ends the agenda where it can no longer be complete: $name", async ({ upcoming, needsReply, totals, shown, cut }) => {
+  serve({ upcoming, needsReply, upcomingTotal: totals[0], needsReplyTotal: totals[1] });
   await visit("/communities/dashboard");
-  expect(element("section[aria-labelledby=upcoming-meetups] .community-mark img.mark", HTMLImageElement).getAttribute("src"))
+  expect(titles()).toEqual(shown.map((n) => "Garden swap " + n));
+  expect(week().textContent?.includes(cutNote)).toBe(cut);
+  expect(week().querySelectorAll(".chip")).toHaveLength(needsReply.filter(({ title }) => titles().includes(title)).length);
+  // The filter is the server's whole reply list, whatever the agenda left out.
+  await interact(() => viewButton("Needs reply")?.click());
+  expect(titles()).toEqual(needsReply.map(({ title }) => title));
+  expect(week().textContent?.includes(`Showing the next ${needsReply.length} of ${totals[1]}.`)).toBe((totals[1] ?? 0) > needsReply.length);
+});
+
+it("reads a response without totals or answers as whole lists without chips", async () => {
+  serve({ upcoming: [on(1, 1)], needsReply: [on(2, 2)] });
+  await visit("/communities/dashboard");
+  expect(summary()).toBe("1 reply needed \u00b7 1 meetup coming up");
+  expect(Array.from(week().querySelectorAll("li > a"), (row) => row.querySelector(".chip")?.textContent)).toEqual([undefined, "Reply"]);
+  expect(week().textContent).not.toContain(cutNote);
+});
+
+it("shows one unread row per community that names its feeds and opens Announcements first", async () => {
+  const grove = { ...dashboardCommunity, communityId: "735e6d96-edfa-417a-976d-5e7df718e19f", communityName: "Morning Grove", communitySlug: "morning-grove", communityTheme: "tide" };
+  const poker = { ...dashboardCommunity, communityId: "835e6d96-edfa-417a-976d-5e7df718e19f", communityName: "Poker Night", communitySlug: "poker-night" };
+  serve({ unreadAnnouncements: [dashboardCommunity, poker].reverse(), unreadCommunityChat: [grove, dashboardCommunity] });
+  await visit("/communities/dashboard");
+  expect(Array.from(unreadSection().querySelectorAll("li > a"), (row) => [row.querySelector(".item-title")?.textContent, row.querySelector(".meta")?.textContent, row.getAttribute("href")])).toEqual([
+    ["Morning Grove", "Community Chat", "/c/morning-grove/chat"],
+    ["Poker Night", "Announcements", "/c/poker-night/chat/announcements"],
+    ["Sunday Table", "Announcements \u00b7 Community Chat", "/c/sunday-table/chat/announcements"],
+  ]);
+  expect(unreadSection().querySelector(".section-heading-count")?.textContent).toBe("33 communities");
+  expect(unreadSection().querySelector(".community-mark")?.getAttribute("data-theme")).toBe("tide");
+});
+
+it("offers Unread as a view on phones only, and shows it under the agenda but not under Needs reply", async () => {
+  asPhone(true);
+  serve({ upcoming: [on(1, 1)], upcomingTotal: 1, unreadCommunityChat: [dashboardCommunity] });
+  await visit("/communities/dashboard");
+  const sections = () => Array.from(container.querySelectorAll(".dashboard-grid section[aria-labelledby]"), (section) => section.getAttribute("aria-labelledby"));
+  expect(sections()).toEqual(["your-week", "dashboard-unread"]);
+  expect(viewButton("Unread")?.textContent).toBe("Unread1 1 community");
+  await interact(() => viewButton("Unread")?.click());
+  expect(sections()).toEqual(["dashboard-unread"]);
+  await interact(() => viewButton("Needs reply")?.click());
+  expect(sections()).toEqual(["your-week"]);
+});
+
+it("keeps Unread beside either view on wider screens, with no Unread view", async () => {
+  asPhone(false);
+  serve({ upcoming: [on(1, 1)], upcomingTotal: 1, unreadCommunityChat: [dashboardCommunity] });
+  await visit("/communities/dashboard");
+  expect(viewButton("Unread")).toBeUndefined();
+  await interact(() => viewButton("Needs reply")?.click());
+  expect(unreadSection().querySelectorAll("li")).toHaveLength(1);
+});
+
+it("shows a community's logo in its dashboard mark", async () => {
+  serve({ upcoming: [dashboardMeetup(1, "2040-01-15T10:00:00.000Z", { communityHasLogo: true, communityLogoVersion: "0123456789abcdef" })] });
+  await visit("/communities/dashboard");
+  expect(element("section[aria-labelledby=your-week] .community-mark img.mark", HTMLImageElement).getAttribute("src"))
     .toBe(`/api/communities/${dashboardCommunity.communityId}/logo?v=0123456789abcdef`);
 });
 
@@ -119,37 +186,33 @@ it("keeps the dashboard content on screen while Refresh loads, marking its secti
   expect(container.querySelector(".skeleton")).toBeNull();
   expect(button("Refresh")?.getAttribute("aria-busy")).toBe("true");
   expect(button("Refresh")?.disabled).toBe(true);
-  expect(container.querySelector("#upcoming-meetups")?.closest("section")?.getAttribute("aria-busy")).toBe("true");
+  expect(container.querySelector("section[aria-labelledby=your-week]")?.getAttribute("aria-busy")).toBe("true");
   await interact(() => second.resolve(Response.json({ ...emptyDashboard, upcoming: [{ ...meetup, title: "Seed swap" }] })));
   expect(container.textContent).toContain("Seed swap");
   expect(container.textContent).not.toContain("Garden swap 1");
-  expect(container.querySelector("#upcoming-meetups")?.closest("section")?.hasAttribute("aria-busy")).toBe(false);
+  expect(container.querySelector("section[aria-labelledby=your-week]")?.hasAttribute("aria-busy")).toBe(false);
   expect(button("Refresh")?.hasAttribute("aria-busy")).toBe(false);
 });
 
-it("builds the dashboard skeleton from the real row markup, with the list limit first and the last count after", async () => {
+it("keeps the space of the list it last showed while it loads, with no heading or link to find", async () => {
   const held = Promise.withResolvers<Response>();
-  mockApi((path) => {
-    if (path === dashboardApi) return held.promise;
-    return new Response(null, { status: 404 });
-  });
+  let calls = 0;
+  mockApi((path) => path !== dashboardApi ? new Response(null, { status: 404 }) : ++calls === 1 ? held.promise : new Promise<Response>(() => undefined));
   await visit("/communities/dashboard");
-  // A row is one link whose parts are the same elements, by class, loading or loaded.
-  const rows = (selector: string) => Array.from(container.querySelectorAll(selector + " li"), (row) => Array.from(row.querySelector("a")?.children ?? [], (child) => child.className));
-  const section = (id: string) => `section[aria-labelledby=${id}]`;
-  const skeleton = rows(section("upcoming-meetups") + " [role=status]");
-  expect(skeleton).toHaveLength(5);
-  expect(skeleton[0]).toEqual(["community-mark", "dashboard-row-body", "dashboard-time meta"]);
-  // Nothing is remembered for the unread lists, so their skeleton shows the typical number of rows.
-  expect(rows(section("unread-announcements") + " [role=status]")).toHaveLength(3);
-  expect(container.querySelectorAll(section("upcoming-meetups") + " [role=status] .skeleton[data-shape=inline]")).toHaveLength(15);
-  await interact(() => held.resolve(Response.json({
-    ...emptyDashboard, upcoming: [dashboardMeetup(1, "2027-03-04T18:00:00.000Z"), dashboardMeetup(2, "2027-03-04T19:00:00.000Z")],
-  })));
-  expect(container.querySelector(section("upcoming-meetups") + " [role=status]")).toBeNull();
-  const loaded = rows(section("upcoming-meetups") + " ul");
-  expect(loaded).toHaveLength(2);
-  expect(loaded[0]).toEqual(skeleton[0]);
+  expect(week().getAttribute("aria-hidden")).toBe("true");
+  // The list's limit is 20, and a skeleton stops at 10.
+  expect(week().querySelectorAll("[role=status] li")).toHaveLength(10);
+  expect(unreadSection().querySelectorAll("[role=status] li")).toHaveLength(3);
+  expect(container.querySelector(".dashboard-grid a[href]")).toBeNull();
+  await interact(() => held.resolve(Response.json({ ...emptyDashboard, upcoming: [on(1, 1), on(2, 2)], upcomingTotal: 2 })));
+  expect(week().querySelector("[role=status]")).toBeNull();
+  expect(week().hasAttribute("aria-hidden")).toBe(false);
+  // Hiding the page drops what was on it, so coming back loads it again.
+  const visibility = vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
+  await interact(() => document.dispatchEvent(new Event("visibilitychange")));
+  visibility.mockRestore();
+  expect(container.textContent).not.toContain("Garden swap");
+  expect(week().querySelectorAll("[role=status] li")).toHaveLength(2);
 });
 
 it("shows one loading state for the whole page while its one request is pending", async () => {
@@ -176,13 +239,14 @@ it("shows one error and one Try again when the request fails, and no sections, u
   expect(container.querySelector("[role=alert]")?.textContent).toBe("We couldn\u2019t load your dashboard.");
   expect(Array.from(container.querySelectorAll("button")).filter((candidate) => candidate.textContent === "Try again")).toHaveLength(1);
   expect(container.querySelector("section[aria-labelledby]")).toBeNull();
+  expect(viewButton("Agenda")).toBeUndefined();
   await interact(() => button("Try again")?.click());
   expect(dashboardRequests(fetcher)).toHaveLength(2);
   expect(button("Try again")?.getAttribute("aria-busy")).toBe("true");
   await interact(() => retry.resolve(Response.json({ ...emptyDashboard, unreadCommunityChat: [dashboardCommunity] })));
   expect(container.querySelector("[role=alert]")).toBeNull();
   expect(button("Try again")).toBeUndefined();
-  expect(container.querySelector("section[aria-labelledby=unread-community-chat] a")?.getAttribute("href")).toBe("/c/sunday-table/chat");
+  expect(container.querySelector("section[aria-labelledby=dashboard-unread] a")?.getAttribute("href")).toBe("/c/sunday-table/chat");
 });
 
 it("keeps the page on screen when a refresh fails, with one way to try again", async () => {
@@ -224,12 +288,12 @@ it("keeps the page on screen, busy, while Try again retries a failed refresh", a
   await interact(() => button("Try again")?.click());
   expect(calls).toBe(3);
   expect(container.textContent).toContain("Garden swap 1");
-  expect(container.querySelector("section[aria-labelledby=unread-community-chat] a")).not.toBeNull();
-  expect(container.querySelector("section[aria-labelledby=upcoming-meetups]")?.getAttribute("aria-busy")).toBe("true");
+  expect(container.querySelector("section[aria-labelledby=dashboard-unread] a")).not.toBeNull();
+  expect(container.querySelector("section[aria-labelledby=your-week]")?.getAttribute("aria-busy")).toBe("true");
   expect(container.textContent).not.toContain("We couldn\u2019t load your dashboard.");
   await interact(() => retry.resolve(Response.json(loaded)));
   expect(container.querySelector("[role=alert]")).toBeNull();
-  expect(container.querySelector("section[aria-labelledby=upcoming-meetups]")?.hasAttribute("aria-busy")).toBe(false);
+  expect(container.querySelector("section[aria-labelledby=your-week]")?.hasAttribute("aria-busy")).toBe(false);
   expect(container.textContent).toContain("Garden swap 1");
 });
 
@@ -247,5 +311,5 @@ it("sends a signed-out member to sign-in when the dashboard request answers 401"
   const app = await visit("/communities/dashboard");
   await interact(() => undefined);
   expect(app.state.location.pathname).toBe("/sign-in");
-  expect(container.querySelector("section[aria-labelledby=upcoming-meetups]")).toBeNull();
+  expect(container.querySelector("section[aria-labelledby=your-week]")).toBeNull();
 });

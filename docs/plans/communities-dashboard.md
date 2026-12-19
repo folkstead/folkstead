@@ -154,6 +154,13 @@ has cleared.
 
 Approved as the "C · Agenda" design of a three-variant mockup review.
 
+Superseded in part by the [mobile redesign](mobile-redesign.md), Slice 9: the three
+panels are one agenda called **Your Week** with a switch for what needs a reply, the
+count pills are the server's totals in the masthead and on that switch, and the two
+unread lists are one row per community. Each Meetup list holds the next 20 instead of
+5 and leaves out organizers who have a block with the member. The community mark and the
+server's order stay.
+
 Redesign the page so the week reads like an agenda and each row says which
 community it belongs to at a glance. Behavior, requests, loading, refresh, error,
 retry, and empty states from Slices 1–3 are unchanged.

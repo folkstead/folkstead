@@ -2,10 +2,11 @@
 import { z } from "zod";
 import { celebrationMilestoneSchema } from "#contracts/chat";
 import { communityLogoVersionSchema, communityThemeSchema } from "#contracts/community";
-import { meetupSummarySchema } from "#contracts/meetup";
+import { meetupAnswerSchema, meetupSummarySchema } from "#contracts/meetup";
 import { memberReminderSchema } from "#contracts/member-reminders";
 
-export const dashboardMeetupLimit = 5;
+/** The most Meetups the dashboard lists in each section. Its totals count the rest. */
+export const dashboardMeetupLimit = 20;
 
 /** What a dashboard row shows of its community: the name to read, the slug to link, and the mark (palette plus logo, as in a community). */
 const dashboardCommunityShape = {
@@ -17,15 +18,27 @@ const dashboardCommunityShape = {
   communityLogoVersion: communityLogoVersionSchema.optional(),
 };
 
-const dashboardMeetupSchema = meetupSummarySchema.pick({ id: true, title: true, startAt: true }).extend(dashboardCommunityShape).strict();
+/** The optional fields, here and in the totals below, are absent only from a server older than the page. The server always sends them, and `viewerIsOrganizer` when it is true. */
+const dashboardMeetupSchema = meetupSummarySchema.pick({ id: true, title: true, startAt: true }).extend({
+  durationMinutes: meetupSummarySchema.shape.durationMinutes.optional(),
+  /** The member's answer to the current proposal, null when they have not given one. */
+  ownAnswer: meetupAnswerSchema.nullable().optional(),
+  /** Present only when the member organizes this Meetup. */
+  viewerIsOrganizer: z.literal(true).optional(),
+  ...dashboardCommunityShape,
+}).strict();
 
 const dashboardCommunitySchema = z.strictObject(dashboardCommunityShape);
 
 /** The whole Communities Dashboard in one response: Meetups, then the communities with unread Announcements and unread Community Chat. */
 export const communitiesDashboardSchema = z.strictObject({
   hasCommunities: z.boolean(),
+  /** The next confirmed Meetups, and how many there are beyond the limit too. */
   upcoming: z.array(dashboardMeetupSchema).max(dashboardMeetupLimit),
+  upcomingTotal: z.int().nonnegative().optional(),
+  /** The next proposals the member has not answered, and how many there are beyond the limit too. */
   needsReply: z.array(dashboardMeetupSchema).max(dashboardMeetupLimit),
+  needsReplyTotal: z.int().nonnegative().optional(),
   unreadAnnouncements: z.array(dashboardCommunitySchema),
   unreadCommunityChat: z.array(dashboardCommunitySchema),
 });
