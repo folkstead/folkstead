@@ -311,6 +311,9 @@ test("at 320px with text at twice its size, a bar that grows never covers the ma
   expect((await box(page.locator(".topbar-slot"))).height).toBe(bar.height);
   expect((await box(page.locator(".masthead"))).y).toBeGreaterThanOrEqual(bar.y + bar.height);
   expect(await fits(page)).toBe(true);
+  // Members' fonts differ in width, so a word that just fits here must still wrap when it is wider.
+  await page.addStyleTag({ content: "* { letter-spacing: .1em !important; }" });
+  expect(await fits(page)).toBe(true);
 });
 
 test("Meetup parent links fit long titles, respect the docked tabs and clear when access changes", async ({ page }) => {

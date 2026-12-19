@@ -91,7 +91,7 @@ time.meta, .meta time { font-variant-numeric: tabular-nums; }
 .preview p + p { margin-top: 12px; }
 .preview-title { margin-top: 16px; }
 .preview .rule { margin-block: 16px; }
-.empty { padding: 36px 20px; border: 1px dashed var(--border-strong); border-radius: var(--radius-lg); background: transparent; text-align: center; }
+.empty { padding: 36px 20px; border: 1px dashed var(--border-strong); border-radius: var(--radius-lg); background: transparent; text-align: center; overflow-wrap: break-word; }
 .empty h2, .empty h3 { margin-bottom: 4px; }
 .empty .button { margin-top: 16px; }
 
