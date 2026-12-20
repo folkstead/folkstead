@@ -128,7 +128,7 @@ test("a community with Meetups off downloads no Meetups file, not even for an ol
       await expect(member.getByRole("main")).toBeVisible();
     }
     await expect(member.getByRole("heading", { name: "This page is unavailable.", exact: true })).toBeVisible();
-    const downloaded = urls.filter((url) => /\/libs\/meetups\/web\/src\/(meetups-pages|poll-pages|meetups-home)/.test(url));
+    const downloaded = urls.filter((url) => /\/libs\/meetups\/web\/src\/(meetups-pages|poll-pages|meetups-home|shared-meetup-reply|reply-control)/.test(url));
     expect(downloaded).toEqual([]);
   } finally {
     await ownerContext.close();

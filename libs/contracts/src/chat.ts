@@ -3,7 +3,7 @@ import { chatPollSchema } from "./chat-poll.js";
 import { quickInviteChatSchema } from "./quick-invite.js";
 import { dailyRoundupNoticeSchema } from "./daily-roundup.js";
 import { meetupPhotoCardSchema } from "./meetup-photo.js";
-import { sharedMeetupSchema } from "./meetup.js";
+import { sharedMeetupCardSchema } from "./meetup.js";
 import { messageMentionSchema } from "./mention.js";
 import { photoVersionSchema } from "./profile-photo.js";
 
@@ -17,7 +17,7 @@ export type SharedThread = z.infer<typeof sharedThreadSchema>;
 
 // A Meetup shared into Chat. When Meetups is off, the message keeps its place and the card says it is no longer available.
 export const chatMeetupCardSchema = z.discriminatedUnion("available", [
-  sharedMeetupSchema.extend({ available: z.literal(true) }),
+  sharedMeetupCardSchema.extend({ available: z.literal(true) }),
   z.object({ available: z.literal(false) }),
 ]);
 export type ChatMeetupCard = z.infer<typeof chatMeetupCardSchema>;

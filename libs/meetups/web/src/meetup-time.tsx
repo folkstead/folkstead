@@ -2,10 +2,12 @@ import { meetupTimeOptions, meetupWallTime } from "@folkstead/contracts/meetup";
 import type { MeetupDetail, MeetupSummary } from "@folkstead/contracts/meetup";
 import { Chip } from "@folkstead/ui/controls";
 import { localZone } from "#platform/web";
+import { meetupCompleted, MeetupStatusChip } from "./meetup-status";
+import type { StatusSource } from "./meetup-status";
+import { modeLabels } from "./meetup-labels";
 
-export const modeLabels = { "in-person": "In person", online: "Online", hybrid: "Hybrid" };
-export const answerLabels = { yes: "Yes", maybe: "Maybe", no: "No" };
-export const declineReasonLabels = { time: "The time doesn’t work", place: "The place doesn’t work", "not-this-time": "Not for me this time" };
+export { answerLabels, declineReasonLabels, modeLabels } from "./meetup-labels";
+export { meetupCompleted, meetupStatusLabel, MeetupStatusChip } from "./meetup-status";
 
 const startOptions: Intl.DateTimeFormatOptions = {
   weekday: "short", month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit",
@@ -81,10 +83,6 @@ export function MeetupTime({ meetup }: { meetup: Times }) {
   return <p><time dateTime={meetup.startAt}>{timeRange(meetup, localZone())}</time></p>;
 }
 
-export function meetupCompleted(meetup: Pick<MeetupSummary, "startAt" | "durationMinutes" | "status">, now = Date.now()) {
-  return meetup.status === "confirmed" && Date.parse(meetup.startAt) + meetup.durationMinutes * 60_000 <= now;
-}
-
 type NextMeetupSource = Pick<MeetupDetail, "startAt" | "durationMinutes" | "status" | "planningZone" | "viewerIsOrganizer">;
 
 /** Suggest the same wall time a week later, leaving any offset choice to the form. */
@@ -104,25 +102,13 @@ export function nextMeetupTime(source: NextMeetupSource, now = Date.now()) {
   return future ? { localStart, planningZone } : undefined;
 }
 
-type StatusSource = Times & Pick<MeetupSummary, "status" | "mode">;
+type ModeStatusSource = StatusSource & Pick<MeetupSummary, "mode">;
 
-export function meetupStatusLabel(meetup: StatusSource) {
-  return meetup.status === "cancelled" ? "Cancelled"
-    : meetup.status === "confirmed" ? meetupCompleted(meetup) ? "Completed" : "Confirmed"
-    : Date.parse(meetup.startAt) <= Date.now() ? "Unconfirmed" : "Proposed";
-}
-
-export function MeetupStatusChip({ meetup }: { meetup: StatusSource }) {
-  const status = meetupStatusLabel(meetup);
-  const tone = status === "Confirmed" ? "success" : status === "Cancelled" ? "danger" : undefined;
-  return <Chip tone={tone}>{status}</Chip>;
-}
-
-export function MeetupStatus({ meetup }: { meetup: StatusSource }) {
+export function MeetupStatus({ meetup }: { meetup: ModeStatusSource }) {
   return <div className="row"><MeetupStatusChip meetup={meetup} /><span className="meta">{modeLabels[meetup.mode]}</span></div>;
 }
 
 /** The status and the mode as two chips, above the title on a Meetup's own page. */
-export function MeetupStatusChips({ meetup }: { meetup: StatusSource }) {
+export function MeetupStatusChips({ meetup }: { meetup: ModeStatusSource }) {
   return <div className="row"><MeetupStatusChip meetup={meetup} /><Chip>{modeLabels[meetup.mode]}</Chip></div>;
 }

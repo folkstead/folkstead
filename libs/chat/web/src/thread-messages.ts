@@ -47,7 +47,13 @@ function newerQuote(left: ChatMessage["quote"], right: ChatMessage["quote"]) {
 function newerMeetup(left: ChatMessage["meetup"], right: ChatMessage["meetup"], text: ChatMessage) {
   if (!left) return right;
   if (!right) return left;
-  if (left.available && right.available) return right.version >= left.version ? right : left;
+  if (left.available && right.available) {
+    if (left.version !== right.version) return right.version > left.version ? right : left;
+    const leftReply = left.viewerReply;
+    const rightReply = right.viewerReply;
+    if (leftReply && rightReply && leftReply.proposalRevision === rightReply.proposalRevision && rightReply.replyVersion < leftReply.replyVersion) return left;
+    return right;
+  }
   return text.meetup;
 }
 

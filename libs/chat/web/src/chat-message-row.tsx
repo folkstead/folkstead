@@ -1,11 +1,9 @@
-import type { ChatMeetupCard as SharedMeetupCard, ChatMessage, SharedThread } from "@folkstead/contracts/chat";
+import type { ChatMessage, SharedThread } from "@folkstead/contracts/chat";
 import { canAdminister } from "@folkstead/contracts/community";
 import type { Community } from "@folkstead/contracts/community";
 import { meetupPhotoContentPath } from "@folkstead/contracts/meetup-photo";
-import type { MeetupShareDraft } from "@folkstead/contracts/meetup";
 import { Avatar } from "@folkstead/ui/controls";
 import { memberPhoto, urls } from "#platform/web";
-import { MeetupStatus, MeetupTime } from "#meetups/web/shell";
 import { celebrationMilestoneLabel } from "@folkstead/contracts/chat";
 import { Icon } from "@folkstead/ui/icons";
 import { MessageBubble, MessageTime, PostTime } from "./chat-message";
@@ -21,6 +19,7 @@ import { DailyRoundupCard } from "./daily-roundup";
 import type { ChatDraftAttachment } from "#messaging/web";
 import type { ThreadSource } from "./chat";
 import { ChatPollCard } from "./chat-poll";
+import { ChatMeetupPreview, ChatMessageMeetup } from "./chat-meetup-card";
 
 type ChatCardProps = {
   slug: string;
@@ -28,23 +27,9 @@ type ChatCardProps = {
   id?: string | undefined;
 };
 
-function ChatMeetupCard({ meetup, slug, navigate, id }: ChatCardProps & { meetup: MeetupShareDraft }) {
-  return <div className="chat-card" id={id}>
-    <span className="chat-card-kind">Meetup</span>
-    <a className="item-title" href={`/c/${encodeURIComponent(slug)}/meetups/${encodeURIComponent(meetup.id)}`} onClick={clientLink(navigate)}>{meetup.title}</a>
-    <MeetupTime meetup={meetup} />
-    <MeetupStatus meetup={meetup} />
-  </div>;
-}
-
 /** A shared item this viewer can no longer open: one plain line in the card shape, which carries the focus ring and highlight. */
 function ChatGoneCard({ id, children }: { id: string | undefined; children: string }) {
   return <div className="chat-card" id={id}><p className="hint chat-gone">{children}</p></div>;
-}
-
-function ChatMessageMeetup({ meetup, ...props }: ChatCardProps & { meetup: SharedMeetupCard }) {
-  if (!meetup.available) return <ChatGoneCard id={props.id}>This meetup is no longer available.</ChatGoneCard>;
-  return <ChatMeetupCard meetup={meetup} {...props} />;
 }
 
 function ChatThreadCard({ thread, slug, navigate, id }: ChatCardProps & { thread: SharedThread }) {
@@ -63,7 +48,7 @@ export function ChatAttachmentCard({ attachment, ...props }: ChatCardProps & { a
     </div>;
   }
   return attachment.kind === "meetup"
-    ? <ChatMeetupCard meetup={attachment.meetup} {...props} />
+    ? <ChatMeetupPreview meetup={attachment.meetup} {...props} />
     : <ChatThreadCard thread={{ available: true, ...attachment.thread }} {...props} />;
 }
 
@@ -88,7 +73,7 @@ function MessageQuote({ quote, source, navigate }: { quote: NonNullable<ChatMess
   </a></blockquote>;
 }
 
-export function ChatMessageRow({ message, community, source, navigate, highlighted, grouped, last, post, unread, onReply, onChanged }: {
+export function ChatMessageRow({ message, community, source, navigate, highlighted, grouped, last, post, unread, onReply, onChanged, onRefresh }: {
   message: ChatMessage;
   community: Community;
   source: ThreadSource;
@@ -104,6 +89,7 @@ export function ChatMessageRow({ message, community, source, navigate, highlight
   unread: boolean;
   onReply: () => void;
   onChanged: (message: ChatMessage) => void;
+  onRefresh: () => void;
 }) {
   if (message.notice?.kind === "celebration") {
     return <ChatCelebrationRow message={message} community={community} source={source} navigate={navigate} highlighted={highlighted} onReply={onReply} onChanged={onChanged} />;
@@ -160,7 +146,7 @@ export function ChatMessageRow({ message, community, source, navigate, highlight
             onClick={clientLink(navigate)}>{message.meetupPhoto.title}</a>
         </> : <p className="hint">This photo is unavailable.</p>}
       </div>}
-      {message.meetup && <ChatMessageMeetup meetup={message.meetup} slug={community.slug} navigate={navigate} />}
+      {message.meetup && <ChatMessageMeetup meetup={message.meetup} community={community} navigate={navigate} onRefresh={onRefresh} />}
       {message.thread && <ChatThreadCard thread={message.thread} slug={community.slug} navigate={navigate} />}
     </>}>
     {(message.quote || photo || gone || text) && <>

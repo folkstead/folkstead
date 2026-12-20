@@ -287,6 +287,14 @@ it("lets the newer copy of a message decide whether its Meetup card is available
   expect(mergeMessages([off], [back])[0]?.meetup).toEqual(back.meetup);
 });
 
+it("keeps a newer personal reply when a message with the same Meetup revision arrives out of order", () => {
+  const viewerReply = { ownAnswer: "yes" as const, replyVersion: 1, proposalRevision: 1, canRsvp: true, viewerIsOrganizer: false, going: 1 };
+  const answered = { ...firstMessage, meetup: { ...meetupCard, viewerReply } };
+  const older = { ...firstMessage, meetup: { ...meetupCard, viewerReply: { ...viewerReply, ownAnswer: null, replyVersion: 0, going: 0 } } };
+  expect(mergeMessages([answered], [older])[0]?.meetup).toEqual(answered.meetup);
+  expect(mergeMessages([older], [answered])[0]?.meetup).toEqual(answered.meetup);
+});
+
 it("lets an announcement reader retry the same reaction request", async () => {
   const guest: Community = { ...community, membership: { displayName: "Guest", role: "member" } };
   const announcement: ChatMessage = { ...firstMessage, feed: "announcements" };
@@ -872,7 +880,8 @@ it("shows a plain no-longer-available line for a Meetup that is off, and the car
   await renderChat([gone, live]);
   const rows = [...container.querySelectorAll(".chat-message")];
   expect(rows[0]?.querySelector(".chat-gone")?.textContent).toBe("This meetup is no longer available.");
-  expect(rows[0]?.querySelector(".chat-card-kind, a")).toBeNull();
+  expect(rows[0]?.querySelector(".chat-card-kind")?.textContent).toBe("Meetup");
+  expect(rows[0]?.querySelector(".chat-card a")).toBeNull();
   expect(rows[1]?.querySelector(".chat-gone")).toBeNull();
   expect(rows[1]?.querySelector(".chat-card a")?.getAttribute("href")).toBe("/c/sunday-table/meetups/" + meetup.id);
 });

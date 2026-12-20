@@ -4,7 +4,7 @@ import type { Page } from "@playwright/test";
 import { chatPageSchema } from "../../../libs/contracts/src/chat.js";
 import { communitiesSchema } from "../../../libs/contracts/src/community.js";
 import { meetupWriteResultSchema } from "../../../libs/contracts/src/meetup.js";
-import { createCommunity, expectUnclippedFocusRing, invite, join, openMessageActions, post, signUp, waitForRouteToSettle } from "./fixtures.js";
+import { createCommunity, expectUnclippedFocusRing, invite, join, openMessageActions, post, signUp, waitForAnimations, waitForRouteToSettle } from "./fixtures.js";
 
 function message(page: Page, body: string) {
   return page.getByRole("article").filter({
@@ -226,9 +226,14 @@ test("Chat navigation and search fit phone and desktop viewports", async ({ page
 
 test("members share a Meetup and see live status and reaction changes", async ({ page, browser }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  const context = await browser.newContext({ timezoneId: "Asia/Tokyo" });
+  const context = await browser.newContext({ timezoneId: "Asia/Tokyo", viewport: { width: 320, height: 844 } });
+  const releaseReplyControls = Promise.withResolvers<void>();
   try {
     const member = await context.newPage();
+    await member.route(/\/shared-meetup-reply(?:\.tsx|-)/, async (route) => {
+      await releaseReplyControls.promise;
+      await route.continue();
+    });
     const email = "chat-meetup-reader@example.test";
     const communityName = "Chat Meetup Garden";
     const title = "Neighborhood garden planning and seed exchange";
@@ -268,17 +273,56 @@ test("members share a Meetup and see live status and reaction changes", async ({
     await share.click();
     await send.click();
 
-    const cardLink = member.getByRole("link", { name: title, exact: true });
-    const memberRow = member.getByRole("article").filter({ has: cardLink });
+    const chatUrl = `/api/communities/${community.id}/chat/community/messages`;
+    expect((await page.request.post(chatUrl, { headers: headers(), data: { meetupId: id, body: "A second share" } })).status()).toBe(201);
+    const cardLinks = member.getByRole("link", { name: title, exact: true });
+    await expect(cardLinks).toHaveCount(2);
+    const cardLink = cardLinks.first();
+    const memberRows = member.getByRole("article").filter({ has: cardLinks });
+    const memberRow = memberRows.first();
+    const secondCard = memberRows.last().locator(".chat-card");
     await expect(cardLink).toHaveAttribute("href", meetupUrl);
     await expect(memberRow.locator(".chat-card time")).toContainText(/Jan 16.*5:00/);
     await expect(memberRow).not.toContainText(/Asia\/Tokyo|GMT/);
     await expect(memberRow.getByText("Proposed", { exact: true })).toBeVisible();
+    const card = memberRow.locator(".chat-card");
+    await card.scrollIntoViewIfNeeded();
+    await expect(card.getByRole("status").filter({ hasText: "Loading reply controls" })).toBeVisible();
+    const loading = await card.boundingBox();
+    releaseReplyControls.resolve();
+    const yes = card.getByRole("button", { name: "Yes", exact: true });
+    await expect(yes).toBeVisible();
+    await expect.poll(() => card.boundingBox()).toEqual(loading);
+    await yes.scrollIntoViewIfNeeded();
+    const before = await card.boundingBox();
+    await yes.click();
+    await expect(card.getByText("You’re going", { exact: true })).toBeVisible();
+    await expect(secondCard.getByText("You’re going", { exact: true })).toBeVisible();
+    await expect.poll(() => card.boundingBox()).toEqual(before);
+    const change = card.getByRole("button", { name: "Change", exact: true });
+    await expect(card.locator(".reply")).not.toHaveAttribute("data-settling", "");
+    await change.scrollIntoViewIfNeeded();
+    const beforeChange = await card.boundingBox();
+    await change.click();
+    const editReply = member.getByRole("dialog", { name: "Change Your Reply" });
+    await waitForAnimations(editReply);
+    await expect.poll(() => card.boundingBox()).toEqual(beforeChange);
+    await editReply.getByRole("button", { name: "No", exact: true }).click();
+    const reason = member.getByRole("dialog", { name: "Can’t Go" });
+    await waitForAnimations(reason);
+    await reason.getByRole("button", { name: "The time doesn’t work" }).click();
+    await expect(reason).toBeHidden();
+    await expect(card.getByText("You can’t go", { exact: true })).toBeVisible();
+    await expect(secondCard.getByText("You can’t go", { exact: true })).toBeVisible();
+    await expect.poll(() => card.boundingBox()).toEqual(beforeChange);
+    expect(await member.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
     const { sheet: reactionSheet } = await openMessageActions(memberRow);
     await reactionSheet.getByRole("button", { name: "Celebrate", exact: true }).click();
     const ownChip = memberRow.getByRole("button", { name: "Celebrate, 1 reaction" });
     await expect(ownChip).toHaveAttribute("aria-pressed", "true");
-    const ownerRow = page.getByRole("article").filter({ has: page.getByRole("link", { name: title, exact: true }) });
+    const ownerRow = page.getByRole("article").filter({ has: page.getByRole("link", { name: title, exact: true }) }).first();
+    await expect(ownerRow.getByText("Organizing", { exact: true })).toBeVisible();
+    await expect(ownerRow.getByText("You can’t go", { exact: true })).toHaveCount(0);
     const anotherChip = ownerRow.getByRole("button", { name: "Celebrate, 1 reaction" });
     await expect(anotherChip).toHaveAttribute("aria-pressed", "false");
     await ownChip.press("Enter");
@@ -291,11 +335,14 @@ test("members share a Meetup and see live status and reaction changes", async ({
 
     expect((await page.request.post(base + "/" + id + "/confirm", { headers: headers(), data: { expectedVersion: 1 } })).status()).toBe(200);
     await expect(memberRow.getByText("Confirmed", { exact: true })).toBeVisible();
+    await change.focus();
     expect((await page.request.post(base + "/" + id + "/cancel", { headers: headers(), data: { expectedVersion: 2 } })).status()).toBe(200);
     await expect(memberRow.getByText("Cancelled", { exact: true })).toBeVisible();
+    await expect(cardLink).toBeFocused();
     await cardLink.click();
     await expect(member.getByRole("heading", { name: title, exact: true })).toBeVisible();
   } finally {
+    releaseReplyControls.resolve();
     await context.close();
   }
 });

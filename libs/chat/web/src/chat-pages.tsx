@@ -1,7 +1,6 @@
 import { chatPageSchema } from "@folkstead/contracts/chat";
 import type { ChatFeed } from "@folkstead/contracts/chat";
 import type { Community } from "@folkstead/contracts/community";
-import { chatReportMineSchema } from "#chat/contracts";
 import { dailyTipListSchema } from "@folkstead/contracts/daily-tips";
 import { directConversationSchema, directMessagePageSchema } from "#direct-messages/contracts";
 import { memberDirectorySchema } from "#members/contracts";
@@ -15,7 +14,6 @@ import { directMessagesPath, directPage } from "./direct-messages";
  */
 
 export { ChatPageView } from "./chat";
-export { MyReportsPage } from "./chat-reports";
 export { ChatSearchPage } from "./chat-search";
 export { DailyTipsPage } from "./daily-tips";
 export { useLiveDirectInbox } from "./direct-inbox";
@@ -45,9 +43,4 @@ export async function loadConversation(community: Community, conversationId: str
     api(base + "/messages" + around(message), directMessagePageSchema, { signal, cache: "no-store" }),
   ]).catch(routeResourceError);
   return { conversation, page: directPage(page, community, conversation) };
-}
-
-/** The reports the member has made. */
-export function loadMyReports(communityId: string, signal: AbortSignal) {
-  return api(communityPath(communityId) + "/chat/reports/mine", chatReportMineSchema, { signal, cache: "no-store" }).catch(routeResourceError);
 }

@@ -44,18 +44,24 @@ export class ChatMeetupLink implements MeetupChat {
     return true;
   }
 
-  meetupChanged(tx: Transaction, communityId: string, meetupId: string, now: Date) {
+  meetupRepliesChanged(tx: Transaction, communityId: string, meetupId: string) {
     const messages = tx.select({ messageId: chatMessage.id, messageVersion: chatMessage.version })
       .from(chatMessageMeetup)
       .innerJoin(chatMessage, and(eq(chatMessage.communityId, chatMessageMeetup.communityId),
         eq(chatMessage.feed, chatMessageMeetup.feed), eq(chatMessage.id, chatMessageMeetup.messageId)))
       .where(and(eq(chatMessageMeetup.communityId, communityId), eq(chatMessageMeetup.meetupId, meetupId), isNull(chatMessage.removedAt))).all();
+    for (const message of messages) recordChatChange(tx, { communityId, feed: "community", kind: "meetup-updated", ...message });
+    return messages.length > 0;
+  }
+
+  meetupChanged(tx: Transaction, communityId: string, meetupId: string, now: Date) {
+    const sharedChanged = this.meetupRepliesChanged(tx, communityId, meetupId);
     // Attendance notices show the Meetup's title, so they follow its edits like a shared card does.
     const notices = tx.select({ messageId: chatMessage.id, messageVersion: chatMessage.version }).from(chatMessage).where(and(
       eq(chatMessage.communityId, communityId), eq(chatMessage.feed, "community"), eq(chatMessage.noticeKind, "meetup-attendance"),
       eq(chatMessage.noticeMeetupId, meetupId), isNull(chatMessage.removedAt),
     )).all();
-    for (const message of [...messages, ...notices]) {
+    for (const message of notices) {
       recordChatChange(tx, { communityId, feed: "community", kind: "meetup-updated", ...message });
     }
     const photos = tx.select({ id: meetupPhoto.id }).from(meetupPhoto)
@@ -65,7 +71,7 @@ export class ChatMeetupLink implements MeetupChat {
         inArray(chatMessage.meetupPhotoId, photos), isNull(chatMessage.removedAt))).all();
     for (const card of cards) recordChatChange(tx, { communityId, feed: "community", kind: "meetup-updated", ...card });
     const roundupChanged = this.roundupChanged(tx, communityId, now);
-    return roundupChanged || messages.length + notices.length + cards.length > 0;
+    return roundupChanged || sharedChanged || notices.length + cards.length > 0;
   }
 
   roundupChanged(tx: Transaction, communityId: string, now: Date) {

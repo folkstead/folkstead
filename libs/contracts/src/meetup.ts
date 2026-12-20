@@ -223,7 +223,18 @@ export const meetupDetailSchema = meetupSummarySchema.extend({
 });
 
 export const sharedMeetupSchema = meetupSummarySchema.omit({ organizerDisplayName: true, seriesId: true }).extend({ version: versionSchema });
-export type SharedMeetup = z.infer<typeof sharedMeetupSchema>;
+/** Per-request projection. It belongs to the reader of a Chat card and never to the stored attachment. */
+export const sharedMeetupViewerSchema = z.object({
+  ownAnswer: meetupAnswerSchema.nullable(),
+  replyVersion: z.int().nonnegative(),
+  proposalRevision: versionSchema,
+  canRsvp: z.boolean(),
+  viewerIsOrganizer: z.boolean(),
+  going: z.int().nonnegative(),
+});
+export type SharedMeetupViewer = z.infer<typeof sharedMeetupViewerSchema>;
+export const sharedMeetupCardSchema = sharedMeetupSchema.extend({ viewerReply: sharedMeetupViewerSchema.optional() });
+export type SharedMeetup = z.infer<typeof sharedMeetupCardSchema>;
 export const meetupShareDraftSchema = sharedMeetupSchema.extend({ id: meetupActionTargetSchema });
 export type MeetupShareDraft = z.infer<typeof meetupShareDraftSchema>;
 

@@ -6,6 +6,7 @@ const quiet: MeetupChat = {
   quickInvitePosted: () => false,
   quickInviteChanged: () => false,
   meetupChanged: () => false,
+  meetupRepliesChanged: () => false,
   roundupChanged: () => false,
   meetupPhotoChanged: () => false,
   attendanceSharingChanged: () => false,

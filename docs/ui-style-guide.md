@@ -537,6 +537,13 @@ arrives in a draft, ask which to keep and leave the caption alone. When the
 source cannot be opened, keep the type label and show a short unavailable
 sentence without the title.
 
+A shared Meetup shows one calendar tile, the Meetup's status, its
+linked title, and the start in near time. Keep the reply in a reserved slot
+below a divider. Yes, Maybe, and No follow the same rules as the Meetup page.
+Show a saved answer with Change and ask longer questions in a sheet so the
+messages around the card keep their places. When replies close, keep an
+answer already given. The composer preview shows the Meetup's facts.
+
 ## Visual Review
 
 Inspect the rendered page at 320, 390, and 1280px with realistic content.
