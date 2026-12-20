@@ -71,6 +71,13 @@ async function errorCode(response: Response) {
   return code;
 }
 
+async function checkInstallName(name: string) {
+  const manifest = await fetch(`${base}/manifest.webmanifest`);
+  assert.equal(manifest.status, 200);
+  assert.match(manifest.headers.get("content-type") ?? "", /^application\/manifest\+json\b/);
+  assert.partialDeepStrictEqual(await manifest.json(), { id: "/", name, short_name: name });
+}
+
 const releaseArgument = process.argv[2];
 if (!releaseArgument) throw new Error("Pass the extracted release directory");
 const release = resolve(releaseArgument);
@@ -85,6 +92,7 @@ try {
   const first = await start(release, dataDirectory, secret);
   try {
     assert.equal(await (await fetch(`${base}/`)).text(), indexHtml, "GET / must serve the release HTML");
+    await checkInstallName("Folkstead");
     const deepLink = await fetch(`${base}/c/release-check/meetups`);
     assert.equal(deepLink.status, 200);
     assert.equal(await deepLink.text(), indexHtml, "Client routes must fall back to the release HTML");
@@ -128,6 +136,7 @@ try {
     FOLKSTEAD_SMTP_FROM: "",
   });
   try {
+    await checkInstallName("Folkstead Dev");
     assert.equal((await fetch(`${base}/api/dev/demo`)).status, 200);
     assert.equal((await post("/api/dev/demo/reset", undefined, demoOrigin)).status, 200);
     const entered = await post("/api/dev/demo/enter/dylan-h", undefined, demoOrigin);
