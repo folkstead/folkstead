@@ -1,6 +1,8 @@
 # Mobile redesign
 
-**Status:** complete
+**Status:** active
+
+Slices 1–17 shipped. Slices 18–22 are proposals for review.
 
 Proposed on Dec 19, 2026, from a design study the user approved that day over three rounds. The mockups linked from the slices come from that study.
 
@@ -244,7 +246,7 @@ Rules:
 ### Slice 2: Near-time dates
 
 - **Status:** merged in #387
-- **Merge:** after testing
+- **Merge:** on green
 
 Lists, cards, and posts show near time, such as "Tomorrow, 7:00 PM" and "5 min ago", with the full date as the title. They stay right while a page is open.
 Home's Meetup cards add a countdown from 2 to 6 days ahead.
@@ -556,6 +558,58 @@ Rules:
 - Use the communities overview for cross-community unread counts. It preserves the shared counting rules and returns a row per active membership.
 - Load shared agenda CSS from the app stylesheet so every agenda has its styles on a direct visit.
 - Add new routed layouts to the 320px journey, and check that a keyboard or the bottom bar leaves the page's action reachable.
+
+### Slice 18: Demo Login
+
+- **Status:** proposed
+
+Add a **Demo Login** button to the signed-out experience, similar to Medspread’s. It opens the
+[development demo](https://dev.folkstead.app/dev/demo) with sample communities and demo accounts already loaded. Visitors can explore without
+creating an account or running a seed or reset action. This request follows the sign-in work in [#420](https://github.com/folkstead/folkstead/pull/420).
+
+**Verify** On a phone and desktop, start signed out and choose Demo Login. Confirm the destination is the development host, a demo account can
+open a populated community, and the original site's session stays unchanged.
+
+### Slice 19: Photos in direct conversations
+
+- **Status:** proposed
+
+In [#403](https://github.com/folkstead/folkstead/pull/403), direct conversations showed initials even for members with a community photo.
+The conversation response lacked the photo version. Use the sender's photo for the current community when available.
+
+**Verify** Check a sender with a photo and one without. Change or remove the photo, then switch communities. Each conversation should show
+only the current community's photo or the correct initials.
+
+### Slice 20: Editing a Meetup with an unsupported time zone
+
+- **Status:** proposed
+
+Investigate a possible failure reported in [#415](https://github.com/folkstead/folkstead/pull/415). A browser that cannot interpret the saved
+time zone may fail to open the editor. Reproduce the problem before changing how the editor handles the zone.
+
+**Verify** Open the same Meetup in browsers with and without support for its saved zone. Confirm the editor opens, an unrelated edit preserves
+the scheduled instant and zone, and any required time correction is explained before saving.
+
+### Slice 21: Refreshing a link to a Chat post
+
+- **Status:** proposed
+
+Review of [#417](https://github.com/folkstead/folkstead/pull/417) found that “a refresh of a linked view offers newer or earlier posts again”.
+This also happened before the redesign. Loading again could return no posts. Keep the reader at the linked post and offer paging only where
+more posts are available.
+
+**Verify** Open links at both ends and in the middle of a conversation. Reach each end, refresh, and check the controls and reading position.
+Then add a new post and confirm it remains reachable.
+
+### Slice 22: Keep Chat confirmations clear of the composer
+
+- **Status:** proposed
+
+Phone checks during [#402](https://github.com/folkstead/folkstead/pull/402) and [#403](https://github.com/folkstead/folkstead/pull/403) found
+that a transient confirmation can cover the draft and the edge of Send at 320px. Place the confirmation where it leaves both controls visible.
+
+**Verify** Trigger a confirmation while writing at 320px and a wider phone width, with the keyboard open and closed. The draft and Send should
+stay visible and usable without shifting the conversation.
 
 ## Considered and set aside
 
