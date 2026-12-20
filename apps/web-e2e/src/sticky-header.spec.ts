@@ -316,10 +316,10 @@ test("at 320px with text at twice its size, a bar that grows never covers the ma
   expect(await fits(page)).toBe(true);
 });
 
-test("Meetup parent links fit long titles, respect the docked tabs and clear when access changes", async ({ page }) => {
-  await signUp(page, "sticky-meetup@example.test");
-  const community = await createCommunityWithApi(page, "Sticky Meetup Neighborhood Gardening Society", "Sticky owner");
-  const other = await createCommunityWithApi(page, "Other sticky community", "Sticky owner");
+/** A signed-in organizer's community with one meetup, whose title is too long for any header. */
+async function openWithMeetup(page: Page, email: string, name: string) {
+  await signUp(page, email);
+  const community = await createCommunityWithApi(page, name, "Sticky owner");
   const title = "A very long walk by the river through the neighborhood gardens and around the public market before sunset";
   const base = `/api/communities/${community.id}/meetups`;
   const created = await page.request.post(base, {
@@ -328,7 +328,11 @@ test("Meetup parent links fit long titles, respect the docked tabs and clear whe
   });
   expect(created.status()).toBe(201);
   const { id } = meetupWriteResultSchema.parse(await created.json());
-  const meetup = `/c/${community.slug}/meetups/${id}`;
+  return { community, title, base, id, meetup: `/c/${community.slug}/meetups/${id}` };
+}
+
+test("Meetup parent links fit long titles and respect the docked tabs", async ({ page }) => {
+  const { community, title, meetup } = await openWithMeetup(page, "sticky-meetup@example.test", "Sticky Meetup Neighborhood Gardening Society");
   const edit = meetup + "/edit";
   const header = page.getByRole("banner");
   const trail = header.getByRole("navigation", { name: "Breadcrumb", exact: true });
@@ -379,6 +383,14 @@ test("Meetup parent links fit long titles, respect the docked tabs and clear whe
       await expect(page).toHaveURL(`/c/${community.slug}/meetups?view=upcoming`);
     }
   }
+});
+
+test("Meetup parent links clear when the meetup is withdrawn or the community changes", async ({ page }) => {
+  const { community, title, base, id, meetup } = await openWithMeetup(page, "sticky-withdrawn@example.test", "Sticky Withdrawn Meetup");
+  const other = await createCommunityWithApi(page, "Other sticky community", "Sticky owner");
+  const edit = meetup + "/edit";
+  const header = page.getByRole("banner");
+  const trail = header.getByRole("navigation", { name: "Breadcrumb", exact: true });
 
   // Withdraw an already loaded resource and verify the same page clears its trail.
   for (const width of [1280, 320]) {
@@ -392,9 +404,11 @@ test("Meetup parent links fit long titles, respect the docked tabs and clear whe
       const apiPath = `**${base}/${id}`;
       await page.route(apiPath, (route) => route.fulfill({ status: 404, json: { message: "Unavailable" } }));
       const unavailable = page.getByRole("heading", { name: "This page is unavailable.", level: 1 });
-      // Live stream catch-up may already detect the 404 and unmount Refresh; otherwise click Refresh explicitly.
+      // Live stream catch-up may detect the 404 and remove Refresh at any moment; otherwise press Refresh.
       const refresh = page.getByRole("button", { name: "Refresh", exact: true });
-      if (await refresh.isVisible()) await refresh.click({ timeout: 5_000 }).catch(() => undefined);
+      await expect(async () => {
+        if (!(await unavailable.isVisible())) await refresh.click({ timeout: 500 });
+      }).toPass({ intervals: [50] });
       await expect(unavailable).toBeVisible();
       // Nothing of the meetup is left in the header; the way out is Home.
       await expect(page.getByRole("link", { name: "Back to Home", exact: true })).toHaveAttribute("href", `/c/${community.slug}/home`);
@@ -439,9 +453,7 @@ test("at 320px a long community name truncates and both controls stay 44px", asy
   }
 
   // The switcher's sheet still opens above the bottom bar from the sticky bar.
-  await header.getByRole("button", { name: /, switch community$/ }).click();
-  const sheet = page.locator("#community-switcher-menu");
-  await expect(sheet).toBeVisible();
+  const sheet = await openCommunitySwitcher(page);
   await expect(sheet).toHaveCSS("transform", "none");
   const sheetBox = await box(sheet);
   expect(Math.round(sheetBox.y + sheetBox.height)).toBe(640);

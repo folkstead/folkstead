@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import type { Page, Request } from "@playwright/test";
-import { createCommunityWithApi, inviteWithApi, joinWithApi, openCommunitySwitcher, signUp } from "./fixtures.js";
+import { createCommunityWithApi, inviteWithApi, joinWithApi, openCommunitySwitcher, openMore, signUp } from "./fixtures.js";
 
 const sizes = [
   { name: "320px", viewport: { width: 320, height: 640 }, narrow: true },
@@ -27,9 +27,9 @@ async function navigationLinks(page: Page, narrow: boolean) {
   const nav = page.getByRole("navigation", { name: "Community mobile", exact: true });
   const bar = (await nav.getByRole("link").allInnerTexts()).map((text) => text.trim());
   await nav.getByRole("button", { name: "More", exact: true }).click();
-  const all = (await nav.getByRole("link").allInnerTexts()).map((text) => text.trim());
-  await nav.getByRole("button", { name: "More", exact: true }).click();
-  expect(all.slice(0, bar.length)).toEqual(bar);
+  // The page behind the sheet is inert, so the bar's own links are read before it opens.
+  const all = [...bar, ...(await nav.getByRole("dialog", { name: "More", exact: true }).getByRole("link").allInnerTexts()).map((text) => text.trim())];
+  await page.keyboard.press("Escape");
   expect(bar).toHaveLength(phoneBarTabs);
   return all;
 }
@@ -38,7 +38,7 @@ async function openTab(page: Page, narrow: boolean, label: string) {
   if (!narrow) return page.getByRole("navigation", { name: "Community", exact: true }).getByRole("link", { name: label, exact: true }).click();
   const nav = page.getByRole("navigation", { name: "Community mobile", exact: true });
   const index = tabs.findIndex((tab) => tab.label === label);
-  if (index >= phoneBarTabs) await nav.getByRole("button", { name: "More", exact: true }).click();
+  if (index >= phoneBarTabs) await openMore(page);
   return nav.getByRole("link", { name: label, exact: true }).click();
 }
 
@@ -126,9 +126,7 @@ for (const { name, viewport, narrow } of sizes) {
       const labels = await navigationLinks(member, narrow);
       expect(labels).toEqual(["Home", "Meetups", "Chat", "Discussions", "Members", "Profile", "Help"]);
       if (narrow) {
-        const nav = member.getByRole("navigation", { name: "Community mobile", exact: true });
-        await nav.getByRole("button", { name: "More", exact: true }).click();
-        await nav.getByRole("link", { name: "Members", exact: true }).click();
+        await (await openMore(member)).getByRole("link", { name: "Members", exact: true }).click();
       } else {
         await member.getByRole("navigation", { name: "Community", exact: true }).getByRole("link", { name: "Members", exact: true }).click();
       }

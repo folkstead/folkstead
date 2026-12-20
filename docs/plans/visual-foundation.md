@@ -170,7 +170,9 @@ Virtue Crew, read-only, commit
 - [L2081-L2099](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/client/src/styles.css#L2081-L2099):
   fixed bottom tab bar, muted semibold labels, accent current item. Carried
   forward. Different: a translucent blurred surface and an icon pill for the
-  current item.
+  current item. The translucent surface is superseded by the
+  [mobile redesign](mobile-redesign.md#slice-4-sheets-tray-and-tab-bar): the bar
+  is opaque `card`, as it is in Virtue Crew.
 
 ## Verification
 
@@ -181,9 +183,9 @@ seeded demo at 390px and 1280px, light and dark, including Clay:
   button that is not underlined.
 - Your Communities: a one-row phone header, buttons that wrap under the title,
   cards with hairline edges.
-- A community Home at phone width: translucent blurred bottom bar, accent
+- A community Home at phone width: opaque bottom bar, accent
   current item with an icon pill, and the last action scrolls clear of the bar.
-- More opens above the bar; Escape closes it and returns focus to More.
+- More opens as a sheet over the bar; Escape closes it and returns focus to More.
 - Dark mode keeps the same structure, readable text, and a visible focus ring.
 - A confirmation appears as a toast above the bottom bar and never blocks a tap.
 - No horizontal scrolling at 320px.

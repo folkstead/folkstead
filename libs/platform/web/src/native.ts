@@ -57,11 +57,28 @@ function historyIndex() {
   return typeof state === "object" && state !== null && "__TSR_index" in state ? state.__TSR_index : undefined;
 }
 
-/** Wires the native shell: links to other sites leave the app, and Android's Back button walks history. No-op in a browser. */
+/**
+ * Asks the dialog in front to close, as Escape does, so whoever opened it decides. The browser keeps focus in the dialog in
+ * front; without focus to go by, the last one in the page is it. False when no dialog is open.
+ */
+function cancelOpenDialog() {
+  const open = Array.from(document.querySelectorAll<HTMLDialogElement>("dialog[open]"));
+  const focused = document.activeElement?.closest("dialog[open]");
+  const front = open.find((dialog) => dialog === focused) ?? open.at(-1);
+  if (!front) return false;
+  if (front.dispatchEvent(new Event("cancel", { cancelable: true }))) front.close();
+  return true;
+}
+
+/**
+ * Wires the native shell: links to other sites leave the app, and Android's Back button closes an open dialog or else walks
+ * history. No-op in a browser.
+ */
 export function startNative() {
   if (!isNative) return () => undefined;
   document.addEventListener("click", openExternalLink);
   const backButton = App.addListener("backButton", ({ canGoBack }) => {
+    if (cancelOpenDialog()) return;
     if (nativeBackAction(canGoBack, historyIndex()) === "back") window.history.back();
     else void App.minimizeApp();
   });

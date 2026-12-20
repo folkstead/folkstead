@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { communitiesSchema } from "../../../libs/contracts/src/community.js";
-import { communitySwitcherButton, createCommunity, goToYourCommunities, guidelines, invite, openCommunitySwitcher, post, signIn, signOut, signUpWithForm, skipSetup } from "./fixtures.js";
+import { communitySwitcherButton, createCommunity, goToYourCommunities, guidelines, invite, openCommunitySwitcher, openMore, post, signIn, signOut, signUpWithForm, skipSetup } from "./fixtures.js";
 
 test("the sign-in preview groups its detail and recovery keeps its pending action stable", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
@@ -167,12 +167,13 @@ test("a verified owner invites a member who joins and persists a conversation", 
     for (const name of ["Invitations", "Admin"]) {
       await expect(communityNav.getByRole("link", { name, exact: true })).toHaveCount(0);
     }
-    await more.press("Escape");
+    await member.keyboard.press("Escape");
+    await expect(more).toBeFocused();
     expect(await member.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 
     const topic = "What should we bring?";
     const message = '<script>alert("plain text")</script>';
-    await member.getByRole("navigation", { name: "Community mobile" }).getByRole("button", { name: "More" }).click();
+    await openMore(member);
     await post(member, topic, message);
     await expect(member.getByText(message, { exact: true })).toBeVisible();
     await expect(member.getByText("Jamie", { exact: true })).toBeVisible();

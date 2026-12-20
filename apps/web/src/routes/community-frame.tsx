@@ -1,16 +1,21 @@
 import { Link, Outlet, useRouterState } from "@tanstack/react-router";
-import { useCallback, useContext, useEffect, useId, useMemo, useRef, useState } from "react";
+import { useCallback, useContext, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { areaForPath, communityAreas, communityTabs, enabledAreas, phoneBarTabs } from "@folkstead/contracts/areas";
 import type { AreaId, CommunityTab, ResolvedArea } from "@folkstead/contracts/areas";
 import type { Community } from "@folkstead/contracts/community";
 import { UnreadCount } from "@folkstead/ui/controls";
 import { Icon } from "@folkstead/ui/icons";
+import { shareHeight } from "@folkstead/ui/measured-height";
+import { usePhone } from "@folkstead/ui/media-query";
+import { Sheet } from "@folkstead/ui/sheet";
 import { CommunityLiveProvider, useOnDemand, WayOutContext } from "#platform/web";
 import { ChatCommunityScope } from "#messaging/web/shell";
 import { areaWeb } from "../areas";
+import { useOpen } from "../menu";
 import { CommunityTabsRefContext } from "../sticky-height";
 
+const moreId = "community-more";
 const countLimit = 99;
 const shownCount = (count: number) => count > countLimit ? countLimit + "+" : String(count);
 
@@ -34,9 +39,10 @@ function AreaWork({ area, community, pathname }: { area: AreaId; community: Comm
 export function CommunityFrame({ community, areas = communityAreas }: { community: Community; areas?: readonly ResolvedArea[] }) {
   const params = { slug: community.slug };
   const { href, pathname } = useRouterState({ select: (state) => state.location });
-  const [moreOpen, setMoreOpen] = useState(false);
+  const [moreOpen, setMoreOpen] = useOpen([community.id, href, usePhone()].join(" "));
   const [counts, setCounts] = useState<UnreadCounts>({});
-  const moreRef = useRef<HTMLDivElement>(null);
+  // State, not a ref: the frame can commit before its bar does, and the bar must be measured whenever it arrives.
+  const [bar, barRef] = useState<HTMLElement | null>(null);
   const moreButtonRef = useRef<HTMLButtonElement>(null);
   const tabsRef = useContext(CommunityTabsRefContext);
   const section = pathname.split("/")[3] ?? "";
@@ -58,20 +64,10 @@ export function CommunityFrame({ community, areas = communityAreas }: { communit
     setCounts((current) => current[area] === count ? current : { ...current, [area]: count });
   }, []);
 
-  useEffect(() => setMoreOpen(false), [community.id, href]);
-  useEffect(() => {
-    if (!moreOpen) return;
-    function onPointerDown(event: PointerEvent) {
-      if (event.target instanceof Node && !moreRef.current?.contains(event.target)) setMoreOpen(false);
-    }
-    document.addEventListener("pointerdown", onPointerDown);
-    return () => document.removeEventListener("pointerdown", onPointerDown);
-  }, [moreOpen]);
+  // Enlarged text makes the bar taller; the page, the tray and the toast keep clear of its real height.
+  useLayoutEffect(() => bar ? shareHeight(bar, "--tab-bar-height") : undefined, [bar]);
 
-  function closeMore() {
-    moreButtonRef.current?.focus({ preventScroll: true });
-    setMoreOpen(false);
-  }
+  const closeMore = () => setMoreOpen(false);
 
   const count = (tab: CommunityTab) => counts[tab.area] ?? 0;
   const describedBy = (tab: CommunityTab) => count(tab) > 0 ? `${unreadId}-${tab.area}` : undefined;
@@ -86,28 +82,20 @@ export function CommunityFrame({ community, areas = communityAreas }: { communit
       </nav>
       <WayOutContext.Provider value={wayOut}><Outlet key={community.id} /></WayOutContext.Provider>
       {/* At the bottom of the screen, so after the page: from the top bar, Tab goes on to the page itself. */}
-      <nav className="community-mobile-nav" aria-label="Community mobile">
+      <nav className="community-mobile-nav" aria-label="Community mobile" ref={barRef}>
         {barTabs.map((tab) => <TabLink key={tab.area} tab={tab} params={params} describedBy={describedBy(tab)}>
           <TabIcon tab={tab} /><span>{tab.label}</span>{badge(tab)}
         </TabLink>)}
-        <div
-          className="community-mobile-more"
-          ref={moreRef}
-          onBlur={(event) => {
-            if (!event.currentTarget.contains(event.relatedTarget)) setMoreOpen(false);
-          }}
-          onKeyDown={(event) => {
-            if (moreOpen && event.key === "Escape") closeMore();
-          }}
-        >
-          <button type="button" ref={moreButtonRef} aria-expanded={moreOpen} aria-controls={moreOpen ? "community-more-menu" : undefined} data-status={secondaryActive ? "active" : undefined} onClick={() => setMoreOpen((open) => !open)}>
-            <Icon name="more" size={19} /> <span>More</span>
-          </button>
-          {moreOpen && <div className="community-more-menu" id="community-more-menu">
-            {moreTabs.map((tab) => <TabLink key={tab.area} tab={tab} params={params} onClick={closeMore}><TabIcon tab={tab} /><span>{tab.label}</span></TabLink>)}
-            <Link to="/c/$slug/help" params={params} onClick={closeMore}><Icon name="help" size={19} /> <span>Help</span></Link>
-          </div>}
-        </div>
+        <button type="button" ref={moreButtonRef} aria-haspopup="dialog" aria-expanded={moreOpen} aria-controls={moreOpen ? moreId : undefined}
+          data-status={secondaryActive ? "active" : undefined} onClick={() => setMoreOpen(true)}>
+          <Icon name="more" size={19} /> <span>More</span>
+        </button>
+        {moreOpen && <Sheet title="More" id={moreId} opener={moreButtonRef} onClose={closeMore}>
+          <ul className="sheet-rows">
+            {moreTabs.map((tab) => <li key={tab.area}><TabLink tab={tab} params={params} onClick={closeMore}><TabIcon tab={tab} /><span>{tab.label}</span></TabLink></li>)}
+            <li><Link to="/c/$slug/help" params={params} onClick={closeMore}><Icon name="help" size={19} /> <span>Help</span></Link></li>
+          </ul>
+        </Sheet>}
       </nav>
       {/* After the page, so the page's own requests and streams start first, as they did when this work was in the frame itself. */}
       {enabled.map(({ id }) => <UnreadWatcher key={id} area={id} community={community} pathname={pathname} onCount={onCount} />)}
@@ -116,7 +104,7 @@ export function CommunityFrame({ community, areas = communityAreas }: { communit
   );
 }
 
-/** A tab's area icon in the phone bar and the More menu, followed by a space so the link's text reads cleanly. */
+/** A tab's area icon in the phone bar and the More sheet, followed by a space so the link's text reads cleanly. */
 function TabIcon({ tab }: { tab: CommunityTab }) {
   const { icon } = areaWeb[tab.area].tab;
   return icon === undefined ? null : <><Icon name={icon} size={19} /> </>;

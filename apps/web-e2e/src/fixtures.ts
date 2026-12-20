@@ -362,12 +362,34 @@ export function communitySwitcherButton(page: Page) {
   return page.getByRole("banner").getByRole("button", { name: /^Communities$|, switch community$/ });
 }
 
-/** Opens the header's community switcher and returns its menu. */
+/**
+ * Waits until what just opened or moved is at rest, so it can be measured or pressed. It waits for a drawn frame first: a
+ * style read before the first one can say that nothing is moving yet. Animations that never end, such as a spinner, do not count.
+ */
+export async function waitForAnimations(locator: Locator) {
+  await expect(locator).toBeVisible();
+  await locator.evaluate(async (element) => {
+    await new Promise<void>((resolve) => { requestAnimationFrame(() => requestAnimationFrame(() => { resolve(); })); });
+    const ending = element.getAnimations({ subtree: true }).filter((animation) => Number.isFinite(Number(animation.effect?.getComputedTiming().endTime)));
+    await Promise.allSettled(ending.map((animation) => animation.finished));
+  });
+}
+
+/** Opens More in the phone's tab bar and returns its sheet, at rest. */
+export async function openMore(page: Page) {
+  const nav = page.getByRole("navigation", { name: "Community mobile", exact: true });
+  await nav.getByRole("button", { name: "More", exact: true }).click();
+  const sheet = nav.getByRole("dialog", { name: "More", exact: true });
+  await waitForAnimations(sheet);
+  return sheet;
+}
+
+/** Opens the header's community switcher and returns its menu, at rest. */
 export async function openCommunitySwitcher(page: Page) {
   const trigger = communitySwitcherButton(page);
   if (await trigger.getAttribute("aria-expanded") !== "true") await trigger.click();
   const menu = page.locator("#community-switcher-menu");
-  await expect(menu).toBeVisible();
+  await waitForAnimations(menu);
   return menu;
 }
 

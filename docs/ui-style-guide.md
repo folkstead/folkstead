@@ -141,7 +141,7 @@ face for page titles, display lines, date tiles, and mark initials only. Use wei
   shared items are cards under it, at most 28rem wide. Reactions overlap the
   lower edge of what they belong to.
 - Never put `filter`, `backdrop-filter`, `transform`, or `will-change` on the
-  bar. The phone switcher sheet is fixed inside it.
+  bar. Anything fixed inside it would stop following the screen.
 - A form reads best at 28rem or narrower. Do not stretch a short form to the
   page width.
 - Interactive targets are at least 44px in both dimensions. A title that
@@ -335,6 +335,24 @@ need the same thing.
   control on Escape. A menu of links and buttons is a disclosure: use
   `aria-expanded` on the control and ordinary links inside, not menu roles.
   Use `.menu-popover` for the surface. Mark the current page's link.
+- **Sheets.** Use `Sheet` from `@folkstead/ui/sheet` for a short list of
+  choices over the page. It slides up from the bottom on phones and is a
+  centered dialog on wider screens. It has a title and a visible Close button,
+  and the page behind it is inert and holds still. Close, Escape, a press on the
+  dimmed page, and the Android app's Back button all close it, and focus returns
+  to the control that opened it, or to the page title when that control is gone.
+  Put the choices in a list with the `sheet-rows` class: rows are 52px tall, and
+  the current one is tinted and bolder. Render a sheet only while it is open. It
+  belongs to one page of one community, so close it when either changes.
+- **Trays.** Use `Tray` from `@folkstead/ui/tray` for the page's one decision,
+  such as a reply or the submit of a form. On phones it floats above the bottom
+  bar. On wider screens, and while the on-screen keyboard is open, it is a panel
+  in the page. Render at most one, right after the facts it asks about, so
+  assistive technology meets it there. Give it a `label` that names the
+  decision. It keeps room for itself at the end of the page, when focus scrolls,
+  and under the toast, above the bottom bar or the home indicator, so never add
+  spacing for it. Do not put it inside
+  anything with a `transform` or a `filter`.
 
 ## Feedback and States
 
@@ -389,8 +407,9 @@ need the same thing.
 - A form that edits persisted settings, where a member may make several
   changes before saving, uses the shared `SaveBar` from
   `@folkstead/ui/unsaved-changes`. It appears only while there are unsaved
-  changes, sticks to the bottom of the screen, and offers Discard and the
-  primary save action. Label that action "Save changes" unless a more
+  changes, and offers Discard and the primary save action. It is the page's
+  tray on phones, and sticks to the bottom of a wider screen, because the form
+  it saves can be long. Label that action "Save changes" unless a more
   specific verb fits. It keeps save errors and conflicts inline in the bar,
   so they stay visible, and the save toast still confirms success.
 - Leaving a page with unsaved changes asks first. `UnsavedChangesGuard`
@@ -566,8 +585,11 @@ for the Virtue Crew source and Folkstead's differences.
 
 On phones, keep primary community destinations in a bottom bar with visible
 labels, a current-page indicator, and space for the device's home indicator.
-Keep page content and keyboard focus clear of the bar. Put secondary
-destinations behind More, with the same role-based visibility as on desktop.
+Keep page content and keyboard focus clear of the bar. The bar is opaque `card`,
+and an unread count on it has a ring in the same color. Enlarged text makes the
+bar taller. Put secondary destinations behind More, with the same role-based
+visibility as on desktop. More opens a sheet that ends with Help and marks the
+current page.
 See the [reference decision](plans/reference-findings.md#mobile-community-navigation)
 for the Virtue Crew source and Folkstead's destination choices.
 

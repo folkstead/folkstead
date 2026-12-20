@@ -28,7 +28,7 @@ it("removes the Discussions tab from both navs and the Home action while Discuss
   expect(discussionsLinks()).toHaveLength(0);
   expect(homeAction()).toHaveLength(0);
   await interact(() => button("More")?.click());
-  expect(container.querySelector(".community-more-menu")).not.toBeNull();
+  expect(container.querySelector("#community-more")).not.toBeNull();
   expect(discussionsLinks()).toHaveLength(0);
   expect(requestedThreads(fetcher)).toBe(false);
 });

@@ -113,7 +113,7 @@ test("members report messages to owners or staff and reviewers resolve them", as
     await expect(reportsLink).toContainText("1");
     await expect(reportsLink).toHaveAccessibleName(/^Reports\s*, 1 open$/);
     // The open report count stays on the Admin page. The Chat item may carry its own unread count.
-    await expect(page.getByRole("navigation", { name: "Community mobile" }).locator(".community-mobile-more").getByText("1", { exact: true })).toHaveCount(0);
+    await expect(page.getByRole("navigation", { name: "Community mobile" }).getByRole("button", { name: "More", exact: true }).getByText("1", { exact: true })).toHaveCount(0);
     await reportsLink.click();
     await expect(page.getByRole("heading", { name: "Reports", exact: true })).toBeVisible();
     const row = page.getByRole("link", { name: /Alder reported Birch/ });

@@ -58,7 +58,7 @@ it("removes the Chat tab from both navs and its card from Home, and asks Chat fo
   expect(container.querySelector("h1")?.textContent).toBe("Home");
   expect(chatLinks()).toHaveLength(0);
   await interact(() => button("More")?.click());
-  expect(container.querySelector(".community-more-menu")).not.toBeNull();
+  expect(container.querySelector("#community-more")).not.toBeNull();
   expect(chatLinks()).toHaveLength(0);
   expect(headings()).not.toContain("Announcements & Chat");
   expect(container.querySelector("#community-home-unread")).toBeNull();
