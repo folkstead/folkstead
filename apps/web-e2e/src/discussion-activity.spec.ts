@@ -42,7 +42,11 @@ test("a reply moves its discussion to the top and Refresh keeps the draft and fo
     const nav = member.getByRole("navigation", { name: "Community mobile", exact: true });
     await nav.getByRole("link", { name: "Discussions", exact: true }).click();
     await expect(member.getByRole("article").first()).toContainText("Older topic");
-    await member.getByLabel("Topic", { exact: true }).fill("My half-written topic");
+    const start = member.getByRole("button", { name: "Start a discussion", exact: true });
+    const sheet = member.getByRole("dialog", { name: "Start a Discussion" });
+    await start.click();
+    await sheet.getByLabel("Topic", { exact: true }).fill("My half-written topic");
+    await sheet.getByRole("button", { name: "Close" }).click();
     const refresh = member.getByRole("button", { name: "Refresh", exact: true });
     await refresh.focus();
 
@@ -50,9 +54,11 @@ test("a reply moves its discussion to the top and Refresh keeps the draft and fo
     await refresh.click();
     await expect(member.getByRole("article").first()).toContainText("Newer topic");
     await expect(member.getByRole("article").first()).toContainText(/1 reply · Last reply/);
-    await expect(member.getByLabel("Topic", { exact: true })).toHaveValue("My half-written topic");
     await expect(refresh).toBeFocused();
     await expect(member.getByRole("status").filter({ hasText: "Discussions updated." })).toHaveCount(1);
+    await start.click();
+    await expect(sheet.getByLabel("Topic", { exact: true })).toHaveValue("My half-written topic");
+    await sheet.getByRole("button", { name: "Close" }).click();
 
     // Phone width: no horizontal overflow, and the title leads each row.
     expect(await member.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);

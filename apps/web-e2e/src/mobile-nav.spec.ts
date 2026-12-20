@@ -118,39 +118,54 @@ test("mobile community navigation stays reachable and reserves content space", a
   const eyebrow = page.locator(".intro .eyebrow", { hasText: "Mobile Garden" });
   await expect(eyebrow).toHaveCount(1);
   expect((await eyebrow.boundingBox())?.width).toBeLessThanOrEqual(1);
-  await expect(page.getByRole("heading", { name: "Start a Discussion" })).toBeVisible();
-  await page.getByLabel("Topic", { exact: true }).fill("Existing Discussion");
-  await page.getByLabel("Your message", { exact: true }).fill("This topic is already here.");
-  await page.getByRole("button", { name: "Post discussion", exact: true }).click();
-  await page.getByLabel("Topic", { exact: true }).fill("Keep my draft");
-  await page.getByRole("link", { name: "Browse discussions", exact: true }).click();
+  const tray = page.getByRole("region", { name: "Start a Discussion" });
+  const start = tray.getByRole("button", { name: "Start a discussion", exact: true });
+  const sheet = page.getByRole("dialog", { name: "Start a Discussion" });
+  const topic = sheet.getByLabel("Topic", { exact: true });
+  const post = sheet.getByRole("button", { name: "Post discussion", exact: true });
+  await expect(page.getByRole("heading", { name: "No discussions yet" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Post discussion" })).toHaveCount(0);
+  await start.click();
+  await expect(sheet.getByRole("button", { name: "Close" })).toBeFocused();
+  await topic.fill("Existing Discussion");
+  await sheet.getByLabel("Your message", { exact: true }).fill("This topic is already here.");
+  await expect(page.getByRole("button", { name: "Post discussion" })).toHaveCount(1);
+  await page.route("**/api/communities/*/threads", async (route) => {
+    if (route.request().method() === "POST") await route.fulfill({ status: 503 });
+    else await route.fallback();
+  }, { times: 1 });
+  await post.click();
+  await expect(sheet.getByText("Please try again.", { exact: false })).toBeVisible();
+  await expect(topic).toHaveValue("Existing Discussion");
+  await post.click();
+  await expect(sheet).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "Recent Discussions", exact: true })).toBeFocused();
-  await page.getByRole("link", { name: "Start a discussion", exact: true }).click();
-  const start = page.getByRole("heading", { name: "Start a Discussion", exact: true });
+
+  await start.click();
+  await topic.fill("Keep my draft");
+  await page.keyboard.press("Escape");
+  await expect(sheet).toHaveCount(0);
   await expect(start).toBeFocused();
-  const topic = page.getByLabel("Topic", { exact: true });
+  await start.press("Enter");
   await expect(topic).toHaveValue("Keep my draft");
-  const tray = page.getByRole("region", { name: "Start a Discussion", includeHidden: true });
-  const formTop = () => start.evaluate((heading) => heading.getBoundingClientRect().top + window.scrollY);
   await topic.focus();
-  const beforeKeyboard = await formTop();
   await page.evaluate(() => {
     const viewport = window.visualViewport;
     if (!viewport) throw new Error("Expected a visual viewport.");
-    Object.defineProperty(viewport, "height", { configurable: true, value: viewport.height - 250 });
+    Object.defineProperty(viewport, "height", { configurable: true, value: viewport.height - 180 });
     viewport.dispatchEvent(new Event("resize"));
   });
-  await expect(tray).toBeHidden();
-  expect(await formTop()).toBeCloseTo(beforeKeyboard, 0);
+  await expect(sheet).toHaveCSS("bottom", "180px");
   await expect(topic).toBeFocused();
-  await expect(topic).toHaveValue("Keep my draft");
+  await expect.poll(() => bottomOf(post)).toBeLessThanOrEqual(320);
   await page.evaluate(() => {
     const viewport = window.visualViewport;
     if (!viewport) throw new Error("Expected a visual viewport.");
     Reflect.deleteProperty(viewport, "height");
     viewport.dispatchEvent(new Event("resize"));
   });
-  await expect(tray).toBeVisible();
+  await sheet.getByRole("button", { name: "Close" }).click();
+  await expect(start).toBeFocused();
   const badge = chat.locator(".unread-count");
   await expect(chat).toHaveAccessibleDescription("123 unread in Chat");
   await expect(badge).toHaveText("99+");
@@ -184,13 +199,11 @@ test("mobile community navigation stays reachable and reserves content space", a
   await waitForRouteToSettle(page);
   await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
   const barBox = await nav.boundingBox();
-  const trayBox = await page.getByRole("region", { name: "Start a Discussion" }).boundingBox();
-  const submitBox = await page.getByRole("button", { name: "Post discussion" }).boundingBox();
-  if (!barBox || !trayBox || !submitBox) throw new Error("Expected the navigation, tray, and post button to be visible.");
-  expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+  const trayBox = await tray.boundingBox();
+  if (!barBox || !trayBox) throw new Error("Expected the navigation and tray to be visible.");
   expect(barBox.y + barBox.height).toBe(geometry.viewport);
   expect(trayBox.y + trayBox.height).toBeLessThanOrEqual(barBox.y);
-  expect(submitBox.y + submitBox.height).toBeLessThanOrEqual(trayBox.y);
+  await expect(start).toBeInViewport({ ratio: 1 });
 
   await enlargedText.evaluate((style) => style.parentNode?.removeChild(style));
 
@@ -202,7 +215,7 @@ test("mobile community navigation stays reachable and reserves content space", a
   await page.keyboard.press("Tab");
   await expect(page.getByRole("link", { name: "Existing Discussion", exact: true })).toBeFocused();
   await page.keyboard.press("Tab");
-  await expect(tray.getByRole("link", { name: "Start a discussion", exact: true })).toBeFocused();
+  await expect(start).toBeFocused();
 
   await page.setViewportSize({ width: 320, height: 250 });
   await openMore(page);

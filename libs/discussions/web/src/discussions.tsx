@@ -16,7 +16,10 @@ import {
 import type { Reply } from "#discussions/contracts";
 import { Avatar, Button, Chip, EmptyState, Field, InlineError, PageActionButton, PageHeader, SectionHeading } from "@folkstead/ui/controls";
 import { Tray } from "@folkstead/ui/tray";
+import { Icon } from "@folkstead/ui/icons";
 import { usePhone } from "@folkstead/ui/media-query";
+import { useOnScreenKeyboard } from "@folkstead/ui/on-screen-keyboard";
+import { Sheet } from "@folkstead/ui/sheet";
 import type { PageAction } from "@folkstead/ui/page-title";
 import { chatPhotoQuote } from "@folkstead/contracts/chat";
 import { messagePlainText } from "@folkstead/contracts/message-markdown";
@@ -53,12 +56,16 @@ export function ConversationsPage({ community, initial }: {
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
   const [posted, setPosted] = useState(false);
-  const mention = useMentionSuggestions({ communityId: community.id, everyone: false, enabled: true, value: body, maxLength: 3_000, onValueChange: setBody });
+  const [startOpen, setStartOpen] = useState(false);
+  const phone = usePhone();
+  const sheetOpen = phone && startOpen;
+  const sheetId = useId();
+  const opener = useRef<HTMLButtonElement>(null);
+  const mention = useMentionSuggestions({ communityId: community.id, everyone: false, enabled: !phone || sheetOpen, value: body, maxLength: 3_000, onValueChange: setBody });
   const router = useRouter();
   const path = threadsPath(community.id);
   const [announcement, setAnnouncement] = useState("");
   const refocus = useRef<HTMLElement>();
-  const phone = usePhone();
   const resource = useRefreshedResource(initial, path, threadPageSchema, {
     failureMessage: "We couldn’t refresh discussions. Try again.",
     onDenied: () => router.invalidate(),
@@ -76,11 +83,12 @@ export function ConversationsPage({ community, initial }: {
   const operation = useCreateOperation();
   const { pending, status, setStatus, run } = useAction();
   const photo = useFormPhoto({ place: "discussion", enabled: latest.photosEnabled, busy: pending });
+  const hasDraft = Boolean(title || body || photo.photo);
   const more = useAction();
   const notice = useContext(NoticeContext);
   const { report } = useLivePage("discussions", resource);
   // A new first page drops the pages loaded after it, so a member who has read further is asked first, like one with a draft.
-  useUnsaved(Boolean(title || body || photo.photo) || page.items.length > latest.items.length, pending || more.pending, report);
+  useUnsaved(hasDraft || page.items.length > latest.items.length, pending || more.pending, report);
   const refreshHeading = useRef<HTMLHeadingElement>(null);
 
   // A refresh can reorder rows; keep a focused topic link on its topic, or fall back to the list heading.
@@ -111,7 +119,7 @@ export function ConversationsPage({ community, initial }: {
       setStatus({ message: "Complete the highlighted fields.", fields: z.flattenError(result.error).fieldErrors });
       return;
     }
-    void run(async () => {
+    void run(async (isCurrent) => {
       try {
         const photoId = await photo.upload(path + "/photos");
         await api(path, threadSchema, operation.request({ ...result.data, ...(photoId ? { photoId } : {}) }));
@@ -119,10 +127,12 @@ export function ConversationsPage({ community, initial }: {
         if (photo.refused(error)) return;
         throw error;
       }
+      if (!isCurrent()) return;
       operation.complete();
       photo.clear();
       setTitle("");
       setBody("");
+      setStartOpen(false);
       notice("Discussion posted.");
       await router.invalidate();
       setPosted(true);
@@ -134,12 +144,27 @@ export function ConversationsPage({ community, initial }: {
   const hasTopics = page.items.length > 0;
   const start: PageAction = { label: "Start a discussion", icon: "plus", link: <a href="#start-discussion" /> };
   const excerpt = (thread: Reply) => messagePlainText(thread.body) || thread.body || (thread.photo ? chatPhotoQuote : "");
+  const form = <form className="form-stack discussion-create-form" aria-busy={pending} onSubmit={submit}>
+    <Field label="Topic" error={titleError} controlProps={{ name: "title", value: title, onChange: (event) => setTitle(event.target.value), maxLength: 120, required: true, disabled: pending }} />
+    <div className="mention-field">
+      <Field as="textarea" label={photo.photo ? "Your message (optional)" : "Your message"} error={bodyError} controlProps={{ name: "body", value: body, ...mention.inputProps, onPaste: photo.onPaste, maxLength: 3_000, required: !photo.photo, disabled: pending }} />
+      {mention.list}
+    </div>
+    <PhotoPicker field={photo} disabled={pending} />
+    <div className={sheetOpen ? "dialog-actions" : undefined}>
+      <InlineError>{status.message}</InlineError>
+      <div className="row spread">
+        <p className="hint">Posting as {community.membership.displayName}</p>
+        <Button type="submit" pending={pending}>Post discussion</Button>
+      </div>
+    </div>
+  </form>;
   return (
     <>
       <PageHeader eyebrow={community.name} title="Discussions" actions={hasTopics && !phone ? [start] : undefined}>
         Ask a question, share an idea, or decide something together.
       </PageHeader>
-      <div className="layout">
+      <div className="layout" data-release-editing={hasDraft || pending || undefined}>
         {hasTopics ? <section className="panel discussion-list" aria-labelledby="recent-discussions" aria-busy={more.pending || refreshing}>
           <div className="discussion-list-heading">
             <SectionHeading><h2 className="anchor-target" id="recent-discussions" tabIndex={-1} ref={refreshHeading}>Recent Discussions</h2></SectionHeading>
@@ -174,30 +199,19 @@ export function ConversationsPage({ community, initial }: {
             });
           }}>Load more discussions</Button></div>}
         </section> : (
-          <EmptyState title="No discussions yet">Start one below.</EmptyState>
+          <EmptyState title="No discussions yet" action={!phone && <PageActionButton action={start} />} />
         )}
-        {hasTopics && phone && <Tray label="Start a Discussion" className="discussion-start-tray">
-          <PageActionButton action={{ ...start, variant: "primary" }} />
+        {phone && <Tray label="Start a Discussion" className="discussion-start-tray">
+          <Button ref={opener} type="button" aria-haspopup="dialog" aria-controls={sheetOpen ? sheetId : undefined} onClick={() => setStartOpen(true)}><Icon name="plus" />Start a discussion</Button>
         </Tray>}
-        <section className="panel" aria-busy={pending}>
+        {sheetOpen && <Sheet title="Start a Discussion" id={sheetId} opener={opener} onClose={() => setStartOpen(false)}>{form}</Sheet>}
+        {!phone && <section className="panel">
           <div className="discussion-form-heading">
             <SectionHeading><h2 className="anchor-target" id="start-discussion" tabIndex={-1} ref={hasTopics ? undefined : refreshHeading}>Start a Discussion</h2></SectionHeading>
             {hasTopics && <a href="#recent-discussions">Browse discussions</a>}
           </div>
-          <form className="form-stack" data-release-editing={Boolean(title || body || photo.photo) || pending || undefined} onSubmit={submit}>
-            <Field label="Topic" error={titleError} controlProps={{ name: "title", value: title, onChange: (event) => setTitle(event.target.value), maxLength: 120, required: true, disabled: pending }} />
-            <div className="mention-field">
-              <Field as="textarea" label={photo.photo ? "Your message (optional)" : "Your message"} error={bodyError} controlProps={{ name: "body", value: body, ...mention.inputProps, onPaste: photo.onPaste, maxLength: 3_000, required: !photo.photo, disabled: pending }} />
-              {mention.list}
-            </div>
-            <PhotoPicker field={photo} disabled={pending} />
-            <div className="row spread">
-              <p className="hint">Posting as {community.membership.displayName}</p>
-              <Button type="submit" pending={pending}>Post discussion</Button>
-            </div>
-            <InlineError>{status.message}</InlineError>
-          </form>
-        </section>
+          {form}
+        </section>}
       </div>
       <UpdateNotice message="Discussions were updated." resource={resource} focusAfter={refreshHeading} />
     </>
@@ -231,6 +245,7 @@ export function ThreadPage({ community, initial }: { community: Community; initi
   const jumping = useAction();
   const notice = useContext(NoticeContext);
   const replyId = useId();
+  const keyboard = useOnScreenKeyboard();
   const mention = useMentionSuggestions({ communityId: community.id, everyone: false, enabled: true, value: body, maxLength: 1_000, onValueChange: setBody });
   const path = threadPath(community.id, thread.id) + "/replies";
   const { outcome, canSetOutcome } = thread;
@@ -240,6 +255,12 @@ export function ThreadPage({ community, initial }: { community: Community; initi
   useUnsaved(body !== "" || !!photo.photo || page.items.length > replies.items.length,
     pending || more.pending || outcomeSave.pending || jumping.pending, report);
   const repliesHeading = useRef<HTMLHeadingElement>(null);
+
+  useLayoutEffect(() => {
+    // The tray moves into the page as the keyboard opens. Keep the focused field in view after that move.
+    const field = document.getElementById(replyId);
+    if (keyboard && field && field === document.activeElement) field.scrollIntoView({ block: "nearest" });
+  }, [keyboard, replyId]);
 
   useEffect(() => {
     if (!replied || pending) return;
@@ -278,7 +299,7 @@ export function ThreadPage({ community, initial }: { community: Community; initi
       setStatus({ message: "Enter a reply before posting.", fields: z.flattenError(result.error).fieldErrors });
       return;
     }
-    void run(async () => {
+    void run(async (isCurrent) => {
       try {
         const photoId = await photo.upload(threadsPath(community.id) + "/photos");
         await api(path, replySchema, operation.request({ ...result.data, ...(photoId ? { photoId } : {}) }));
@@ -286,6 +307,7 @@ export function ThreadPage({ community, initial }: { community: Community; initi
         if (photo.refused(error)) return;
         throw error;
       }
+      if (!isCurrent()) return;
       operation.complete();
       photo.clear();
       setBody("");
@@ -346,13 +368,13 @@ export function ThreadPage({ community, initial }: { community: Community; initi
         <PostBody post={thread} postPath={threadPath(community.id, thread.id)} />
         {/* Sharing leads into Chat, so it goes with Chat. */}
         {hasFeature(community, "chat") && <div className="post-actions">
-          <Button type="button" variant="secondary" onClick={() => {
+          <Button type="button" variant="quiet" onClick={() => {
             stageChatThread(community.id, { id: thread.id, title: thread.title });
             void router.navigate({ to: "/c/$slug/chat", params: { slug: community.slug } });
           }}>Share in Community Chat</Button>
         </div>}
       </article>
-      {outcome && <section className="panel post" aria-labelledby="outcome-heading" data-mentions-you={outcome.mentionsYou || undefined}>
+      {outcome && <section className="panel post discussion-outcome" aria-labelledby="outcome-heading" data-mentions-you={outcome.mentionsYou || undefined}>
         <SectionHeading><h2 id="outcome-heading">Outcome</h2></SectionHeading>
         <Author post={outcome} />
         <PostBody post={outcome} postPath={path + "/" + encodeURIComponent(outcome.id)} />
@@ -370,7 +392,7 @@ export function ThreadPage({ community, initial }: { community: Community; initi
             const isOutcome = outcome?.id === reply.id;
             const nameId = "reply-author-" + reply.id;
             return (
-              <li className="panel post" key={reply.id} id={replyElementId(reply.id)} tabIndex={-1} data-mentions-you={reply.mentionsYou || undefined} data-highlighted={highlighted === replyElementId(reply.id) || undefined}>
+              <li className="post" key={reply.id} id={replyElementId(reply.id)} tabIndex={-1} data-mentions-you={reply.mentionsYou || undefined} data-highlighted={highlighted === replyElementId(reply.id) || undefined}>
                 <div className="reply-head">
                   <Author post={reply} nameId={nameId} />
                   {isOutcome && <Chip>Outcome</Chip>}
@@ -391,7 +413,9 @@ export function ThreadPage({ community, initial }: { community: Community; initi
           const next = await api(path + "?cursor=" + page.nextCursor, replyPageSchema);
           page.append(next);
         })}>Load more replies</Button></div>}
-        <form className="form-stack reply-form" data-release-editing={body !== "" || !!photo.photo || pending || undefined} onSubmit={submit}>
+      </section>
+      <Tray label="Write a reply" className="discussion-reply-tray">
+        <form className="form-stack reply-form" aria-busy={pending} data-release-editing={body !== "" || !!photo.photo || pending || undefined} onSubmit={submit}>
           <div className="mention-field">
             <Field as="textarea" label={photo.photo ? "Reply to this discussion (optional)" : "Reply to this discussion"} error={bodyError} controlProps={{ id: replyId, name: "body", value: body, ...mention.inputProps, onPaste: photo.onPaste, maxLength: 1_000, required: !photo.photo, disabled: pending }} />
             {mention.list}
@@ -403,7 +427,7 @@ export function ThreadPage({ community, initial }: { community: Community; initi
           </div>
           <InlineError>{status.message}</InlineError>
         </form>
-      </section>
+      </Tray>
       <UpdateNotice message="This discussion was updated." resource={resource} focusAfter={repliesHeading} />
     </div>
   );

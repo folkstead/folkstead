@@ -211,6 +211,9 @@ export async function hideJoinMonth(page: Page) {
 
 export async function post(page: Page, title: string, body: string) {
   await page.getByRole("link", { name: "Discussions", exact: true }).click();
+  if (await page.evaluate(() => matchMedia("(max-width: 620px)").matches)) {
+    await page.getByRole("button", { name: "Start a discussion", exact: true }).click();
+  }
   await page.getByLabel("Topic", { exact: true }).fill(title);
   await page.getByLabel("Your message", { exact: true }).fill(body);
   await page.getByRole("button", { name: "Post discussion" }).click();

@@ -90,6 +90,7 @@ for (const { name, viewport } of widths) {
 
     // Discussion: the owner starts a topic and the member replies with a photo and a caption.
     await page.goto(`/c/${slug}/conversations`);
+    if (viewport.width < 600) await page.getByRole("button", { name: "Start a discussion", exact: true }).click();
     await page.getByLabel("Topic", { exact: true }).fill("Garden day");
     await page.getByLabel("Your message", { exact: true }).fill("Which Saturday suits everyone?");
     await page.getByRole("button", { name: "Post discussion" }).click();

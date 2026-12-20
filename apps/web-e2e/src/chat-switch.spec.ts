@@ -141,6 +141,7 @@ for (const { name, viewport, narrow } of sizes) {
 
       // A Discussion offers no way to share into Chat either.
       await owner.goto(`/c/${slug}/conversations`);
+      if (narrow) await owner.getByRole("button", { name: "Start a discussion", exact: true }).click();
       await owner.getByLabel("Topic", { exact: true }).fill("Chat switch topic " + tag);
       await owner.getByLabel("Your message", { exact: true }).fill("Which weekend suits everyone?");
       await owner.getByRole("button", { name: "Post discussion" }).click();
