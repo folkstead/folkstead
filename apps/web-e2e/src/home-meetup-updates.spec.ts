@@ -295,6 +295,76 @@ test("a cancellation stays discoverable on Home after the meetup leaves Next Mee
   }
 });
 
+test("Home gives each meetup change room in the list", async ({ page, browser }) => {
+  const context = await browser.newContext();
+  try {
+    const member = await context.newPage();
+    const email = "change-spacing-member@example.test";
+    await signUp(page, "change-spacing-owner@example.test");
+    await createCommunity(page, "Change Spacing Garden", "Garden owner");
+    const invitation = await invite(page, email);
+    await signUp(member, email, new URL(invitation).pathname);
+    await join(member, "Change Spacing Garden", "Garden member");
+    const { id, slug } = await resolve(page, "Change Spacing Garden");
+    const owner = meetups(page, id);
+    const attendee = meetups(member, id);
+    const picnic = await owner.propose("Garden picnic");
+    await attendee.reply(picnic, "yes");
+    await owner.transition(picnic, "confirm");
+    await owner.transition(picnic, "cancel");
+    for (const title of ["Garden lunch", "Garden birdwatching", "Garden walk along the river with a long title"]) {
+      const meetup = await owner.propose(title);
+      await attendee.reply(meetup, "yes");
+      await owner.reschedule(meetup, "2040-01-16T10:00", 90);
+    }
+
+    await member.goto(`/c/${slug}/home`);
+    const updates = updatesRegion(member);
+    const rows = updates.locator(".home-change-list > div");
+    await expect(rows).toHaveCount(3);
+    await updates.getByRole("button", { name: "See all 4 changes" }).press("Enter");
+    await expect(rows).toHaveCount(4);
+    await expect(rows.last().getByRole("heading").getByRole("link")).toBeFocused();
+    await expect(updates.getByText("Cancelled", { exact: true })).toBeVisible();
+    await expect(updates.getByText("Previously", { exact: true })).toHaveCount(3);
+
+    for (const width of [320, 390, 1280]) {
+      await member.setViewportSize({ width, height: 844 });
+      const spacing = await rows.evaluateAll((items) => items.map((row) => {
+        const notice = row.querySelector("article");
+        if (!notice) throw new Error("Expected an article in each change row");
+        const outer = row.getBoundingClientRect();
+        const inner = notice.getBoundingClientRect();
+        const divider = Number.parseFloat(getComputedStyle(row).borderBlockStartWidth);
+        return { before: inner.top - outer.top - divider, after: outer.bottom - inner.bottom, divider };
+      }));
+      for (const [index, { before, after, divider }] of spacing.entries()) {
+        expect(before).toBeGreaterThanOrEqual(8);
+        expect(after).toBeGreaterThanOrEqual(8);
+        expect(divider).toBe(index === 0 ? 0 : 1);
+      }
+      expect(await noOverflow(member)).toBe(true);
+    }
+
+    await member.setViewportSize({ width: 320, height: 640 });
+    const dismiss = updates.getByRole("button", { name: "Dismiss change for Garden picnic" });
+    const target = await dismiss.boundingBox();
+    expect(target?.width ?? 0).toBeGreaterThanOrEqual(44);
+    expect(target?.height ?? 0).toBeGreaterThanOrEqual(44);
+    await member.route("**/change-notice/dismiss", (route) => route.fulfill({ status: 500 }), { times: 1 });
+    await dismiss.press("Enter");
+    await expect(updates.getByRole("alert")).toHaveText("We couldn’t dismiss this meetup change. Try again.");
+    await expect(dismiss).toBeEnabled();
+    await dismiss.focus();
+    await expect(dismiss).toBeFocused();
+    await member.keyboard.press("Enter");
+    await expect(rows).toHaveCount(3);
+    await expect(updates.getByRole("heading", { level: 2 })).toBeFocused();
+  } finally {
+    await context.close();
+  }
+});
+
 test("Meetups screens hold their layout at desktop and phone widths", async ({ page }) => {
   await signUp(page, "updates-layout-owner@example.test");
   await createCommunity(page, "Updates Layout", "Layout owner");
