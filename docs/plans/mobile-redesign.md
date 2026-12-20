@@ -278,46 +278,24 @@ Rules:
 
 ### Slice 6: Community Home
 
-- **Status:** in progress
+- **Status:** merged in #425
 - **Depends on:** Slice 5
 - **Parity:** H1, H2, H3, H4, H5, H6, H7
-- **Merge:** after testing
+- **Merge:** on green
 
-Picked for a build from merged Plan PR https://github.com/folkstead/folkstead/pull/385 (0c0b346cedaedfb279a6e3b25c0bb537fc4b6956) on
-Dec 19, 2026.
+Home greets the member, shows what needs their attention, and lets them answer the first Meetup invitation in place.
+Meetup changes and the four-row Recent Activity preview expand on Home.
 
-Mockup: [Community Home](mockups/mobile-redesign/6.html)
+Rules:
 
-**Outcome** Home greets you, says what is waiting, and lets you answer the first invitation there.
-
-**Changes for members** Home has a new order, replies in place, and a shorter Recent Activity.
-
-It reuses Slice 5's reply control and write. The slice covers:
-
-- Each needs-reply entry gains mode, place, duration, organizer, proposal revision, and reply version. The next Meetup gains the member's answer and
-  duration. The response gains the total needing a reply, since its list stops at three.
-- Masthead from defaults 1 and 2. The first invitation is the feature, with Yes, Maybe, and No; others are rows with a Reply chip. An answered card
-  stays, with Change and the No reasons (default 8), and live updates do not remove it. A refused reply updates the card from Slice 5's read before
-  asking again. With no invitations the next Meetup is the feature, and its empty state keeps Propose a meetup.
-- Changes are rows with New time, Updated, or Cancelled, the old and new time, and Dismiss. Home shows three and expands the rest in place, because
-  Slice 7 removes the list its link opens today.
-- Start Something has Anyone free?, Propose a meetup, and, for those who can invite, Invite someone. Unread follows default 4 and is absent when there
-  is none.
-- Cards the study did not draw keep a place, never on the feature surface: Required Profile comes first; setup, reminders, and open Quick Invites
-  follow changes; the notification prompt follows Unread; Ideas Gaining Interest comes before Recent Activity.
-- Recent Activity follows default 5, and expanding moves focus to the first new row. Attendance and Quick Invites show when the event starts, because
-  the response treats the moment someone acted as inexact.
-- About is one row to the About page. The Discussions link goes, since its tab covers it, with its `homeCards` entry in
-  `libs/contracts/src/features.ts` and its card in `apps/web/src/areas.tsx`.
-- Home still hides its content while access is rechecked, so an open reply sheet closes unsaved. Above 620px, replies, next meetup, changes, and
-  activity are the main column.
-- Documents: the Home rules in Typography and Visual Hierarchy and Layout. Supersede the order and the link to all updates in [Community
-  Dashboard](community-dashboard.md), and Home's calendar icon in [UI hierarchy](ui-hierarchy.md) Slice 2.
-
-**Verify** Cover the greeting hours, summary rules, collapsing, and answered card in `community-home.journey.spec.tsx`, the new fields and isolation
-in `meetups.spec.ts`, and the removed card in `areas.spec.ts`. Update `community-home`, `home-meetup-updates`, `recent-activity`,
-`community-live-updates`, `activity-ideas`, and `quick-invites`. At 390px with two invitations, answer the first: it reads "You’re going" and stays.
-Leave and return: the second is the feature. At 320px an empty community shows the greeting, the empty next Meetup, the pills, and About.
+- Use `NeedsReplyFeature` for the first invitation and `AgendaPreview` with `ReplyChip` for the other invitations. Next Meetup takes the feature
+  surface when there is no invitation.
+- Derive `needsReplyTotal` from the same filtered query as its three rows. Home, the dashboard, and the switcher share the series and block rules.
+- Keep the reply card's component key stable when a series date gets its saved id. Keep an answered card for the visit, including live refresh and
+  access rechecks. An access recheck closes any unsaved reply sheet.
+- On Home, change notices expand and dismiss in place. Recent Activity groups adjacent items of selected types from the same local day. Focus the
+  first newly visible row on expansion.
+- Unread shows only positive counts. Announcement activity links to the post and names its author.
 
 ### Slice 7: Meetups page
 
