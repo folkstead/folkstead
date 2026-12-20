@@ -64,6 +64,15 @@ test("the featured Next Meetup keeps its countdown as prominent as its start", a
   const duration = await summary.getByText("60 min").evaluate(readText);
   expect(duration.baseline).toBe(desktopTime.baseline);
   expect(parseFloat(duration.fontSize)).toBeLessThan(parseFloat(desktopTime.fontSize));
+  const enlarged = await member.addStyleTag({ content: ":root { font-size: 200%; }" });
+  try {
+    const divider = summary.locator(".summary-phrase").filter({ has: member.getByText("in 4 days") }).locator(".summary-divider");
+    const enlargedTime = await summary.locator("time").evaluate(readText);
+    const dividerText = await divider.evaluate(readText);
+    expect(Math.abs(dividerText.baseline - enlargedTime.baseline)).toBeLessThan(1);
+  } finally {
+    await enlarged.evaluate((element) => element.parentNode?.removeChild(element));
+  }
 });
 
 test("a reply stays on Home through a live update, and the next invitation takes its place on return", async ({ page, member }) => {
