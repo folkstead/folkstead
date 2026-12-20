@@ -84,7 +84,7 @@ test("two members message each other privately, with mute, block, reports, and a
     const newMessage = aspen.getByRole("link", { name: "New message" });
     await newMessage.focus();
     await newMessage.press("Enter");
-    await expect(aspen.getByRole("heading", { name: "New Message", level: 2 })).toBeFocused();
+    await expect(aspen.getByRole("heading", { name: "New Message", level: 1 })).toBeFocused();
     const filter = aspen.getByLabel("Find a member");
     const ownerOption = aspen.getByRole("button", { name: ownerName, exact: true });
     await expect(ownerOption).toBeVisible();
@@ -98,13 +98,14 @@ test("two members message each other privately, with mute, block, reports, and a
     await filter.press("Tab");
     await expect(aspen.getByRole("button", { name: "Birch" })).toBeFocused();
     await aspen.keyboard.press("Enter");
-    await expect(aspen.getByRole("heading", { name: "Birch", level: 2 })).toBeVisible();
+    await expect(aspen.getByRole("heading", { name: "Birch", level: 1 })).toBeAttached();
+    await expect(aspen.getByRole("banner").getByText("Birch", { exact: true })).toBeVisible();
     const conversationUrl = aspen.url();
     const conversationId = new URL(conversationUrl).pathname.split("/").at(-1);
     if (!conversationId) throw new Error("Expected a conversation id in the address");
     await expect(aspen.getByLabel("Message", { exact: true })).toHaveAttribute("placeholder", "Message Birch");
     await expect(aspen.getByRole("navigation", { name: "Chat feeds" })).toBeHidden();
-    await expect(aspen.getByRole("link", { name: "Back to Direct Messages" })).toBeVisible();
+    await expect(aspen.getByRole("link", { name: "Back to Messages" })).toBeVisible();
     await expect(aspen.getByRole("link", { name: "Search Messages" })).toHaveCount(0);
     await expectDirectActions(aspen);
     await sendAs(aspen, "Hello Birch, welcome.");
@@ -161,7 +162,7 @@ test("two members message each other privately, with mute, block, reports, and a
     expect((await outsider.request.get(`/api/communities/${community.id}/direct-messages`)).status()).toBe(404);
 
     // Mute keeps the conversation listed with its count but out of the Chat badge, and tells nobody.
-    await birch.getByRole("button", { name: "Conversation actions" }).click();
+    await birch.getByRole("button", { name: "More actions" }).click();
     await birch.getByRole("button", { name: "Mute", exact: true }).click();
     await expect(birch.getByText("Conversation muted.", { exact: true })).toBeVisible();
     await openChat(birch);
@@ -171,22 +172,23 @@ test("two members message each other privately, with mute, block, reports, and a
     await expect(chatBadge(birch)).toHaveCount(0);
     await expect(aspen.getByText(/muted/i)).toHaveCount(0);
     await feeds(birch).getByRole("link", { name: /^Aspen/ }).click();
-    await birch.getByRole("button", { name: "Conversation actions" }).click();
+    await birch.getByRole("button", { name: "More actions" }).click();
     await birch.getByRole("button", { name: "Unmute", exact: true }).click();
     await expect(birch.getByText("Conversation unmuted.", { exact: true })).toBeVisible();
 
     // Aspen posts in Community Chat, then sees the badge on the Messages tab at the narrowest phone width.
-    const back = aspen.getByRole("link", { name: "Back to Direct Messages" });
-    const conversationActions = aspen.getByRole("button", { name: "Conversation actions", exact: true });
+    const back = aspen.getByRole("link", { name: "Back to Messages" });
+    const conversationActions = aspen.getByRole("button", { name: "More actions", exact: true });
     await conversationActions.press("Shift+Tab");
-    await expectUnclippedFocusRing(back, ".chat-panel");
+    await expectUnclippedFocusRing(back, ".topbar");
     await aspen.keyboard.press("Tab");
-    await expectUnclippedFocusRing(conversationActions, ".chat-panel");
+    await expectUnclippedFocusRing(conversationActions, ".topbar");
     await aspen.keyboard.press("Shift+Tab");
     await expect(back).toBeFocused();
     await aspen.keyboard.press("Enter");
     const conversation = aspen.getByRole("list", { name: "Conversations" }).getByRole("link", { name: /^Birch/ });
-    await expect(conversation).toBeVisible();
+    await expect(conversation).toContainText("You: A quiet note.");
+    await expectNoOverflow(aspen, 390);
     // New message is in the bar, so the feed tabs lead into the list.
     await expect(aspen.getByRole("banner").getByRole("link", { name: "New message" })).toBeVisible();
     await feeds(aspen).getByRole("link", { name: "Direct Messages" }).press("Tab");
@@ -219,13 +221,13 @@ test("two members message each other privately, with mute, block, reports, and a
     await aspen.setViewportSize({ width: 390, height: 844 });
 
     // Birch blocks Aspen. Aspen sees only a neutral notice; Aspen's open-chat post stays visible to Birch.
-    await birch.getByRole("button", { name: "Conversation actions" }).click();
+    await birch.getByRole("button", { name: "More actions" }).click();
     await birch.getByRole("button", { name: "Block", exact: true }).click();
     await expect(birch.getByRole("group").filter({ hasText: "Block Aspen?" })).toContainText(
       "Block Aspen? Neither of you will be able to send messages here. Aspen won’t be told. Their posts in Community Chat and Announcements stay visible.");
     await birch.getByRole("button", { name: "Cancel", exact: true }).click();
     await expect(birch.getByRole("group").filter({ hasText: "Block Aspen?" })).toHaveCount(0);
-    await birch.getByRole("button", { name: "Conversation actions" }).click();
+    await birch.getByRole("button", { name: "More actions" }).click();
     await birch.getByRole("button", { name: "Block", exact: true }).click();
     await birch.getByRole("group").filter({ hasText: "Block Aspen?" }).getByRole("button", { name: "Block", exact: true }).click();
     await expect(birch.getByText("You blocked Aspen.", { exact: true })).toBeVisible();
@@ -247,12 +249,12 @@ test("two members message each other privately, with mute, block, reports, and a
     await expect(message(birch, "Back again, thanks for unblocking.")).toBeVisible();
 
     // Aspen opens the block confirmation on a phone: nothing overflows, and Cancel leaves everything as it was.
-    await aspen.getByRole("button", { name: "Conversation actions" }).click();
+    await aspen.getByRole("button", { name: "More actions" }).click();
     await aspen.getByRole("button", { name: "Block", exact: true }).click();
     await expect(aspen.getByRole("group").filter({ hasText: "Block Birch?" })).toBeVisible();
     await expectNoOverflow(aspen, 390);
     await aspen.getByRole("button", { name: "Cancel", exact: true }).click();
-    await expect(aspen.getByRole("button", { name: "Conversation actions" })).toBeFocused();
+    await expect(aspen.getByRole("button", { name: "More actions" })).toBeFocused();
 
     // Aspen reports one of Birch's messages: only that message is shared, and the owner sees no way back to the conversation.
     const reported = "Thanks, Aspen. Glad to be here.";

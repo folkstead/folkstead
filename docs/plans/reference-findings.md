@@ -264,3 +264,24 @@ at `129cfe1` for the [mobile redesign](mobile-redesign.md), Slice 10.
 Verify with the `community-switcher` and `isolation` journeys. At 390px, open
 Your Communities, then the switcher and the dashboard, and compare the replies
 needed.
+
+## Announcements, Conversation Rows, and Message Actions
+
+Checked Virtue Crew's
+[conversation row](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/client/src/chat.tsx#L484-L500),
+[who may post](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/client/src/chat.tsx#L1090),
+and [action sheet](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/client/src/chat.tsx#L2115-L2420)
+at `129cfe1` for the [mobile redesign](mobile-redesign.md), Slice 12.
+
+- **Carried forward:** a conversation's row shows its last message and when it
+  came, only some members can post an announcement, and holding a message opens a
+  sheet with the reactions first.
+- **Different on purpose:** Announcements are cards with the newest first, where
+  Virtue Crew uses the same bubbles and order as its crew chat. Unread posts keep
+  a dot until the member leaves. A conversation's last line says whose it is, or
+  that it was a photo, a poll, or removed. The sheet repeats the message and lists
+  its actions as rows instead of tiles.
+- **No equivalent found** in Virtue Crew's `chat.tsx` for copying a message's text.
+
+Verify with the `chat-conversation` and `direct-messages` journeys and at 390px:
+open Announcements with two unread posts, scroll, then leave and come back.

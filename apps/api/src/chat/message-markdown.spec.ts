@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Nodes, Root } from "mdast";
 import remarkParse from "remark-parse";
 import { unified } from "unified";
-import { mentionCandidates, messagePlainText, parseMessageMarkdown, remarkMessageMarkdown, remarkMessageMentions } from "../../../../libs/contracts/src/message-markdown.js";
+import { mentionCandidates, messageFirstLine, messagePlainText, parseMessageMarkdown, remarkMessageMarkdown, remarkMessageMentions } from "../../../../libs/contracts/src/message-markdown.js";
 import type { MessageMention } from "../../../../libs/contracts/src/mention.js";
 
 function types(node: Nodes, found = new Set<string>()): Set<string> {
@@ -70,6 +70,24 @@ describe("parseMessageMarkdown", () => {
     expect(types(table).has("table")).toBe(false);
     expect(types(parsed("- [ ] todo")).has("listItem")).toBe(true);
     expect(messagePlainText("- [ ] todo")).toBe("[ ] todo");
+  });
+});
+
+describe("messageFirstLine", () => {
+  it.each([
+    ["One line", "One line"],
+    ["\n\n**First** line\nsecond line", "First line"],
+    ["First  \nhard break", "First"],
+    ["# Title\n\nBody", "Title"],
+    ["- one\n- two", "one"],
+    ["```\ncode\nmore\n```", "code"],
+    ["![](https://example.com/p.png)", "![](https://example.com/p.png)"],
+  ])("reads %j as %j", (body, expected) => {
+    expect(messageFirstLine(body, 80)).toBe(expected);
+  });
+
+  it("cuts a long line after flattening", () => {
+    expect(messageFirstLine("**" + "a".repeat(90) + "**", 80)).toBe("a".repeat(80));
   });
 });
 

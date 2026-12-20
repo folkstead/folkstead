@@ -142,7 +142,7 @@ test("Chat navigation and search fit phone and desktop viewports", async ({ page
   const longMessage = "A long note for neighbors:\n" + "https://example.test/" + "very-long-unbroken-path/".repeat(6);
   await send(page, longMessage);
   const sheet = await openActions(page, longMessage);
-  await sheet.getByRole("button", { name: "Pin message" }).click();
+  await sheet.getByRole("button", { name: "Pin for everyone" }).click();
   await expect(page.locator(".chat-pin-preview")).toBeVisible();
   const phone = await Promise.all([
     page.locator(".chat-pins summary").boundingBox(), page.locator(".chat-panel").boundingBox(),
@@ -532,9 +532,9 @@ test("search opens both feeds in context and pins update for another member", as
     await expect(member.getByRole("heading", { name: "Announcements", exact: true })).toBeVisible();
 
     const ownerRow = message(page, "Library hours begin at noon.");
-    await (await openActions(page, "Library hours begin at noon.")).getByRole("button", { name: "Pin message" }).click();
+    await (await openActions(page, "Library hours begin at noon.")).getByRole("button", { name: "Pin for everyone" }).click();
     const reopened = await openActions(page, "Library hours begin at noon.");
-    await expect(reopened.getByRole("button", { name: "Unpin message" })).toBeVisible();
+    await expect(reopened.getByRole("button", { name: "Unpin for everyone" })).toBeVisible();
     await page.keyboard.press("Escape");
     const memberPins = member.locator(".chat-pins");
     await expect(memberPins.getByText("Pinned Messages", { exact: true })).toBeVisible();
@@ -542,7 +542,7 @@ test("search opens both feeds in context and pins update for another member", as
     await expect(memberPins.getByText("Library hours begin at noon.")).toBeVisible();
     await expect(memberPins.getByRole("link", { name: "View in conversation" })).toBeVisible();
     const memberSheet = await openActions(member, "Library hours begin at noon.");
-    await expect(memberSheet.getByRole("button", { name: "Pin message" })).toHaveCount(0);
+    await expect(memberSheet.getByRole("button", { name: "Pin for everyone" })).toHaveCount(0);
     await member.keyboard.press("Escape");
     await expect(memberSheet).toBeHidden();
     await member.getByRole("link", { name: "Community Chat", exact: true }).click();
@@ -550,10 +550,10 @@ test("search opens both feeds in context and pins update for another member", as
     await member.getByRole("link", { name: "Announcements", exact: true }).click();
     await expect(member.getByRole("heading", { name: "Announcements", exact: true })).toBeVisible();
 
-    await (await openActions(page, "Library hours begin at noon.")).getByRole("button", { name: "Unpin message" }).click();
+    await (await openActions(page, "Library hours begin at noon.")).getByRole("button", { name: "Unpin for everyone" }).click();
     // With no pins left the strip goes away entirely.
     await expect(memberPins).toHaveCount(0);
-    await (await openActions(page, "Library hours begin at noon.")).getByRole("button", { name: "Pin message" }).click();
+    await (await openActions(page, "Library hours begin at noon.")).getByRole("button", { name: "Pin for everyone" }).click();
     await member.locator(".chat-pins summary").press("Enter");
     await expect(memberPins.getByText("Library hours begin at noon.")).toBeVisible();
     await member.getByRole("link", { name: "Search Messages" }).click();

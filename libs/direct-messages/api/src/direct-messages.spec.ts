@@ -203,6 +203,46 @@ it("lists conversations by latest activity with a stable cursor, unread counts, 
   expect((await f.header("dave", empty)).otherMember.displayName).toBe("Alice");
 });
 
+it("shows each participant the last message's first line, and nobody else", async () => {
+  const id = await f.between("alice", "dave");
+  expect(await f.header("alice", id)).not.toHaveProperty("lastMessage");
+  const lastFor = async (name: DirectName) => (await list(name)).items.find((item) => item.id === id)?.lastMessage;
+  const sent = await f.message(await f.send("alice", id, "\n**Bring** the [drums](https://example.com/secret)\nand the sticks\n\nSecond paragraph"));
+  expect(await lastFor("alice")).toEqual({ isOwn: true, kind: "text", text: "Bring the drums" });
+  expect(await lastFor("dave")).toEqual({ isOwn: false, kind: "text", text: "Bring the drums" });
+  expect((await f.header("dave", id)).lastMessage).toEqual({ isOwn: false, kind: "text", text: "Bring the drums" });
+  for (const name of ["owner", "bob", "staff", "other"] as const) {
+    expect((await get(name, path(id))).status).toBe(404);
+    expect(await (await get(name, f.base())).text()).not.toContain("Bring the drums");
+  }
+  const edited = await write("alice", path(id, `/messages/${sent.id}`), "PATCH", { body: "Bring snacks", expectedVersion: 1, operationKey: randomUUID() });
+  expect(edited.status).toBe(200);
+  expect(await lastFor("dave")).toEqual({ isOwn: false, kind: "text", text: "Bring snacks" });
+
+  // A block leaves the history, so both still read the same last line, and neither answer says there is a block.
+  expect((await write("dave", path(id, "/block"), "PUT", {})).status).toBe(200);
+  for (const name of ["alice", "dave"] as const) expect(await lastFor(name)).toEqual({ isOwn: name === "alice", kind: "text", text: "Bring snacks" });
+  expect((await f.app.request(path(id, "/block"), { cookie: f.cookies.dave, method: "DELETE" })).status).toBe(200);
+
+  const removed = await write("alice", path(id, `/messages/${sent.id}`), "DELETE", { expectedVersion: 2, operationKey: randomUUID() });
+  expect(removed.status).toBe(200);
+  for (const name of ["alice", "dave"] as const) {
+    expect(await lastFor(name)).toEqual({ isOwn: name === "alice", kind: "removed" });
+    expect(await (await get(name, f.base())).text()).not.toContain("Bring");
+  }
+
+  const poll = await f.message(await f.send("dave", id, "", { poll: { question: "Which hall?", options: ["North", "South"], showResultsWhileOpen: true } }));
+  expect(poll.poll).toBeDefined();
+  expect(await lastFor("alice")).toEqual({ isOwn: false, kind: "poll" });
+
+  // A suspended member reads nothing, and the other keeps the last line.
+  f.setStatus("dave", "suspended");
+  try {
+    expect((await get("dave", f.base())).status).toBe(404);
+    expect(await lastFor("alice")).toEqual({ isOwn: false, kind: "poll" });
+  } finally { f.setStatus("dave", "active"); }
+});
+
 it("quotes a formatted message as plain text", async () => {
   const id = await f.between("alice", "carol");
   const sent = await f.message(await f.send("alice", id, "**Bold** and [a link](https://example.com/secret) " + "word ".repeat(100)));
@@ -369,6 +409,7 @@ it("opens at the first unread with context, pages older and newer, and finds a l
   const caughtUp = await page("owner", id);
   expect(caughtUp.firstUnreadSequence).toBeNull();
   expect(caughtUp.items.at(-1)?.sequence).toBe(60);
+  expect((await page("carol", id, "?newest=true&limit=5")).items.map(({ sequence }) => sequence)).toEqual([56, 57, 58, 59, 60]);
   const foreign = await f.message(await f.send("alice", await f.between("alice", "carol"), "Not in this conversation"));
   const missing = await get("carol", path(id, `/messages?around=${foreign.id}`));
   expect(missing.status).toBe(404);

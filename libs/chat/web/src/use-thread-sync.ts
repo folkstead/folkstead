@@ -14,6 +14,8 @@ export type ThreadSyncLinks = {
   captureAnchor: () => void;
   followLatest: (value: boolean) => void;
   timeline: () => HTMLElement | null;
+  /** The message at the top of the view. */
+  visibleMessageId: () => string | undefined;
   /** Raises the read position to a sequence the server reported. */
   raiseRead: (sequence: number) => void;
   refreshRead: () => Promise<void>;
@@ -34,6 +36,7 @@ export function useThreadSync({ source, initial, contextMessageId, links }: {
   const base = source.base;
   const [messages, setMessages] = useState(initial.items);
   const [olderPending, setOlderPending] = useState(false);
+  const [newerPending, setNewerPending] = useState(false);
   const [hasOlder, setHasOlder] = useState(initial.hasOlder);
   const [hasNewer, setHasNewer] = useState(initial.hasNewer);
   const [cursor, setCursor] = useState(initial.changeCursor);
@@ -65,10 +68,16 @@ export function useThreadSync({ source, initial, contextMessageId, links }: {
   }, [base]);
   useEffect(() => {
     remember(initial.items);
-    updateMessages((current) => safeMerge(current, initial.items));
-    setHasOlder((current) => current || initial.hasOlder);
-    hasNewerRef.current = initial.hasNewer;
-    setHasNewer(initial.hasNewer);
+    const newest = messagesRef.current.at(-1);
+    const next = initial.items[0];
+    // A fresh newest page can start past the end of what is loaded. The reader keeps their window, with newer posts to load.
+    const gap = source.newestFirst && initial.hasOlder && newest !== undefined && next !== undefined && next.sequence > newest.sequence;
+    if (!gap) {
+      updateMessages((current) => safeMerge(current, initial.items));
+      setHasOlder((current) => current || initial.hasOlder);
+    }
+    hasNewerRef.current = gap || initial.hasNewer;
+    setHasNewer(hasNewerRef.current);
     // A bounded snapshot cannot account for missed changes to retained history.
     if (initial.changeCursor > cursorRef.current) void catchUpRef.current();
   }, [initial]);
@@ -101,10 +110,9 @@ export function useThreadSync({ source, initial, contextMessageId, links }: {
   }
 
   async function reloadWindow() {
-    const host = links.current?.timeline();
-    const firstId = host?.querySelector<HTMLElement>("article[id]")?.id.replace(/^message-/, "");
-    const around = contextRef.current ?? firstId;
-    const query = around ? "?around=" + encodeURIComponent(around) : "";
+    const firstId = () => links.current?.timeline()?.querySelector<HTMLElement>("article[id]")?.id.replace(/^message-/, "");
+    const around = contextRef.current ?? (source.newestFirst ? links.current?.visibleMessageId() : firstId());
+    const query = around ? "?around=" + encodeURIComponent(around) : source.newestFirst ? "?newest=true" : "";
     const page = await api(base + "/messages" + query, source.parse.page, { signal: reads.current.signal });
     if (!mounted.current) return;
     captureAnchor();
@@ -216,9 +224,14 @@ export function useThreadSync({ source, initial, contextMessageId, links }: {
     }
   }
 
-  async function loadNewer() {
+  /** Loads the next newer page, or every one through the newest message. */
+  async function loadNewer(pages: "one" | "all" = "all") {
     const last = messages.at(-1);
     if (!last) return;
+    if (pages === "one") {
+      links.current?.followLatest(false);
+      setNewerPending(true);
+    }
     let after = last.sequence;
     let more = true;
     try {
@@ -231,14 +244,17 @@ export function useThreadSync({ source, initial, contextMessageId, links }: {
         more = page.hasNewer && !!newest;
         hasNewerRef.current = more;
         setHasNewer(more);
+        if (pages === "one") break;
       }
     } catch (error) {
       if (mounted.current && !(error instanceof DOMException && error.name === "AbortError")) setCatchupError("We couldn’t load newer messages. Try again.");
+    } finally {
+      if (mounted.current) setNewerPending(false);
     }
   }
 
   return {
-    messages, hasOlder, hasNewer, olderPending, cursor, catchupError, pinRefresh,
+    messages, hasOlder, hasNewer, olderPending, newerPending, cursor, catchupError, pinRefresh,
     /** False once the thread unmounts or changes base. */
     mounted,
     /** Aborted on unmount and when the connection comes back online. */

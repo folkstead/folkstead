@@ -11,7 +11,7 @@ import { createCommunityWithApi, inviteWithApi, joinWithApi, signUp, waitForRout
 const placePages = [
   "/c/$slug/home", "/c/$slug/meetups", "/c/$slug/conversations", "/c/$slug/members", "/c/$slug/profile", "/c/$slug/admin",
   // Chat's feeds share the place bar above Chat's own header.
-  "/c/$slug/chat", "/c/$slug/chat/announcements", "/c/$slug/chat/messages", "/c/$slug/chat/messages/new", "/c/$slug/chat/messages/$conversationId",
+  "/c/$slug/chat", "/c/$slug/chat/announcements", "/c/$slug/chat/messages",
 ];
 const brandPages = ["/communities", "/invitations/$token", "/dev/demo", "/dev/inbox"];
 const signedOutPages = ["/sign-in", "/sign-up", "/forgot-password", "/reset-password", "/terms", "/privacy", "/account-deletion"];

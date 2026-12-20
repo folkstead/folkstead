@@ -8,7 +8,7 @@ import { z } from "zod";
 import { chatPhotoHourlyLimit, chatReportDetailSchema, chatReportReceiptSchema } from "#chat/contracts";
 import { chatMessageSchema, chatPageSchema, chatPhotosOffCode, chatPhotoUploadSchema } from "../../../../libs/contracts/src/chat.js";
 import { replySchema, threadDetailSchema, threadPageSchema } from "#discussions/contracts";
-import { directMessagePageSchema } from "#direct-messages/contracts";
+import { directConversationListSchema, directMessagePageSchema } from "#direct-messages/contracts";
 import { chatMessageReport, chatPhoto, chatReadPosition, directMessageReport } from "../db/schema.js";
 import { openDirectFixture } from "../testing/direct-messages.js";
 import type { DirectFixture, DirectName } from "../testing/direct-messages.js";
@@ -293,6 +293,22 @@ it("never lets a photo staged for one place be attached in another", async () =>
   expect((await f.send("alice", id, "x", { photoId: forDirect.id }, randomUUID())).status).toBe(201);
   expect((await postThread("alice", { title: "x", body: "x", photoId: forDiscussion.id })).status).toBe(201);
   expect((await sendFeed("community", "alice", { body: "x", photoId: forChat.id })).status).toBe(201);
+});
+
+it("says a conversation's last message was a photo to its two participants, and that it is unavailable while photos are off", async () => {
+  const id = await f.between("carol", "dave");
+  const last = async (name: DirectName) => directConversationListSchema.parse(await (await get(name, f.base())).json()).items.find((item) => item.id === id)?.lastMessage;
+  await f.message(await f.send("carol", id, "", { photoId: (await stage(directUpload(id), "carol")).id }));
+  expect([await last("carol"), await last("dave")]).toEqual([{ kind: "photo", isOwn: true }, { kind: "photo", isOwn: false }]);
+  await setSwitch("direct-message-photos", "off", "on");
+  expect([await last("carol"), await last("dave")]).toEqual([{ kind: "photo-unavailable", isOwn: true }, { kind: "photo-unavailable", isOwn: false }]);
+  await setSwitch("direct-message-photos", "on", "off");
+  expect(await last("dave")).toEqual({ kind: "photo", isOwn: false });
+  // A caption is the last line whether or not its photo shows.
+  await f.message(await f.send("dave", id, "From the hall", { photoId: (await stage(directUpload(id), "dave")).id }));
+  await setSwitch("direct-message-photos", "off", "on");
+  expect(await last("carol")).toEqual({ kind: "text", isOwn: false, text: "From the hall" });
+  await setSwitch("direct-message-photos", "on", "off");
 });
 
 it("lets only the owner switch photos in direct messages and in Discussions, hides photos already sent while off, and keeps report evidence", async () => {

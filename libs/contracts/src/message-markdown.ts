@@ -52,7 +52,9 @@ export function parseMessageMarkdown(body: string): Root {
   return processor.runSync(processor.parse(body));
 }
 
-function plainText(node: Nodes): string {
+/** `gap` stands between blocks and for a line break. */
+function plainText(node: Nodes, gap: " " | "\n"): string {
+  const flatten = (child: Nodes) => plainText(child, gap);
   switch (node.type) {
     case "text":
     case "inlineCode":
@@ -62,20 +64,20 @@ function plainText(node: Nodes): string {
     case "imageReference":
       return node.alt ?? "";
     case "break":
-      return " ";
+      return gap;
     case "root":
     case "blockquote":
     case "list":
     case "listItem":
-      return node.children.map(plainText).join(" ");
+      return node.children.map(flatten).join(gap);
     default:
-      return "children" in node ? node.children.map(plainText).join("") : "";
+      return "children" in node ? node.children.map(flatten).join("") : "";
   }
 }
 
 // Inline runs join with no gap; only block containers join with spaces.
 export function messagePlainText(body: string): string {
-  return plainText(parseMessageMarkdown(body)).replace(/\s+/gu, " ").trim();
+  return plainText(parseMessageMarkdown(body), " ").replace(/\s+/gu, " ").trim();
 }
 
 // A summary of a message: flattened first, then cut, so a cut never leaves half
@@ -83,6 +85,12 @@ export function messagePlainText(body: string): string {
 // start so a summary is never empty.
 export function messageExcerpt(body: string, length: number): string {
   return messagePlainText(body).slice(0, length) || body.slice(0, length);
+}
+
+/** The first line of a message that has words, as plain text, for a one-line preview. */
+export function messageFirstLine(body: string, length: number): string {
+  const lines = plainText(parseMessageMarkdown(body), "\n").split("\n").map((line) => line.replace(/\s+/gu, " ").trim());
+  return (lines.find(Boolean) ?? body).slice(0, length);
 }
 
 // A text node whose source slice is exactly its value: no escape, entity, or trimmed space inside, so a position

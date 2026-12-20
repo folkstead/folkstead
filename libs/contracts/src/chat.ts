@@ -131,10 +131,12 @@ export const chatMessagesQuerySchema = z.object({
   beforeSequence: optionalQuerySequence,
   afterSequence: optionalQuerySequence,
   around: z.uuid().optional(),
+  // The newest page, even with unread messages before it. Without an anchor, a page opens at the first unread message.
+  newest: z.literal("true").optional(),
   limit: z.string().regex(/^\d+$/).transform(Number).pipe(z.number().int().min(1).max(50)).default(50),
 }).check((context) => {
   const value = context.value;
-  if ([value.beforeSequence, value.afterSequence, value.around].filter((item) => item !== undefined).length > 1) {
+  if ([value.beforeSequence, value.afterSequence, value.around, value.newest].filter((item) => item !== undefined).length > 1) {
     context.issues.push({ code: "custom", message: "Choose one timeline anchor", input: value });
   }
 });

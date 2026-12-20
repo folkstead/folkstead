@@ -6,10 +6,10 @@ import { chatPhotoQuote, chatQuoteExcerptLength } from "#contracts/chat";
 import type { ChatChangesQuery, ChatMessagesQuery, ChatReadPosition, EditChatMessage, SetChatReaction } from "#contracts/chat";
 import type { SetChatPoll } from "#contracts/chat-poll";
 import { canAdminister } from "#contracts/community";
-import { messageExcerpt } from "#contracts/message-markdown";
-import { directConversationDailyLimit } from "#direct-messages/contracts";
+import { messageExcerpt, messageFirstLine } from "#contracts/message-markdown";
+import { directConversationDailyLimit, directLastLineLength } from "#direct-messages/contracts";
 import type {
-  CreateDirectMessage, DirectChanges, DirectConversation, DirectConversationList, DirectConversationsQuery, DirectMessage, DirectMessagePage,
+  CreateDirectMessage, DirectChanges, DirectConversation, DirectConversationList, DirectConversationsQuery, DirectLastMessage, DirectMessage, DirectMessagePage,
   DirectSendBlockedReason, DirectUnreadSummary, OpenDirectConversation, RemoveDirectMessage,
 } from "#direct-messages/contracts";
 import { ChatArrivals, encodePageCursor, fingerprint, MESSAGE_PHOTOS, pageCursor, REACTION_PUSH, requirePhotos } from "#messaging/api";
@@ -299,7 +299,7 @@ export class DirectMessagesService {
       const unreadCount = tx.select({ value: count() }).from(directMessage).where(unreadWhere).get()?.value ?? 0;
       const within = inConversation(conversation);
       let rows: MessageRow[];
-      if (query.around || (query.beforeSequence === undefined && query.afterSequence === undefined && firstUnreadSequence !== null)) {
+      if (query.around || (!query.newest && query.beforeSequence === undefined && query.afterSequence === undefined && firstUnreadSequence !== null)) {
         const around = query.around
           ? tx.select({ sequence: directMessage.sequence }).from(directMessage).where(and(within, eq(directMessage.id, query.around))).get()?.sequence
           : firstUnreadSequence ?? undefined;
@@ -613,6 +613,7 @@ export class DirectMessagesService {
     const blockedByMe = db.select({ blockerId: directBlock.blockerId }).from(directBlock).where(and(
       eq(directBlock.communityId, conversation.communityId), eq(directBlock.conversationId, conversation.id), eq(directBlock.blockerId, member.id),
     )).get();
+    const lastMessage = this.lastMessage(db, member, conversation);
     return {
       id: conversation.id,
       otherMember: { membershipId: otherId, displayName },
@@ -623,7 +624,19 @@ export class DirectMessagesService {
       blockedByMe: blockedByMe !== undefined,
       canSend: reason === null,
       sendBlockedReason: reason,
+      ...(lastMessage ? { lastMessage } : {}),
     };
+  }
+
+  // The viewer is one of the two participants, the only people a conversation is projected for.
+  private lastMessage(db: ReadDatabase, viewer: Member, conversation: ConversationRow): DirectLastMessage | undefined {
+    const row = db.select().from(directMessage).where(inConversation(conversation)).orderBy(desc(directMessage.sequence)).limit(1).get();
+    if (!row) return undefined;
+    const isOwn = row.authorId === viewer.id;
+    if (row.removedAt) return { kind: "removed", isOwn };
+    if (row.poll) return { kind: "poll", isOwn };
+    if (row.body !== null) return { kind: "text", isOwn, text: messageFirstLine(row.body, directLastLineLength) };
+    return { kind: photosShown(viewer) && this.photos.size(db, row.communityId, row.id) ? "photo" : "photo-unavailable", isOwn };
   }
 
   // A quote reads as the message's text, or as Photo when the message is a photo alone. Null, so the quote is unavailable,

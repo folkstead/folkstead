@@ -1,13 +1,16 @@
 import { useId } from "react";
 import type { ReactNode } from "react";
-import type { DirectConversation } from "#direct-messages/contracts";
+import type { DirectConversation, DirectLastMessage } from "#direct-messages/contracts";
 import type { Community } from "@folkstead/contracts/community";
 import { hasFeature } from "@folkstead/contracts/features";
-import { UnreadCount } from "@folkstead/ui/controls";
+import { Avatar, UnreadCount } from "@folkstead/ui/controls";
+import { Icon } from "@folkstead/ui/icons";
+import { formatFullTime, formatNearPosted, localZone, useNow } from "#platform/web";
 import type { ChatFeed } from "@folkstead/contracts/chat";
 import { clientLink, conversationUrl, feedUrl, messagesUrl, newMessageUrl } from "./chat-links";
 import { useFeedUnread } from "./chat-nav-unread";
 import { useDirectInbox } from "./direct-inbox";
+import { photoGone } from "./thread-messages";
 
 /** The rail entry that is current: a shared feed, the conversation list, or one conversation. */
 export type RailSelection = "community" | "announcements" | "messages" | { conversationId: string };
@@ -23,22 +26,50 @@ export function conversationName(conversation: DirectConversation) {
   return conversation.otherMember.displayName ?? formerMember;
 }
 
-function MutedIcon() {
-  return <svg className="chat-dm-muted" aria-hidden="true" focusable="false" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M6 8a6 6 0 0 1 9.3-5M18 8c0 3 .8 5 2 7H4M10 20a2 2 0 0 0 4 0M3 3l18 18" /></svg>;
+/** Whether a conversation is muted and how much is unread, in words for assistive technology too. */
+function ConversationStatus({ conversation: { muted, unreadCount } }: { conversation: DirectConversation }) {
+  return <>
+    {muted && <><Icon name="bell-off" size={16} className="chat-dm-muted" /><span className="sr-only">, muted</span></>}
+    {unreadCount > 0 && <><UnreadCount>{shownCount(unreadCount)}</UnreadCount><span className="sr-only">, {unreadCount} unread {unreadCount === 1 ? "message" : "messages"}</span></>}
+  </>;
 }
 
-/** One conversation as a link: the other member's name, with muted and unread status for assistive technology too. */
+/** The last message on one line. `DirectLastMessage` says who receives it; keep it on this page. */
+function lastLine(last: DirectLastMessage | undefined) {
+  if (!last) return "No messages yet";
+  if (last.kind === "removed") return "Message removed";
+  if (last.kind === "photo-unavailable") return photoGone;
+  return (last.isOwn ? "You: " : "") + (last.kind === "text" ? last.text : last.kind === "photo" ? "Photo" : "Poll");
+}
+
+/** One conversation in the phone's list: who, the last line, when, and whether it is unread or muted. */
+export function ConversationRow({ community, conversation, navigate }: {
+  community: Community;
+  conversation: DirectConversation;
+  navigate: ((url: string) => void) | undefined;
+}) {
+  const now = useNow();
+  const zone = localZone();
+  const name = conversationName(conversation);
+  return <a className="chat-dm-row" href={conversationUrl(community.slug, conversation.id)} onClick={clientLink(navigate)} data-unread={conversation.unreadCount > 0 || undefined}>
+    <Avatar name={name} />
+    <span className="chat-dm-name">{name}<span className="sr-only">. </span></span>
+    <span className="chat-dm-last">{lastLine(conversation.lastMessage)}<span className="sr-only">. </span></span>
+    <time dateTime={conversation.lastActivityAt} title={formatFullTime(conversation.lastActivityAt, zone)}>{formatNearPosted(conversation.lastActivityAt, zone, now)}</time>
+    <span className="chat-dm-status"><ConversationStatus conversation={conversation} /></span>
+  </a>;
+}
+
+/** One conversation as a link in the rail: the other member's name, with muted and unread status. */
 export function ConversationLink({ community, conversation, current, navigate }: {
   community: Community;
   conversation: DirectConversation;
   current: boolean;
   navigate: ((url: string) => void) | undefined;
 }) {
-  const unread = conversation.unreadCount;
   return <a className="chat-dm-link" href={conversationUrl(community.slug, conversation.id)} onClick={clientLink(navigate)} aria-current={current ? "page" : undefined}>
     <span className="chat-dm-name">{conversationName(conversation)}</span>
-    {conversation.muted && <><MutedIcon /><span className="sr-only">, muted</span></>}
-    {unread > 0 && <><UnreadCount>{shownCount(unread)}</UnreadCount><span className="sr-only">, {unread} unread {unread === 1 ? "message" : "messages"}</span></>}
+    <ConversationStatus conversation={conversation} />
   </a>;
 }
 

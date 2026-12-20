@@ -1,12 +1,14 @@
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useContext, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import type { MouseEvent, PointerEvent, ReactNode } from "react";
+import { flushSync } from "react-dom";
 import type { ZodType } from "zod";
 import { chatEmojiSchema } from "@folkstead/contracts/chat";
 import type { ChatEmoji, ChatMessage, SetChatReaction } from "@folkstead/contracts/chat";
 import { messagePlainText } from "@folkstead/contracts/message-markdown";
 import { Button, Field, InlineError } from "@folkstead/ui/controls";
 import { Icon } from "@folkstead/ui/icons";
-import { api, ApiError, formatFullTime, localZone } from "#platform/web";
+import { Sheet } from "@folkstead/ui/sheet";
+import { api, ApiError, formatFullTime, formatNearPosted, localZone, NoticeContext, useNow } from "#platform/web";
 import { useMentionSuggestions } from "#messaging/web";
 
 const holdDelay = 500;
@@ -33,6 +35,13 @@ export function MessageTime({ at }: { at: string }) {
   return <time className="chat-message-time" dateTime={at} title={formatFullTime(at, localZone())}>{formatClock(at)}</time>;
 }
 
+/** When a post went up, in near time, with the whole date and time as its title. */
+export function PostTime({ at }: { at: string }) {
+  const now = useNow();
+  const zone = localZone();
+  return <time dateTime={at} title={formatFullTime(at, zone)}>{formatNearPosted(at, zone, now)}</time>;
+}
+
 /** True when a click lands on the dialog's backdrop rather than on the dialog itself. */
 function isBackdrop({ currentTarget, target, clientX, clientY }: MouseEvent<HTMLDialogElement>) {
   if (target !== currentTarget) return false;
@@ -45,14 +54,14 @@ function excerptOf(text: string) {
 }
 
 /**
- * One message bubble with its actions: a hover toolbar on desktop, a bottom action sheet (opened by pressing and holding
+ * One message, as a bubble or a post card, with its actions: a hover toolbar on desktop, the shared sheet (opened by pressing and holding
  * on touch, or by the "Message actions" button), dialogs for reactions, removal, and reports, and an inline editor.
  *
  * It knows nothing about feeds: the caller says what the viewer may do and where the message lives, so a shared feed and
  * a direct conversation can differ in permissions without changing the bubble.
  */
 export function MessageBubble({
-  message, messagePath, parseMessage, shareLink, fallbackText, canPost, canReact, canPin, canRemove, report,
+  message, messagePath, parseMessage, shareLink, author, post, fallbackText, canPost, canReact, canPin, canRemove, report,
   mentions, highlighted, grouped, last, sender, avatar, cards, foot, onReply, onChanged, children,
 }: {
   message: ChatMessage;
@@ -61,7 +70,11 @@ export function MessageBubble({
   parseMessage: ZodType<ChatMessage>;
   /** The link that "Copy link" puts on the clipboard. */
   shareLink: string;
-  /** Stands in for a body-less message in the remove confirmation. */
+  /** Who sent it, as the action sheet's excerpt names them. */
+  author: string;
+  /** Draws a card across the timeline instead of a bubble. */
+  post: boolean;
+  /** Stands in for a body-less message in the action sheet and the remove confirmation. */
   fallbackText: string;
   /** The viewer may reply, and edit their own messages. */
   canPost: boolean;
@@ -98,7 +111,8 @@ export function MessageBubble({
   const [error, setError] = useState("");
   const [stale, setStale] = useState(false);
   const [reviewedVersion, setReviewedVersion] = useState(message.version);
-  const [copyStatus, setCopyStatus] = useState("");
+  const [copyError, setCopyError] = useState("");
+  const setNotice = useContext(NoticeContext);
   const [reactionPending, setReactionPending] = useState(false);
   const [failedReaction, setFailedReaction] = useState<SetChatReaction>();
   const [pinPending, setPinPending] = useState(false);
@@ -170,7 +184,7 @@ export function MessageBubble({
     heldOpen.current = false;
     backdropPressed.current = false;
     setError("");
-    setCopyStatus("");
+    setCopyError("");
     if (next === "edit") {
       dialog.current?.close();
       setBody(message.body ?? "");
@@ -272,16 +286,23 @@ export function MessageBubble({
     </div>;
   }
 
-  async function copyLink() {
-    setCopyStatus("");
+  async function copy(text: string, done: string, failed: string) {
+    setCopyError("");
     try {
       if (!navigator.clipboard) throw new Error("Clipboard unavailable");
-      await navigator.clipboard.writeText(shareLink);
-      setCopyStatus("Link copied.");
+      await navigator.clipboard.writeText(text);
       closePanel();
+      setNotice(done);
     } catch {
-      setCopyStatus("We couldn’t copy the link. Please try again.");
+      setCopyError(failed);
     }
+  }
+
+  /** Closes the sheet before the reply takes focus: the page behind an open sheet cannot have it. */
+  function replyFromSheet() {
+    opener.current = null;
+    flushSync(closePanel);
+    onReply();
   }
 
   async function setPin(pinned: boolean) {
@@ -335,14 +356,14 @@ export function MessageBubble({
   }
 
   const reviewLatest = stale && <Button type="button" variant="secondary" onClick={() => { setReviewedVersion(message.version); setStale(false); setError(""); attempt.current = undefined; }}>Review latest message</Button>;
-  const copyNote = copyStatus && <p className={copyStatus === "Link copied." ? "hint" : "error"} role="status">{copyStatus}</p>;
   const reportDialog = active === "report";
   const removeDialog = active === "remove";
   const ownerReason = removeDialog && !message.isOwn;
-  const dialogOpen = active === "sheet" || active === "picker" || removeDialog || reportDialog;
+  const excerpt = () => excerptOf(message.body === null ? fallbackText : messagePlainText(message.body) || message.body);
+  const dialogOpen = active === "picker" || removeDialog || reportDialog;
 
   return <article ref={article} tabIndex={-1} id={"message-" + message.id}
-    className={"chat-message" + (message.isOwn ? " own-message" : "") + (actionable ? " chat-message-actionable" : "")}
+    className={"chat-message" + (post ? " chat-post" : message.isOwn ? " own-message" : "") + (actionable ? " chat-message-actionable" : "")}
     data-sequence={message.sequence} data-mentions-you={message.mentionsYou || undefined} data-highlighted={highlighted || undefined} data-grouped={grouped || undefined} data-last={last || undefined}
     data-selected={active === "sheet" || undefined}
     onPointerDown={startHold} onPointerMove={moveHold} onPointerUp={finishHold} onPointerCancel={stopHold}
@@ -376,7 +397,6 @@ export function MessageBubble({
       <Button variant="secondary" aria-disabled={reactionPending} onClick={(event) => void react(failedReaction, event.currentTarget)}>Retry reaction</Button>
     </div>}
     {pinError && <InlineError>We couldn’t update the pin. Try again.</InlineError>}
-    {!dialogOpen && copyNote}
     {active === "edit" && <form className="chat-inline-form form-stack" data-release-editing onSubmit={(event) => { event.preventDefault(); void mutate("edit"); }}>
       <div className="mention-field">
         <Field as="textarea" label="Edit message" error={error || undefined} controlProps={{ value: body, ...mention.inputProps, maxLength: 2_000, required: true }} />
@@ -386,8 +406,27 @@ export function MessageBubble({
       <div className="row"><Button type="submit" pending={pending} disabled={stale}>Save changes</Button><Button type="button" variant="quiet" onClick={closePanel}>Cancel</Button></div>
     </form>}
     {foot}
+    {active === "sheet" && <Sheet title="Message Actions" onClose={closePanel}>
+      <div className="chat-sheet-message">
+        <p className="chat-message-meta"><span className="author">{author}</span>{post ? <PostTime at={message.createdAt} /> : <MessageTime at={message.createdAt} />}</p>
+        <blockquote><span>{excerpt()}</span></blockquote>
+      </div>
+      {canReact && reactionOptions()}
+      <hr />
+      <ul className="sheet-rows">
+        {canPost && <li><button type="button" onClick={replyFromSheet}><Icon name="reply" />Reply</button></li>}
+        {canEdit && <li><button type="button" onClick={() => open("edit")}><Icon name="pencil" />Edit</button></li>}
+        {message.body !== null && <li><button type="button" onClick={() => void copy(message.body ?? "", "Text copied.", "We couldn’t copy the text. Please try again.")}><Icon name="copy" />Copy text</button></li>}
+        <li><button type="button" onClick={() => void copy(shareLink, "Link copied.", "We couldn’t copy the link. Please try again.")}><Icon name="link" />Copy link</button></li>
+        {canPin && <li><button type="button" aria-disabled={pinPending} onClick={() => { closePanel(); void setPin(!message.pinned); }}>
+          <Icon name="pin" />{message.pinned ? "Unpin for everyone" : "Pin for everyone"}</button></li>}
+        {report && <li><button type="button" className="chat-danger-row" onClick={() => open("report")}><Icon name="flag" />Report</button></li>}
+        {canRemove && <li><button type="button" className="chat-danger-row" onClick={() => open("remove")}><Icon name="trash" />Remove</button></li>}
+      </ul>
+      <InlineError>{copyError}</InlineError>
+    </Sheet>}
     {dialogOpen && <dialog ref={dialog}
-      className={"chat-dialog" + (active === "sheet" ? " chat-action-sheet" : active === "picker" ? " chat-reaction-picker" : "")}
+      className={"chat-dialog" + (active === "picker" ? " chat-reaction-picker" : "")}
       role={removeDialog && message.isOwn ? "alertdialog" : undefined}
       aria-labelledby={reportDialog ? undefined : headingId} aria-label={reportDialog ? "Report message" : undefined}
       aria-describedby={removeDialog ? excerptId : undefined}
@@ -400,23 +439,6 @@ export function MessageBubble({
         backdropPressed.current = false;
         if (clicked && !pending) closePanel();
       }}>
-      {active === "sheet" && <>
-        <div className="chat-action-sheet-header">
-          <h2 id={headingId}>Message actions</h2>
-          <Button variant="quiet" className="chat-action-sheet-close" aria-label="Close" title="Close" data-initial-focus onClick={closePanel}><Icon name="x" /></Button>
-        </div>
-        {canReact && reactionOptions()}
-        <div className="chat-action-tiles">
-          {canPost && <Button variant="quiet" onClick={() => { opener.current = null; closePanel(); onReply(); }}><Icon name="reply" />Reply</Button>}
-          {canEdit && <Button variant="quiet" onClick={() => open("edit")}><Icon name="pencil" />Edit</Button>}
-          <Button variant="quiet" onClick={() => void copyLink()}><Icon name="link" />Copy link</Button>
-          {report && <Button variant="quiet" onClick={() => open("report")}><Icon name="flag" />Report</Button>}
-          {canPin && <Button variant="quiet" aria-disabled={pinPending} onClick={() => { closePanel(); void setPin(!message.pinned); }}>
-            <Icon name="pin" />{message.pinned ? "Unpin message" : "Pin message"}</Button>}
-          {canRemove && <Button variant="quiet" className="chat-danger-tile" onClick={() => open("remove")}><Icon name="trash" />Remove</Button>}
-        </div>
-        {copyNote}
-      </>}
       {active === "picker" && <>
         <h2 id={headingId}>Add reaction</h2>
         {reactionOptions()}
@@ -424,7 +446,7 @@ export function MessageBubble({
       </>}
       {removeDialog && <>
         <h2 id={headingId}>Remove message?</h2>
-        <blockquote id={excerptId} className="chat-message-excerpt">{excerptOf(message.body === null ? fallbackText : messagePlainText(message.body) || message.body)}</blockquote>
+        <blockquote id={excerptId} className="chat-message-excerpt">{excerpt()}</blockquote>
         <form className="chat-inline-form form-stack" data-release-editing={reason.trim() !== "" || pending || undefined}
           onSubmit={(event) => { event.preventDefault(); void mutate("remove"); }}>
           {ownerReason && <Field label="Reason" error={error || undefined} controlProps={{ value: reason, onChange: (event) => setReason(event.target.value), maxLength: 500, required: true }} />}

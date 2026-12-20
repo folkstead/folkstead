@@ -1120,8 +1120,12 @@ it("holds the Send report button busy and blocks a second submission while sendi
 
 describe("message bubbles and actions", () => {
   const mine: ChatMessage = { ...firstMessage, id: "a60f3249-b8c5-4c0b-a239-b1c87352fd29", sequence: 5, body: "Bringing soup", isOwn: true };
+  let notices: string[] = [];
+  beforeEach(() => { notices = []; });
   const render = (items: ChatMessage[], options: { as?: Community; feed?: "community" | "announcements" } = {}) => act(() => Promise.resolve(root.render(
-    <ChatPageView community={options.as ?? community} feed={options.feed ?? "community"} initial={{ ...initial, items, firstUnreadSequence: null }} contextMessageId={undefined} />,
+    <NoticeContext.Provider value={(notice) => notices.push(notice)}>
+      <ChatPageView community={options.as ?? community} feed={options.feed ?? "community"} initial={{ ...initial, items, firstUnreadSequence: null }} contextMessageId={undefined} />
+    </NoticeContext.Provider>,
   )));
   const bubble = (message: ChatMessage) => {
     const found = container.querySelector<HTMLElement>("#message-" + message.id);
@@ -1132,7 +1136,7 @@ describe("message bubbles and actions", () => {
     target.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, pointerId: 1, pointerType: "touch", isPrimary: true, ...init }));
   });
   const advance = (ms: number) => act(() => { vi.advanceTimersByTime(ms); return Promise.resolve(); });
-  const sheet = () => container.querySelector("dialog.chat-action-sheet[open]");
+  const sheet = () => container.querySelector("dialog.sheet[open]");
   const sheetButton = (name: string) => {
     const found = [...sheet()?.querySelectorAll("button") ?? []].find((item) => (item.getAttribute("aria-label") ?? item.textContent) === name);
     if (!found) throw new Error("Missing sheet button: " + name);
@@ -1172,7 +1176,7 @@ describe("message bubbles and actions", () => {
     await advance(499);
     expect(sheet()).toBeNull();
     await advance(1);
-    expect(sheet()?.querySelector("h2")?.textContent).toBe("Message actions");
+    expect(sheet()?.querySelector("h2")?.textContent).toBe("Message Actions");
     expect(target.dataset["selected"]).toBe("true");
     await interact(() => button("Close").click());
     expect(target.dataset["selected"]).toBeUndefined();
@@ -1248,21 +1252,21 @@ describe("message bubbles and actions", () => {
   it("lists only the actions the viewer may take", async () => {
     await render([firstMessage, mine]);
     await openSheet(firstMessage);
-    expect(sheetButtons()).toEqual(["Close", "Like", "Love", "Laugh", "Celebrate", "Surprised", "Folded hands", "Reply", "Copy link", "Report", "Pin message", "Remove"]);
+    expect(sheetButtons()).toEqual(["Close", "Like", "Love", "Laugh", "Celebrate", "Surprised", "Folded hands", "Reply", "Copy text", "Copy link", "Pin for everyone", "Report", "Remove"]);
     await interact(() => button("Close").click());
     await openSheet(mine);
-    expect(sheetButtons()).toEqual(["Close", "Like", "Love", "Laugh", "Celebrate", "Surprised", "Folded hands", "Reply", "Edit", "Copy link", "Pin message", "Remove"]);
+    expect(sheetButtons()).toEqual(["Close", "Like", "Love", "Laugh", "Celebrate", "Surprised", "Folded hands", "Reply", "Edit", "Copy text", "Copy link", "Pin for everyone", "Remove"]);
     const member: Community = { ...community, membership: { displayName: "Guest", role: "member" } };
     await interact(() => button("Close").click());
     await render([{ ...firstMessage, feed: "announcements" }, { ...mine, feed: "announcements" }], { as: member, feed: "announcements" });
     await openSheet(firstMessage);
-    expect(sheetButtons()).toEqual(["Close", "Like", "Love", "Laugh", "Celebrate", "Surprised", "Folded hands", "Copy link", "Report"]);
+    expect(sheetButtons()).toEqual(["Close", "Like", "Love", "Laugh", "Celebrate", "Surprised", "Folded hands", "Copy text", "Copy link", "Report"]);
     await interact(() => button("Close").click());
     await openSheet(mine);
-    expect(sheetButtons()).toEqual(["Close", "Like", "Love", "Laugh", "Celebrate", "Surprised", "Folded hands", "Copy link", "Remove"]);
+    expect(sheetButtons()).toEqual(["Close", "Like", "Love", "Laugh", "Celebrate", "Surprised", "Folded hands", "Copy text", "Copy link", "Remove"]);
   });
 
-  it("shows Unpin message for a pinned message and keeps the other actions out of the toolbar for a reader", async () => {
+  it("offers Unpin for a pinned message and keeps the other actions out of the toolbar for a reader", async () => {
     const member: Community = { ...community, membership: { displayName: "Guest", role: "member" } };
     await render([{ ...firstMessage, feed: "announcements", pinned: true }], { as: member, feed: "announcements" });
     const toolbar = [...bubble(firstMessage).querySelectorAll(".chat-message-toolbar button")].map((item) => item.getAttribute("aria-label"));
@@ -1271,7 +1275,7 @@ describe("message bubbles and actions", () => {
     expect(owner).toBe(true);
     await render([{ ...firstMessage, pinned: true }]);
     await openSheet(firstMessage);
-    expect(sheetButtons()).toContain("Unpin message");
+    expect(sheetButtons()).toContain("Unpin for everyone");
   });
 
   it("closes on Escape and the close button and returns focus to the opener", async () => {
@@ -1352,7 +1356,34 @@ describe("message bubbles and actions", () => {
     await settle();
     expect(writeText).toHaveBeenCalledWith(expect.stringContaining("message=" + firstMessage.id));
     expect(sheet()).toBeNull();
-    expect(bubble(firstMessage).querySelector("[role=status]")?.textContent).toBe("Link copied.");
+    expect(notices).toEqual(["Link copied."]);
+  });
+
+  it("copies a message's text as it was written, and offers it only where there is some", async () => {
+    const writeText = vi.fn(() => Promise.resolve());
+    vi.stubGlobal("navigator", { clipboard: { writeText } });
+    const written = { ...firstMessage, body: "**Bring** soup\n\nand bread" };
+    const photo = { ...mine, body: null, photo: { width: 40, height: 20 } };
+    await render([written, photo]);
+    await openSheet(written);
+    expect(sheet()?.querySelector(".chat-sheet-message .author")?.textContent).toBe("River");
+    expect(sheet()?.querySelector(".chat-sheet-message blockquote")?.textContent).toBe("Bring soup and bread");
+    await interact(() => button("Copy text").click());
+    await settle();
+    expect(writeText).toHaveBeenCalledWith(written.body);
+    expect(sheet()).toBeNull();
+    expect(notices).toEqual(["Text copied."]);
+    await openSheet(photo);
+    expect(sheet()?.querySelector("blockquote")?.textContent).toBe("Photo");
+    expect(sheetButtons()).not.toContain("Copy text");
+    expect(sheetButtons()).toContain("Copy link");
+  });
+
+  it("says a hidden photo is unavailable in its excerpt", async () => {
+    const hidden = { ...mine, body: null, photo: null, photoHidden: true as const };
+    await render([hidden]);
+    await openSheet(hidden);
+    expect(sheet()?.querySelector("blockquote")?.textContent).toBe("This photo is no longer available.");
   });
 
   it("keeps the sheet open and says so when the link cannot be copied", async () => {
@@ -1361,7 +1392,7 @@ describe("message bubbles and actions", () => {
     await openSheet(firstMessage);
     await interact(() => button("Copy link").click());
     await settle();
-    expect(sheet()?.querySelector("[role=status]")?.textContent).toBe("We couldn’t copy the link. Please try again.");
+    expect(sheet()?.querySelector("[role=alert]")?.textContent).toBe("We couldn’t copy the link. Please try again.");
   });
 
   it("reacts from the sheet and closes it", async () => {
@@ -1416,12 +1447,12 @@ describe("message bubbles and actions", () => {
     })));
     await render([firstMessage]);
     await openSheet(firstMessage);
-    await interact(() => button("Pin message").click());
+    await interact(() => button("Pin for everyone").click());
     await settle();
     expect(sheet()).toBeNull();
     expect(bubble(firstMessage).querySelector("[role=alert]")?.textContent).toBe("We couldn’t update the pin. Try again.");
     await openSheet(firstMessage);
-    await interact(() => button("Pin message").click());
+    await interact(() => button("Pin for everyone").click());
     await settle();
     expect(requests[1]?.body).toBe(requests[0]?.body);
   });
@@ -1706,7 +1737,7 @@ describe("celebration cards", () => {
         .toEqual(["Add reaction", "Reply", "Message actions"]);
     }
     await interact(() => card()?.querySelector<HTMLButtonElement>(".chat-message-toolbar button[aria-label='Message actions']")?.click());
-    const tiles = [...container.querySelectorAll(".chat-action-tiles button")].map((item) => item.textContent);
+    const tiles = [...container.querySelectorAll(".sheet-rows button")].map((item) => item.textContent);
     expect(tiles).toEqual(["Reply", "Copy link"]);
   });
 
@@ -1918,5 +1949,221 @@ describe("following the latest message", () => {
     await interact(() => resized());
     expect(state.top).toBe(0);
     expect(jump()).not.toBeNull();
+  });
+});
+
+describe("announcements", () => {
+  const state = { top: 0 };
+  const originals = new Map<string, PropertyDescriptor | undefined>();
+  const define = (name: string, descriptor: PropertyDescriptor) => {
+    originals.set(name, Object.getOwnPropertyDescriptor(HTMLElement.prototype, name));
+    Object.defineProperty(HTMLElement.prototype, name, { configurable: true, ...descriptor });
+  };
+  const isTimeline = (node: HTMLElement) => node.classList.contains("chat-timeline");
+  // Each post is 300 px tall in a 400 px viewport.
+  const heightOf = (node: HTMLElement) => isTimeline(node) ? Math.max(400, node.querySelectorAll("article").length * 300) : 0;
+
+  beforeEach(() => {
+    state.top = 0;
+    define("scrollHeight", { get(this: HTMLElement) { return heightOf(this); } });
+    define("clientHeight", { get(this: HTMLElement) { return isTimeline(this) ? 400 : 0; } });
+    define("scrollTop", {
+      get(this: HTMLElement) { return isTimeline(this) ? state.top : 0; },
+      set(this: HTMLElement, value: number) { if (isTimeline(this)) state.top = Math.max(0, Math.min(value, heightOf(this) - 400)); },
+    });
+    define("getBoundingClientRect", { value(this: HTMLElement) {
+      const post = this.closest("article");
+      if (!post) return new DOMRect(0, 0, 300, 400);
+      return new DOMRect(0, [...container.querySelectorAll("article")].indexOf(post) * 300 - state.top, 300, 300);
+    } });
+  });
+  afterEach(() => {
+    for (const [name, descriptor] of originals) {
+      if (descriptor) Object.defineProperty(HTMLElement.prototype, name, descriptor);
+      else Reflect.deleteProperty(HTMLElement.prototype, name);
+    }
+    originals.clear();
+  });
+
+  const post = (sequence: number, extra: Partial<ChatMessage> = {}): ChatMessage => ({
+    ...firstMessage, id: `00000000-0000-4000-8000-${String(sequence).padStart(12, "0")}`, feed: "announcements", sequence, body: `Notice ${sequence}`, ...extra,
+  });
+  const through = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, index) => post(from + index));
+  const member: Community = { ...community, membership: { displayName: "Guest", role: "member" } };
+  const show = (page: Partial<ChatPage>, options: { as?: Community; message?: string } = {}) => act(() => Promise.resolve(root.render(
+    <ChatPageView community={options.as ?? community} feed="announcements" contextMessageId={options.message}
+      initial={{ ...initial, hasOlder: false, hasNewer: false, firstUnreadSequence: null, unreadCount: 0, ...page }} />,
+  )));
+  /** Every card and divider from the top, with a dot marked by an asterisk. */
+  const board = () => [...container.querySelectorAll(".chat-messages > article, .chat-messages > [role=separator]")].map((item) =>
+    item.tagName === "ARTICLE" ? (item.querySelector(".chat-bubble")?.textContent ?? "") + (item.querySelector(".chat-post-unread")?.textContent === "Unread" ? "*" : "") : "– " + (item.textContent ?? ""));
+  const timeline = () => {
+    const found = container.querySelector<HTMLElement>(".chat-timeline");
+    if (!found) throw new Error("Missing timeline");
+    return found;
+  };
+  const jump = () => container.querySelector<HTMLButtonElement>("[data-testid=chat-jump]");
+  const scrollTo = (top: number) => interact(() => { state.top = top; timeline().dispatchEvent(new Event("scroll")); });
+  const pageOf = (items: ChatMessage[], extra: Partial<ChatPage> = {}) => Response.json({ ...initial, items, hasOlder: false, hasNewer: false, ...extra });
+  /** Answers the thread's reads, with `routes` first, and records what was asked. */
+  function serve(routes: (url: string, init?: RequestInit) => Response | undefined) {
+    const calls: string[] = [];
+    vi.stubGlobal("fetch", withPins(vi.fn((url: string, init?: RequestInit) => {
+      calls.push((init?.method ?? "GET") + " " + url);
+      return Promise.resolve(routes(url, init) ?? Response.json({ changes: [], nextCursor: 7, capturedCursor: 7, hasMore: false, feedHead: 4, resetRequired: false }));
+    })));
+    return calls;
+  }
+
+  it("shows the newest first, dots what was unread on opening, and divides off the rest", async () => {
+    await show({ items: [post(1), post(2), post(3, { isOwn: true }), post(4), post(5, { removed: true, body: null }), post(6)], readSequence: 2 });
+    expect(board()).toEqual(["Notice 6*", "Message removed", "Notice 4*", "Notice 3", "– Earlier", "Notice 2", "Notice 1"]);
+    const first = container.querySelector("article");
+    expect(first?.classList.contains("chat-post")).toBe(true);
+    expect(first?.querySelector(".chat-post-head")?.textContent).toContain("River");
+    expect(first?.querySelector(".chat-post-head time")?.getAttribute("title")).toMatch(/2026/);
+    expect(container.querySelector(".chat-day")).toBeNull();
+  });
+
+  it("has no Earlier line when everything is read, or when nothing read is loaded", async () => {
+    await show({ items: through(1, 2), readSequence: 2 });
+    expect(board()).toEqual(["Notice 2", "Notice 1"]);
+    await act(() => Promise.resolve(root.render(null)));
+    await show({ items: through(1, 2), readSequence: 0 });
+    expect(board()).toEqual(["Notice 2*", "Notice 1*"]);
+  });
+
+  it("keeps the dots as the read position moves, and drops them on the next visit", async () => {
+    let seen: ((entries: object[]) => void) | undefined;
+    vi.stubGlobal("IntersectionObserver", class {
+      constructor(callback: (entries: object[]) => void, options?: { root?: unknown }) { if (options?.root) seen = callback; }
+      observe() {}
+      disconnect() {}
+    });
+    vi.spyOn(document, "hasFocus").mockReturnValue(true);
+    const puts: unknown[] = [];
+    serve((url, init) => {
+      if (!url.endsWith("/read") || init?.method !== "PUT") return undefined;
+      puts.push(typeof init.body === "string" ? JSON.parse(init.body) : undefined);
+      return Response.json({ sequence: 4 });
+    });
+    const items = through(1, 4);
+    await show({ items, readSequence: 2 });
+    const top = container.querySelector("article");
+    await interact(() => seen?.([{ target: top, isIntersecting: true, boundingClientRect: { height: 300 }, intersectionRect: { height: 300 } }]));
+    await settle();
+    expect(puts).toEqual([{ sequence: 4 }]);
+    expect(board()).toEqual(["Notice 4*", "Notice 3*", "– Earlier", "Notice 2", "Notice 1"]);
+    // A refreshed page reports the new position. The dots hold.
+    await show({ items, readSequence: 4 });
+    expect(board()).toContain("Notice 4*");
+    await act(() => Promise.resolve(root.render(null)));
+    await show({ items, readSequence: 4 });
+    expect(board()).toEqual(["Notice 4", "Notice 3", "Notice 2", "Notice 1"]);
+  });
+
+  it("loads older posts at the end without moving the reader, and dots them from the same position", async () => {
+    const calls = serve((url) => url.includes("beforeSequence=6") ? pageOf(through(1, 5)) : undefined);
+    await show({ items: through(6, 10), readSequence: 3, hasOlder: true, unreadCount: 7, firstUnreadSequence: 4 });
+    expect(board()).toEqual(["Notice 10*", "Notice 9*", "Notice 8*", "Notice 7*", "Notice 6*"]);
+    expect(timeline().querySelector(".chat-messages")?.lastElementChild?.textContent).toBe("Load earlier announcements");
+    await scrollTo(1100);
+    await interact(() => button("Load earlier announcements").click());
+    await settle();
+    expect(state.top).toBe(1100);
+    expect(board().slice(5)).toEqual(["Notice 5*", "Notice 4*", "– Earlier", "Notice 3", "Notice 2", "Notice 1"]);
+    expect(calls.filter((call) => call.startsWith("PUT"))).toEqual([]);
+  });
+
+  it("opens at the newest post with more unread than one page, and joins a new one above without moving the reader", async () => {
+    const wakeup = captureWakeups();
+    let head = 60;
+    serve((url) => {
+      if (!url.includes("/changes")) return undefined;
+      head += 1;
+      return Response.json({ changes: [{ cursor: head, kind: "created", message: post(head) }], nextCursor: head, capturedCursor: head, hasMore: false, feedHead: head, resetRequired: false });
+    });
+    await show({ items: through(11, 60), readSequence: 2, hasOlder: true, unreadCount: 58, firstUnreadSequence: 3 });
+    expect(state.top).toBe(0);
+    expect(board()[0]).toBe("Notice 60*");
+    expect(jump()).toBeNull();
+    await interact(wakeup);
+    await settle();
+    expect(board().slice(0, 2)).toEqual(["Notice 61*", "Notice 60*"]);
+    expect(state.top).toBe(300);
+    expect(jump()?.getAttribute("aria-label")).toBe("Jump to newest");
+    await act(async () => { jump()?.click(); await new Promise((resolve) => setTimeout(resolve, 50)); });
+    expect(state.top).toBe(0);
+    expect(jump()).toBeNull();
+    // Jumping up doesn't pin the top either.
+    await interact(wakeup);
+    await settle();
+    expect(state.top).toBe(300);
+  });
+
+  it("opens a linked post among its neighbors, loads newer ones above it, and marks nothing read", async () => {
+    const calls = serve((url) => url.includes("afterSequence=5") ? pageOf(through(6, 7), { hasNewer: true })
+      : url.includes("afterSequence=7") ? pageOf(through(8, 8)) : undefined);
+    await show({ items: through(3, 5), readSequence: 3, hasOlder: true, hasNewer: true }, { message: post(4).id });
+    expect(board()).toEqual(["Notice 5*", "Notice 4*", "– Earlier", "Notice 3"]);
+    expect(container.querySelector("[data-highlighted]")?.id).toBe("message-" + post(4).id);
+    expect(timeline().querySelector(".chat-messages")?.firstElementChild?.textContent).toBe("Load newer announcements");
+    await scrollTo(100);
+    await interact(() => button("Load newer announcements").click());
+    await settle();
+    expect(board().slice(0, 3)).toEqual(["Notice 7*", "Notice 6*", "Notice 5*"]);
+    expect(state.top).toBe(700);
+    await act(async () => { jump()?.click(); await new Promise((resolve) => setTimeout(resolve, 50)); });
+    expect(board()[0]).toBe("Notice 8*");
+    expect(state.top).toBe(0);
+    expect(calls.filter((call) => call.startsWith("PUT"))).toEqual([]);
+  });
+
+  it("reloads around what the reader sees after a reset", async () => {
+    const wakeup = captureWakeups();
+    const calls = serve((url) => url.includes("/changes") ? Response.json({ changes: [], nextCursor: 7, capturedCursor: 7, hasMore: false, feedHead: 9, resetRequired: true })
+      : url.includes("around=") ? pageOf(through(2, 9)) : undefined);
+    await show({ items: through(1, 6), readSequence: 6 });
+    await scrollTo(650);
+    await interact(wakeup);
+    await settle();
+    expect(calls.some((call) => call.endsWith("/messages?around=" + post(4).id))).toBe(true);
+    expect(board()[0]).toBe("Notice 9*");
+    expect(state.top).toBe(1550);
+  });
+
+  it("leaves a gap to load when a refreshed page starts past what is loaded", async () => {
+    const calls = serve((url) => url.includes("afterSequence=3") ? pageOf(through(4, 12)) : undefined);
+    await show({ items: through(1, 3), readSequence: 3 });
+    await show({ items: through(10, 12), readSequence: 3, hasOlder: true });
+    expect(board()).toEqual(["Notice 3", "Notice 2", "Notice 1"]);
+    await interact(() => button("Load newer announcements").click());
+    await settle();
+    expect(calls.some((call) => call.includes("afterSequence=3"))).toBe(true);
+    expect(board()[0]).toBe("Notice 12*");
+  });
+
+  it("takes the member to their own new post at the top", async () => {
+    serve((url, init) => url.endsWith("/messages") && init?.method === "POST" ? Response.json(post(7, { isOwn: true, body: "Gates open at nine" })) : undefined);
+    await show({ items: through(1, 6), readSequence: 6 });
+    await scrollTo(900);
+    await interact(() => write("Gates open at nine"));
+    await interact(() => button("Send").click());
+    await settle();
+    expect(board()[0]).toBe("Gates open at nine");
+    expect(state.top).toBe(0);
+    expect(jump()).toBeNull();
+  });
+
+  it("tells members who cannot post who does, with or without posts", async () => {
+    await show({ items: through(1, 2), readSequence: 2 }, { as: member });
+    expect(container.querySelector("textarea")).toBeNull();
+    expect(container.querySelector(".chat-foot")?.textContent).toBe("Owners, and admins they choose, post here. Everyone can react.");
+    await show({ items: through(1, 2), readSequence: 2 });
+    expect(container.querySelector(".chat-foot")).toBeNull();
+    await act(() => Promise.resolve(root.render(null)));
+    await show({ items: [] }, { as: member });
+    expect(container.querySelector(".empty")?.textContent).toBe("No announcements yetOwners, and admins they choose, post here. Everyone can react.");
+    expect(container.querySelector(".chat-foot")).toBeNull();
   });
 });
