@@ -453,9 +453,7 @@ test("at 320px a long community name truncates and both controls stay 44px", asy
   }
 
   // The switcher's sheet still opens above the bottom bar from the sticky bar.
-  await header.getByRole("button", { name: /, switch community$/ }).click();
-  const sheet = page.locator("#community-switcher-menu");
-  await expect(sheet).toBeVisible();
+  const sheet = await openCommunitySwitcher(page);
   await expect(sheet).toHaveCSS("transform", "none");
   const sheetBox = await box(sheet);
   expect(Math.round(sheetBox.y + sheetBox.height)).toBe(640);

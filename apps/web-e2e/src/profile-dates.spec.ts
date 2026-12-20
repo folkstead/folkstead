@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
-import { breadcrumbLink, createCommunity, createCommunityWithApi, fillDate, goToYourCommunities, inSampleView, invite, join, saveInspector, saveSettings, signIn, signOut, signUp } from "./fixtures.js";
+import { breadcrumbLink, createCommunity, createCommunityWithApi, fillDate, goToYourCommunities, inSampleView, invite, join, saveInspector, saveSettings, signIn, signOut, signUp, waitForAnimations } from "./fixtures.js";
 
 test("Profile Fields clears its Admin trail when an in-place save or reload loses access", async ({ page }) => {
   await signUp(page, "profile-fields-unavailable@example.test");
@@ -28,6 +28,9 @@ test("Profile Fields clears its Admin trail when an in-place save or reload lose
 /** Save changes floats clear of the tab bar, and the page's last control and any focused one can be brought above it. */
 async function expectTrayClear(page: Page, width: number, height: number) {
   const tray = page.getByRole("region", { name: "Unsaved changes", exact: true });
+  // The row just moved is still sliding into place.
+  await expect(tray).toBeVisible();
+  await waitForAnimations(page.getByRole("main"));
   const bounds = async () => {
     const [trayBox, navBox] = [await tray.boundingBox(), await page.getByRole("navigation", { name: "Community mobile", exact: true }).boundingBox()];
     if (!trayBox || !navBox) throw new Error("The tray and the tab bar must be laid out.");

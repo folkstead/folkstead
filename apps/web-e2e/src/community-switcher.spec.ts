@@ -118,7 +118,6 @@ test("a member of two communities switches between them from the header on deskt
     await expect(northRow).toBeVisible();
     await expect(northRow.locator(".unread-count")).toHaveText("1");
     await expect(northRow).toHaveAttribute("href", `/c/${northSlug}/chat`);
-    await expect(menu).toHaveCSS("transform", "none");
     for (const link of await menu.getByRole("link").all()) {
       // Sub-pixel layout can report 43.99998 for a 44px row.
       expect((await link.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(43.9);
@@ -191,8 +190,6 @@ test("a member of two communities switches between them from the header on deskt
     expect(narrow.gap, `at 360px the trigger leaves room to spare (${JSON.stringify(narrow)})`).toBeLessThanOrEqual(6);
 
     const sheet = await openCommunitySwitcher(member);
-    // Measure once the sheet has finished sliding up.
-    await expect(sheet).toHaveCSS("transform", "none");
     expect(await fitsHorizontally(member)).toBe(true);
     const viewport = member.viewportSize();
     const sheetBox = await sheet.boundingBox();
@@ -220,7 +217,6 @@ test("a member of two communities switches between them from the header on deskt
 
     // The dimmed page covers the pill: tapping it closes the sheet once, and it stays closed.
     await openCommunitySwitcher(member);
-    await expect(member.locator("#community-switcher-menu")).toHaveCSS("transform", "none");
     const pill = await trigger.boundingBox();
     // A real touch tap: the click is aimed after the pointerdown has had its effect, as on a phone.
     const touch = await memberContext.newCDPSession(member);

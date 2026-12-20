@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
-import { communitySwitcherButton, createCommunity, createCommunityWithApi, goToYourCommunities, openAccountMenu, openCommunitySwitcher, signUp, waitForRouteToSettle } from "./fixtures.js";
+import { communitySwitcherButton, createCommunity, createCommunityWithApi, goToYourCommunities, openAccountMenu, openCommunitySwitcher, openMore, signUp, waitForRouteToSettle } from "./fixtures.js";
 
 test("mobile community navigation stays reachable and reserves content space", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 500 });
@@ -104,8 +104,7 @@ test("mobile community navigation stays reachable and reserves content space", a
   await expect(page.locator(".shell > p.sr-only[role=status]")).toHaveText("Chat");
   await expect(chat).toBeFocused();
 
-  await more.click();
-  await nav.getByRole("link", { name: "Discussions", exact: true }).click();
+  await (await openMore(page)).getByRole("link", { name: "Discussions", exact: true }).click();
   await expect(page).toHaveURL(/\/c\/mobile-garden\/conversations$/);
   await expect(page.getByRole("heading", { name: "Discussions", exact: true })).toBeVisible();
   // At phone width the top bar's switcher names the community; the page eyebrow stays in the DOM for assistive technology.
@@ -149,7 +148,7 @@ test("mobile community navigation stays reachable and reserves content space", a
   await expect(page.getByRole("link", { name: "Existing Discussion", exact: true })).toBeFocused();
 
   await page.setViewportSize({ width: 320, height: 250 });
-  await more.click();
+  await openMore(page);
   const members = nav.getByRole("link", { name: "Members", exact: true });
   await members.scrollIntoViewIfNeeded();
   await expect(members).toBeInViewport({ ratio: 1 });
@@ -163,7 +162,7 @@ test("mobile community navigation stays reachable and reserves content space", a
   await expect(more).toHaveAttribute("aria-expanded", "false");
   await expect(more).toHaveAttribute("data-status", "active");
   // The current item must not be marked by colour alone.
-  await more.click();
+  await openMore(page);
   const currentItem = await nav.getByRole("link", { name: "Profile", exact: true }).evaluate((element) => {
     const style = getComputedStyle(element);
     return { weight: Number(style.fontWeight), background: style.backgroundColor };
@@ -221,9 +220,7 @@ test("a small phone's More sheet scrolls to its last row, clear of the home indi
   await waitForRouteToSettle(page);
   await page.evaluate(() => window.scrollTo(0, 120));
 
-  await more.click();
-  const sheet = page.getByRole("dialog", { name: "More", exact: true });
-  await expect(sheet).toHaveCSS("transform", "none");
+  const sheet = await openMore(page);
   // An owner with every area on has the most rows there are.
   await expect(sheet.getByRole("link")).toHaveText(["Discussions", "Members", "Profile", "Admin", "Help"]);
   expect(Math.round(await bottomOf(sheet))).toBe(400);
