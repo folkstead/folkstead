@@ -67,9 +67,22 @@ test("the featured Next Meetup keeps its countdown as prominent as its start", a
   const enlarged = await member.addStyleTag({ content: ":root { font-size: 200%; }" });
   try {
     const divider = summary.locator(".summary-phrase").filter({ has: member.getByText("in 4 days") }).locator(".summary-divider");
-    const enlargedTime = await summary.locator("time").evaluate(readText);
-    const dividerText = await divider.evaluate(readText);
-    expect(Math.abs(dividerText.baseline - enlargedTime.baseline)).toBeLessThan(1);
+    // At doubled text, platform fonts can wrap the countdown even in the desktop card.
+    // Give the existing summary room for one line so the visible divider can be measured.
+    const singleLine = await member.addStyleTag({ content: ".community-home-next .summary-phrases { inline-size: max-content; }" });
+    try {
+      const enlargedTime = await summary.locator("time").evaluate(readText);
+      const enlargedCountdown = await countdown.evaluate(readText);
+      const dividerText = await divider.evaluate(readText);
+      expect(Math.abs(enlargedCountdown.baseline - enlargedTime.baseline)).toBeLessThan(1);
+      expect(Math.abs(dividerText.baseline - enlargedCountdown.baseline)).toBeLessThan(1);
+    } finally {
+      await singleLine.evaluate((element) => element.parentNode?.removeChild(element));
+    }
+    await member.setViewportSize({ width: 320, height: 844 });
+    const dividerEdge = await divider.evaluate((element) => element.getBoundingClientRect().right);
+    const summaryEdge = await summary.evaluate((element) => element.getBoundingClientRect().left);
+    expect(dividerEdge).toBeLessThanOrEqual(summaryEdge + 1);
   } finally {
     await enlarged.evaluate((element) => element.parentNode?.removeChild(element));
   }
