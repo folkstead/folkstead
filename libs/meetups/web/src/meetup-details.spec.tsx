@@ -112,6 +112,38 @@ function link(overrides: Partial<MeetupDetail> = {}) {
   return event;
 }
 
+describe("Who’s Coming", () => {
+  const namesHint = "Only people who say Yes or Maybe and share their attendance are listed.";
+  const visible = { displayName: "Visible guest", answer: "maybe", participationMode: "in-person" } as const;
+
+  it("shows the permitted names and explains the difference from the counts", async () => {
+    await show({ ...meetup, counts: { yes: 1, maybe: 1, no: 1 }, attendees: [visible] });
+    const section = container.querySelector(".meetup-coming");
+    expect(section?.querySelector(".meetup-counts")?.textContent).toBe("1 going · 1 maybe · 1 can’t");
+    expect(section?.textContent).toContain(namesHint);
+    expect(section?.querySelectorAll(".meetup-attendees li")).toHaveLength(1);
+    expect(section?.querySelector(".meetup-attendees")?.textContent).toContain("Visible guest");
+    expect(section?.querySelector(".meetup-ratio-bar")).not.toBeNull();
+  });
+
+  it("keeps the counts and hides names when Attendee Names is off", async () => {
+    await show({ ...meetup, counts: { yes: 0, maybe: 1, no: 0 }, attendees: [visible] }, {
+      ...community, features: community.features.filter((feature) => feature !== "attendee-names"),
+    });
+    expect(text()).toContain("0 going · 1 maybe · 0 can’t");
+    expect(text()).not.toContain("Visible guest");
+    expect(text()).not.toContain(namesHint);
+  });
+
+  it.each([null, 3])("uses a ratio bar for one reply only with a known total (%s awaiting)", async (awaitingReplyCount) => {
+    await show({ ...meetup, counts: { yes: 1, maybe: 0, no: 0 }, awaitingReplyCount });
+    const tally = container.querySelector(".meetup-tally");
+    expect(tally?.textContent).toContain(namesHint);
+    expect(tally?.textContent?.includes("3 haven’t replied")).toBe(awaitingReplyCount !== null);
+    expect(tally?.querySelector(".meetup-ratio-bar") !== null).toBe(awaitingReplyCount !== null);
+  });
+});
+
 describe("arrival note", () => {
   it("shows the organizer's note as plain text beside the location", async () => {
     await show({ ...meetup, location: "Library", arrivalNote: "Long table by the window.\n<b>Ask the front desk</b>" });

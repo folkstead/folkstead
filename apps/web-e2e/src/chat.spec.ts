@@ -291,7 +291,7 @@ test("members share a Meetup and see live status and reaction changes", async ({
     const loading = await card.boundingBox();
     releaseReplyControls.resolve();
     const yes = card.getByRole("button", { name: "Yes", exact: true });
-    await expect(yes).toBeVisible();
+    await expect(yes).toHaveClass(/button--secondary/);
     await expect.poll(() => card.boundingBox()).toEqual(loading);
     await yes.scrollIntoViewIfNeeded();
     const before = await card.boundingBox();
@@ -306,6 +306,7 @@ test("members share a Meetup and see live status and reaction changes", async ({
     await change.click();
     const editReply = member.getByRole("dialog", { name: "Change Your Reply" });
     await waitForAnimations(editReply);
+    await expect(editReply.getByText("Saved reply: Yes", { exact: true })).toBeVisible();
     await expect.poll(() => card.boundingBox()).toEqual(beforeChange);
     await editReply.getByRole("button", { name: "No", exact: true }).click();
     const reason = member.getByRole("dialog", { name: "Can’t Go" });
