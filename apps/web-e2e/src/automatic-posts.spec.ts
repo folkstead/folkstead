@@ -46,7 +46,7 @@ test("an owner sets the community time zone and turns join notices off on the Fe
 
     // A new Meetup starts in that zone, not the device zone.
     await page.goto(`/c/${community.slug}/meetups/new`);
-    await expect(page.getByLabel("Planning zone", { exact: true })).toHaveValue("Pacific/Auckland");
+    await expect(page.getByRole("button", { name: "Time zone Auckland, the community’s zone", exact: true })).toBeVisible();
 
     // A member joins while join notices are on, and the owner sees the notice.
     await page.setViewportSize({ width: 1280, height: 720 });

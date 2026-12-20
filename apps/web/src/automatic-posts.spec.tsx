@@ -266,7 +266,7 @@ describe("planning a Meetup in the community's zone", () => {
   it("starts a new Meetup in the community zone, not the device zone", async () => {
     mockApi({});
     await visit("/c/sunday-table/meetups/new");
-    expect(container.querySelector<HTMLInputElement>("[name=planningZone]")?.value).toBe("Pacific/Auckland");
+    expect(container.textContent).toContain("Time zone Auckland, the community’s zone");
   });
 
   it("starts a new time ballot in the community zone", async () => {

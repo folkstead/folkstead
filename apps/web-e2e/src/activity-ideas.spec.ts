@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { createCommunityWithApi, inviteWithApi, joinWithApi, signUp } from "./fixtures.js";
+import { createCommunityWithApi, expectStart, fillStart, inviteWithApi, joinWithApi, signUp } from "./fixtures.js";
 
 test("a phone member organizes an activity idea and the desktop author sees the linked proposal", async ({ page, browser }) => {
   test.setTimeout(90_000);
@@ -60,8 +60,8 @@ test("a phone member organizes an activity idea and the desktop author sees the 
     await phone.keyboard.press("Enter");
     await expect(phone.getByText("From Activity Ideas", { exact: true })).toBeVisible();
     await expect(phone.getByLabel("Title", { exact: true })).toHaveValue(title);
-    await expect(phone.getByLabel("Description", { exact: true })).toHaveValue(description);
-    await expect(phone.getByLabel("Date and time", { exact: true })).toHaveValue("");
+    await expect(phone.getByLabel("Description (optional)", { exact: true })).toHaveValue(description);
+    await expectStart(phone, "");
 
     await page.goto(home);
     const interest = page.getByRole("region", { name: "Ideas Gaining Interest" });
@@ -72,7 +72,7 @@ test("a phone member organizes an activity idea and the desktop author sees the 
     await expect(page.getByRole("heading", { name: title, exact: true })).toBeVisible();
     expect(new URL(page.url()).pathname).toBe(ideaUrl);
 
-    await phone.getByLabel("Date and time", { exact: true }).fill("2040-04-15T15:00");
+    await fillStart(phone, "2040-04-15T15:00");
     await phone.getByLabel("Location", { exact: true }).fill("Riverside benches");
     const propose = phone.getByRole("button", { name: "Propose meetup", exact: true });
     await propose.focus();

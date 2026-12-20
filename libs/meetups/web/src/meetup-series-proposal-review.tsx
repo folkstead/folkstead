@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import type { MeetupSeriesProposal, MeetupSeriesProposalPreview } from "@folkstead/contracts/meetup";
 import { Button, SectionHeading } from "@folkstead/ui/controls";
+import { timeZoneCity } from "#platform/web";
 
 const dayOptions: Intl.DateTimeFormatOptions = { weekday: "short", month: "short", day: "numeric", year: "numeric" };
 const clockOptions: Intl.DateTimeFormatOptions = { hour: "numeric", minute: "2-digit" };
@@ -45,9 +46,9 @@ export function MeetupSeriesProposalReview({ input, review, disabled }: {
     </li>;
   }
 
-  return <section className="stack-tight meetup-review meetup-form-group meetup-proposal-review" aria-labelledby={headingId}>
+  return <section className="panel stack-tight meetup-review" aria-labelledby={headingId}>
     <SectionHeading><h2 id={headingId} ref={heading} tabIndex={-1}>Review Meetup Dates</h2></SectionHeading>
-    <p><strong>Every {frequency === "daily" ? "day" : localWeekday.format(firstWallTime)} at {wallClock.format(firstWallTime)} · {planningZone}</strong></p>
+    <p><strong>Every {frequency === "daily" ? "day" : localWeekday.format(firstWallTime)} at {wallClock.format(firstWallTime)} · {timeZoneCity(planningZone)} time</strong></p>
     <p className="hint">{endDate ? "Ends on " + endDay.format(new Date(endDate + "T00:00Z")) : "No end date"} · {review.dates.length} {review.dates.length === 1 ? "date" : "dates"} in the first eight weeks</p>
     {hiddenClockChanges.length > 0 && <p className="hint">
       Clock {hiddenClockChanges.length === 1 ? "change" : "changes"} on {hiddenClockChanges.map(({ startAt }) => day.format(new Date(startAt))).join("; ")}.

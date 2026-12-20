@@ -384,6 +384,42 @@ export async function openMore(page: Page) {
   return sheet;
 }
 
+/** Fills a Meetup form's Date and Starts from one wall time, such as `2040-03-10T10:00`. */
+export async function fillStart(page: Page, localStart: string) {
+  const [date = "", time = ""] = localStart.split("T");
+  await page.getByLabel("Date", { exact: true }).fill(date);
+  await page.getByLabel("Starts", { exact: true }).fill(time);
+}
+
+export async function expectStart(page: Page, localStart: string) {
+  const [date = "", time = ""] = localStart.split("T");
+  await expect(page.getByLabel("Date", { exact: true })).toHaveValue(date);
+  await expect(page.getByLabel("Starts", { exact: true })).toHaveValue(time);
+}
+
+/** Finds a time zone by its city in a Meetup form's sheet and chooses it. */
+export async function chooseZone(page: Page, city: string) {
+  const row = page.getByRole("button", { name: /^Time zone / });
+  await row.click();
+  const sheet = page.getByRole("dialog", { name: "Time Zone", exact: true });
+  await waitForAnimations(sheet);
+  await sheet.getByLabel("Search by city or region", { exact: true }).fill(city);
+  await sheet.getByRole("list", { name: "Matching time zones" }).getByRole("button", { name: new RegExp("^" + city + " ") }).click();
+  await expect(sheet).toBeHidden();
+  await expect(row).toHaveAccessibleName(new RegExp("^Time zone " + city));
+}
+
+/** Chooses how often a new Meetup repeats, in its sheet. */
+export async function chooseRepeat(page: Page, label: "Does not repeat" | "Daily" | "Weekly") {
+  const row = page.getByRole("button", { name: /^Repeat / });
+  await row.click();
+  const sheet = page.getByRole("dialog", { name: "Repeat", exact: true });
+  await waitForAnimations(sheet);
+  await sheet.getByRole("button", { name: label, exact: true }).click();
+  await expect(sheet).toBeHidden();
+  await expect(row).toHaveAccessibleName("Repeat " + label);
+}
+
 /** Opens the header's community switcher and returns its menu, at rest. */
 export async function openCommunitySwitcher(page: Page) {
   const trigger = communitySwitcherButton(page);

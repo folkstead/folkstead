@@ -249,6 +249,7 @@ main { --main-start: 16px; padding-top: var(--main-start); }
   @keyframes route-progress { from { transform: translateX(-60%) scaleX(.6); } to { transform: translateX(100%) scaleX(.6); } }
 }
 @import "../../../libs/platform/web/src/live-page.css";
+@import "../../../libs/platform/web/src/time-zone-sheet.css";
 @import "../../../libs/meetups/web/src/meetups.css";
 
 @import "../../../libs/chat/web/src/chat-page.css";

@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { expect, test } from "@playwright/test";
 import Sqlite from "better-sqlite3";
 import { z } from "zod";
-import { createCommunityWithApi, inviteWithApi, joinWithApi, signUp } from "./fixtures.js";
+import { chooseRepeat, chooseZone, createCommunityWithApi, fillStart, inviteWithApi, joinWithApi, signUp } from "./fixtures.js";
 
 test("opens saved imported occurrences by ordinary Meetup links and browses their actual date order", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 800 });
@@ -48,22 +48,23 @@ test("reviews and proposes a standing schedule at phone width and confirms its d
   const date = (days: number) => new Date(march.getTime() + days * 86_400_000).toISOString().slice(0, 10);
 
   await page.goto(path + "/new");
-  const repeat = page.getByLabel("Repeat", { exact: true });
+  const repeat = page.getByRole("button", { name: /^Repeat / });
   const reviewDates = page.getByRole("button", { name: "Review dates", exact: true });
   const reviewHeading = page.getByRole("heading", { name: "Review Meetup Dates", exact: true });
   const upcoming = page.getByRole("list", { name: "Upcoming dates" }).getByRole("listitem");
-  await expect(repeat).toHaveValue("none");
+  await expect(repeat).toHaveAccessibleName("Repeat Does not repeat");
   await expect(page.getByRole("button", { name: "Propose meetup", exact: true })).toBeVisible();
   await expect(page.getByLabel("Series ends")).toHaveCount(0);
-  await expect(page.getByLabel("Planning zone")).toHaveValue(community.timeZone);
+  await expect(page.getByRole("button", { name: /^Time zone .+the community’s zone/ })).toBeVisible();
   await page.getByLabel("Title", { exact: true }).fill(title);
-  await page.getByLabel("Date and time").fill(date(0) + "T02:30");
-  await page.getByLabel("Planning zone").fill("America/Los_Angeles");
+  await fillStart(page, date(0) + "T02:30");
+  await chooseZone(page, "Los Angeles");
   await page.getByLabel("Location", { exact: true }).fill("Juniper Ridge lookout");
 
-  await repeat.selectOption("daily");
+  await chooseRepeat(page, "Daily");
   await reviewDates.click();
   await expect(reviewHeading).toBeFocused();
+  await expect(page.getByText(/^Every day at .+ · Los Angeles time$/)).toBeVisible();
   await expect(upcoming).toHaveCount(3);
   await expect(page.getByText(/56 dates in the first eight weeks/)).toBeVisible();
   await expect(page.getByText(/^Clock change on/)).toBeVisible();
@@ -76,7 +77,7 @@ test("reviews and proposes a standing schedule at phone width and confirms its d
   await expect(repeat).toBeFocused();
   await expect(reviewHeading).toHaveCount(0);
 
-  await repeat.selectOption("weekly");
+  await chooseRepeat(page, "Weekly");
   await page.getByLabel("Series ends").selectOption("date");
   const end = page.getByLabel("End date", { exact: true });
   await end.fill(date(-1));
@@ -91,7 +92,7 @@ test("reviews and proposes a standing schedule at phone width and confirms its d
   await expect(upcoming.nth(1)).toContainText("Time adjusted for a clock change.");
 
   await page.setViewportSize({ width: 1024, height: 800 });
-  await page.getByLabel("Description", { exact: true }).fill("Bring binoculars.");
+  await page.getByLabel("Description (optional)", { exact: true }).fill("Bring binoculars.");
   await expect(reviewHeading).toHaveCount(0);
   await reviewDates.click();
   await page.getByRole("button", { name: "Propose weekly meetups", exact: true }).click();
@@ -262,12 +263,12 @@ test("organizers review one date and following edits with replies and cancellati
 
     await page.getByRole("link", { name: "Edit meetup" }).click();
     await page.getByRole("radio", { name: "This and following meetups" }).check();
-    const field = page.getByLabel("Date and time");
-    const original = new Date(await field.inputValue() + ":00.000Z");
+    const original = new Date(await page.getByLabel("Date", { exact: true }).inputValue() + "T"
+      + await page.getByLabel("Starts", { exact: true }).inputValue() + ":00.000Z");
     // From the changed time, because an hour later can be the next day.
     const changed = new Date(original.getTime() + 60 * 60_000);
     const end = new Date(changed.getTime() + 7 * 86_400_000).toISOString().slice(0, 10);
-    await field.fill(changed.toISOString().slice(0, 16));
+    await fillStart(page, changed.toISOString().slice(0, 16));
     await page.getByLabel("Series ends").selectOption("date");
     await page.getByLabel("End date").fill(end);
     await page.getByRole("button", { name: "Review changes" }).click();

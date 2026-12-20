@@ -74,7 +74,7 @@ it("reports every Find a Time problem at once, preserves input, and requires a c
     write("[name=localStart2]", "2030-03-10T02:30");
   });
   await interact(submit);
-  expect(alertTexts()).toEqual(expect.arrayContaining(["Enter a title.", "Choose a future time.", "This time does not exist in the planning zone."]));
+  expect(alertTexts()).toEqual(expect.arrayContaining(["Enter a title.", "Choose a future time.", "This time does not exist on this date in this time zone. Choose another time."]));
   expect(element("[name=localStart1]", HTMLInputElement).value).toBe("2020-01-01T10:00");
   expect(element("[name=localStart2]", HTMLInputElement).getAttribute("aria-invalid")).toBe("true");
   await interact(() => {

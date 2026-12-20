@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { container, visit, interact, element, write, first, mockApi, findUrl, visitAnother } from "../../journey-harness";
+import { container, visit, interact, element, write, first, mockApi, findUrl, visitAnother, writeStart, startValue } from "../../journey-harness";
 
 const suggestedPath = "/api/communities/" + first.id + "/suggested-times";
 
@@ -43,18 +43,24 @@ it("adds suggested times to Find a Time rows, then to a new row, and stops when 
   expect(container.querySelector<HTMLButtonElement>("button[aria-label='Add Thursday evening']")?.disabled).toBe(false);
 });
 
-it("uses a suggested time to fill the proposal's date and time and leaves it editable", async () => {
+it("fills the proposal's date and time from a suggestion's card, which stays chosen until the time changes", async () => {
   suggestedMock(() => Response.json(suggestedFixture));
   await visit("/c/" + first.slug + "/meetups/new");
-  expect(startOf("[name=localStart]")).toBe("");
-  await interact(() => container.querySelector<HTMLButtonElement>("button[aria-label='Use Thursday evening']")?.click());
-  expect(startOf("[name=localStart]")).toMatch(/^\d{4}-\d{2}-\d{2}T18:30$/);
+  const card = (name: string) => Array.from(container.querySelectorAll(".suggested-card")).find((item) => item.textContent?.startsWith(name));
+  const chosen = () => Array.from(container.querySelectorAll(".suggested-card[aria-pressed=true]"), (item) => item.textContent);
+  expect(startValue()).toBe("T");
+  expect(chosen()).toEqual([]);
+  expect(card("Monday morning")?.textContent).toBe("Monday morning Suits 1 of 2");
+  expect(container.textContent).toContain("From the usual times 2 of 3 members have shared.");
+  await interact(() => card("Thursday evening")?.dispatchEvent(new MouseEvent("click", { bubbles: true })));
+  expect(startValue()).toMatch(/^\d{4}-\d{2}-\d{2}T18:30$/);
   expect(container.querySelector("[role=group] [role=status]")?.textContent).toBe("Thursday evening filled in. You can change the time.");
-  expect(container.querySelector<HTMLButtonElement>("button[aria-label='Use Thursday evening']")?.disabled).toBe(true);
-  expect(container.querySelector<HTMLButtonElement>("button[aria-label='Use Monday morning']")?.disabled).toBe(false);
-  await interact(() => write("[name=localStart]", "2030-06-15T09:15"));
-  expect(startOf("[name=localStart]")).toBe("2030-06-15T09:15");
-  expect(container.querySelector<HTMLButtonElement>("button[aria-label='Use Thursday evening']")?.disabled).toBe(false);
+  expect(chosen()).toEqual(["Thursday evening Suits 2 of 2"]);
+  await interact(() => card("Monday morning")?.dispatchEvent(new MouseEvent("click", { bubbles: true })));
+  expect(chosen()).toEqual(["Monday morning Suits 1 of 2"]);
+  await interact(() => writeStart("2030-06-15T09:15"));
+  expect(startValue()).toBe("2030-06-15T09:15");
+  expect(chosen()).toEqual([]);
 });
 
 it("shows no suggestions in either form when nobody has shared or the request fails", async () => {
@@ -67,5 +73,5 @@ it("shows no suggestions in either form when nobody has shared or the request fa
   suggestedMock(() => new Response(null, { status: 500 }));
   await visitAnother("/c/" + first.slug + "/meetups/new");
   expect(container.querySelector("[aria-label='Suggested times']")).toBeNull();
-  expect(container.querySelector("[name=localStart]")).not.toBeNull();
+  expect(container.querySelector("[name=date]")).not.toBeNull();
 });
