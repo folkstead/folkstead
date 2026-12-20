@@ -201,6 +201,7 @@
 .activity-idea { min-width: 0; overflow-wrap: anywhere; }
 .activity-idea h2 { min-width: 0; }
 .activity-idea-refresh:empty { position: absolute; }
+.activity-idea-tray-title { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 .activity-idea-interest[aria-pressed="false"] .activity-idea-interest-mark { visibility: hidden; }
 
 .meetup-photo-gallery { grid-column: 1 / -1; scroll-margin-top: var(--space-4); }

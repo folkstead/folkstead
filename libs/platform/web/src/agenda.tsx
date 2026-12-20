@@ -136,10 +136,14 @@ export type ReplyState = "needed" | "organizing" | NonNullable<MeetupListSummary
 
 const replyWords: Record<ReplyState, string> = { needed: "Reply", organizing: "Organizing", yes: "Going", maybe: "Maybe", no: "Can\u2019t go" };
 
+export function replyStateLabel(state: ReplyState) {
+  return replyWords[state];
+}
+
 export function ReplyChip({ state }: { state: ReplyState }) {
   return (
     <Chip tone={state === "needed" ? "accent" : state === "yes" ? "success" : undefined}>
-      {state === "yes" && <Icon name="check" size={12} />}{replyWords[state]}{state === "needed" && <ChevronIcon />}
+      {state === "yes" && <Icon name="check" size={12} />}{replyStateLabel(state)}{state === "needed" && <ChevronIcon />}
     </Chip>
   );
 }

@@ -97,6 +97,8 @@ it("reports every Find a Time problem at once, preserves input, and requires a c
   });
   await interact(submit);
   expect(alertTexts()).toContain("Choose a different time for each option.");
+  expect(document.activeElement).toBe(element("[name=time2]", HTMLInputElement));
+  expect(document.activeElement?.getAttribute("aria-invalid")).toBe("true");
   await interact(() => writeTime(2, "2030-11-03", "01:30"));
   const choice = element("[name=utcOffsetMinutes2]", HTMLSelectElement);
   expect(Array.from(choice.options, (option) => option.textContent)).toEqual(["Choose a time", "Earlier (UTC−07:00)", "Later (UTC−08:00)"]);
@@ -106,6 +108,27 @@ it("reports every Find a Time problem at once, preserves input, and requires a c
   await interact(() => select("utcOffsetMinutes2", "-480"));
   await interact(submit);
   expect(ballotWrites(fetcher, ballotsBase)[0]?.body).toContain('"options":[{"localStart":"2030-06-15T10:00","utcOffsetMinutes":-420},{"localStart":"2030-11-03T01:30","utcOffsetMinutes":-480}]');
+});
+
+it("marks and focuses the missing half of a date and time", async () => {
+  ballotMock(() => ballotFixture);
+  await visit(findUrl);
+  await interact(() => {
+    write("[name=title]", ballotFixture.title);
+    writeTime(1, "", "10:00");
+    writeTime(2, "", "");
+  });
+  await interact(submit);
+  expect(document.activeElement).toBe(element("[name=date1]", HTMLInputElement));
+  expect(element("[name=date2]", HTMLInputElement).getAttribute("aria-invalid")).toBe("true");
+  expect(element("[name=time2]", HTMLInputElement).getAttribute("aria-invalid")).toBeNull();
+  await interact(() => {
+    writeTime(1, "2030-06-15", "10:00");
+    writeTime(2, "2030-06-16", "");
+  });
+  await interact(submit);
+  expect(document.activeElement).toBe(element("[name=time2]", HTMLInputElement));
+  expect(element("[name=time2]", HTMLInputElement).getAttribute("aria-invalid")).toBe("true");
 });
 
 it("shares a three-time ballot, explains privacy and join details, and opens the ballot", async () => {
@@ -161,6 +184,7 @@ it("shows server time errors beside the times, keeps the input, and retries a lo
   });
   await interact(submit);
   expect(container.querySelector('[data-testid="ballot-times"] [role=alert]')?.textContent).toBe("Choose future start times.");
+  expect(document.activeElement).toBe(element("[name=date1]", HTMLInputElement));
   expect(element("[name=title]", HTMLInputElement).value).toBe(ballotFixture.title);
   await interact(submit);
   expect(container.textContent).toMatch(/save may have gone through/i);
@@ -215,6 +239,7 @@ it("disables a time that has passed and saves only times that can still be chose
   expect(ballotBoxes().map((box) => box.disabled)).toEqual([true, false, false]);
   expect(container.textContent).toContain("This time has passed");
   await interact(() => ballotBoxes()[2]?.click());
+  expect(container.querySelector('.tray[aria-label="Save your times"]')?.textContent).toContain("2 times selected");
   await interact(() => button("Save my times")?.click());
   expect(ballotWrites(fetcher, ballotApi + "/response")[0]?.body).toBe(JSON.stringify({ optionIds: [optionB, optionC], expectedVersion: 4 }));
 });

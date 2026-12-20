@@ -58,13 +58,14 @@ function VoteForm({ ballot, path, refreshing, refresh, refreshError, denyAccess 
   const id = useId();
   const saved = ballot.ownResponse.optionIds;
   const selected = draft ?? saved;
+  // A saved choice that passed stays checked for context and is excluded from the next write.
+  const votableSelection = ballot.options.filter((option) => option.votable && selected.includes(option.id)).map((option) => option.id);
   const disabled = !ballot.canVote || action.pending || action.uncertain;
   const blocked = disabled || refreshing || !!refreshError || action.conflict;
 
   function save(clear = false) {
     if (blocked) return;
-    // Only times that can still be chosen are sent; a time that has passed cannot be selected or kept.
-    const optionIds = clear ? [] : ballot.options.filter((option) => option.votable && selected.includes(option.id)).map((option) => option.id);
+    const optionIds = clear ? [] : votableSelection;
     const body = meetupBallotVoteSchema.parse({ optionIds, expectedVersion: ballot.ownResponse.version });
     void action.write(path + "/response", "PUT", body, async () => {
       notice(clear ? "Times cleared." : "Times saved.");
@@ -107,7 +108,7 @@ function VoteForm({ ballot, path, refreshing, refresh, refreshError, denyAccess 
         <InlineError>{action.status.message}</InlineError>
         {action.uncertain && <p className="hint">Your times may have been saved. Retry the same request to check.</p>}
         <div className="meetup-tray-row">
-          <p className="meetup-tray-summary">{selected.length === 1 ? "1 time selected" : `${selected.length} times selected`}</p>
+          <p className="meetup-tray-summary">{votableSelection.length === 1 ? "1 time selected" : `${votableSelection.length} times selected`}</p>
           {action.uncertain
             ? <Button type="button" variant="secondary" pending={action.pending} disabled={action.pending || refreshing || !!refreshError}
               onClick={() => void action.retry()}>Retry saving times</Button>

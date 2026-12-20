@@ -104,19 +104,28 @@ export function BallotForm({ community }: { community: Community }) {
     }
     // Check every time and every other field together, so one submit reports every problem.
     const timeFields: Record<string, string[]> = {};
-    const starts: number[] = [];
+    const starts = new Set<number>();
     const options = draft.times.map((time, index) => {
+      const position = index + 1;
       const localStart = joinStart(time);
       const choices = timeOptions[index] ?? [];
       const offset = resolvedOffset(choices, time.utcOffsetMinutes);
       const problem = timeProblem({ localStart, planningZone: zone, options: choices, offset });
-      if (problem) timeFields[problem.field === "planningZone" ? "planningZone" : problem.field + (index + 1)] = [problem.message];
       const start = Date.parse(choices.find((choice) => choice.utcOffsetMinutes === offset)?.startAt ?? "");
-      if (!problem && start <= Date.now()) timeFields["localStart" + (index + 1)] = ["Choose a future time."];
-      if (!problem) starts.push(start);
+      if (problem?.field === "localStart" && !time.date) {
+        timeFields["date" + position] = [time.time ? "Enter a date." : problem.message];
+      } else if (problem) {
+        const field = problem.field === "planningZone" ? problem.field : problem.field + position;
+        timeFields[field] = [problem.field === "localStart" && !time.time ? "Enter a start time." : problem.message];
+      } else if (start <= Date.now()) {
+        timeFields["localStart" + position] = ["Choose a future time."];
+      } else if (starts.has(start)) {
+        timeFields["localStart" + position] = ["Choose a different time for each option."];
+      } else {
+        starts.add(start);
+      }
       return { localStart, utcOffsetMinutes: offset ?? 0 };
     });
-    if (new Set(starts).size !== starts.length) timeFields.options = ["Choose a different time for each option."];
     const result = createMeetupBallotSchema.safeParse({
       title: draft.title, description: draft.description, planningZone: zone, durationMinutes: Number(draft.durationMinutes),
       mode: draft.mode, options,
@@ -155,11 +164,12 @@ export function BallotForm({ community }: { community: Community }) {
             {draft.times.map((time, index) => {
               const label = timeLabels[index] ?? "";
               const position = index + 1;
+              const dateError = fieldError("date" + position) ?? (index === 0 ? fieldError("options") : undefined);
               return (
                 <fieldset className="meetup-fieldset form-stack" key={index}>
                   <legend>{label}</legend>
                   <div className="meetup-start">
-                    <Field label="Date" controlProps={{ name: "date" + position, type: "date", value: time.date, required: true, disabled,
+                    <Field label="Date" error={dateError} controlProps={{ name: "date" + position, type: "date", value: time.date, required: true, disabled,
                       onChange: (event) => changeTime(index, { ...time, date: event.target.value, utcOffsetMinutes: null }) }} />
                     <Field label="Starts" error={fieldError("localStart" + position)} controlProps={{ name: "time" + position,
                       type: "time", value: time.time, required: true, disabled,
@@ -181,7 +191,6 @@ export function BallotForm({ community }: { community: Community }) {
                 setDraft((current) => ({ ...current, times: [...current.times, emptyTime] }));
                 setFocusName("date3");
               }}>Add a third time</Button></div>}
-            {fieldError("options") && <InlineError>{fieldError("options")}</InlineError>}
             <DurationField value={draft.durationMinutes} error={fieldError("durationMinutes")} disabled={disabled}
               onChange={(value) => change("durationMinutes", value)} />
             <div className="panel meetup-rows">

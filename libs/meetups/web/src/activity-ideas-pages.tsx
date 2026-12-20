@@ -159,6 +159,9 @@ export function SuggestActivity({ community }: { community: Community }) {
       <Tray label="Post this idea" className="meetup-tray">
         <InlineError>{action.status.message}</InlineError>
         <div className="meetup-tray-row">
+          <p className="meetup-tray-summary">
+            {title.trim() ? <strong className="activity-idea-tray-title">{title.trim()}</strong> : <span className="hint">Add a title to post</span>}
+          </p>
           <Button type="submit" pending={action.pending}>Post idea</Button>
           <Button asChild variant="quiet"><Link to="/c/$slug/meetups/ideas" params={params}>Cancel</Link></Button>
         </div>

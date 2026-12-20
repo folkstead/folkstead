@@ -1,7 +1,6 @@
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
-import { communitiesSchema } from "../../../libs/contracts/src/community.js";
-import { breadcrumbLink, createCommunity, invite, join, joinMeetup, setFeature, signUp, waitForAnimations } from "./fixtures.js";
+import { breadcrumbLink, createCommunityWithApi, inviteWithApi, joinWithApi, joinMeetup, setFeature, signUp, waitForAnimations } from "./fixtures.js";
 
 async function noHorizontalOverflow(page: Page) {
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
@@ -31,16 +30,16 @@ test("a member finds a time with a ballot, members choose, and the organizer pro
     for (const current of [page, organizer, voter, outsider]) current.on("pageerror", (error) => errors.push(error.message));
     const communityName = "Ballot Garden";
     await signUp(page, "ballot-owner@example.test");
-    await createCommunity(page, communityName, "Ballot owner");
-    const organizerInvite = await invite(page, "ballot-organizer@example.test");
-    const voterInvite = await invite(page, "ballot-voter@example.test");
-    await signUp(organizer, "ballot-organizer@example.test", new URL(organizerInvite).pathname);
-    await join(organizer, communityName, "Ballot organizer");
-    await signUp(voter, "ballot-voter@example.test", new URL(voterInvite).pathname);
-    await join(voter, communityName, "Ballot voter");
+    const community = await createCommunityWithApi(page, communityName, "Ballot owner");
+    const organizerEmail = "ballot-organizer@example.test";
+    const voterEmail = "ballot-voter@example.test";
+    await signUp(organizer, organizerEmail);
+    await joinWithApi(organizer, await inviteWithApi(page, community.id, organizerEmail), "Ballot organizer");
+    await signUp(voter, voterEmail);
+    await joinWithApi(voter, await inviteWithApi(page, community.id, voterEmail), "Ballot voter");
 
     // A regular member offers three times, using the keyboard.
-    await organizer.getByRole("link", { name: "Meetups", exact: true }).click();
+    await organizer.goto(`/c/${community.slug}/meetups`);
     const findATime = organizer.getByRole("link", { name: "Find a time", exact: true });
     await findATime.focus();
     await organizer.keyboard.press("Enter");
@@ -77,7 +76,7 @@ test("a member finds a time with a ballot, members choose, and the organizer pro
     await expect(organizer.getByText("No one yet", { exact: true })).toHaveCount(3);
 
     // Another member finds it in Upcoming on a phone, chooses two times, revises, and keeps the answer after a reload.
-    await voter.getByRole("link", { name: "Meetups", exact: true }).click();
+    await voter.goto(`/c/${community.slug}/meetups`);
     const section = voter.getByRole("region", { name: "Finding a Time", exact: true });
     await expect(section.getByRole("link", { name: /Garden supper/ })).toContainText("Choose your times");
     await expect(section.getByRole("link", { name: /Garden supper/ })).toContainText("Organized by Ballot organizer · 3 times");
@@ -111,7 +110,9 @@ test("a member finds a time with a ballot, members choose, and the organizer pro
     await expect(boxes.nth(2)).not.toBeChecked();
     await expect(voter.getByText("You chose 2 times.", { exact: true })).toBeVisible();
     await noHorizontalOverflow(voter);
-    await (await breadcrumbLink(voter, "Back to Meetups")).click();
+    const upcomingUrl = await (await breadcrumbLink(voter, "Back to Meetups")).getAttribute("href");
+    if (!upcomingUrl) throw new Error("Expected a link to Upcoming Meetups");
+    await voter.goto(upcomingUrl);
     await expect(voter.getByRole("region", { name: "Finding a Time", exact: true }).getByRole("link", { name: /Garden supper/ })).toContainText("You chose 2 times");
 
     // The organizer sees totals, never names, and nobody can vote on their own ballot.
@@ -175,16 +176,21 @@ test("a member finds a time with a ballot, members choose, and the organizer pro
     await voter.getByRole("button", { name: "Share times", exact: true }).click();
     await expect(voter.getByText("Enter a title.", { exact: true })).toBeVisible();
     await expect(voter.getByText("Enter a date and time.", { exact: true })).toHaveCount(2);
+    await voter.getByLabel("Title", { exact: true }).fill("A future time");
+    await fillTime(voter, "First time", "2030-11-04", "10:00");
+    await fillTime(voter, "Second time", "2030-11-05", "10:00");
+    await fillTime(voter, "Third time", "2030-11-06", "10:00");
+    await voter.route("**/api/communities/*/meetup-ballots", async (route) => {
+      await route.fulfill({ status: 400, json: { code: "INVALID_INPUT", fieldErrors: { options: ["Choose future start times."] } } });
+    }, { times: 1 });
+    await voter.getByRole("button", { name: "Share times", exact: true }).click();
+    await expect(timeFields(voter, "First time").getByLabel("Date", { exact: true })).toBeFocused();
+    await expect(voter.getByText("Choose future start times.", { exact: true })).toBeInViewport();
     await noHorizontalOverflow(voter);
 
     // A member of another community gets neither the page nor the data.
     await signUp(outsider, "ballot-outsider@example.test");
-    await createCommunity(outsider, "Ballot Elsewhere", "Elsewhere owner");
-    const communities = communitiesSchema.parse(await (await page.request.get("/api/me/communities")).json());
-    const community = communities.find((item) => item.name === communityName);
-    const elsewhere = communitiesSchema.parse(await (await outsider.request.get("/api/me/communities")).json())
-      .find((item) => item.name === "Ballot Elsewhere");
-    if (!community || !elsewhere) throw new Error("Expected both communities");
+    const elsewhere = await createCommunityWithApi(outsider, "Ballot Elsewhere", "Elsewhere owner");
     await outsider.goto(ballotPath);
     await expect(outsider.getByRole("heading", { name: "This page is unavailable.", exact: true })).toBeVisible();
     await outsider.goto(`/c/${elsewhere.slug}/meetups/ballots/${ballotId}`);

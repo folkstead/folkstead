@@ -524,7 +524,7 @@ Rules:
 
 - Use one create tray after the list. The create or edit form has its own submit tray.
 - For a ballot, keep save, clear, conflicts, and retries with the vote tray. Keep the full date visible on each selectable row and preserve the existing vote visibility rules.
-- Use the shared agenda for series dates, with full dates and a reply on its own occurrence. Keep complete dates in every series review.
+- Use the shared agenda for series dates, with full dates in headings and link names. Show each reply on its own date. Cancelled takes priority in the chip, and a confirmed date without a reply gives its status in the supporting line. Keep complete dates in every series review.
 
 ### Slice 16: Admin, account, sign-in, and Help
 
