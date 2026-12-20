@@ -50,6 +50,9 @@ const meetup: MeetupDetail = {
 const url = "https://folkstead.app/c/sunday-table/meetups/" + meetup.id;
 const added = "In your phone’s calendar.";
 const server = { detail: meetup };
+/** How the server answers the next writes. */
+const writes: { answer: () => Response } = { answer: () => Response.json({ id: meetup.id }) };
+const scrolled = vi.fn<(options: unknown) => void>();
 const notice = vi.fn<(message: string) => void>();
 
 const container = document.createElement("div");
@@ -61,10 +64,14 @@ beforeEach(() => {
   document.body.append(container);
   root = createRoot(container);
   server.detail = meetup;
-  vi.stubGlobal("fetch", vi.fn<typeof fetch>((input) => Promise.resolve(
-    input === "/api/session" ? Response.json({ id: "account-a", email: "a@x.com" })
-      : input === "/api/me/communities" ? Response.json([community]) : Response.json(server.detail),
-  )));
+  writes.answer = () => Response.json({ id: meetup.id });
+  Element.prototype.scrollIntoView = scrolled;
+  vi.stubGlobal("fetch", vi.fn<typeof fetch>(async (input, init) => {
+    await Promise.resolve();
+    if (init?.method === "POST" || init?.method === "PUT") return writes.answer();
+    return input === "/api/session" ? Response.json({ id: "account-a", email: "a@x.com" })
+      : input === "/api/me/communities" ? Response.json([community]) : Response.json(server.detail);
+  }));
   calendar.access.mockResolvedValue("granted");
   calendar.requestAccess.mockResolvedValue("granted");
   calendar.create.mockResolvedValue("event-1");
@@ -92,11 +99,12 @@ async function show(detail: MeetupDetail = meetup, shown: Community = community)
 }
 
 const text = () => container.textContent ?? "";
+const fact = (name: string) => [...container.querySelectorAll(".meetup-facts > div")].find((item) => item.querySelector("dt")?.textContent === name);
 const button = (label: string) => [...container.querySelectorAll("button")].find((item) => item.textContent === label);
 async function tap(label: string) {
   const control = button(label);
   if (!control) throw new Error("Missing button: " + label);
-  await act(async () => { control.click(); await Promise.resolve(); });
+  await act(async () => { control.focus(); control.click(); await new Promise((done) => setTimeout(done, 0)); });
 }
 function link(overrides: Partial<MeetupDetail> = {}) {
   const event = calendarEvent({ ...meetup, ...overrides }, url);
@@ -107,15 +115,15 @@ function link(overrides: Partial<MeetupDetail> = {}) {
 describe("arrival note", () => {
   it("shows the organizer's note as plain text beside the location", async () => {
     await show({ ...meetup, location: "Library", arrivalNote: "Long table by the window.\n<b>Ask the front desk</b>" });
-    const row = [...container.querySelectorAll(".meetup-facts > div")].find((item) => item.querySelector("dt")?.textContent === "Arrival note");
+    const row = fact("Arrival note");
     expect(row?.querySelector("dd")?.textContent).toBe("Long table by the window.\n<b>Ask the front desk</b>");
     expect(row?.querySelector("b")).toBeNull();
   });
 
   it("leaves the section out when there is no note", async () => {
     await show({ ...meetup, location: "Library" });
-    expect(text()).toContain("Location");
-    expect(text()).not.toContain("Arrival note");
+    expect(fact("Where")?.querySelector("dd")?.textContent).toBe("Library");
+    expect(fact("Arrival note")).toBeUndefined();
   });
 });
 
@@ -169,8 +177,175 @@ describe("with sub-features off", () => {
 
   it("shows the counts and no names while Attendee Names is off", async () => {
     await show(counted, { ...community, features: ["members-directory", "meetups", "chat"] });
-    expect(container.querySelector(".meetup-counts")?.textContent).toContain("1");
+    expect(container.querySelector(".meetup-counts")?.textContent).toBe("1 going · 0 maybe · 0 can’t");
     expect(container.querySelector(".meetup-attendees")).toBeNull();
+  });
+});
+
+describe("the facts", () => {
+  beforeEach(() => { vi.setSystemTime(new Date("2040-06-12T12:00:00.000Z")); });
+  afterEach(() => { vi.useRealTimers(); });
+
+  it("gives the whole day, the hours and a countdown, then where and who", async () => {
+    await show({ ...meetup, location: "Library", organizerDisplayName: "Olive" });
+    expect([...container.querySelectorAll(".meetup-facts dt")].map((item) => item.textContent)).toEqual(["When", "Where", "Organizer"]);
+    expect(fact("When")?.querySelector("time")?.getAttribute("datetime")).toBe(meetup.startAt);
+    expect(fact("When")?.textContent).toMatch(/Friday, June 15.*in 3 days$/);
+    expect(fact("Organizer")?.querySelector("dd")?.textContent).toBe("Olive");
+  });
+
+  it("does not count down to a cancelled Meetup", async () => {
+    await show({ ...meetup, status: "cancelled" });
+    expect(text()).not.toContain("in 3 days");
+  });
+});
+
+describe("who's coming", () => {
+  const people: MeetupDetail["attendees"] = [
+    { displayName: "Dana", answer: "yes", participationMode: "in-person" },
+    { displayName: "North", answer: "maybe", participationMode: "online", isViewer: true },
+  ];
+  const counted: MeetupDetail = { ...meetup, counts: { yes: 1, maybe: 1, no: 0 }, attendees: people };
+  const rows = () => [...container.querySelectorAll(".meetup-attendees > li")].map((row) => [...row.querySelectorAll(".item-title, .meta, .chip")].map((item) => item.textContent));
+
+  it("puts the viewer's own row first, as You", async () => {
+    await show(counted);
+    expect(rows()).toEqual([["You", "Maybe"], ["Dana", "Going"]]);
+    expect(container.querySelector(".meetup-attendees > li")?.hasAttribute("data-viewer")).toBe(true);
+    expect(container.querySelectorAll("[data-viewer]")).toHaveLength(1);
+  });
+
+  it("adds no row for a member who has none", async () => {
+    await show({ ...counted, ownRsvp: { answer: "yes", participationMode: "in-person", declineReason: null, version: 1 }, ownAttendanceShown: false, attendees: people.slice(0, 1) });
+    expect(rows()).toEqual([["Dana", "Going"]]);
+  });
+
+  it("says how each member joins only for a hybrid Meetup", async () => {
+    await show({ ...counted, mode: "hybrid" });
+    expect(rows()).toEqual([["You", "Online", "Maybe"], ["Dana", "In person", "Going"]]);
+  });
+
+  it.each([[null, "1 going · 1 maybe · 0 can’t"], [1, "1 going · 1 maybe · 0 can’t · 1 hasn’t replied"], [9, "1 going · 1 maybe · 0 can’t · 9 haven’t replied"]])("counts those who have not replied only when the API says so (%s)", async (awaitingReplyCount, sentence) => {
+    await show({ ...counted, awaitingReplyCount });
+    expect(container.querySelector(".meetup-counts")?.textContent).toBe(sentence);
+  });
+});
+
+describe("the tray", () => {
+  const tray = () => container.querySelector(".tray");
+  const proposed: MeetupDetail = { ...meetup, status: "proposed" };
+
+  it("asks for a reply right after the facts", async () => {
+    await show({ ...proposed, canRsvp: true });
+    expect(tray()?.getAttribute("aria-label")).toBe("Your reply");
+    expect(tray()?.textContent).toContain("Can you make it?");
+    const facts = container.querySelector('[aria-label="Meetup details"]');
+    expect(facts?.nextElementSibling?.firstElementChild).toBe(tray());
+  });
+
+  it("holds Confirm for an organizer who cannot reply, and nothing once there is nothing to decide", async () => {
+    await show({ ...proposed, canConfirm: true });
+    expect(tray()?.querySelector("button")?.textContent).toBe("Confirm meetup");
+    expect(container.querySelectorAll(".tray")).toHaveLength(1);
+    act(() => root.unmount());
+    root = createRoot(container);
+    await show(meetup);
+    expect(tray()).toBeNull();
+  });
+
+  it("leaves a series organizer's reply in the tray and puts Confirm in the pills", async () => {
+    await show({ ...proposed, canConfirm: true, canRsvp: true });
+    expect(tray()?.textContent).not.toContain("Confirm meetup");
+    expect(container.querySelector(".meetup-pills")?.textContent).toContain("Confirm meetup");
+  });
+
+  it("goes away with a line that says why when a reply finds the Meetup closed", async () => {
+    await show({ ...proposed, canRsvp: true });
+    server.detail = { ...meetup, status: "cancelled" };
+    writes.answer = () => Response.json({ code: "MEETUP_ACTION_UNAVAILABLE" }, { status: 409 });
+    await tap("Yes");
+    expect(tray()).toBeNull();
+    expect(document.activeElement?.textContent).toBe("This meetup no longer takes replies.");
+    expect(notice).not.toHaveBeenCalled();
+  });
+});
+
+describe.each(["confirm", "cancel"] as const)("%s", (transition) => {
+  const organized: MeetupDetail = { ...meetup, status: "proposed", canConfirm: true, canCancel: true, canEdit: true };
+  const after: MeetupDetail = transition === "confirm" ? { ...organized, status: "confirmed", canConfirm: false, version: 2 } : { ...organized, status: "cancelled", canConfirm: false, canCancel: false, canEdit: false, version: 2 };
+  const place = () => container.querySelector(transition === "confirm" ? ".tray" : '[aria-label="Cancel meetup"]');
+  async function send() {
+    if (transition === "confirm") return tap("Confirm meetup");
+    await tap("Cancel meetup");
+    await tap("Yes, cancel meetup");
+  }
+  const sent = () => vi.mocked(fetch).mock.calls.filter(([, init]) => init?.method === "POST");
+  const keys = () => sent().map(([, init]) => new Headers(init?.headers).get("idempotency-key"));
+
+  it("saves once and moves focus to the title", async () => {
+    await show(organized);
+    writes.answer = () => { server.detail = after; return Response.json({ id: meetup.id }); };
+    await send();
+    expect(sent()).toHaveLength(1);
+    expect(notice).toHaveBeenCalledWith(transition === "confirm" ? "Meetup confirmed." : "Meetup cancelled.");
+    expect(document.activeElement).toBe(container.querySelector("h1"));
+    expect(place()).toBeNull();
+  });
+
+  it("says what happened where the button is when the answer is lost, and retries with the same key", async () => {
+    await show(organized);
+    writes.answer = () => { throw new TypeError("Failed to fetch"); };
+    await send();
+    expect(place()?.textContent).toContain("The change may have gone through. Retry this action to check.");
+    expect(notice).not.toHaveBeenCalled();
+    expect(transition === "confirm" || button("Keep meetup")?.disabled).toBe(true);
+    writes.answer = () => { server.detail = after; return Response.json({ id: meetup.id }); };
+    await tap(transition === "confirm" ? "Retry confirmation" : "Retry cancellation");
+    expect(new Set(keys()).size).toBe(1);
+    expect(sent()).toHaveLength(2);
+    expect(notice).toHaveBeenCalledOnce();
+  });
+
+  it("asks for a fresh look when the Meetup changed first, and sends nothing until then", async () => {
+    await show(organized);
+    writes.answer = () => Response.json({ code: "MEETUP_STALE" }, { status: 409 });
+    await send();
+    expect(place()?.textContent).toContain("This meetup has changed.");
+    server.detail = { ...organized, title: "Recipe swap", version: 2 };
+    await tap("Refresh");
+    expect(sent()).toHaveLength(1);
+    await tap("I reviewed the latest meetup");
+    expect(place()?.textContent ?? "").not.toContain("This meetup has changed.");
+    await send();
+    expect(sent()[1]?.[1]?.body).toBe(JSON.stringify({ expectedVersion: 2 }));
+    expect(new Set(keys()).size).toBe(2);
+  });
+});
+
+describe("the cancellation review", () => {
+  const organized: MeetupDetail = { ...meetup, status: "proposed", canConfirm: true, canCancel: true };
+
+  it("opens under the masthead with focus inside, holds Confirm, and gives focus back on Keep meetup", async () => {
+    await show(organized);
+    await tap("Cancel meetup");
+    expect(document.activeElement).toBe(button("Yes, cancel meetup"));
+    expect(scrolled).toHaveBeenCalledWith({ block: "start" });
+    expect(button("Confirm meetup")?.disabled).toBe(true);
+    await tap("Keep meetup");
+    expect(container.querySelector('[aria-label="Cancel meetup"]')).toBeNull();
+    expect(document.activeElement).toBe(button("Cancel meetup"));
+    expect(button("Confirm meetup")?.disabled).toBe(false);
+  });
+
+  it("keeps its message when the Meetup can no longer be cancelled, until it is closed", async () => {
+    await show(organized);
+    server.detail = { ...meetup, status: "cancelled" };
+    writes.answer = () => Response.json({ code: "MEETUP_ACTION_UNAVAILABLE" }, { status: 409 });
+    await tap("Cancel meetup");
+    await tap("Yes, cancel meetup");
+    expect(container.querySelector('[aria-label="Cancel meetup"]')?.textContent).toContain("This meetup can no longer be cancelled.");
+    await tap("Close");
+    expect(container.querySelector('[aria-label="Cancel meetup"]')).toBeNull();
   });
 });
 

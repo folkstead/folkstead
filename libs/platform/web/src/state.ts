@@ -232,11 +232,16 @@ export function useRefreshedRead<T>(initial: T, path: string, read: (signal: Abo
     }
   }
 
-  /** Shows what a save answered with. A live read that started before the save is dropped; the save's own wakeup reads again. */
+  /** Shows what a save answered with. A read that started before the save is dropped; the save's own wakeup reads again. */
   function replace(update: (shown: T) => T) {
     followRequest.current?.abort();
+    request.current?.abort();
     current.current = update(current.current);
     setSnapshot({ base: seed.current, data: current.current });
+    if (!running.current) return;
+    running.current = false;
+    setRefreshing(false);
+    if (followNext.current) void follow(followNext.current);
   }
 
   const runRef = useRef(run);

@@ -200,6 +200,8 @@ export const meetupDetailSchema = meetupSummarySchema.extend({
   counts: z.object({ yes: z.int().nonnegative(), maybe: z.int().nonnegative(), no: z.int().nonnegative() }),
   attendees: z.array(z.object({
     displayName: z.string(), answer: z.enum(["yes", "maybe"]), participationMode: meetupParticipationModeSchema,
+    /** Set only on the viewer's own row. */
+    isViewer: z.literal(true).optional(),
   })),
   awaitingReplyCount: z.int().nonnegative().nullable(),
   /** Totals of the reasons given with No. Only the organizer and owners receive them, and never who chose what. */

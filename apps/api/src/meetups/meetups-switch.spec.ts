@@ -459,6 +459,8 @@ it.each(both)("hides names and the setting while Attendee Names is %s, keeps cou
     const detail = await detailOf(a, meetupId, "dave");
     expect(detail.attendees).toEqual([]);
     expect(detail.counts).toEqual({ yes: 2, maybe: 0, no: 1 });
+    // Nobody has a row, not even the members who are coming.
+    expect((await detailOf(a, meetupId, "alice")).attendees).toEqual([]);
     for (const request of [{ path: sharingOf(a) }, { method: "PUT", path: sharingOf(a), json: { shown: true, expectedShown: false } }]) {
       const answered = await call("bob", request);
       expect([verb(request), answered.status]).toEqual([verb(request), 404]);
