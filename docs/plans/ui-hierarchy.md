@@ -128,9 +128,9 @@ Rules:
   instructions and errors with the input.
 - Superseded in part by the [mobile redesign](mobile-redesign.md), Slice 1: the
   section role for groups is now a 12px uppercase label.
-- Use the featured role (24px/700) for the next event on Home and Meetups,
-  the section role (20px/700) for groups and the item role (17px/600) for
-  Your Communities card headings. Keep 4px between a row title and its detail.
+- Keep 4px between a row title and its detail. See the
+  [mobile redesign type and surface audit](mobile-redesign.md#slice-17-retire-the-old-patterns)
+  for the current featured and heading roles.
 
 ### Slice 2: Home and community dashboards
 
@@ -194,7 +194,9 @@ explains who can see availability before the grid.
 Rules:
 
 - Keep ordinary event titles and times 4px apart, even when status wraps.
-  Match the featured title and time on Home and Meetups.
+  The [mobile redesign](mobile-redesign.md#slice-17-retire-the-old-patterns)
+  uses the same first reply card on Home and Meetups. Next Meetup is featured
+  on Home when there is no reply card. Meetups uses its agenda for those events.
 - Use tabular digits for times on ordinary cards, in details, in ballots
   and in schedule comparisons.
 - Show the saved reply in foreground body text before organizer metadata.

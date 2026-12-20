@@ -89,7 +89,6 @@ time.meta, .meta time { font-variant-numeric: tabular-nums; }
 /* Surfaces */
 .panel, .preview { padding: 20px; border-radius: var(--radius-lg); }
 .panel { background: var(--card); border: 1px solid var(--border); box-shadow: var(--elevation-1), var(--panel-highlight); }
-.panel--accent-top { border-top: 2px solid var(--primary); }
 /* Feature surface: the one thing on a page that matters most now. */
 .featured-surface { border: 1px solid color-mix(in srgb, var(--primary) 18%, transparent); border-radius: var(--radius-xl); background: var(--secondary); box-shadow: none; }
 .preview { background: var(--secondary); border: 1px solid color-mix(in srgb, var(--primary) 16%, transparent); border-top: 3px solid var(--primary); box-shadow: none; }
@@ -200,9 +199,6 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--primary); }
 /* Icon tile: a decorative icon in a tinted square. Large beside settings rows, small beside facts. */
 .icon-tile { display: inline-grid; place-items: center; flex: none; width: 40px; height: 40px; border-radius: var(--radius-md); background: var(--secondary); color: var(--primary); }
 .icon-tile[data-size="sm"] { width: 32px; height: 32px; border-radius: 8px; }
-
-/* Panel groups: several short sections in one panel, divided by a rule. */
-.panel-groups > * + * { border-top: 1px solid var(--border); padding-top: var(--space-4); }
 
 /* Linked card: the title link covers the whole card; other controls stay separately clickable. */
 .linked-card { position: relative; }

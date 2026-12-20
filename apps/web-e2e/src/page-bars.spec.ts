@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { z } from "zod";
 import { chatMessageSchema } from "../../../libs/contracts/src/chat.js";
 import { meetupSeriesProposalPreviewSchema, meetupWriteResultSchema } from "../../../libs/contracts/src/meetup.js";
@@ -19,6 +19,7 @@ const signedOutPages = ["/sign-in", "/sign-up", "/forgot-password", "/reset-pass
 const redirects = ["/", "/staff", "/c/$slug/welcome", "/c/$slug/invitations", "/c/$slug/settings/profile-dates"];
 /** The frame around a community's pages. Nothing links to it, and it draws the place bar with no page inside. */
 const frames = ["/c/$slug"];
+const loadedMeetupTitle = "Confirmed garden walk";
 const pagesWithTrays = [
   "/c/$slug/meetups", "/c/$slug/meetups/new", "/c/$slug/meetups/$meetupId/edit",
   "/c/$slug/meetups/quick-invites", "/c/$slug/meetups/quick-invites/new",
@@ -71,6 +72,25 @@ async function inspect(page: Page) {
   };
 }
 
+/** Hold the first read behind a gate, then wait for the real agenda or Home content before measuring. */
+async function openWithLoadedMeetup(page: Page, address: string, api: string, meetup: Locator) {
+  const release = Promise.withResolvers<void>();
+  await page.route(api, async (route) => {
+    await release.promise;
+    await route.continue();
+  }, { times: 1 });
+  const requested = page.waitForRequest(api, { timeout: 10_000 });
+  const opening = page.goto(address);
+  try {
+    await requested;
+    await expect(meetup).toHaveCount(0);
+  } finally {
+    release.resolve();
+    await opening;
+  }
+  await expect(meetup).toBeVisible();
+}
+
 const sound = (wayOut: "back" | "community" | "brand") => ({
   shown: true, waysOut: [wayOut], backInPage: 0, height: 52, singleFeature: true, singleTray: true, trayClearsBar: true, small: [], overflow: 0,
 });
@@ -120,6 +140,8 @@ test("at 320px every page fits with one title, one way out, and room for its act
     const { revision } = meetupSeriesProposalPreviewSchema.parse(await write(page, "/meetups/series/preview", series));
     const occurrence = id(await write(page, "/meetups/series", { ...series, revision }));
     const { seriesId } = z.object({ seriesId: z.uuid() }).parse(await (await page.request.get(`${api}/meetups/${occurrence}`)).json());
+    const confirmed = id(await write(page, "/meetups", { ...meetup, title: loadedMeetupTitle }));
+    await write(page, `/meetups/${confirmed}/confirm`, { expectedVersion: 1 });
     const pageId = randomUUID();
     await write(page, "/settings/pages", { revision: 0, pages: [{ id: pageId, title: "House rules", body: "Close the gate." }] }, "put");
     const roster = memberAccessListSchema.parse(await (await page.request.get(`${api}/members/access`)).json());
@@ -148,12 +170,33 @@ test("at 320px every page fits with one title, one way out, and room for its act
         .replace("$slug", community.slug).replace("$reportId", path.startsWith("/staff") ? reports.staff : reports.community);
       expect(address, "every route parameter has real data here").not.toContain("$");
       await test.step(path, async () => {
-        await page.goto(address);
+        if (path === "/c/$slug/home") await openWithLoadedMeetup(page, address, `**${api}/home`,
+          page.getByRole("heading", { name: loadedMeetupTitle, exact: true }));
+        else if (path === "/communities/dashboard") await openWithLoadedMeetup(page, address, "**/api/me/communities/dashboard",
+          page.locator(`.agenda a[href="/c/${community.slug}/meetups/${confirmed}"]`));
+        else await page.goto(address);
         if (pagesWithTrays.includes(path)) await expect(page.locator("main .tray")).toBeVisible();
+        if (path === "/c/$slug/meetups/$meetupId") {
+          const tray = page.getByRole("region", { name: "Confirm meetup", exact: true });
+          await expect(tray.getByRole("button", { name: "Confirm meetup", exact: true })).toBeVisible();
+        }
         const wayOut = placePages.includes(path) ? "community" : brandPages.includes(path) ? "brand" : "back";
         expect.soft(await inspect(page), path).toEqual(sound(wayOut));
       });
     }
+    await alder.setViewportSize({ width: 320, height: 700 });
+    await test.step("a member's Meetup reply tray", async () => {
+      await alder.goto(`/c/${community.slug}/meetups/${ids.$meetupId}`);
+      const reply = alder.getByRole("region", { name: "Your reply", exact: true });
+      for (const name of ["Yes", "Maybe", "No"]) await expect(reply.getByRole("button", { name, exact: true })).toBeVisible();
+      expect(await inspect(alder)).toEqual(sound("back"));
+    });
+    await test.step("a member's ballot save tray", async () => {
+      await alder.goto(`/c/${community.slug}/meetups/ballots/${ids.$ballotId}`);
+      const vote = alder.getByRole("region", { name: "Save your times", exact: true });
+      await expect(vote.getByRole("button", { name: "Save my times", exact: true })).toBeVisible();
+      expect(await inspect(alder)).toEqual(sound("back"));
+    });
   } finally {
     await Promise.all([alderContext.close(), birchContext.close()]);
   }
