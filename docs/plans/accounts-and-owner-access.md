@@ -134,6 +134,14 @@ The contact address is privacy@folkstead.app. The owner chose to launch without
 the legal review decision 44 asks for and accepts that risk. Until Slice 3
 ships, the deletion page asks people to email privacy@folkstead.app.
 
+On Dec 19, 2026 the owner deferred the operator's legal name, the governing
+law and the effective date, since Folkstead has no real users yet. Until they
+are set, each legal page opens with a short notice that it is a draft for an
+early development preview, and names the operator neutrally, without
+placeholders or invented values. Filling them in and settling the decision 44
+legal review must happen before inviting real users
+([#411](https://github.com/folkstead/folkstead/issues/411)).
+
 **Outcome** Anyone, signed in or not, can read Folkstead's Terms, its Privacy
 Policy, and how to delete an account.
 

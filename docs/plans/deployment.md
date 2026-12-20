@@ -468,6 +468,11 @@ restart. Dev still deploys on merge.
   keep applying, and a dev demo reset touches only Folkstead's data.
 - Public uptime alerts for `folkstead.app` beyond the VPS heartbeats in Slice 5.
   The GCE VM's Cloud Monitoring does not reach the VPS.
+- Before inviting real users, fill the operator legal name, governing law and
+  effective date in `libs/contracts/src/legal.ts`, and settle the decision 44
+  legal review in [accounts and owner access](accounts-and-owner-access.md#slice-1--terms-privacy-and-deletion-pages)
+  ([#411](https://github.com/folkstead/folkstead/issues/411)). The owner
+  deferred them on Dec 19, 2026, so they don't block Slice 6.
 
 ## Considered and set aside
 
