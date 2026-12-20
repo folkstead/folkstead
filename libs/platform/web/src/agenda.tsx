@@ -71,18 +71,20 @@ function AgendaItem({ row: { title, link, community, detail, chip }, time }: { r
  * Events in the order given, grouped under a heading for each day in the viewer's zone. Each row has a time gutter, a title,
  * one supporting line, and at most one chip. Rows never have a date tile, because the heading gives the date.
  */
-export function Agenda({ rows, headingLevel = 3 }: { rows: readonly AgendaRow[]; headingLevel?: 3 | 4 }) {
+export function Agenda({ rows, headingLevel = 3, fullDates = false }: { rows: readonly AgendaRow[]; headingLevel?: 3 | 4; fullDates?: boolean }) {
   const id = useId();
   const zone = localZone();
   const now = useNow();
   const Heading = headingLevel === 3 ? "h3" : "h4";
+  const fullDate = fullDates ? new Intl.DateTimeFormat(undefined, { timeZone: zone, month: "short", day: "numeric", year: "numeric" }) : undefined;
   return (
     <div className="agenda">
       {groupByDay([...rows], zone, now).map(({ heading, date, rows: day }, index) => {
         const countdown = day[0] && formatCountdown(day[0].startAt, zone, now);
         return (
           <div className="agenda-day" key={index}>
-            <Heading id={`${id}-${index}`}>{heading} <small>{date}{countdown && ` \u00b7 ${countdown}`}</small></Heading>
+              <Heading id={`${id}-${index}`}>{heading} <small>{fullDate && day[0] ? fullDate.format(Date.parse(day[0].startAt)) : date}
+                {countdown && ` \u00b7 ${countdown}`}</small></Heading>
             <ul className="panel item-rows agenda-rows" aria-labelledby={`${id}-${index}`}>
               {day.map((row) => <AgendaItem key={row.id} row={row} time={<ClockTime at={row.startAt} zone={zone} />} />)}
             </ul>

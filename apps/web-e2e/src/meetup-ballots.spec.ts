@@ -1,17 +1,27 @@
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import { communitiesSchema } from "../../../libs/contracts/src/community.js";
-import { breadcrumbLink, createCommunity, invite, join, joinMeetup, setFeature, signUp } from "./fixtures.js";
+import { breadcrumbLink, createCommunity, invite, join, joinMeetup, setFeature, signUp, waitForAnimations } from "./fixtures.js";
 
 async function noHorizontalOverflow(page: Page) {
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+}
+
+function timeFields(page: Page, label: string) {
+  return page.getByRole("group", { name: label, exact: true });
+}
+
+async function fillTime(page: Page, label: string, date: string, time: string) {
+  const fields = timeFields(page, label);
+  await fields.getByLabel("Date", { exact: true }).fill(date);
+  await fields.getByLabel("Starts", { exact: true }).fill(time);
 }
 
 test("a member finds a time with a ballot, members choose, and the organizer proposes the chosen time", async ({ page, browser }) => {
   // A long journey across an owner, an organizer, a voter on a phone, and an outsider.
   test.setTimeout(150_000);
   const organizerContext = await browser.newContext({ timezoneId: "America/Los_Angeles" });
-  const voterContext = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, timezoneId: "Asia/Tokyo" });
+  const voterContext = await browser.newContext({ viewport: { width: 320, height: 844 }, isMobile: true, hasTouch: true, timezoneId: "Asia/Tokyo" });
   const outsiderContext = await browser.newContext();
   try {
     const organizer = await organizerContext.newPage();
@@ -35,25 +45,25 @@ test("a member finds a time with a ballot, members choose, and the organizer pro
     await findATime.focus();
     await organizer.keyboard.press("Enter");
     await expect(organizer.getByRole("heading", { name: "Find a Time", exact: true })).toBeVisible();
-    await expect(organizer.getByLabel("Third time", { exact: true })).toHaveCount(0);
+    await expect(timeFields(organizer, "Third time")).toHaveCount(0);
     await expect(organizer.getByLabel("Location", { exact: true })).toHaveCount(0);
     await organizer.getByLabel("Title", { exact: true }).fill("Garden supper");
     await organizer.getByLabel("Description", { exact: true }).fill("Pick every evening that works.");
-    await organizer.getByLabel("Duration (minutes)", { exact: true }).fill("90");
-    await organizer.getByLabel("Participation mode", { exact: true }).selectOption("hybrid");
+    await organizer.getByRole("button", { name: "1½ hr", exact: true }).click();
+    await organizer.getByRole("button", { name: "Both", exact: true }).click();
     await expect(organizer.getByText("The location and meeting link are entered when a time is chosen.")).toBeVisible();
     await expect(organizer.getByText(/not who chose it/)).toBeVisible();
-    await organizer.getByLabel("First time", { exact: true }).fill("2030-06-15T10:00");
-    await organizer.getByLabel("Second time", { exact: true }).fill("2030-06-16T10:00");
+    await fillTime(organizer, "First time", "2030-06-15", "10:00");
+    await fillTime(organizer, "Second time", "2030-06-16", "10:00");
     await organizer.getByRole("button", { name: "Add a third time", exact: true }).focus();
     await organizer.keyboard.press("Enter");
-    await expect(organizer.getByLabel("Third time", { exact: true })).toBeFocused();
-    await organizer.getByLabel("Third time", { exact: true }).fill("2030-06-16T10:00");
+    await expect(timeFields(organizer, "Third time").getByLabel("Date", { exact: true })).toBeFocused();
+    await fillTime(organizer, "Third time", "2030-06-16", "10:00");
     await organizer.getByRole("button", { name: "Share times", exact: true }).focus();
     await organizer.keyboard.press("Enter");
     await expect(organizer.getByText("Choose a different time for each option.", { exact: true })).toBeVisible();
     await expect(organizer.getByLabel("Title", { exact: true })).toHaveValue("Garden supper");
-    await organizer.getByLabel("Third time", { exact: true }).fill("2030-06-17T10:00");
+    await fillTime(organizer, "Third time", "2030-06-17", "10:00");
     await organizer.getByRole("button", { name: "Share times", exact: true }).focus();
     await organizer.keyboard.press("Enter");
     await expect(organizer.getByRole("heading", { name: "Garden supper", exact: true })).toBeVisible();
@@ -82,15 +92,18 @@ test("a member finds a time with a ballot, members choose, and the organizer pro
     await expect(boxes).toHaveCount(3);
     await expect(voter.getByTestId("ballot-option").first().locator("time")).toHaveCSS("font-size", "16px");
     await expect(voter.getByTestId("ballot-option").first().locator("time")).toHaveCSS("font-variant-numeric", "tabular-nums");
-    await expect(voter.getByRole("button", { name: "Save my times", exact: true })).toBeDisabled();
+    const votingTray = voter.getByRole("region", { name: "Save your times" });
+    const saveTimes = votingTray.getByRole("button", { name: "Save my times", exact: true });
+    await expect(votingTray).toHaveCSS("position", "fixed");
+    await expect(saveTimes).toBeDisabled();
     await boxes.nth(0).check();
     await boxes.nth(2).check();
-    await voter.getByRole("button", { name: "Save my times", exact: true }).click();
+    await saveTimes.click();
     await expect(voter.getByText("Times saved.", { exact: true })).toBeVisible();
     await expect(voter.getByText("You chose 2 times.", { exact: true })).toBeVisible();
     await boxes.nth(2).uncheck();
     await boxes.nth(1).check();
-    await voter.getByRole("button", { name: "Save my times", exact: true }).click();
+    await saveTimes.click();
     await expect(voter.getByText("Times saved.", { exact: true })).toBeVisible();
     await voter.reload();
     await expect(boxes.nth(0)).toBeChecked();
@@ -150,9 +163,14 @@ test("a member finds a time with a ballot, members choose, and the organizer pro
     // The create page and its errors fit a phone, including a repeated wall time.
     await voter.goto(ballotPath.replace(/\/ballots\/[0-9a-f-]{36}$/, "/find-a-time"));
     await expect(await breadcrumbLink(voter, "Back to Meetups")).toHaveAttribute("href", /\/meetups\?view=upcoming$/);
-    await voter.getByLabel("Planning zone", { exact: true }).fill("America/Los_Angeles");
+    await voter.getByRole("button", { name: /^Time zone/ }).click();
+    const zones = voter.getByRole("dialog", { name: "Time Zone" });
+    await waitForAnimations(zones);
+    await zones.getByRole("searchbox").fill("Los Angeles");
+    await zones.getByRole("button", { name: /^Los Angeles/ }).click();
+    await expect(zones).toHaveCount(0);
     await voter.getByRole("button", { name: "Add a third time", exact: true }).click();
-    await voter.getByLabel("First time", { exact: true }).fill("2030-11-03T01:30");
+    await fillTime(voter, "First time", "2030-11-03", "01:30");
     await expect(voter.getByLabel(/^Which time did you mean\? \(first time\)/)).toBeVisible();
     await voter.getByRole("button", { name: "Share times", exact: true }).click();
     await expect(voter.getByText("Enter a title.", { exact: true })).toBeVisible();

@@ -1,14 +1,16 @@
 import { Link, useRouter } from "@tanstack/react-router";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import type { Community } from "@folkstead/contracts/community";
 import { hasFeature } from "@folkstead/contracts/features";
 import { quickInviteSchema, quickInvitesSchema, quickInviteTimeAllowed } from "@folkstead/contracts/quick-invite";
 import type { QuickInvite, QuickInvites } from "@folkstead/contracts/quick-invite";
-import { Avatar, Button, Chip, EmptyState, Field, InlineError, PageHeader, SectionHeading } from "@folkstead/ui/controls";
+import { Avatar, Button, Chip, EmptyState, Field, InlineError, PageHeader, SectionHeading, Segmented } from "@folkstead/ui/controls";
 import { Icon } from "@folkstead/ui/icons";
+import { Tray } from "@folkstead/ui/tray";
 import { api, formatNearStart, NearTime, PageUnavailable, UnsavedContext, UpdateNotice, useLivePage, useRefreshedResource, useUnsaved } from "#platform/web";
 import "./meetups.css";
+import { joinStart, splitStart } from "./form-parts";
 import { meetupAncestors } from "./meetup-ancestors";
 import { formatMeetupStart } from "./meetup-time";
 import { QuickInviteInterest, useQuickInviteWrite } from "./quick-invite-interest";
@@ -48,8 +50,7 @@ export function QuickInviteList({ community, initial, view, messageAction }: {
   ];
   if (resource.unavailable) return <PageUnavailable />;
   return <UnsavedContext.Provider value={report}>
-    <PageHeader title="Quick Invites" eyebrow={community.name} ancestors={meetupAncestors(community.slug)}
-      actions={[{ label: "New quick invite", icon: "plus", variant: "primary", link: <Link to="/c/$slug/meetups/quick-invites/new" params={params} /> }]}>
+    <PageHeader title="Quick Invites" eyebrow={community.name} ancestors={meetupAncestors(community.slug)}>
       Find company for something starting in the next 24 hours.
     </PageHeader>
     <div className="stack">
@@ -60,14 +61,14 @@ export function QuickInviteList({ community, initial, view, messageAction }: {
       <InlineError>{resource.refreshError}</InlineError>
       {/* What a card said about an invite that has since left the list. */}
       {problem && !active.some(({ id }) => id === problem.inviteId) && <InlineError>{problem.message}</InlineError>}
-      {view === "active" ? active.length ? active.map((invite) => (
-        <InviteCard key={invite.id} community={community} invite={invite} refresh={resource.refresh}
+      {view === "active" ? active.length ? <ul className="panel meetup-side-list" aria-label="Active invites">{active.map((invite) => (
+        <li key={invite.id}><InviteCard community={community} invite={invite} refresh={resource.refresh}
           onSaved={(saved) => {
             setProblem(undefined);
             resource.replace((shown) => ({ ...shown, active: shown.active.map((item) => item.id === saved.id ? saved : item) }));
           }}
-          onProblem={(message) => setProblem({ inviteId: invite.id, message })} {...(messageAction && { messageAction })} />
-      )) : <EmptyState title="No active invites">Invite someone to join you in the next 24 hours.</EmptyState>
+          onProblem={(message) => setProblem({ inviteId: invite.id, message })} {...(messageAction && { messageAction })} /></li>
+      ))}</ul> : <EmptyState title="No active invites">Invite someone to join you in the next 24 hours.</EmptyState>
         : history.length ? <section className="panel stack-tight"><SectionHeading><h2>History</h2></SectionHeading>
           <ul className="item-rows">{history.map((invite) => <li key={invite.id} className="row spread">
             <div className="stack-tight">
@@ -78,6 +79,9 @@ export function QuickInviteList({ community, initial, view, messageAction }: {
           </li>)}</ul>
         </section> : <EmptyState title="No past invites">Invites appear here when they end or are cancelled.</EmptyState>}
     </div>
+    <Tray label="Create a quick invite" className="meetup-create-tray">
+      <Button asChild><Link to="/c/$slug/meetups/quick-invites/new" params={params}><Icon name="plus" />New quick invite</Link></Button>
+    </Tray>
     <UpdateNotice message="These invites were updated." resource={resource} focusAfter={views} />
   </UnsavedContext.Provider>;
 }
@@ -92,8 +96,13 @@ export function QuickInviteDetails({ community, initial, messageAction }: {
   });
   const { report } = useLivePage("quick-invites", resource);
   if (resource.unavailable) return <PageUnavailable />;
+  const start = new Date(resource.data.startAt);
   return <UnsavedContext.Provider value={report}>
-    <PageHeader title={resource.data.title} eyebrow={community.name} ancestors={ancestors(community.slug)} />
+    <PageHeader title={resource.data.title} eyebrow={community.name} ancestors={ancestors(community.slug)}
+      lead={<div className="calendar-tile calendar-tile--lg" aria-hidden="true">
+        <span className="calendar-tile-month">{start.toLocaleDateString(undefined, { month: "short" })}</span>
+        <span className="calendar-tile-day">{start.toLocaleDateString(undefined, { day: "numeric" })}</span>
+      </div>} />
     <InviteCard community={community} invite={resource.data} detail refresh={resource.refresh} onSaved={(saved) => resource.replace(() => saved)}
       {...(messageAction && { messageAction })} />
     <InlineError>{resource.refreshError}</InlineError>
@@ -125,18 +134,24 @@ function InviteCard({ community, invite, detail = false, refresh, onSaved, onPro
   };
   useUnsaved(confirming && invite.isOrganizer && current === "active", action.pending);
 
-  return <article className="panel stack-tight">
-    <div className="row spread">
-      {!detail && <h2 className="reading-text"><Link to="/c/$slug/meetups/quick-invites/$inviteId" params={{ slug, inviteId: invite.id }}>{invite.title}</Link></h2>}
-      {current !== "active" ? <InviteStatus status={current} />
-        : <Chip tone={invite.isOrganizer ? "accent" : undefined}>{invite.isOrganizer ? "Your invite" : invite.interestCount + " interested"}</Chip>}
+  const interest = <QuickInviteInterest community={community} invite={invite} onChanged={onSaved} onStale={stale}
+    {...(messageAction && { messageAction })} />;
+  return <article className={detail ? "stack meetup-side-detail" : "stack-tight meetup-side-card"}>
+    {!detail && <h2 className="reading-text"><Link className="item-title" to="/c/$slug/meetups/quick-invites/$inviteId" params={{ slug, inviteId: invite.id }}>{invite.title}</Link></h2>}
+    <div className={detail ? "panel stack-tight" : "stack-tight"}>
+      <div>
+        {current !== "active" ? <InviteStatus status={current} />
+          : <Chip tone={invite.isOrganizer ? "accent" : undefined}>{invite.isOrganizer ? "Your invite" : invite.interestCount + " interested"}</Chip>}
+      </div>
+      <p className="row"><Icon name="clock" size={16} />{detail
+        ? <time dateTime={invite.startAt}>{formatMeetupStart(invite.startAt)}</time>
+        : <NearTime at={invite.startAt} format={formatNearStart} />}</p>
+      {current === "active" && <>
+        <p className="reading-text">{quickInviteLocation(invite)}</p>
+        <p className="meta">Organized by {invite.isOrganizer ? "you" : invite.organizer.displayName} · Closes at the start time</p>
+      </>}
     </div>
-    <p className="row"><Icon name="clock" size={16} />{detail
-      ? <time dateTime={invite.startAt}>{formatMeetupStart(invite.startAt)}</time>
-      : <NearTime at={invite.startAt} format={formatNearStart} />}</p>
     {current === "active" && <>
-      <p className="reading-text">{quickInviteLocation(invite)}</p>
-      <p className="meta">Organized by {invite.isOrganizer ? "you" : invite.organizer.displayName} · Closes at the start time</p>
       {invite.isOrganizer ? <>
         <section className="stack-tight">
           <SectionHeading count={{ value: invite.interestCount, label: `${invite.interestCount} interested` }}>
@@ -169,8 +184,7 @@ function InviteCard({ community, invite, detail = false, refresh, onSaved, onPro
           </div>
           <InlineError>{action.status.message}</InlineError>
         </div>}
-      </> : <QuickInviteInterest community={community} invite={invite} onChanged={onSaved}
-        onStale={stale} {...(messageAction && { messageAction })} />}
+      </> : detail ? <Tray label="Your interest">{interest}</Tray> : interest}
     </>}
   </article>;
 }
@@ -179,11 +193,13 @@ function localDate(value: Date) {
   return new Date(value.getTime() - value.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
 }
 
-interface InviteDraft { title: string; start: string; online: boolean; place: string; address: string }
+interface InviteDraft { title: string; date: string; time: string; online: boolean; place: string; address: string }
+
+const inviteModes = [{ value: "in-person", label: "In person" }, { value: "online", label: "Online" }] as const;
 
 function makeDraft(invite?: QuickInvite): InviteDraft {
   return {
-    title: invite?.title ?? "", start: localDate(invite ? new Date(invite.startAt) : new Date(Date.now() + 3_600_000)),
+    title: invite?.title ?? "", ...splitStart(localDate(invite ? new Date(invite.startAt) : new Date(Date.now() + 3_600_000))),
     online: invite?.mode === "online", place: invite?.place ?? "", address: invite?.address ?? "",
   };
 }
@@ -191,7 +207,8 @@ function makeDraft(invite?: QuickInvite): InviteDraft {
 /** The draft moved to the latest saved invite: fields the member changed keep their text, and the rest follow. */
 function rebase(draft: InviteDraft, base: InviteDraft, latest: InviteDraft): InviteDraft {
   const field = <Key extends keyof InviteDraft>(key: Key) => draft[key] === base[key] ? latest[key] : draft[key];
-  return { title: field("title"), start: field("start"), online: field("online"), place: field("place"), address: field("address") };
+  const start = draft.date === base.date && draft.time === base.time ? latest : draft;
+  return { title: field("title"), date: start.date, time: start.time, online: field("online"), place: field("place"), address: field("address") };
 }
 
 const sameDraft = (one: InviteDraft, other: InviteDraft) => JSON.stringify(one) === JSON.stringify(other);
@@ -221,6 +238,12 @@ export function QuickInviteForm({ community, latest, refresh, refreshError = "" 
   const [draft, setDraft] = useState(base.draft);
   const [kept, setKept] = useState(false);
   const [startError, setStartError] = useState("");
+  const form = useRef<HTMLFormElement>(null);
+  useEffect(() => {
+    if (!action.pending && Object.keys(action.status.fields).length) {
+      form.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+    }
+  }, [action.pending, action.status.fields]);
   const now = useInviteTime(latest ? [latest] : []);
   const params = { slug: community.slug };
   const { online } = draft;
@@ -240,9 +263,10 @@ export function QuickInviteForm({ community, latest, refresh, refreshError = "" 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (action.pending || action.uncertain) return;
-    const start = new Date(draft.start);
+    const start = new Date(joinStart(draft));
     if (!quickInviteTimeAllowed(start.getTime(), Date.now())) {
       setStartError("Choose a start time in the next 24 hours.");
+      form.current?.querySelector<HTMLElement>('[name="time"]')?.focus();
       return;
     }
     setStartError("");
@@ -263,17 +287,21 @@ export function QuickInviteForm({ community, latest, refresh, refreshError = "" 
     <PageHeader plain title={latest ? "Edit Quick Invite" : "New Quick Invite"} eyebrow={community.name} ancestors={ancestors(params.slug)}>
       Choose a start time in the next 24 hours.
     </PageHeader>
-    {isClosed ? <EmptyState title="This invite is unavailable for editing." /> : <form className="panel form-stack" onSubmit={submit} aria-busy={action.pending || undefined}>
+    {isClosed ? <EmptyState title="This invite is unavailable for editing." /> : <form ref={form} className="form-stack meetup-form" onSubmit={submit} aria-busy={action.pending || undefined}
+      data-release-editing={edited || action.pending || action.uncertain || undefined}>
       <fieldset className="form-stack meetup-fieldset" disabled={action.pending || action.uncertain}>
         <Field label="Title" error={action.status.fields.title?.[0]} controlProps={{
           name: "title", value: draft.title, required: true, maxLength: 120, placeholder: "Coffee in an hour?", onChange: (event) => change({ title: event.target.value }),
         }} />
-        <Field label="Start time" error={startError || action.status.fields.startAt?.[0]} controlProps={{
-          name: "start", type: "datetime-local", required: true, value: draft.start, onChange: (event) => change({ start: event.target.value }),
-        }} />
-        <Field label="Where" as="select" controlProps={{ value: online ? "online" : "in-person", onChange: (event) => change({ online: event.target.value === "online" }),
-          children: <><option value="in-person">In person</option><option value="online">Online</option></>,
-        }} />
+        <div className="meetup-start">
+          <Field label="Date" controlProps={{
+            name: "date", type: "date", required: true, value: draft.date, onChange: (event) => change({ date: event.target.value }),
+          }} />
+          <Field label="Starts" error={startError || action.status.fields.startAt?.[0]} controlProps={{
+            name: "time", type: "time", required: true, value: draft.time, onChange: (event) => change({ time: event.target.value }),
+          }} />
+        </div>
+        <Segmented label="Where" value={online ? "online" : "in-person"} options={inviteModes} onChange={(mode) => change({ online: mode === "online" })} />
         <div hidden={online} className="stack-tight">
           <Field label="Place name" error={action.status.fields.place?.[0]} controlProps={{
             name: "place", value: draft.place, maxLength: 200, onChange: (event) => change({ place: event.target.value }),
@@ -286,14 +314,17 @@ export function QuickInviteForm({ community, latest, refresh, refreshError = "" 
       </fieldset>
       <p className="hint">Members of {community.name} will see this invite on Home{hasFeature(community, "chat") ? " and in Community Chat" : ""}. It closes at the start time.</p>
       <div role="status">{kept && <p className="hint">Showing the latest invite with your unsaved changes.</p>}</div>
-      <InlineError>{action.status.message}</InlineError>
-      <InlineError>{refreshError}</InlineError>
-      <div className="row">
-        {action.uncertain
-          ? <Button type="button" disabled={action.pending} pending={action.pending} onClick={() => void action.retry()}>Retry save</Button>
-          : <Button type="submit" disabled={action.pending} pending={action.pending}>{latest ? "Save changes" : "Post invite"}</Button>}
-        <Button asChild variant="quiet"><Link to="/c/$slug/meetups/quick-invites" params={params}>Cancel</Link></Button>
-      </div>
+      <Tray label={latest ? "Save this invite" : "Post this invite"} className="meetup-tray">
+        <InlineError>{action.status.message}</InlineError>
+        <InlineError>{refreshError}</InlineError>
+        <div className="meetup-tray-row">
+          <p className="meetup-tray-summary">{online ? "Online" : "In person"}</p>
+          {action.uncertain
+            ? <Button type="button" disabled={action.pending} pending={action.pending} onClick={() => void action.retry()}>Retry save</Button>
+            : <Button type="submit" disabled={action.pending} pending={action.pending}>{latest ? "Save changes" : "Post invite"}</Button>}
+          <Button asChild variant="quiet"><Link to="/c/$slug/meetups/quick-invites" params={params}>Cancel</Link></Button>
+        </div>
+      </Tray>
     </form>}
   </>;
 }

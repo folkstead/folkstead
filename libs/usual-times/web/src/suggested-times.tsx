@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import { suggestedTimesSchema, usualDays, usualPartDefaultStart } from "#usual-times/contracts";
 import type { SuggestedTimes as SuggestedTimesData, UsualDay, UsualPart } from "#usual-times/contracts";
-import { Button } from "@folkstead/ui/controls";
 import { api, communityPath } from "#platform/web";
 
 const dayNames: Record<UsualDay, string> = {
@@ -69,28 +68,27 @@ export function SuggestedTimes({ communityId, planningZone, disabled, actionLabe
   if (!data) return null;
   const zone = planningZone.trim();
   return (
-    <div className="suggested-times" role="group" aria-label="Suggested times">
-      <div className="stack-tight">
-        <h3>Suggested times</h3>
-        <p className="hint">From the usual times {data.membersShared} of {data.membersTotal} members have shared.</p>
-      </div>
-      <ul className="suggested-list">
+    <div className="suggested-times suggested-times--cards" role="group" aria-label="Suggested times">
+      <h3>Suggested times</h3>
+      <ul className="suggested-cards">
         {data.suggestions.map(({ day, part, suits }) => {
           const label = suggestedLabel(day, part);
           const start = suggestedLocalStart(day, part, zone);
           return (
-            <li key={day + part} className="suggested-row">
-              <span className="stack-tight suggested-what">
-                <span className="suggested-label">{label}</span>
-                <span className="hint">Suits {suits} of {data.membersShared}</span>
-              </span>
-              <Button type="button" variant="secondary" aria-label={actionLabel + " " + label}
+            <li key={day + part}>
+              <button type="button" className="suggested-card" aria-label={actionLabel + " " + label}
+                aria-pressed={usedStarts.includes(start)}
                 disabled={disabled || full === true || usedStarts.includes(start)}
-                onClick={() => setAnnouncement(onUse(start, label))}>{actionLabel}</Button>
+                onClick={() => setAnnouncement(onUse(start, label))}>
+                <span className="suggested-card-label">{label}</span>{" "}
+                <span className="meta">Suits {suits} of {data.membersShared}</span>
+                <span className="suggested-share" aria-hidden="true"><span style={{ width: `${100 * suits / data.membersShared}%` }} /></span>
+              </button>
             </li>
           );
         })}
       </ul>
+      <p className="hint">From the usual times {data.membersShared} of {data.membersTotal} members have shared.</p>
       {full && fullHint && <p className="hint">{fullHint}</p>}
       <p className={announcement ? "hint" : "sr-only"} role="status">{announcement}</p>
     </div>

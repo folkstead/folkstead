@@ -66,6 +66,9 @@ for (const width of [320, 1280]) {
       await organizer.goto(root + "/meetups");
       await organizer.getByRole("link", { name: "Quick Invites", exact: true }).click();
       await expect(organizer.getByRole("heading", { name: "No active invites" })).toBeVisible();
+      const createTray = organizer.getByRole("region", { name: "Create a quick invite" });
+      await expect(createTray).toHaveCSS("position", width === 320 ? "fixed" : "static");
+      await expect(createTray.getByRole("link", { name: "New quick invite" })).toBeVisible();
       await organizer.getByRole("link", { name: "History", exact: true }).click();
       await expect(organizer.getByRole("link", { name: "Tea in an hour?", exact: true })).toBeVisible();
       await expect(organizer.getByText("Cancelled", { exact: true })).toBeVisible();

@@ -17,6 +17,7 @@ function suggestedMock(suggested: () => Response) {
 }
 
 const startOf = (selector: string) => element(selector, HTMLInputElement).value;
+const ballotStart = (position: number) => [startOf(`[name=date${position}]`), startOf(`[name=time${position}]`)].join("T");
 
 it("adds suggested times to Find a Time rows, then to a new row, and stops when all three are filled or already used", async () => {
   suggestedMock(() => Response.json(suggestedFixture));
@@ -25,21 +26,21 @@ it("adds suggested times to Find a Time rows, then to a new row, and stops when 
   expect(group.textContent).toContain("From the usual times 2 of 3 members have shared.");
   expect(group.textContent).toContain("Suits 2 of 2");
   await interact(() => container.querySelector<HTMLButtonElement>("button[aria-label='Add Thursday evening']")?.click());
-  expect(startOf("[name=localStart1]")).toMatch(/^\d{4}-\d{2}-\d{2}T18:30$/);
-  expect(startOf("[name=localStart2]")).toBe("");
+  expect(ballotStart(1)).toMatch(/^\d{4}-\d{2}-\d{2}T18:30$/);
+  expect(ballotStart(2)).toBe("T");
   expect(group.querySelector("[role=status]")?.textContent).toBe("Thursday evening added as the first time.");
   expect(container.querySelector<HTMLButtonElement>("button[aria-label='Add Thursday evening']")?.disabled).toBe(true);
   await interact(() => container.querySelector<HTMLButtonElement>("button[aria-label='Add Monday morning']")?.click());
-  expect(startOf("[name=localStart2]")).toMatch(/T10:00$/);
-  expect(container.querySelector("[name=localStart3]")).toBeNull();
+  expect(ballotStart(2)).toMatch(/T10:00$/);
+  expect(container.querySelector("[name=date3]")).toBeNull();
   await interact(() => container.querySelector<HTMLButtonElement>("button[aria-label='Add Saturday afternoon']")?.click());
-  expect(startOf("[name=localStart3]")).toMatch(/T14:00$/);
+  expect(ballotStart(3)).toMatch(/T14:00$/);
   expect(group.querySelector("[role=status]")?.textContent).toBe("Saturday afternoon added as the third time.");
   expect(container.textContent).toContain("All three times are filled. Clear one to add a suggestion.");
   expect([...group.querySelectorAll("button")].every((control) => control.disabled)).toBe(true);
-  await interact(() => write("[name=localStart2]", ""));
+  await interact(() => { write("[name=date2]", ""); write("[name=time2]", ""); });
   expect(container.textContent).not.toContain("All three times are filled.");
-  await interact(() => write("[name=localStart1]", "2030-06-15T10:00"));
+  await interact(() => { write("[name=date1]", "2030-06-15"); write("[name=time1]", "10:00"); });
   expect(container.querySelector<HTMLButtonElement>("button[aria-label='Add Thursday evening']")?.disabled).toBe(false);
 });
 
@@ -67,7 +68,7 @@ it("shows no suggestions in either form when nobody has shared or the request fa
   suggestedMock(() => Response.json({ membersTotal: 2, membersShared: 0, suggestions: [] }));
   await visit(findUrl);
   expect(container.querySelector("[aria-label='Suggested times']")).toBeNull();
-  expect(container.querySelector("[name=localStart1]")).not.toBeNull();
+  expect(container.querySelector("[name=date1]")).not.toBeNull();
   await visitAnother("/c/" + first.slug + "/meetups/new");
   expect(container.querySelector("[aria-label='Suggested times']")).toBeNull();
   suggestedMock(() => new Response(null, { status: 500 }));

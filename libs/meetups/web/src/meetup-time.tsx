@@ -106,10 +106,14 @@ export function nextMeetupTime(source: NextMeetupSource, now = Date.now()) {
 
 type StatusSource = Times & Pick<MeetupSummary, "status" | "mode">;
 
-function MeetupStatusChip({ meetup }: { meetup: StatusSource }) {
-  const status = meetup.status === "cancelled" ? "Cancelled"
+export function meetupStatusLabel(meetup: StatusSource) {
+  return meetup.status === "cancelled" ? "Cancelled"
     : meetup.status === "confirmed" ? meetupCompleted(meetup) ? "Completed" : "Confirmed"
     : Date.parse(meetup.startAt) <= Date.now() ? "Unconfirmed" : "Proposed";
+}
+
+export function MeetupStatusChip({ meetup }: { meetup: StatusSource }) {
+  const status = meetupStatusLabel(meetup);
   const tone = status === "Confirmed" ? "success" : status === "Cancelled" ? "danger" : undefined;
   return <Chip tone={tone}>{status}</Chip>;
 }

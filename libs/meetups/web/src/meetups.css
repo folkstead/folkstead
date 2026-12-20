@@ -175,10 +175,21 @@
 .meetup-fieldset > legend { margin-bottom: var(--field-gap); }
 .meetup-form-group { border-top: 1px solid var(--border); padding-top: var(--space-4); }
 .meetup-form-group:first-child { border-top: 0; padding-top: 0; }
-.ballot-options { display: grid; }
-.ballot-options > li { display: grid; gap: var(--space-2); padding-block: var(--space-2); overflow-wrap: anywhere; }
+.meetup-create-tray { display: flex; justify-content: flex-end; }
+.panel.meetup-side-list { margin: 0; padding: 0; list-style: none; }
+.meetup-side-list > li { padding: var(--space-3); }
+.meetup-side-list > li + li { border-top: 1px solid var(--border); }
+.meetup-side-card, .meetup-side-detail { overflow-wrap: anywhere; }
+.meetup-side-card h2 a { display: inline-flex; align-items: center; min-height: 44px; }
+.ballot-options { display: grid; padding: 0; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--card); }
+.ballot-options > li { display: grid; gap: var(--space-2); padding: var(--space-2) var(--space-3); overflow-wrap: anywhere; }
 .ballot-options > li + li { border-top: 1px solid var(--border); }
-.ballot-options label input { margin-top: 2px; }
+.ballot-options label { padding-inline: var(--space-2); border-radius: var(--radius-md); }
+.ballot-options label:has(input:checked) { background: var(--secondary); }
+.ballot-options label input { flex: none; margin-top: 2px; }
+@media (max-width: 620px) {
+  .meetup-create-tray > .button { width: 100%; }
+}
 .ballot-rows .chip { justify-self: start; }
 .meetup-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-4); align-items: start; }
 .decline-totals { display: grid; gap: var(--space-2); }

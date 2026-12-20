@@ -33,3 +33,10 @@ it("says replies need renewal, or may need it where a Yes can stand", () => {
   expect(container.textContent).toContain("1 reply may need to be renewed.");
   expect(container.textContent).toContain("2 replies need to be renewed.");
 });
+
+it("shows the full date on both sides of a time change", () => {
+  show(date(0, 1, false));
+  const times = [...container.querySelectorAll("time")];
+  expect(times.map((time) => time.dateTime)).toEqual(["2040-06-15T17:00:00.000Z", "2040-06-15T18:00:00.000Z"]);
+  for (const time of times) expect(time.textContent).toContain("2040");
+});

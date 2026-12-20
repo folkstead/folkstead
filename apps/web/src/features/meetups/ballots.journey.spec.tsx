@@ -37,6 +37,18 @@ function alertTexts() {
   return Array.from(container.querySelectorAll("main [role=alert]"), (item) => item.textContent);
 }
 
+async function chooseLosAngeles() {
+  await interact(() => element(".meetup-row", HTMLButtonElement).click());
+  await interact(() => Array.from(document.querySelectorAll<HTMLButtonElement>("dialog .sheet-rows button"))
+    .find((control) => control.textContent?.startsWith("Los Angeles"))?.click());
+  expect(container.querySelector(".meetup-row")?.textContent).toContain("Los Angeles");
+}
+
+function writeTime(position: number, date: string, time: string) {
+  write(`[name=date${position}]`, date);
+  write(`[name=time${position}]`, time);
+}
+
 function ballotWrites(fetcher: ReturnType<typeof mockApi>, path: string) {
   return fetcher.mock.calls.filter(([url, init]) => url === path && init?.method !== undefined && init.method !== "GET").map(([, init]) => init);
 }
@@ -64,27 +76,28 @@ it("reports every Find a Time problem at once, preserves input, and requires a c
   const fetcher = ballotMock(() => ballotFixture);
   await visit(findUrl);
   expect(container.querySelector("h1")?.textContent).toBe("Find a Time");
-  expect(Array.from(container.querySelectorAll("form label"), (label) => label.textContent)).toEqual(expect.arrayContaining(["First time", "Second time"]));
-  expect(container.querySelector("[name=localStart3]")).toBeNull();
+  expect(Array.from(container.querySelectorAll("form legend"), (legend) => legend.textContent)).toEqual(expect.arrayContaining(["First time", "Second time"]));
+  expect(container.querySelector("[name=date3]")).toBeNull();
   expect(container.querySelector("[name=location]")).toBeNull();
   expect(container.querySelector("[name=meetingUrl]")).toBeNull();
+  await chooseLosAngeles();
   await interact(() => {
-    write("[name=planningZone]", "America/Los_Angeles");
-    write("[name=localStart1]", "2020-01-01T10:00");
-    write("[name=localStart2]", "2030-03-10T02:30");
+    writeTime(1, "2020-01-01", "10:00");
+    writeTime(2, "2030-03-10", "02:30");
   });
   await interact(submit);
   expect(alertTexts()).toEqual(expect.arrayContaining(["Enter a title.", "Choose a future time.", "This time does not exist on this date in this time zone. Choose another time."]));
-  expect(element("[name=localStart1]", HTMLInputElement).value).toBe("2020-01-01T10:00");
-  expect(element("[name=localStart2]", HTMLInputElement).getAttribute("aria-invalid")).toBe("true");
+  expect(element("[name=date1]", HTMLInputElement).value).toBe("2020-01-01");
+  expect(element("[name=time1]", HTMLInputElement).value).toBe("10:00");
+  expect(element("[name=time2]", HTMLInputElement).getAttribute("aria-invalid")).toBe("true");
   await interact(() => {
     write("[name=title]", ballotFixture.title);
-    write("[name=localStart1]", "2030-06-15T10:00");
-    write("[name=localStart2]", "2030-06-15T10:00");
+    writeTime(1, "2030-06-15", "10:00");
+    writeTime(2, "2030-06-15", "10:00");
   });
   await interact(submit);
   expect(alertTexts()).toContain("Choose a different time for each option.");
-  await interact(() => write("[name=localStart2]", "2030-11-03T01:30"));
+  await interact(() => writeTime(2, "2030-11-03", "01:30"));
   const choice = element("[name=utcOffsetMinutes2]", HTMLSelectElement);
   expect(Array.from(choice.options, (option) => option.textContent)).toEqual(["Choose a time", "Earlier (UTC−07:00)", "Later (UTC−08:00)"]);
   await interact(submit);
@@ -99,20 +112,20 @@ it("shares a three-time ballot, explains privacy and join details, and opens the
   const fetcher = ballotMock(() => ballotFixture);
   const app = await visit(findUrl);
   await interact(() => button("Add a third time")?.click());
-  expect(element("[name=localStart3]", HTMLInputElement)).toBeDefined();
+  expect(element("[name=date3]", HTMLInputElement)).toBeDefined();
   expect(button("Add a third time")).toBeUndefined();
   await interact(() => button("Remove third time")?.click());
-  expect(container.querySelector("[name=localStart3]")).toBeNull();
+  expect(container.querySelector("[name=date3]")).toBeNull();
   await interact(() => button("Add a third time")?.click());
+  await chooseLosAngeles();
   await interact(() => {
     write("[name=title]", ballotFixture.title);
     write("[name=description]", ballotFixture.description);
-    write("[name=durationMinutes]", "90");
-    write("[name=planningZone]", "America/Los_Angeles");
-    write("[name=localStart1]", "2030-06-15T10:00");
-    write("[name=localStart2]", "2030-06-16T10:00");
-    write("[name=localStart3]", "2030-06-17T10:00");
-    select("mode", "hybrid");
+    button("1½ hr")?.click();
+    writeTime(1, "2030-06-15", "10:00");
+    writeTime(2, "2030-06-16", "10:00");
+    writeTime(3, "2030-06-17", "10:00");
+    button("Both")?.click();
   });
   expect(container.textContent).toMatch(/location and meeting link are entered when a time is chosen/i);
   expect(container.textContent).toMatch(/how many members can make each time, not who chose it/i);
@@ -140,18 +153,19 @@ it("shows server time errors beside the times, keeps the input, and retries a lo
     return Response.json({ id: ballotId, meetupId: null });
   });
   await visit(findUrl);
+  await chooseLosAngeles();
   await interact(() => {
     write("[name=title]", ballotFixture.title);
-    write("[name=planningZone]", "America/Los_Angeles");
-    write("[name=localStart1]", "2030-06-15T10:00");
-    write("[name=localStart2]", "2030-06-16T10:00");
+    writeTime(1, "2030-06-15", "10:00");
+    writeTime(2, "2030-06-16", "10:00");
   });
   await interact(submit);
   expect(container.querySelector('[data-testid="ballot-times"] [role=alert]')?.textContent).toBe("Choose future start times.");
   expect(element("[name=title]", HTMLInputElement).value).toBe(ballotFixture.title);
   await interact(submit);
   expect(container.textContent).toMatch(/save may have gone through/i);
-  expect(element("[name=localStart2]", HTMLInputElement).value).toBe("2030-06-16T10:00");
+  expect(element("[name=date2]", HTMLInputElement).value).toBe("2030-06-16");
+  expect(element("[name=time2]", HTMLInputElement).value).toBe("10:00");
   await interact(submit);
   const calls = ballotWrites(fetcher, ballotsBase);
   expect(calls).toHaveLength(3);
@@ -216,7 +230,7 @@ it("keeps a member's selection when their response changed elsewhere and saves a
   await interact(() => ballotBoxes()[0]?.click());
   detail = { ...detail, ownResponse: { optionIds: [optionB], version: 3 } };
   await interact(() => button("Save my times")?.click());
-  expect(container.querySelector('[role="alert"]')?.textContent).toMatch(/save again/i);
+  expect(container.querySelector('.tray[aria-label="Save your times"] [role="alert"]')?.textContent).toMatch(/save again/i);
   expect(fetcher.mock.calls.filter(([url, init]) => url === ballotApi && init?.method === undefined).length).toBeGreaterThanOrEqual(2);
   expect(ballotBoxes().map((box) => box.checked)).toEqual([true, false, false]);
   expect(button("Save my times")?.disabled).toBe(false);

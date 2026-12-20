@@ -291,6 +291,6 @@ describe("planning a Meetup in the community's zone", () => {
   it("starts a new time ballot in the community zone", async () => {
     mockApi({});
     await visit("/c/sunday-table/meetups/find-a-time");
-    expect(container.querySelector<HTMLInputElement>("[name=planningZone]")?.value).toBe("Pacific/Auckland");
+    expect(container.querySelector(".meetup-row")?.textContent).toBe("Time zone Auckland");
   });
 });

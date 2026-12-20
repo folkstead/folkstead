@@ -72,7 +72,7 @@ describe("SuggestedTimes", () => {
     expect(container.innerHTML).toBe("");
   });
 
-  it("shows the counts line and one row per suggestion", async () => {
+  it("shows the counts line and one selectable card per suggestion", async () => {
     respond.mockResolvedValueOnce(Response.json(data));
     await render();
     expect(respond.mock.calls[0]?.[0]).toBe("/api/communities/c%201/suggested-times");
@@ -81,8 +81,8 @@ describe("SuggestedTimes", () => {
     expect(group?.querySelector("h3")?.textContent).toBe("Suggested times");
     expect(group?.textContent).toContain("From the usual times 2 of 3 members have shared.");
     const rows = [...container.querySelectorAll("li")].map((row) => row.textContent);
-    expect(rows).toEqual(["Thursday eveningSuits 2 of 2Add", "Monday morningSuits 1 of 2Add"]);
-    expect(button("Add Thursday evening").textContent).toBe("Add");
+    expect(rows).toEqual(["Thursday evening Suits 2 of 2", "Monday morning Suits 1 of 2"]);
+    expect(button("Add Thursday evening").classList.contains("suggested-card")).toBe(true);
   });
 
   it("reports the computed start and announces the result", async () => {
@@ -102,6 +102,7 @@ describe("SuggestedTimes", () => {
     expect(button("Add Monday morning").disabled).toBe(true);
     await render({ communityId: "c5", usedStarts: [suggestedLocalStart("thu", "evening", "UTC")] });
     expect(button("Add Thursday evening").disabled).toBe(true);
+    expect(button("Add Thursday evening").getAttribute("aria-pressed")).toBe("true");
     expect(button("Add Monday morning").disabled).toBe(false);
   });
 });

@@ -1,20 +1,22 @@
 import { Link, useRouter } from "@tanstack/react-router";
-import { useContext, useEffect, useMemo, useRef, useState } from "react";
+import { useContext, useEffect, useId, useMemo, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { z } from "zod";
 import type { Community } from "@folkstead/contracts/community";
 import { meetupModeSchema, meetupTimeOptions } from "@folkstead/contracts/meetup";
 import type { CreateMeetup } from "@folkstead/contracts/meetup";
 import { createMeetupBallotSchema, meetupBallotMaxOptions } from "#meetups/contracts";
-import { Button, Field, InlineError, PageHeader, SectionHeading } from "@folkstead/ui/controls";
+import { Button, Field, InlineError, PageHeader, SectionHeading, Segmented } from "@folkstead/ui/controls";
+import { Tray } from "@folkstead/ui/tray";
 import { meetupAncestors } from "./meetup-ancestors";
-import { NoticeContext } from "#platform/web";
+import { knowsTimeZone, NoticeContext, sameTimeZone, TimeZoneSheet, timeZoneCity, usableTimeZone } from "#platform/web";
 import { SuggestedTimes } from "#usual-times/web";
 import { modeLabels } from "./meetup-time";
 import { ballotPath, useMeetupWrite } from "./resource";
 import { resolvedOffset, timeProblem, WhichTimeField } from "./time-choice";
+import { DurationField, joinStart, SheetRow, splitStart } from "./form-parts";
 
-type TimeDraft = { localStart: string; utcOffsetMinutes: number | null };
+type TimeDraft = ReturnType<typeof splitStart> & { utcOffsetMinutes: number | null };
 type Draft = {
   title: string;
   description: string;
@@ -25,6 +27,8 @@ type Draft = {
 };
 
 const timeLabels = ["First time", "Second time", "Third time"];
+const emptyTime: TimeDraft = { date: "", time: "", utcOffsetMinutes: null };
+const modeChoices = meetupModeSchema.options.map((value) => ({ value, label: value === "hybrid" ? "Both" : modeLabels[value] }));
 const joinHints = {
   "in-person": "The location is entered when a time is chosen.",
   online: "The meeting link is entered when a time is chosen.",
@@ -34,7 +38,7 @@ const joinHints = {
 function makeDraft(communityZone: string): Draft {
   return {
     title: "", description: "", planningZone: communityZone, durationMinutes: "60", mode: "in-person",
-    times: [{ localStart: "", utcOffsetMinutes: null }, { localStart: "", utcOffsetMinutes: null }],
+    times: [emptyTime, emptyTime],
   };
 }
 
@@ -48,21 +52,29 @@ export function BallotForm({ community }: { community: Community }) {
   const params = { slug: community.slug };
   const disabled = !!saved || action.pending;
   const unsaved = !saved && (action.pending || JSON.stringify(draft) !== JSON.stringify(initial));
-  const zone = draft.planningZone.trim();
-  const timeOptions = useMemo(() => draft.times.map(({ localStart }) => meetupTimeOptions(localStart, zone)), [draft.times, zone]);
+  const zone = draft.planningZone;
+  const timeOptions = useMemo(() => draft.times.map((time) => meetupTimeOptions(joinStart(time), zone)), [draft.times, zone]);
   const form = useRef<HTMLFormElement>(null);
+  const zoneRow = useRef<HTMLButtonElement>(null);
+  const zoneSheetId = useId();
+  const [zoneOpen, setZoneOpen] = useState(false);
   const [focusName, setFocusName] = useState<string>();
   useEffect(() => {
     if (!focusName) return;
     form.current?.querySelector<HTMLElement>(`[name="${focusName}"]`)?.focus();
     setFocusName(undefined);
   }, [focusName]);
+  useEffect(() => {
+    if (!action.pending && Object.keys(action.status.fields).length) {
+      form.current?.querySelector<HTMLElement>('[aria-invalid="true"], [data-invalid]')?.focus();
+    }
+  }, [action.pending, action.status.fields]);
   const fieldError = (name: string) => action.status.fields[name]?.[0];
 
   function change<K extends keyof Draft>(key: K, value: Draft[K]) {
     setDraft((current) => ({
       ...current, [key]: value,
-      ...(key === "planningZone" ? { times: current.times.map(({ localStart }) => ({ localStart, utcOffsetMinutes: null })) } : {}),
+      ...(key === "planningZone" ? { times: current.times.map((time) => ({ ...time, utcOffsetMinutes: null })) } : {}),
     }));
   }
 
@@ -70,14 +82,14 @@ export function BallotForm({ community }: { community: Community }) {
     setDraft((current) => ({ ...current, times: current.times.map((existing, position) => position === index ? time : existing) }));
   }
 
-  const timeFilled = draft.times.every(({ localStart }) => localStart !== "");
+  const allSlotsUsed = draft.times.every(({ date, time }) => date || time);
   const ordinals = ["first", "second", "third"];
 
   function addSuggested(localStart: string, label: string) {
-    const empty = draft.times.findIndex((time) => time.localStart === "");
+    const empty = draft.times.findIndex(({ date, time }) => !date && !time);
     const index = empty >= 0 ? empty : draft.times.length;
     if (index >= meetupBallotMaxOptions) return "";
-    const time = { localStart, utcOffsetMinutes: null };
+    const time = { ...splitStart(localStart), utcOffsetMinutes: null };
     setDraft((current) => ({ ...current, times: index < current.times.length
       ? current.times.map((existing, position) => position === index ? time : existing) : [...current.times, time] }));
     return label + " added as the " + (ordinals[index] ?? "next") + " time.";
@@ -94,14 +106,15 @@ export function BallotForm({ community }: { community: Community }) {
     const timeFields: Record<string, string[]> = {};
     const starts: number[] = [];
     const options = draft.times.map((time, index) => {
+      const localStart = joinStart(time);
       const choices = timeOptions[index] ?? [];
       const offset = resolvedOffset(choices, time.utcOffsetMinutes);
-      const problem = timeProblem({ localStart: time.localStart, planningZone: zone, options: choices, offset });
+      const problem = timeProblem({ localStart, planningZone: zone, options: choices, offset });
       if (problem) timeFields[problem.field === "planningZone" ? "planningZone" : problem.field + (index + 1)] = [problem.message];
       const start = Date.parse(choices.find((choice) => choice.utcOffsetMinutes === offset)?.startAt ?? "");
       if (!problem && start <= Date.now()) timeFields["localStart" + (index + 1)] = ["Choose a future time."];
       if (!problem) starts.push(start);
-      return { localStart: time.localStart, utcOffsetMinutes: offset ?? 0 };
+      return { localStart, utcOffsetMinutes: offset ?? 0 };
     });
     if (new Set(starts).size !== starts.length) timeFields.options = ["Choose a different time for each option."];
     const result = createMeetupBallotSchema.safeParse({
@@ -127,7 +140,7 @@ export function BallotForm({ community }: { community: Community }) {
       <PageHeader plain eyebrow={community.name} title="Find a Time" ancestors={meetupAncestors(community.slug)}>
         Offer two or three times. Members choose every time that works for them.
       </PageHeader>
-      <form ref={form} className="panel form-stack meetup-form" onSubmit={submit} aria-busy={action.pending} data-release-editing={unsaved || undefined} noValidate>
+      <form ref={form} className="form-stack meetup-form" onSubmit={submit} aria-busy={action.pending} data-release-editing={unsaved || undefined} noValidate>
         <fieldset className="form-stack meetup-fieldset" disabled={action.uncertain}>
           <Field label="Title" error={fieldError("title")} controlProps={{ name: "title", value: draft.title, maxLength: 120,
             required: true, disabled, onChange: (event) => change("title", event.target.value) }} />
@@ -135,63 +148,73 @@ export function BallotForm({ community }: { community: Community }) {
             value: draft.description, maxLength: 3_000, disabled, onChange: (event) => change("description", event.target.value) }} />
           <section className="form-stack meetup-form-group" aria-labelledby="ballot-when-heading" data-testid="ballot-times">
             <SectionHeading><h2 id="ballot-when-heading">When</h2></SectionHeading>
-            <div className="meetup-fields">
-              <Field label="Duration (minutes)" error={fieldError("durationMinutes")} controlProps={{ name: "durationMinutes", type: "number",
-                min: 1, max: 1440, value: draft.durationMinutes, required: true, disabled, onChange: (event) => change("durationMinutes", event.target.value) }} />
-              <Field label="Planning zone" hint="Use a city-based zone such as America/Los_Angeles." error={fieldError("planningZone")}
-                controlProps={{ name: "planningZone", value: draft.planningZone, maxLength: 100,
-                  required: true, disabled, onChange: (event) => change("planningZone", event.target.value) }} />
-            </div>
             <SuggestedTimes communityId={community.id} planningZone={zone} disabled={disabled} actionLabel="Add"
-              usedStarts={draft.times.map(({ localStart }) => localStart)}
-              full={timeFilled && draft.times.length >= meetupBallotMaxOptions}
+              usedStarts={draft.times.map(joinStart)}
+              full={allSlotsUsed && draft.times.length >= meetupBallotMaxOptions}
               fullHint="All three times are filled. Clear one to add a suggestion." onUse={addSuggested} />
             {draft.times.map((time, index) => {
               const label = timeLabels[index] ?? "";
               const position = index + 1;
               return (
-                <div className="form-stack" key={index}>
-                  <Field label={label} error={fieldError("localStart" + position)} controlProps={{ name: "localStart" + position,
-                    type: "datetime-local", value: time.localStart, required: true, disabled,
-                    onChange: (event) => changeTime(index, { localStart: event.target.value, utcOffsetMinutes: null }) }} />
+                <fieldset className="meetup-fieldset form-stack" key={index}>
+                  <legend>{label}</legend>
+                  <div className="meetup-start">
+                    <Field label="Date" controlProps={{ name: "date" + position, type: "date", value: time.date, required: true, disabled,
+                      onChange: (event) => changeTime(index, { ...time, date: event.target.value, utcOffsetMinutes: null }) }} />
+                    <Field label="Starts" error={fieldError("localStart" + position)} controlProps={{ name: "time" + position,
+                      type: "time", value: time.time, required: true, disabled,
+                      onChange: (event) => changeTime(index, { ...time, time: event.target.value, utcOffsetMinutes: null }) }} />
+                  </div>
                   <WhichTimeField options={timeOptions[index] ?? []} value={time.utcOffsetMinutes} error={fieldError("utcOffsetMinutes" + position)}
                     disabled={disabled} name={"utcOffsetMinutes" + position} label={`Which time did you mean? (${label.toLowerCase()})`}
-                    onChange={(utcOffsetMinutes) => changeTime(index, { localStart: time.localStart, utcOffsetMinutes })} />
+                    onChange={(utcOffsetMinutes) => changeTime(index, { ...time, utcOffsetMinutes })} />
                   {index === meetupBallotMaxOptions - 1 && <div><Button type="button" variant="quiet" disabled={disabled}
                     onClick={() => {
                       setDraft((current) => ({ ...current, times: current.times.slice(0, meetupBallotMaxOptions - 1) }));
                       setFocusName("addTime");
                     }}>Remove third time</Button></div>}
-                </div>
+                </fieldset>
               );
             })}
             {draft.times.length < meetupBallotMaxOptions && <div><Button type="button" name="addTime" variant="secondary" disabled={disabled}
               onClick={() => {
-                setDraft((current) => ({ ...current, times: [...current.times, { localStart: "", utcOffsetMinutes: null }] }));
-                setFocusName("localStart3");
+                setDraft((current) => ({ ...current, times: [...current.times, emptyTime] }));
+                setFocusName("date3");
               }}>Add a third time</Button></div>}
             {fieldError("options") && <InlineError>{fieldError("options")}</InlineError>}
+            <DurationField value={draft.durationMinutes} error={fieldError("durationMinutes")} disabled={disabled}
+              onChange={(value) => change("durationMinutes", value)} />
+            <div className="panel meetup-rows">
+              <SheetRow label="Time zone" value={timeZoneCity(usableTimeZone(zone))} sheetId={zoneSheetId} open={zoneOpen}
+                error={fieldError("planningZone")} disabled={disabled} controlRef={zoneRow} onOpen={() => setZoneOpen(true)} />
+            </div>
             <p>The organizer sees how many members can make each time, not who chose it. In a small group, totals can sometimes reveal individual choices.</p>
           </section>
           <section className="form-stack meetup-form-group" aria-labelledby="ballot-participation-heading">
             <SectionHeading><h2 id="ballot-participation-heading">Participation</h2></SectionHeading>
-            <Field as="select" label="Participation mode" hint={joinHints[draft.mode]} error={fieldError("mode")} controlProps={{
-              name: "mode", value: draft.mode, disabled,
-              onChange: (event) => {
-                const mode = meetupModeSchema.safeParse(event.target.value);
-                if (mode.success) change("mode", mode.data);
-              },
-              children: meetupModeSchema.options.map((mode) => <option key={mode} value={mode}>{modeLabels[mode]}</option>),
-            }} />
+            <div className="stack-tight meetup-mode">
+              <Segmented label="Participation mode" value={draft.mode} options={modeChoices} disabled={disabled}
+                onChange={(mode) => change("mode", mode)} />
+              <p className="hint">{joinHints[draft.mode]}</p>
+              <InlineError>{fieldError("mode")}</InlineError>
+            </div>
           </section>
         </fieldset>
-        <InlineError>{action.status.message}</InlineError>
-        {action.uncertain && <p className="hint">The save may have gone through. Try the same save again to check.</p>}
-        <div className="row">
-          <Button type="submit" pending={action.pending} disabled={!!saved}>Share times</Button>
-          {saved && <Link to="/c/$slug/meetups/ballots/$ballotId" params={{ ...params, ballotId: saved }}>View times</Link>}
-        </div>
+        <Tray label="Share this ballot" className="meetup-tray">
+          <InlineError>{action.status.message}</InlineError>
+          {action.uncertain && <p className="hint">The save may have gone through. Try the same save again to check.</p>}
+          <div className="meetup-tray-row">
+            <p className="meetup-tray-summary">{draft.times.filter((time) => joinStart(time)).length} of {draft.times.length} times entered</p>
+            <Button type="submit" pending={action.pending} disabled={!!saved}>Share times</Button>
+            {saved && <Link to="/c/$slug/meetups/ballots/$ballotId" params={{ ...params, ballotId: saved }}>View times</Link>}
+          </div>
+        </Tray>
       </form>
+      {zoneOpen && <TimeZoneSheet value={zone} communityZone={community.timeZone} savedZone={initial.planningZone} id={zoneSheetId} opener={zoneRow}
+        onClose={() => setZoneOpen(false)} onChoose={(value) => {
+          if (!sameTimeZone(value, zone) || !knowsTimeZone(zone)) change("planningZone", value);
+          setZoneOpen(false);
+        }} />}
     </>
   );
 }

@@ -7,6 +7,7 @@ import type { Community } from "@folkstead/contracts/community";
 import { meetupWriteResultSchema } from "@folkstead/contracts/meetup";
 import { Button, Chip, EmptyState, Field, InlineError, Notice, PageHeader, Segmented } from "@folkstead/ui/controls";
 import { Icon } from "@folkstead/ui/icons";
+import { Tray } from "@folkstead/ui/tray";
 import { accessDenied, api, ApiError, NoticeContext, PageUnavailable, routeResourceError, UnsavedContext, UpdateNotice, useAction, useCreateOperation, useLivePage, useRefreshedResource, useUnsaved } from "#platform/web";
 import { ideaAncestors, ideasPath } from "./activity-ideas-links";
 
@@ -52,8 +53,7 @@ export function ActivityIdeas({ community, initial }: { community: Community; in
   const items = resource.data.filter((idea) => (idea.state === "open") === (view === "open"));
 
   return <UnsavedContext.Provider value={report}>
-    <PageHeader eyebrow={community.name} title="Activity Ideas" ancestors={ideaAncestors(community.slug)}
-      actions={[{ label: "Suggest an activity", icon: "plus", variant: "primary", link: <Link to="/c/$slug/meetups/ideas/new" params={{ slug: community.slug }} /> }]}>
+    <PageHeader eyebrow={community.name} title="Activity Ideas" ancestors={ideaAncestors(community.slug)}>
       Only the interest count is shared. RSVP separately when an idea becomes a meetup.
     </PageHeader>
     <div className="stack">
@@ -69,17 +69,22 @@ export function ActivityIdeas({ community, initial }: { community: Community; in
       {conflict && !items.some(({ id }) => id === conflict.ideaId) && <InlineError>{conflict.message}</InlineError>}
       <div className="stack" aria-busy={resource.refreshing}>
         <RefreshError message={resource.refreshError} />
-        {items.length ? items.map((idea) => <IdeaCard key={idea.id} idea={idea} community={community} refresh={resource.refresh}
+        {items.length ? <ul className="panel meetup-side-list" aria-label={view === "open" ? "Open ideas" : "Closed ideas"}>
+          {items.map((idea) => <li key={idea.id}><IdeaCard idea={idea} community={community} refresh={resource.refresh}
           blocked={resource.refreshing || !!resource.refreshError}
           onConflict={(message) => setConflict(message ? { ideaId: idea.id, message } : undefined)} onClosed={() => {
             setView("closed");
             filters.current?.focus();
-          }} />)
+          }} /></li>)}
+        </ul>
           : <EmptyState title={view === "open" ? "No open ideas" : "No closed ideas"}>
             {view === "open" ? "Suggest an activity to see who’s interested." : "Closed and expired ideas appear here."}
           </EmptyState>}
       </div>
     </div>
+    <Tray label="Create an activity idea" className="meetup-create-tray">
+      <Button asChild><Link to="/c/$slug/meetups/ideas/new" params={{ slug: community.slug }}><Icon name="plus" />Suggest an activity</Link></Button>
+    </Tray>
     <UpdateNotice message="These ideas were updated." resource={resource} focusAfter={filters} />
   </UnsavedContext.Provider>;
 }
@@ -113,6 +118,12 @@ export function SuggestActivity({ community }: { community: Community }) {
   const operation = useCreateOperation();
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
+  const form = useRef<HTMLFormElement>(null);
+  useEffect(() => {
+    if (!action.pending && Object.keys(action.status.fields).length) {
+      form.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+    }
+  }, [action.pending, action.status.fields]);
   const params = { slug: community.slug };
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -136,7 +147,7 @@ export function SuggestActivity({ community }: { community: Community }) {
   }
   return <>
     <PageHeader plain title="Suggest an Activity" eyebrow={community.name} ancestors={ideaAncestors(community.slug, true)} />
-    <form className="panel form-stack meetup-form" onSubmit={submit} aria-busy={action.pending}
+    <form ref={form} className="form-stack meetup-form" onSubmit={submit} aria-busy={action.pending}
       data-release-editing={Boolean(title || description) || action.pending || undefined} noValidate>
       <Field label="Title" error={action.status.fields.title?.[0]} controlProps={{
         value: title, maxLength: 120, required: true, disabled: action.pending, onChange: (event) => setTitle(event.target.value),
@@ -145,11 +156,13 @@ export function SuggestActivity({ community }: { community: Community }) {
         value: description, maxLength: 3_000, rows: 4, disabled: action.pending, onChange: (event) => setDescription(event.target.value),
       }} />
       <p className="hint">Members of {community.name} can see your idea. It closes after 30 days, when you close it, or when it becomes a meetup.</p>
-      <InlineError>{action.status.message}</InlineError>
-      <div className="row">
-        <Button type="submit" pending={action.pending}>Post idea</Button>
-        <Button asChild variant="quiet"><Link to="/c/$slug/meetups/ideas" params={params}>Cancel</Link></Button>
-      </div>
+      <Tray label="Post this idea" className="meetup-tray">
+        <InlineError>{action.status.message}</InlineError>
+        <div className="meetup-tray-row">
+          <Button type="submit" pending={action.pending}>Post idea</Button>
+          <Button asChild variant="quiet"><Link to="/c/$slug/meetups/ideas" params={params}>Cancel</Link></Button>
+        </div>
+      </Tray>
     </form>
   </>;
 }
@@ -226,15 +239,18 @@ function IdeaCard({ idea, community, blocked, refresh, detail, onConflict, onClo
   }
 
   const expiry = new Date(expiresAt);
-  return <article className="panel stack-tight activity-idea" aria-label={title} aria-busy={action.pending} tabIndex={-1} ref={heading}>
-    <div className="row spread">
-      {!detail && <h2><Link to="/c/$slug/meetups/ideas/$ideaId" params={{ ...params, ideaId: id }}>{title}</Link></h2>}
-      <Chip role="status">{idea.interestCount} interested</Chip>
+  return <article className={detail ? "stack meetup-side-detail activity-idea" : "stack-tight meetup-side-card activity-idea"}
+    aria-label={title} aria-busy={action.pending} tabIndex={-1} ref={heading}>
+    <div className={detail ? "panel stack-tight" : "stack-tight"}>
+      <div className="row spread">
+        {!detail && <h2><Link className="item-title" to="/c/$slug/meetups/ideas/$ideaId" params={{ ...params, ideaId: id }}>{title}</Link></h2>}
+        <Chip role="status">{idea.interestCount} interested</Chip>
+      </div>
+      <p className="meta">Suggested by {canClose ? "you" : idea.authorName}{open && <>
+        {" · Closes "}<time dateTime={expiresAt}>{expiry.toLocaleDateString(undefined, { month: "short", day: "numeric" })}</time>
+      </>}</p>
     </div>
     {description && <p className="reading-text">{description}</p>}
-    <p className="meta">Suggested by {canClose ? "you" : idea.authorName}{open && <>
-      {" · Closes "}<time dateTime={expiresAt}>{expiry.toLocaleDateString(undefined, { month: "short", day: "numeric" })}</time>
-    </>}</p>
     {open ? <>
       <p>{canConvert ? "You offered to organize." : idea.organizerName ? idea.organizerName + " offered to organize."
         : idea.hasOrganizer ? "A member offered to organize." : "Looking for an organizer"}</p>
