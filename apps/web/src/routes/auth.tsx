@@ -1,5 +1,5 @@
 import { Link, useRouter, useRouterState } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { Button, Field, InlineError, Notice, PageHeader, SectionHeading } from "@folkstead/ui/controls";
 import { api, ApiError, auth, browserPasskeys, flushSession, formText, jsonPost, useAction } from "#platform/web";
@@ -33,6 +33,7 @@ interface AuthPageProps {
 
 export function AuthPage({ mode, next, token, communityToken }: AuthPageProps) {
   const { pending, status, setStatus, run } = useAction();
+  const signInError = useRef<HTMLDivElement>(null);
   const [notice, setNotice] = useState("");
   const [unverifiedEmail, setUnverifiedEmail] = useState("");
   const [signupComplete, setSignupComplete] = useState(false);
@@ -50,6 +51,16 @@ export function AuthPage({ mode, next, token, communityToken }: AuthPageProps) {
   const invalidReset = mode === "reset" && (communityReset ? !/^[A-Za-z0-9_-]{43}$/.test(communityToken) : !token);
   const communityResetUnavailable = "This reset link is unavailable. Ask your community’s owner or an admin for help.";
   const ageError = status.fields.ageConfirmed?.[0];
+
+  useEffect(() => {
+    if (mode !== "signin" || !status.message) return;
+    const error = signInError.current;
+    const viewport = window.visualViewport;
+    const bottom = viewport ? viewport.offsetTop + viewport.height : window.innerHeight;
+    if (error && error.getBoundingClientRect().bottom > bottom) {
+      error.scrollIntoView({ block: "nearest", behavior: "instant" });
+    }
+  }, [mode, status.message]);
 
   function setError(message: string) {
     setStatus({ message, fields: {} });
@@ -170,7 +181,7 @@ export function AuthPage({ mode, next, token, communityToken }: AuthPageProps) {
     <div className="account-page">
       <PageHeader plain title={signupComplete ? "Check Your Email" : titles[mode]}>{signupComplete ? undefined : descriptions[mode]}</PageHeader>
       <div className="auth-layout">
-        <form className="panel form-stack" onSubmit={submit} aria-busy={pending} data-release-editing={pending || undefined}>
+        <form className="form-stack min-w-0 wrap-anywhere" onSubmit={submit} aria-busy={pending} data-release-editing={pending || undefined}>
           {!invalidReset && !signupComplete && <>
             {mode === "signup" && <Field label="Name" controlProps={{ name: "name", autoComplete: "name", maxLength: 80, disabled: pending, required: true }} />}
             {emailField && <Field label={mode === "signin" ? "Email address or username" : "Email address"}
@@ -180,6 +191,7 @@ export function AuthPage({ mode, next, token, communityToken }: AuthPageProps) {
             {passwordField && <Field label="Password" hint={mode === "signin" ? undefined : "Use at least 8 characters."} controlProps={{
               type: "password",
               name: "password",
+              "aria-describedby": mode === "signin" && status.message ? "sign-in-error" : undefined,
               autoComplete: mode === "signin" ? "current-password" : "new-password",
               minLength: mode === "signin" ? undefined : 8,
               maxLength: 128,
@@ -194,11 +206,12 @@ export function AuthPage({ mode, next, token, communityToken }: AuthPageProps) {
               </label>
               <InlineError id="signup-age-error">{ageError}</InlineError>
             </div>}
+            {mode === "signin" && status.message && <div ref={signInError}><InlineError id="sign-in-error">{status.message}</InlineError></div>}
             <Button type="submit" disabled={pending} pending={pending && !resending && !usingPasskey}>{action}</Button>
             {mode === "signin" && browserPasskeys() && <Button type="button" variant="secondary"
               disabled={pending} pending={pending && usingPasskey} onClick={signInWithPasskey}>Sign in with a passkey</Button>}
           </>}
-          {(invalidReset || status.message) && <InlineError>{invalidReset
+          {(invalidReset || (mode !== "signin" && status.message)) && <InlineError>{invalidReset
             ? communityReset ? communityResetUnavailable : "This reset link is invalid or expired. Request a new one."
             : status.message}</InlineError>}
           {notice && <Notice label="Check your email" role="status">{notice}</Notice>}

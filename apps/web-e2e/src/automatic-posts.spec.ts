@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import { communitiesSchema, currentTimeZoneName } from "../../../libs/contracts/src/community.js";
-import { createCommunity, invite, join, setFeature, signUp } from "./fixtures.js";
+import { createCommunity, invite, join, setFeature, signUp, waitForAnimations } from "./fixtures.js";
 
 const fitsWidth = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth);
 
@@ -26,21 +26,27 @@ test("an owner sets the community time zone and turns join notices off on the Fe
     // The create form sends the device zone, so a new community never starts without one.
     expect(community.timeZone).not.toBe("");
 
-    // The owner sets the zone at phone width, where the select and its hint must fit.
+    // The owner sets the zone at phone width, where the opener and its hint must fit.
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(`/c/${community.slug}/admin/community-details`);
     const zoneForm = page.getByRole("form", { name: "Time Zone" });
-    const zone = zoneForm.getByLabel("Community time zone", { exact: true });
+    const zone = zoneForm.getByRole("button", { name: /^Community time zone:/ });
     await expect(zoneForm.getByRole("heading", { name: "Time Zone", exact: true })).toBeVisible();
-    await expect(zone).toHaveValue(currentTimeZoneName(community.timeZone));
+    const city = currentTimeZoneName(community.timeZone).replaceAll("_", " ").split("/").at(-1);
+    await expect(zone).toHaveText("Community time zone: " + city);
     await expect(zoneForm.getByText("Decides when a day starts for Chat’s scheduled posts, and is the starting zone for new Meetups.")).toBeVisible();
     await expect(zoneForm.getByRole("button", { name: "Save changes", exact: true })).toBeDisabled();
     expect(await fitsWidth(page)).toBe(true);
-    await zone.selectOption("Pacific/Auckland");
+    await zone.click();
+    const sheet = page.getByRole("dialog", { name: "Time Zone" });
+    await waitForAnimations(sheet);
+    await sheet.getByRole("searchbox", { name: "Search by city or region" }).fill("Auckland");
+    await sheet.getByRole("button", { name: /^Auckland/ }).click();
+    await expect(zone).toBeFocused();
     await zoneForm.getByRole("button", { name: "Save changes", exact: true }).click();
     await expect(page.getByText("Community time zone saved.", { exact: true })).toBeVisible();
     await page.reload();
-    await expect(zone).toHaveValue("Pacific/Auckland");
+    await expect(zone).toHaveText("Community time zone: Auckland");
     expect(await fitsWidth(page)).toBe(true);
     await page.setViewportSize({ width: 1280, height: 720 });
 

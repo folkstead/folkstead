@@ -79,22 +79,26 @@ const alerts = () => [...container.querySelectorAll("[role=alert]")].map((alert)
 
 describe("the Time Zone panel on Community Details", () => {
   const form = "form[aria-labelledby=time-zone-heading]";
-  const select = () => container.querySelector<HTMLSelectElement>(form + " select");
+  const opener = () => container.querySelector<HTMLButtonElement>(form + " button[aria-haspopup=dialog]");
+  const cityButtons = () => [...container.querySelectorAll<HTMLButtonElement>("dialog .sheet-rows button")];
+  const cityName = (item: HTMLButtonElement) => item.querySelector(".time-zone-place > span")?.textContent;
+  const open = () => interact(() => opener()?.click());
+  async function chooseCity(city: string) {
+    await open();
+    const button = cityButtons().find((item) => cityName(item) === city);
+    if (!button) throw new Error("Missing city " + city);
+    await interact(() => button.click());
+  }
 
-  it("shows the saved zone with the field's hint, lists UTC and the saved value, and saves with the expected zone and a toast", async () => {
+  it("shows the saved city and saves a choice from the sheet with the expected zone and a toast", async () => {
     const calls = mockApi({ ["PATCH " + settings + "time-zone"]: { ...owner, timeZone: "Europe/Paris" } });
     await visit("/c/sunday-table/admin/community-details");
     expect(container.querySelector(form + " h2")?.textContent).toBe("Time Zone");
-    expect(container.querySelector(form + " label")?.textContent).toBe("Community time zone");
-    expect(select()?.value).toBe("Pacific/Auckland");
+    expect(opener()?.textContent).toBe("Community time zone: Auckland");
     expect(container.querySelector(form + " .hint")?.textContent).toBe("Decides when a day starts for Chat’s scheduled posts, and is the starting zone for new Meetups.");
-    const options = [...(select()?.options ?? [])].map((option) => option.value);
-    expect(options).toEqual(expect.arrayContaining(["UTC", "Pacific/Auckland", "Europe/Paris"]));
-    expect(options).toEqual([...options].sort((left, right) => left.localeCompare(right)));
-    expect(new Set(options).size).toBe(options.length);
     expect(container.querySelector<HTMLButtonElement>(form + " button[type=submit]")?.disabled).toBe(true);
 
-    await interact(() => choose(select(), "Europe/Paris"));
+    await chooseCity("Paris");
     await interact(() => submit(form));
     expect(calls.find((call) => call.method === "PATCH")?.body).toEqual({ timeZone: "Europe/Paris", expectedTimeZone: "Pacific/Auckland" });
     expect(container.querySelector(".toast")?.textContent).toBe("Community time zone saved.");
@@ -103,10 +107,12 @@ describe("the Time Zone panel on Community Details", () => {
   it("includes the saved zone when the browser does not list it", async () => {
     mockApi({ "GET /api/communities/sunday-table": { ...owner, timeZone: "Etc/Unlisted" } });
     await visit("/c/sunday-table/admin/community-details");
-    expect(select()?.value).toBe("Etc/Unlisted");
+    expect(opener()?.textContent).toBe("Community time zone: Unlisted");
+    await open();
+    expect(cityButtons().find((item) => cityName(item) === "Unlisted")?.getAttribute("aria-pressed")).toBe("true");
   });
 
-  const optionValues = () => [...(select()?.options ?? [])].map((option) => option.value);
+  const cities = () => cityButtons().map(cityName);
   const browserZones = (zones: string[]) => vi.spyOn(Intl, "supportedValuesOf").mockReturnValue(zones);
   const parisSaved = { "GET /api/communities/sunday-table": { ...owner, timeZone: "Europe/Paris" } };
   const calcuttaSaved = { "GET /api/communities/sunday-table": { ...owner, timeZone: "Asia/Calcutta" } };
@@ -119,19 +125,23 @@ describe("the Time Zone panel on Community Details", () => {
     browserZones(zones);
     mockApi(parisSaved);
     await visit("/c/sunday-table/admin/community-details");
-    expect(optionValues()).toEqual(["Asia/Kolkata", "Europe/Kyiv", "Europe/Paris", "UTC"]);
+    await open();
+    const shown = cities();
+    expect(shown).toEqual(expect.arrayContaining(["Kolkata", "Kyiv", "Paris", "UTC"]));
+    expect(shown).not.toContain("Calcutta");
+    expect(shown).not.toContain("Kiev");
+    expect(new Set(shown).size).toBe(shown.length);
   });
 
   it.each([["old", "Asia/Calcutta"], ["current", "Asia/Kolkata"]])("shows a zone stored under an old name as the current name when the browser lists the %s one", async (_name, listed) => {
     browserZones([listed, "Europe/Paris"]);
     mockApi(calcuttaSaved);
     await visit("/c/sunday-table/admin/community-details");
-    expect(select()?.value).toBe("Asia/Kolkata");
-    expect(optionValues()).not.toContain("Asia/Calcutta");
+    expect(opener()?.textContent).toBe("Community time zone: Kolkata");
     expect(container.querySelector<HTMLButtonElement>(form + " button[type=submit]")?.disabled).toBe(true);
   });
 
-  it.each(["Europe/Kiev", "Europe/Kyiv"])("shows %s under the older name when the browser knows only that one", async (saved) => {
+  it.each(["Europe/Kiev", "Europe/Kyiv"])("keeps %s as the expected value when the browser knows only the older spelling", async (saved) => {
     const original = Intl.DateTimeFormat;
     browserZones(["Europe/Kiev", "Europe/Paris"]);
     vi.spyOn(Intl, "DateTimeFormat").mockImplementation(function format(locale, options) {
@@ -140,12 +150,11 @@ describe("the Time Zone panel on Community Details", () => {
     });
     const calls = mockApi({ "GET /api/communities/sunday-table": { ...owner, timeZone: saved }, ["PATCH " + settings + "time-zone"]: { ...owner, timeZone: "Europe/Paris" } });
     await visit("/c/sunday-table/admin/community-details");
-    expect(optionValues()).toEqual(["Europe/Kiev", "Europe/Paris", "UTC"]);
-    expect(select()?.value).toBe("Europe/Kiev");
-    await interact(() => choose(select(), "Europe/Paris"));
-    await interact(() => choose(select(), "Europe/Kiev"));
+    expect(opener()?.textContent).toBe("Community time zone: Kyiv");
+    await chooseCity("Paris");
+    await chooseCity("Kyiv");
     expect(container.querySelector<HTMLButtonElement>(form + " button[type=submit]")?.disabled).toBe(true);
-    await interact(() => choose(select(), "Europe/Paris"));
+    await chooseCity("Paris");
     await interact(() => submit(form));
     expect(calls.find((call) => call.method === "PATCH")?.body).toEqual({ timeZone: "Europe/Paris", expectedTimeZone: saved });
   });
@@ -154,10 +163,10 @@ describe("the Time Zone panel on Community Details", () => {
     browserZones(["Asia/Calcutta", "Europe/Paris"]);
     const calls = mockApi({ ...calcuttaSaved, ["PATCH " + settings + "time-zone"]: { ...owner, timeZone: "Europe/Paris" } });
     await visit("/c/sunday-table/admin/community-details");
-    await interact(() => choose(select(), "Europe/Paris"));
-    await interact(() => choose(select(), "Asia/Kolkata"));
+    await chooseCity("Paris");
+    await chooseCity("Kolkata");
     expect(container.querySelector<HTMLButtonElement>(form + " button[type=submit]")?.disabled).toBe(true);
-    await interact(() => choose(select(), "Europe/Paris"));
+    await chooseCity("Paris");
     await interact(() => submit(form));
     expect(calls.find((call) => call.method === "PATCH")?.body).toEqual({ timeZone: "Europe/Paris", expectedTimeZone: "Asia/Calcutta" });
   });
@@ -166,7 +175,7 @@ describe("the Time Zone panel on Community Details", () => {
     browserZones(["Asia/Calcutta"]);
     const calls = mockApi({ ...parisSaved, ["PATCH " + settings + "time-zone"]: { ...owner, timeZone: "Asia/Kolkata" } });
     await visit("/c/sunday-table/admin/community-details");
-    await interact(() => choose(select(), "Asia/Kolkata"));
+    await chooseCity("Kolkata");
     await interact(() => submit(form));
     expect(calls.find((call) => call.method === "PATCH")?.body).toEqual({ timeZone: "Asia/Kolkata", expectedTimeZone: "Europe/Paris" });
   });
@@ -174,10 +183,10 @@ describe("the Time Zone panel on Community Details", () => {
   it("keeps the choice and offers a reload when the zone changed first", async () => {
     mockApi({ ["PATCH " + settings + "time-zone"]: () => Response.json({ code: "COMMUNITY_SETTINGS_CONFLICT" }, { status: 409 }) });
     await visit("/c/sunday-table/admin/community-details");
-    await interact(() => choose(select(), "Asia/Tokyo"));
+    await chooseCity("Tokyo");
     await interact(() => submit(form));
     expect(alerts().join()).toContain("These settings changed while you were editing.");
-    expect(select()?.value).toBe("Asia/Tokyo");
+    expect(opener()?.textContent).toBe("Community time zone: Tokyo");
   });
 });
 
@@ -216,7 +225,7 @@ describe("the Celebrations page", () => {
     expect(hints).toContain("Posts a celebration in Community Chat on a member’s milestones in this date: weeks one to four, each month, and each year. Only members who turn it on for themselves are celebrated.");
     const consequences = [...container.querySelectorAll(form + " > p:not(.hint)")].map((paragraph) => paragraph.textContent);
     expect(consequences).toContain("Changing the date clears members’ choices for the old one.");
-    expect(container.querySelector<HTMLButtonElement>(form + " button[type=submit]")?.disabled).toBe(true);
+    expect(container.querySelector(form + " button[type=submit]")).toBeNull();
   });
 
   it("saves the chosen date with the expected one and a toast", async () => {

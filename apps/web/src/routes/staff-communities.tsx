@@ -5,7 +5,7 @@ import type { FeatureAvailability } from "@folkstead/contracts/features";
 import { staffCommunityDetailSchema, staffCommunityListSchema } from "@folkstead/contracts/staff-communities";
 import type { StaffCommunityChange, StaffCommunityDetail, StaffCommunityList } from "@folkstead/contracts/staff-communities";
 import { Field, PageHeader, SectionHeading } from "@folkstead/ui/controls";
-import { SettingsSave, useSettingsSave } from "#community-admin/web";
+import { SettingsSaveBar, useSettingsSave } from "#community-admin/web";
 import { api, routeResourceError } from "#platform/web";
 
 /*
@@ -72,7 +72,7 @@ export function StaffCommunityPage({ detail }: { detail: StaffCommunityDetail })
   const plans = planRecords.some(({ id }) => id === plan) ? planRecords : [...planRecords, { id: plan, title: plan }];
   return <>
     <PageHeader plain eyebrow="Staff Community" title={detail.name} back={{ label: "Staff Communities", link: <Link to="/staff/communities" /> }}>{staffNote}</PageHeader>
-    <form className="panel form-stack" aria-busy={action.pending} data-release-editing={changed || action.pending || undefined} onSubmit={(event) => {
+    <form className="form-stack max-w-xl" aria-busy={action.pending} data-release-editing={changed || action.pending || undefined} onSubmit={(event) => {
       event.preventDefault();
       if (draft && changed) action.save({ plan: draft.plan, availability: draft.availability, expected: draft.expected });
     }}>
@@ -93,7 +93,7 @@ export function StaffCommunityPage({ detail }: { detail: StaffCommunityDetail })
             }} />)}
         </div>
       </fieldset>
-      <SettingsSave {...action} changed={changed} />
+      <SettingsSaveBar action={action} changed={changed} />
     </form>
     <section className="stack" aria-labelledby="staff-community-changes">
       <SectionHeading><h2 id="staff-community-changes">Recent Changes</h2></SectionHeading>

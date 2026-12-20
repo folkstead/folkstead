@@ -101,6 +101,16 @@ describe("UsualTimesPage", () => {
     expect(named("Save times").disabled).toBe(false);
   });
 
+  it("lets an account confirm its saved times without editing the grid", async () => {
+    const slots = [{ day: "fri", part: "evening" }] as const;
+    respond.mockResolvedValue(Response.json({ slots, reminder: null }));
+    await show({ slots: [...slots], reminder: "confirm" });
+    expect(container.querySelector(".save-bar")).toBeNull();
+    await tap("Confirm times");
+    expect(JSON.parse(requestBody(respond.mock.calls[0]?.[0]))).toMatchObject({ slots });
+    expect(container.querySelector(".save-bar")).toBeNull();
+  });
+
   it("re-checks the session when it has ended", async () => {
     respond.mockResolvedValue(Response.json({}, { status: 401 }));
     await show();

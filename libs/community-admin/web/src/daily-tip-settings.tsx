@@ -14,7 +14,7 @@ export function DailyTipSettingsForm({ communityId, settings }: { communityId: s
   const action = useSettingsSave(communityPath(communityId) + "/chat/daily-tips/settings", "Daily tips saved.", () => setDraft(undefined), dailyTipSettingsSchema, "PUT");
   const error = tips.length > dailyTipLimit ? `Enter up to ${dailyTipLimit} tips.`
     : tips.some((tip) => tip.length > dailyTipLength) ? `Keep each tip to ${dailyTipLength} characters.` : undefined;
-  return <form className="panel form-stack" aria-label="Daily tip library" aria-busy={action.pending}
+  return <form className="form-stack border-t border-border pt-4" aria-label="Daily tip library" aria-busy={action.pending}
     data-release-editing={changed || action.pending || undefined} onSubmit={(event) => {
       event.preventDefault();
       if (changed && draft && !error) action.save({ tips, expectedRevision: draft.expectedRevision });

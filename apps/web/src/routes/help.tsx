@@ -36,12 +36,12 @@ export function HelpPage({ community, questions }: { community?: Pick<Community,
 
   return (
     <>
-      <PageHeader title="Help" eyebrow={community?.name} back={community
+      <PageHeader plain title="Help" eyebrow={community?.name} back={community
         ? { label: "Home", link: <Link to="/c/$slug/home" params={{ slug: community.slug }} /> }
         : { label: "Your Communities", link: <Link to="/communities" /> }}>
         Each community chooses which features to use. On a phone, look under <strong>More</strong> for pages that aren’t in the bottom bar.
       </PageHeader>
-      <div className="stack max-w-prose" ref={content}>
+      <div className="stack max-w-prose min-w-0 wrap-anywhere" ref={content}>
         {questions === null && <div className="stack-tight">
           <InlineError>Community questions are unavailable.</InlineError>
           <div><Button variant="secondary" pending={retry.pending} onClick={() => void retry.run(() => router.invalidate())}>Try again</Button></div>
@@ -54,7 +54,7 @@ export function HelpPage({ community, questions }: { community?: Pick<Community,
           </ul>
         </nav>
         {topics.map(({ id, title, questions }) => (
-          <section className="panel" key={id} aria-labelledby={id}>
+          <section className="stack-tight min-w-0" key={id} aria-labelledby={id}>
             {id === communityTopicId
               ? <h2 id={id} tabIndex={-1} className="mb-2 wrap-anywhere">{title}</h2>
               : <SectionHeading><h2 id={id} tabIndex={-1}>{title}</h2></SectionHeading>}

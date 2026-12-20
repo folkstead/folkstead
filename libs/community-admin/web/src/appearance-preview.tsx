@@ -23,7 +23,7 @@ export function AppearancePreview({ community, theme }: { community: Community; 
         <div className="appearance-sample-identity">
           <CommunityMark name={community.name} logo={communityLogo(community)} />
           <div>
-            <h3 className="preview-title">{community.name}</h3>
+            <h3 className="display">{community.name}</h3>
             <p className="reading-text">{community.purpose}</p>
           </div>
         </div>
@@ -31,15 +31,23 @@ export function AppearancePreview({ community, theme }: { community: Community; 
           <div className="appearance-sample-tabs"><span data-current="">Home</span><span>Meetups</span><span>Chat</span></div>
           <div className="featured-surface appearance-sample-featured stack-tight">
             <SectionHeading><h3>Highlight</h3></SectionHeading>
-            <strong className="featured-title">The next thing to notice</strong>
-            <span className="hint">Supporting text sits here.</span>
+            <div className="appearance-sample-event">
+              <span className="calendar-tile">
+                <span className="calendar-tile-month">Jan</span>
+                <span className="calendar-tile-day">9</span>
+              </span>
+              <div className="stack-tight">
+                <strong className="item-title">Saturday Meetup</strong>
+                <span className="hint">2:00 PM · In person</span>
+              </div>
+            </div>
           </div>
           <div className="appearance-sample-card">
             <span>Body text with <span className="appearance-sample-link">a link</span>.</span>
             <div className="row"><span className="button button--primary">Main action</span><span className="button button--secondary">Other action</span></div>
           </div>
         </div>
-        <p className="sr-only">Sample navigation, a highlighted panel, a link, and buttons in {themeNames[theme]}, {displayModes[mode]} mode.</p>
+        <p className="sr-only">Sample masthead, navigation, a highlighted meetup, a link, and buttons in {themeNames[theme]}, {displayModes[mode]} mode.</p>
       </aside>
       <p className="hint">Switching the preview does not change your display mode.</p>
     </div>

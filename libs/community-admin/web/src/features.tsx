@@ -5,7 +5,8 @@ import { featureLockReasons, featureModeSchema, featureRecords, featureSettingSc
 import type { FeatureLock, FeatureMode, FeatureRecordOf, FeatureSettings } from "@folkstead/contracts/features";
 import { Button, Chip, ChevronIcon, InlineError, Notice, PageHeader, SectionHeading } from "@folkstead/ui/controls";
 import { communityPath } from "#platform/web";
-import { SettingsSave, useSettingsSave } from "./community-settings";
+import { UnsavedChangesGuard } from "@folkstead/ui/unsaved-changes";
+import { SettingsSave, SettingsSaveBar, useSettingsSave } from "./community-settings";
 
 type Records = readonly FeatureRecordOf<string>[];
 
@@ -115,8 +116,8 @@ export function FeaturesPage({ community, settings, records = featureRecords }: 
 
 const modeOptions: Record<FeatureMode, string> = { on: "On", off: "Off" };
 
-export function FeaturePage({ community, record, mode, ancestorOff, ancestorLocked, locked, needs }: {
-  community: Community; record: FeatureRecordOf<string>; mode: FeatureMode; ancestorOff?: string; ancestorLocked?: string; locked?: FeatureLock; needs?: string;
+export function FeaturePage({ community, record, mode, ancestorOff, ancestorLocked, locked, needs, inlineSave = false }: {
+  community: Community; record: FeatureRecordOf<string>; mode: FeatureMode; ancestorOff?: string; ancestorLocked?: string; locked?: FeatureLock; needs?: string; inlineSave?: boolean;
 }) {
   if (locked) return <>
     <PageHeader plain eyebrow={community.name} title={record.title}>{record.summary}</PageHeader>
@@ -126,11 +127,11 @@ export function FeaturePage({ community, record, mode, ancestorOff, ancestorLock
       <p>Your community’s choice is kept and returns when the feature is available.</p>
     </Notice>
   </>;
-  return <FeatureForm community={community} record={record} mode={mode} ancestorOff={ancestorOff} ancestorLocked={ancestorLocked} needs={needs} />;
+  return <FeatureForm community={community} record={record} mode={mode} ancestorOff={ancestorOff} ancestorLocked={ancestorLocked} needs={needs} inlineSave={inlineSave} />;
 }
 
-function FeatureForm({ community, record, mode, ancestorOff, ancestorLocked, needs }: {
-  community: Community; record: FeatureRecordOf<string>; mode: FeatureMode; ancestorOff: string | undefined; ancestorLocked: string | undefined; needs: string | undefined;
+function FeatureForm({ community, record, mode, ancestorOff, ancestorLocked, needs, inlineSave }: {
+  community: Community; record: FeatureRecordOf<string>; mode: FeatureMode; ancestorOff: string | undefined; ancestorLocked: string | undefined; needs: string | undefined; inlineSave: boolean;
 }) {
   const [draft, setDraft] = useState<{ expected: FeatureMode; value: FeatureMode }>();
   const [confirming, setConfirming] = useState(false);
@@ -158,7 +159,7 @@ function FeatureForm({ community, record, mode, ancestorOff, ancestorLocked, nee
   }, [confirming]);
   return <>
     <PageHeader plain eyebrow={community.name} title={record.title}>{record.summary}</PageHeader>
-    <form ref={form} className="panel form-stack" aria-busy={action.pending} data-release-editing={changed || action.pending || undefined} onSubmit={(event) => {
+    <form ref={form} className="form-stack max-w-xl" aria-busy={action.pending} data-release-editing={changed || action.pending || undefined} onSubmit={(event) => {
       event.preventDefault();
       if (!draft || !changed) return;
       if (draft.value === "off" && asksFirst) setConfirming(true);
@@ -187,7 +188,8 @@ function FeatureForm({ community, record, mode, ancestorOff, ancestorLocked, nee
           <Button type="button" variant="danger" pending={action.pending} onClick={() => save(draft)}>Turn off {record.title}</Button>
           <Button type="button" variant="quiet" disabled={action.pending} onClick={() => { returnFocus.current = true; setConfirming(false); }}>Cancel</Button>
         </div>
-      </Notice> : <SettingsSave {...action} changed={changed} />}
+      </Notice> : inlineSave ? <SettingsSave {...action} changed={changed} /> : <SettingsSaveBar action={action} changed={changed} />}
     </form>
+    {confirming && !inlineSave && <UnsavedChangesGuard when={changed || action.pending} />}
   </>;
 }

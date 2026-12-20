@@ -9,7 +9,7 @@ export function DailyCheckInSettings({ communityId }: { communityId: string }) {
   const settings = useLoad((signal) => api(path, dailyCheckInSchema, { signal }), { key: communityId });
   const heading = useId();
 
-  return <section className="panel form-stack" aria-labelledby={heading}>
+  return <section className="form-stack border-t border-border pt-4" aria-labelledby={heading}>
     <SectionHeading><h2 id={heading}>Daily Check-ins</h2></SectionHeading>
     <p className="hint">Members can choose to receive this check-in twice a day at their own times.</p>
     {settings.data && <CheckInForm path={path} initial={settings.data} />}

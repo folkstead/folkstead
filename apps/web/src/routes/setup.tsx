@@ -131,7 +131,7 @@ export function SetupPage({ community = null, initial }: { community?: Community
     <PageHeader plain eyebrow={community?.name} title={community ? "Community Setup" : "Account Setup"}
       back={slug === null ? { label: "Your Communities", link: <Link to="/communities" /> } : { label: "Home", link: <Link to="/c/$slug/home" params={{ slug }} /> }}>{description}</PageHeader>
     <div className="stack">
-      <section className="panel" aria-label="Setup steps" aria-busy={action.pending}>
+      <section className="wrap-anywhere" aria-label="Setup steps" aria-busy={action.pending}>
         <ol className="item-rows setup-steps">
           {steps.map(({ id, status }) => <li key={id} className="stack-tight">
             <div className="setup-step-title">

@@ -58,6 +58,11 @@ test("owner generates, recovers, rotates and copies a scoped invitation", async 
     await member.goto(droppedUrl);
     await expect(member.getByRole("heading", { name: "This invitation is unavailable." })).toBeVisible();
     await member.goto(replacementUrl);
+    await member.setViewportSize({ width: 320, height: 700 });
+    const enlarged = await member.addStyleTag({ content: "html { font-size: 200%; --font-sans: Verdana, sans-serif; }" });
+    await expect(member.getByRole("button", { name: "Join community" })).toBeVisible();
+    await expect.poll(() => member.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+    await enlarged.evaluate((style) => { if (style instanceof Element) style.remove(); });
     await join(member, communityName, "Recipient");
   } finally {
     await memberContext.close();

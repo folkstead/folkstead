@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { createCommunityWithApi, inviteWithApi, joinWithApi, signUp, signUpWithForm } from "./fixtures.js";
+import { createCommunityWithApi, inviteWithApi, joinWithApi, openMore, signUp, signUpWithForm } from "./fixtures.js";
 
 const question = "How do I change my profile?";
 const profileAnswer = "how-do-i-change-my-profile";
@@ -32,7 +32,7 @@ test("account and community Help use the same topics and support keyboard answer
     await page.setViewportSize({ width, height: 640 });
     const mobile = page.getByRole("navigation", { name: "Community mobile" });
     const more = mobile.getByRole("button", { name: "More", exact: true });
-    await more.press("Enter");
+    await openMore(page);
     const help = mobile.getByRole("link", { name: "Help", exact: true });
     await expect(help).toHaveAttribute("aria-current", "page");
     await help.press("Enter");
@@ -64,6 +64,13 @@ test("account and community Help use the same topics and support keyboard answer
   expect(new URL(page.url()).pathname).toBe("/help");
   await expect(topics).toHaveCount(6);
   await expect(page.getByRole("navigation", { name: "Community mobile" })).toHaveCount(0);
+
+  await page.addStyleTag({ content: "html { font-size: 200%; --font-sans: Verdana, sans-serif; }" });
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+  await page.goto("/c/" + community.slug + "/help#" + privacyAnswer);
+  await expect(page.getByText("Who can see my profile answers?", { exact: true })).toBeFocused();
+  await page.addStyleTag({ content: "html { font-size: 200%; --font-sans: Verdana, sans-serif; }" });
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
 
   const outsider = await browser.newContext();
   try {

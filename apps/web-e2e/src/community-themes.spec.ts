@@ -134,13 +134,15 @@ test("owners preview each theme in Light and Dark without changing the page or t
   const main = page.getByRole("main");
   const frame = page.locator(".community-view");
   const preview = main.getByRole("complementary", { name: "Preview", exact: true });
+  await expect(main.locator(".masthead")).toHaveCount(1);
+  await expect(main.locator(".masthead:not([data-plain])")).toHaveCount(0);
   const modes = main.getByRole("group", { name: "Preview mode", exact: true });
   const save = page.getByRole("button", { name: "Save changes", exact: true });
   const shellBefore = await tokens(root(page));
   const frameBefore = await tokens(frame);
   await expect(modes.getByRole("button", { name: "Light", exact: true })).toHaveAttribute("aria-pressed", "true");
   await expect(preview).toHaveAttribute("data-mode", "light");
-  await expect(save).toBeDisabled();
+  await expect(save).toHaveCount(0);
   for (const viewer of ["Light", "Dark"]) {
     await chooseDisplayMode(page, viewer === "Dark" ? "dark" : "light");
     await expect.poll(async () => {
@@ -165,6 +167,11 @@ test("owners preview each theme in Light and Dark without changing the page or t
       await expect(preview).toHaveCSS("background-color", colors.background ?? "");
       await expect(preview).toHaveCSS("color", colors.foreground ?? "");
       await expect(preview).toHaveCSS("border-top-color", colors.primary ?? "");
+      await expect(preview.locator(".appearance-sample-identity")).toBeVisible();
+      const month = preview.locator(".calendar-tile-month");
+      await expect(month).toHaveCSS("background-color", colors.primary ?? "");
+      await expect(month).toHaveCSS("color", colors["primary-foreground"] ?? "");
+      await expect(preview.locator(".calendar-tile-day")).toHaveCSS("color", colors.foreground ?? "");
       const filled = preview.locator(".button--primary");
       await expect(filled).toHaveCSS("background-color", colors.primary ?? "");
       await expect(filled).toHaveCSS("color", colors["primary-foreground"] ?? "");
@@ -183,7 +190,7 @@ test("owners preview each theme in Light and Dark without changing the page or t
   await expect(frame).toHaveAttribute("data-theme", "clay");
 
   await page.getByRole("radio", { name: "Clay", exact: true }).check();
-  await expect(save).toBeDisabled();
+  await expect(save).toHaveCount(0);
   await page.reload();
   await expect(page.getByRole("radio", { name: "Clay", exact: true })).toBeChecked();
   await expect(modes.getByRole("button", { name: "Light", exact: true })).toHaveAttribute("aria-pressed", "true");

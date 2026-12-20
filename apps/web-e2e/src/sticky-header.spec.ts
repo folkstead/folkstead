@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
 import { meetupWriteResultSchema } from "../../../libs/contracts/src/meetup.js";
-import { createCommunity, createCommunityWithApi, inviteWithApi, joinWithApi, openCommunitySwitcher, signUp, waitForRouteToSettle } from "./fixtures.js";
+import { createCommunity, createCommunityWithApi, inviteWithApi, joinWithApi, openCommunitySwitcher, signUp, waitForAnimations, waitForRouteToSettle } from "./fixtures.js";
 
 /** Makes the page tall enough to scroll, whatever the community holds. */
 async function makeTall(page: Page) {
@@ -406,7 +406,13 @@ test("Meetup parent links clear when the meetup is withdrawn or the community ch
       const unavailable = page.getByRole("heading", { name: "This page is unavailable.", level: 1 });
       // Live stream catch-up may detect the 404 and remove Refresh at any moment; otherwise press Refresh.
       const refresh = page.getByRole("button", { name: "Refresh", exact: true });
+      const more = header.getByRole("button", { name: "More actions", exact: true });
       await expect(async () => {
+        if (await unavailable.isVisible()) return;
+        if (await more.isVisible()) {
+          if (await more.getAttribute("aria-expanded") !== "true") await more.click({ timeout: 500 });
+          await waitForAnimations(header.locator("#page-actions-menu"));
+        }
         if (!(await unavailable.isVisible())) await refresh.click({ timeout: 500 });
       }).toPass({ intervals: [50] });
       await expect(unavailable).toBeVisible();
@@ -415,6 +421,7 @@ test("Meetup parent links clear when the meetup is withdrawn or the community ch
       await expect(header).not.toContainText(title);
       await expect(header.getByRole("link", { name: "Back to Meetups", exact: true })).toHaveCount(0);
       await expect(header.getByRole("button", { name: "Refresh", exact: true })).toHaveCount(0);
+      await expect(more).toHaveCount(0);
       await page.unroute(apiPath);
     }
   }

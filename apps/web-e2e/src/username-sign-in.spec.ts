@@ -46,6 +46,11 @@ test("shares a private reset link, ends a prior session and shows the member a r
     await signUp(owner, "reset-journey-owner@example.test");
     await createCommunity(owner, "Reset Garden", "Garden owner");
     await member.goto(await inviteWithoutEmail(owner, "reset-garden"));
+    await member.setViewportSize({ width: 320, height: 700 });
+    const enlarged = await member.addStyleTag({ content: "html { font-size: 200%; --font-sans: Verdana, sans-serif; }" });
+    await expect(member.getByRole("button", { name: "Create account and join" })).toBeVisible();
+    await expect.poll(() => member.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+    await enlarged.evaluate((style) => { if (style instanceof Element) style.remove(); });
     await fillEnrollment(member, "reset-gardener", "Aspen Gardener");
     await member.getByRole("button", { name: "Create account and join" }).click();
     await skipSetup(member);

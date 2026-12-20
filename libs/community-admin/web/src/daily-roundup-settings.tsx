@@ -15,7 +15,7 @@ export function DailyRoundupSettingsForm({ community, settings }: { community: C
   const changed = !!draft && draft.hour !== settings.hour;
   const action = useSettingsSave(communityPath(community.id) + "/chat/daily-roundup/settings", "Posting hour saved.",
     () => setDraft(undefined), dailyRoundupSettingsSchema, "PUT");
-  return <form className="panel form-stack" aria-labelledby={heading} aria-busy={action.pending}
+  return <form className="form-stack border-t border-border pt-4" aria-labelledby={heading} aria-busy={action.pending}
     data-release-editing={changed || action.pending || undefined} onSubmit={(event) => {
       event.preventDefault();
       if (draft && changed) action.save(draft);

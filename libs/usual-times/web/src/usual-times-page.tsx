@@ -2,6 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import type { SelfUsualTimes } from "#usual-times/contracts";
 import { Button, InlineError, PageHeader } from "@folkstead/ui/controls";
+import { SaveBar, UnsavedChangesGuard } from "@folkstead/ui/unsaved-changes";
 import { sameUsualTimes, UsualTimesGrid } from "./usual-times-grid";
 import { usualTimesCopy, useSaveUsualTimes } from "./use-usual-times-save";
 
@@ -13,7 +14,7 @@ export function UsualTimesPage({ initial, onSignedOut }: { initial: SelfUsualTim
   return (
     <>
       <PageHeader plain title={usualTimesCopy.title} back={{ label: "Your Communities", link: <Link to="/communities" /> }}>{usualTimesCopy.summary}</PageHeader>
-      <form className="panel form-stack" aria-busy={writes.pending} data-release-editing={changed || writes.pending || undefined} noValidate
+      <form className="form-stack" aria-busy={writes.pending} data-release-editing={changed || writes.pending || undefined} noValidate
         onSubmit={(event) => {
           event.preventDefault();
           if (writes.pending) return;
@@ -26,9 +27,17 @@ export function UsualTimesPage({ initial, onSignedOut }: { initial: SelfUsualTim
           <p className="hint">{usualTimesCopy.availableToCall}</p>
         </div>
         <UsualTimesGrid value={draft} onChange={setDraft} disabled={writes.pending} />
-        <InlineError>{writes.error}</InlineError>
-        <div className="row"><Button type="submit" disabled={writes.pending}>Save times</Button></div>
+        {!changed && <div className="stack-tight">
+          <InlineError>{writes.error}</InlineError>
+          <Button type="submit" pending={writes.pending}>{saved.length ? "Confirm times" : "Save times"}</Button>
+        </div>}
+        <SaveBar dirty={changed} pending={changed && writes.pending}
+          saveLabel={changed || !saved.length ? "Save times" : "Confirm times"}
+          onDiscard={() => { setDraft(saved); writes.clearError(); }}>
+          {changed && writes.error && <InlineError>{writes.error}</InlineError>}
+        </SaveBar>
       </form>
+      <UnsavedChangesGuard when={changed || writes.pending} />
     </>
   );
 }

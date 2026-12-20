@@ -58,7 +58,7 @@ for (const { name, viewport, narrow } of sizes) {
       }
 
       // Keyboard only: Tab to Move Profile up, then Enter moves it four places and focus stays with it.
-      const status = owner.locator("form [role=status]");
+      const status = owner.locator("form .sr-only[role=status]");
       await tabTo(owner, moveButton(owner, "Profile", "up"));
       const steps = [
         { position: 4, where: "Under More." },
@@ -82,7 +82,7 @@ for (const { name, viewport, narrow } of sizes) {
       await tabTo(owner, owner.getByRole("button", { name: "Save changes", exact: true }));
       await owner.keyboard.press("Enter");
       await expect(owner.getByText("Navigation saved.", { exact: true })).toBeVisible();
-      await expect(owner.getByRole("button", { name: "Save changes", exact: true })).toBeDisabled();
+      await expect(owner.getByRole("button", { name: "Save changes", exact: true })).toHaveCount(0);
       await expect.poll(() => order(owner)).toEqual(["Home", "Profile", "Meetups", "Chat", "Discussions", "Members", "Admin"]);
 
       // Members see the new order in the bar that applies at this width.
@@ -120,7 +120,7 @@ test("an owner drags a tab by its handle to a new place on a wide screen", async
   await page.goto(`/c/${community.slug}/admin/navigation`);
   await expect(page.getByRole("heading", { name: "Navigation", exact: true, level: 1 })).toBeVisible();
   const save = page.getByRole("button", { name: "Save changes", exact: true });
-  await expect(save).toBeDisabled();
+  await expect(save).toHaveCount(0);
 
   const handle = (area: string) => page.locator(`ol.navigation-list li[data-area="${area}"] .navigation-handle`);
   const from = await handle("profile").boundingBox();
@@ -132,7 +132,7 @@ test("an owner drags a tab by its handle to a new place on a wide screen", async
   await page.mouse.move(to.x + to.width / 2, to.y + 4, { steps: 25 });
   await page.mouse.up();
 
-  await expect(page.locator("form [role=status]")).toHaveText(/^Profile moved\. Position 1 of 5\. On the phone bar\.$/);
+  await expect(page.locator("form .sr-only[role=status]")).toHaveText(/^Profile moved\. Position 1 of 5\. On the phone bar\.$/);
   await expect.poll(() => order(page)).toEqual(["Home", "Profile", "Meetups", "Chat", "Discussions", "Members", "Admin"]);
   await expect(save).toBeEnabled();
   await expect(page.getByRole("list", { name: "Phone bar", exact: true }).getByRole("listitem")).toHaveText(["Home", "Profile", "Meetups", "More"]);
@@ -182,8 +182,12 @@ test("dragging a handle by touch at 320px moves the tab and does not scroll the 
     expect(scrollable).toBe(true);
     const handle = page.locator('ol.navigation-list li[data-area="chat"] .navigation-handle');
     const target = page.locator('ol.navigation-list li[data-area="meetups"]');
-    // Mid-screen, away from the edges where the library scrolls on its own.
-    await handle.evaluate((element) => element.scrollIntoView({ block: "center" }));
+    // Center in the viewport. scrollIntoView centers in the smaller scrollport
+    // that reserves room for the save tray, leaving the drop near the top edge.
+    await handle.evaluate((element) => {
+      const box = element.getBoundingClientRect();
+      window.scrollBy({ top: box.top + box.height / 2 - window.innerHeight / 2, behavior: "instant" });
+    });
     const scrollBefore = await page.evaluate(() => window.scrollY);
     const from = await handle.boundingBox();
     const to = await target.boundingBox();

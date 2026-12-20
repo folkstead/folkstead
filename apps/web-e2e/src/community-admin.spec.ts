@@ -15,6 +15,8 @@ test("owners manage community settings without publishing drafts or changing com
   const admin = community + "/admin";
   await page.getByRole("link", { name: "Admin", exact: true }).click();
   const main = page.getByRole("main");
+  await expect(main.getByRole("heading", { name: "Community Settings", level: 2 })).toBeVisible();
+  await expect(main.getByRole("heading", { name: "People and Moderation", level: 2 })).toBeVisible();
   for (const section of ["Community Details", "Appearance", "Privacy & Access", "Members & Invitations", "Profile Fields"]) {
     await expect(main.getByRole("link", { name: section, exact: true })).toBeVisible();
   }
@@ -22,15 +24,24 @@ test("owners manage community settings without publishing drafts or changing com
   await main.getByRole("link", { name: "Appearance", exact: true }).click();
   const frame = page.locator(".community-view");
   const preview = main.getByRole("complementary");
+  const saveBar = main.getByRole("region", { name: "Unsaved changes" });
+  await expect(saveBar).toHaveCount(0);
   await expect(frame).toHaveAttribute("data-theme", "clay");
   await expect(preview).toHaveAttribute("data-mode", "light");
   await page.getByRole("radio", { name: "Grove", exact: true }).check();
+  await expect(saveBar).toBeVisible();
   await expect(preview).toHaveCSS("border-top-color", "rgb(56, 86, 60)");
   await expect(frame.getByRole("link", { name: "Admin", exact: true })).toHaveCSS("color", "rgb(121, 70, 53)");
   await page.getByRole("radio", { name: "Ink", exact: true }).check();
   await expect(preview).toHaveAttribute("data-theme", "ink");
   await expect(frame).toHaveAttribute("data-theme", "clay");
   await (await breadcrumbLink(page, "Back to Admin")).click();
+  const discard = page.getByRole("dialog", { name: "Discard unsaved changes?" });
+  await discard.getByRole("button", { name: "Keep editing" }).click();
+  await expect(page.getByRole("radio", { name: "Ink", exact: true })).toBeChecked();
+  await (await breadcrumbLink(page, "Back to Admin")).click();
+  await discard.getByRole("button", { name: "Discard changes" }).click();
+  await expect(discard).toHaveCount(0);
   await main.getByRole("link", { name: "Appearance", exact: true }).click();
   await expect(page.getByRole("radio", { name: "Clay", exact: true })).toBeChecked();
   await page.getByRole("radio", { name: "Ink", exact: true }).check();

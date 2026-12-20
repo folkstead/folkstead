@@ -10,7 +10,7 @@ const feedMutes = [
 ] as const;
 
 export function CommunityNotifications({ communities }: { communities: NotificationCommunity[] }) {
-  return <section className="panel form-stack" aria-labelledby="notification-communities-heading">
+  return <section className="form-stack border-t border-border pt-4" aria-labelledby="notification-communities-heading">
     <SectionHeading><h2 id="notification-communities-heading">Your Communities</h2></SectionHeading>
     <p className="hint">Mute a community or choose what appears on your lock screen. These settings apply to all your devices, even if alerts are off here.</p>
     {communities.length ? <ul className="notification-communities">

@@ -31,6 +31,7 @@ export function useSaveUsualTimes(onSignedOut: () => void | Promise<void>) {
   return {
     pending: action.pending,
     error: action.status.message,
+    clearError: () => action.setStatus({ message: "", fields: {} }),
     save(slots: UsualTimeSlot[], saved: (result: SelfUsualTimes) => void) {
       void action.run(async (isCurrent) => {
         try {

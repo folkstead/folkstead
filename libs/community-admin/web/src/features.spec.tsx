@@ -235,7 +235,7 @@ describe("Feature page form", () => {
     expect(radio("on").checked).toBe(true);
     expect(text()).toContain("Members lose b. Nothing is deleted, and turning it on again brings everything back.");
     expect(text()).toContain("Hidden while Feature A is off. Your choice here is kept.");
-    expect(container.querySelector<HTMLButtonElement>("button[type=submit]")?.disabled).toBe(true);
+    expect(container.querySelector("button[type=submit]")).toBeNull();
   });
 
   it("turns a feature on directly, naming the way it went", async () => {

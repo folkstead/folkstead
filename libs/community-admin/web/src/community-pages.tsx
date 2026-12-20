@@ -6,7 +6,7 @@ import {
 import type { CommunityPage, CommunityPagesSettings } from "@folkstead/contracts/community-pages";
 import { Button, Field, MoveControls, PageHeader, SectionHeading } from "@folkstead/ui/controls";
 import { ModalDialog } from "@folkstead/ui/modal-dialog";
-import { DiscardChangesDialog, UnsavedChangesGuard } from "@folkstead/ui/unsaved-changes";
+import { DiscardChangesDialog, SaveBar, UnsavedChangesGuard } from "@folkstead/ui/unsaved-changes";
 import { communityPath, formatDay } from "#platform/web";
 import { SettingsSaveFeedback, useSettingsSave } from "./community-settings";
 
@@ -34,10 +34,19 @@ export function CommunityPagesPage({ community, initial }: { community: Communit
   const [announcement, setAnnouncement] = useState("");
   const deleteHeadingId = useId();
   const addButton = useRef<HTMLButtonElement | null>(null);
+  const deleteFeedback = useRef<HTMLDivElement>(null);
   const prior = edit?.base.pages.find(({ id }) => id === edit.page.id);
   const changed = edit !== undefined && (edit.page.title !== (prior?.title ?? "") || edit.page.body !== (prior?.body ?? ""));
   const action = useSettingsSave(communityPath(community.id) + "/settings/pages", "Community page saved.", finishEditing, communityPagesSettingsSchema, "PUT");
   const locked = action.pending || action.conflict;
+  const deletingPage = deleting && action.pending;
+  const showDeleteFeedback = deleting && !!(action.conflict || action.status.message);
+
+  useLayoutEffect(() => {
+    if (showDeleteFeedback && !action.pending) {
+      deleteFeedback.current?.scrollIntoView({ block: "nearest", behavior: "instant" });
+    }
+  }, [action.pending, showDeleteFeedback]);
 
   useLayoutEffect(() => {
     if (action.pending || !focus) return;
@@ -115,7 +124,7 @@ export function CommunityPagesPage({ community, initial }: { community: Communit
     return <>
       <PageHeader plain eyebrow={community.name} title={prior ? "Edit Page" : "Add Page"}
         back={{ label: "Community Pages", onSelect: leaveEditor, disabled: locked }}>{prior && <LastChanged at={prior.updatedAt} />}</PageHeader>
-      <form className="panel form-stack max-w-xl" aria-label={prior ? "Edit page" : "Add page"} aria-busy={action.pending}
+      <form className="form-stack max-w-xl" aria-label={prior ? "Edit page" : "Add page"} aria-busy={action.pending}
         data-release-editing={changed || action.pending || undefined} onSubmit={(event) => {
           event.preventDefault();
           if (changed && !locked) submit(page, base);
@@ -127,12 +136,19 @@ export function CommunityPagesPage({ community, initial }: { community: Communit
           controlProps={{ value: page.body, maxLength: communityPageTextLength, rows: 9, required: true, readOnly: locked,
             onChange: (event) => update("body", event.currentTarget.value) }} />
         <p className="hint">Only members of {community.name} can read this page.</p>
-        <SettingsSaveFeedback {...action} />
         <div className="row">
-          <Button type="submit" pending={action.pending && !deleting} disabled={!changed || locked}>{prior ? "Save changes" : "Add page"}</Button>
           <Button type="button" variant="secondary" disabled={locked} onClick={leaveEditor}>Cancel</Button>
-          {prior && <Button type="button" variant="danger" disabled={locked} pending={action.pending && deleting} onClick={() => setConfirmDelete(true)}>Delete page</Button>}
+          {prior && <Button type="button" variant="danger" disabled={locked} pending={deletingPage} onClick={() => setConfirmDelete(true)}>Delete page</Button>}
         </div>
+        {showDeleteFeedback && <div ref={deleteFeedback}><SettingsSaveFeedback {...action} /></div>}
+        <SaveBar dirty={changed && !deletingPage} pending={action.pending && !deleting} saveLabel={prior ? "Save changes" : "Add page"}
+          saveDisabled={!changed || locked} onDiscard={() => {
+            setEdit({ base, page: prior ? pageContent(prior) : { id: page.id, title: "", body: "" } });
+            action.setStatus({ message: "", fields: {} });
+            setFocus(titleInputId);
+          }}>
+          {!deleting && (action.conflict || action.status.message) && <SettingsSaveFeedback {...action} />}
+        </SaveBar>
       </form>
       <UnsavedChangesGuard when={changed || action.pending} />
       <DiscardChangesDialog open={confirmDiscard} onKeep={() => setConfirmDiscard(false)} onDiscard={finishEditing} />

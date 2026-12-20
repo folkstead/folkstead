@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import { communitiesSchema } from "../../../libs/contracts/src/community.js";
-import { createCommunity, fillDate, invite, join, openMessageActions, setFeature, signUp } from "./fixtures.js";
+import { createCommunity, fillDate, invite, join, openMessageActions, setFeature, signUp, waitForAnimations } from "./fixtures.js";
 
 const fitsWidth = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth);
 
@@ -64,7 +64,12 @@ test("an owner turns on milestone celebrations, and a member's consent posts a c
     // The community zone decides when the day starts, so the milestone is due at the time of the test.
     await page.goto(`/c/${community.slug}/admin/community-details`);
     const zoneForm = page.getByRole("form", { name: "Time Zone" });
-    await zoneForm.getByLabel("Community time zone", { exact: true }).selectOption(zone);
+    const city = zone.split("/").at(-1)?.replaceAll("_", " ") ?? zone;
+    await zoneForm.getByRole("button", { name: /^Community time zone:/ }).click();
+    const sheet = page.getByRole("dialog", { name: "Time Zone" });
+    await waitForAnimations(sheet);
+    await sheet.getByRole("searchbox", { name: "Search by city or region" }).fill(city);
+    await sheet.getByRole("button", { name: new RegExp("^" + city) }).click();
     await zoneForm.getByRole("button", { name: "Save changes", exact: true }).click();
     await expect(page.getByText("Community time zone saved.", { exact: true })).toBeVisible();
 
@@ -82,7 +87,7 @@ test("an owner turns on milestone celebrations, and a member's consent posts a c
     await page.getByRole("link", { name: /^Celebrations/ }).click();
     await expect(page.getByRole("heading", { name: "Celebrations", exact: true, level: 1 })).toBeVisible();
     const celebrations = page.getByRole("form", { name: "Milestone Celebrations", exact: true });
-    await expect(celebrations.getByRole("button", { name: "Save changes", exact: true })).toBeDisabled();
+    await expect(celebrations.getByRole("button", { name: "Save changes", exact: true })).toHaveCount(0);
     await celebrations.getByLabel("Celebrated date", { exact: true }).selectOption({ label: field });
     expect(await fitsWidth(page)).toBe(true);
     await celebrations.getByRole("button", { name: "Save changes", exact: true }).click();

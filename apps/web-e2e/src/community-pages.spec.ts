@@ -118,6 +118,23 @@ test("members read ordered plain-text pages from Home, and links survive edits a
   await page.getByRole("button", { name: "Delete page" }).click();
   const dialog = page.getByRole("dialog", { name: "Delete this page?" });
   await expect(dialog.getByRole("button", { name: "Cancel" })).toBeFocused();
+  const deletion = Promise.withResolvers<void>();
+  await page.route(`**/api/communities/${community.id}/settings/pages`, async (route) => {
+    await deletion.promise;
+    await route.fulfill({ status: 500 });
+  }, { times: 1 });
+  const saveBar = page.getByRole("region", { name: "Unsaved changes" });
+  try {
+    await dialog.getByRole("button", { name: "Delete page" }).press("Enter");
+    await expect(page.getByRole("form", { name: "Edit page" }).getByRole("button", { name: "Delete page" })).toHaveAttribute("aria-busy", "true");
+    await expect(saveBar).toHaveCount(0);
+  } finally {
+    deletion.resolve();
+  }
+  const deleteError = page.getByRole("form", { name: "Edit page" }).getByRole("alert");
+  await expect(deleteError).toBeInViewport({ ratio: 1 });
+  await expect(saveBar).toHaveCount(0);
+  await page.getByRole("button", { name: "Delete page" }).click();
   await dialog.getByRole("button", { name: "Delete page" }).press("Enter");
   await expect(list.getByRole("heading")).toHaveText([`1. ${second}`, `2. ${third}`]);
   await page.goto(savedLink);
