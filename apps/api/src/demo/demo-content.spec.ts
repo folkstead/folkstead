@@ -191,6 +191,17 @@ it("gives Dylan every kind of Meetup decision in Social Group 1", { timeout: 30_
   expect(await proposal("River walk and coffee")).toMatchObject({ mode: "in-person", canRsvp: true, ownRsvp: { answer: null } });
   expect(await proposal("Soup swap")).toMatchObject({ viewerIsOrganizer: true, canConfirm: true, canRsvp: false, declineReasons: { time: 1 } });
   expect(list.changeNotices.map(({ title }) => title).sort()).toEqual(["Bowling night", "Gallery visit", "Museum morning", "Potluck in the park"]);
+  const home = meetupsHome(await read(homePath(social), dylan, communityHomeSchema));
+  expect(list.needsReplyTotal).toBe(2);
+  expect(home.needsReplyTotal).toBe(2);
+  for (const title of ["Gallery visit", "Bowling night"]) {
+    const detail = await proposal(title);
+    expect(detail).toMatchObject({
+      status: "confirmed", ownRsvp: { answer: null },
+      ownChangeNotice: { needsReply: true, change: { kind: "updated", fields: ["start"] } },
+    });
+    expect(list.needsReply.map(({ id }) => id)).not.toContain(detail.id);
+  }
 });
 
 it("has Chat history, Announcements, pins, shares, and Discussions to browse", { timeout: 30_000 }, async () => {

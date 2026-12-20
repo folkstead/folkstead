@@ -200,29 +200,21 @@ Rules:
 
 ### Slice 8: Explain when a changed Meetup needs another reply
 
-- **Status:** in progress
+- **Status:** merged in #442
 - **Merge:** on green
 
-Picked for a build from merged Plan PR https://github.com/folkstead/folkstead/pull/431 (8ed25d3d7a550e73805b2a0b8f9de2cd78a77cc7) on 2026-12-20.
+Needs Reply totals name unanswered proposals. A Meetup page shows the
+viewer's active change, compares old and new times when the start moves,
+and explains whether to reply again or whether the current reply stands.
 
-**Outcome** Distinguish two questions. `upcomingNeedsReply` counts unanswered
-future proposals. A member’s change notice can invite another reply even
-after confirmation. The demo seeds Gallery visit and Bowling night as
-confirmed. Adding notices to totals would double-count some proposals and
-make dismissal affect the count.
+Rules:
 
-**Changes for members** Make clear that the Needs reply total counts proposals.
-Keep Reply again on applicable changes. When opening the Meetup, show what
-changed and whether a reply still stands. Show “New time” only for a changed
-start. Use the viewer’s current, undismissed notice, including on direct
-visits. Do not infer a change from a revision number.
-
-**Verify** Test the two demo cases and a real reschedule through proposal,
-confirmation, carried Yes, fresh answer, dismissal, expiry and cancellation.
-Check Home, Meetups, Your Week, Your Communities and switcher totals against
-their existing filtered queries. Test repeated series, block exclusions and
-another member without a notice. If detail needs new data, project only the
-viewer’s authorized change from the existing service and test older responses.
+- Count unanswered future proposals after the existing eligibility and
+  series filters. A confirmed change stays in the member's notice.
+- On a direct visit, use only the viewer's current, undismissed notice
+  for that Meetup. The latest applicable material change replaces the
+  previous notice. A revision number alone says nothing about a notice.
+- Hold “New time” together and use it only for a changed start.
 
 ### Slice 9: Distinguish an open question from a saved answer
 

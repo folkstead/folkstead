@@ -165,6 +165,38 @@ describe("arrival note", () => {
   });
 });
 
+describe("your meetup change", () => {
+  const change = () => container.querySelector('[aria-label="Change to this meetup"]');
+
+  it.each([
+    { name: "a fresh reply is needed", answer: null, canRsvp: true, needsReply: true, carried: false, sentence: "Reply again for the updated meetup." },
+    { name: "a Yes carried", answer: "yes", canRsvp: true, needsReply: false, carried: true, sentence: "Your Yes still stands." },
+    { name: "a current answer exists", answer: "maybe", canRsvp: true, needsReply: false, carried: false, sentence: "Your reply is current." },
+    { name: "replies closed", answer: null, canRsvp: false, needsReply: false, carried: false, sentence: "No new reply is needed." },
+  ] as const)("shows the duration and reply state when $name", async ({ answer, canRsvp, needsReply, carried, sentence }) => {
+    await show({
+      ...meetup, canRsvp, durationMinutes: 90,
+      ownRsvp: { answer, participationMode: answer ? "in-person" : null, declineReason: null, version: answer ? 1 : 0 },
+      ownChangeNotice: {
+        currentTime: null, currentDurationMinutes: 90, needsReply,
+        change: {
+          kind: "updated", fields: ["duration"], previousTime: null, previousDurationMinutes: 60,
+          ...(carried ? { replyCarried: true } : {}),
+        },
+      },
+    });
+    expect(change()?.querySelector(".notice-status")?.textContent).toBe("Meetup updated");
+    expect(change()?.textContent).toContain(sentence);
+    expect([...change()?.querySelectorAll("dd") ?? []].map((item) => item.textContent)).toEqual(["60 minutes", "90 minutes"]);
+  });
+
+  it("accepts an older detail response with no notice even after a revision changes", async () => {
+    await show({ ...meetup, version: 5, proposalRevision: 3, canRsvp: true });
+    expect(change()).toBeNull();
+    expect(button("Yes")).toBeDefined();
+  });
+});
+
 describe("Welcome Buddies", () => {
   it.each(["confirmed", "cancelled", "proposed"] as const)("only suggests the arrival note for a confirmed Meetup (%s)", async (status) => {
     await show({ ...meetup, status, arrivalNote: "Look for the blue flag.", welcome: {

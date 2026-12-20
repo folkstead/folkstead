@@ -366,20 +366,20 @@ test("replies needed agree on Your Communities, in the switcher, and on the dash
     }
 
     await member.goto("/communities");
-    await expect(member.getByText("22 replies needed", { exact: true })).toBeVisible();
+    await expect(member.getByText("22 proposals need your reply", { exact: true })).toBeVisible();
     const rows = member.getByRole("region", { name: "Your Communities", exact: true });
-    await expect(rows.getByRole("link", { name: "Replies Busy", exact: true })).toHaveAccessibleDescription("21 replies needed");
-    await expect(rows.getByRole("link", { name: "Replies Calm", exact: true })).toHaveAccessibleDescription("1 reply needed");
-    await expect(rows.getByRole("link", { name: "Replies Quiet", exact: true })).not.toHaveAccessibleDescription(/needed/);
+    await expect(rows.getByRole("link", { name: "Replies Busy", exact: true })).toHaveAccessibleDescription("21 proposals need your reply");
+    await expect(rows.getByRole("link", { name: "Replies Calm", exact: true })).toHaveAccessibleDescription("1 proposal needs your reply");
+    await expect(rows.getByRole("link", { name: "Replies Quiet", exact: true })).not.toHaveAccessibleDescription(/proposals? needs? your reply/);
     await expect(member.getByRole("region", { name: "Your Week", exact: true }).getByRole("listitem")).toHaveCount(2);
     await member.getByRole("link", { name: "Open Your Week", exact: true }).click();
     await expect(member.getByRole("button", { name: /^Needs reply/ })).toContainText("22");
 
     await member.goto("/c/replies-calm/home");
     const sheet = await openCommunitySwitcher(member);
-    await expect(sheet.getByRole("link", { name: "Your Week", exact: true })).toHaveAccessibleDescription("22 replies needed across communities");
-    await expect(sheet.getByRole("link", { name: "Replies Busy", exact: true })).toHaveAccessibleDescription("21 replies needed");
-    await expect(sheet.getByRole("link", { name: "Replies Calm", exact: true })).toHaveAccessibleDescription("Current community \u00b7 1 reply needed");
+    await expect(sheet.getByRole("link", { name: "Your Week", exact: true })).toHaveAccessibleDescription("22 proposals need your reply across communities");
+    await expect(sheet.getByRole("link", { name: "Replies Busy", exact: true })).toHaveAccessibleDescription("21 proposals need your reply");
+    await expect(sheet.getByRole("link", { name: "Replies Calm", exact: true })).toHaveAccessibleDescription("Current community \u00b7 1 proposal needs your reply");
 
     // Nine communities with long names, which the browser is told of here, fit a small phone on both surfaces.
     const listed = communitiesSchema.parse(await (await member.request.get("/api/me/communities")).json());

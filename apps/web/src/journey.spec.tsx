@@ -177,7 +177,7 @@ it("shows the change comparison on Home and the reply needed on one Upcoming row
   });
   await visit("/c/sunday-table/home");
   const onHome = element(updatesSection + " article", HTMLElement);
-  expect(onHome.textContent).toContain("New time");
+  expect(onHome.textContent).toContain("New\u00a0time");
   expect(onHome.textContent).toContain("Reply again");
   expect(onHome.querySelector("dl")?.textContent).toContain("Previously");
   await interact(() => root.render(null));

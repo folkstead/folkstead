@@ -10,6 +10,7 @@ import type { MeetupPriorities } from "./home-cards";
 import { HomeReplyVisitContext } from "./home-reply-visit";
 import type { HomeReplyVisit } from "./home-reply-visit";
 import { NeedsReplyFeature } from "./needs-reply-feature";
+import { newTimeLabel } from "./meetup-time";
 import { meetupPath } from "./resource";
 
 function newerReply(incoming: { proposalRevision?: number | undefined; ownRsvp?: { version: number } | undefined }, shown: MeetupDetail) {
@@ -50,8 +51,8 @@ export function useReplyPriorities({ community, data, onChanged, onDenied, onRep
   const featured = data && !waitingForRetained ? held ?? pinned?.entry ?? entries[0] : undefined;
   const saved = read && featured?.id === read.entry.id && !closed && (!fresh || !newerReply(fresh, read.detail))
     ? read.detail : undefined;
-  const timeChange = count !== undefined && data?.changeNotices.find(({ meetupId, change }) =>
-    meetupId === (saved?.id ?? featured?.id) && change.kind === "updated" && change.fields.includes("start"));
+  const featuredChange = count === undefined ? undefined : data?.changeNotices.find(({ meetupId }) =>
+    meetupId === (saved?.id ?? featured?.id));
   const currentFeature = useRef(featured);
   currentFeature.current = featured;
   const started = useRef(onReplyStarted);
@@ -135,8 +136,9 @@ export function useReplyPriorities({ community, data, onChanged, onDenied, onRep
     </SkeletonRegion>}
     {featured && <section ref={section} aria-labelledby={replyHeading} className="stack-tight">
       <NeedsReplyFeature key={featured.id} community={community} entry={fresh && featured.id === read?.entry.id ? fresh : featured}
-        headingId={replyHeading} count={count} saved={saved} held={locked} holdUnread={count !== undefined} newTime={!!timeChange}
-        needsReplyAgain={timeChange ? timeChange.needsReply && !saved?.ownRsvp.answer : false} onBusy={setBusy} onDenied={() => {
+        headingId={replyHeading} count={count} saved={saved} held={locked} holdUnread={count !== undefined}
+        newTime={featuredChange?.change.kind === "updated" && featuredChange.change.fields.includes("start")}
+        needsReplyAgain={featuredChange?.needsReply === true && !saved?.ownRsvp.answer} onBusy={setBusy} onDenied={() => {
           forget(featured.id, saved?.id ?? featured.id);
           onDenied();
         }} onClosed={() => focusFallback.current?.focus({ preventScroll: true })} onRead={(detail) => {
@@ -149,12 +151,12 @@ export function useReplyPriorities({ community, data, onChanged, onDenied, onRep
           onChanged();
         }} />
       {otherReplies.length > 0 && <AgendaPreview label="More meetups that need your reply" rows={otherReplies.map((entry) => {
-        const change = count !== undefined && data?.changeNotices.find(({ meetupId, change }) =>
-          meetupId === entry.id && change.kind === "updated" && change.fields.includes("start"));
+        const notice = count === undefined ? undefined : data?.changeNotices.find(({ meetupId }) => meetupId === entry.id);
+        const newTime = notice?.change.kind === "updated" && notice.change.fields.includes("start");
         return {
           ...entry, link: <Link to="/c/$slug/meetups/$meetupId" params={{ ...params, meetupId: entry.id }} />,
-          detail: [entry.location, change && "New time"].filter(Boolean).join(" · "),
-          chip: change && change.needsReply ? <Chip tone="accent">Reply again</Chip> : <ReplyChip state="needed" />,
+          detail: [entry.location, newTime && newTimeLabel].filter(Boolean).join(" · "),
+          chip: notice?.needsReply ? <Chip tone="accent">Reply again</Chip> : <ReplyChip state="needed" />,
         };
       })} />}
     </section>}
