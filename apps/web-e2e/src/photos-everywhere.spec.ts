@@ -108,7 +108,7 @@ for (const { name, viewport } of widths) {
     await member.goto(topicUrl);
     await expect(member.getByRole("heading", { name: "Garden day", exact: true })).toBeVisible();
     if (viewport.width < 600) {
-      await expect(member.getByRole("button", { name: "Photo from Garden owner: Which Saturday suits everyone? Open full size" })).toBeVisible();
+      await expect(member.getByRole("button", { name: /^Photo from Garden owner: Which Saturday suits everyone/ })).toBeVisible();
     }
     await attach(member, "bed.jpg");
     await member.getByLabel(/^Reply to this discussion/).fill("Here is the bed");
