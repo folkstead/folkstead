@@ -207,6 +207,25 @@ at `129cfe1` for the [mobile redesign](mobile-redesign.md), Slice 11.
 Verify with the `chat-conversation` journey and at 390px: scroll up in Community
 Chat, receive a message from a second account, then use the round button.
 
+## Members, profiles, Discussions, and About
+
+Virtue Crew's directory opens a full profile from the member's avatar and name
+row. Its profile places identity and actions together before shared details, and
+its About page leads with the community's purpose and rules. Folkstead carries
+these patterns into a single directory card, a community-scoped profile and
+separate community page links. Owners supply the headings and content that
+belong to their community. Folkstead displays dates only in the authorized
+profile facts, and keeps its member-level visibility and consent controls.
+[Directory and profile](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/client/src/main.tsx#L491-L568)
+· [About](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/client/src/main.tsx#L452-L489)
+
+The Virtue Crew route list and Chat have no separate Discussions list or topic
+route. Folkstead keeps its independent topics, near-time activity and labeled
+outcomes. At phone width, open a member row and a topic row, check the profile
+facts and post cards, and follow a community page from About. Switch communities
+and confirm that only the new community's content is present.
+[Route list](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/client/src/main.tsx#L104-L146)
+
 ## Sheets and Trays
 
 Checked Virtue Crew's phone styles for its
@@ -244,25 +263,6 @@ at `129cfe1` for the [mobile redesign](mobile-redesign.md), Slice 8.
 Verify with the `meetups`, `suggested-times`, and `meetup-series` journeys. At
 390px, propose a Meetup from a suggested time, change its time zone, and check
 that the line beside Propose meetup follows each change.
-
-## Members, profiles, Discussions, and About
-
-Virtue Crew's directory opens a full profile from the member's avatar and name
-row. Its profile places identity and actions together before shared details, and
-its About page leads with the community's purpose and rules. Folkstead carries
-these patterns into a single directory card, a community-scoped profile and
-separate community page links. Owners supply the headings and content that
-belong to their community. Folkstead displays dates only in the authorized
-profile facts, and keeps its member-level visibility and consent controls.
-[Directory and profile](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/client/src/main.tsx#L491-L568)
-· [About](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/client/src/main.tsx#L452-L489)
-
-The Virtue Crew route list and Chat have no separate Discussions list or topic
-route. Folkstead keeps its independent topics, near-time activity and labeled
-outcomes. At phone width, open a member row and a topic row, check the profile
-facts and post cards, and follow a community page from About. Switch communities
-and confirm that only the new community's content is present.
-[Route list](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/client/src/main.tsx#L104-L146)
 
 ## Your Communities
 
