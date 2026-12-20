@@ -19,9 +19,9 @@ describe("areas", () => {
     expect(new Set(paths).size).toBe(paths.length);
   });
 
-  it("fills the phone bar with the first three tabs", () => {
-    expect(phoneBarTabs).toBe(3);
-    expect(communityTabs(member).slice(0, phoneBarTabs).map(({ area }) => area)).toEqual(["home", "meetups", "chat"]);
+  it("fills the phone bar with the first four eligible tabs", () => {
+    expect(phoneBarTabs).toBe(4);
+    expect(communityTabs(member).slice(0, phoneBarTabs).map(({ area }) => area)).toEqual(["home", "meetups", "chat", "discussions"]);
   });
 });
 

@@ -71,7 +71,7 @@ describe("Navigation page", () => {
     expect(placementOf("Home")).toBe("Phone bar");
     expect(placementOf("Meetups")).toBe("Phone bar");
     expect(placementOf("Chat")).toBe("Phone bar");
-    expect(placementOf("Discussions")).toBe("Under More");
+    expect(placementOf("Discussions")).toBe("Phone bar");
     expect(placementOf("Profile")).toBe("Under More");
     expect(rows()[0]?.textContent).toContain("Always first");
     expect(rows()[6]?.textContent).toContain("Always last");
@@ -84,7 +84,7 @@ describe("Navigation page", () => {
     await show(<NavigationPage community={sample} />);
     expect(labels()).toEqual(["Home", "Profile", "Members", "Chat", "Meetups", "Discussions", "Admin"]);
     expect(placementOf("Members")).toBe("Phone bar");
-    expect(placementOf("Chat")).toBe("Under More");
+    expect(placementOf("Chat")).toBe("Phone bar");
   });
 
   it("does not list Members when the directory is off", async () => {
@@ -109,8 +109,8 @@ describe("Navigation page", () => {
     await click("Move Discussions up");
     expect(labels()).toEqual(["Home", "Meetups", "Discussions", "Chat", "Members", "Profile", "Admin"]);
     expect(placementOf("Discussions")).toBe("Phone bar");
-    expect(placementOf("Chat")).toBe("Under More");
-    expect(preview()).toContain("Under More: Chat, Members, Profile, Help.");
+    expect(placementOf("Chat")).toBe("Phone bar");
+    expect(preview()).toContain("Under More: Members, Profile, Help.");
     await click("Move Discussions down");
     expect(labels()).toEqual(["Home", "Meetups", "Chat", "Discussions", "Members", "Profile", "Admin"]);
     expect(container.querySelector("button[type=submit]")).toBeNull();
@@ -145,7 +145,7 @@ describe("Navigation page", () => {
     await click("Move Discussions up");
     expect(status()).toBe("Discussions moved up. Position 2 of 5. On the phone bar.");
     await click("Move Discussions down");
-    expect(status()).toBe("Discussions moved down. Position 3 of 5. Under More.");
+    expect(status()).toBe("Discussions moved down. Position 3 of 5. On the phone bar.");
     const before = status();
     await click("Move Discussions up");
     await click("Move Discussions down");
@@ -158,9 +158,9 @@ describe("Navigation page", () => {
     const bar = container.querySelector("ul.navigation-bar");
     expect(bar?.getAttribute("aria-label")).toBe("Phone bar");
     expect(bar?.closest("[aria-hidden]")).toBeNull();
-    expect(Array.from(bar?.children ?? [], (item) => item.tagName + item.textContent)).toEqual(["LIHome", "LIProfile", "LIMembers", "LIMore"]);
+    expect(Array.from(bar?.children ?? [], (item) => item.tagName + item.textContent)).toEqual(["LIHome", "LIProfile", "LIMembers", "LIChat", "LIMore"]);
     expect(bar?.querySelector("a, button, [tabindex]")).toBeNull();
-    expect(preview()).toContain("Under More: Chat, Meetups, Discussions, Help.");
+    expect(preview()).toContain("Under More: Meetups, Discussions, Help.");
     expect(preview()).toContain("Owners and admins see Admin");
   });
 

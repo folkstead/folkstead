@@ -17,7 +17,7 @@ const tabs = [
   { label: "Help", path: "help" },
 ] as const;
 
-const phoneBarTabs = 3;
+const phoneBarTabs = 4;
 
 const noSidewaysScroll = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth);
 

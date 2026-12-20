@@ -88,9 +88,10 @@ area. Folkstead carries those interaction patterns into its community shell.
 [Navigation implementation](https://github.com/octadecimal/virtue-crew/blob/59f08a4f1139973cdc8a1db63acb170598594282/client/src/main.tsx#L416)
 · [Responsive styles](https://github.com/octadecimal/virtue-crew/blob/59f08a4f1139973cdc8a1db63acb170598594282/client/src/styles.css#L2067)
 
-Home, Meetups, and Chat stay visible on phones. Chat gets a primary slot,
-as it does in Virtue Crew. More contains [Discussions](discussions.md), Members,
-and Profile, plus Admin for owners, to keep labels legible at narrow widths. Owner invitations
+Home, Meetups, Chat, and [Discussions](discussions.md) fill the phone bar in
+the default order. The first four eligible tabs get those slots, with the
+rest under More. See [mobile follow-ups decision 2](mobile-follow-ups.md#decisions).
+Owner invitations
 are reached through Admin > Members & Invitations or the owner action on Home.
 The legacy invitations route remains supported for existing links and redirects.
 Links stay scoped to the current community. Desktop keeps its full community

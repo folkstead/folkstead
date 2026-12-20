@@ -46,8 +46,8 @@ for (const { name, viewport, narrow } of sizes) {
       await expect.poll(() => order(owner)).toEqual(["Home", "Meetups", "Chat", "Discussions", "Members", "Profile", "Admin"]);
       await expect(placement(owner, "profile")).toHaveText("Under More");
       const bar = owner.getByRole("list", { name: "Phone bar", exact: true });
-      await expect(bar.getByRole("listitem")).toHaveText(["Home", "Meetups", "Chat", "More"]);
-      await expect(owner.getByText("Under More: Discussions, Members, Profile, Help.", { exact: true })).toBeVisible();
+      await expect(bar.getByRole("listitem")).toHaveText(["Home", "Meetups", "Chat", "Discussions", "More"]);
+      await expect(owner.getByText("Under More: Members, Profile, Help.", { exact: true })).toBeVisible();
       if (narrow) expect(await noSidewaysScroll(owner)).toBe(true);
 
       // Every move target is at least 44px square.
@@ -62,7 +62,7 @@ for (const { name, viewport, narrow } of sizes) {
       await tabTo(owner, moveButton(owner, "Profile", "up"));
       const steps = [
         { position: 4, where: "Under More." },
-        { position: 3, where: "Under More." },
+        { position: 3, where: "On the phone bar." },
         { position: 2, where: "On the phone bar." },
         { position: 1, where: "On the phone bar." },
       ];
@@ -74,9 +74,9 @@ for (const { name, viewport, narrow } of sizes) {
         await expect(placement(owner, "profile")).toHaveText(where === "Under More." ? "Under More" : "Phone bar");
       }
       expect(await order(owner)).toEqual(["Home", "Profile", "Meetups", "Chat", "Discussions", "Members", "Admin"]);
-      await expect(bar.getByRole("listitem")).toHaveText(["Home", "Profile", "Meetups", "More"]);
-      await expect(owner.getByText("Under More: Chat, Discussions, Members, Help.", { exact: true })).toBeVisible();
-      await expect(placement(owner, "chat")).toHaveText("Under More");
+      await expect(bar.getByRole("listitem")).toHaveText(["Home", "Profile", "Meetups", "Chat", "More"]);
+      await expect(owner.getByText("Under More: Discussions, Members, Help.", { exact: true })).toBeVisible();
+      await expect(placement(owner, "discussions")).toHaveText("Under More");
       expect(await noSidewaysScroll(owner)).toBe(true);
 
       await tabTo(owner, owner.getByRole("button", { name: "Save changes", exact: true }));
@@ -89,13 +89,13 @@ for (const { name, viewport, narrow } of sizes) {
       await member.goto(`/c/${slug}/home`);
       if (narrow) {
         const mobile = member.getByRole("navigation", { name: "Community mobile", exact: true });
-        await expect(mobile.locator(":scope > a")).toHaveText(["Home", "Profile", "Meetups"]);
+        await expect(mobile.locator(":scope > a")).toHaveText(["Home", "Profile", "Meetups", "Chat"]);
         await mobile.getByRole("button", { name: "More", exact: true }).click();
-        await expect(mobile.locator("#community-more a")).toHaveText(["Chat", "Discussions", "Members", "Help"]);
+        await expect(mobile.locator("#community-more a")).toHaveText(["Discussions", "Members", "Help"]);
         await owner.goto(`/c/${slug}/home`);
         const ownerMobile = owner.getByRole("navigation", { name: "Community mobile", exact: true });
         await ownerMobile.getByRole("button", { name: "More", exact: true }).click();
-        await expect(ownerMobile.locator("#community-more a")).toHaveText(["Chat", "Discussions", "Members", "Admin", "Help"]);
+        await expect(ownerMobile.locator("#community-more a")).toHaveText(["Discussions", "Members", "Admin", "Help"]);
       } else {
         await expect(member.getByRole("navigation", { name: "Community", exact: true }).getByRole("link")).toHaveText(["Home", "Profile", "Meetups", "Chat", "Discussions", "Members", "Help"]);
         await owner.goto(`/c/${slug}/home`);
@@ -135,7 +135,7 @@ test("an owner drags a tab by its handle to a new place on a wide screen", async
   await expect(page.locator("form .sr-only[role=status]")).toHaveText(/^Profile moved\. Position 1 of 5\. On the phone bar\.$/);
   await expect.poll(() => order(page)).toEqual(["Home", "Profile", "Meetups", "Chat", "Discussions", "Members", "Admin"]);
   await expect(save).toBeEnabled();
-  await expect(page.getByRole("list", { name: "Phone bar", exact: true }).getByRole("listitem")).toHaveText(["Home", "Profile", "Meetups", "More"]);
+  await expect(page.getByRole("list", { name: "Phone bar", exact: true }).getByRole("listitem")).toHaveText(["Home", "Profile", "Meetups", "Chat", "More"]);
   // The rows stay where they were dropped.
   await page.waitForTimeout(500);
   expect(await order(page)).toEqual(["Home", "Profile", "Meetups", "Chat", "Discussions", "Members", "Admin"]);

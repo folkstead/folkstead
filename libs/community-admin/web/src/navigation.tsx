@@ -27,7 +27,7 @@ function memberTabs(community: AreaCommunity, order: readonly string[]) {
 }
 
 function onPhoneBar(community: AreaCommunity, order: readonly string[], area: string) {
-  return memberTabs(community, order).findIndex((tab) => tab.area === area) < phoneBarTabs;
+  return memberTabs(community, order).slice(0, phoneBarTabs).some((tab) => tab.area === area);
 }
 
 const placementLabel = (phoneBar: boolean) => phoneBar ? "Phone bar" : "Under More";
@@ -135,7 +135,7 @@ export function NavigationPage({ community }: { community: Community }) {
             {arranged.filter(({ area }) => pinOf(area) === "last").map(({ area }) => row(area, "Always last in the tab order. Visible to owners and admins"))}
           </ol>
         </DragDropProvider>
-        <p className="hint">Drag a tab by its handle, or use the Move buttons. The first three tabs go on the phone bar and the rest under More.</p>
+        <p className="hint">Drag a tab by its handle, or use the Move buttons. Up to {phoneBarTabs} tabs go on the phone bar. The rest go under More.</p>
         <SettingsSaveBar action={action} changed={changed} />
         <p className="sr-only" role="status">{announcement}</p>
       </form>

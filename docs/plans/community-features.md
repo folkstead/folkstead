@@ -75,7 +75,8 @@ All confirmed by the user on Dec 13, 2026.
    "This page is unavailable."
 10. **Owners arrange the community tabs.** One order applies to every member.
     Home is first and Admin is last. The first three fill the phone bar and the
-    rest go under More.
+    rest go under More. [Mobile follow-ups decision 2](mobile-follow-ups.md#decisions)
+    raises the limit to four eligible destinations.
 
 ### Platform layer
 
@@ -253,8 +254,8 @@ record, including its Virtue Crew reference.
   pinned first and Admin last by the records; a pinned id is never stored.
   A new area is added before Admin and joins the end of every community's
   order with no migration.
-- **Both tab bars come from `communityTabs(community)`.** The first three
-  fill the phone bar. Home cards, unread watchers, and background work keep
+- **Both tab bars come from `communityTabs(community)`.** The first four
+  eligible tabs fill the phone bar. Home cards, unread watchers, and background work keep
   record order.
 - **`apps/web/src/areas.tsx` attaches code to each area by id**: the tab, the
   unread watcher, frame work, Home cards, and sign-in return paths. The app

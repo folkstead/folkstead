@@ -93,8 +93,8 @@ export function orderAreas<Id extends string>(areas: readonly ResolvedArea<Id>[]
   return [...areas.filter(({ pin }) => pin === "first"), ...new Set(named), ...rest, ...areas.filter(({ pin }) => pin === "last")];
 }
 
-/** The first three tabs fill the phone bar and the rest go under More (decision 10). */
-export const phoneBarTabs = 3;
+/** Up to four eligible tabs fill the phone bar before More. */
+export const phoneBarTabs = 4;
 
 /** What the helpers read of a community: its effective features and the signed-in member's role. */
 export interface AreaCommunity {

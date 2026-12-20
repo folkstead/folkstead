@@ -21,8 +21,9 @@ const requestedDirectory = (fetcher: ReturnType<typeof mockCommunity>) => fetche
 it("shows the Members tab, in both navs, while the feature is on", async () => {
   mockCommunity(["meetups", "chat", "members-directory"]);
   await visit("/c/sunday-table/home");
-  expect(membersLinks()).toHaveLength(1);
+  expect(membersLinks()).toHaveLength(2);
   await interact(() => button("More")?.click());
+  expect(container.querySelector("#community-more")).not.toBeNull();
   expect(membersLinks()).toHaveLength(2);
 });
 

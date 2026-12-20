@@ -80,7 +80,6 @@ test("mobile community navigation stays reachable and reserves content space", a
   await expect(nav.getByRole("link", { name: "Members", exact: true })).toBeVisible();
   await expect(nav.getByRole("link", { name: "Profile", exact: true })).toBeVisible();
   await expect(nav.getByRole("link", { name: "Admin", exact: true })).toBeVisible();
-  await expect(nav.getByRole("link", { name: "Discussions", exact: true })).toBeVisible();
   await expect(nav.getByRole("link", { name: "Invitations", exact: true })).toHaveCount(0);
 
   await page.keyboard.press("Escape");
@@ -104,7 +103,10 @@ test("mobile community navigation stays reachable and reserves content space", a
   await expect(page.locator(".shell > p.sr-only[role=status]")).toHaveText("Chat");
   await expect(chat).toBeFocused();
 
-  await (await openMore(page)).getByRole("link", { name: "Discussions", exact: true }).click();
+  const discussions = nav.getByRole("link", { name: "Discussions", exact: true });
+  await discussions.click();
+  await expect(discussions).toHaveAttribute("aria-current", "page");
+  await expect(more).not.toHaveAttribute("data-status", "active");
   await expect(page).toHaveURL(/\/c\/mobile-garden\/conversations$/);
   await expect(page.getByRole("heading", { name: "Discussions", exact: true })).toBeVisible();
   // At phone width the top bar's switcher names the community; the page eyebrow stays in the DOM for assistive technology.
@@ -147,10 +149,16 @@ test("mobile community navigation stays reachable and reserves content space", a
     viewport.dispatchEvent(new Event("resize"));
   });
   await expect(tray).toBeVisible();
-  await more.click();
-  await expect(nav.getByRole("link", { name: "Discussions", exact: true })).toHaveAttribute("aria-current", "page");
-  await page.keyboard.press("Escape");
-  await expect(more).toHaveAttribute("aria-expanded", "false");
+  const enlargedText = await page.addStyleTag({ content: ":root { font-size: 200% !important; }" });
+  await expect.poll(() => nav.evaluate((element) => element.getBoundingClientRect().height)).toBeGreaterThan(barHeight);
+  const targets = nav.locator(":scope > :is(a, button)");
+  await expect(targets).toHaveCount(5);
+  for (const target of await targets.all()) {
+    const box = await target.boundingBox();
+    expect(box?.width ?? 0).toBeGreaterThanOrEqual(44);
+    expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
+  }
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await waitForRouteToSettle(page);
   await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
   const barBox = await nav.boundingBox();
@@ -161,6 +169,8 @@ test("mobile community navigation stays reachable and reserves content space", a
   expect(barBox.y + barBox.height).toBe(geometry.viewport);
   expect(trayBox.y + trayBox.height).toBeLessThanOrEqual(barBox.y);
   expect(submitBox.y + submitBox.height).toBeLessThanOrEqual(trayBox.y);
+
+  await enlargedText.evaluate((style) => style.parentNode?.removeChild(style));
 
   // The bottom bar follows the page, so Tab goes through the page before it.
   await home.focus();
@@ -235,7 +245,8 @@ async function bottomOf(locator: Locator) {
 }
 
 test("a small phone's More sheet scrolls to its last row, clear of the home indicator, and leaves the page as it was", async ({ page }) => {
-  await page.setViewportSize({ width: 320, height: 400 });
+  const height = 360;
+  await page.setViewportSize({ width: 320, height });
   await signUp(page, "more-sheet-owner@example.test");
   const community = await createCommunityWithApi(page, "More Sheet Garden", "Garden owner");
   await page.goto(`/c/${community.slug}/home`);
@@ -247,9 +258,9 @@ test("a small phone's More sheet scrolls to its last row, clear of the home indi
 
   const sheet = await openMore(page);
   // An owner with every area on has the most rows there are.
-  await expect(sheet.getByRole("link")).toHaveText(["Discussions", "Members", "Profile", "Admin", "Help"]);
-  expect(Math.round(await bottomOf(sheet))).toBe(400);
-  expect((await sheet.boundingBox())?.height ?? 400).toBeLessThanOrEqual(400 * 0.78 + 1);
+  await expect(sheet.getByRole("link")).toHaveText(["Members", "Profile", "Admin", "Help"]);
+  expect(Math.round(await bottomOf(sheet))).toBe(height);
+  expect((await sheet.boundingBox())?.height ?? height).toBeLessThanOrEqual(height * 0.78 + 1);
   for (const row of await sheet.getByRole("link").all()) expect((await row.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(51.9);
   // Text twice as large makes the list longer than the sheet.
   await addHomeIndicator(page);
@@ -258,19 +269,19 @@ test("a small phone's More sheet scrolls to its last row, clear of the home indi
   expect(await sheet.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
   const last = sheet.getByRole("link", { name: "Help", exact: true });
   await sheet.evaluate((element) => { element.scrollTop = element.scrollHeight; });
-  expect(await bottomOf(last)).toBeLessThanOrEqual(400 - 33);
+  expect(await bottomOf(last)).toBeLessThanOrEqual(height - 33);
   // Close stays at the top of the sheet however far the list is scrolled, and the last row can be reached with the keyboard.
   await expect(sheet.getByRole("button", { name: "Close", exact: true })).toBeInViewport({ ratio: 1 });
   await sheet.evaluate((element) => { element.scrollTop = 0; });
   await page.keyboard.press("Shift+Tab");
   await last.focus();
   await expect(last).toBeInViewport({ ratio: 1 });
-  expect(await bottomOf(last), "focus brings the last row clear of the home indicator").toBeLessThanOrEqual(400 - 33);
+  expect(await bottomOf(last), "focus brings the last row clear of the home indicator").toBeLessThanOrEqual(height - 33);
   // The page behind holds still.
   const held = await page.evaluate(() => window.scrollY);
   await page.mouse.move(160, 20);
   await page.mouse.wheel(0, 400);
-  await page.mouse.move(160, 350);
+  await page.mouse.move(160, height - 50);
   await page.mouse.wheel(0, 800);
   await expect.poll(() => sheet.evaluate((element) => element.scrollTop + element.clientHeight >= element.scrollHeight - 1)).toBe(true);
   expect(await page.evaluate(() => window.scrollY)).toBe(held);
@@ -284,6 +295,11 @@ test("an open sheet goes with its page: going back, a wider screen, another comm
   await signUp(page, "sheet-leaves@example.test");
   const first = await createCommunityWithApi(page, "Sheet First", "Sheet owner");
   const second = await createCommunityWithApi(page, "Sheet Second", "Sheet owner");
+  const saved = await page.request.patch(`/api/communities/${second.id}/settings/navigation`, {
+    headers: { origin: new URL(page.url()).origin },
+    data: { order: ["profile", "meetups", "chat", "discussions", "members"], expectedOrder: ["meetups", "chat", "discussions", "members", "profile"] },
+  });
+  expect(saved.ok()).toBe(true);
   const nav = page.getByRole("navigation", { name: "Community mobile", exact: true });
   const sheet = page.getByRole("dialog");
   await page.goto(`/c/${first.slug}/home`);
@@ -312,6 +328,7 @@ test("an open sheet goes with its page: going back, a wider screen, another comm
 
   await (await openCommunitySwitcher(page)).getByRole("link", { name: second.name, exact: true }).click();
   await expect(page).toHaveURL(`/c/${second.slug}/meetups`);
+  await expect(nav.locator(":scope > a > span:not(.unread-count)")).toHaveText(["Home", "Profile", "Meetups", "Chat"]);
   // Both communities' pages have this heading, so it alone does not say the second one has loaded.
   await expect(page.getByRole("heading", { name: "Meetups", exact: true })).toBeVisible();
   await waitForRouteToSettle(page);
