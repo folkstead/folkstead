@@ -311,6 +311,7 @@ Rules:
 
 - Use the same reply card and stable Meetup identity on Home and Meetups. On the list, keep pending replies and retries in place while new data arrives.
 - Group the Meetups list by the viewer’s day in either direction. Keep one visible entry per Meetup, with its reply and change status on the item.
+- Upcoming still represents a series by one active date. A superseded cancelled occurrence is reachable on Home and the series dates.
 - Keep the Upcoming and Past links stable and move focus when a retry or pagination control goes away.
 - Count the full set of proposals the member can answer before pagination and use the same filter to choose the first replies. Keep ballots and their
   retry independent from the agenda.

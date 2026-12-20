@@ -25,13 +25,14 @@ export function MeetupDateTile({ at }: { at: string }) {
 }
 
 /** A parent's stable key identifies the date even after ReplyControl writes a new id. */
-export function NeedsReplyFeature({ community, entry, saved, headingId, count, held, newTime = false, needsReplyAgain = false, onRead, onDenied, onBusy, onClosed }: {
+export function NeedsReplyFeature({ community, entry, saved, headingId, count, held, holdUnread, newTime = false, needsReplyAgain = false, onRead, onDenied, onBusy, onClosed }: {
   community: Community;
   entry: MeetupReplyPriority;
   saved?: MeetupDetail | undefined;
   headingId: string;
   count?: number | undefined;
   held?: boolean | undefined;
+  holdUnread?: boolean | undefined;
   newTime?: boolean;
   needsReplyAgain?: boolean;
   onRead: (detail: MeetupDetail) => void;
@@ -56,7 +57,7 @@ export function NeedsReplyFeature({ community, entry, saved, headingId, count, h
         {newTime && <p className="hint">New time{needsReplyAgain && " · Reply again"}</p>}
       </div>
     </div>
-    {meetup && <ReplyControl meetup={meetup} community={community} held={held} namesOn={hasFeature(community, "attendee-names")}
+    {meetup && <ReplyControl meetup={meetup} community={community} held={held} holdUnread={holdUnread} namesOn={hasFeature(community, "attendee-names")}
       onBusy={onBusy} onClosed={onClosed} onDenied={() => {
         onDenied();
         return Promise.resolve();

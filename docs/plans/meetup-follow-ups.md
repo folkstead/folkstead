@@ -95,7 +95,9 @@ and members need to update or remove it if the plan changes.
 
 [Mobile redesign, Slice 7](mobile-redesign.md#slice-7-meetups-page) supersedes
 the separate Upcoming change block below. The Meetups list shows the change on
-the affected item. Home keeps the comparison and dismissal.
+the affected item when it is shown. Upcoming keeps one active date per series,
+so a cancelled occurrence can be found on its series dates or from Home.
+Home keeps the comparison and dismissal.
 
 Home also shows these notices as
 [Updates to Your Meetups](community-dashboard.md#slice-3--updates-to-your-meetups).

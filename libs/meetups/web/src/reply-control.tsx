@@ -45,7 +45,7 @@ function sameReply(one: Reply, other: Reply) {
  * the next reply is sent against it. It keeps state for one Meetup, so each card in a list needs its own instance, keyed by its
  * Meetup. A series date's change of id is still the same Meetup and must not remount it.
  */
-export function ReplyControl({ meetup, community, namesOn, compact, held = false, onBusy, onRead, onDenied, onClosed, onAnswered }: {
+export function ReplyControl({ meetup, community, namesOn, compact, held = false, holdUnread = false, onBusy, onRead, onDenied, onClosed, onAnswered }: {
   meetup: ReplyMeetup;
   community: Pick<Community, "id" | "slug">;
   /** Whether Attendee Names is on; off, nothing is said about the member's name. */
@@ -54,6 +54,8 @@ export function ReplyControl({ meetup, community, namesOn, compact, held = false
   compact?: { title: string; othersGoing: number } | undefined;
   /** Something else is changing this Meetup, or its page is moving to another address, so no reply can be sent yet. */
   held?: boolean | undefined;
+  /** A list may lose the card when a saved reply removes it from its priorities. */
+  holdUnread?: boolean | undefined;
   /** Whether a reply is on its way or being read back, so nothing else changes this Meetup meanwhile. */
   onBusy?: ((busy: boolean) => void) | undefined;
   /** The Meetup as it is after a reply. A reply can give a series date its own id. */
@@ -109,7 +111,7 @@ export function ReplyControl({ meetup, community, namesOn, compact, held = false
   const asking = !behind && (reply.answer === null || (changing && !compact));
   const reasonsOpen = !behind && reply.answer === "no" && (changing || (offering && (!compact || sameSheetVersion)));
   const settling = useSettling(uncertain ? "uncertain" : behind ? "unread" : asking ? changing ? "change" : "ask" : reasonsOpen ? "reasons" : "saved");
-  useUnsaved(joining !== undefined || uncertain || !!(compact && changing), working);
+  useUnsaved(joining !== undefined || uncertain || !!(compact && changing) || (holdUnread && behind !== undefined), working);
   useEffect(() => {
     onBusy?.(working);
   }, [onBusy, working]);

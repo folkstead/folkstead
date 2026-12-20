@@ -380,4 +380,55 @@ test("featured meetup titles lead sections while linked community titles keep th
   const colors = await tokens(row);
   await expect(row.locator(".item-title")).toHaveCSS("color", colors.foreground ?? "");
 
+  await page.goto(`/c/${community.slug}/meetups/${id}`);
+  const month = page.locator(".calendar-tile-month");
+  await expect(month).toHaveCSS("background-color", colors.primary ?? "");
+  await expect(month).toHaveCSS("color", colors["primary-foreground"] ?? "");
+
+  // At 320px an error thickens the edge and adds a line, but neither its own text nor the next field shifts sideways.
+  await page.setViewportSize({ width: 320, height: 800 });
+  await page.goto(`/c/${community.slug}/meetups/new`);
+  const titleField = page.getByLabel("Title", { exact: true });
+  const fields = [titleField, page.getByLabel("Description (optional)", { exact: true })];
+  const line = () => Promise.all(fields.map((field) => field.evaluate((element) => {
+    const { left, width } = element.getBoundingClientRect();
+    const { borderLeftWidth, paddingLeft } = getComputedStyle(element);
+    return { left, width, borderLeftWidth, paddingLeft };
+  })));
+  await expect(titleField).toBeVisible();
+  const before = await line();
+  expect(before[0]).toEqual(before[1]);
+  await page.getByRole("button", { name: "Propose meetup", exact: true }).click();
+  await expect(page.getByText("Enter a title.", { exact: true })).toBeVisible();
+  expect(await line()).toEqual(before);
+  expect(await noOverflow(page)).toBe(true);
+
+  // No page has a long heading, a count, and a short link together yet, so fill a real one out.
+  const crowded = await page.locator(".section-heading").first().evaluate((row) => {
+    const heading = row.querySelector("h2");
+    if (!heading) throw new Error("Expected a section heading");
+    heading.textContent = "Upcoming Meetups From Every Community";
+    const count = document.createElement("span");
+    count.className = "section-heading-count";
+    count.textContent = "12";
+    const link = document.createElement("a");
+    link.href = "#all";
+    link.textContent = "All";
+    row.append(count, link);
+    const box = (element: Element) => {
+      const { top, right, bottom, left, width, height } = element.getBoundingClientRect();
+      return { top, right, bottom, left, width, height };
+    };
+    return { row: box(row), heading: box(heading), count: box(count), link: box(link) };
+  });
+  expect(crowded.count.top).toBeGreaterThanOrEqual(crowded.heading.bottom - 1);
+  expect(crowded.count.left).toBeGreaterThanOrEqual(crowded.row.left);
+  expect(crowded.link.width).toBeGreaterThanOrEqual(44);
+  expect(crowded.link.height).toBeGreaterThanOrEqual(44);
+  expect(crowded.link.right).toBeLessThanOrEqual(crowded.row.right + 0.5);
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await goToYourCommunities(page);
+  const rowTitle = page.getByRole("link", { name: "Hierarchy Garden", exact: true }).locator(".item-title");
+  await expect(rowTitle).toHaveCSS("font-size", "17px");
+  await expect(rowTitle).toHaveCSS("font-weight", "600");
 });

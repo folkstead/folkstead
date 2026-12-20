@@ -476,6 +476,10 @@ need the same thing.
   it. Members can review and dismiss change notices on Home. The phone Propose
   pill floats above the navigation on Upcoming, with enough room for the last
   row to scroll clear of it. On desktop, Propose sits in the masthead.
+  Upcoming represents a series by its next active date. Open the series dates
+  or the member’s change notice on Home to find a cancelled occurrence that
+  made way for the next date. In Past, mark an unconfirmed proposal even if
+  the member had replied.
 - Name the page for its destination. Put the community name in the eyebrow.
   Use the description for what the member can do on the page, not for
   content shown elsewhere. Make the item title easy to find and give the next

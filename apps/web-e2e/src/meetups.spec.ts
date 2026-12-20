@@ -127,18 +127,21 @@ test("members propose, reply, confirm, revise and cancel a scoped hybrid meetup"
     await expect(page.locator(".home-about")).toBeVisible();
     await expect(homeReplies).toHaveCount(0);
     await page.getByRole("link", { name: "Meetups", exact: true }).click();
+    await expect(page.getByRole("heading", { name: "Meetups", level: 1, exact: true })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Needs Your Reply", exact: true })).toHaveCount(0);
-    await expect(page.getByRole("link", { name: /Hybrid garden planning/ })).toContainText("Going");
-    await page.getByRole("link", { name: /Hybrid garden planning/ }).click();
+    const savedRow = page.getByRole("region", { name: "Coming Up", exact: true }).getByRole("link", { name: /Hybrid garden planning/ });
+    await expect(savedRow).toContainText("Going");
+    await savedRow.click();
     await answer("Change").click();
     await answer("Clear my reply").click();
     await expect(page.getByText("Reply cleared.", { exact: true })).toBeVisible();
     await page.getByRole("link", { name: "Home", exact: true }).click();
     await expect(homeReplies.getByRole("link", { name: /^Hybrid garden planning/ })).toBeVisible();
     await page.getByRole("link", { name: "Meetups", exact: true }).click();
-    await expect(page.getByRole("region", { name: "Needs Your Reply", exact: true }).getByRole("link", { name: /Hybrid garden planning/ })).toBeVisible();
+    const unansweredRow = page.getByRole("region", { name: "Needs Your Reply", exact: true }).getByRole("link", { name: /Hybrid garden planning/ });
+    await expect(unansweredRow).toBeVisible();
     await expect(page.getByRole("link", { name: /Hybrid garden planning.*Going/ })).toHaveCount(0);
-    await page.getByRole("link", { name: /Hybrid garden planning/ }).click();
+    await unansweredRow.click();
     await answer("Yes").click();
     await joinMeetup(page, "Online");
 
@@ -287,7 +290,7 @@ test("members propose, reply, confirm, revise and cancel a scoped hybrid meetup"
     await page.getByRole("button", { name: "Refresh", exact: true }).click();
     await expect(page.locator(".masthead")).toContainText("22 need your reply");
     await expect(page.getByRole("region", { name: "Needs Your Reply", exact: true }).getByRole("article")).toHaveCount(1);
-    await expect(page.getByRole("link", { name: /Future proposal 4\b/ })).toBeVisible();
+    await expect(page.getByRole("link", { name: /Future proposal 4\b/ }).locator(".chip")).toHaveText("Reply");
     await page.getByRole("button", { name: "Load more meetups", exact: true }).click();
     await expect(page.getByRole("button", { name: "Load more meetups", exact: true })).toHaveCount(0);
     for (const name of ["Confirmed beyond first page", "Future proposal 1", "Future proposal 2", "Future proposal 3", "Future proposal 22"]) {
@@ -297,6 +300,7 @@ test("members propose, reply, confirm, revise and cancel a scoped hybrid meetup"
     await chooseDisplayMode(page, "dark");
     const propose = page.getByRole("link", { name: "Propose a meetup", exact: true });
     const last = page.getByRole("link", { name: /Confirmed beyond first page/ });
+    await expect(last.locator(".chip")).toHaveCount(0);
     await expect(propose).toBeVisible();
     await expect(page.getByRole("region", { name: "Propose a meetup" })).toHaveCSS("position", "fixed");
     await last.focus();

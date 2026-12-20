@@ -4,7 +4,7 @@ import type { RefObject } from "react";
 import type { Community } from "@folkstead/contracts/community";
 import { meetupDetailSchema } from "@folkstead/contracts/meetup";
 import type { MeetupDetail, MeetupReplyPriority } from "@folkstead/contracts/meetup";
-import { Chip, Skeleton, SkeletonRegion } from "@folkstead/ui/controls";
+import { Button, Chip, InlineError, Skeleton, SkeletonRegion } from "@folkstead/ui/controls";
 import { accessDenied, AgendaPreview, api, ReplyChip } from "#platform/web";
 import type { MeetupPriorities } from "./home-cards";
 import { HomeReplyVisitContext } from "./home-reply-visit";
@@ -17,11 +17,12 @@ function newerReply(incoming: { proposalRevision?: number | undefined; ownRsvp?:
     (incoming.proposalRevision === shown.proposalRevision && (incoming.ownRsvp?.version ?? 0) > shown.ownRsvp.version);
 }
 
-export function useReplyPriorities({ community, data, onChanged, onDenied, focusFallback, count, held: locked = false }: {
+export function useReplyPriorities({ community, data, onChanged, onDenied, onReplyStarted, focusFallback, count, held: locked = false }: {
   community: Community;
   data: Pick<MeetupPriorities, "needsReply" | "changeNotices"> | undefined;
   onChanged: () => void;
   onDenied: () => void;
+  onReplyStarted?: (() => void) | undefined;
   focusFallback: RefObject<HTMLElement>;
   count?: number | undefined;
   held?: boolean;
@@ -34,6 +35,8 @@ export function useReplyPriorities({ community, data, onChanged, onDenied, focus
   const restoringRef = useRef(restoring);
   restoringRef.current = restoring;
   const [read, setRead] = useState<HomeReplyVisit | undefined>(() => visit?.current);
+  const [retryCount, setRetryCount] = useState(0);
+  const [failedRead, setFailedRead] = useState<{ id: string; version: number }>();
   const [excluded, setExcluded] = useState<ReadonlySet<string>>(() => new Set(visit?.excluded));
   const section = useRef<HTMLElement>(null);
   const entries = (data?.needsReply ?? []).filter(({ id }) => !excluded.has(id));
@@ -41,8 +44,9 @@ export function useReplyPriorities({ community, data, onChanged, onDenied, focus
   const notice = read && data?.changeNotices.find(({ meetupId }) => meetupId === read.detail.id);
   const closed = notice?.change.kind === "cancelled" && notice.version >= (read?.detail.version ?? 0);
   const awaitingDetails = notice && notice.version > (read?.detail.version ?? 0) && !fresh;
+  const readFailed = failedRead?.id === notice?.meetupId && failedRead?.version === notice?.version && !!awaitingDetails;
   const pinned = read?.pinned && !closed && !awaitingDetails ? read : undefined;
-  const waitingForRetained = !!data && (restoring || !!awaitingDetails) && !closed && !held;
+  const waitingForRetained = !!data && (restoring || (!!awaitingDetails && !readFailed)) && !closed && !held;
   const featured = data && !waitingForRetained ? held ?? pinned?.entry ?? entries[0] : undefined;
   const saved = read && featured?.id === read.entry.id && !closed && (!fresh || !newerReply(fresh, read.detail))
     ? read.detail : undefined;
@@ -50,7 +54,10 @@ export function useReplyPriorities({ community, data, onChanged, onDenied, focus
     meetupId === (saved?.id ?? featured?.id) && change.kind === "updated" && change.fields.includes("start"));
   const currentFeature = useRef(featured);
   currentFeature.current = featured;
+  const started = useRef(onReplyStarted);
+  started.current = onReplyStarted;
   const setBusy = useCallback((busy: boolean) => {
+    if (busy) started.current?.();
     setHeld(busy ? currentFeature.current : undefined);
   }, []);
   const currentRead = useRef(read);
@@ -69,6 +76,7 @@ export function useReplyPriorities({ community, data, onChanged, onDenied, focus
     setRead(undefined);
     setHeld(undefined);
     setRestoring(false);
+    setFailedRead(undefined);
   }, [focusFallback, visit]);
   const retainedId = read?.pinned ? read.detail.id : undefined;
   useEffect(() => {
@@ -93,6 +101,7 @@ export function useReplyPriorities({ community, data, onChanged, onDenied, focus
         setRead(current);
       }
       setRestoring(false);
+      setFailedRead(undefined);
     }, (error: unknown) => {
       if (signal.aborted || currentRead.current !== snapshot) return;
       if (accessDenied(error)) {
@@ -102,21 +111,31 @@ export function useReplyPriorities({ community, data, onChanged, onDenied, focus
         if (visit) visit.current = undefined;
         setRead(undefined);
         setRestoring(false);
+      } else if (count !== undefined && awaitingDetails && notice) {
+        setFailedRead({ id: retainedId, version: notice.version });
       }
     });
     return () => controller.abort();
-  }, [closed, community.id, data, forget, held, retainedId, visit]);
+  }, [awaitingDetails, closed, community.id, count, data, forget, held, notice, retainedId, retryCount, visit]);
   const otherReplies = entries.filter(({ id }) =>
     id !== featured?.id && id !== saved?.id && !(featured?.id === read?.entry.id && id === fresh?.id));
-  const shownIds = [featured?.id, saved?.id, fresh?.id, ...otherReplies.map(({ id }) => id)];
+  const shownIds = featured ? [featured.id, saved?.id, fresh?.id, ...otherReplies.map(({ id }) => id)] : [];
   const content = <>
+    {readFailed && <div className="row">
+      <InlineError>We couldn’t refresh your reply.</InlineError>
+      <Button variant="secondary" onClick={() => {
+        focusFallback.current?.focus({ preventScroll: true });
+        setFailedRead(undefined);
+        setRetryCount((previous) => previous + 1);
+      }}>Try again</Button>
+    </div>}
     {waitingForRetained && <SkeletonRegion className="panel featured-surface stack-tight" label="Refreshing reply">
       <p aria-hidden="true"><Skeleton shape="inline" width="60%" /></p>
       <p aria-hidden="true"><Skeleton shape="inline" width="12rem" /></p>
     </SkeletonRegion>}
     {featured && <section ref={section} aria-labelledby={replyHeading} className="stack-tight">
       <NeedsReplyFeature key={featured.id} community={community} entry={fresh && featured.id === read?.entry.id ? fresh : featured}
-        headingId={replyHeading} count={count} saved={saved} held={locked} newTime={!!timeChange}
+        headingId={replyHeading} count={count} saved={saved} held={locked} holdUnread={count !== undefined} newTime={!!timeChange}
         needsReplyAgain={timeChange ? timeChange.needsReply && !saved?.ownRsvp.answer : false} onBusy={setBusy} onDenied={() => {
           forget(featured.id, saved?.id ?? featured.id);
           onDenied();

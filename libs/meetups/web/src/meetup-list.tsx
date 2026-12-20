@@ -21,18 +21,23 @@ import { useReplyPriorities } from "./reply-priorities";
 import { meetupListPath } from "./resource";
 import type { MeetupPage, MeetupView } from "./resource";
 
-function agendaRow(meetup: MeetupListSummary, slug: string, notice: MeetupChangeNotice | undefined): AgendaRow {
+function agendaRow(meetup: MeetupListSummary, slug: string, notice: MeetupChangeNotice | undefined, view: MeetupView, now: number): AgendaRow {
   const newTime = notice?.change.kind === "updated" && notice.change.fields.includes("start");
-  const reply = meetup.ownAnswer ?? (meetup.viewerIsOrganizer ? "organizing" : undefined);
   const whenChanged = newTime ? "New time" : undefined;
+  const unconfirmed = meetup.status === "proposed" && view === "past";
+  const needsReply = meetup.status === "proposed" && view === "upcoming" && Date.parse(meetup.startAt) > now &&
+    (!meetup.viewerIsOrganizer || !!meetup.seriesId);
+  const reply = meetup.ownAnswer ?? (!needsReply && meetup.viewerIsOrganizer ? "organizing" : undefined);
   const chip = meetup.status === "cancelled" ? <Chip tone="danger">Cancelled</Chip>
     : notice?.needsReply ? <Chip tone="accent">Reply again</Chip>
     : reply ? <ReplyChip state={reply} />
-    : newTime ? <Chip tone="accent">New time</Chip> : undefined;
+    : newTime ? <Chip tone="accent">New time</Chip>
+    : needsReply ? <ReplyChip state="needed" /> : undefined;
   return {
     id: meetup.id, startAt: meetup.startAt, title: meetup.title,
     link: <Link id={`agenda-meetup-${meetup.id}`} to="/c/$slug/meetups/$meetupId" params={{ slug, meetupId: meetup.id }} />,
-    detail: [modeLabels[meetup.mode], meetup.organizerDisplayName ?? "Organizer unavailable", chip && (reply || notice?.needsReply) && whenChanged]
+    detail: [modeLabels[meetup.mode], meetup.organizerDisplayName ?? "Organizer unavailable",
+      unconfirmed && "Unconfirmed", (reply || notice?.needsReply) && whenChanged]
       .filter(Boolean).join(" · "),
     chip,
   };
@@ -47,10 +52,11 @@ function useChosenView(slug: string, view: MeetupView): MeetupView {
   });
 }
 
-function MeetupsFrame({ community, view, upcomingTab, summary, children }: {
+function MeetupsFrame({ community, view, upcomingTab, pastTab, summary, children }: {
   community: Community;
   view: MeetupView;
   upcomingTab?: RefObject<HTMLAnchorElement>;
+  pastTab?: RefObject<HTMLAnchorElement>;
   summary?: string;
   children: ReactNode;
 }) {
@@ -71,7 +77,7 @@ function MeetupsFrame({ community, view, upcomingTab, summary, children }: {
         </nav>
         <nav className="segmented meetups-views" aria-label="Meetup views">
           {(["upcoming", "past"] as const).map((option) => (
-            <Link key={option} ref={option === "upcoming" ? upcomingTab : undefined} to="/c/$slug/meetups" params={params} search={{ view: option }} preload="intent"
+            <Link key={option} ref={option === "upcoming" ? upcomingTab : pastTab} to="/c/$slug/meetups" params={params} search={{ view: option }} preload="intent"
               aria-current={view === option ? "page" : undefined}>{option === "upcoming" ? "Upcoming" : "Past"}</Link>
           ))}
         </nav>
@@ -106,6 +112,7 @@ export function MeetupList({ community, initial, ballots: initialBallots, view, 
   const chosen = useChosenView(community.slug, view);
   const switching = chosen !== view;
   const upcomingTab = useRef<HTMLAnchorElement>(null);
+  const pastTab = useRef<HTMLAnchorElement>(null);
   const resource = useRefreshedResource(initial, meetupListPath(community.id, view), meetupPageSchema, {
     failureMessage: "We couldn’t refresh the meetup information. Try refreshing again.",
     refreshOnFocus: false,
@@ -116,45 +123,48 @@ export function MeetupList({ community, initial, ballots: initialBallots, view, 
   const replies = resource.data.needsReplyTotal ?? resource.data.needsReply.length;
   const next = resource.data.nextConfirmed;
   const now = useNow();
+  const day = next && formatNearDay(next.startAt, localZone(), now);
   const summary = view === "upcoming" ? [
     replies > 0 && (replies === 1 ? "1 needs your reply" : `${replies} need your reply`),
     ballotCount && (ballotCount === 1 ? "1 is choosing a time" : `${ballotCount} are choosing a time`),
-    next && (replies || ballotCount ? "next is " : "Next is ") + formatNearDay(next.startAt, localZone(), now),
+    day && (replies || ballotCount ? "next is " : "Next is ") + day.replace(/^(Today|Tomorrow)$/, (word) => word.toLowerCase()),
   ].filter(Boolean).join(" · ") : "";
   if (resource.unavailable) return <PageUnavailable />;
   return (
-    <MeetupsFrame community={community} view={chosen} upcomingTab={upcomingTab} summary={summary}>
+    <MeetupsFrame community={community} view={chosen} upcomingTab={upcomingTab} pastTab={pastTab} summary={summary}>
       {/* Keep the current list, marked busy, until the new view arrives. Its request and reply state belong to that view. */}
       <div className="stack meetup-view" aria-busy={switching || undefined}>
         <InlineError>{resource.refreshError}</InlineError>
         <MeetupViewList key={view} community={community} view={view} resource={resource} ballots={ballots} stale={switching}
-          onFollowed={onFollowed} upcomingTab={upcomingTab} />
+          onFollowed={onFollowed} activeTab={view === "upcoming" ? upcomingTab : pastTab} now={now} />
       </div>
     </MeetupsFrame>
   );
 }
 
-function MeetupViewList({ community, view, resource, ballots, stale, onFollowed, upcomingTab }: {
+function MeetupViewList({ community, view, resource, ballots, stale, onFollowed, activeTab, now }: {
   community: Community;
   view: MeetupView;
   resource: ReturnType<typeof useRefreshedResource<MeetupPage>>;
   ballots: ReturnType<typeof useBallotList>;
   stale: boolean;
   onFollowed: (() => void) | undefined;
-  upcomingTab: RefObject<HTMLAnchorElement>;
+  activeTab: RefObject<HTMLAnchorElement>;
+  now: number;
 }) {
   const page = useOlderPages(resource.data);
   const more = useAction();
   const loadMore = useRef<HTMLButtonElement>(null);
-  const focusNext = useRef<string>();
+  const focusNext = useRef<{ id: string | undefined }>();
   useLayoutEffect(() => {
-    const id = focusNext.current;
-    if (!id) return;
+    const next = focusNext.current;
+    if (!next) return;
     focusNext.current = undefined;
     if (document.activeElement === document.body || document.activeElement === loadMore.current) {
-      (document.getElementById(`agenda-meetup-${id}`) ?? upcomingTab.current)?.focus();
+      const row = next.id ? document.getElementById(`agenda-meetup-${next.id}`) : null;
+      (row ?? activeTab.current)?.focus();
     }
-  }, [page.nextCursor, upcomingTab]);
+  }, [page.items, activeTab]);
   const reading = useRef(false);
   // A new first page drops the pages after it, so a member who has read further is asked first.
   reading.current = more.pending || page.items.length > resource.data.items.length;
@@ -181,6 +191,8 @@ function MeetupViewList({ community, view, resource, ballots, stale, onFollowed,
   const upcoming = view === "upcoming";
   const showBallots = upcoming && hasFeature(community, "find-a-time");
   useCommunityLiveTopic("meetups", () => {
+    // Route caches can outlive a held or aborted read.
+    onFollowed?.();
     if (showBallots) void ballots.load({ keep: true });
   });
   const priorities = useReplyPriorities({
@@ -188,19 +200,20 @@ function MeetupViewList({ community, view, resource, ballots, stale, onFollowed,
     data: upcoming ? resource.data : undefined,
     onChanged: () => void follow(() => false),
     onDenied: () => void resource.denyAccess(),
-    focusFallback: upcomingTab,
+    onReplyStarted: onFollowed,
+    focusFallback: activeTab,
     count: resource.data.needsReplyTotal ?? resource.data.needsReply.length,
     held: stale || resource.refreshing,
   });
   const priorityIds = new Set(priorities.shownIds);
   const notices = new Map(resource.data.changeNotices.map((notice) => [notice.meetupId, notice]));
-  const rows = page.items.filter(({ id }) => !priorityIds.has(id)).map((meetup) => agendaRow(meetup, community.slug, notices.get(meetup.id)));
+  const rows = page.items.filter(({ id }) => !priorityIds.has(id)).map((meetup) => agendaRow(meetup, community.slug, notices.get(meetup.id), view, now));
   return (
     <UnsavedContext.Provider value={report}>
       {page.reset && <p className="hint" role="status">Showing the latest meetups.</p>}
       {priorities.content}
       {showBallots && <BallotSection slug={community.slug} list={ballots.list} loading={ballots.loading}
-        retry={() => void ballots.load()} focusFallback={upcomingTab} />}
+        retry={() => void ballots.load()} focusFallback={activeTab} />}
       {rows.length > 0 && <section className="stack meetup-group" aria-labelledby="chronological-heading">
         <SectionHeading><h2 id="chronological-heading">{upcoming ? "Coming Up" : "Past Meetups"}</h2></SectionHeading>
         <Agenda rows={rows} />
@@ -215,7 +228,10 @@ function MeetupViewList({ community, view, resource, ballots, stale, onFollowed,
             try {
               const next = await api(meetupListPath(community.id, view, cursor), meetupPageSchema);
               if (isCurrent()) {
-                if (!next.nextCursor && document.activeElement === loadMore.current) focusNext.current = next.items[0]?.id;
+                if (document.activeElement === loadMore.current) {
+                  const shown = new Set([...page.items.map(({ id }) => id), ...priorityIds]);
+                  focusNext.current = { id: next.items.find(({ id }) => !shown.has(id))?.id };
+                }
                 page.append(next);
               }
             } catch (error) {
@@ -228,11 +244,12 @@ function MeetupViewList({ community, view, resource, ballots, stale, onFollowed,
       </div>}
       <div>
         <Button variant="quiet" pending={resource.refreshing} disabled={stale || unsaved} onClick={() => {
+          onFollowed?.();
           void resource.refresh();
           if (showBallots) void ballots.load();
         }}>Refresh</Button>
       </div>
-      <UpdateNotice message="These meetups were updated." resource={resource} focusAfter={upcomingTab} />
+      <UpdateNotice message="These meetups were updated." resource={resource} focusAfter={activeTab} />
     </UnsavedContext.Provider>
   );
 }

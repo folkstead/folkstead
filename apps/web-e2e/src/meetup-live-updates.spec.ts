@@ -70,8 +70,11 @@ test("two phones with Meetups open see each other's changes without reloading, a
     await expect(page.getByRole("heading", { name: "Seed swap" })).toBeVisible();
     await mark(page);
     const reply = mae.getByRole("region", { name: "Your reply" });
+    // A failed detail read-back may still recover from the save's live update.
+    await mae.route(`**/meetups/${id}`, (route) => route.abort("connectionreset"), { times: 1 });
     await reply.getByRole("button", { name: "Yes", exact: true }).click();
     await expect(mae.getByText("Reply saved.")).toBeVisible();
+    await expect(reply.getByRole("button", { name: "Change", exact: true })).toBeVisible();
     await expect(page.getByRole("region", { name: "Who’s coming" })).toContainText("Mae");
 
     // Mae's next reply may not have arrived; the organizer confirms and then renames the Meetup meanwhile.

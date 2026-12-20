@@ -2,7 +2,7 @@ import { act } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { meetupRsvpSchema } from "@folkstead/contracts/meetup";
 import type { MeetupDetail, MeetupRsvp } from "@folkstead/contracts/meetup";
-import { signOutRequest, container, visit, interact, element, write, submit, button, first, second, mockApi, meetupId, meetupsBase, meetupApi, viewerZone, meetupFixture, select, listItem, emptyPage, ballotsBase, writeStart, startValue, chooseZone } from "../../journey-harness";
+import { signOutRequest, container, visit, interact, element, write, submit, button, first, second, mockApi, meetupId, meetupsBase, meetupApi, viewerZone, meetupFixture, select, listItem, emptyPage, ballotsBase, writeStart, startValue, chooseZone, rescheduled } from "../../journey-harness";
 
 it("reports every Meetup problem on the first submit", async () => {
   mockApi((url) => url === "/api/communities/" + first.slug ? Response.json(first) : new Response(null, { status: 404 }));
@@ -848,6 +848,134 @@ it("switches Meetup views in place and shows a recently loaded view at once", as
   await interact(() => button("Refresh")?.click());
   expect(listCalls(fetcher, "upcoming")).toBe(2);
   expect(fetcher.mock.calls.filter(([url]) => url === ballotsBase)).toHaveLength(2);
+});
+
+it("reads Upcoming again after navigating away during a reply", async () => {
+  const target = { ...soonSupper, mode: "in-person" as const };
+  const priority = { ...target, proposalRevision: 1, ownRsvp: meetupFixture.ownRsvp, ownAttendanceShown: true };
+  const saved = Promise.withResolvers<Response>();
+  let answered = false;
+  const fetcher = mockApi((url, options) => {
+    if (url === "/api/communities/" + first.slug) return Response.json(first);
+    if (url === ballotsBase) return Response.json({ items: [] });
+    if (url === meetupsBase + "/" + target.id + "/rsvp" && options?.method === "PUT") return saved.promise;
+    if (url === meetupsBase + "?view=past") return Response.json(emptyPage);
+    return Response.json({
+      ...emptyPage, items: answered ? [{ ...target, ownAnswer: "yes" }] : [target],
+      needsReply: answered ? [] : [priority],
+    });
+  });
+  await visit("/c/sunday-table/meetups");
+  await interact(() => button("Yes")?.click());
+  await interact(() => viewLink("Past").click());
+  expect(container.textContent).toContain("No past meetups");
+  answered = true;
+  await interact(() => saved.resolve(Response.json({ id: target.id })));
+  const before = listCalls(fetcher, "upcoming");
+  await interact(() => viewLink("Upcoming").click());
+  expect(listCalls(fetcher, "upcoming")).toBeGreaterThan(before);
+  expect(container.querySelector(".agenda-rows .chip")?.textContent).toBe("Going");
+  expect(container.querySelector(".featured-surface")).toBeNull();
+});
+
+it("keeps the other invitations and retries a failed retained reply read against an unchanged agenda", async () => {
+  const target = listItem(rescheduled.meetupId, rescheduled.title, { mode: "in-person" });
+  const other = listItem(soonSupper.id, soonSupper.title, { mode: "in-person" });
+  const priority = { ...target, proposalRevision: 1, ownRsvp: meetupFixture.ownRsvp, ownAttendanceShown: true };
+  const saved: MeetupDetail = {
+    ...meetupFixture, id: target.id, title: target.title, mode: "in-person", canRsvp: true,
+    ownRsvp: { ...meetupFixture.ownRsvp, answer: "yes", participationMode: "in-person", version: 1 },
+  };
+  let answered = false;
+  let rescheduledAfterSave = false;
+  let failRead = false;
+  mockApi((url, options) => {
+    if (url === "/api/communities/" + first.slug) return Response.json(first);
+    if (url === ballotsBase) return Response.json({ items: [] });
+    if (url === meetupsBase + "/" + target.id + "/rsvp" && options?.method === "PUT") {
+      answered = true;
+      return Response.json({ id: target.id });
+    }
+    if (url === meetupsBase + "/" + target.id) {
+      if (failRead) return new Response(null, { status: 500 });
+      return Response.json(rescheduledAfterSave ? { ...saved, version: 2, proposalRevision: 2 } : saved);
+    }
+    const entry = rescheduledAfterSave ? { ...target, status: "confirmed" } : target;
+    return Response.json({
+      ...emptyPage, items: [entry, other], needsReply: answered ? [other] : [priority, other],
+      changeNotices: rescheduledAfterSave ? [rescheduled] : [],
+    });
+  });
+  await visit("/c/sunday-table/meetups");
+  await interact(() => button("Yes")?.click());
+  expect(container.textContent).toContain("You’re going");
+  rescheduledAfterSave = true;
+  failRead = true;
+  await interact(() => window.dispatchEvent(new Event("focus")));
+  expect(container.textContent).toContain("We couldn’t refresh your reply.");
+  expect(container.textContent).toContain(soonSupper.title);
+  expect(container.querySelector('[aria-label="Refreshing reply"]')).toBeNull();
+  failRead = false;
+  await interact(() => button("Try again")?.click());
+  expect(container.textContent).not.toContain("We couldn’t refresh your reply.");
+  expect(container.textContent).toContain("You’re going");
+});
+
+it("keeps Past unconfirmed replies visible and restores focus to Past after a live refresh", async () => {
+  const completed = { ...oldPicnic, status: "confirmed" as const };
+  const unconfirmed = { ...soonSupper, ownAnswer: "yes" as const };
+  let firstPage = { ...emptyPage, items: [completed], nextCursor: completed.id };
+  mockApi((url) => {
+    if (url === "/api/communities/" + first.slug) return Response.json(first);
+    if (url === meetupsBase + "?view=past&cursor=" + completed.id) return Response.json({ ...emptyPage, items: [completed, unconfirmed] });
+    return Response.json(firstPage);
+  });
+  await visit("/c/sunday-table/meetups?view=past");
+  const load = element(".meetup-view button", HTMLButtonElement);
+  load.focus();
+  await interact(() => load.click());
+  const row = element("#agenda-meetup-" + unconfirmed.id, HTMLAnchorElement);
+  expect(document.activeElement).toBe(row);
+  expect(row.textContent).toContain("Unconfirmed");
+  expect(row.textContent).toContain("Going");
+  expect(element("#agenda-meetup-" + completed.id, HTMLAnchorElement).textContent).not.toContain("Unconfirmed");
+  firstPage = { ...firstPage, items: [{ ...completed, title: "Latest picnic" }] };
+  await interact(() => window.dispatchEvent(new Event("focus")));
+  await interact(() => element('button[aria-label="Refresh to see the update"]', HTMLButtonElement).click());
+  expect(document.activeElement).toBe(viewLink("Past"));
+});
+
+it("moves focus past a priority already shown when loading more of the agenda", async () => {
+  const priority = { ...soonSupper, proposalRevision: 1, ownRsvp: meetupFixture.ownRsvp };
+  const added = listItem("00000000-0000-4000-8000-000000000025", "Next agenda row");
+  mockApi((url) => {
+    if (url === "/api/communities/" + first.slug) return Response.json(first);
+    if (url === ballotsBase) return Response.json({ items: [] });
+    if (url === meetupsBase + "?view=upcoming&cursor=" + oldPicnic.id) {
+      return Response.json({ ...emptyPage, items: [priority, added] });
+    }
+    return Response.json({ ...emptyPage, items: [oldPicnic], needsReply: [priority], nextCursor: oldPicnic.id });
+  });
+  await visit("/c/sunday-table/meetups");
+  const load = button("Load more meetups");
+  expect(load).toBeDefined();
+  load?.focus();
+  await interact(() => load?.click());
+  expect(document.activeElement).toBe(element("#agenda-meetup-" + added.id, HTMLAnchorElement));
+  expect(container.querySelectorAll('main a[href$="' + priority.id + '"]')).toHaveLength(1);
+});
+
+it.each([["today", 0], ["tomorrow", 1]] as const)("uses lowercase %s in the masthead summary", async (word, daysAway) => {
+  const date = new Date();
+  date.setDate(date.getDate() + daysAway);
+  const nextConfirmed = { ...soonSupper, status: "confirmed", startAt: date.toISOString() };
+  mockApi((url) => {
+    if (url === "/api/communities/" + first.slug) return Response.json(first);
+    if (url === ballotsBase) return Response.json({ items: [] });
+    return Response.json({ ...emptyPage, nextConfirmed, items: [nextConfirmed] });
+  });
+  await visit("/c/sunday-table/meetups");
+  expect(container.querySelector(".masthead")?.textContent).toContain("Next is " + word);
 });
 
 it("preloads a Meetup view on intent so choosing it makes no new request", async () => {

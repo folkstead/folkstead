@@ -297,8 +297,10 @@ surface, and the next confirmed time contributes to the masthead summary.
 
 Virtue Crew's list has no equivalent to Folkstead's time-ballot section.
 Folkstead keeps it beside the agenda with a separate retry, and gives the
-planning destinations their own links. Changes show on the affected Meetup.
-Home keeps the time comparison and dismissal.
+planning destinations their own links. Changes show on the affected Meetup
+when it is in the list. The series dates and Home keep a cancelled occurrence
+reachable when the next active date takes its place in Upcoming. Home keeps
+the time comparison and dismissal.
 
 Open Meetups at phone width, answer the featured proposal, then switch to Past
 and back. Verify that the reply remains on its own Meetup and its row appears
