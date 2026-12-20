@@ -528,32 +528,22 @@ and the Meetup page agrees.
 
 ### Slice 14: Members, profiles, Discussions, and About
 
-- **Status:** in progress
+- **Status:** merged in #419
 - **Depends on:** Slice 2, Slice 4
 - **Parity:** D1, D2
-- **Merge:** after testing
+- **Merge:** on green
 
-Picked for a build from merged Plan PR https://github.com/folkstead/folkstead/pull/385 (0c0b346cedaedfb279a6e3b25c0bb537fc4b6956) on
-Dec 19, 2026.
+Members and Discussions use divided lists. Profiles open with a larger portrait and a facts card, Discussions has a create tray and separate post cards,
+and About puts the purpose and guidelines before the community page links.
 
-Mockup: [Nearest approved frames](mockups/mobile-redesign/14.html); these pages themselves were not drawn.
+Rules:
 
-**Outcome** The other community pages follow the new language in full.
-
-**Changes for members** People and topics appear as clean rows, and profiles open with a larger photo.
-
-It needs Slice 4's tray and Slice 2's dates. The study did not draw these pages, so it applies the rules only (default 15). The slice covers:
-
-- Members as one list of people rows. Profile: the large avatar, name, and badges in the masthead; actions as pills; details in a facts card; report
-  and block in the bar's menu. Edit Profile and Profile Fields: plain masthead, labelled groups, no nested cards.
-- Private dates keep their consent controls and wording, and never appear in a masthead or summary.
-- Discussions: topic rows with near time, and Start a discussion in the tray. Topic: posts as cards, the reply box in the page, and outcomes with
-  their text labels. About: purpose and guidelines as reading text, then community pages as rows.
-- Documents: People rows, and the affected rows in Cross-Screen Review.
-
-**Verify** Update the member, profile, and Discussions specs, and the `member-names`, `profile-dates`, `profile-photos`, `discussion-activity`,
-`discussion-share`, `community-pages`, and `available-to-call` journeys. At 320px a long name and two badges wrap without covering anything. Switch
-communities from a profile: nothing from the first one remains.
+- Put directory badges beneath the member name so each one can wrap.
+- Put Message or Edit Profile below the masthead. Use `PageAction.inMenu` for an action that belongs in the phone bar's More actions menu even when
+  it stands alone.
+- Keep owner-named profile groups in plain headings and keep consent and shared values in their existing contexts. Milestone dates stay out of the
+  masthead, directory and summaries.
+- The Discussions tray jumps to the inline form and keeps its draft. Replies and outcomes stay in the page, with text that identifies an outcome.
 
 ### Slice 15: Quick Invites, Find a Time, Activity Ideas, and series
 
