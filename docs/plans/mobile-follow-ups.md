@@ -354,27 +354,20 @@ the last reply, errors and submit reachable. Clear drafts on loss of access.
 
 ### Slice 12: Make scheduling forms easier to check
 
-- **Status:** in progress
+- **Status:** merged in #437
 - **Merge:** on green
 
-Picked for a build from merged Plan PR https://github.com/folkstead/folkstead/pull/431 (8ed25d3d7a550e73805b2a0b8f9de2cd78a77cc7) on 2026-12-20.
+Quick Invite trays show the selected start and mode. Find a Time uses the same
+mode label as Propose, and ballots offer full-date touch rows with one count in
+the tray. Usual Times uses a shorter introduction, and suggested-time summaries
+lead with the number of members who shared their hours.
 
-**Outcome** Include the selected start in the [Quick Invite tray](../assets/mobile-critique/quick-invite-new.png).
-Align the mode label in Find a Time with Propose. Keep the ballot’s full
-dates, enlarge each
-selectable row and show the count of choices to be sent only once. Shorten
-the introduction to [Usual Times](../assets/mobile-critique/usual-times.png)
-while preserving scope, privacy, carried replies and call availability.
-Its edited grid already has a `SaveBar`. Reword the suggested-time summary
-so the number of members who shared their hours is easy to find.
+Rules:
 
-**Changes for members** Check when an invite starts, which times will be
-sent and who can see availability without reading repeated instructions.
-
-**Verify** In quick-invites, meetup-ballots, suggested-times and usual-times,
-check the 24-hour boundary, in-person and online fields, several choices,
-invalid input, retry and reload. Confirm an unchanged grid, edit and discard,
-then save across communities. Keep individual schedules private.
+- Count eligible choices while editing a ballot and show the saved count after
+  saving. Keep full dates on the choice rows.
+- Keep Usual Times account-wide. Explain who sees the aggregates, when a Yes
+  reply carries over, and when the Available to call badge follows the grid.
 
 ### Slice 13: Make the first direct message easy to start
 
