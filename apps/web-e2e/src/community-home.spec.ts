@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { expect, test as base, type Page } from "@playwright/test";
 import { chatMessageSchema, chatReadPositionSchema } from "../../../libs/contracts/src/chat.js";
 import type { ChatFeed } from "../../../libs/contracts/src/chat.js";
+import { meetupWriteResultSchema } from "../../../libs/contracts/src/meetup.js";
 import { memberAccessListSchema } from "#members/contracts";
 import { createCommunityWithApi, inviteWithApi, joinWithApi, signUp } from "./fixtures.js";
 import { expectSummaryLayout } from "./summary-layout.js";
@@ -21,6 +22,49 @@ const test = base.extend<{ member: Page }>({
 });
 
 test.use({ viewport: phone });
+
+test("the featured Next Meetup keeps its countdown as prominent as its start", async ({ page, member }) => {
+  const email = "home-next-summary@example.test";
+  await signUp(page, "home-next-summary-owner@example.test");
+  const garden = await createCommunityWithApi(page, "Home Next Garden", "Garden owner");
+  const invitation = await inviteWithApi(page, garden.id, email);
+  await signUp(member, email);
+  await joinWithApi(member, invitation, "Garden member");
+  const path = actions(page, garden.id).path + "/meetups";
+  const headers = () => ({ origin: new URL(page.url()).origin, "idempotency-key": randomUUID() });
+  const proposal = await page.request.post(path, { headers: headers(), data: {
+    title: "Garden breakfast", localStart: "2040-01-15T10:00", planningZone: "UTC", utcOffsetMinutes: 0,
+    durationMinutes: 60, mode: "in-person", location: "Garden gate",
+  } });
+  expect(proposal.status()).toBe(201);
+  const { id } = meetupWriteResultSchema.parse(await proposal.json());
+  expect((await page.request.post(`${path}/${id}/confirm`, { headers: headers(), data: { expectedVersion: 1 } })).status()).toBe(200);
+  await member.clock.setFixedTime(new Date("2040-01-11T12:00:00Z"));
+  await member.goto(`/c/${garden.slug}/home`);
+  await expect(member.getByRole("region", { name: "Needs Your Reply", exact: true })).toHaveCount(0);
+  const next = member.getByRole("region", { name: "Next Meetup", exact: true });
+  await expect(next.getByRole("heading", { name: "Garden breakfast" })).toBeVisible();
+  const summary = next.locator(".summary-phrases");
+  await expect(summary.locator("time")).toHaveText("Sunday, 10:00 AM");
+  const countdown = summary.getByText("in 4 days");
+  await expect(countdown).toBeVisible();
+  const readText = (element: Element) => {
+    const { color, fontSize } = getComputedStyle(element);
+    const baselineMarker = document.createElement("span");
+    baselineMarker.style.display = "inline-block";
+    element.append(baselineMarker);
+    const baseline = baselineMarker.getBoundingClientRect().bottom;
+    baselineMarker.remove();
+    return { color, fontSize, baseline };
+  };
+  const startText = await summary.locator("time").evaluate(readText);
+  expect(await countdown.evaluate(readText)).toEqual(startText);
+  await expectSummaryLayout(member, summary, ["Sunday, 10:00 AM", "in 4 days", "60 min"]);
+  const desktopTime = await summary.locator("time").evaluate(readText);
+  const duration = await summary.getByText("60 min").evaluate(readText);
+  expect(duration.baseline).toBe(desktopTime.baseline);
+  expect(parseFloat(duration.fontSize)).toBeLessThan(parseFloat(desktopTime.fontSize));
+});
 
 test("a reply stays on Home through a live update, and the next invitation takes its place on return", async ({ page, member }) => {
   const email = "home-inline-reply-member@example.test";

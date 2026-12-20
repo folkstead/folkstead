@@ -18,7 +18,7 @@
 .home-meetup-lead a, .home-next-link, .home-about { color: var(--foreground); }
 .home-next-link { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--space-2); }
 .home-next-link > div { display: grid; }
-.community-home-next.featured-surface time { color: var(--foreground); font-size: 1rem; }
+.community-home-next.featured-surface :is(time, .meetup-start-countdown) { color: var(--foreground); font-size: 1rem; }
 .home-next-link, .home-about, .home-meetup-lead a { text-decoration: none; }
 .home-next-link:hover h3, .home-about:hover .item-title, .home-meetup-lead a:hover { text-decoration: underline; }
 .community-home .agenda-preview { background: var(--card); border-radius: var(--radius-xl); }

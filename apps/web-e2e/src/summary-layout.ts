@@ -17,7 +17,7 @@ export async function expectSummaryLayout(page: Page, summary: Locator, phrases:
             return {
               fits: part.scrollWidth <= part.clientWidth + 1 && box.right <= bounds.right + 1,
               dividerFits: previous && divider ? (
-                box.top > previous.top + 1 ? divider.right <= bounds.left + 1
+                box.left < previous.right - 1 ? divider.right <= bounds.left + 1
                   : divider.left >= previous.right - 1 && divider.right <= box.left + 1
               ) : previous === undefined && divider === undefined,
             };

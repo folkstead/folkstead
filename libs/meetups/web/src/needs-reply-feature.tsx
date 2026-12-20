@@ -17,7 +17,7 @@ export function MeetupStartSummary({ at, durationMinutes, modeLabel, location }:
   const countdown = formatCountdown(at, localZone(), useNow());
   return <SummaryPhrases parts={[
     <NearTime at={at} format={formatNearStart} />,
-    countdown,
+    countdown && <span className="meetup-start-countdown">{countdown}</span>,
     durationMinutes !== undefined && `${durationMinutes} min`,
     modeLabel,
     location,
