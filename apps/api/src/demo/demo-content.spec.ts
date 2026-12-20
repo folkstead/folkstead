@@ -8,7 +8,7 @@ import { threadDetailSchema, threadPageSchema } from "#discussions/contracts";
 import { demoPersonas } from "../../../../libs/contracts/src/demo.js";
 import { memberAccessListSchema, memberDirectorySchema } from "#members/contracts";
 import { meetupBallotListSchema } from "#meetups/contracts";
-import { meetupPageSchema } from "../../../../libs/contracts/src/meetup.js";
+import { meetupDetailSchema, meetupPageSchema } from "../../../../libs/contracts/src/meetup.js";
 import { sharedMemberProfileSchema } from "#profile-dates/contracts";
 import { and, eq, isNotNull } from "drizzle-orm";
 import { communityViewSchema, memberSharingSchema } from "#contracts/community";
@@ -177,6 +177,20 @@ it("lists upcoming, proposed, cancelled, and past meetups and an open time ballo
   expect(ballots.items).toHaveLength(1);
   expect(ballots.items[0]).toMatchObject({ state: "open", ownOptionIds: [], canVote: true });
   expect(ballots.items[0]?.options).toHaveLength(3);
+});
+
+it("gives Dylan every kind of Meetup decision in Social Group 1", { timeout: 30_000 }, async () => {
+  const dylan = await enter("dylan-h");
+  const social = required((await communityIds(dylan)).get("Social Group 1"), "Social Group 1");
+  const list = await read(`/api/communities/${social}/meetups?view=upcoming`, dylan, meetupPageSchema);
+  const proposal = async (title: string) => {
+    const { id } = required(list.items.find((item) => item.title === title), title);
+    return read(`/api/communities/${social}/meetups/${id}`, dylan, meetupDetailSchema);
+  };
+  expect(await proposal("Game and craft afternoon")).toMatchObject({ mode: "hybrid", canRsvp: true, ownRsvp: { answer: null } });
+  expect(await proposal("River walk and coffee")).toMatchObject({ mode: "in-person", canRsvp: true, ownRsvp: { answer: null } });
+  expect(await proposal("Soup swap")).toMatchObject({ viewerIsOrganizer: true, canConfirm: true, canRsvp: false, declineReasons: { time: 1 } });
+  expect(list.changeNotices.map(({ title }) => title).sort()).toEqual(["Bowling night", "Gallery visit", "Museum morning", "Potluck in the park"]);
 });
 
 it("has Chat history, Announcements, pins, shares, and Discussions to browse", { timeout: 30_000 }, async () => {
