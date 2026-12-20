@@ -229,7 +229,8 @@ Rules:
 - Count unanswered future proposals after the existing eligibility and
   series filters. A confirmed change stays in the member's notice.
 - On a direct visit, use only the viewer's current, undismissed notice
-  for that Meetup. A revision number alone says nothing about a notice.
+  for that Meetup. The latest applicable material change replaces the
+  previous notice. A revision number alone says nothing about a notice.
 - Hold “New time” together and use it only for a changed start.
 
 ### Slice 9: Distinguish an open question from a saved answer
