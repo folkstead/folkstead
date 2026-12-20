@@ -453,7 +453,7 @@ test("keeps community edits independent through save failure, owner changes and 
     await member.goto("/account/notifications");
     const list = member.getByRole("region", { name: "Your Communities" });
     const toggle = list.getByRole("button", { name: community.name, exact: true });
-    const room = list.getByRole("listitem").filter({ has: toggle });
+    const room = list.getByRole("listitem").filter({ has: member.getByRole("button", { name: community.name, exact: true }) });
     const sample = room.locator(".notification-sample-message");
     const feed = room.getByRole("switch", { name: "Community Chat alerts" });
     const alerts = room.getByRole("switch", { name: "Community alerts", exact: true });
