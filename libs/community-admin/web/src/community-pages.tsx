@@ -34,10 +34,19 @@ export function CommunityPagesPage({ community, initial }: { community: Communit
   const [announcement, setAnnouncement] = useState("");
   const deleteHeadingId = useId();
   const addButton = useRef<HTMLButtonElement | null>(null);
+  const deleteFeedback = useRef<HTMLDivElement>(null);
   const prior = edit?.base.pages.find(({ id }) => id === edit.page.id);
   const changed = edit !== undefined && (edit.page.title !== (prior?.title ?? "") || edit.page.body !== (prior?.body ?? ""));
   const action = useSettingsSave(communityPath(community.id) + "/settings/pages", "Community page saved.", finishEditing, communityPagesSettingsSchema, "PUT");
   const locked = action.pending || action.conflict;
+  const deletingPage = deleting && action.pending;
+  const showDeleteFeedback = deleting && !!(action.conflict || action.status.message);
+
+  useLayoutEffect(() => {
+    if (showDeleteFeedback && !action.pending) {
+      deleteFeedback.current?.scrollIntoView({ block: "nearest", behavior: "instant" });
+    }
+  }, [action.pending, showDeleteFeedback]);
 
   useLayoutEffect(() => {
     if (action.pending || !focus) return;
@@ -129,15 +138,16 @@ export function CommunityPagesPage({ community, initial }: { community: Communit
         <p className="hint">Only members of {community.name} can read this page.</p>
         <div className="row">
           <Button type="button" variant="secondary" disabled={locked} onClick={leaveEditor}>Cancel</Button>
-          {prior && <Button type="button" variant="danger" disabled={locked} pending={action.pending && deleting} onClick={() => setConfirmDelete(true)}>Delete page</Button>}
+          {prior && <Button type="button" variant="danger" disabled={locked} pending={deletingPage} onClick={() => setConfirmDelete(true)}>Delete page</Button>}
         </div>
-        <SaveBar dirty={changed} pending={action.pending} saveLabel={prior ? "Save changes" : "Add page"}
+        {showDeleteFeedback && <div ref={deleteFeedback}><SettingsSaveFeedback {...action} /></div>}
+        <SaveBar dirty={changed && !deletingPage} pending={action.pending && !deleting} saveLabel={prior ? "Save changes" : "Add page"}
           saveDisabled={!changed || locked} onDiscard={() => {
             setEdit({ base, page: prior ? pageContent(prior) : { id: page.id, title: "", body: "" } });
             action.setStatus({ message: "", fields: {} });
             setFocus(titleInputId);
           }}>
-          {(action.conflict || action.status.message) && <SettingsSaveFeedback {...action} />}
+          {!deleting && (action.conflict || action.status.message) && <SettingsSaveFeedback {...action} />}
         </SaveBar>
       </form>
       <UnsavedChangesGuard when={changed || action.pending} />
