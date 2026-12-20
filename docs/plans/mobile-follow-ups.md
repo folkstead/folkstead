@@ -76,8 +76,10 @@ Use the checks in the indicated slices to verify the adaptations.
 
 ### Slice 1: Space the changes on Home
 
-- **Status:** proposed
+- **Status:** in progress
 - **Merge:** on green
+
+Picked for a build from merged Plan PR https://github.com/folkstead/folkstead/pull/431 (8ed25d3d7a550e73805b2a0b8f9de2cd78a77cc7) on 2026-12-20.
 
 **Outcome** Give each notice inside `.home-change-list` vertical padding in
 `community-home.css`. Keep the dividers and the existing card inset. Leave
@@ -92,8 +94,10 @@ Expand, dismiss and retry. Keep the dismiss target and focus reachable.
 
 ### Slice 2: Wrap short summaries at natural breaks
 
-- **Status:** proposed
+- **Status:** in progress
 - **Merge:** on green
+
+Picked for a build from merged Plan PR https://github.com/folkstead/folkstead/pull/431 (8ed25d3d7a550e73805b2a0b8f9de2cd78a77cc7) on 2026-12-20.
 
 **Outcome** Let Home, Meetups and the shared `WeekSummary` break between
 phrases. Keep a count with its noun, “next” with its day and separators off
@@ -108,8 +112,10 @@ rendered lines at both phone widths and enlarged text. Counts stay identical.
 
 ### Slice 3: Keep create actions clear of the list
 
-- **Status:** proposed
+- **Status:** in progress
 - **Merge:** on green
+
+Picked for a build from merged Plan PR https://github.com/folkstead/folkstead/pull/431 (8ed25d3d7a550e73805b2a0b8f9de2cd78a77cc7) on 2026-12-20.
 
 **Outcome** Apply decisions 1 and 4 in `MeetupsFrame` and Home. Remove the
 special pill styling from the existing Propose tray. Use the same full-width
@@ -129,8 +135,10 @@ keyboard focus and the home indicator on all four create trays.
 
 ### Slice 4: Give Discussions a place in the phone bar
 
-- **Status:** proposed
+- **Status:** in progress
 - **Merge:** on green
+
+Picked for a build from merged Plan PR https://github.com/folkstead/folkstead/pull/431 (8ed25d3d7a550e73805b2a0b8f9de2cd78a77cc7) on 2026-12-20.
 
 **Outcome** Apply decision 2 by taking up to four eligible destinations from
 `communityTabs` before More. Change the shared `phoneBarTabs` limit, the
@@ -148,9 +156,11 @@ and final row reachable. Check fewer than four destinations and desktop.
 
 ### Slice 5: Open my community profile before editing
 
-- **Status:** proposed
+- **Status:** in progress
 - **Merge:** on green
 - **Parity:** D1
+
+Picked for a build from merged Plan PR https://github.com/folkstead/folkstead/pull/431 (8ed25d3d7a550e73805b2a0b8f9de2cd78a77cc7) on 2026-12-20.
 
 **Outcome** Apply decision 3 to Profile in the community navigation and add
 it first among the avatar menu links inside a community. Use a slug-only
@@ -179,8 +189,10 @@ Back, sign-out and lost access.
 
 ### Slice 6: Keep account navigation in context
 
-- **Status:** proposed
+- **Status:** in progress
 - **Merge:** on green
+
+Picked for a build from merged Plan PR https://github.com/folkstead/folkstead/pull/431 (8ed25d3d7a550e73805b2a0b8f9de2cd78a77cc7) on 2026-12-20.
 
 **Outcome** Use Your Week consistently for the dashboard link, switcher,
 page title, phone bar, accessible names and Help. Keep its URL and the
@@ -196,8 +208,10 @@ with an unsaved grid, and check dashboard navigation in community-switcher.
 
 ### Slice 7: Fit more of the agenda on a phone
 
-- **Status:** proposed
+- **Status:** in progress
 - **Merge:** on green
+
+Picked for a build from merged Plan PR https://github.com/folkstead/folkstead/pull/431 (8ed25d3d7a550e73805b2a0b8f9de2cd78a77cc7) on 2026-12-20.
 
 **Outcome** Tighten the shared `Agenda` and `AgendaSkeleton`. Give the title
 room by moving the chip beside supporting text or below it. Keep time with
@@ -214,8 +228,10 @@ communities-dashboard, Meetups and series journeys, including direct visits.
 
 ### Slice 8: Explain when a changed Meetup needs another reply
 
-- **Status:** proposed
+- **Status:** in progress
 - **Merge:** on green
+
+Picked for a build from merged Plan PR https://github.com/folkstead/folkstead/pull/431 (8ed25d3d7a550e73805b2a0b8f9de2cd78a77cc7) on 2026-12-20.
 
 **Outcome** Distinguish two questions. `upcomingNeedsReply` counts unanswered
 future proposals. A member’s change notice can invite another reply even
@@ -238,9 +254,11 @@ viewer’s authorized change from the existing service and test older responses.
 
 ### Slice 9: Distinguish an open question from a saved answer
 
-- **Status:** proposed
+- **Status:** in progress
 - **Merge:** on green
 - **Parity:** M1
+
+Picked for a build from merged Plan PR https://github.com/folkstead/folkstead/pull/431 (8ed25d3d7a550e73805b2a0b8f9de2cd78a77cc7) on 2026-12-20.
 
 **Outcome** In `ReplyControl`, leave all answers neutral until saved. Keep
 “Can you make it?” and remove redundant waiting text where it repeats the
@@ -262,9 +280,11 @@ Never list a No by name, fetch hidden people or reveal individual reasons.
 
 ### Slice 10: Reply from Your Week
 
-- **Status:** proposed
+- **Status:** in progress
 - **Merge:** on green
 - **Parity:** M1
+
+Picked for a build from merged Plan PR https://github.com/folkstead/folkstead/pull/431 (8ed25d3d7a550e73805b2a0b8f9de2cd78a77cc7) on 2026-12-20.
 
 **Outcome** Add inline answers only to [Needs reply](../assets/mobile-critique/your-week-needs-reply.png).
 Keep each title and community in one detail link. Put the controls beside
@@ -312,8 +332,10 @@ correct name visibility and no reopened sheet.
 
 ### Slice 11: Give Discussions one place to write
 
-- **Status:** proposed
+- **Status:** in progress
 - **Merge:** on green
+
+Picked for a build from merged Plan PR https://github.com/folkstead/folkstead/pull/431 (8ed25d3d7a550e73805b2a0b8f9de2cd78a77cc7) on 2026-12-20.
 
 **Outcome** Under decision 1, the phone [list](../assets/mobile-critique/discussions.png)
 opens its existing form in a sheet. Keep the desktop entry and an obvious
@@ -332,8 +354,10 @@ the last reply, errors and submit reachable. Clear drafts on loss of access.
 
 ### Slice 12: Make scheduling forms easier to check
 
-- **Status:** proposed
+- **Status:** in progress
 - **Merge:** on green
+
+Picked for a build from merged Plan PR https://github.com/folkstead/folkstead/pull/431 (8ed25d3d7a550e73805b2a0b8f9de2cd78a77cc7) on 2026-12-20.
 
 **Outcome** Include the selected start in the [Quick Invite tray](../assets/mobile-critique/quick-invite-new.png).
 Align the mode label in Find a Time with Propose. Keep the ballot’s full
@@ -354,8 +378,10 @@ then save across communities. Keep individual schedules private.
 
 ### Slice 13: Make the first direct message easy to start
 
-- **Status:** proposed
+- **Status:** in progress
 - **Merge:** on green
+
+Picked for a build from merged Plan PR https://github.com/folkstead/folkstead/pull/431 (8ed25d3d7a550e73805b2a0b8f9de2cd78a77cc7) on 2026-12-20.
 
 **Outcome** Give [empty Messages](../assets/mobile-critique/messages-and-search.png)
 a labelled New message action using the same recipient picker as the pencil.
