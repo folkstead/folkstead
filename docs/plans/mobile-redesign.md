@@ -57,7 +57,7 @@ The user confirmed all of these on Dec 19, 2026.
     and pointer use.
 17. **Meetups.** A masthead, a pill row (Quick Invites, Find a time, Activity Ideas), a floating Propose, then needs your reply, choosing a time, and
     an agenda. The Meetup Changes block goes: cancelled and rescheduled Meetups stay in their day with a chip. Home keeps the changes a member can
-    dismiss.
+    dismiss. [Mobile follow-ups decision 1](mobile-follow-ups.md#decisions) replaces the floating Propose pill with a full-width tray.
 18. **Forms.** Suggested times are selectable cards, duration is option pills, mode is a segmented switch, and Repeat and Time zone are rows that open
     a sheet with zones named by city. Submit sits in the tray with a one-line summary.
 19. **Your Communities** stays separate from the dashboard. It opens with a "Your week" preview that links there, then one row per community with

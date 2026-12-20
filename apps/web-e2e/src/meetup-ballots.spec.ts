@@ -40,7 +40,7 @@ test("a member finds a time with a ballot, members choose, and the organizer pro
 
     // A regular member offers three times, using the keyboard.
     await organizer.goto(`/c/${community.slug}/meetups`);
-    const findATime = organizer.getByRole("link", { name: "Find a time", exact: true });
+    const findATime = organizer.getByRole("link", { name: "Find a Time", exact: true });
     await findATime.focus();
     await organizer.keyboard.press("Enter");
     await expect(organizer.getByRole("heading", { name: "Find a Time", exact: true })).toBeVisible();

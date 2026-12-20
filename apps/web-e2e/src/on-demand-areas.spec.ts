@@ -123,6 +123,7 @@ test("a community with Meetups off downloads no Meetups file, not even for an ol
     await member.goto(`/c/${slug}/home`);
     await expect(member.getByRole("main").getByRole("heading", { level: 1 })).toBeVisible();
     await expect(tab(member, "Meetups")).toHaveCount(0);
+    await expect(member.getByRole("main").getByRole("link", { name: /^(New quick invite|Quick Invites|Propose a meetup)$/ })).toHaveCount(0);
     for (const path of ["profile", "chat", "meetups", "meetups/find-a-time"]) {
       await member.goto(`/c/${slug}/${path}`);
       await expect(member.getByRole("main")).toBeVisible();

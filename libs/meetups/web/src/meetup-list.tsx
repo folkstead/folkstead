@@ -72,9 +72,9 @@ function MeetupsFrame({ community, view, upcomingTab, pastTab, summary, children
       </PageHeader>
       <div className="stack meetups-list">
         <nav className="meetups-planning" aria-label="Plan a meetup">
-          <Button asChild variant="secondary"><Link to="/c/$slug/meetups/quick-invites" params={params}><Icon name="sparkles" />Quick Invites</Link></Button>
-          {hasFeature(community, "find-a-time") && <Button asChild variant="secondary"><Link to="/c/$slug/meetups/find-a-time" params={params}><Icon name="clock" />Find a time</Link></Button>}
-          <Button asChild variant="secondary"><Link to="/c/$slug/meetups/ideas" params={params}><Icon name="lightbulb" />Activity Ideas</Link></Button>
+          <Button asChild variant="secondary"><Link to="/c/$slug/meetups/quick-invites" params={params}>Quick Invites</Link></Button>
+          {hasFeature(community, "find-a-time") && <Button asChild variant="secondary"><Link to="/c/$slug/meetups/find-a-time" params={params}>Find a Time</Link></Button>}
+          <Button asChild variant="secondary"><Link to="/c/$slug/meetups/ideas" params={params}>Activity Ideas</Link></Button>
         </nav>
         <nav className="segmented meetups-views" aria-label="Meetup views">
           {(["upcoming", "past"] as const).map((option) => (
@@ -84,7 +84,7 @@ function MeetupsFrame({ community, view, upcomingTab, pastTab, summary, children
         </nav>
         {children}
       </div>
-      {phone && view === "upcoming" && <Tray label="Propose a meetup" className="meetups-propose">
+      {phone && view === "upcoming" && <Tray label="Propose a meetup" className="meetup-create-tray">
         <Button asChild variant="primary"><Link to="/c/$slug/meetups/new" params={params} aria-label="Propose a meetup"><Icon name="plus" />Propose</Link></Button>
       </Tray>}
     </>
