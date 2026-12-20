@@ -116,6 +116,33 @@ it("only selected active members read a selectively shared date", async () => {
   expect(await profile(s, "sharer")).toMatchObject({ isViewer: true, fields: [], layout: emptyLayout });
 });
 
+it("resolves the self view by active membership and exposes only the shared projection", async () => {
+  const first = await scenario("First self view", "selected-or-community");
+  const second = await scenario("Second self view");
+  expect((await share(first, [first.ids.recipient])).status).toBe(204);
+  expect((await share(first, [], 0, { shared: true }, first.other.id, "05-02")).status).toBe(204);
+  app.db.update(membership).set({ displayName: "Sam in the other community" }).where(eq(membership.id, second.ids.sharer)).run();
+  const selfView = (id: string) => app.request("/api/communities/" + id + "/profile-view", { cookie: people.sharer.cookie });
+
+  const firstResponse = await selfView(first.communityId);
+  expect(firstResponse.status).toBe(200);
+  expect(await firstResponse.json()).toEqual({ membershipId: first.ids.sharer, profile: await profile(first, "sharer") });
+  expect((await profile(first, "sharer")).fields.map(({ id }) => id)).toEqual([first.other.id]);
+  expect(new Set((await profile(first, "recipient")).fields.map(({ id }) => id))).toEqual(new Set([first.field.id, first.other.id]));
+  expect((await profile(first, "bystander")).fields.map(({ id }) => id)).toEqual([first.other.id]);
+
+  const secondResponse = await selfView(second.communityId);
+  expect(secondResponse.status).toBe(200);
+  expect(await secondResponse.json()).toMatchObject({
+    membershipId: second.ids.sharer, profile: { displayName: "Sam in the other community", isViewer: true, fields: [] },
+  });
+  expect((await selfView(createCommunity("Unrelated self view"))).status).toBe(404);
+  expect((await app.request("/api/communities/" + first.communityId + "/profile-view")).status).toBe(401);
+  app.db.update(membership).set({ status: "suspended" }).where(eq(membership.id, first.ids.sharer)).run();
+  expect((await selfView(first.communityId)).status).toBe(404);
+  expect((await selfView(second.communityId)).status).toBe(200);
+});
+
 it("marks the subject as an owner only when they hold the Owner role in this community", async () => {
   const s = await scenario("Owner marker");
   const organizer = app.db.select({ id: membership.id }).from(membership).where(and(

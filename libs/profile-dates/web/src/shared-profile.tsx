@@ -42,8 +42,9 @@ export function SharedProfile({ profile, communityId, membershipId, communityNam
   const dates = new Map(profile.fields.map((field) => [field.id, field]));
   const hasContent = profile.fields.length > 0 || !!profile.memberSince;
   const ownEmptyProfile = profile.isViewer && !hasContent;
+  const sharingHint = "Details you share with Selected Members appear only for the people you chose.";
   const preview = profile.isViewer && hasContent
-    ? "This is what other members see." + (profile.fields.length ? " Dates you share with Selected Members appear only for the people you chose." : "")
+    ? "This view shows what you share with Community Members. " + sharingHint
     : undefined;
   const selective = profile.fields.some(({ audience }) => audience === "selected-members");
   return <>
@@ -77,7 +78,7 @@ export function SharedProfile({ profile, communityId, membershipId, communityNam
       {selective && <p className="hint">{profile.displayName} chose who can see dates marked “Shared with selected members.”</p>}
     </div> : hasContent ? null : profile.isViewer
       ? <EmptyState title="Nothing shared with the community yet" action={profileAction && <PageActionButton action={profileAction} />}>
-        Details you share with Community Members appear here. Dates you share with Selected Members appear only for the people you chose.
+        Details you share with Community Members appear here. {sharingHint}
       </EmptyState>
       : <EmptyState title="Nothing shared with you yet">{profile.displayName} hasn’t shared any profile details with you.</EmptyState>}
   </>;

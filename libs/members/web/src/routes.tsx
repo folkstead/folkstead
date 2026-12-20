@@ -63,5 +63,18 @@ export function membersRoutes(community: CommunityParent, { messageAction }: { m
     },
   });
 
-  return [members, memberProfile] as const;
+  const ownProfileView = createRoute({
+    getParentRoute: () => community,
+    path: "/profile/view",
+    loader: async ({ context, abortController }) =>
+      (await memberProfilePages.load()).loadOwnProfileView(context.community.id, abortController.signal),
+    component: function OwnProfileView() {
+      const { MemberProfilePage } = memberProfilePages.loaded();
+      const current = ownProfileView.useRouteContext<OwnRouter<typeof ownProfileView>>().community;
+      const { membershipId, profile } = ownProfileView.useLoaderData<OwnRouter<typeof ownProfileView>>();
+      return <MemberProfilePage key={membershipId} community={current} membershipId={membershipId} profile={profile} profileTab />;
+    },
+  });
+
+  return [members, memberProfile, ownProfileView] as const;
 }

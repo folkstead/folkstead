@@ -33,7 +33,7 @@ describe("communityTabs", () => {
       { area: "chat", label: "Chat", path: "chat" },
       { area: "discussions", label: "Discussions", path: "conversations" },
       { area: "members", label: "Members", path: "members" },
-      { area: "profile", label: "Profile", path: "profile" },
+      { area: "profile", label: "Profile", path: "profile/view" },
       { area: "admin", label: "Admin", path: "admin" },
     ]);
   });

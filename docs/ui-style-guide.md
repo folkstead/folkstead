@@ -659,7 +659,8 @@ with a bare muted line icon and no tile.
 
 The account button shows the member's initials inside a community and a person
 icon elsewhere, and is always named "Account menu". The menu shows who is
-signed in, Usual Times, Notifications, Sign-in Methods, Help, the staff pages
+signed in, then Profile as the first link inside a community. It also offers
+Usual Times, Notifications, Sign-in Methods, Help, the staff pages
 for staff, Light and Dark, the Debug links in development builds and the hosted
 demo (Local Demo, Local Test Inbox), Sign out, and the version, which is a
 button that opens the changelog at every width. Signed-out pages show the
@@ -693,6 +694,11 @@ their labels to wrap while preserving readable text and usable touch targets.
 
 Mark the current destination with the accent color and an indicator that does
 not change the label's width.
+
+Profile opens the shared profile for the active community membership, including
+when Members Directory is off. Edit Profile, setup, and required-field links
+open the editor directly. Mark the Profile destination current on the shared
+self view.
 
 ## Capitalization
 

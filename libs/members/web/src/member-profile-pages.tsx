@@ -7,7 +7,7 @@ import type { PageAction } from "@folkstead/ui/page-title";
 import { Button, InlineError, Notice } from "@folkstead/ui/controls";
 import { PageAncestorsContext } from "@folkstead/ui/page-title";
 import { memberBlockStatusSchema } from "#members/contracts";
-import { sharedMemberProfileSchema } from "#profile-dates/contracts";
+import { ownProfileViewSchema, sharedMemberProfileSchema } from "#profile-dates/contracts";
 import type { SharedMemberProfile } from "#profile-dates/contracts";
 import { OwnProfileRequiredPrompt, SharedProfile } from "#profile-dates/web";
 import { accessDenied, api, communityPath, NoticeContext, routeResourceError, useAction } from "#platform/web";
@@ -22,11 +22,18 @@ export function loadMemberProfile(communityId: string, membershipId: string, sig
     .catch(routeResourceError);
 }
 
+export function loadOwnProfileView(communityId: string, signal: AbortSignal) {
+  return api(communityPath(communityId) + "/profile-view", ownProfileViewSchema, { signal, cache: "no-store" })
+    .catch(routeResourceError);
+}
+
 /** Another member's profile offers the action `withMessage` gives it; the viewer's own offers Edit Profile instead. */
-export function MemberProfilePage({ community, membershipId, profile, withMessage }: {
+export function MemberProfilePage({ community, membershipId, profile, profileTab = false, withMessage }: {
   community: Community;
   membershipId: string;
   profile: SharedMemberProfile;
+  /** The Profile tab is a main destination, so it keeps the place bar. */
+  profileTab?: boolean;
   withMessage?: ((children: (action: PageAction | undefined, error: string | undefined) => ReactNode) => ReactNode) | undefined;
 }) {
   const router = useRouter();
@@ -59,11 +66,11 @@ export function MemberProfilePage({ community, membershipId, profile, withMessag
     blockTrigger.current?.focus();
   }
 
-  const ancestors = areaOn(community.features, "members")
+  const ancestors = !profileTab && areaOn(community.features, "members")
     ? [{ label: "Members", link: <Link to="/c/$slug/members" params={{ slug: community.slug }} /> }]
     : undefined;
   // Without the directory there is no Members page to go back to.
-  const back = ancestors ? undefined : { label: "Home", link: <Link to="/c/$slug/home" params={{ slug: community.slug }} /> };
+  const back = profileTab || ancestors ? undefined : { label: "Home", link: <Link to="/c/$slug/home" params={{ slug: community.slug }} /> };
   const blockAction: PageAction = blockedByMe
     ? { label: "Unblock", icon: "block", inMenu: true, pending, onSelect: () => applyBlock(false) }
     : {

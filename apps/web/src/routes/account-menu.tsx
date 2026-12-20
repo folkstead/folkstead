@@ -14,11 +14,12 @@ import { Avatar, InlineError, Segmented } from "@folkstead/ui/controls";
 const displayModeOptions = [{ value: "light", label: "Light" }, { value: "dark", label: "Dark" }] as const;
 
 /** Who is signed in, and the account actions that do not belong in the page header. Communities live in the switcher. */
-export function AccountMenu({ email, accountId, name }: {
+export function AccountMenu({ email, accountId, name, slug }: {
   email: string | null;
   accountId: string;
   /** The member's name in the community that is open, for the initials. Elsewhere the button shows a person. */
   name?: string | undefined;
+  slug?: string | undefined;
 }) {
   const displayMode = useDisplayMode();
   const href = useRouterState({ select: (state) => state.location.href });
@@ -62,6 +63,8 @@ export function AccountMenu({ email, accountId, name }: {
         </button>
         {open && <div className="menu-popover" id="account-menu">
           <p className="account-identity"><span className="meta">{email === null ? "Signed in" : "Signed in as"}</span>{email !== null && <span>{email}</span>}</p>
+          {slug !== undefined && <Link to="/c/$slug/profile/view" params={{ slug }} activeOptions={{ exact: true }}
+            onClick={() => setOpen(false)}>Profile</Link>}
           {setup?.accountId === accountId && setup.open && <Link to="/account/setup">Account Setup</Link>}
           <Link to="/account/usual-times">Usual Times</Link>
           <Link to="/account/notifications">Notifications</Link>
