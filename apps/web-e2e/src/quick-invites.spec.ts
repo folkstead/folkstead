@@ -5,7 +5,7 @@ for (const width of [320, 1280]) {
   test(`posts a quick invite, responds from Chat, and moves a cancelled invite to history at ${width}px`, async ({ browser }) => {
     test.setTimeout(90_000);
     const viewport = { width, height: 800 };
-    const ownerContext = await browser.newContext({ viewport, hasTouch: width === 320, isMobile: width === 320 });
+    const ownerContext = await browser.newContext({ viewport, hasTouch: width === 320, isMobile: width === 320, timezoneId: "UTC" });
     const memberContext = await browser.newContext({ viewport, hasTouch: width === 320, isMobile: width === 320 });
     try {
       const organizer = await ownerContext.newPage();
@@ -24,6 +24,27 @@ for (const width of [320, 1280]) {
       await organizer.getByLabel("Title", { exact: true }).fill(title);
       await organizer.getByLabel("Place name").fill("Garden cafe");
       if (width === 320) {
+        const tray = organizer.getByRole("region", { name: "Post this invite" });
+        const start = tray.locator("time");
+        const date = organizer.getByLabel("Date", { exact: true });
+        const time = organizer.getByLabel("Starts", { exact: true });
+        const dateValue = await date.inputValue();
+        const timeValue = await time.inputValue();
+        await expect(start).toHaveAttribute("datetime", dateValue + "T" + timeValue + ":00.000Z");
+        await organizer.getByRole("button", { name: "Online", exact: true }).click();
+        await expect(tray.getByText("Online", { exact: true })).toBeVisible();
+        await expect(organizer.getByLabel("Place name")).toBeHidden();
+        await organizer.getByRole("button", { name: "In person", exact: true }).click();
+        await expect(organizer.getByLabel("Place name")).toHaveValue("Garden cafe");
+        const tooLate = new Date(Date.now() + 25 * 60 * 60_000).toISOString();
+        await date.fill(tooLate.slice(0, 10));
+        await time.fill(tooLate.slice(11, 16));
+        await expect(start).toHaveAttribute("datetime", tooLate.slice(0, 16) + ":00.000Z");
+        await tray.getByRole("button", { name: "Post invite" }).click();
+        await expect(time).toHaveAttribute("aria-invalid", "true");
+        await date.fill(dateValue);
+        await time.fill(timeValue);
+        expect(await organizer.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
         await organizer.route("**/api/communities/*/meetups/quick-invites", async (route) => {
           const response = await route.fetch();
           expect(response.status()).toBe(201);

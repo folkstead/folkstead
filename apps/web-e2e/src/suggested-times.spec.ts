@@ -67,7 +67,7 @@ test("Find a Time offers suggestions, fills the first empty times, and shares th
   await owner.goto(findATime(first.slug));
   await expect(owner.getByRole("heading", { name: "Find a Time", level: 1 })).toBeVisible();
   const group = suggestions(owner);
-  await expect(group.getByText("From the usual times 2 of 3 members have shared.", { exact: true })).toBeVisible();
+  await expect(group.getByText("2 of 3 members shared their usual times.", { exact: true })).toBeVisible();
   await expect(group.getByRole("listitem")).toHaveCount(3);
   await expect(group.getByRole("listitem").first()).toContainText("Thursday evening");
   await expect(group.getByRole("listitem").first()).toContainText("Suits 2 of 2");
@@ -99,7 +99,7 @@ test("a proposal can use a suggestion and still edit the time", async () => {
   await owner.goto(proposal(first.slug));
   await expect(owner.getByRole("heading", { name: "Propose a Meetup", level: 1 })).toBeVisible();
   const group = suggestions(owner);
-  await expect(group.getByText("From the usual times 2 of 3 members have shared.", { exact: true })).toHaveCount(1);
+  await expect(group.getByText("2 of 3 members shared their usual times.", { exact: true })).toHaveCount(1);
   await expectStart(owner, "");
   const thursday = group.getByRole("button", { name: "Thursday evening Suits 2 of 2", exact: true });
   await expect(thursday).toHaveAttribute("aria-pressed", "false");
@@ -122,10 +122,10 @@ test("each community counts only its own members, and a community where no one s
   await join(bob, second.name, "Bob second");
 
   await alice.goto(findATime(second.slug));
-  await expect(suggestions(alice).getByText("From the usual times 2 of 2 members have shared.", { exact: true })).toBeVisible();
+  await expect(suggestions(alice).getByText("2 of 2 members shared their usual times.", { exact: true })).toBeVisible();
   await expect(suggestions(alice).getByRole("listitem").first()).toContainText("Suits 2 of 2");
   await owner.goto(findATime(first.slug));
-  await expect(suggestions(owner).getByText("From the usual times 2 of 3 members have shared.", { exact: true })).toBeVisible();
+  await expect(suggestions(owner).getByText("2 of 3 members shared their usual times.", { exact: true })).toBeVisible();
   // The first community's owner is not a member of the second, so its totals are not readable.
   const communities = communitiesSchema.parse(await (await alice.context().request.get("/api/me/communities")).json());
   const secondId = communities.find((item) => item.name === second.name)?.id;
