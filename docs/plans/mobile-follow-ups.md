@@ -76,21 +76,17 @@ Use the checks in the indicated slices to verify the adaptations.
 
 ### Slice 1: Space the changes on Home
 
-- **Status:** in progress
+- **Status:** merged in #433
 - **Merge:** on green
 
-Picked for a build from merged Plan PR https://github.com/folkstead/folkstead/pull/431 (8ed25d3d7a550e73805b2a0b8f9de2cd78a77cc7) on 2026-12-20.
+Changes to Your Meetups gives each cancellation and comparison room above
+and below. The Home journey checks the spacing, dividers, expansion and
+dismissal with a retry.
 
-**Outcome** Give each notice inside `.home-change-list` vertical padding in
-`community-home.css`. Keep the dividers and the existing card inset. Leave
-the shared Notice and other cards alone.
+Rules:
 
-**Changes for members** In [Changes to Your Meetups](../assets/mobile-critique/home.png),
-each label and title sits clear of the card edge and the next change.
-
-**Verify** Extend the community-home journey. Measure space before and after
-the first, middle and last notices, including a cancellation and a comparison.
-Expand, dismiss and retry. Keep the dismiss target and focus reachable.
+- Give each Home change row the same vertical padding, including the first
+  and last rows. Keep the card inset and dividers between notices.
 
 ### Slice 2: Wrap short summaries at natural breaks
 
