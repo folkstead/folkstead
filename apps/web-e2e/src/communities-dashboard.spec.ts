@@ -314,7 +314,7 @@ test("keeps the time gutter aligned and nothing sideways with long names, filter
     const unread = member.getByRole("region", { name: "Unread", exact: true });
     const rows = week.getByRole("link");
     await expect(rows).toHaveCount(2);
-    await expect(member.getByText("1 reply needed · 1 meetup coming up · unread in 1 community", { exact: true })).toBeVisible();
+    await expect(member.getByText("1 proposal needs your reply · 1 meetup coming up · unread in 1 community", { exact: true })).toBeVisible();
     const fits = () => member.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
     const gutters = async () => new Set(await rows.locator(".item-title").evaluateAll((titles) => titles.map((title) => title.getBoundingClientRect().x)));
     expect(await gutters()).toHaveProperty("size", 1);
@@ -330,7 +330,7 @@ test("keeps the time gutter aligned and nothing sideways with long names, filter
     }
 
     const show = member.getByRole("group", { name: "Show", exact: true });
-    await show.getByRole("button", { name: "Needs reply 1 meetup", exact: true }).click();
+    await show.getByRole("button", { name: "Needs reply 1 proposal", exact: true }).click();
     await expect(rows).toHaveCount(1);
     await expect(rows.locator(".chip")).toHaveText("Reply");
     await expect(rows).toContainText("Supper");

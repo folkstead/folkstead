@@ -119,13 +119,19 @@ it("carries a Yes that usual times cover to a new time on the same day, and rese
   expect(app.db.select().from(meetupWelcomeOffer).where(eq(meetupWelcomeOffer.meetupId, id)).all()).toEqual([]);
 
   expect(await notice(id, "fits")).toMatchObject({ needsReply: false, change: { fields: ["start", "duration", "arrival-note"], replyCarried: true } });
+  expect((await details(url, account("fits").cookie)).ownChangeNotice).toMatchObject({
+    needsReply: false, change: { fields: ["start", "duration", "arrival-note"], replyCarried: true },
+  });
   for (const person of ["unfit", "noZone", "maybe"] as const) {
     const shown = await notice(id, person);
     expect(shown, person).toMatchObject({ needsReply: true });
     expect(shown?.change, person).not.toHaveProperty("replyCarried");
     expect((await details(url, account(person).cookie)).ownRsvp, person).toMatchObject({ answer: null, version: 0 });
   }
+  expect((await send("POST", url + "/confirm", { expectedVersion: 3 })).status).toBe(200);
+  expect((await details(url, account("maybe").cookie)).ownChangeNotice).toMatchObject({ needsReply: true });
   expect(await notice(id, "no")).toBeUndefined();
+  expect((await details(url, account("no").cookie)).ownChangeNotice).toBeUndefined();
   // Nothing the organizer reads says that a reply carried over or why.
   for (const read of [url, path()]) expect(await (await app.request(read, { cookie: owner })).text()).not.toMatch(/carried|usual/i);
 
@@ -133,6 +139,9 @@ it("carries a Yes that usual times cover to a new time on the same day, and rese
   await answer(url, "fits", "maybe");
   expect((await notice(id, "fits"))?.change).not.toHaveProperty("replyCarried");
   expect((await notice(id, "fits"))?.needsReply).toBe(false);
+  const current = (await details(url, account("fits").cookie)).ownChangeNotice;
+  expect(current).toMatchObject({ needsReply: false });
+  expect(current?.change).not.toHaveProperty("replyCarried");
 });
 
 it("carries over a new length alone, but not once it runs past the member's usual times", async () => {

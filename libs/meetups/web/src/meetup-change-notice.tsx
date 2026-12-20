@@ -2,14 +2,15 @@ import { Link } from "@tanstack/react-router";
 import { useContext } from "react";
 import type { MouseEvent } from "react";
 import type { Community } from "@folkstead/contracts/community";
-import type { MeetupChangeField, MeetupChangeNotice } from "@folkstead/contracts/meetup";
+import type { MeetupChangeField, MeetupChangeNotice, MeetupDetail } from "@folkstead/contracts/meetup";
 import { Button, InlineError, Notice } from "@folkstead/ui/controls";
 import { accessDenied, apiAction, jsonPost, NoticeContext, useAction } from "#platform/web";
-import { formatMeetupStart } from "./meetup-time";
+import { formatMeetupStart, newTimeLabel } from "./meetup-time";
 import { meetupPath } from "./resource";
 
 const fieldLabels: Partial<Record<MeetupChangeField, string>> = {
-  participation: "participation mode", location: "location", "meeting-link": "meeting link", "arrival-note": "arrival note",
+  "planning-zone": "planning time zone", participation: "participation mode", location: "location",
+  "meeting-link": "meeting link", "arrival-note": "arrival note",
 };
 const minutes = new Intl.NumberFormat("en", { style: "unit", unit: "minute", unitDisplay: "long" });
 
@@ -23,6 +24,39 @@ function ComparisonRow({ label, time, duration }: { label: string; time: MeetupC
   </div>;
 }
 
+type OwnNotice = NonNullable<MeetupDetail["ownChangeNotice"]>;
+
+function NoticeComparison({ notice }: { notice: OwnNotice }) {
+  const { change, currentTime, currentDurationMinutes } = notice;
+  if (change.kind !== "updated") return null;
+  const hasNewStart = change.fields.includes("start");
+  const previous = hasNewStart ? change.previousTime : null;
+  const current = hasNewStart ? currentTime : null;
+  const hasComparison = (previous && current) ||
+    (change.previousDurationMinutes !== undefined && currentDurationMinutes !== undefined);
+  const otherChanges = change.fields.flatMap((field) => fieldLabels[field] ?? []);
+  return <>
+    {hasComparison && <dl className="meetup-comparison">
+      <ComparisonRow label="Previously" time={previous} duration={change.previousDurationMinutes} />
+      <ComparisonRow label="Now" time={current} duration={currentDurationMinutes} />
+    </dl>}
+    {otherChanges.length > 0 && <p className="hint">Changed {new Intl.ListFormat("en").format(otherChanges)}.</p>}
+  </>;
+}
+
+export function MeetupDetailChangeNotice({ notice, answer }: { notice: OwnNotice; answer: MeetupDetail["ownRsvp"]["answer"] }) {
+  const { change, needsReply } = notice;
+  const label = change.kind === "cancelled" ? "Cancelled"
+    : change.fields.includes("start") ? newTimeLabel : "Meetup updated";
+  return <Notice role="region" aria-label="Change to this meetup" label={label} tone={change.kind === "cancelled" ? "danger" : "info"}>
+    <NoticeComparison notice={notice} />
+    <p className="hint">{change.kind === "cancelled" ? "This meetup no longer takes replies."
+      : needsReply ? "Reply again for the updated meetup."
+      : change.replyCarried ? "Your Yes still stands."
+      : answer ? "Your reply is current." : "No new reply is needed."}</p>
+  </Notice>;
+}
+
 export function MeetupNoticeCard({ notice, community, stale, compact = false, onDismissed, onDenied }: {
   notice: MeetupChangeNotice;
   community: Community;
@@ -33,16 +67,13 @@ export function MeetupNoticeCard({ notice, community, stale, compact = false, on
 }) {
   const action = useAction();
   const announce = useContext(NoticeContext);
-  const { change, currentTime, currentDurationMinutes } = notice;
+  const { change } = notice;
   const params = { slug: community.slug, meetupId: notice.meetupId };
   const scheduleUpdated = change.kind === "updated" && change.fields.some((field) =>
     field === "start" || field === "planning-zone" || field === "duration");
   const status = change.kind === "cancelled" ? "Cancelled" :
-    compact ? (change.fields.includes("start") ? "New time" : "Updated") :
+    compact ? (change.fields.includes("start") ? newTimeLabel : "Updated") :
     scheduleUpdated ? "Schedule updated" : "Meetup updated";
-  const otherChanges = change.kind === "updated" ? change.fields.flatMap((field) => fieldLabels[field] ?? []) : [];
-  const hasComparison = change.kind === "updated" && ((change.previousTime && currentTime) ||
-    (change.previousDurationMinutes !== undefined && currentDurationMinutes !== undefined));
   function dismiss(event: MouseEvent<HTMLButtonElement>) {
     const button = event.currentTarget;
     void action.run(async (isCurrent) => {
@@ -74,11 +105,7 @@ export function MeetupNoticeCard({ notice, community, stale, compact = false, on
           </Button>
         </div>
         {change.kind === "updated" && <>
-          {hasComparison && <dl className="meetup-comparison">
-            <ComparisonRow label="Previously" time={change.previousTime} duration={change.previousDurationMinutes} />
-            <ComparisonRow label="Now" time={currentTime} duration={currentDurationMinutes} />
-          </dl>}
-          {otherChanges.length > 0 && <p className="hint">Changed {new Intl.ListFormat("en").format(otherChanges)}.</p>}
+          <NoticeComparison notice={notice} />
           {notice.needsReply ? <Link className="meetup-notice-rsvp" to="/c/$slug/meetups/$meetupId" params={params}>
             {compact ? "Reply again" : "RSVP again"} <span aria-hidden="true">→</span>
           </Link> : <p className="hint">{change.replyCarried ? "Your Yes still stands." : "No new RSVP is needed."}</p>}

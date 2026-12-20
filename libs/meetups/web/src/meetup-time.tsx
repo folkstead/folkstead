@@ -9,6 +9,8 @@ import { modeLabels } from "./meetup-labels";
 export { answerLabels, declineReasonLabels, modeLabels } from "./meetup-labels";
 export { meetupCompleted, meetupStatusLabel, MeetupStatusChip } from "./meetup-status";
 
+export const newTimeLabel = "New\u00a0time";
+
 const startOptions: Intl.DateTimeFormatOptions = {
   weekday: "short", month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit",
 };

@@ -43,8 +43,8 @@ it("sums up the week with the server's totals, leaving out what is empty", async
   expect(summary()).toBe("1 meetup coming up \u00b7 unread in 1 community");
   serve({ upcoming: [meetup], upcomingTotal: 34, needsReply: [dashboardMeetup(2, "2040-01-16T10:00:00.000Z")], needsReplyTotal: 21 });
   await interact(() => button("Refresh")?.click());
-  expect(summary()).toBe("21 replies needed \u00b7 34 meetups coming up");
-  expect(viewButton("Needs reply")?.textContent).toBe("Needs reply21 21 meetups");
+  expect(summary()).toBe("21 proposals need your reply \u00b7 34 meetups coming up");
+  expect(viewButton("Needs reply")?.textContent).toBe("Needs reply21 21 proposals");
 });
 
 it("starts the summary with a capital when unread feeds are all there is", async () => {
@@ -120,7 +120,7 @@ it.each([
 it("reads a response without totals or answers as whole lists without chips", async () => {
   serve({ upcoming: [on(1, 1)], needsReply: [on(2, 2)] });
   await visit("/communities/dashboard");
-  expect(summary()).toBe("1 reply needed \u00b7 1 meetup coming up");
+  expect(summary()).toBe("1 proposal needs your reply \u00b7 1 meetup coming up");
   expect(Array.from(week().querySelectorAll("li > a"), (row) => row.querySelector(".chip")?.textContent)).toEqual([undefined, "Reply"]);
   expect(week().textContent).not.toContain(cutNote);
 });

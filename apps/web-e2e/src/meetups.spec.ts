@@ -288,7 +288,7 @@ test("members propose, reply, confirm, revise and cancel a scoped hybrid meetup"
       }
     }
     await page.getByRole("button", { name: "Refresh", exact: true }).click();
-    await expect(page.locator(".masthead")).toContainText("22 need your reply");
+    await expect(page.locator(".masthead")).toContainText("22 proposals need your reply");
     await expect(page.getByRole("region", { name: "Needs Your Reply", exact: true }).getByRole("article")).toHaveCount(1);
     await expect(page.getByRole("link", { name: /Future proposal 4\b/ }).locator(".chip")).toHaveText("Reply");
     await page.getByRole("button", { name: "Load more meetups", exact: true }).click();

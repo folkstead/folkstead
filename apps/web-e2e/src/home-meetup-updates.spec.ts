@@ -55,6 +55,7 @@ function meetups(page: Page, communityId: string) {
 }
 
 const updatesRegion = (page: Page) => page.getByRole("region", { name: "Changes to Your Meetups", exact: true });
+const detailNotice = (page: Page) => page.getByRole("region", { name: "Change to this meetup", exact: true });
 const noOverflow = (page: Page) => page.locator("body").evaluate((body) => body.scrollWidth <= window.innerWidth);
 
 test("Home shows a reschedule only to members who replied, and dismissal agrees with Meetups", async ({ page, browser }) => {
@@ -116,6 +117,9 @@ test("Home shows a reschedule only to members who replied, and dismissal agrees 
     expect(await noOverflow(eligible)).toBe(true);
 
     // Only members who replied Yes or Maybe receive it, and only in this community.
+    await bystander.goto(`/c/${garden.slug}/meetups/${walk}`);
+    await expect(bystander.getByRole("heading", { name: walkTitle, exact: true, level: 1 })).toBeVisible();
+    await expect(detailNotice(bystander)).toHaveCount(0);
     await bystander.goto(home);
     await expect(bystander.getByRole("heading", { name: "Next Meetup", exact: true })).toBeVisible();
     await expect(updatesRegion(bystander)).toHaveCount(0);
@@ -141,8 +145,14 @@ test("Home shows a reschedule only to members who replied, and dismissal agrees 
     await eligible.goto(home);
     await updates.getByRole("link", { name: /^(?:RSVP|Reply) again/ }).press("Enter");
     await expect(eligible.getByRole("heading", { name: walkTitle, exact: true, level: 1 })).toBeVisible();
+    const changed = detailNotice(eligible);
+    await expect(changed.getByText("New time", { exact: true })).toBeVisible();
+    await expect(changed.getByText("Reply again for the updated meetup.", { exact: true })).toBeVisible();
+    await expect(changed.locator("time").first()).toHaveAttribute("datetime", "2040-01-15T10:00:00.000Z");
+    await expect(changed.locator("time").last()).toHaveAttribute("datetime", "2040-01-16T10:00:00.000Z");
     await eligible.getByRole("button", { name: "Yes", exact: true }).click();
     await expect(eligible.getByText("You’re going", { exact: true })).toBeVisible();
+    await expect(changed.getByText("Your reply is current.", { exact: true })).toBeVisible();
     await eligible.goto(home);
     await expect(updates.getByText("No new RSVP is needed.", { exact: true })).toBeVisible();
     await eligible.goto(agendaUrl);
@@ -158,6 +168,9 @@ test("Home shows a reschedule only to members who replied, and dismissal agrees 
     await expect(eligible.getByRole("heading", { name: "Next Meetup", exact: true })).toBeFocused();
     await eligible.goto(agendaUrl);
     await expect(row).not.toContainText("New time");
+    await eligible.goto(`/c/${garden.slug}/meetups/${walk}`);
+    await expect(eligible.getByRole("heading", { name: walkTitle, exact: true, level: 1 })).toBeVisible();
+    await expect(changed).toHaveCount(0);
     await eligible.goto(home);
     await expect(eligible.getByRole("heading", { name: "Next Meetup", exact: true })).toBeVisible();
     await expect(updates).toHaveCount(0);
@@ -223,9 +236,11 @@ test("a Yes that fits the member's usual times stands when the meetup moves with
       await expect(again.getByRole("link", { name: /^(?:RSVP|Reply) again/ })).toBeVisible();
       await asked.goto(`/c/${garden.slug}/meetups`);
       await expect(asked.getByRole("region", { name: "Needs Your Reply", exact: true })).toContainText("Reply again");
+      await fits.goto(`/c/${garden.slug}/meetups/${walk}`);
+      await expect(detailNotice(fits).getByText("Your Yes still stands.", { exact: true })).toBeVisible();
+      await expect(fits.getByText("You’re going", { exact: true })).toBeVisible();
+      expect(await noOverflow(fits)).toBe(true);
     }
-    await fits.goto(`/c/${garden.slug}/meetups/${walk}`);
-    await expect(fits.getByText("You’re going", { exact: true })).toBeVisible();
   } finally {
     await Promise.all(contexts.map((context) => context.close()));
   }
@@ -276,7 +291,7 @@ test("a cancellation stays discoverable on Home after the meetup leaves Next Mee
 
     await link.press("Enter");
     await expect(member.getByRole("heading", { name: "Meadow picnic", exact: true })).toBeVisible();
-    await expect(member.getByText("Cancelled", { exact: true })).toBeVisible();
+    await expect(detailNotice(member).getByText("Cancelled", { exact: true })).toBeVisible();
     await expect(member.getByRole("region", { name: "Your reply", exact: true })).toHaveCount(0);
     await member.goto(home);
 

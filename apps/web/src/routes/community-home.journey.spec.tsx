@@ -312,7 +312,7 @@ it("shows updates to the member's meetups on Home", async () => {
   const [updated, removed] = Array.from(section.querySelectorAll("article"));
   const href = "/c/sunday-table/meetups/" + rescheduled.meetupId;
   expect(updated?.getAttribute("data-tone")).toBe("info");
-  expect(updated?.textContent).toContain("New time");
+  expect(updated?.textContent).toContain("New\u00a0time");
   expect(updated?.querySelector("h3 a")?.getAttribute("href")).toBe(href);
   const rows = Array.from(updated?.querySelectorAll("dl > div") ?? []);
   expect(rows.map((row) => row.querySelector("dt")?.textContent)).toEqual(["Previously", "Now"]);
@@ -505,7 +505,7 @@ it("reads tomorrow's meetup in near time, counts down the next few days, and kee
     })));
     await visit("/c/sunday-table/home");
     const times = (selector: string) => Array.from(element(selector, HTMLElement).querySelectorAll("time"), (time) => time.textContent?.replace(/\u202f/g, " "));
-    expect(element(".home-summary", HTMLElement).textContent).toBe("2 meetups are waiting for your reply. The next one is tomorrow.");
+    expect(element(".home-summary", HTMLElement).textContent).toBe("2 proposals need your reply. The next one is tomorrow.");
     expect(times('section[aria-labelledby="community-home-next"]')).toEqual(["Tomorrow, 7:00 PM"]);
     expect(times(".home-meetup-lead")).toEqual(["Tuesday, 7:00 AM · in 3 days"]);
     expect(times(updatesSection)).toEqual(["Mon, Dec 21, 2026, 7:00 PM", "Sun, Dec 20, 2026, 7:00 PM"]);

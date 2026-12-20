@@ -31,7 +31,7 @@ function ViewSwitch({ view, data, phone, onChange }: { view: View; data: Communi
   const unread = data ? mergeUnread(data).length : 0;
   const options: { value: View; label: string; count: number; one: string; many: string }[] = [
     { value: "agenda", label: "Agenda", count: 0, one: "", many: "" },
-    { value: "needs-reply", label: "Needs reply", count: needsReply, one: "meetup", many: "meetups" },
+    { value: "needs-reply", label: "Needs reply", count: needsReply, one: "proposal", many: "proposals" },
   ];
   if (phone) options.push({ value: "unread", label: "Unread", count: unread, one: "community", many: "communities" });
   return (
@@ -49,7 +49,7 @@ function ViewSwitch({ view, data, phone, onChange }: { view: View; data: Communi
 function WeekAgenda({ data, replies }: { data: CommunitiesDashboard; replies: boolean }) {
   if (replies) {
     const total = weekTotals(data).needsReply;
-    if (data.needsReply.length === 0) return <EmptyState title="No replies needed" headingLevel={3}>Meetups that need your answer show here.</EmptyState>;
+    if (data.needsReply.length === 0) return <EmptyState title="No replies needed" headingLevel={3}>Proposals that need your answer show here.</EmptyState>;
     return <>
       <Agenda rows={data.needsReply.map((meetup) => agendaRow({ meetup, needsReply: true }))} />
       {total > data.needsReply.length && <p className="hint dashboard-cut">Showing the next {data.needsReply.length} of {total}. More appear as you reply.</p>}

@@ -24,6 +24,7 @@ import { MeetupFeedbackPanel } from "./meetup-feedback";
 import { MeetupWelcomePanel } from "./meetup-welcome";
 import type { MeetupMessageAction } from "./meetup-welcome";
 import { ReplyControl } from "./reply-control";
+import { MeetupDetailChangeNotice } from "./meetup-change-notice";
 import { DeclineTotals, WhosComing } from "./whos-coming";
 import { meetupAncestors } from "./meetup-ancestors";
 
@@ -278,6 +279,7 @@ export function MeetupDetails({ community, initial, account, messageAction, onMo
       <div className="layout meetup-detail-layout">
         <MeetupFacts meetup={meetup} joinUrl={joinUrl} busy={refreshing || !!refreshError} />
         <div className="stack meetup-aside">
+          {meetup.ownChangeNotice && <MeetupDetailChangeNotice notice={meetup.ownChangeNotice} answer={meetup.ownRsvp.answer} />}
           {meetup.canRsvp ? <Tray label="Your reply">
             <ReplyControl meetup={meetup} community={community} namesOn={namesOn} held={action.pending || moving} onBusy={setReplying}
               onDenied={denyAccess} onClosed={() => setClosed(true)}

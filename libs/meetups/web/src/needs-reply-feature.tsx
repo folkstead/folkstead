@@ -4,6 +4,7 @@ import type { Community } from "@folkstead/contracts/community";
 import type { MeetupDetail, MeetupReplyPriority } from "@folkstead/contracts/meetup";
 import { SectionHeading } from "@folkstead/ui/controls";
 import { formatCountdown, formatNearStart, localZone, NearTime } from "#platform/web";
+import { newTimeLabel } from "./meetup-time";
 import { ReplyControl } from "./reply-control";
 import type { ReplyMeetup } from "./reply-control";
 
@@ -47,14 +48,14 @@ export function NeedsReplyFeature({ community, entry, saved, headingId, count, h
     <div className="home-meetup-lead">
       <MeetupDateTile at={startAt} />
       <div className="stack-tight">
-        <SectionHeading count={count ? { value: count, label: "meetups need your reply" } : undefined}><h2 id={headingId}>Needs Your Reply</h2></SectionHeading>
+        <SectionHeading count={count ? { value: count, label: `${count} ${count === 1 ? "proposal" : "proposals"}` } : undefined}><h2 id={headingId}>Needs Your Reply</h2></SectionHeading>
         <h3 className="featured-title"><Link to="/c/$slug/meetups/$meetupId" params={{ slug: community.slug, meetupId: id }}>{title}</Link></h3>
         <p className="hint"><NearTime at={startAt} format={startWithCountdown} />
           {durationMinutes !== undefined && ` · ${durationMinutes} min`}
           {modeLabel && ` · ${modeLabel}`}{location && ` · ${location}`}
         </p>
         {organizerDisplayName && <p className="hint">Organized by {organizerDisplayName}</p>}
-        {newTime && <p className="hint">New time{needsReplyAgain && " · Reply again"}</p>}
+        {(newTime || needsReplyAgain) && <p className="hint">{[newTime && newTimeLabel, needsReplyAgain && "Reply again"].filter(Boolean).join(" · ")}</p>}
       </div>
     </div>
     {meetup && <ReplyControl meetup={meetup} community={community} held={held} holdUnread={holdUnread} namesOn={hasFeature(community, "attendee-names")}
