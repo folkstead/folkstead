@@ -180,6 +180,14 @@ test("Home shows a reschedule only to members who replied, and dismissal agrees 
     await expect(updates.getByText("New time", { exact: true })).toBeVisible();
     await eligible.goto(agendaUrl);
     await expect(row).toContainText("Reply again");
+
+    await owner.reschedule(walk, "2040-01-17T10:00", 150);
+    await eligible.goto(`/c/${garden.slug}/meetups/${walk}`);
+    await expect(changed.getByText("Meetup updated", { exact: true })).toBeVisible();
+    await expect(changed.getByText("New time", { exact: true })).toHaveCount(0);
+    await expect(changed.locator("dl > div").first()).toContainText("120 minutes");
+    await expect(changed.locator("dl > div").last()).toContainText("150 minutes");
+    await expect(changed.getByText("Reply again for the updated meetup.", { exact: true })).toBeVisible();
   } finally {
     await eligibleContext.close();
     await bystanderContext.close();
@@ -291,7 +299,7 @@ test("a cancellation stays discoverable on Home after the meetup leaves Next Mee
 
     await link.press("Enter");
     await expect(member.getByRole("heading", { name: "Meadow picnic", exact: true })).toBeVisible();
-    await expect(detailNotice(member).getByText("Cancelled", { exact: true })).toBeVisible();
+    await expect(detailNotice(member).getByText("Meetup cancelled", { exact: true })).toBeVisible();
     await expect(member.getByRole("region", { name: "Your reply", exact: true })).toHaveCount(0);
     await member.goto(home);
 

@@ -46,7 +46,7 @@ function NoticeComparison({ notice }: { notice: OwnNotice }) {
 
 export function MeetupDetailChangeNotice({ notice, answer }: { notice: OwnNotice; answer: MeetupDetail["ownRsvp"]["answer"] }) {
   const { change, needsReply } = notice;
-  const label = change.kind === "cancelled" ? "Cancelled"
+  const label = change.kind === "cancelled" ? "Meetup cancelled"
     : change.fields.includes("start") ? newTimeLabel : "Meetup updated";
   return <Notice role="region" aria-label="Change to this meetup" label={label} tone={change.kind === "cancelled" ? "danger" : "info"}>
     <NoticeComparison notice={notice} />
