@@ -166,22 +166,21 @@ Rules:
 
 ### Slice 6: Keep account navigation in context
 
-- **Status:** in progress
+- **Status:** merged in #443
 - **Merge:** on green
 
-Picked for a build from merged Plan PR https://github.com/folkstead/folkstead/pull/431 (8ed25d3d7a550e73805b2a0b8f9de2cd78a77cc7) on 2026-12-20.
+Your Week keeps its existing address and has the same name in the switcher,
+Your Communities, the page heading, the phone bar and Help. Usual Times uses
+its menu name as the heading. Both account settings pages can return to the
+community page that opened them.
 
-**Outcome** Use Your Week consistently for the dashboard link, switcher,
-page title, phone bar, accessible names and Help. Keep its URL and the
-separate Your Communities page. Give Usual Times its menu name on the page.
+Rules:
 
-**Changes for members** Opening Notifications or Usual Times from a community
-gives a way back to that place. A direct visit still leads to Your Communities.
-
-**Verify** Test both pages from two communities and from the platform.
-Use a valid in-app origin for the same session, never an arbitrary return URL.
-Fall back safely for missing state, sign-out or lost membership. Verify Back
-with an unsaved grid, and check dashboard navigation in community-switcher.
+- Keep Your Communities separate from Your Week.
+- Offer a community Back link only for an origin held in the current app
+  session with active membership. Preserve the origin's view and fragment.
+  Use Your Communities for direct visits, missing context or lost access.
+- Keep the usual-times grid's unsaved changes confirmation when going back.
 
 ### Slice 7: Fit more of the agenda on a phone
 
