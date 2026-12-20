@@ -35,7 +35,7 @@ beforeEach(() => {
 function mockCommunity(features: readonly string[], extra: Handler = () => Response.json({})) {
   return mockApi((path, options) => {
     if (path === "/api/communities/" + first.slug) return Response.json({ ...first, membership: { ...first.membership, role: "member" }, features });
-    if (path === homePath) return Response.json(features.includes("chat") ? home() : { areas: [{ id: "meetups", data: priorities([]) }], recentActivity: [] });
+    if (path === homePath) return Response.json(features.includes("chat") ? home(priorities([]), { announcements: 0, community: 1 }) : { areas: [{ id: "meetups", data: priorities([]) }], recentActivity: [] });
     return extra(path, options);
   });
 }
@@ -49,7 +49,7 @@ it("shows the Chat tab and its Home card while Chat is on", async () => {
   mockCommunity(chatOn);
   await visit("/c/sunday-table/home");
   expect(chatLinks().length).toBeGreaterThan(0);
-  expect(headings()).toContain("Announcements & Chat");
+  expect(headings()).toContain("Unread");
 });
 
 it("removes the Chat tab from both navs and its card from Home, and asks Chat for nothing, while Chat is off", async () => {
@@ -60,7 +60,7 @@ it("removes the Chat tab from both navs and its card from Home, and asks Chat fo
   await interact(() => button("More")?.click());
   expect(container.querySelector("#community-more")).not.toBeNull();
   expect(chatLinks()).toHaveLength(0);
-  expect(headings()).not.toContain("Announcements & Chat");
+  expect(headings()).not.toContain("Unread");
   expect(container.querySelector("#community-home-unread")).toBeNull();
   // No unread count, no direct-message count, and no arrival stream or sound: only the community's own stream is open.
   expect(chatRequests(fetcher)).toEqual([]);
@@ -71,7 +71,7 @@ it("still opens Home and takes Home's one request for the areas that are on, wit
   const fetcher = mockCommunity(chatOff);
   await visit("/c/sunday-table/home");
   expect(fetcher.mock.calls.some(([path]) => path === homePath)).toBe(true);
-  expect(headings()).toContain("Our Purpose");
+  expect(container.querySelector("a.home-about")?.textContent).toContain(first.name);
 });
 
 it.each([

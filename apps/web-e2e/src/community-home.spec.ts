@@ -21,6 +21,39 @@ const test = base.extend<{ member: Page }>({
 
 test.use({ viewport: phone });
 
+test("a reply stays on Home through a live update, and the next invitation takes its place on return", async ({ page, member }) => {
+  const email = "home-inline-reply-member@example.test";
+  await signUp(page, "home-inline-reply-owner@example.test");
+  const garden = await createCommunityWithApi(page, "Home Replies Garden", "Garden owner");
+  const invitation = await inviteWithApi(page, garden.id, email);
+  await signUp(member, email);
+  await joinWithApi(member, invitation, "Garden member");
+  const owner = actions(page, garden.id);
+  const origin = new URL(page.url()).origin;
+  for (const [title, day] of [["First invitation", "15"], ["Second invitation", "16"]]) {
+    const response = await page.request.post(`${owner.path}/meetups`, {
+      headers: { origin, "idempotency-key": randomUUID() },
+      data: { title, localStart: `2040-01-${day}T10:00`, planningZone: "UTC", utcOffsetMinutes: 0,
+        durationMinutes: 60, mode: "in-person", location: "Garden gate" },
+    });
+    expect(response.status()).toBe(201);
+  }
+  await member.goto(`/c/${garden.slug}/home`);
+  const feature = member.getByRole("region", { name: "Needs Your Reply", exact: true });
+  await expect(feature.getByRole("heading", { name: "First invitation" })).toBeVisible();
+  await feature.getByRole("button", { name: "Yes", exact: true }).click();
+  await expect(feature.getByText("You’re going", { exact: true })).toBeVisible();
+  await owner.post("announcements", "A new announcement after replying");
+  await expect(member.getByRole("region", { name: "Unread", exact: true })).toContainText("1 unread announcement");
+  await expect(feature.getByRole("heading", { name: "First invitation" })).toBeVisible();
+  await expect(feature.getByRole("button", { name: "Change", exact: true })).toBeVisible();
+  await member.getByRole("link", { name: "Meetups", exact: true }).click();
+  await expect(member.getByRole("heading", { name: "Meetups", exact: true, level: 1 })).toBeVisible();
+  await member.getByRole("link", { name: "Home", exact: true }).click();
+  await expect(feature.getByRole("heading", { name: "Second invitation" })).toBeVisible();
+  await expect(feature.getByText("You’re going", { exact: true })).toHaveCount(0);
+});
+
 function actions(page: Page, communityId: string) {
   const origin = new URL(page.url()).origin;
   const path = `/api/communities/${communityId}`;
@@ -65,7 +98,7 @@ test("Home shows this community's unread feeds, leaves read positions alone, and
 
   const home = (community: { slug: string }) => `/c/${community.slug}/home`;
   const feedRows = (target: Page) => {
-    const region = target.getByRole("region", { name: "Announcements & Chat", exact: true });
+    const region = target.getByRole("region", { name: "Unread", exact: true });
     return { region, announcements: region.getByRole("link", { name: "Announcements", exact: true }), chat: region.getByRole("link", { name: "Community Chat", exact: true }) };
   };
 
@@ -89,8 +122,8 @@ test("Home shows this community's unread feeds, leaves read positions alone, and
 
   await member.goto(home(orchard));
   const orchardRows = feedRows(member);
-  await expect(orchardRows.announcements).toHaveAccessibleDescription("You’re caught up.");
-  await expect(orchardRows.chat).toHaveAccessibleDescription("You’re caught up.");
+  await expect(orchardRows.announcements).toHaveCount(0);
+  await expect(orchardRows.chat).toHaveCount(0);
   await ownerOrchard.post("announcements", "Orchard announcement");
   await ownerOrchard.post("community", "Orchard chat one");
   await ownerOrchard.post("community", "Orchard chat two");
@@ -107,7 +140,7 @@ test("Home shows this community's unread feeds, leaves read positions alone, and
   await expect(member.getByText("Second garden announcement", { exact: true })).toBeVisible();
   await expect.poll(() => memberGarden.position("announcements")).toBe(lastAnnouncement.sequence);
   await member.getByRole("link", { name: "Home", exact: true }).click();
-  await expect(rows.announcements).toHaveAccessibleDescription("You’re caught up.");
+  await expect(rows.announcements).toHaveCount(0);
   await expect(rows.announcements.locator(".unread-count")).toHaveCount(0);
   await expect(rows.chat).toHaveAccessibleDescription("1 unread message");
   expect(await memberGarden.position("community")).toBe(recorded.community);
@@ -121,12 +154,12 @@ test("Home shows this community's unread feeds, leaves read positions alone, and
   await expect(member.getByRole("separator", { name: "New messages", exact: true })).toBeVisible();
   await expect.poll(() => memberGarden.position("community")).toBeGreaterThan(recorded.community);
   await member.getByRole("link", { name: "Home", exact: true }).click();
-  await expect(rows.announcements).toHaveAccessibleDescription("You’re caught up.");
-  await expect(rows.chat).toHaveAccessibleDescription("You’re caught up.");
+  await expect(rows.announcements).toHaveCount(0);
+  await expect(rows.chat).toHaveCount(0);
 
   await memberGarden.post("community", "My own garden message");
   await member.reload();
-  await expect(rows.chat).toHaveAccessibleDescription("You’re caught up.");
+  await expect(rows.chat).toHaveCount(0);
 
   // One request carries every card's data, so when it fails every card shows its error and one retry reloads them all.
   // An opening live stream also reads Home again a moment later, which is not part of the retry. Holding the stream
@@ -142,21 +175,19 @@ test("Home shows this community's unread feeds, leaves read positions alone, and
   });
   await member.reload();
   const nextMeetup = member.getByRole("region", { name: "Next Meetup", exact: true });
-  const needsReply = member.getByRole("region", { name: "Needs Your Reply", exact: true });
   await expect(rows.region.getByRole("alert")).toBeVisible();
   await expect(nextMeetup.getByRole("alert")).toBeVisible();
-  await expect(needsReply.getByText("Unavailable.", { exact: true })).toBeVisible();
-  await expect(rows.announcements).toHaveAttribute("href", `/c/${garden.slug}/chat/announcements`);
-  await expect(rows.chat).toHaveAttribute("href", `/c/${garden.slug}/chat`);
+  await expect(rows.announcements).toHaveCount(0);
+  await expect(rows.chat).toHaveCount(0);
   await expect.poll(() => heldStreams).toBeGreaterThan(0);
   homeFails = false;
   const before = homeReads;
   await rows.region.getByRole("button", { name: "Try again", exact: true }).click();
-  await expect(rows.announcements).toHaveAccessibleDescription("You’re caught up.");
-  await expect(rows.chat).toHaveAccessibleDescription("You’re caught up.");
+  await expect(rows.announcements).toHaveCount(0);
+  await expect(rows.chat).toHaveCount(0);
   await expect(rows.region.getByRole("alert")).toHaveCount(0);
   await expect(nextMeetup.getByRole("alert")).toHaveCount(0);
-  await expect(needsReply.getByRole("link", { name: /Garden proposal/ })).toBeVisible();
+  await expect(member.getByRole("region", { name: "Needs Your Reply", exact: true }).getByRole("link", { name: /Garden proposal/ })).toBeVisible();
   // The retry is one more request for the whole page, not one per card.
   expect(homeReads).toBe(before + 1);
   await member.unroute("**/api/communities/*/home");

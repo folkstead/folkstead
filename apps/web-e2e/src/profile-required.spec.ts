@@ -58,7 +58,7 @@ test("members are nudged to complete required fields without being blocked", asy
     await a.getByRole("button", { name: "Not now", exact: true }).click();
     await expect(card).toHaveCount(0);
     await a.reload();
-    await expect(a.getByText("Welcome, Ana Required.", { exact: true })).toBeVisible();
+    await expect(a.getByText(/Good (?:morning|afternoon|evening), Ana Required$/)).toBeVisible();
     await expect(card).toHaveCount(0);
     await expect(b.getByRole("heading", { name: "Complete Your Profile", exact: true })).toBeVisible();
 

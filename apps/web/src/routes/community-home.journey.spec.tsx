@@ -1,5 +1,5 @@
 import { expect, it, vi } from "vitest";
-import type { MeetupChangeNotice } from "@folkstead/contracts/meetup";
+import type { MeetupChangeNotice, MeetupDetail, MeetupReplyPriority } from "@folkstead/contracts/meetup";
 import type { CommunityActivityItem } from "#communities/contracts";
 import { container, root, visit, interact, element, button, first, second, rescheduled, mockApi, updatesSection, homePath, home, priorities, noUnread } from "../journey-harness";
 
@@ -9,6 +9,21 @@ const cancelled: MeetupChangeNotice = {
 };
 
 const emptyPriorities = priorities([]);
+
+it.each([[4, "Good evening"], [5, "Good morning"], [12, "Good afternoon"], [17, "Good evening"]] as const)(
+  "greets the community display name at %i local time", async (hour, salutation) => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(2026, 11, 19, hour));
+    try {
+      mockApi(homeApi());
+      await visit("/c/sunday-table/home");
+      expect(container.querySelector(".home-greeting")?.textContent).toBe(`${salutation}, ${first.membership.displayName}`);
+      expect(container.querySelector(".home-summary")?.textContent).toBe("You’re all caught up.");
+    } finally {
+      vi.useRealTimers();
+    }
+  },
+);
 
 it("redirects a saved Welcome link to Home and keeps orientation visible while Home loads", async () => {
   const pending = Promise.withResolvers<Response>();
@@ -20,15 +35,15 @@ it("redirects a saved Welcome link to Home and keeps orientation visible while H
   expect(app.state.location.pathname).toBe("/c/sunday-table/home");
   expect(container.querySelector("h1")?.textContent).toBe("Home");
   expect(container.textContent).toContain(first.membership.displayName);
-  expect(container.textContent).toContain(first.guidelines);
+  expect(container.textContent).not.toContain(first.guidelines);
   expect(container.textContent).toContain("Loading meetups");
   expect(container.querySelector(".intro .eyebrow")?.textContent).toBe(first.name);
-  expect(container.querySelector('.community-home-actions a[href="/c/sunday-table/meetups"]')?.textContent).toBe("View all meetups");
+  expect(container.querySelector('.community-home-next a[href="/c/sunday-table/meetups"]')?.textContent).toBe("All meetups");
   await interact(() => pending.resolve(Response.json(home())));
   expect(container.querySelector('a[href="/c/sunday-table/meetups/new"]')?.textContent).toBe("Propose a meetup");
 });
 
-it("keeps the Next Meetup heading while loading and gives the event its own subheading", async () => {
+it("keeps the Next Meetup heading while loading and links to the event", async () => {
   const pending = Promise.withResolvers<Response>();
   const next = { id: "80e00c4e-ecd4-4cca-9348-debd9889221a", title: "Grove coffee", startAt: "2030-01-01T10:00:00Z" };
   mockApi((path) => path === "/api/communities/" + first.slug ? Response.json(first) : pending.promise);
@@ -41,6 +56,46 @@ it("keeps the Next Meetup heading while loading and gives the event its own subh
   expect(panel.querySelector("h2")).toBe(heading);
   expect(panel.querySelector("h3")?.textContent).toBe(next.title);
   expect(panel.querySelector("time")?.dateTime).toBe(next.startAt);
+});
+
+it("keeps a series reply card and focus when the saved date takes a new id", async () => {
+  const seriesId = "f41f5d46-4c57-45ea-8ef7-541977805d67";
+  const startAt = "2040-01-01T10:00:00.000Z";
+  const entry: MeetupReplyPriority = {
+    id: `series:${seriesId}:1:${Date.parse(startAt)}:60`, title: "First series date", startAt, durationMinutes: 60,
+    mode: "in-person", location: "Garden gate", organizerDisplayName: "Olive",
+    proposalRevision: 1, ownRsvp: { answer: null, participationMode: null, declineReason: null, version: 0 },
+  };
+  const detail: MeetupDetail = {
+    id: "117f19d5-4a2a-4e01-bb76-0aa9f1610f9d", title: entry.title, startAt, durationMinutes: 60,
+    mode: "in-person", location: "Garden gate", organizerDisplayName: "Olive", seriesId,
+    description: "", meetingUrl: "", arrivalNote: "", status: "proposed", planningZone: "UTC",
+    version: 1, proposalRevision: 1, counts: { yes: 1, maybe: 0, no: 0 }, attendees: [], awaitingReplyCount: null, declineReasons: null,
+    ownRsvp: { answer: "yes", participationMode: "in-person", declineReason: null, version: 1 },
+    ownAttendanceShown: true, canEdit: false, canReschedule: false, canConfirm: false, canCancel: false,
+    canRsvp: true, canJoin: false, feedback: null,
+  };
+  const secondEntry = { ...entry, id: "4c610044-cdc7-4a37-b06c-6ec1a521b632", title: "Second invitation" };
+  const meetupPath = `/api/communities/${first.id}/meetups/`;
+  let saved = false;
+  mockApi((path, options) => {
+    if (path === "/api/communities/" + first.slug) return Response.json(first);
+    if (path === meetupPath + encodeURIComponent(entry.id) + "/rsvp" && options?.method === "PUT") {
+      saved = true;
+      return Response.json({ id: detail.id });
+    }
+    if (path === meetupPath + detail.id) return Response.json(detail);
+    return Response.json(home({ ...emptyPriorities, needsReply: saved ? [secondEntry] : [entry, secondEntry] }));
+  });
+  await visit("/c/sunday-table/home");
+  const title = element(".home-meetup-lead h3 a", HTMLAnchorElement);
+  button("Yes")?.focus();
+  await interact(() => button("Yes")?.click());
+  expect(saved).toBe(true);
+  expect(element(".home-meetup-lead h3 a", HTMLAnchorElement)).toBe(title);
+  expect(title.getAttribute("href")).toBe("/c/sunday-table/meetups/" + detail.id);
+  expect(container.textContent).toContain("You’re going");
+  expect(document.activeElement?.textContent).toBe("You’re going");
 });
 
 it("aborts the pending Home request when switching communities and retries in the active community", async () => {
@@ -151,7 +206,7 @@ it("shows separate unread counts that link to each feed", async () => {
   });
   await visit("/c/sunday-table/home");
   const section = element(unreadSection, HTMLElement);
-  expect(section.querySelector("h2")?.textContent).toBe("Announcements & Chat");
+  expect(section.querySelector("h2")?.textContent).toBe("Unread");
   expect(section.querySelector("h3, h4")).toBeNull();
   const announcements = element(unreadSection + ' a[href="/c/sunday-table/chat/announcements"]', HTMLAnchorElement);
   expect(announcements.textContent).toContain("Announcements");
@@ -171,27 +226,22 @@ it("shows separate unread counts that link to each feed", async () => {
   expect(fetcher.mock.calls.filter(([path]) => path.endsWith("/meetups/priorities"))).toHaveLength(0);
 });
 
-it("says each feed is caught up and uses singular wording", async () => {
+it("omits a feed when it is caught up and uses singular wording", async () => {
   mockApi(homeApi({ announcements: 1, community: 0 }), () => Response.json({ announcements: 1, community: 0 }));
   await visit("/c/sunday-table/home");
   const announcements = element(unreadSection + ' a[href="/c/sunday-table/chat/announcements"]', HTMLAnchorElement);
   expect(announcements.textContent).toContain("1 unread announcement");
   expect(announcements.textContent).not.toContain("announcements");
-  const chat = element(unreadSection + ' a[href="/c/sunday-table/chat"]', HTMLAnchorElement);
-  expect(chat.textContent).toContain("You’re caught up.");
-  expect(chat.querySelector(".unread-count")).toBeNull();
+  expect(container.querySelector(unreadSection + ' a[href="/c/sunday-table/chat"]')).toBeNull();
 });
 
-it("shows the unread section's skeleton while Home loads, then its counts", async () => {
+it("shows unread only after Home has a positive count", async () => {
   const pending = Promise.withResolvers<Response>();
   mockApi((path) => path === homePath ? pending.promise : homeApi()(path));
   await visit("/c/sunday-table/home");
-  const section = element(unreadSection, HTMLElement);
-  expect(section.querySelector("ul")?.getAttribute("aria-busy")).toBe("true");
-  expect(section.textContent).toContain("Checking unread activity");
+  expect(container.querySelector(unreadSection)).toBeNull();
   await interact(() => pending.resolve(Response.json(home(emptyPriorities, { announcements: 0, community: 3 }))));
-  expect(section.querySelector("ul")?.getAttribute("aria-busy")).toBe("false");
-  expect(section.textContent).toContain("3 unread messages");
+  expect(element(unreadSection, HTMLElement).textContent).toContain("3 unread messages");
 });
 
 it("retries one failed Home request for every card, from either card's Try again", async () => {
@@ -208,7 +258,7 @@ it("retries one failed Home request for every card, from either card's Try again
   const section = element(unreadSection, HTMLElement);
   expect(section.querySelector('[role="alert"]')?.textContent).toContain("couldn’t load unread activity");
   expect(container.querySelector('#community-home-next')?.closest("section")?.querySelector('[role="alert"]')?.textContent).toContain("couldn’t load meetup priorities");
-  expect(section.querySelectorAll("a")).toHaveLength(2);
+  expect(section.querySelectorAll("a")).toHaveLength(0);
   const tryAgain = Array.from(section.querySelectorAll("button")).find((candidate) => candidate.textContent === "Try again");
   await interact(() => tryAgain?.click());
   expect(tryAgain?.disabled).toBe(true);
@@ -228,7 +278,6 @@ it("treats an area's missing or unreadable entry as that area's error beside the
   // Chat has no entry, and Meetups' entry does not parse: both show their error, with Home's retry.
   expect(element(unreadSection, HTMLElement).querySelector('[role="alert"]')?.textContent).toContain("couldn’t load unread activity");
   expect(element("#community-home-next", HTMLElement).closest("section")?.querySelector('[role="alert"]')?.textContent).toContain("couldn’t load meetup priorities");
-  expect(element("#community-home-replies", HTMLElement).closest("section")?.querySelector(".hint")?.textContent).toBe("Unavailable.");
 });
 
 it("ignores a Home response from the previous community", async () => {
@@ -258,11 +307,11 @@ it("shows updates to the member's meetups on Home", async () => {
   mockApi((path) => path === "/api/communities/" + first.slug ? Response.json(first) : Response.json(home(priorities([rescheduled, cancelled]))));
   await visit("/c/sunday-table/home");
   const section = element(updatesSection, HTMLElement);
-  expect(section.querySelector("h2")?.textContent).toBe("Updates to Your Meetups");
+  expect(section.querySelector("h2")?.textContent).toBe("Changes to Your Meetups");
   const [updated, removed] = Array.from(section.querySelectorAll("article"));
   const href = "/c/sunday-table/meetups/" + rescheduled.meetupId;
   expect(updated?.getAttribute("data-tone")).toBe("info");
-  expect(updated?.textContent).toContain("Schedule updated");
+  expect(updated?.textContent).toContain("New time");
   expect(updated?.querySelector("h3 a")?.getAttribute("href")).toBe(href);
   const rows = Array.from(updated?.querySelectorAll("dl > div") ?? []);
   expect(rows.map((row) => row.querySelector("dt")?.textContent)).toEqual(["Previously", "Now"]);
@@ -272,16 +321,14 @@ it("shows updates to the member's meetups on Home", async () => {
   expect(updated?.textContent).not.toContain("America/Los_Angeles");
   expect(updated?.textContent).not.toMatch(/GMT|UTC/);
   expect(updated?.textContent).toContain("Changed location and arrival note.");
-  expect(Array.from(updated?.querySelectorAll("a") ?? []).find((link) => link.textContent?.startsWith("RSVP again"))?.getAttribute("href")).toBe(href);
+  expect(Array.from(updated?.querySelectorAll("a") ?? []).find((link) => link.textContent?.startsWith("Reply again"))?.getAttribute("href")).toBe(href);
   expect(removed?.getAttribute("data-tone")).toBe("danger");
   expect(removed?.textContent).toContain("Cancelled");
   expect(removed?.querySelector("h3 a")?.getAttribute("href")).toBe("/c/sunday-table/meetups/" + cancelled.meetupId);
   expect(removed?.querySelector("dl")).toBeNull();
-  expect(removed?.textContent).not.toContain("RSVP again");
+  expect(removed?.textContent).not.toContain("Reply again");
   const next = element("#community-home-next", HTMLElement).closest("section");
-  const replies = element("#community-home-replies", HTMLElement);
   expect((next?.compareDocumentPosition(section) ?? 0) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-  expect(section.compareDocumentPosition(replies) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 });
 
 it("tells a member whose Yes carried over that it still stands", async () => {
@@ -292,7 +339,7 @@ it("tells a member whose Yes carried over that it still stands", async () => {
   const section = element(updatesSection, HTMLElement);
   expect(section.textContent).toContain("Your Yes still stands.");
   expect(section.textContent).not.toContain("No new RSVP is needed.");
-  expect(section.textContent).not.toContain("RSVP again");
+  expect(section.textContent).not.toContain("Reply again");
 });
 
 it("shows no updates section without updates, while loading, or after a failed load", async () => {
@@ -383,7 +430,7 @@ it("keeps the update and offers a retry when dismissal fails", async () => {
   expect(dismissals).toBe(2);
 });
 
-it("shows three updates and links to the rest in Meetups", async () => {
+it("shows three changes and expands the rest in place", async () => {
   const many = ["1", "2", "3", "4", "5"].map((digit): MeetupChangeNotice => ({
     ...cancelled, meetupId: "00000000-0000-4000-8000-00000000000" + digit, title: "Meetup " + digit,
   }));
@@ -391,12 +438,13 @@ it("shows three updates and links to the rest in Meetups", async () => {
   mockApi((path) => path === "/api/communities/" + first.slug ? Response.json(first) : Response.json(home(priorities(notices))));
   await visit("/c/sunday-table/home");
   expect(element(updatesSection, HTMLElement).querySelectorAll("article")).toHaveLength(3);
-  const more = Array.from(container.querySelectorAll(updatesSection + " a")).find((link) => link.textContent === "View all 5 updates in Meetups");
-  expect(more?.getAttribute("href")).toBe("/c/sunday-table/meetups");
+  await interact(() => button("See all 5 changes")?.click());
+  expect(element(updatesSection, HTMLElement).querySelectorAll("article")).toHaveLength(5);
+  expect(document.activeElement?.textContent).toBe("Meetup 4");
   notices = many.slice(0, 3);
   await interact(() => root.render(null));
   await visit("/c/sunday-table/home");
-  expect(container.textContent).not.toContain("updates in Meetups");
+  expect(container.textContent).not.toContain("See all");
 });
 
 it("rechecks community access when a dismissal is denied", async () => {
@@ -455,8 +503,9 @@ it("reads tomorrow's meetup in near time, counts down the next few days, and kee
     })));
     await visit("/c/sunday-table/home");
     const times = (selector: string) => Array.from(element(selector, HTMLElement).querySelectorAll("time"), (time) => time.textContent?.replace(/\u202f/g, " "));
+    expect(element(".home-summary", HTMLElement).textContent).toBe("2 meetups are waiting for your reply. The next one is tomorrow.");
     expect(times('section[aria-labelledby="community-home-next"]')).toEqual(["Tomorrow, 7:00 PM"]);
-    expect(times('section[aria-labelledby="community-home-replies"]')).toEqual(["Tuesday, 7:00 AM · in 3 days", "Mon, Dec 28, 11:00 AM"]);
+    expect(times(".home-meetup-lead")).toEqual(["Tuesday, 7:00 AM · in 3 days"]);
     expect(times(updatesSection)).toEqual(["Mon, Dec 21, 2026, 7:00 PM", "Sun, Dec 20, 2026, 7:00 PM"]);
   } finally {
     vi.useRealTimers();
@@ -477,15 +526,37 @@ const recentActivity: CommunityActivityItem[] = [
   { kind: "activity-idea", key: "9", createdAt: "2026-01-01T09:00:00.000Z", ideaId: activityId, title: "Sketching", authorName: "Sam" },
 ];
 
+it("collapses only adjacent activity of the same kind on the same local day and focuses a newly shown item", async () => {
+  const local = (day: number, hour: number) => new Date(2026, 0, day, hour).toISOString();
+  const meetup = (key: string, day: number, hour: number): CommunityActivityItem =>
+    ({ kind: "meetup", key, meetupId: activityId, createdAt: local(day, hour), title: "Meetup " + key });
+  const items = [
+    meetup("A", 6, 16), meetup("B", 6, 15),
+    { kind: "announcement", key: "announcement", messageId: activityId, createdAt: local(6, 14), authorName: "Sam" } as const,
+    meetup("C", 6, 13), meetup("D", 5, 12),
+  ];
+  mockApi((path) => Response.json(path === "/api/communities/" + first.slug ? first : home(emptyPriorities, noUnread, items)));
+  await visit("/c/sunday-table/home");
+  const section = element(activitySection, HTMLElement);
+  expect(Array.from(section.querySelectorAll(".item-title"), (node) => node.textContent))
+    .toEqual(["2 new meetups", "Sam posted an announcement", "Meetup C", "Meetup D"]);
+  await interact(() => button("See all")?.click());
+  expect(section.querySelectorAll("li")).toHaveLength(5);
+  expect(document.activeElement?.textContent).toContain("Meetup B");
+});
+
 it("links each recent activity row to its source, below the member's own priorities", async () => {
   mockApi((path) => Response.json(path === "/api/communities/" + first.slug ? first : home(priorities([rescheduled]), noUnread, recentActivity)));
   await visit("/c/sunday-table/home");
+  expect(element(activitySection, HTMLElement).querySelectorAll("li")).toHaveLength(4);
+  await interact(() => button("See all")?.click());
+  expect(document.activeElement?.textContent).toContain("Ana posted an announcement");
   const rows = Array.from(element(activitySection, HTMLElement).querySelectorAll("li > a"));
   expect(rows.map((row) => [row.getAttribute("href"), row.querySelector(".item-title")?.textContent, row.querySelector(".hint")?.textContent])).toEqual([
     [`/c/sunday-table/meetups/quick-invites/${activityId}`, "Coffee?", "Sam asked who’s free"],
     [`/c/sunday-table/meetups/${activityId}`, "Potluck", "Sam and 2 others are going"],
     [`/c/sunday-table/meetups/${activityId}`, "Last walk", "Ana said yes"],
-    [`/c/sunday-table/chat/announcements?message=${activityId}`, "Sam posted an announcement", "Seed swap on Friday"],
+    [`/c/sunday-table/chat/announcements?message=${activityId}`, "Sam posted an announcement", undefined],
     [`/c/sunday-table/chat/announcements?message=${activityId}`, "Ana posted an announcement", undefined],
     [`/c/sunday-table/chat?message=${activityId}`, "Congratulations, Sam!", "1 year since their Garden start"],
     [`/c/sunday-table/members/${activityId}`, "Sam joined", undefined],
@@ -497,24 +568,16 @@ it("links each recent activity row to its source, below the member's own priorit
     "2040-01-08T12:00:00.000Z", "2040-01-09T12:00:00.000Z", "2026-01-06T12:00:00.000Z", "2026-01-05T10:00:00.000Z",
   ]);
   const headings = Array.from(container.querySelectorAll("h2"), (heading) => heading.textContent);
-  for (const heading of ["Next Meetup", "Updates to Your Meetups", "Needs Your Reply", "Announcements & Chat"]) {
+  for (const heading of ["Next Meetup", "Changes to Your Meetups"]) {
     expect(headings).toContain(heading);
     expect(headings.indexOf("Recent Activity")).toBeGreaterThan(headings.indexOf(heading));
   }
 });
 
-it.each([
-  { off: [], links: ["Go to Meetups", "Go to Chat", "Go to Announcements"] },
-  { off: ["announcements"], links: ["Go to Meetups", "Go to Chat"] },
-  { off: ["chat", "announcements"], links: ["Go to Meetups"] },
-  { off: ["meetups"], links: ["Go to Chat", "Go to Announcements"] },
-])("links a quiet community to the areas that are on, with $off off", async ({ off, links }) => {
-  const features = first.features.filter((id) => !off.some((other) => other === id));
-  mockApi((path) => Response.json(path === "/api/communities/" + first.slug ? { ...first, features } : home()));
+it("omits Recent Activity in a quiet community", async () => {
+  mockApi((path) => Response.json(path === "/api/communities/" + first.slug ? first : home()));
   await visit("/c/sunday-table/home");
-  const section = element(activitySection, HTMLElement);
-  expect(section.querySelector("h3")?.textContent).toBe("No recent activity");
-  expect(Array.from(section.querySelectorAll("a"), (link) => link.textContent)).toEqual(links);
+  expect(container.querySelector(activitySection)).toBeNull();
 });
 
 it("has no Recent Activity where neither Meetups nor Chat is on", async () => {

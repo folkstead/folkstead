@@ -13,10 +13,10 @@ const discussionsLinks = () => Array.from(container.querySelectorAll("nav a")).f
 const requestedThreads = (fetcher: ReturnType<typeof mockCommunity>) => fetcher.mock.calls.some(([path]) => String(path).includes("/threads"));
 const homeAction = () => Array.from(container.querySelectorAll("a")).filter((link) => link.textContent === "Go to Discussions");
 
-it("shows the Discussions tab, in both navs, and the Home action while Discussions is on", async () => {
+it("shows the Discussions tab, in both navs, without duplicating it on Home", async () => {
   mockCommunity(["meetups", "chat", "discussions"]);
   await visit("/c/sunday-table/home");
-  expect(homeAction()).toHaveLength(1);
+  expect(homeAction()).toHaveLength(0);
   const onBar = discussionsLinks().length;
   await interact(() => button("More")?.click());
   expect(discussionsLinks().length).toBeGreaterThan(onBar);

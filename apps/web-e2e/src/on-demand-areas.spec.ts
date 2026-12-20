@@ -179,7 +179,7 @@ test("a community with Chat off downloads no Chat page, frame, or Home card file
     // With Chat on again, its frame and Home card download with the community, and opening Chat downloads its pages once.
     await setChat("on", "off");
     await member.goto(`/c/${slug}/home`);
-    await expect(member.getByRole("heading", { name: "Announcements & Chat", exact: true })).toBeVisible();
+    await expect(member.getByRole("heading", { name: "Next Meetup", exact: true })).toBeVisible();
     expect(chatDownloads("chat-frame").length).toBeGreaterThan(0);
     expect(chatDownloads("chat-home").length).toBeGreaterThan(0);
     expect(chatDownloads("chat-pages")).toEqual([]);

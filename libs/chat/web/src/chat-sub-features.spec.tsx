@@ -181,10 +181,10 @@ describe("Announcements off", () => {
   });
 
   it("drops the Announcements row from Home's unread card", async () => {
-    const load = { status: "ready" as const, data: { announcements: 3, community: 0 } };
+    const load = { status: "ready" as const, data: { announcements: 3, community: 2 } };
     await inRouter(<UnreadFeeds community={without("announcements")} load={load} onRetry={() => undefined} onChanged={() => undefined} onDenied={() => undefined} focusFallback={{ current: null }} />);
     expect(container.textContent).not.toContain("Announcements");
-    expect(container.querySelector("h2")?.textContent).toBe("Community Chat");
+    expect(container.querySelector("h2")?.textContent).toBe("Unread");
     expect(container.querySelectorAll("li")).toHaveLength(1);
   });
 

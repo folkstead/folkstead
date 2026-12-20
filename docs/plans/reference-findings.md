@@ -147,6 +147,20 @@ at `129cfe1` for the [mobile redesign](mobile-redesign.md), Slice 1.
 - **No equivalent found** in that file for section labels with a count and link,
   date tiles, or notices with a status label. These are Folkstead's own design.
 
+## Community Home
+
+[Virtue Crew Home](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/client/src/home.tsx#L195-L313)
+puts the next meetup, pending replies, reminders, unread counts, and community
+activity on the same page. Folkstead keeps those entry points within the active
+community. The first invitation takes priority and can be answered in place.
+Changes and recent activity expand on Home, and unread rows only show the feed
+and its count. Activity lists announcement authors and links to the feed.
+
+At phone width, answer the first invitation, check that it stays through a
+live update, then leave Home and return to see the next invitation. Expand
+changes and Recent Activity and check that focus follows the revealed rows.
+In a quiet community, check Next Meetup, Start Something, and About.
+
 ## Phone Bars and Masthead
 
 Checked Virtue Crew's phone styles for its

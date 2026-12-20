@@ -24,7 +24,7 @@ test("shows a date only in the community the member opened at phone width", asyn
       response.url().endsWith(`/api/communities/${west.id}/members/me/activity`) && response.request().method() === "POST");
     await member.goto(`/c/${west.slug}/home`);
     expect((await activity).status()).toBe(204);
-    await expect(member.getByText("Welcome, Garden Neighbor.", { exact: true })).toBeVisible();
+    await expect(member.getByText(/Good (?:morning|afternoon|evening), Garden Neighbor$/)).toBeVisible();
     await expect(member.getByText("Last active", { exact: false })).toHaveCount(0);
 
     await page.goto(`/c/${west.slug}/admin/members-and-invitations`);
@@ -180,7 +180,7 @@ test("owners suspend and restore a member from Admin", async ({ page }) => {
   await expect(communitySwitcherButton(page)).toBeVisible();
   await page.goto("/c/access-circle/welcome");
   await expect(page).toHaveURL(/\/c\/access-circle\/home$/);
-  await expect(page.getByText("Welcome, Neighbor.", { exact: true })).toBeVisible();
+  await expect(page.getByText(/Good (?:morning|afternoon|evening), Neighbor$/)).toBeVisible();
 });
 
 test("owners delegate Admin access and limit what an admin sees", async ({ page, browser, baseURL }) => {
@@ -324,7 +324,7 @@ test("permanent removal asks for a reason and keeps shared history and other mem
     await guest.goto("/c/removal-circle/home");
     await expect(guest.getByRole("heading", { name: "This page is unavailable.", exact: true })).toBeVisible();
     await guest.goto("/c/staying-circle/home");
-    await expect(guest.getByText("Welcome, Staying Neighbor.", { exact: true })).toBeVisible();
+    await expect(guest.getByText(/Good (?:morning|afternoon|evening), Staying Neighbor$/)).toBeVisible();
   } finally {
     await guestContext.close();
   }

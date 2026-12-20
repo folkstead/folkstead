@@ -193,11 +193,11 @@ describe("the work an area starts", () => {
 
 describe("Home", () => {
   const meetupsEntry = { id: "meetups", data: priorities([]) };
-  const chatEntry = { id: "chat", data: noUnread };
+  const chatEntry = { id: "chat", data: { ...noUnread, community: 1 } };
   const homeRequests = (fetcher: ReturnType<typeof mockCommunity>) => fetcher.mock.calls.filter(([path]) => path.endsWith("/home"));
   const present = (selector: string) => container.querySelector(selector) !== null;
   const cards = {
-    meetups: ["#community-home-next", "#community-home-replies"],
+    meetups: ["#community-home-next"],
     chat: ["#community-home-unread"],
   };
 
@@ -209,7 +209,7 @@ describe("Home", () => {
     const fetcher = mockHome([meetupsEntry, chatEntry]);
     await visitAreas(communityAreas, "/c/sunday-table/home");
     expect([...cards.meetups, ...cards.chat].every(present)).toBe(true);
-    expect(container.textContent).toContain("Go to Discussions");
+    expect(container.textContent).not.toContain("Go to Discussions");
     expect(container.textContent).toContain("Invite someone");
     expect(homeRequests(fetcher)).toHaveLength(1);
   });
@@ -220,7 +220,7 @@ describe("Home", () => {
     expect(cards.meetups.some(present)).toBe(false);
     expect(present(".community-home-updates")).toBe(false);
     expect(cards.chat.every(present)).toBe(true);
-    expect(container.textContent).toContain("Go to Discussions");
+    expect(container.textContent).not.toContain("Go to Discussions");
     expect(homeRequests(fetcher)).toHaveLength(1);
   });
 
@@ -229,7 +229,7 @@ describe("Home", () => {
     await visitAreas(without("chat"), "/c/sunday-table/home");
     expect(present(cards.chat[0] ?? "")).toBe(false);
     expect(cards.meetups.every(present)).toBe(true);
-    expect(container.textContent).toContain("Go to Discussions");
+    expect(container.textContent).not.toContain("Go to Discussions");
     expect(homeRequests(fetcher)).toHaveLength(1);
   });
 
@@ -241,12 +241,13 @@ describe("Home", () => {
     expect([...cards.meetups, ...cards.chat].every(present)).toBe(true);
   });
 
-  it("leaves out the actions row beside Purpose and Guidelines when it would be empty", async () => {
+  it("links to About and omits Invite someone for members", async () => {
     mockHome([meetupsEntry, chatEntry]);
     await visitAreas(without("discussions"), "/c/sunday-table/home", member);
-    expect(container.textContent).toContain(first.purpose);
-    expect(container.textContent).toContain(first.guidelines);
-    expect(container.querySelector("aside .row")).toBeNull();
+    expect(container.querySelector("a.home-about")?.getAttribute("href")).toBe("/c/sunday-table/about");
+    expect(container.textContent).not.toContain(first.purpose);
+    expect(container.textContent).not.toContain(first.guidelines);
+    expect(container.textContent).not.toContain("Invite someone");
   });
 
   it("asks for personal reminders and omits the grouped panel when no enabled area has data to show", async () => {
@@ -255,7 +256,7 @@ describe("Home", () => {
     expect(homeRequests(fetcher)).toHaveLength(1);
     expect(container.querySelector("h1")?.textContent).toBe("Home");
     expect(container.querySelector(".stack > .panel-groups")).toBeNull();
-    expect(container.textContent).toContain("Go to Discussions");
+    expect(container.textContent).not.toContain("Go to Discussions");
     expect(container.querySelector('[role="alert"]')).toBeNull();
   });
 
@@ -264,6 +265,6 @@ describe("Home", () => {
     await visitAreas(communityAreas, "/c/sunday-table/home");
     expect(container.querySelectorAll('[role="alert"]')).toHaveLength(3);
     expect(container.textContent).toContain("We couldn’t load quick invites.");
-    expect(container.textContent).toContain("Go to Discussions");
+    expect(container.textContent).not.toContain("Go to Discussions");
   });
 });

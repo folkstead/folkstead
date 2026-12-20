@@ -54,7 +54,7 @@ function meetups(page: Page, communityId: string) {
   };
 }
 
-const updatesRegion = (page: Page) => page.getByRole("region", { name: "Updates to Your Meetups", exact: true });
+const updatesRegion = (page: Page) => page.getByRole("region", { name: "Changes to Your Meetups", exact: true });
 const noOverflow = (page: Page) => page.locator("body").evaluate((body) => body.scrollWidth <= window.innerWidth);
 
 test("Home shows a reschedule only to members who replied, and dismissal agrees with Meetups", async ({ page, browser }) => {
@@ -98,7 +98,7 @@ test("Home shows a reschedule only to members who replied, and dismissal agrees 
     await owner.reschedule(walk, "2040-01-16T10:00", 90);
     await eligible.reload();
     const updates = updatesRegion(eligible);
-    await expect(updates.getByText("Schedule updated", { exact: true })).toBeVisible();
+    await expect(updates.getByText("New time", { exact: true })).toBeVisible();
     await expect(updates.getByRole("link", { name: walkTitle, exact: true })).toHaveAttribute("href", `/c/${garden.slug}/meetups/${walk}`);
     await expect(updates.locator("dl > div")).toHaveCount(2);
     await expect(updates.locator("dl > div").first()).toContainText("Previously");
@@ -107,7 +107,7 @@ test("Home shows a reschedule only to members who replied, and dismissal agrees 
     await expect(updates.locator("dl > div").last()).toContainText("Now");
     await expect(updates.locator("dl > div").last().locator("time")).toHaveAttribute("datetime", "2040-01-16T10:00:00.000Z");
     await expect(updates.locator("dl > div").last()).toContainText("90 minutes");
-    await expect(updates.getByRole("link", { name: /^RSVP again/ })).toBeVisible();
+    await expect(updates.getByRole("link", { name: /^(?:RSVP|Reply) again/ })).toBeVisible();
     await expect(eligible.getByRole("region", { name: "Needs Your Reply", exact: true }).getByRole("link", { name: walkTitle, exact: false })).toBeVisible();
     const dismiss = updates.getByRole("button", { name: `Dismiss change for ${walkTitle}`, exact: true });
     const box = await dismiss.boundingBox();
@@ -138,13 +138,13 @@ test("Home shows a reschedule only to members who replied, and dismissal agrees 
 
     // Replying again updates the card on both surfaces.
     await eligible.goto(home);
-    await updates.getByRole("link", { name: /^RSVP again/ }).press("Enter");
+    await updates.getByRole("link", { name: /^(?:RSVP|Reply) again/ }).press("Enter");
     await expect(eligible.getByRole("heading", { name: walkTitle, exact: true })).toBeVisible();
     await eligible.getByRole("button", { name: "Yes", exact: true }).click();
     await expect(eligible.getByText("You’re going", { exact: true })).toBeVisible();
     await eligible.goto(home);
     await expect(updates.getByText("No new RSVP is needed.", { exact: true })).toBeVisible();
-    await expect(updates.getByRole("link", { name: /^RSVP again/ })).toHaveCount(0);
+    await expect(updates.getByRole("link", { name: /^(?:RSVP|Reply) again/ })).toHaveCount(0);
     await expect(eligible.getByRole("region", { name: "Needs Your Reply", exact: true }).getByRole("link", { name: walkTitle, exact: false })).toHaveCount(0);
     await eligible.goto(`/c/${garden.slug}/meetups`);
     await expect(changes.getByText("No new RSVP is needed.", { exact: true })).toBeVisible();
@@ -167,7 +167,7 @@ test("Home shows a reschedule only to members who replied, and dismissal agrees 
     // A dismissal does not hide a later change, and dismissing on Meetups clears Home.
     await owner.reschedule(walk, "2040-01-17T10:00", 120);
     await eligible.reload();
-    await expect(updates.getByText("Schedule updated", { exact: true })).toBeVisible();
+    await expect(updates.getByText("New time", { exact: true })).toBeVisible();
     await eligible.goto(`/c/${garden.slug}/meetups`);
     await changes.getByRole("button", { name: `Dismiss change for ${walkTitle}`, exact: true }).click();
     await expect(changes).toHaveCount(0);
@@ -216,15 +216,15 @@ test("a Yes that fits the member's usual times stands when the meetup moves with
 
     for (const width of [390, 320]) {
       for (const member of [fits, asked]) await member.setViewportSize({ width, height: 844 });
-      for (const [path, name] of [["home", "Updates to Your Meetups"], ["meetups", "Meetup Changes"]] as const) {
+      for (const [path, name] of [["home", "Changes to Your Meetups"], ["meetups", "Meetup Changes"]] as const) {
         await fits.goto(`/c/${garden.slug}/${path}`);
         const kept = fits.getByRole("region", { name, exact: true });
         await expect(kept.getByText("Your Yes still stands.", { exact: true })).toBeVisible();
-        await expect(kept.getByRole("link", { name: /^RSVP again/ })).toHaveCount(0);
+        await expect(kept.getByRole("link", { name: /^(?:RSVP|Reply) again/ })).toHaveCount(0);
         expect(await noOverflow(fits)).toBe(true);
         await asked.goto(`/c/${garden.slug}/${path}`);
         const again = asked.getByRole("region", { name, exact: true });
-        await expect(again.getByRole("link", { name: /^RSVP again/ })).toBeVisible();
+        await expect(again.getByRole("link", { name: /^(?:RSVP|Reply) again/ })).toBeVisible();
         await expect(again.getByText("Your Yes still stands.", { exact: true })).toHaveCount(0);
       }
     }
@@ -265,7 +265,7 @@ test("a cancellation stays discoverable on Home after the meetup leaves Next Mee
     await expect(updates.getByText("Cancelled", { exact: true })).toBeVisible();
     const link = updates.getByRole("link", { name: "Meadow picnic", exact: true });
     await expect(link).toBeVisible();
-    await expect(updates.getByRole("link", { name: /^RSVP again/ })).toHaveCount(0);
+    await expect(updates.getByRole("link", { name: /^(?:RSVP|Reply) again/ })).toHaveCount(0);
     await expect(updates.locator("dl")).toHaveCount(0);
 
     await member.setViewportSize({ width: 320, height: 640 });
@@ -363,8 +363,7 @@ test("featured meetup titles lead sections while linked community titles keep th
   const next = page.getByRole("region", { name: "Next Meetup", exact: true });
   const category = next.getByRole("heading", { name: "Next Meetup", level: 2, exact: true });
   const title = next.getByRole("heading", { name: "Garden gathering", level: 3, exact: true });
-  const section = page.getByRole("heading", { name: "Needs Your Reply", exact: true });
-  for (const label of [category, section]) {
+  for (const label of [category]) {
     await expect(label).toHaveCSS("font-size", "12px");
     await expect(label).toHaveCSS("font-weight", "700");
     await expect(label).toHaveCSS("text-transform", "uppercase");

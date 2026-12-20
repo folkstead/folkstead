@@ -6,7 +6,11 @@ import { api, communityPath } from "#platform/web";
 import { browserPushAvailability } from "./browser-push";
 import { dismissInstallPrompt, installPromptMode, promptToInstall, subscribeToInstallPrompt } from "./install-prompt";
 
-export function HomeNotificationPrompts({ communityId, restoreFocus }: { communityId: string; restoreFocus: () => void }) {
+export function HomeNotificationPrompts({ communityId, restoreFocus, onInitialCheck }: {
+  communityId: string;
+  restoreFocus: () => void;
+  onInitialCheck: () => void;
+}) {
   const [show, setShow] = useState(false);
   const [installing, setInstalling] = useState(false);
   const [installError, setInstallError] = useState(false);
@@ -17,8 +21,9 @@ export function HomeNotificationPrompts({ communityId, restoreFocus }: { communi
     let checking = false;
     let nextCheck = 0;
     let claimed = false;
+    let initialChecked = false;
     async function check() {
-      if (signal.aborted || checking || claimed || Date.now() < nextCheck || document.hidden || browserPushAvailability() !== "available") return;
+      if (signal.aborted || claimed || Date.now() < nextCheck || document.hidden || browserPushAvailability() !== "available") return;
       checking = true;
       try {
         const result = await api(`${communityPath(communityId)}/notifications/prompt`, notificationPromptSchema, { method: "POST", signal });
@@ -33,7 +38,15 @@ export function HomeNotificationPrompts({ communityId, restoreFocus }: { communi
       }
     }
     // Strict Mode replaces the effect before a claim can go out.
-    const refresh = () => { void check(); };
+    const refresh = () => {
+      if (checking) return;
+      void check().finally(() => {
+        if (!signal.aborted && !initialChecked) {
+          initialChecked = true;
+          onInitialCheck();
+        }
+      });
+    };
     const initial = window.setTimeout(refresh, 0);
     const interval = window.setInterval(refresh, 60_000);
     window.addEventListener("focus", refresh, { signal });
@@ -43,7 +56,7 @@ export function HomeNotificationPrompts({ communityId, restoreFocus }: { communi
       window.clearTimeout(initial);
       window.clearInterval(interval);
     };
-  }, [communityId]);
+  }, [communityId, onInitialCheck]);
 
   function installApp() {
     setInstalling(true);

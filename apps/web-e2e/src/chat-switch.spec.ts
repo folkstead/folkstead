@@ -62,7 +62,7 @@ for (const { name, viewport, narrow } of sizes) {
 
       // While Chat is on, the member sees the tab, the unread count, and the Home card.
       await member.goto(`/c/${slug}/home`);
-      await expect(member.getByRole("heading", { name: "Announcements & Chat", exact: true })).toBeVisible();
+      await expect(member.getByRole("heading", { name: "Unread", exact: true })).toBeVisible();
       await expect(await chatEntries(member, narrow)).toBeVisible();
       await expect(member.locator(".sr-only", { hasText: /\d+ unread in Chat/ })).toBeAttached();
 
@@ -102,7 +102,7 @@ for (const { name, viewport, narrow } of sizes) {
       });
       await member.goto(`/c/${slug}/home`);
       await expect(member.getByRole("main").getByRole("heading", { level: 1 })).toBeVisible();
-      await expect(member.getByRole("heading", { name: "Announcements & Chat", exact: true })).toHaveCount(0);
+      await expect(member.getByRole("heading", { name: "Unread", exact: true })).toHaveCount(0);
       await expect(await chatEntries(member, narrow)).toHaveCount(0);
       await expect(member.locator(".sr-only", { hasText: /unread in Chat/ })).toHaveCount(0);
       await member.waitForTimeout(500);
@@ -167,7 +167,7 @@ for (const { name, viewport, narrow } of sizes) {
       await expect(await chatEntries(owner, narrow)).toBeVisible();
       if (narrow) expect(await noSidewaysScroll(owner)).toBe(true);
       await member.goto(`/c/${slug}/home`);
-      await expect(member.getByRole("heading", { name: "Announcements & Chat", exact: true })).toBeVisible();
+      await expect(member.getByRole("heading", { name: "Unread", exact: true })).toBeVisible();
       await expect(await chatEntries(member, narrow)).toBeVisible();
       await member.goto(`/c/${slug}/chat`);
       await expect(member.getByText(history, { exact: true })).toBeVisible();

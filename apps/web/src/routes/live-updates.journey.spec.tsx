@@ -69,13 +69,13 @@ describe("Home", () => {
     const reads = serve(server);
     await visit("/c/sunday-table/home");
     await settle();
-    expect(text()).toContain("No recent activity");
+    expect(container.querySelector("#community-home-activity")).toBeNull();
     const heading = element("h1", HTMLHeadingElement);
     server[path] = home({ ...priorities([]), nextConfirmed: { id: sharedTopic.id, title: "Grove coffee", startAt: "2030-01-01T10:00:00Z" } }, { announcements: 1, community: 4 }, [announcement]);
     const before = reads.length;
     await wake("home");
     expect(text()).toContain("Grove coffee");
-    expect(text()).toContain("Garden day on Saturday");
+    expect(text()).toContain("South posted an announcement");
     expect(element("h1", HTMLHeadingElement)).toBe(heading);
     expect(reads.slice(before)).toEqual([path]);
     expect(communityStreams()).toHaveLength(1);
@@ -92,7 +92,7 @@ describe("Home", () => {
     server[path] = new Response(null, { status: 503 });
     await wake("home");
     expect(reads).toHaveLength(before + 1);
-    expect(text()).toContain("Garden day on Saturday");
+    expect(text()).toContain("South posted an announcement");
     expect(text()).not.toContain("couldn’t refresh");
   });
 
@@ -119,13 +119,13 @@ describe("Home", () => {
     await interact(() => slow.resolve(Response.json(home())));
     await settle(0);
     expect(reads).toBe(during + 1);
-    expect(text()).toContain("Garden day on Saturday");
+    expect(text()).toContain("South posted an announcement");
 
     await interact(() => window.dispatchEvent(new Event("blur")));
-    expect(text()).not.toContain("Garden day on Saturday");
+    expect(text()).not.toContain("South posted an announcement");
     await wake("home");
     expect(reads).toBe(during + 1);
-    expect(text()).not.toContain("Garden day on Saturday");
+    expect(text()).not.toContain("South posted an announcement");
   });
 });
 

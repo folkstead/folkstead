@@ -151,7 +151,8 @@ Rules:
 - Use `.featured-surface` for the secondary fill and 1px primary top edge,
   `.featured-label` for the category and `.featured-title` for the event name.
 - Keep Home's Next Meetup h2 as the focus target after the last dismissal.
-  Only this heading has a bare 18px calendar. Next Confirmed Meetup stays
+  [Mobile redesign, Slice 6](mobile-redesign.md#slice-6-community-home) removes
+  the heading's calendar icon and uses a date tile with the event. Next Confirmed Meetup stays
   text only. Use an h3 for a loaded event and match both loading lines to
   the title and body-sized time.
 - Keep the community name and mark on cross-community rows, tabular times

@@ -51,7 +51,7 @@ test("members read ordered plain-text pages from Home, and links survive edits a
   await expect(list.locator("time")).toHaveCount(3);
 
   await page.goto(root + "/home");
-  await page.getByRole("link", { name: "About", exact: true }).click();
+  await page.getByRole("link", { name: /^About / }).click();
   await expect(page.getByRole("heading", { name: "Our Purpose" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Our Guidelines" })).toBeVisible();
   const savedLink = await page.getByRole("link", { name: first, exact: true }).getAttribute("href");
@@ -88,7 +88,7 @@ test("members read ordered plain-text pages from Home, and links survive edits a
     await expect(reader.getByRole("heading", { name: unavailable })).toBeVisible();
     await joinWithApi(reader, invitation, "Garden Member");
     await reader.goto(root + "/home");
-    await reader.getByRole("link", { name: "About", exact: true }).press("Enter");
+    await reader.getByRole("link", { name: /^About / }).press("Enter");
     const links = reader.getByRole("list", { name: "Community pages" }).getByRole("link");
     await expect(links).toHaveText([second, third, revised]);
     await expect(links.last()).toHaveAttribute("href", savedLink);

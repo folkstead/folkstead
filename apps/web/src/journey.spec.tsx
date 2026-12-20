@@ -176,12 +176,16 @@ it("renders the same notice on Home and on Upcoming", async () => {
   });
   await visit("/c/sunday-table/home");
   const onHome = element(updatesSection + " article", HTMLElement);
-  const homeText = onHome.textContent;
+  expect(onHome.textContent).toContain("New time");
+  expect(onHome.textContent).toContain("Reply again");
+  const comparison = onHome.querySelector("dl")?.textContent;
   const homeTone = onHome.getAttribute("data-tone");
   await interact(() => root.render(null));
   await visit("/c/sunday-table/meetups");
   const list = element('section[aria-labelledby="meetup-changes-heading"] article', HTMLElement);
-  expect(list.textContent).toBe(homeText);
+  expect(list.textContent).toContain("Schedule updated");
+  expect(list.textContent).toContain("RSVP again");
+  expect(list.querySelector("dl")?.textContent).toBe(comparison);
   expect(list.getAttribute("data-tone")).toBe(homeTone);
 });
 

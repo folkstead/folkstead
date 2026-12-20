@@ -23,10 +23,11 @@ function ComparisonRow({ label, time, duration }: { label: string; time: MeetupC
   </div>;
 }
 
-export function MeetupNoticeCard({ notice, community, stale, onDismissed, onDenied }: {
+export function MeetupNoticeCard({ notice, community, stale, compact = false, onDismissed, onDenied }: {
   notice: MeetupChangeNotice;
   community: Community;
   stale: boolean;
+  compact?: boolean;
   onDismissed: (restoreFocus: boolean) => Promise<void>;
   onDenied: () => Promise<void>;
 }) {
@@ -36,7 +37,9 @@ export function MeetupNoticeCard({ notice, community, stale, onDismissed, onDeni
   const params = { slug: community.slug, meetupId: notice.meetupId };
   const scheduleUpdated = change.kind === "updated" && change.fields.some((field) =>
     field === "start" || field === "planning-zone" || field === "duration");
-  const status = change.kind === "cancelled" ? "Cancelled" : scheduleUpdated ? "Schedule updated" : "Meetup updated";
+  const status = change.kind === "cancelled" ? "Cancelled" :
+    compact ? (change.fields.includes("start") ? "New time" : "Updated") :
+    scheduleUpdated ? "Schedule updated" : "Meetup updated";
   const otherChanges = change.kind === "updated" ? change.fields.flatMap((field) => fieldLabels[field] ?? []) : [];
   const hasComparison = change.kind === "updated" && ((change.previousTime && currentTime) ||
     (change.previousDurationMinutes !== undefined && currentDurationMinutes !== undefined));
@@ -77,7 +80,7 @@ export function MeetupNoticeCard({ notice, community, stale, onDismissed, onDeni
           </dl>}
           {otherChanges.length > 0 && <p className="hint">Changed {new Intl.ListFormat("en").format(otherChanges)}.</p>}
           {notice.needsReply ? <Link className="meetup-notice-rsvp" to="/c/$slug/meetups/$meetupId" params={params}>
-            RSVP again <span aria-hidden="true">→</span>
+            {compact ? "Reply again" : "RSVP again"} <span aria-hidden="true">→</span>
           </Link> : <p className="hint">{change.replyCarried ? "Your Yes still stands." : "No new RSVP is needed."}</p>}
         </>}
         <InlineError>{action.status.message}</InlineError>

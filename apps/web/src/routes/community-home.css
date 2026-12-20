@@ -1,6 +1,42 @@
-/* Imported from styles.css at this block's place in the cascade; see the comment there. */
-.community-home { grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: var(--space-4); overflow-wrap: anywhere; }
-.community-home-updates { display: grid; gap: var(--space-3); }
-.community-home-updates .section-heading { margin-bottom: var(--space-1); }
-.community-home-actions { margin-top: var(--space-4); }
-.community-home-activity-links { justify-content: center; }
+/* Home's two columns read as one sequence at phone widths. */
+.community-home {
+  grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
+  gap: var(--space-4);
+  overflow-wrap: anywhere;
+}
+.community-home-header { overflow-wrap: anywhere; }
+.home-priorities { grid-area: 1 / 1; }
+.home-supplement { grid-area: 1 / 2; }
+.home-activity { grid-area: 2 / 1; }
+.home-activity:empty { display: none; }
+.home-about { grid-area: 2 / 2; }
+.community-home [hidden] { display: none; }
+.home-summary { display: block; min-block-size: 2lh; }
+.home-meetup-lead { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: var(--space-3); }
+.home-meetup-lead h3 a { display: inline-flex; min-block-size: 44px; align-items: center; }
+.home-meetup-lead a, .home-next-link, .home-about { color: var(--foreground); }
+.home-next-link { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--space-2); }
+.home-next-link > div { display: grid; }
+.community-home-next.featured-surface time { color: var(--foreground); font-size: 1rem; }
+.home-next-link, .home-about, .home-meetup-lead a { text-decoration: none; }
+.home-next-link:hover h3, .home-about:hover .item-title, .home-meetup-lead a:hover { text-decoration: underline; }
+.community-home .agenda-preview { background: var(--card); border-radius: var(--radius-xl); }
+.community-home-updates { display: grid; gap: var(--space-2); }
+.home-change-list { padding-block: 0; }
+.home-change-list > div + div { border-block-start: 1px solid var(--border); }
+.home-about { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); min-block-size: 44px; }
+.home-about svg { flex: none; }
+.home-supplement [aria-labelledby="home-start"] .button { border-radius: var(--radius-full); padding-inline: 10px; }
+.community-home .home-unread-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 var(--space-2); }
+.home-unread-row .hint { grid-column: 1; }
+.home-unread-row > :last-child { grid-column: 2; grid-row: 1 / span 2; align-self: center; }
+.home-activity-rows > li { display: grid; grid-template-columns: 1.5rem minmax(0, 1fr); align-items: start; gap: var(--space-2); }
+.home-activity-rows > li > svg { margin-block-start: var(--space-3); color: var(--muted-foreground); }
+.home-activity-rows > li > button { display: grid; min-block-size: 44px; padding: var(--space-2) 0; text-align: start; }
+
+@media (max-width: 620px) {
+  body:has(.community-home) { min-width: 0; }
+  .community-home { grid-template-columns: minmax(0, 1fr); }
+  .home-priorities, .home-supplement, .home-activity, .home-about { grid-area: auto; }
+  .community-home .agenda-preview > li > a { grid-template-columns: 3.5rem minmax(0, 1fr) auto; }
+}

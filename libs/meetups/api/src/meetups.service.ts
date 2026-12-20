@@ -340,18 +340,32 @@ export class MeetupsService {
       blocked.length > 0 ? notInArray(meetup.organizerId, blocked) : undefined,
     );
     const select = (eligibility: SQL | undefined, limit: number) => tx.select({
-      row: meetup, ownAnswer: meetupRsvp.answer,
+      row: meetup, reply: meetupRsvp, total: sql`count(*) over ()`.mapWith(Number),
     }).from(meetup)
       .leftJoin(meetupRsvp, currentReply(actor.id))
       .where(and(scope, seriesRepresentative(tx, now.getTime()), eligibility))
       .orderBy(asc(meetup.startAt), asc(meetup.id))
       .limit(limit)
-      .all()
-      .map(({ row }) => ({ id: row.id, title: row.title, startAt: row.startAt.toISOString() }));
+      .all();
+    const project = (row: DateRow) => ({
+      id: row.id, title: row.title, startAt: row.startAt.toISOString(), durationMinutes: row.durationMinutes,
+    });
+    const next = select(upcomingConfirmed(now), 1)[0];
+    const replies = select(upcomingNeedsReply(now, actor.id), 3);
+    const ownAttendanceShown = replies.length > 0 && attendanceShown(tx, actor.communityId, actor.id);
     const gainingInterest = this.ideas.priorities(tx, actor, now);
     return {
-      nextConfirmed: select(upcomingConfirmed(now), 1)[0] ?? null,
-      needsReply: select(upcomingNeedsReply(now, actor.id), 3),
+      nextConfirmed: next ? {
+        ...project(next.row), ownAnswer: next.reply?.answer ?? null,
+        ...(next.row.organizerId === actor.id ? { viewerIsOrganizer: true as const } : {}),
+      } : null,
+      needsReplyTotal: replies[0]?.total ?? 0,
+      needsReply: replies.map(({ row, reply }) => ({
+        ...project(row), mode: row.mode, location: row.location,
+        organizerDisplayName: this.organizerName(tx, actor.communityId, row.organizerId),
+        proposalRevision: row.proposalRevision, ownAttendanceShown,
+        ownRsvp: { answer: null, participationMode: null, declineReason: null, version: reply?.version ?? 0 },
+      })),
       // Home shows the notices Upcoming shows. listNotices is their only query.
       changeNotices: this.listNotices(tx, actor, now),
       ...(gainingInterest.length ? { gainingInterest } : {}),

@@ -251,6 +251,22 @@ export const meetupSeriesEditPreviewSchema = z.object({
   ruleChanged: z.boolean(),
 });
 const meetupPrioritySchema = z.strictObject({ id: z.uuid(), title: z.string(), startAt: z.iso.datetime() });
+const homeNextMeetupSchema = meetupPrioritySchema.extend({
+  durationMinutes: durationSchema.optional(),
+  ownAnswer: meetupAnswerSchema.nullable().optional(),
+  viewerIsOrganizer: z.literal(true).optional(),
+});
+export const meetupReplyPrioritySchema = meetupPrioritySchema.extend({
+  id: meetupActionTargetSchema,
+  durationMinutes: durationSchema.optional(),
+  mode: meetupModeSchema.optional(),
+  location: z.string().optional(),
+  organizerDisplayName: z.string().nullable().optional(),
+  proposalRevision: versionSchema.optional(),
+  ownRsvp: meetupDetailSchema.shape.ownRsvp.optional(),
+  ownAttendanceShown: z.boolean().optional(),
+});
+export type MeetupReplyPriority = z.infer<typeof meetupReplyPrioritySchema>;
 const noticeTimeSchema = z.strictObject({ startAt: z.iso.datetime(), planningZone: planningZoneSchema });
 const meetupChangeFieldSchema = z.enum(["start", "planning-zone", "duration", "participation", "location", "meeting-link", "arrival-note"]);
 export const meetupNoticeChangeSchema = z.discriminatedUnion("kind", [
@@ -268,8 +284,9 @@ export const meetupChangeNoticeSchema = z.strictObject({
 });
 export const meetupPrioritiesSchema = z.strictObject({
   quickInvites: z.array(quickInvitePreviewSchema).optional(),
-  nextConfirmed: meetupPrioritySchema.nullable(),
-  needsReply: z.array(meetupPrioritySchema).max(3),
+  nextConfirmed: homeNextMeetupSchema.nullable(),
+  needsReply: z.array(meetupReplyPrioritySchema).max(3),
+  needsReplyTotal: z.int().nonnegative().optional(),
   changeNotices: z.array(meetupChangeNoticeSchema),
   gainingInterest: z.array(activityIdeaPrioritySchema).max(3).optional(),
 });

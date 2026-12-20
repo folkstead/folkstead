@@ -1,15 +1,19 @@
 import { Link, useRouter } from "@tanstack/react-router";
-import { useEffect, useReducer, useRef, useState } from "react";
+import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 import { communityAreas, homeCards } from "@folkstead/contracts/areas";
 import type { ResolvedArea } from "@folkstead/contracts/areas";
 import { canAdminister } from "@folkstead/contracts/community";
 import type { Community } from "@folkstead/contracts/community";
+import { hasFeature } from "@folkstead/contracts/features";
+import { meetupPrioritiesSchema } from "@folkstead/contracts/meetup";
 import type { CommunitySetup } from "@folkstead/contracts/setup";
-import { Button, ChevronIcon, InlineError, PageHeader, Spinner } from "@folkstead/ui/controls";
+import { Button, ChevronIcon, InlineError, PageHeader, SectionHeading, Spinner } from "@folkstead/ui/controls";
+import { chatUnreadSummarySchema } from "#chat/contracts";
 import { communityHomeSchema } from "#communities/contracts";
 import type { CommunityHome } from "#communities/contracts";
-import { CommunityBasics } from "#communities/web";
-import { accessDenied, api, communityLogo, communityPath, CommunityMark, useCommunityLiveTopic } from "#platform/web";
+import { HomeReplyVisitContext } from "#meetups/web/shell";
+import type { HomeReplyVisit } from "#meetups/web/shell";
+import { accessDenied, api, communityPath, formatNearDay, greeting, localZone, useCommunityLiveTopic, useNow } from "#platform/web";
 import type { HomeEntry, HomeLoad } from "#platform/web";
 import { requiredProfileCard } from "#profile-dates/web/shell";
 import { areaWeb, homeDownloads, homeParts } from "../areas";
@@ -46,6 +50,7 @@ function useHomeParts(community: Community, areas: readonly ResolvedArea[]) {
     // `missing` is read when its key changes or a retry asks.
   }, [missingKey, attempt]);
   return {
+    pending: missing.length > 0 && !failed,
     failed: failed && missing.length > 0,
     retry: () => {
       setFailed(false);
@@ -54,15 +59,33 @@ function useHomeParts(community: Community, areas: readonly ResolvedArea[]) {
   };
 }
 
+function homeSummary(replies: number, next: string | undefined, unread: number) {
+  const day = next === "Today" || next === "Tomorrow" ? next.toLowerCase() : next;
+  if (replies > 0) {
+    const waiting = replies === 1 ? "1 meetup is waiting for your reply." : `${replies} meetups are waiting for your reply.`;
+    return day ? `${waiting} The next one is ${day}.` : waiting;
+  }
+  if (day) return `The next meetup is ${day}.`;
+  if (unread > 0) return unread === 1 ? "You have 1 unread message." : `You have ${unread} unread messages.`;
+  return "You’re all caught up.";
+}
+
 export function CommunityHomePage({ community, accountId, areas = communityAreas }: { community: Community; accountId: string; areas?: readonly ResolvedArea[] }) {
   const router = useRouter();
+  const zone = localZone();
+  const now = useNow();
   const hasAreaData = homeParts(community, areas).some(({ data }) => data);
   const parts = useHomeParts(community, areas);
   const [load, setLoad] = useState<HomeRead>({ status: "loading" });
   // Undefined until the answer arrives. A failed read shows neither the setup card nor the prompts it stands in for.
   const [setup, setSetup] = useState<CommunitySetup | "failed">();
+  const [profileSettled, setProfileSettled] = useState(false);
+  const [promptsSettled, setPromptsSettled] = useState(false);
+  const settleProfile = useCallback(() => setProfileSettled(true), []);
+  const settlePrompts = useCallback(() => setPromptsSettled(true), []);
   const [retry, setRetry] = useState<{ recheckAccess: boolean }>();
   const nextHeading = useRef<HTMLHeadingElement>(null);
+  const replyVisit = useRef<HomeReplyVisit>();
   const homeHeader = useRef<HTMLDivElement>(null);
   const [refreshError, setRefreshError] = useState(false);
   const loaded = useRef(false);
@@ -125,6 +148,7 @@ export function CommunityHomePage({ community, accountId, areas = communityAreas
       });
       try {
         const data = await api(communityPath(id) + "/home", communityHomeSchema, { signal, cache: "no-store" });
+        await settingUp;
         if (isCurrent()) {
           setRefreshError(false);
           setLoad({ status: "ready", data });
@@ -160,6 +184,8 @@ export function CommunityHomePage({ community, accountId, areas = communityAreas
       reading = false;
       // Setup may be finished elsewhere before the member comes back.
       setSetup(undefined);
+      setProfileSettled(false);
+      setPromptsSettled(false);
       setLoad({ status: "checking-access" });
     }
     function onVisibilityChange() {
@@ -191,7 +217,8 @@ export function CommunityHomePage({ community, accountId, areas = communityAreas
 
   const pendingLoad: Exclude<HomeLoad<never>, { status: "ready" }> = load.status === "loading" ? { status: "loading" } : { status: "error", retrying: load.status === "retrying" };
   const cardLoad: HomeLoad<readonly HomeEntry[]> = load.status === "ready" ? { status: "ready", data: load.data.areas } : pendingLoad;
-  const cards = (slot: "main" | "grouped" | "aside") => homeCards(community, slot, areas).map(({ area, id: card }) => {
+  const cards = (slot: "main" | "grouped" | "aside", ids?: readonly string[]) => homeCards(community, slot, areas)
+    .filter(({ id }) => !ids || ids.includes(id)).map(({ area, id: card }) => {
     // Nothing stands in for an area's cards while they download.
     const home = areaWeb[area].home?.cards.peek();
     if (home === undefined) return null;
@@ -202,25 +229,37 @@ export function CommunityHomePage({ community, accountId, areas = communityAreas
       }}
       onChanged={() => setRetry({ recheckAccess: false })} onDenied={() => setRetry({ recheckAccess: true })} />;
   });
-  const main = cards("main");
-  const grouped = cards("grouped");
-  const aside = cards("aside");
+  const hasMeetups = hasFeature(community, "meetups");
+  const hasChat = hasFeature(community, "chat");
+  const areaEntries = load.status === "ready" ? load.data.areas : [];
+  const meetups = meetupPrioritiesSchema.safeParse(areaEntries.find(({ id }) => id === "meetups")?.data).data;
+  const unread = chatUnreadSummarySchema.safeParse(areaEntries.find(({ id }) => id === "chat")?.data).data;
+  const start = meetups?.nextConfirmed?.startAt;
+  const summary = load.status === "ready" && (!hasMeetups || meetups) && (!hasChat || unread)
+    ? homeSummary(meetups?.needsReplyTotal ?? meetups?.needsReply.length ?? 0, start ? formatNearDay(start, zone, now) : undefined,
+      (unread?.community ?? 0) + (unread?.announcements ?? 0))
+    : undefined;
   const mayInvite = canAdminister(role);
   const RequiredProfileCard = requiredProfileCard.peek();
-  const focusTitle = () => homeHeader.current?.querySelector("h1")?.focus();
+  const focusTitle = () => homeHeader.current?.querySelector<HTMLElement>(".home-greeting")?.focus();
   // Setup covers the member's usual times, required fields, and notifications, so Home asks for those only once it is finished.
   const openSetup = typeof setup === "object" && !setup.complete ? setup : undefined;
   const setupFinished = typeof setup === "object" && setup.complete;
+  const readyForCards = load.status !== "loading" && !parts.pending && (!setupFinished || !RequiredProfileCard || profileSettled);
+  const readyBelowPrompts = readyForCards && (!setupFinished || promptsSettled);
   const reminders = (load.status === "ready" ? load.data.reminders ?? [] : [])
     .filter(({ kind }) => kind !== "usual-times" || setupFinished || setup === "failed");
 
   return (
     <>
       <div className="community-home-header" ref={homeHeader}>
-        <PageHeader eyebrow={community.name} title="Home" lead={<CommunityMark name={community.name} logo={communityLogo(community)} />}>Welcome, {community.membership.displayName}.</PageHeader>
+        <PageHeader eyebrow={community.name} title="Home"
+          headline={<p className="display home-greeting" tabIndex={-1}>{greeting(zone, now)}, {community.membership.displayName}</p>}>
+          <span className="home-summary">{summary}</span>
+        </PageHeader>
       </div>
       <div className="layout community-home">
-        <div className="stack">
+        <div className="stack home-priorities" aria-busy={load.status === "loading" || parts.pending}>
           {(refreshError || (!hasAreaData && load.status === "error")) && <div className="row">
             <InlineError>We couldn’t refresh this page.</InlineError>
             <Button variant="quiet" onClick={() => {
@@ -228,6 +267,17 @@ export function CommunityHomePage({ community, accountId, areas = communityAreas
               setRetry({ recheckAccess: false });
             }}>Try again</Button>
           </div>}
+          {parts.failed && <div className="row">
+            <InlineError>We couldn’t load part of Home.</InlineError>
+            <Button variant="quiet" onClick={parts.retry}>Try again</Button>
+          </div>}
+          {setupFinished && RequiredProfileCard && <RequiredProfileCard community={community} onSettled={settleProfile}
+            onDismissed={() => (nextHeading.current ? nextHeading.current.focus() : focusTitle())} />}
+          <HomeReplyVisitContext.Provider value={replyVisit}>
+            {(load.status === "loading" || readyForCards) && cards("main", ["next-meetup", "meetup-updates"])}
+          </HomeReplyVisitContext.Provider>
+        </div>
+        <div className="stack home-supplement" hidden={!readyForCards}>
           {openSetup && <SetupCard communityId={id} slug={slug} setup={openSetup} onDenied={() => setRetry({ recheckAccess: true })} onFinished={(finished) => {
             setSetup(finished);
             focusTitle();
@@ -239,26 +289,27 @@ export function CommunityHomePage({ community, accountId, areas = communityAreas
               } } : current);
               setRetry({ recheckAccess: false });
             }} />}
-          {parts.failed && <div className="row">
-            <InlineError>We couldn’t load part of Home.</InlineError>
-            <Button variant="quiet" onClick={parts.retry}>Try again</Button>
-          </div>}
-          {setupFinished && RequiredProfileCard && <RequiredProfileCard community={community} />}
-          {setupFinished && <HomeNotificationPrompts communityId={id} restoreFocus={focusTitle} />}
-          {main}
-          {grouped.length > 0 && <div className="panel stack panel-groups">{grouped}</div>}
+          {cards("main", ["quick-invites"])}
+          {(hasMeetups || mayInvite) && <section aria-labelledby="home-start">
+            <SectionHeading><h2 id="home-start">Start Something</h2></SectionHeading>
+            <div className="row">
+              {hasMeetups && <Button asChild variant="secondary"><Link to="/c/$slug/meetups/quick-invites/new" params={params}>Anyone free?</Link></Button>}
+              {hasMeetups && <Button asChild variant="secondary">
+                <Link to="/c/$slug/meetups/new" params={params}>Propose a meetup</Link>
+              </Button>}
+              {mayInvite && <Button asChild variant="secondary"><Link to="/c/$slug/invitations" params={params}>Invite someone</Link></Button>}
+            </div>
+          </section>}
+          {cards("grouped", ["unread-feeds"])}
+          {setupFinished && <HomeNotificationPrompts communityId={id} restoreFocus={focusTitle} onInitialCheck={settlePrompts} />}
+          {readyBelowPrompts && cards("grouped", ["ideas-gaining-interest"])}
+        </div>
+        <div className="home-activity" hidden={!readyBelowPrompts}>
           <RecentActivity community={community} load={load.status === "ready" ? { status: "ready", data: load.data.recentActivity } : pendingLoad} />
         </div>
-        <aside className="panel stack panel-groups">
-          <CommunityBasics community={community} />
-          <div>
-            <Button asChild variant="quiet"><Link to="/c/$slug/about" params={params}>About <ChevronIcon /></Link></Button>
-          </div>
-          {(aside.length > 0 || mayInvite) && <div className="row">
-            {aside}
-            {mayInvite && <Button asChild variant="quiet"><Link to="/c/$slug/invitations" params={params}>Invite someone</Link></Button>}
-          </div>}
-        </aside>
+        <Link className="panel home-about" hidden={!readyBelowPrompts} to="/c/$slug/about" params={params}>
+          <span className="item-title">About {community.name}</span><ChevronIcon />
+        </Link>
       </div>
     </>
   );

@@ -119,7 +119,7 @@ it("replaces Home's other prompts with one setup card until setup is finished", 
   await interact(() => button("Dismiss")?.click());
   expect(posts()[0]).toEqual([communityPath + "/complete", undefined]);
   expect(container.querySelector("#community-home-setup")).toBeNull();
-  expect(document.activeElement?.textContent).toBe("Home");
+  expect(document.activeElement).toBe(container.querySelector(".home-greeting"));
   expect(container.textContent).toContain("Review your usual times");
   expect(called(requiredPath)).toBe(true);
 });

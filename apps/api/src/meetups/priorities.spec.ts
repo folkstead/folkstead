@@ -1,8 +1,9 @@
 import { randomUUID } from "node:crypto";
 import { and, eq } from "drizzle-orm";
 import { expect, it } from "vitest";
+import { directMessageBlocks } from "#direct-messages/api";
 import { communitySchema } from "../../../../libs/contracts/src/community.js";
-import { meetup, meetupRsvp } from "../db/schema.js";
+import { meetup, meetupRsvp, meetupSeries } from "../db/schema.js";
 import { membership, user } from "#platform/api/schema";
 import { homePath, meetupsHome } from "../testing/meetups-home.js";
 import { openTestApp } from "../testing/test-app.js";
@@ -55,10 +56,16 @@ it("returns scoped meetup priorities with stable ordering and reply eligibility"
     }
     const confirmed = seed("Later confirmed", 10, "confirmed");
     const earliestConfirmed = seed("Earliest confirmed", 2, "confirmed");
-    const proposals = [1, 3, 4, 5].map((offset) => seed(`Proposal ${offset}`, offset, "proposed"));
+    const seriesId = randomUUID();
+    app.db.insert(meetupSeries).values({ id: seriesId, communityId: community.id, organizerId: ownerMembershipId, planningZone: "UTC" }).run();
+    const proposals = [1, 3, 4, 5].map((offset) => ({
+      ...seed(`Proposal ${offset}`, offset, "proposed"),
+      ...(offset === 1 ? { seriesId, seriesOrdinal: 0 } : {}),
+    }));
     const answered = seed("Already answered", 0, "proposed");
     const cancelled = seed("Cancelled", 6, "cancelled");
-    app.db.insert(meetup).values([confirmed, earliestConfirmed, ...proposals, answered, cancelled]).run();
+    app.db.insert(meetup).values([confirmed, earliestConfirmed, ...proposals, answered, cancelled,
+      { ...seed("Later series date", 7, "proposed"), seriesId, seriesOrdinal: 1 }]).run();
     app.db.insert(meetup).values({
       ...confirmed, id: randomUUID(), communityId: foreign.id, organizerId: foreignMembershipId, title: "Foreign confirmed",
       startAt: new Date(base - 60_000), createOperationKey: randomUUID(), createFingerprint: "Foreign confirmed",
@@ -74,15 +81,34 @@ it("returns scoped meetup priorities with stable ordering and reply eligibility"
       expect(result.headers.get("cache-control")).toMatch(/\bno-store\b/);
       return meetupsHome(await result.json());
     };
-    expect(await priorities()).toEqual({
-      nextConfirmed: { id: earliestConfirmed.id, title: "Earliest confirmed", startAt: "2040-01-15T10:02:00.000Z" },
+    expect(await priorities()).toMatchObject({
+      needsReplyTotal: 4,
+      nextConfirmed: { id: earliestConfirmed.id, title: "Earliest confirmed", startAt: "2040-01-15T10:02:00.000Z",
+        ownAnswer: null, durationMinutes: 60 },
       needsReply: [1, 3, 4].map((offset) => ({
         id: proposals.find((row) => row.title === `Proposal ${offset}`)?.id,
         title: `Proposal ${offset}`,
         startAt: `2040-01-15T10:0${offset}:00.000Z`,
+        mode: "hybrid", location: "Private", durationMinutes: 60, organizerDisplayName: "Owner",
+        proposalRevision: 1, ownRsvp: { answer: null, participationMode: null, declineReason: null, version: 0 },
       })),
       changeNotices: [],
     });
+    for (const [blockerId, blockedId] of [[viewerMembershipId, ownerMembershipId], [ownerMembershipId, viewerMembershipId]] as const) {
+      const setBlock = (blocked: boolean) => app.db.transaction((tx) => directMessageBlocks.setBlocked?.(tx, {
+        communityId: community.id, blockerId, blockedId, blocked,
+      }));
+      setBlock(true);
+      expect(await priorities()).toMatchObject({ nextConfirmed: null, needsReplyTotal: 0, needsReply: [] });
+      setBlock(false);
+    }
+    expect((await app.request(homePath(foreign.id), { cookie: viewer })).status).toBe(404);
+    expect((await app.request(`/api/communities/${community.id}/features/meetups`, {
+      method: "PATCH", cookie: owner, json: { mode: "off", expectedMode: "on" },
+    })).status).toBe(200);
+    const off = await app.request(homePath(community.id), { cookie: viewer });
+    expect(off.status).toBe(200);
+    expect(await off.text()).not.toMatch(/needsReplyTotal|Earliest confirmed|Proposal 1/);
     app.db.update(membership).set({ status: "revoked" }).where(eq(membership.id, viewerMembershipId)).run();
     expect((await app.request(homePath(community.id), { cookie: viewer })).status).toBe(404);
     app.db.update(membership).set({ status: "active" }).where(eq(membership.id, viewerMembershipId)).run();

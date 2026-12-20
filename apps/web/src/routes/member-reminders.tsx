@@ -23,7 +23,7 @@ export function MemberReminders({ communityId, slug, reminders, fallback, onDism
       {reminders.map((reminder) => <ReminderRow key={reminder.id} reminder={reminder} communityId={communityId} slug={slug}
         onDenied={onDenied} onDismissed={(id, restoreFocus) => {
           if (restoreFocus) {
-            const next = reminders.length === 1 ? fallback.current?.querySelector("h1") : heading.current;
+            const next = reminders.length === 1 ? fallback.current?.querySelector<HTMLElement>(".home-greeting") : heading.current;
             next?.focus({ preventScroll: true });
           }
           onDismissed(id);

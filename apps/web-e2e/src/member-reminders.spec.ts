@@ -64,7 +64,7 @@ test("community admins send fixed reminders and a phone member dismisses or comp
     await openHome(member);
     await expect(card(member).getByRole("heading", { name: photo, exact: true })).toHaveCount(1);
     await expect(card(member).getByRole("heading", { name: "Review your usual times", exact: true })).toBeVisible();
-    await expect(member.getByRole("link", { name: "About", exact: true })).toHaveAttribute("href", community + "/about");
+    await expect(member.getByRole("link", { name: /^About / })).toHaveAttribute("href", community + "/about");
     expect(await member.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 
     await card(member).getByRole("link", { name: "Open usual times", exact: true }).click();
@@ -117,7 +117,7 @@ test("community admins send fixed reminders and a phone member dismisses or comp
     await dismissTimes.focus();
     await dismissTimes.press("Enter");
     await expect(card(member)).toHaveCount(0);
-    await expect(member.getByRole("heading", { name: "Home", exact: true })).toBeFocused();
+    await expect(member.locator(".home-greeting")).toBeFocused();
   } finally {
     await Promise.all([adminContext.close(), memberContext.close()]);
   }

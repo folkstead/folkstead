@@ -2,9 +2,7 @@ import { and, desc, eq, gte, isNull, notInArray } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 import { newestActivity } from "#communities/api";
 import type { AreaMember, AreaTransaction } from "#communities/api";
-import { announcementExcerptLength } from "#communities/contracts";
 import type { CommunityActivityItem } from "#communities/contracts";
-import { messageExcerpt } from "#contracts/message-markdown";
 import { activeCommunityMember, featureEnabled } from "#platform/api";
 import { membership, user } from "#platform/api/schema";
 import { profileCelebrationConsent, profileDateField } from "#profile-dates/api";
@@ -26,15 +24,15 @@ export function chatActivity(tx: AreaTransaction, viewer: AreaMember, blocked: R
   const author = and(eq(membership.communityId, chatMessage.communityId), eq(membership.id, chatMessage.authorId));
   const newest = [desc(chatMessage.createdAt), desc(chatMessage.id)] as const;
   const posts = (kind: SQL) => tx.select({
-    id: chatMessage.id, body: chatMessage.body, createdAt: chatMessage.createdAt, authorId: membership.id, authorName: membership.displayName,
+    id: chatMessage.id,  createdAt: chatMessage.createdAt, authorId: membership.id, authorName: membership.displayName,
   }).from(chatMessage).innerJoin(membership, author).innerJoin(user, eq(user.id, membership.accountId))
     .where(shown(kind)).orderBy(...newest).limit(limit).all()
     .map(({ id, createdAt, ...post }) => ({ ...post, messageId: id, key: "chat-" + id, createdAt: createdAt.toISOString() }));
 
   const items: CommunityActivityItem[] = [];
   if (featureEnabled(community, "announcements")) {
-    items.push(...posts(eq(chatMessage.feed, "announcements")).map(({ key, createdAt, messageId, authorName, body }) => ({
-      kind: "announcement" as const, key, createdAt, messageId, authorName, excerpt: body === null ? null : messageExcerpt(body, announcementExcerptLength),
+    items.push(...posts(eq(chatMessage.feed, "announcements")).map(({ key, createdAt, messageId, authorName }) => ({
+      kind: "announcement" as const, key, createdAt, messageId, authorName,
     })));
   }
   if (featureEnabled(community, "join-notices")) {

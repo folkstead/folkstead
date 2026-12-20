@@ -24,7 +24,7 @@ test("a launch opens the last community, and stops once the membership ends", as
     await expect(member.getByRole("heading", { name: "Chat", exact: true })).toBeVisible();
     await member.goto("/");
     await expect(member).toHaveURL(/\/c\/launch-circle\/home$/);
-    await expect(member.getByText("Welcome, Neighbor.", { exact: true })).toBeVisible();
+    await expect(member.getByText(/Good (?:morning|afternoon|evening), Neighbor$/)).toBeVisible();
 
     // The header brand is not a launch.
     await member.getByRole("banner").getByRole("link", { name: "folkstead", exact: true }).click();

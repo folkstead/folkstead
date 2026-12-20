@@ -96,9 +96,9 @@ face for page titles, display lines, date tiles, and mark initials only. Use wei
 - Choose the visual role for the content. A community's name on Your Communities
   is an item title on one line, with an ellipsis when it is too long, and the
   lines under it are metadata. On Home and Meetups, use a section label for
-  the category `h2` and featured type for the event `h3`. On Home,
-  show the start time in foreground body text. Match both skeleton lines
-  to the loaded type roles and reserve the `h3` for a real event name.
+  the category `h2` and the event title for the `h3`. Home uses Display for
+  the greeting, featured type for the event on the tinted surface, and item
+  title for the next meetup when an invitation has the feature surface.
 - Keep prose under about 65 characters per line.
 - Do not transform the case of names or content supplied by members or owners.
   A section label and a notice status are uppercased by CSS, so write them in
@@ -456,6 +456,16 @@ need the same thing.
 
 ## Visual Hierarchy and Layout
 
+- Home leads with the greeting and summary, then Required Profile when it
+  applies, the first reply, Next Meetup, and changes. On phones, setup,
+  reminders, and open Quick Invites come before Start Something and Unread.
+  Put notification prompts and Ideas Gaining Interest before Recent Activity,
+  and finish with one About link. Place priorities and Recent Activity in the
+  main column above 620px.
+- Home uses one feature surface for the first invitation or Next Meetup, with
+  a date tile. More invitations use agenda rows. Changes and activity expand
+  in place and move focus to the first newly visible row. Show unread counts
+  and announcement author names without quoting messages.
 - Name the page for its destination. Put the community name in the eyebrow.
   Use the description for what the member can do on the page, not for
   content shown elsewhere. Make the item title easy to find and give the next

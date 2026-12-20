@@ -141,6 +141,7 @@ test("joins with a username and later verifies an email for a second community",
     await member.getByRole("link", { name: "Username Garden", exact: true }).click();
     await expect(member).toHaveURL(/\/c\/username-garden\/home$/);
     await member.getByRole("link", { name: "Meetups", exact: true }).click();
+    await expect(member.getByRole("heading", { name: "Meetups", exact: true, level: 1 })).toBeVisible();
     await member.getByRole("link", { name: "Propose a meetup" }).click();
     await member.getByLabel("Title", { exact: true }).fill("Seed swap");
     await member.getByLabel("Description (optional)", { exact: true }).fill("Bring seeds to share.");

@@ -66,7 +66,7 @@ test("mobile community navigation stays reachable and reserves content space", a
   await expect(page).toHaveURL(/\/c\/mobile-garden\/home$/);
   await expect(home).toHaveAttribute("aria-current", "page");
   await expect(page.getByRole("heading", { name: "Next Meetup", exact: true })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Propose a meetup", exact: true })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Next Meetup", exact: true }).getByRole("link", { name: "Propose a meetup", exact: true })).toBeVisible();
   // Home keeps loading below the fold, so scroll again until the last action sits clear of the bar.
   await expect.poll(async () => {
     await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
@@ -294,6 +294,7 @@ test("an open sheet goes with its page: going back, a wider screen, another comm
   await openMore(page);
   await page.goBack();
   await expect(page).toHaveURL(`/c/${first.slug}/home`);
+  await expect(page.locator(".home-about")).toBeVisible();
   await expectUsablePage(page);
   await page.goForward();
   await expect(page).toHaveURL(`/c/${first.slug}/meetups`);
