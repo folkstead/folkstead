@@ -38,6 +38,17 @@ export async function readPlatformSession(auth: SessionAuth, db: Database, heade
   return account ? { status: "active", account: { ...account, sessionId: session.session.id } } : { status: "inactive" };
 }
 
+// The API gate and the Nest guard share one uncached authentication read per HTTP request.
+const requestSessions = new WeakMap<Request, Promise<PlatformSession>>();
+
+export function requestSession(auth: SessionAuth, db: Database, request: Request) {
+  const existing = requestSessions.get(request);
+  if (existing) return existing;
+  const result = readPlatformSession(auth, db, request.headers);
+  requestSessions.set(request, result);
+  return result;
+}
+
 const accounts = new WeakMap<Request, SessionAccount>();
 
 export function platformAccount(request: Request): SessionAccount {
@@ -60,7 +71,7 @@ export class SessionGuard implements CanActivate {
 
   async canActivate(context: ExecutionContext) {
     const request = context.switchToHttp().getRequest<Request>();
-    const session = await readPlatformSession(this.auth, this.db, request.headers);
+    const session = await requestSession(this.auth, this.db, request);
     if (session.status !== "active") throw new UnauthorizedException({ code: "SIGN_IN_REQUIRED" });
     // A tab that kept the previous person's page names them here; refuse it before any controller runs.
     const claimed = request.get(accountHeader) ?? (typeof request.query[accountQuery] === "string" ? request.query[accountQuery] : undefined);

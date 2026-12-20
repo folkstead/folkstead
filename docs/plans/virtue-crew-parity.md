@@ -152,7 +152,7 @@ Source: `server/src/auth.ts`, `server/src/google-auth.ts`, `client/src/auth.tsx`
 | A3 | An admin generates a 24-hour password reset link | An owner or admin can issue a single-use link to an eligible email-free member of one community | Done | [Community password recovery](community-email-policy.md#slice-2--reset-link-from-an-owner-or-admin) (decision 42) |
 | A4 | Sign-in attempts are rate limited | Rate limited outside local runs | Done | |
 | A5 | Explicit activity reporting gives admins a last-active time | Last active calendar date for the current community in Member Access | Done | [Last Active](community-admin.md#slice-15--last-active) (decision 51) |
-| A6 | Versioned terms that every member must accept | Guidelines accepted on joining | Partial | [Accounts](accounts-and-owner-access.md#terms-privacy-and-account-deletion) Slice 2 |
+| A6 | Versioned terms that every member must accept | Platform terms accepted at signup and on version changes, with separate community guidelines | Done | [Accepting the terms](accounts-and-owner-access.md#slice-2--accepting-the-terms) |
 | A7 | Delete my own account with my password or a fresh Google proof | Lifecycle defaults confirmed; no flow | Missing | [Accounts](accounts-and-owner-access.md#terms-privacy-and-account-deletion) Slice 3 |
 | A8 | A stale tab cannot act as a newly signed-in account | Every request names its account; a stale tab is refused and reloads | Done | [Sign-in options](community-email-policy.md#slice-4--a-stale-tab-cannot-act-as-someone-else) Slice 4 |
 

@@ -23,7 +23,7 @@ export class ApiError extends Error {
   }
 }
 
-async function request(path: string, init?: RequestInit) {
+async function request(path: string, init?: RequestInit, onTermsRequired?: () => void) {
   const claim = Object.entries(accountHeaders());
   const headers = new Headers(init?.headers);
   for (const [name, value] of claim) headers.set(name, value);
@@ -33,14 +33,14 @@ async function request(path: string, init?: RequestInit) {
   if (!response.ok) {
     const payload: unknown = await response.json().catch(() => null);
     const parsed = errorPayload.safeParse(payload);
-    reloadOnAccountChange(response.status, parsed.data?.code);
+    reloadOnAccountChange(response.status, parsed.data?.code, onTermsRequired);
     throw new ApiError(response.status, parsed.data?.code, parsed.data?.fieldErrors);
   }
   return response;
 }
 
-export async function api<T>(path: string, schema: ZodType<T>, init?: RequestInit): Promise<T> {
-  const response = await request(path, init);
+export async function api<T>(path: string, schema: ZodType<T>, init?: RequestInit, onTermsRequired?: () => void): Promise<T> {
+  const response = await request(path, init, onTermsRequired);
   const data: unknown = await response.json();
   return schema.parse(data);
 }

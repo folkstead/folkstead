@@ -1,4 +1,5 @@
 import { accountChangedCode, accountHeader, accountQuery } from "@folkstead/contracts/account";
+import { reviewTermsPath, termsRequiredCode } from "@folkstead/contracts/legal";
 
 let account: string | undefined;
 
@@ -26,8 +27,14 @@ export function withAccountQuery(path: string) {
   return path + (path.includes("?") ? "&" : "?") + accountQuery + "=" + encodeURIComponent(account);
 }
 
-/** Reloads when the server says the session now belongs to a different account. Returns whether it did. */
-export function reloadOnAccountChange(status: number, code: string | undefined) {
+/** Leave a stale page if the account changed or the session now requires a terms review. */
+export function reloadOnAccountChange(status: number, code: string | undefined, onTermsRequired?: () => void) {
+  if (status === 403 && code === termsRequiredCode) {
+    onTermsRequired?.();
+    // Drop the previous page and its in-memory community state, also inside Capacitor.
+    if (location.pathname !== reviewTermsPath) location.replace(reviewTermsPath + "?next=" + encodeURIComponent(location.pathname));
+    return true;
+  }
   if (status !== 409 || code !== accountChangedCode) return false;
   accountChange.reload();
   return true;

@@ -1,3 +1,4 @@
+import { currentTermsVersion } from "#contracts/legal";
 import "reflect-metadata";
 import { randomUUID } from "node:crypto";
 import { Module } from "@nestjs/common";
@@ -65,7 +66,7 @@ export async function openFeatureTestApp(modules: (db: Database, auth: SessionAu
     function register(email: string) {
       const now = new Date();
       const id = randomUUID();
-      db.insert(user).values({ id, name: "Platform identity", email, emailVerified: true, createdAt: now, updatedAt: now }).run();
+      db.insert(user).values({ id, name: "Platform identity", email, termsVersion: currentTermsVersion, termsAcceptedAt: now, emailVerified: true, createdAt: now, updatedAt: now }).run();
       return id;
     }
 

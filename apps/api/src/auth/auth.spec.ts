@@ -1,3 +1,4 @@
+import { currentTermsVersion } from "#contracts/legal";
 import { randomBytes } from "node:crypto";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -65,12 +66,12 @@ describe("platform authentication through HTTP", () => {
   }
 
   function signup(email: string) {
-    return request("/api/auth/sign-up/email", { body: { email, password, name: "Test account", status: "suspended", ageConfirmed: true } });
+    return request("/api/auth/sign-up/email", { body: { email, password, name: "Test account", status: "suspended", ageConfirmed: true, termsVersion: currentTermsVersion } });
   }
 
   it.each([{}, { ageConfirmed: false }, { ageConfirmed: "true" }])("requires explicit age confirmation at email signup (%j)", async (confirmation) => {
     const email = "missing-age-confirmation@example.test";
-    const response = await request("/api/auth/sign-up/email", { body: { email, password, name: "Test account", ...confirmation } });
+    const response = await request("/api/auth/sign-up/email", { body: { email, password, name: "Test account", termsVersion: currentTermsVersion, ...confirmation } });
     expect(response.status).toBe(400);
     expect(runtime.db.select().from(user).where(eq(user.email, email)).get()).toBeUndefined();
   });

@@ -1,3 +1,4 @@
+import { currentTermsVersion } from "#contracts/legal";
 import { createHash, randomUUID } from "node:crypto";
 import { ConflictException, HttpException, HttpStatus, Inject, Injectable, NotFoundException } from "@nestjs/common";
 import { and, count, eq, gt, inArray, isNull, lte } from "drizzle-orm";
@@ -170,7 +171,7 @@ export class InvitationEnrollment {
         throw new ConflictException({ code: "EMAIL_ALREADY_REGISTERED" });
       }
       const activated = tx.update(user).set({
-        status: "active", email: email ?? placeholderEmail(accountId), emailVerified: email !== null, emailFree: email === null, updatedAt: now,
+        termsVersion: currentTermsVersion, termsAcceptedAt: now, status: "active", email: email ?? placeholderEmail(accountId), emailVerified: email !== null, emailFree: email === null, updatedAt: now,
         ...(username === undefined ? {} : { username }),
       })
         .where(and(eq(user.id, accountId), eq(user.status, "staged"))).run();

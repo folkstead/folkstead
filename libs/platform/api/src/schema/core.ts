@@ -9,6 +9,8 @@ export const user = sqliteTable("user", {
   emailVerified: integer("email_verified", { mode: "boolean" }).notNull().default(false),
   emailFree: integer("email_free", { mode: "boolean" }).notNull().default(false),
   username: text("username"),
+  termsVersion: text("terms_version"),
+  termsAcceptedAt: integer("terms_accepted_at", { mode: "timestamp_ms" }),
   passwordResetNotice: text("password_reset_notice"),
   image: text("image"),
   createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),

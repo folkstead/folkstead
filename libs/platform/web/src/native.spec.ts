@@ -31,6 +31,15 @@ describe("native seam", () => {
     expect(fetchMock).toHaveBeenCalledWith("https://folkstead.app/api/session", { credentials: "include" });
   });
 
+  it.each([false, true])("routes a terms refusal to the bundled review page (native %s)", async (native) => {
+    const { fetchMock, call } = await load(native);
+    const replace = vi.fn();
+    vi.stubGlobal("location", { pathname: "/communities", replace });
+    fetchMock.mockResolvedValueOnce(Response.json({ code: "TERMS_ACCEPTANCE_REQUIRED" }, { status: 403 }));
+    await expect(call()).rejects.toMatchObject({ status: 403 });
+    expect(replace).toHaveBeenCalledWith("/review-terms?next=%2Fcommunities");
+  });
+
   it("tolerates a missing session plugin", async () => {
     const { native } = await load(true);
     await expect(native.flushSession()).resolves.toBeUndefined();

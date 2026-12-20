@@ -12,7 +12,7 @@ export const authFetchOptions = {
     for (const [name, value] of Object.entries(accountHeaders())) context.headers.set(name, value);
   },
   async onResponse(context: { response: Response }) {
-    if (context.response.status !== 409) return;
+    if (context.response.status !== 409 && context.response.status !== 403) return;
     const payload = errorCode.safeParse(await context.response.clone().json().catch(() => null));
     reloadOnAccountChange(context.response.status, payload.data?.code);
   },

@@ -11,6 +11,7 @@ it("registers every route under its id and path", () => {
     "/invitations/$token /invitations/$token",
     "/privacy /privacy",
     "/reset-password /reset-password",
+    "/review-terms /review-terms",
     "/secure /",
     "/secure/ /",
     "/secure/account/notifications /account/notifications",

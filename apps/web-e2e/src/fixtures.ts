@@ -1,3 +1,4 @@
+import { currentTermsVersion } from "../../../libs/contracts/src/legal.js";
 import { createECDH, randomBytes, randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
@@ -60,7 +61,7 @@ export async function signUp(page: Page, email: string, next?: string, { setup =
   const headers = { origin: new URL(baseURL).origin };
   const request = page.context().request;
   const callbackURL = "/sign-in";
-  const created = await request.post("/api/auth/sign-up/email", { headers, data: { name: "Platform test account", email, password, callbackURL, ageConfirmed: true } });
+  const created = await request.post("/api/auth/sign-up/email", { headers, data: { name: "Platform test account", email, password, callbackURL, ageConfirmed: true, termsVersion: currentTermsVersion } });
   expect(created.status(), "sign-up").toBe(200);
   const sent = await request.post("/api/auth/send-verification-email", { headers, data: { email, callbackURL } });
   expect(sent.status(), "verification mail").toBe(200);

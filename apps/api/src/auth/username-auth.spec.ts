@@ -1,3 +1,4 @@
+import { currentTermsVersion } from "#contracts/legal";
 import { randomBytes, randomUUID } from "node:crypto";
 import { signJWT } from "better-auth/crypto";
 import { eq } from "drizzle-orm";
@@ -43,7 +44,7 @@ async function newLink() {
 
 function registration(username: string, displayName: string) {
   return {
-    username, password, enrollmentKey: randomBytes(32).toString("base64url"), ageConfirmed: true,
+    username, password, enrollmentKey: randomBytes(32).toString("base64url"), ageConfirmed: true, termsVersion: currentTermsVersion,
     acceptance: { displayName, guidelines: "Be kind", guidelinesAccepted: true },
   };
 }
@@ -56,7 +57,8 @@ it("requires age confirmation before creating an account by invitation", async (
   await allowEmailFreeJoins();
   const path = await newLink() + "/enrollment";
   const { username, password: suppliedPassword, enrollmentKey, acceptance } = registration("unconfirmed-age", "Willow");
-  const input = { username, password: suppliedPassword, enrollmentKey, acceptance };
+  const input = { username, password: suppliedPassword, enrollmentKey, acceptance, termsVersion: currentTermsVersion };
+  expect((await app.request(path, { json: { ...input, ageConfirmed: true, termsVersion: "outdated" } })).status).toBe(400);
   expect((await app.request(path, { json: input })).status).toBe(400);
   expect((await app.request(path, { json: { ...input, ageConfirmed: false } })).status).toBe(400);
   expect((await app.request(path, { json: { ...input, ageConfirmed: "true" } })).status).toBe(400);
@@ -92,6 +94,9 @@ it("lets an owner offer email-free joins, preserves the selected account and kee
   await app.restart();
   const joined = await app.request(path + "/enrollment", { json: input });
   expect(joined.status).toBe(201);
+  const registered = app.db.select().from(user).where(eq(user.username, "garden-cat")).get();
+  expect(registered?.termsVersion).toBe(currentTermsVersion);
+  expect(registered?.termsAcceptedAt).toBeInstanceOf(Date);
   const joinedBody = await joined.text();
   expect(joinedBody).not.toMatch(/placeholder\.invalid|garden-cat/i);
   expect((await app.request(path + "/enrollment", { json: input })).status).toBe(201);
@@ -163,7 +168,7 @@ it("declines an admitted account's raw reserved address at email flow entry poin
     ["request-password-reset", 200], ["request-contact-email", 400],
   ] as const) {
     const json = path === "request-contact-email" ? { email: " " + rawEmail + " ", password }
-      : { email: rawEmail, password, name: "Test", ...(path === "sign-up/email" ? { ageConfirmed: true } : {}) };
+      : { email: rawEmail, password, name: "Test", ...(path === "sign-up/email" ? { ageConfirmed: true, termsVersion: currentTermsVersion } : {}) };
     const response = await app.request("/api/auth/" + path, { json });
     expect(response.status).toBe(status);
     const body = await response.text();

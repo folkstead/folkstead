@@ -1,3 +1,4 @@
+import { currentTermsVersion } from "#contracts/legal";
 import { randomBytes } from "node:crypto";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -72,7 +73,7 @@ export async function openTestApp(options: { demo?: boolean; local?: boolean; pu
 
   async function register(email: string, verified = true) {
     const response = await request("/api/auth/sign-up/email", {
-      json: { email, password: "long-test-password", name: "Platform identity", ageConfirmed: true },
+      json: { email, password: "long-test-password", name: "Platform identity", ageConfirmed: true, termsVersion: currentTermsVersion },
     });
     expect(response.status).toBe(200);
     if (!verified) return;

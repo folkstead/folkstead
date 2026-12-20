@@ -1,4 +1,5 @@
 import { expect, it, vi } from "vitest";
+import { currentTermsVersion } from "@folkstead/contracts/legal";
 import { container, root, visit, interact, element, write, submit, button, first, second, mockApi } from "../journey-harness";
 
 it("offers the same generic invitation help for unavailable links, without community or recipient data", async () => {
@@ -55,7 +56,7 @@ it("requires age confirmation before submitting invitation enrollment and descri
   const posts = fetcher.mock.calls.filter(([url, options]) => url === path && options?.method === "POST");
   expect(posts).toHaveLength(1);
   const body = posts[0]?.[1]?.body;
-  expect(JSON.parse(typeof body === "string" ? body : "null")).toMatchObject({ ageConfirmed: true });
+  expect(JSON.parse(typeof body === "string" ? body : "null")).toMatchObject({ ageConfirmed: true, termsVersion: currentTermsVersion });
 });
 
 it("shows failed invitation delivery and keeps the revoked link visible after replacing it", async () => {

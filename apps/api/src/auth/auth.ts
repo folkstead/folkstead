@@ -13,7 +13,7 @@ import { findActivePlatformAccount, isPlaceholderEmail } from "#platform/api";
 import type { MailService } from "#platform/api";
 import { signInMethods } from "./sign-in-methods.js";
 import { communityPasswordRecovery } from "./community-password-reset.js";
-import { ageConfirmationError } from "../../../../libs/contracts/src/legal.js";
+import { ageConfirmationError, currentTermsVersion } from "../../../../libs/contracts/src/legal.js";
 
 export const cloudflareClientAddressHeader = "cf-connecting-ip";
 
@@ -53,7 +53,11 @@ export function createAuth(
       }),
     ],
     session: { cookieCache: { enabled: false } },
-    user: { additionalFields: { status: { type: ["active", "suspended", "staged"], input: false, defaultValue: "active" } } },
+    user: { additionalFields: {
+      status: { type: ["active", "suspended", "staged"], input: false, defaultValue: "active" },
+      termsVersion: { type: "string", input: false, returned: false, defaultValue: currentTermsVersion },
+      termsAcceptedAt: { type: "date", input: false, returned: false, defaultValue: () => new Date() },
+    } },
     hooks: {
       after: createAuthMiddleware(async (ctx) => {
         const data: unknown = ctx.context.returned;
@@ -88,6 +92,9 @@ export function createAuth(
         const body: unknown = ctx.body;
         if (ctx.path === "/sign-up/email" && !z.object({ ageConfirmed: z.literal(true) }).safeParse(body).success) {
           throw new APIError("BAD_REQUEST", { code: "AGE_CONFIRMATION_REQUIRED", message: ageConfirmationError });
+        }
+        if (ctx.path === "/sign-up/email" && !z.object({ termsVersion: z.literal(currentTermsVersion) }).safeParse(body).success) {
+          throw new APIError("BAD_REQUEST", { code: "TERMS_VERSION_REQUIRED", message: "Review the current terms before signing up." });
         }
         const email = typeof body === "object" && body !== null && "email" in body ? body.email : undefined;
         if (typeof email === "string" && isPlaceholderEmail(email)) {

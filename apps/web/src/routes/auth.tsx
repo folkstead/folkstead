@@ -4,7 +4,7 @@ import type { FormEvent } from "react";
 import { Button, Field, InlineError, Notice, PageHeader, SectionHeading } from "@folkstead/ui/controls";
 import { api, ApiError, auth, browserPasskeys, flushSession, formText, jsonPost, useAction } from "#platform/web";
 import { signInStatusSchema } from "@folkstead/contracts/account";
-import { ageConfirmationError, ageConfirmationLabel, legalPages } from "@folkstead/contracts/legal";
+import { ageConfirmationError, ageConfirmationLabel, currentTermsVersion, legalPages } from "@folkstead/contracts/legal";
 import { passkeyAuth } from "../passkey-client";
 import { verifyEmailFragment } from "./sign-in-settings";
 
@@ -108,7 +108,7 @@ export function AuthPage({ mode, next, token, communityToken }: AuthPageProps) {
           break;
         }
         case "signup": {
-          const registration = { name: formText(data, "name").trim(), email, password, callbackURL, ageConfirmed };
+          const registration = { name: formText(data, "name").trim(), email, password, callbackURL, ageConfirmed, termsVersion: currentTermsVersion };
           const result = await auth.signUp.email(registration);
           if (result.error) {
             setError("We couldn't complete signup. Check your details or request another verification email.");
@@ -193,6 +193,7 @@ export function AuthPage({ mode, next, token, communityToken }: AuthPageProps) {
                 <span>{ageConfirmationLabel}</span>
               </label>
               <InlineError id="signup-age-error">{ageError}</InlineError>
+              <p className="hint">By selecting Create account, you accept the <Link to={legalPages.terms.path}>Terms of Service</Link> and <Link to={legalPages.privacy.path}>Privacy Policy</Link>.</p>
             </div>}
             <Button type="submit" disabled={pending} pending={pending && !resending && !usingPasskey}>{action}</Button>
             {mode === "signin" && browserPasskeys() && <Button type="button" variant="secondary"

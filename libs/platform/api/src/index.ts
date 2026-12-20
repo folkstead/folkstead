@@ -4,7 +4,7 @@
 export { DATABASE, openDatabase } from "./database.js";
 export type { Database } from "./database.js";
 export * from "./schema.js";
-export { AUTH, communityActivityClaim, platformAccount, readPlatformSession, SessionGuard } from "./session.guard.js";
+export { AUTH, communityActivityClaim, platformAccount, readPlatformSession, requestSession, SessionGuard } from "./session.guard.js";
 export type { SessionAuth } from "./session.guard.js";
 export { activePlatformAccount, findActivePlatformAccount, hasPasskey, isPlaceholderEmail, placeholderEmail } from "./account-eligibility.js";
 export { APP_CONFIG } from "./app-config.js";

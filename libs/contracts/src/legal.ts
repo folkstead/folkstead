@@ -1,4 +1,13 @@
+import { z } from "zod";
+
 export const currentTermsVersion = "1";
+export const termsSummary = "These are Folkstead’s first terms. They cover who can join, how community information stays separate and how to delete your account.";
+export const termsRequiredCode = "TERMS_ACCEPTANCE_REQUIRED";
+export const reviewTermsPath = "/review-terms";
+export const termsReviewSchema = z.object({
+  version: z.string(), summary: z.string(), terms: z.string(), privacy: z.string(),
+  accepted: z.boolean(), deletesOnDecline: z.boolean(),
+});
 
 export const legalDetails = {
   operatorLegalName: "[Operator legal name]",

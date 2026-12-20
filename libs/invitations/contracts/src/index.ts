@@ -1,3 +1,4 @@
+import { currentTermsVersion } from "#contracts/legal";
 import { z } from "zod";
 import { chatHistoryAccessSchema, displayNameSchema } from "#contracts/community";
 import { createOperationSchema } from "#contracts/create-operation";
@@ -30,6 +31,7 @@ export const invitationRegistrationSchema = z.strictObject({
   username: usernameSchema,
   password: newPasswordSchema,
   ageConfirmed: z.literal(true),
+  termsVersion: z.literal(currentTermsVersion),
   acceptance: acceptInvitationSchema,
 });
 

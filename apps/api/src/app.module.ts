@@ -17,6 +17,7 @@ import { demoPasskeyOrigin } from "./config.js";
 import { accountChangedCode, accountHeader, passwordResetNoticeSchema } from "../../../libs/contracts/src/account.js";
 import { cloudflareClientAddressHeader, createAuth } from "./auth/auth.js";
 import type { PlatformAuth } from "./auth/auth.js";
+import { TermsController, termsGate } from "./auth/terms.js";
 import { InvitationEnrollment } from "./auth/invitation-enrollment.js";
 import { InvitationEnrollmentController } from "./auth/invitation-enrollment.controller.js";
 import { CommunityPasswordResetController } from "./auth/community-password-reset.controller.js";
@@ -40,7 +41,7 @@ import { StaffModule } from "./staff/staff.module.js";
 import type { MailService } from "#platform/api";
 import type { Database } from "#platform/api";
 import { user } from "#platform/api/schema";
-import { APP_CONFIG, AUTH, MAIL, SessionGuard, platformAccount, readPlatformSession, MembershipGuard, DATABASE, memberExtensions, ScheduledPostsModule, validation } from "#platform/api";
+import { APP_CONFIG, AUTH, MAIL, SessionGuard, platformAccount, requestSession, MembershipGuard, DATABASE, memberExtensions, ScheduledPostsModule, validation } from "#platform/api";
 import { DirectMessagesModule, directMessageBlocks, directMessageLifecycle } from "#direct-messages/api";
 import { NotificationPreferences } from "./notifications/notification-preferences.js";
 import { NotificationsController } from "./notifications/notifications.controller.js";
@@ -132,12 +133,12 @@ class AppModule {
     );
     return {
       module: AppModule,
-      imports: [ChatFeedWakeupsModule, meetups, conversations, chat,
+      imports: [members, ChatFeedWakeupsModule, meetups, conversations, chat,
         directMessages, StaffModule.register(database.db, auth, config, scheduled),
         UsualTimesModule.register(database.db, auth), ProfileDatesModule.register(database.db, auth, members, scheduled),
         communities, InvitationsModule.register(database.db, auth, config, mail, communities, members, chatPosts),
         MembersModule.register(database.db, auth, config, members, photos)],
-      controllers: [PlatformController, NotificationsController, ActivityLogController, SetupController, InvitationEnrollmentController, CommunityPasswordResetController],
+      controllers: [PlatformController, TermsController, NotificationsController, ActivityLogController, SetupController, InvitationEnrollmentController, CommunityPasswordResetController],
       providers: [
         { provide: APP_CONFIG, useValue: config },
         { provide: DATABASE, useValue: database.db },
@@ -272,6 +273,7 @@ export async function createApp(config: AppConfig, mail: MailService, inbox?: Te
       { logger: false, abortOnError: false },
     );
     if (admission) app.useGlobalInterceptors(admission.interceptor);
+    server.use("/api", termsGate(auth, database.db));
     const publicAuth = new Set([
       "/sign-up/email", "/sign-in/email", "/sign-in/username", "/sign-out",
       "/verify-email", "/send-verification-email", "/request-password-reset", "/reset-password", "/redeem-community-password-reset",
@@ -281,7 +283,7 @@ export async function createApp(config: AppConfig, mail: MailService, inbox?: Te
       const claimed = request.get(accountHeader);
       const needsSession = !publicAuth.has(path) && !path.startsWith("/reset-password/");
       if (needsSession || claimed !== undefined) {
-        const session = await readPlatformSession(auth, database.db, request.headers);
+        const session = await requestSession(auth, database.db, request);
         if (needsSession && session.status === "inactive") {
           response.status(401).json({ code: "SIGN_IN_REQUIRED" });
           return;

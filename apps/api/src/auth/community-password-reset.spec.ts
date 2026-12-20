@@ -1,3 +1,4 @@
+import { currentTermsVersion } from "#contracts/legal";
 import { createECDH, createHash, randomBytes, randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
@@ -35,7 +36,7 @@ beforeEach(async () => {
   communityId = await createCommunity(app, owner, "Recovery Garden");
   const path = await invite(communityId);
   const joined = await app.request(path + "/enrollment", { json: {
-    username, password: oldPassword, enrollmentKey: randomBytes(32).toString("base64url"), ageConfirmed: true, acceptance,
+    username, password: oldPassword, enrollmentKey: randomBytes(32).toString("base64url"), ageConfirmed: true, termsVersion: currentTermsVersion, acceptance,
   } });
   expect(joined.status).toBe(201);
   const row = app.db.select().from(membership).where(eq(membership.displayName, acceptance.displayName)).get();

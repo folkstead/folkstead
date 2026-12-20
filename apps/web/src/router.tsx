@@ -6,7 +6,7 @@ import type { CommunityView } from "@folkstead/contracts/community";
 import { communityHelpSchema } from "@folkstead/contracts/community-help";
 import { communityPageIdSchema } from "@folkstead/contracts/community-pages";
 import { hasFeature } from "@folkstead/contracts/features";
-import { legalPages } from "@folkstead/contracts/legal";
+import { legalPages, reviewTermsPath, termsReviewSchema } from "@folkstead/contracts/legal";
 import { invitationPreviewSchema } from "#invitations/contracts";
 import { staffSessionSchema } from "@folkstead/contracts/chat-reports";
 import { Toast } from "@folkstead/ui/controls";
@@ -210,6 +210,27 @@ function verifiedPage<T>() {
 }
 
 export const root = createRootRoute({ component: Shell });
+// During route loading let the router own navigation so a refusal never renders its error boundary.
+function requireTerms(next: string) {
+  redirect({ throw: true, to: reviewTermsPath, search: nextSearch({ next }), replace: true, reloadDocument: true });
+}
+
+const reviewTerms = createRoute({
+  getParentRoute: () => root,
+  path: reviewTermsPath,
+  validateSearch: nextSearch,
+  loader: async ({ abortController }) => {
+    try {
+      const review = await api("/api/terms", termsReviewSchema, { cache: "no-store", signal: abortController.signal });
+      if (review.accepted) redirect({ throw: true, to: "/", replace: true });
+      return review;
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 401) redirect({ throw: true, to: "/sign-in", replace: true });
+      throw error;
+    }
+  },
+  component: lazyRouteComponent(() => import("./routes/legal/pages"), "ReviewTerms"),
+});
 const terms = createRoute({
   getParentRoute: () => root,
   path: legalPages.terms.path,
@@ -265,7 +286,8 @@ const secure = createRoute({
     const reused = context.verifiedSession.reuse(location, preload);
     if (reused !== undefined) return { session: reused };
     try {
-      const session = await api("/api/session", sessionSchema, { signal: abortController.signal, cache: "no-store" });
+      const session = await api("/api/session", sessionSchema, { signal: abortController.signal, cache: "no-store" },
+        () => requireTerms(location.pathname + keptQuery(location.pathname, new URLSearchParams(location.searchStr))));
       context.verifiedSession.remember(location, preload, session);
       return { session };
     } catch (error) {
@@ -479,7 +501,7 @@ const invitation = createRoute({
     const path = "/api/invitations/" + encodeURIComponent(params.token);
     const options = { signal: abortController.signal };
     try {
-      return { enrollment: false, preview: await api(path, invitationPreviewSchema, options) };
+      return { enrollment: false, preview: await api(path, invitationPreviewSchema, options, () => requireTerms("/invitations/" + params.token)) };
     } catch (error) {
       if (error instanceof ApiError && error.status === 401) {
         try {
@@ -525,7 +547,7 @@ const communityAdmin = communityAdminRoute(community);
 
 export const router = createRouter({
   routeTree: root.addChildren([
-    signIn, signUp, forgotPassword, resetPassword, invitation, terms, privacy, accountDeletion,
+    signIn, signUp, forgotPassword, resetPassword, invitation, reviewTerms, terms, privacy, accountDeletion,
     secure.addChildren([index, ...communitiesRoutes(secure), ...usualTimesRoutes(secure), notifications, signInSettings, accountSetup, help, community.addChildren([
       home, communitySetup, communityHelp, ...communityAboutRoutes(community), legacyWelcome, ...membersRoutes(community, { messageAction: { on: (current) => hasFeature(current, "direct-messages"), part: messageMemberAction } }),
       ...discussionRoutes(community), ...meetupRoutes(community, messageMemberAction), ...chatRoutes(community), ...profileRoutes(community, { settings: [availableToCallSetting], privacy: [attendancePrivacy] }),

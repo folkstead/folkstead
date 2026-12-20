@@ -1,5 +1,7 @@
 import { expect, test } from "@playwright/test";
-import { openAccountMenu, signUp } from "./fixtures.js";
+import { join } from "node:path";
+import Sqlite from "better-sqlite3";
+import { openAccountMenu, signIn, signUp } from "./fixtures.js";
 
 const documents = [
   { title: "Terms of Service", path: "/terms", section: "Your Account and Communities" },
@@ -62,4 +64,39 @@ test("finds legal links in the signed-in Account menu", async ({ page }) => {
   await expect(page.getByText(/Until self-service deletion is available/)).toBeVisible();
   await page.goBack();
   await expect(page.getByRole("button", { name: "Account menu" })).toBeVisible();
+});
+
+test("an open session must review changed terms and can decline, sign back in and accept", async ({ page }) => {
+  const errors: Error[] = [];
+  page.on("pageerror", (error) => errors.push(error));
+  const email = "terms-review@example.test";
+  await signUp(page, email);
+  await expect(page.getByRole("button", { name: "Account menu" })).toBeVisible();
+  const directory = process.env.FOLKSTEAD_E2E_DATA_DIR;
+  if (!directory) throw new Error("Expected an isolated journey database");
+  const db = new Sqlite(join(directory, "folkstead.sqlite"), { fileMustExist: true });
+  try {
+    expect(db.prepare("UPDATE user SET terms_version = 'old' WHERE email = ? AND terms_accepted_at IS NOT NULL").run(email).changes).toBe(1);
+  } finally {
+    db.close();
+  }
+  expect((await page.request.get("/api/me/communities")).status()).toBe(403);
+  await page.reload();
+  const heading = page.getByRole("heading", { name: "Review the Terms" });
+  await expect(heading).toBeVisible();
+  await expect(page.getByRole("button", { name: "Account menu" })).toHaveCount(0);
+  await page.getByText("Terms of Service", { exact: true }).first().click();
+  await expect(page.getByRole("heading", { name: "Your Account and Communities" })).toBeVisible();
+  await page.locator("summary").filter({ hasText: "Privacy Policy" }).click();
+  await expect(page.getByRole("heading", { name: "Children’s Privacy" })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+  await page.getByRole("button", { name: "Decline and sign out" }).click();
+  await expect(page).toHaveURL(/\/sign-in/);
+  expect((await page.request.get("/api/session")).status()).toBe(401);
+  await signIn(page, email);
+  await expect(heading).toBeVisible();
+  await page.getByRole("button", { name: "Accept and continue" }).click();
+  await expect(page.getByRole("button", { name: "Account menu" })).toBeVisible();
+  expect((await page.request.get("/api/session")).status()).toBe(200);
+  expect(errors).toEqual([]);
 });

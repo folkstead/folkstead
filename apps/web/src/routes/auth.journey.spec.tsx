@@ -1,4 +1,5 @@
 import { expect, it } from "vitest";
+import { currentTermsVersion } from "@folkstead/contracts/legal";
 import { signup, verification, container, visit, interact, element, write, submit, button, mockApi } from "../journey-harness";
 
 it("requires age confirmation and passes it to email signup", async () => {
@@ -24,7 +25,7 @@ it("requires age confirmation and passes it to email signup", async () => {
     confirmation?.click();
     submit();
   });
-  expect(signup).toHaveBeenCalledWith(expect.objectContaining({ ageConfirmed: true }));
+  expect(signup).toHaveBeenCalledWith(expect.objectContaining({ ageConfirmed: true, termsVersion: currentTermsVersion }));
 });
 
 it("keeps the invitation destination when verification mail fails and signup needs only one attempt", async () => {

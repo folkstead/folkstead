@@ -1,3 +1,4 @@
+import { currentTermsVersion } from "#contracts/legal";
 import { randomBytes, randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
@@ -250,7 +251,7 @@ it("invalidates recovery links for the removed subject or issuer within the affe
     expect(generated.status).toBe(201);
     const { url } = z.object({ url: z.url() }).parse(await generated.json());
     const joined = await app.request("/api" + new URL(url).pathname + "/enrollment", { json: {
-      username, password: oldPassword, enrollmentKey: randomBytes(32).toString("base64url"), ageConfirmed: true,
+      username, password: oldPassword, enrollmentKey: randomBytes(32).toString("base64url"), ageConfirmed: true, termsVersion: currentTermsVersion,
       acceptance: { displayName: username, guidelines: s.guidelines, guidelinesAccepted: true },
     } });
     expect(joined.status).toBe(201);

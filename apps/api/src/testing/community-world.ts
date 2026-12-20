@@ -1,3 +1,4 @@
+import { currentTermsVersion } from "#contracts/legal";
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { expect } from "vitest";
@@ -27,7 +28,7 @@ export async function createPerson(app: TestApp, email: string): Promise<Person>
 export function insertAccount(app: TestApp, email: string): string {
   const id = randomUUID();
   const now = new Date();
-  app.db.insert(user).values({ id, name: "Platform identity", email, emailVerified: true, createdAt: now, updatedAt: now }).run();
+  app.db.insert(user).values({ id, name: "Platform identity", email, termsVersion: currentTermsVersion, termsAcceptedAt: now, emailVerified: true, createdAt: now, updatedAt: now }).run();
   return id;
 }
 

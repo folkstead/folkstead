@@ -5,7 +5,7 @@ import { z } from "zod";
 import { communitySchema } from "@folkstead/contracts/community";
 import { acceptInvitationSchema, invitationPreviewSchema, invitationRegistrationSchema } from "#invitations/contracts";
 import { signInStatusSchema } from "@folkstead/contracts/account";
-import { ageConfirmationError, ageConfirmationLabel } from "@folkstead/contracts/legal";
+import { ageConfirmationError, ageConfirmationLabel, currentTermsVersion, legalPages } from "@folkstead/contracts/legal";
 import type { InvitationPreview } from "#invitations/contracts";
 import { Button, Field, InlineError, PageHeader, SectionHeading } from "@folkstead/ui/controls";
 import { api, ApiError, CommunityPreview, flushSession, forgetAccount, jsonPost, SignOut, useAction } from "#platform/web";
@@ -84,7 +84,7 @@ export function JoinPage({ token, preview, onJoined, enrollment = false }: {
     const parsed = acceptInvitationSchema.safeParse(acceptance);
     const form = new FormData(event.currentTarget);
     const credentials = enrollment ? invitationRegistrationSchema.safeParse({
-      username, password: form.get("password"), ageConfirmed: form.has("ageConfirmed"), enrollmentKey: enrollmentKey(token), acceptance,
+      username, password: form.get("password"), termsVersion: currentTermsVersion, ageConfirmed: form.has("ageConfirmed"), enrollmentKey: enrollmentKey(token), acceptance,
     }) : undefined;
     if (!parsed.success || (credentials && !credentials.success)) {
       const profileErrors = parsed.success ? {} : z.flattenError(parsed.error).fieldErrors;
@@ -190,6 +190,7 @@ export function JoinPage({ token, preview, onJoined, enrollment = false }: {
             setReloading(true);
             await refreshGuidelines(isCurrent);
           })}>Reload guidelines</Button></div>}
+          {enrollment && <p className="hint">By selecting Create account and join, you accept the <Link to={legalPages.terms.path}>Terms of Service</Link> and <Link to={legalPages.privacy.path}>Privacy Policy</Link>.</p>}
           <Button type="submit" disabled={needsRefresh || pending} pending={pending && !reloading}>{enrollment ? "Create account and join" : "Join community"}</Button>
         </form>
         <CommunityPreview name={current.name} purpose={current.purpose} />
