@@ -383,7 +383,7 @@ Rules:
 
 ### Slice 6: Prod live on folkstead.app
 
-- **Status:** proposed
+- **Status:** merged in #421
 - **Merge:** on green
 - **Depends on:** Slice 1, Slice 5, accounts-and-owner-access/1 (Decision 17),
   and the Emotiona pull request adding Folkstead's tunnel hostnames merged and applied
