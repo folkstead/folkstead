@@ -75,9 +75,12 @@ Dev runs in [public demo mode](#public-demo-mode).
     2026).
 16. The `prod` GitHub environment requires no reviewer: starting Promote by hand
     is the approval (user, Dec 19, 2026).
-17. Before real members use prod, the accounts plan's terms and privacy pages,
-    terms acceptance, and account deletion slices must be merged, so Slice 6
-    depends on them (user left it to the plan, Dec 19, 2026).
+17. Slice 6 depends only on the accounts plan's terms and privacy pages
+    (accounts-and-owner-access/1). Terms acceptance and account deletion
+    (accounts-and-owner-access/2 and /3) must land before real users are
+    invited, not before go-live
+    ([#411](https://github.com/folkstead/folkstead/issues/411); owner, Dec 19,
+    2026, replacing the earlier requirement that all three merge first).
 
 ## Reference
 
@@ -379,9 +382,8 @@ Rules:
 ### Slice 6: Prod live on folkstead.app
 
 - **Status:** proposed
-- **Depends on:** Slice 1, Slice 5, accounts-and-owner-access/1,
-  accounts-and-owner-access/2, accounts-and-owner-access/3 (Decision 17), and
-  the Emotiona pull request adding Folkstead's tunnel hostnames merged and applied
+- **Depends on:** Slice 1, Slice 5, accounts-and-owner-access/1 (Decision 17),
+  and the Emotiona pull request adding Folkstead's tunnel hostnames merged and applied
 - **Gates:** operator approval for
   the tunnel restart window, the DNS cutover, and the first public deployment
 - **Parity:** O4
