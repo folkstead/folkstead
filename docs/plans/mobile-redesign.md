@@ -432,39 +432,24 @@ Rules:
 
 ### Slice 10: Your Communities and switcher details
 
-- **Status:** in progress
+- **Status:** merged in #416
 - **Depends on:** Slice 4, Slice 9
-- **Merge:** after testing
+- **Merge:** on green
 
-Picked for a build from merged Plan PR https://github.com/folkstead/folkstead/pull/385 (0c0b346cedaedfb279a6e3b25c0bb537fc4b6956) on
-Dec 19, 2026.
+Your Communities opens with a greeting and a preview of Your Week, then one row per community with its replies needed, next Meetup, and unread count. The
+switcher shows replies needed too, with their sum under Communities Dashboard. Both read `GET /api/me/communities/overview`. The [UI style
+guide](../ui-style-guide.md#visual-hierarchy-and-layout) documents the rows.
 
-Mockup: [Your Communities and switcher details](mockups/mobile-redesign/10.html)
+Rules:
 
-**Outcome** Both places that list your communities say what is waiting in each.
-
-**Changes for members** Community rows show replies needed, the next meetup, and unread messages.
-
-It needs Slice 9's agenda rows and dashboard data and Slice 4's sheet rows. The slice covers:
-
-- `GET /api/me/communities/overview`: unread count, replies needed, and next confirmed start for each of the caller's active memberships, never
-  cached. The dashboard cannot supply this, because its lists run across all communities up to a limit. Communities cannot import Meetups, so
-  `AreaSource` gains an optional `overview` beside `dashboard`, and Meetups supplies the replies and next start under default 13's block rule. Areas
-  that are off contribute nothing. The old unread route stays until Slice 17 for tabs still open.
-- The page, with a hidden `h1` of Your Communities: the greeting and a sentence; a Your Week feature with the first two agenda rows and a dashboard
-  link; one row per community with its replies needed and next meetup, or else its purpose, and its count in its own color; and a dashed Create a
-  community row last.
-- "Your name here is…" shows on every row when the member's names differ, and on none when they match.
-- Finish Account Setup stays first while setup is open. With no communities the page keeps today's empty state and has no feature. If the overview
-  fails, rows show the purpose and every link still works.
-- In the switcher sheet the supporting line shows replies needed only, and the dashboard row gives their sum.
-- Documents: the community list rules in Typography and Visual Hierarchy and Layout. Supersede the counts and rows in [Community
-  switcher](community-switcher.md).
-
-**Verify** Test the endpoint for two accounts, a suspended membership, a blocked organizer, a feature that is off, and a series. Update
-`communities.journey.spec.tsx`, `community-switcher.spec.tsx`, and the `community-switcher`, `first-community`, `guided-setup`, `isolation`, and
-`last-community` journeys. At 390px the replies needed agree here, in the switcher, and on the dashboard. At 320px with nine communities the page and
-sheet scroll and long names truncate.
+- An area adds to these rows through `overview` on its `AreaSource`. A number shown there uses the same query and block rule as the list it counts, so it
+  agrees with the dashboard.
+- The overview holds ids, counts, and a start, never a name or a title, and is never cached.
+- A failed overview or week leaves the rows with their purpose and links. Only a failed list fails the page.
+- `PageHeader` takes a `headline` that stands in for its title on screen. The title stays the page's `h1`. Use `greeting` from `#platform/web` for the
+  greeting.
+- `AgendaPreview` shows the first few agenda rows in a featured surface. `repliesNeeded` is the only source of "1 reply needed".
+- The old unread route stays until Slice 17. Nothing in the app reads it now.
 
 ### Slice 11: Chat band, bubbles, and composer
 

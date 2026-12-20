@@ -14,8 +14,10 @@
 .community-row-body { display: grid; flex: 1; min-width: 0; }
 .community-row-body > .item-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .community-row-body b { color: var(--foreground); font-weight: 600; }
-/* Moves to a new line whole before its time breaks in two. */
-.community-next { display: inline-block; }
+/* The next start moves to a new line whole, and the dot before it is then past the edge, out of sight. */
+.community-waiting { display: flex; flex-wrap: wrap; column-gap: .8em; overflow-x: clip; }
+.community-waiting > span { position: relative; min-width: 0; }
+.community-dot { position: absolute; right: 100%; width: .8em; text-align: center; }
 .community-row > .unread-count { flex: none; }
 .community-row > .chevron { color: var(--muted-foreground); }
 .community-create { display: flex; align-items: center; justify-content: center; gap: var(--space-2); min-height: 52px; margin-top: var(--space-3); padding: var(--space-2) var(--space-4); border: 1px dashed var(--border-strong); border-radius: var(--radius-lg); color: var(--primary); font: 600 .9375rem/1.2 var(--font-sans); text-decoration: none; }

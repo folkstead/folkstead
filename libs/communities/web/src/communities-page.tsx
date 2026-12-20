@@ -61,10 +61,9 @@ function CommunityRow({ community, waiting, named }: {
         <span className="community-mark"><CommunityMark name={community.name} logo={communityLogo(community)} /></span>
         <span className="community-row-body">
           <span className="item-title">{community.name}</span>
-          {needsReply > 0 || nextStartAt !== null ? <span className="meta" id={id + "-line"}>
+          {needsReply > 0 || nextStartAt !== null ? <span className="meta community-waiting" id={id + "-line"}>
             {needsReply > 0 && <b>{repliesNeeded(needsReply)}</b>}
-            {needsReply > 0 && nextStartAt !== null && " · "}
-            {nextStartAt !== null && <span className="community-next">Next: <NearTime at={nextStartAt} format={formatNearStart} /></span>}
+            {nextStartAt !== null && <span>{needsReply > 0 && <span className="community-dot"> · </span>}Next: <NearTime at={nextStartAt} format={formatNearStart} /></span>}
           </span> : <span className="meta clamp-2" id={id + "-line"}>{community.purpose}</span>}
           {named && <span className="meta" id={id + "-name"}>Your name here is {community.membership.displayName}.</span>}
         </span>
