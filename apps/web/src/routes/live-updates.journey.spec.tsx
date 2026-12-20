@@ -1,6 +1,7 @@
 import { act } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ActivityIdea } from "@folkstead/contracts/activity-idea";
+import type { MeetupDetail, MeetupReplyPriority } from "@folkstead/contracts/meetup";
 import type { QuickInvite, QuickInvites } from "@folkstead/contracts/quick-invite";
 import type { CommunityActivityItem } from "#communities/contracts";
 import { button, container, element, first, home, interact, mockApi, priorities, sharedTopic, submit, visit, write } from "../journey-harness";
@@ -63,19 +64,110 @@ describe("Home", () => {
     kind: "announcement", key: "chat-a", createdAt: "2026-12-18T10:00:00.000Z", messageId: "6769c75d-9da3-4f0f-a15c-75913abe7fd2", authorName: "South", excerpt: "Garden day on Saturday",
   };
   const path = base + "/home";
+  const invitation = {
+    id: "085d1815-573f-44eb-b9b9-b2af49d5b83d", title: "Garden invitation", startAt: "2040-01-05T10:00:00Z",
+    mode: "in-person", location: "Garden gate", durationMinutes: 60, organizerDisplayName: "Olive",
+    proposalRevision: 1, ownRsvp: { answer: null, participationMode: null, declineReason: null, version: 0 },
+  } satisfies MeetupReplyPriority;
+  const replacement = { ...invitation, id: "803429c7-30c6-40e7-b6da-673283617f58", title: "A new invitation" };
+  const detailPath = `${base}/meetups/${invitation.id}`;
+  const answered: MeetupDetail = {
+    ...invitation, description: "", meetingUrl: "", arrivalNote: "", planningZone: "UTC", status: "proposed", version: 1,
+    counts: { yes: 1, maybe: 0, no: 0 }, attendees: [], awaitingReplyCount: null, declineReasons: null,
+    ownRsvp: { answer: "yes", participationMode: "in-person", declineReason: null, version: 1 }, ownAttendanceShown: false,
+    canEdit: false, canReschedule: false, canConfirm: false, canCancel: false, canRsvp: true, canJoin: false, feedback: null,
+  };
+  const invitations = (...entries: MeetupReplyPriority[]) => home({ ...priorities([]), needsReply: entries });
+  const featureTitle = () => container.querySelector(".home-meetup-lead h3")?.textContent;
+
+  it("defers replacing the first invitation while a hybrid reply sheet is open", async () => {
+    const server: Record<string, unknown> = { [path]: invitations({ ...invitation, mode: "hybrid" }) };
+    serve(server);
+    await visit("/c/sunday-table/home");
+    await interact(() => button("Yes")?.click());
+    expect(container.querySelector("dialog[open]")).not.toBeNull();
+    server[path] = invitations(replacement);
+    await wake("home");
+    expect(container.querySelector("dialog[open]")).not.toBeNull();
+    expect(featureTitle()).toBe(invitation.title);
+    await settle(550);
+    await interact(() => element('dialog button[aria-label="Close"]', HTMLButtonElement).click());
+    await settle();
+    expect(container.querySelector("dialog[open]")).toBeNull();
+    expect(featureTitle()).toBe(replacement.title);
+  });
+
+  it("holds an uncertain reply across a live replacement and shows the new invitation after retry succeeds", async () => {
+    const server: Record<string, unknown> = { [path]: invitations(invitation), [detailPath]: answered };
+    let sends = 0;
+    serve(server, (url) => {
+      if (url !== detailPath + "/rsvp") return undefined;
+      if (++sends === 1) throw new TypeError("Connection lost");
+      return Response.json({ id: invitation.id });
+    });
+    await visit("/c/sunday-table/home");
+    await interact(() => button("Yes")?.click());
+    expect(text()).toContain("Your reply may not have been saved.");
+    server[path] = invitations(replacement);
+    await wake("home");
+    expect(featureTitle()).toBe(invitation.title);
+    expect(text()).toContain("Your reply may not have been saved.");
+    await interact(() => button("Try again")?.click());
+    await settle();
+    expect(sends).toBe(2);
+    expect(featureTitle()).toBe(invitation.title);
+    expect(text()).toContain("You’re going");
+    expect(text()).toContain(replacement.title);
+  });
+
+  it.each(["denied", "closed", "refused"] as const)("reconciles a retained reply with a revised proposal and forgets it when the detail is %s", async (result) => {
+    const server: Record<string, unknown> = { [path]: invitations(invitation), [detailPath]: answered };
+    let refuse = false;
+    serve(server, (url) => {
+      if (url !== detailPath + "/rsvp") return undefined;
+      return refuse ? Response.json({ code: "MEETUP_ACTION_UNAVAILABLE" }, { status: 409 }) : Response.json({ id: invitation.id });
+    });
+    await visit("/c/sunday-table/home");
+    server[path] = invitations();
+    await interact(() => button("Yes")?.click());
+    await settle();
+    expect(text()).toContain("You’re going");
+    const revised = {
+      ...invitation, title: "Revised garden invitation", startAt: "2040-01-06T10:00:00Z", proposalRevision: 2,
+    };
+    server[path] = invitations(revised, replacement);
+    server[detailPath] = { ...answered, ...revised, version: 2 };
+    await wake("home");
+    expect(featureTitle()).toBe(revised.title);
+    expect(text()).not.toContain("You’re going");
+    expect(text()).toContain("Awaiting your reply");
+    server[detailPath] = result === "denied" ? new Response(null, { status: 404 }) : { ...answered, ...revised, version: 3, canRsvp: false };
+    if (result === "refused") {
+      refuse = true;
+      await settle(550);
+      button("Yes")?.focus();
+      await interact(() => button("Yes")?.click());
+      await settle();
+      expect(document.activeElement).toBe(container.querySelector("#community-home-next"));
+    } else {
+      await wake("home");
+    }
+    expect(featureTitle()).toBe(replacement.title);
+    expect(text()).not.toContain(revised.title);
+  });
 
   it("updates priorities, unread counts, and Recent Activity in place, without loading or asking about setup again", async () => {
     const server: Record<string, unknown> = { [path]: home() };
     const reads = serve(server);
     await visit("/c/sunday-table/home");
     await settle();
-    expect(text()).toContain("No recent activity");
+    expect(container.querySelector("#community-home-activity")).toBeNull();
     const heading = element("h1", HTMLHeadingElement);
     server[path] = home({ ...priorities([]), nextConfirmed: { id: sharedTopic.id, title: "Grove coffee", startAt: "2030-01-01T10:00:00Z" } }, { announcements: 1, community: 4 }, [announcement]);
     const before = reads.length;
     await wake("home");
     expect(text()).toContain("Grove coffee");
-    expect(text()).toContain("Garden day on Saturday");
+    expect(text()).toContain("South posted an announcement");
     expect(element("h1", HTMLHeadingElement)).toBe(heading);
     expect(reads.slice(before)).toEqual([path]);
     expect(communityStreams()).toHaveLength(1);
@@ -92,7 +184,7 @@ describe("Home", () => {
     server[path] = new Response(null, { status: 503 });
     await wake("home");
     expect(reads).toHaveLength(before + 1);
-    expect(text()).toContain("Garden day on Saturday");
+    expect(text()).toContain("South posted an announcement");
     expect(text()).not.toContain("couldn’t refresh");
   });
 
@@ -119,13 +211,13 @@ describe("Home", () => {
     await interact(() => slow.resolve(Response.json(home())));
     await settle(0);
     expect(reads).toBe(during + 1);
-    expect(text()).toContain("Garden day on Saturday");
+    expect(text()).toContain("South posted an announcement");
 
     await interact(() => window.dispatchEvent(new Event("blur")));
-    expect(text()).not.toContain("Garden day on Saturday");
+    expect(text()).not.toContain("South posted an announcement");
     await wake("home");
     expect(reads).toBe(during + 1);
-    expect(text()).not.toContain("Garden day on Saturday");
+    expect(text()).not.toContain("South posted an announcement");
   });
 });
 

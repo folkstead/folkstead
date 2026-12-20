@@ -38,6 +38,7 @@ test("members propose, reply, confirm, revise and cancel a scoped hybrid meetup"
 
     // A regular member organizes; the owner participates without confirming for them.
     await member.getByRole("link", { name: "Meetups", exact: true }).click();
+    await expect(member.getByRole("heading", { name: "Meetups", exact: true, level: 1 })).toBeVisible();
     await member.getByRole("link", { name: "Propose a meetup", exact: true }).click();
     await member.getByLabel("Title", { exact: true }).fill("Hybrid garden planning");
     await member.getByLabel("Description (optional)", { exact: true }).fill("Bring ideas for our shared garden.");
@@ -122,7 +123,8 @@ test("members propose, reply, confirm, revise and cancel a scoped hybrid meetup"
     await expectOneRowOfAnswers();
 
     await page.getByRole("link", { name: "Home", exact: true }).click();
-    await expect(homeReplies.getByText("No proposals need your reply.")).toBeVisible();
+    await expect(page.locator(".home-about")).toBeVisible();
+    await expect(homeReplies).toHaveCount(0);
     await page.getByRole("link", { name: "Meetups", exact: true }).click();
     await expect(page.getByRole("heading", { name: "Needs Your Reply", exact: true })).toHaveCount(0);
     await expect(page.getByText("Your reply: Yes", { exact: true })).toHaveCSS("font-size", "16px");
@@ -158,7 +160,7 @@ test("members propose, reply, confirm, revise and cancel a scoped hybrid meetup"
     await expect(nextMeetup.getByText("Hybrid garden planning", { exact: true })).toBeVisible();
     await expect(nextMeetup.locator("time")).toHaveText(/6:30\s*PM$/);
     await expect(nextMeetup).not.toContainText(/garden-call|Community garden gate/);
-    await nextMeetup.getByRole("link", { name: "View meetup, Hybrid garden planning" }).click();
+    await nextMeetup.getByRole("link", { name: /Hybrid garden planning.*6:30/ }).click();
     await expect(member.getByRole("heading", { name: "Hybrid garden planning", level: 1, exact: true })).toBeVisible();
 
     const failedRefresh = Promise.withResolvers<void>();
@@ -463,6 +465,7 @@ test("an empty proposal shows every problem, and the tray leaves the line being 
   await signUp(page, "proposal-form-owner@example.test");
   await createCommunity(page, "Proposal Form Garden", "Form owner");
   await page.getByRole("link", { name: "Meetups", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Meetups", exact: true, level: 1 })).toBeVisible();
   await page.getByRole("link", { name: "Propose a meetup", exact: true }).click();
   const title = page.getByLabel("Title", { exact: true });
   const tray = page.getByRole("region", { name: "Propose this meetup", exact: true });

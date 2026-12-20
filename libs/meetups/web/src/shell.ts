@@ -5,6 +5,8 @@ import { onDemand, onDemandMemberSetting } from "#platform/web";
 
 export { meetupRoutes, meetupsPages } from "./routes";
 export { MeetupsAccountWork } from "./calendar-sync-work";
+export { HomeReplyVisitContext } from "./home-reply-visit";
+export type { HomeReplyMemory } from "./home-reply-visit";
 // A Meetup's time and status, which a card in Community Chat shows too. They are small and need nothing else of Meetups,
 // so Chat takes them from here and downloads none of the Meetups pages.
 export { QuickInviteInterest } from "./quick-invite-interest";

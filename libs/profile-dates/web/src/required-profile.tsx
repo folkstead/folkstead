@@ -1,5 +1,5 @@
 import { Link, useRouter } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import type { Community } from "@folkstead/contracts/community";
 import { requiredProfileSchema } from "#profile-dates/contracts";
@@ -67,16 +67,26 @@ export function OwnProfileRequiredPrompt({ community, isViewer }: { community: C
 }
 
 /** On Home: a dismissible card. The server remembers the dismissal until a field the member hasn't completed becomes required. */
-export function RequiredProfileCard({ community }: { community: Community }): ReactNode {
+export function RequiredProfileCard({ community, onSettled, onDismissed }: {
+  community: Community;
+  onSettled?: () => void;
+  onDismissed?: () => void;
+}): ReactNode {
   const { state } = useRequired(community);
   const [hidden, setHidden] = useState<string>();
   const action = useAction();
+  useEffect(() => {
+    if (state.status === "ready" || state.status === "error") onSettled?.();
+  }, [state.status, onSettled]);
   if (state.status !== "ready" || state.data.dismissed || state.data.missing.length === 0 || hidden === community.id) return null;
   const { missing } = state.data;
   function dismiss() {
     void action.run(async (isCurrent) => {
       await apiAction(requiredPath(community.id) + "/dismissal", { ...jsonPost({ fieldIds: missing.map(({ id }) => id) }), method: "PUT" });
-      if (isCurrent()) setHidden(community.id);
+      if (isCurrent()) {
+        setHidden(community.id);
+        onDismissed?.();
+      }
     }, "We couldn’t save that. Try again.");
   }
   return <section className="panel stack-tight" aria-labelledby="community-home-required" aria-busy={action.pending}>

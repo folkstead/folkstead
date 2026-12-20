@@ -139,7 +139,7 @@ describe("a page whose code cannot download", () => {
 describe("Home's cards", () => {
   it("say that part of Home could not load, and Try again downloads them", async () => {
     const load = await failFirstDownload(present(areaWeb.meetups.home).cards, "meetups-home-a.js");
-    mockCommunity((path) => path === homePath ? Response.json(home()) : Response.json({}));
+    mockCommunity((path) => path === homePath ? Response.json(home(undefined, { announcements: 0, community: 1 })) : Response.json({}));
     await visitAreas(communityAreas, "/c/sunday-table/home");
     expect(container.querySelector('[role="alert"]')?.textContent).toBe("We couldn’t load part of Home.");
     expect(container.querySelector("#community-home-next")).toBeNull();
@@ -156,7 +156,7 @@ describe("Home's required-profile card", () => {
 
   it("joins the message that part of Home could not load, and Try again downloads it", async () => {
     const load = await failFirstDownload(requiredProfileCard, "required-profile-a.js");
-    const fetcher = mockCommunity((path) => path === homePath ? Response.json(home()) : Response.json({}));
+    const fetcher = mockCommunity((path) => path === homePath ? Response.json(home(undefined, { announcements: 0, community: 1 })) : Response.json({}));
     await visitAreas(communityAreas, "/c/sunday-table/home");
     expect(container.querySelector('[role="alert"]')?.textContent).toBe("We couldn’t load part of Home.");
     expect(fetcher.mock.calls.some(([path]) => path === requiredPath)).toBe(false);

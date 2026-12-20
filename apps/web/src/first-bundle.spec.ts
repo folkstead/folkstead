@@ -21,7 +21,7 @@ const areaEntries = ["chat", "meetups", "discussions", "members", "profile-dates
 const onDemandModules: Readonly<Record<string, readonly string[]>> = {
   chat: ["chat-pages.tsx", "chat-frame.tsx", "chat-home.tsx", "direct-messages.tsx"],
   meetups: ["meetups-pages.tsx", "poll-pages.tsx", "meetups-home.tsx", "attendance-privacy.tsx", "device-calendar/use-device-calendar.ts"],
-  discussions: ["discussions-pages.tsx", "discussions-home.tsx"],
+  discussions: ["discussions-pages.tsx"],
   members: ["members-pages.tsx", "member-profile-pages.tsx"],
   "profile-dates": ["profile-pages.tsx", "required-profile.tsx"],
   "community-admin": ["admin-pages.tsx"],

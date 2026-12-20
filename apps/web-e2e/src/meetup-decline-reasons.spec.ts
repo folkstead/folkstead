@@ -23,6 +23,7 @@ for (const [name, viewport] of [["320px", { width: 320, height: 700 }], ["deskto
       const invitation = await invite(page, memberEmail);
 
       await page.getByRole("link", { name: "Meetups", exact: true }).click();
+      await expect(page.getByRole("heading", { name: "Meetups", exact: true, level: 1 })).toBeVisible();
       await page.getByRole("link", { name: "Propose a meetup", exact: true }).click();
       await page.getByLabel("Title", { exact: true }).fill("Seed swap");
       await fillStart(page, "2040-03-10T10:00");

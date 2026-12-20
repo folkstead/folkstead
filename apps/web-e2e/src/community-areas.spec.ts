@@ -42,10 +42,10 @@ async function openTab(page: Page, narrow: boolean, label: string) {
   return nav.getByRole("link", { name: label, exact: true }).click();
 }
 
-/** Home has settled when its unread card has its counts. */
+/** The About row appears after Home has loaded its member-scoped data. */
 async function homeSettled(page: Page) {
-  await expect(page.getByRole("heading", { name: "Next Meetup", exact: true })).toBeVisible();
-  await expect(page.getByRole("region", { name: "Announcements & Chat", exact: true }).getByRole("link", { name: "Community Chat", exact: true })).toHaveAccessibleDescription("You’re caught up.");
+  await expect(page.locator(".home-about")).toBeVisible();
+  await expect(page.getByRole("region", { name: "Unread", exact: true })).toHaveCount(0);
 }
 
 for (const { name, viewport, narrow } of sizes) {

@@ -7,7 +7,7 @@ import { chatSearch, chatSearchQuery, idSearch } from "#platform/web";
 import type { AreaFrame, AreaHome, OnDemand } from "#platform/web";
 import { chatFrame, chatHome, chatPages, listenForChatSoundUnlock } from "#chat/web/shell";
 import { adminPages } from "#community-admin/web/shell";
-import { discussionsHome, discussionsPages } from "#discussions/web/shell";
+import { discussionsPages } from "#discussions/web/shell";
 import { MeetupsAccountWork, meetupsHome, meetupsPages } from "#meetups/web/shell";
 import { membersPages } from "#members/web/shell";
 import { profilePages, requiredProfileCard } from "#profile-dates/web/shell";
@@ -154,7 +154,6 @@ export const areaWeb: Readonly<Record<AreaId, AreaWeb>> = {
   discussions: {
     tab: { to: "/c/$slug/conversations", icon: "list" },
     preload: preload(discussionsPages),
-    home: { data: false, cards: discussionsHome },
     signIn: pages("conversations(?:/[\\w-]+)?"),
   },
   members: { tab: { to: "/c/$slug/members", icon: "users" }, preload: preload(membersPages), signIn: pages("members(?:/[\\w-]+)?") },

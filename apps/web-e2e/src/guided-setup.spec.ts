@@ -105,7 +105,7 @@ test("an admin asks a member to repeat setup in one community only", async ({ pa
     await joinWithApi(member, await inviteWithApi(owner, asking.id, email), "Riley");
     await joinWithApi(member, await inviteWithApi(owner, other.id, email), "Riley elsewhere");
     await openHome(member, asking.slug);
-    await expect(member.getByText("Welcome, Riley.", { exact: true })).toBeVisible();
+    await expect(member.getByText(/Good (?:morning|afternoon|evening), Riley$/)).toBeVisible();
     await expect(setupCard(member, "Repeat Setup")).toHaveCount(0);
 
     await owner.goto(`/c/${asking.slug}/admin/members-and-invitations`);
@@ -119,7 +119,7 @@ test("an admin asks a member to repeat setup in one community only", async ({ pa
     await expect(owner.getByText("Reminder requested.", { exact: true })).toBeVisible();
 
     await openHome(member, other.slug);
-    await expect(member.getByText("Welcome, Riley elsewhere.", { exact: true })).toBeVisible();
+    await expect(member.getByText(/Good (?:morning|afternoon|evening), Riley elsewhere$/)).toBeVisible();
     await expect(setupCard(member, "Repeat Setup")).toHaveCount(0);
     await openHome(member, asking.slug);
     await expect(setupCard(member, "Repeat Setup")).toBeVisible();
@@ -128,9 +128,9 @@ test("an admin asks a member to repeat setup in one community only", async ({ pa
     await dismiss.focus();
     await dismiss.press("Enter");
     await expect(setupCard(member, "Repeat Setup")).toHaveCount(0);
-    await expect(member.getByRole("heading", { name: "Home", exact: true })).toBeFocused();
+    await expect(member.locator(".home-greeting")).toBeFocused();
     await openHome(member, asking.slug);
-    await expect(member.getByText("Welcome, Riley.", { exact: true })).toBeVisible();
+    await expect(member.getByText(/Good (?:morning|afternoon|evening), Riley$/)).toBeVisible();
     await expect(setupCard(member, "Repeat Setup")).toHaveCount(0);
 
     await ask();

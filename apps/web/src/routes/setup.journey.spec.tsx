@@ -1,7 +1,7 @@
 import { act } from "react";
 import { expect, it } from "vitest";
 import type { AccountSetup, CommunitySetup } from "@folkstead/contracts/setup";
-import { button, container, element, first, home, homePath, interact, mockApi, visit } from "../journey-harness";
+import { button, container, element, first, home, homePath, interact, mockApi, priorities, rescheduled, updatesSection, visit } from "../journey-harness";
 
 const accountPath = "/api/account/setup";
 const communityPath = "/api/communities/" + first.id + "/setup";
@@ -119,9 +119,46 @@ it("replaces Home's other prompts with one setup card until setup is finished", 
   await interact(() => button("Dismiss")?.click());
   expect(posts()[0]).toEqual([communityPath + "/complete", undefined]);
   expect(container.querySelector("#community-home-setup")).toBeNull();
-  expect(document.activeElement?.textContent).toBe("Home");
+  expect(document.activeElement).toBe(container.querySelector(".home-greeting"));
   expect(container.textContent).toContain("Review your usual times");
   expect(called(requiredPath)).toBe(true);
+});
+
+it("keeps the Meetup loading placeholder until the initial required profile check completes", async () => {
+  const fields = Promise.withResolvers<Response>();
+  const { fetcher } = mockSetup(accountSetup({ complete: true }), communitySetup({ complete: true }));
+  const original = fetcher.getMockImplementation();
+  fetcher.mockImplementation((path, options) => path === requiredPath ? fields.promise :
+    original ? original(path, options) : Promise.reject(new Error("Expected the harness API")));
+  await visit("/c/sunday-table/home");
+  expect(container.textContent).toContain("Loading meetups");
+  expect(container.textContent).not.toContain("No upcoming meetups are confirmed.");
+  await interact(() => fields.resolve(Response.json({ missing: [], dismissed: false })));
+  expect(container.textContent).toContain("No upcoming meetups are confirmed.");
+});
+
+it("keeps expanded Meetup changes mounted while setup finishes and the required profile check loads", async () => {
+  const notices = ["1", "2", "3", "4"].map((digit) => ({
+    ...rescheduled, meetupId: "00000000-0000-4000-8000-00000000000" + digit, title: "Meetup " + digit,
+  }));
+  const fields = Promise.withResolvers<Response>();
+  const { fetcher } = mockSetup(accountSetup({ complete: true }), communitySetup(), (path) => {
+    if (path === homePath) return Response.json(home(priorities(notices)));
+    if (path === communityPath + "/complete") return Response.json(communitySetup({ complete: true }));
+    return undefined;
+  });
+  const original = fetcher.getMockImplementation();
+  fetcher.mockImplementation((path, options) => path === requiredPath ? fields.promise :
+    original ? original(path, options) : Promise.reject(new Error("Expected the harness API")));
+  await visit("/c/sunday-table/home");
+  const changes = element(updatesSection, HTMLElement);
+  await interact(() => button("See all 4 changes")?.click());
+  await interact(() => button("Dismiss")?.click());
+  expect(element(updatesSection, HTMLElement)).toBe(changes);
+  expect(changes.querySelectorAll("article")).toHaveLength(4);
+  await interact(() => fields.resolve(Response.json({ missing: [], dismissed: false })));
+  expect(element(updatesSection, HTMLElement)).toBe(changes);
+  expect(changes.querySelectorAll("article")).toHaveLength(4);
 });
 
 it("offers to repeat setup when an admin asked", async () => {

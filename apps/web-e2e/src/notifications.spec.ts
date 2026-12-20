@@ -103,7 +103,7 @@ test("prompts after joining, claims once across browsers, and queues only a synt
     await dismiss.focus();
     await dismiss.press("Enter");
     await expect(prompt).toHaveCount(0);
-    await expect(member.getByRole("heading", { name: "Home", exact: true })).toBeFocused();
+    await expect(member.locator(".home-greeting")).toBeFocused();
 
     const other = await second.newPage();
     await stubBrowserPush(other);

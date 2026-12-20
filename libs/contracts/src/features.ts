@@ -79,7 +79,7 @@ export const featureRecords: readonly FeatureRecord[] = [{
   default: "on",
   plans: "all",
   requires: [],
-  contributes: { tab: { label: "Discussions", path: "conversations" }, homeCards: [{ id: "discussions-link", slot: "aside" }] },
+  contributes: { tab: { label: "Discussions", path: "conversations" } },
   title: "Discussions",
   summary: "Topics that members start, reply to, and settle with an outcome.",
   whenOff: "Members no longer see the Discussions tab, its topics, or their replies. A Chat message that linked a discussion says it is no longer available.",
@@ -103,7 +103,7 @@ export const featureRecords: readonly FeatureRecord[] = [{
   requires: [],
   contributes: {
     tab: { label: "Meetups", path: "meetups" },
-    homeCards: [{ id: "next-meetup", slot: "main" }, { id: "meetup-updates", slot: "main" }, { id: "quick-invites", slot: "main" }, { id: "needs-your-reply", slot: "grouped" },
+    homeCards: [{ id: "next-meetup", slot: "main" }, { id: "meetup-updates", slot: "main" }, { id: "quick-invites", slot: "main" },
       { id: "ideas-gaining-interest", slot: "grouped" }],
   },
   title: "Meetups",

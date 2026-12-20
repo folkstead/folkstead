@@ -5,4 +5,5 @@ export { useCalendarSyncOnOpen } from "./device-calendar/use-device-calendar";
 export { MeetupStatus, MeetupTime } from "./meetup-time";
 export { MeetupUpdates } from "./meetup-updates";
 export { meetupPath } from "./resource";
-export { MeetupUpdatesCard, NeedsYourReplyCard, NextMeetupCard } from "./home-cards";
+export { MeetupUpdatesCard, NextMeetupCard } from "./home-cards";
+export { NeedsReplyFeature } from "./needs-reply-feature";

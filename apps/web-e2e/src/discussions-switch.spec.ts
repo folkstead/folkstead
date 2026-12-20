@@ -31,7 +31,7 @@ for (const { name, viewport, narrow } of sizes) {
       // A discussion shared into Community Chat.
       await owner.goto(`/c/${slug}/home`);
       await expect(await discussionsEntry(owner, narrow)).toBeVisible();
-      await expect(owner.getByRole("link", { name: "Go to Discussions" })).toBeVisible();
+      await expect(owner.getByRole("link", { name: "Go to Discussions" })).toHaveCount(0);
       await post(owner, title, "Which weekend suits everyone?");
       const topicUrl = new URL(owner.url()).pathname;
       await owner.getByRole("button", { name: "Share in Community Chat", exact: true }).click();

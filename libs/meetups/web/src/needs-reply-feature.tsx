@@ -1,0 +1,60 @@
+import { Link } from "@tanstack/react-router";
+import { hasFeature } from "@folkstead/contracts/features";
+import type { Community } from "@folkstead/contracts/community";
+import type { MeetupDetail, MeetupReplyPriority } from "@folkstead/contracts/meetup";
+import { SectionHeading } from "@folkstead/ui/controls";
+import { formatCountdown, formatNearStart, localZone, NearTime } from "#platform/web";
+import { ReplyControl } from "./reply-control";
+import type { ReplyMeetup } from "./reply-control";
+
+export const startWithCountdown = (...at: Parameters<typeof formatNearStart>) => [formatNearStart(...at), formatCountdown(...at)].filter(Boolean).join(" · ");
+
+function replyTarget(entry: MeetupReplyPriority): ReplyMeetup | undefined {
+  const { id, mode, proposalRevision, ownRsvp, ownAttendanceShown } = entry;
+  if (!mode || !proposalRevision || !ownRsvp) return undefined;
+  return { id, mode, proposalRevision, ownRsvp, ownAttendanceShown: ownAttendanceShown ?? false, canRsvp: true };
+}
+
+export function MeetupDateTile({ at }: { at: string }) {
+  const date = Date.parse(at);
+  const timeZone = localZone();
+  return <span aria-hidden="true" className="calendar-tile">
+    <span className="calendar-tile-month">{new Intl.DateTimeFormat("en", { month: "short", timeZone }).format(date)}</span>
+    <span className="calendar-tile-day">{new Intl.DateTimeFormat("en", { day: "numeric", timeZone }).format(date)}</span>
+  </span>;
+}
+
+/** A parent's stable key identifies the date even after ReplyControl writes a new id. */
+export function NeedsReplyFeature({ community, entry, saved, headingId, onRead, onDenied, onBusy, onClosed }: {
+  community: Community;
+  entry: MeetupReplyPriority;
+  saved?: MeetupDetail | undefined;
+  headingId: string;
+  onRead: (detail: MeetupDetail) => void;
+  onDenied: () => void;
+  onBusy: (busy: boolean) => void;
+  onClosed: () => void;
+}) {
+  const meetup = saved ?? replyTarget(entry);
+  const { id, startAt, title, location, mode, organizerDisplayName, durationMinutes } = saved ?? entry;
+  const modeLabel = mode === "hybrid" ? "Hybrid" : mode === "online" ? "Online" : mode === "in-person" ? "In person" : undefined;
+  return <article className="panel featured-surface stack-tight">
+    <div className="home-meetup-lead">
+      <MeetupDateTile at={startAt} />
+      <div className="stack-tight">
+        <SectionHeading><h2 id={headingId}>Needs Your Reply</h2></SectionHeading>
+        <h3 className="featured-title"><Link to="/c/$slug/meetups/$meetupId" params={{ slug: community.slug, meetupId: id }}>{title}</Link></h3>
+        <p className="hint"><NearTime at={startAt} format={startWithCountdown} />
+          {durationMinutes !== undefined && ` · ${durationMinutes} min`}
+          {modeLabel && ` · ${modeLabel}`}{location && ` · ${location}`}
+        </p>
+        {organizerDisplayName && <p className="hint">Organized by {organizerDisplayName}</p>}
+      </div>
+    </div>
+    {meetup && <ReplyControl meetup={meetup} community={community} namesOn={hasFeature(community, "attendee-names")}
+      onBusy={onBusy} onClosed={onClosed} onDenied={() => {
+        onDenied();
+        return Promise.resolve();
+      }} onRead={onRead} />}
+  </article>;
+}

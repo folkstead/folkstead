@@ -35,7 +35,7 @@ test("member names are unique within a community, reusable across communities, a
     await name.fill("Robin Reed");
     await second.getByRole("button", { name: "Join community" }).click();
     await skipSetup(second);
-    await expect(second.getByText("Welcome, Robin Reed.", { exact: true })).toBeVisible();
+    await expect(second.getByText(/Good (?:morning|afternoon|evening), Robin Reed$/)).toBeVisible();
 
     const badgeLabel = "AvailableToTalkAboutYourCommunityAndUpcomingEvents";
     const badges = [{ feature: "available-to-call", label: badgeLabel }];

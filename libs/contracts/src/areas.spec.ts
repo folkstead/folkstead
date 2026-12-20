@@ -101,7 +101,6 @@ describe("the Chat area", () => {
     const off = { ...member, features: ["members-directory", "discussions", "meetups"] };
     expect(communityTabs(off).map(({ area }) => area)).toEqual(["home", "meetups", "discussions", "members", "profile"]);
     expect(homeCards(off, "grouped")).toEqual([
-      { area: "meetups", id: "needs-your-reply" },
       { area: "meetups", id: "ideas-gaining-interest" },
     ]);
     expect(enabledAreas(off).filter(({ contributes }) => contributes.unread)).toEqual([]);
@@ -136,11 +135,10 @@ describe("homeCards", () => {
   it("lists each slot's cards in area order, then card order", () => {
     expect(homeCards(member, "main")).toEqual([{ area: "meetups", id: "next-meetup" }, { area: "meetups", id: "meetup-updates" }, { area: "meetups", id: "quick-invites" }]);
     expect(homeCards(member, "grouped")).toEqual([
-      { area: "meetups", id: "needs-your-reply" },
       { area: "meetups", id: "ideas-gaining-interest" },
       { area: "chat", id: "unread-feeds" },
     ]);
-    expect(homeCards(member, "aside")).toEqual([{ area: "discussions", id: "discussions-link" }]);
+    expect(homeCards(member, "aside")).toEqual([]);
   });
 });
 

@@ -75,7 +75,7 @@ test("an admin adds members directly from a phone and each person finishes joini
     await newcomer.getByRole("button", { name: "Create account and join" }).click();
     await skipSetup(newcomer);
     await expect(newcomer).toHaveURL(/\/c\/direct-garden\/home$/);
-    await expect(newcomer.getByText("Welcome, Willow Gardener.", { exact: true })).toBeVisible();
+    await expect(newcomer.getByText(/Good (?:morning|afternoon|evening), Willow Gardener$/)).toBeVisible();
 
     // The used link is spent, and a revoked one stops working.
     await neighbor.goto(link);

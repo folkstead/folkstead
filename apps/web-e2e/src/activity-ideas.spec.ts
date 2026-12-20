@@ -71,7 +71,7 @@ test("a phone member organizes an activity idea and the desktop author sees the 
     const interest = page.getByRole("region", { name: "Ideas Gaining Interest" });
     await expect(interest.getByRole("link", { name: title + " 1 interested" })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Next Meetup" })).toBeVisible();
-    await expect(page.getByRole("heading", { name: "Needs Your Reply" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Needs Your Reply" })).toHaveCount(0);
     await interest.getByRole("link", { name: title + " 1 interested" }).click();
     await expect(page.getByRole("heading", { name: title, exact: true })).toBeVisible();
     expect(new URL(page.url()).pathname).toBe(ideaUrl);

@@ -10,6 +10,7 @@ export function QuickInvitesHomeCard({ community, load, onRetry }: HomeCardProps
   const invites = load.status === "ready" ? load.data.quickInvites ?? [] : [];
   const now = useInviteTime(invites);
   const active = invites.filter(({ startAt }) => Date.parse(startAt) > now);
+  if (load.status === "ready" && active.length === 0) return null;
   return <section className="panel stack-tight" aria-labelledby="home-quick-invites">
     <SectionHeading><h2 id="home-quick-invites">Quick Invites</h2></SectionHeading>
     {load.status === "loading" && <SkeletonRows label="Loading quick invites" count={1} />}
@@ -23,6 +24,5 @@ export function QuickInvitesHomeCard({ community, load, onRetry }: HomeCardProps
         <span className="meta"><NearTime at={invite.startAt} format={formatNearStart} /> · {quickInviteLocation(invite)}</span>
       </Link>
     </li>)}</ul>}
-    <div><Button asChild><Link to="/c/$slug/meetups/quick-invites/new" params={params}>Anyone free?</Link></Button></div>
   </section>;
 }

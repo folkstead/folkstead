@@ -126,9 +126,9 @@ test("a verified owner invites a member who joins and persists a conversation", 
     await consent.check();
     await joinButton.click();
     await skipSetup(member);
-    await expect(member.getByText("Welcome, Jamie.", { exact: true })).toBeVisible();
+    await expect(member.getByText(/Good (?:morning|afternoon|evening), Jamie$/)).toBeVisible();
     await expect(member.getByRole("link", { name: "Invite someone", exact: true })).toHaveCount(0);
-    await expect(member.getByRole("heading", { name: "Our Guidelines", exact: true })).toBeVisible();
+    await expect(member.getByRole("link", { name: /^About / })).toBeVisible();
     const header = member.getByRole("banner");
     // Communities live in the header switcher, not the account menu; the header stays on one row.
     await expect(header.getByRole("link", { name: "Your Communities", exact: true })).toHaveCount(0);
@@ -221,7 +221,7 @@ test("a verified owner invites a member who joins and persists a conversation", 
     await expect(member).toHaveURL(/\/sign-in\?next=/);
     await signIn(member, memberEmail);
     await expect(member).toHaveURL(/\/c\/the-sunday-table\/home$/);
-    await expect(member.getByText("Welcome, Jamie.", { exact: true })).toBeVisible();
+    await expect(member.getByText(/Good (?:morning|afternoon|evening), Jamie$/)).toBeVisible();
     await signOut(member);
     await expect(member.getByRole("heading", { name: "Your people are here." })).toBeVisible();
     await member.goto(detailsPath);

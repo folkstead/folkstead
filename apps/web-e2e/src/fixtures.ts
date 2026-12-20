@@ -190,7 +190,7 @@ export async function join(page: Page, name: string, displayName: string) {
   await page.getByRole("checkbox", { name: "I agree to these community guidelines." }).check();
   await page.getByRole("button", { name: "Join community" }).click();
   await skipSetup(page);
-  await expect(page.getByText("Welcome, " + displayName + ".", { exact: true })).toBeVisible();
+  await expect(page.locator(".home-greeting").filter({ hasText: ", " + displayName })).toBeVisible();
 }
 
 /** On the setup page that joining opens, skips what is left and lands on Home. */

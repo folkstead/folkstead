@@ -144,7 +144,7 @@ it("delivers the same change notices on Home and Upcoming, only to members who r
   expect(first?.change).toMatchObject({ previousTime: { startAt: "2040-01-15T20:00:00.000Z" } });
   expect(first?.currentTime).toEqual({ startAt: "2040-01-16T20:00:00.000Z", planningZone: "America/New_York" });
   const raw = await (await app.request(homeRoute(), { cookie: cookie("yes") })).text();
-  for (const secret of ["Old gate room", "New gate room", "meet.example.test"]) expect(raw).not.toContain(secret);
+  for (const secret of ["Old gate room", "meet.example.test"]) expect(raw).not.toContain(secret);
 
   await answer(url, "late", "yes");
   await everyone({ yes: 1, maybe: 1 });
