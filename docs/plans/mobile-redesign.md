@@ -1,6 +1,6 @@
 # Mobile redesign
 
-**Status:** proposed
+**Status:** complete
 
 Proposed on Dec 19, 2026, from a design study the user approved that day over three rounds. The mockups linked from the slices come from that study.
 
@@ -61,6 +61,54 @@ The user confirmed all of these on Dec 19, 2026.
 19. **Your Communities** stays separate from the dashboard. It opens with a "Your week" preview that links there, then one row per community with
     replies needed, next meetup, and unread count. "Your name here is…" shows only when names differ. Create a community moves to the end.
 20. **Wider screens** keep the docked tabs and two-column layouts and take the same language. The tray is an inline panel above 620px.
+
+### Rules from the merged slices
+
+**Shared controls and navigation**
+
+- Use `SectionHeading` for product labels. Give member and owner text plain headings. Use a labeled `Notice` for a row and an unlabeled danger
+  notice for confirmation. Set `--badge-behind` when an unread badge sits on a different surface. [#388](https://github.com/folkstead/folkstead/pull/388)
+- Use `NearTime` with the shared minute clock from `useNow`. Keep a full date in the title. Use the viewer's time zone and the same clock for
+  `groupByDay` and countdowns. The Meetup page extends the countdown from six days to fourteen. [#387](https://github.com/folkstead/folkstead/pull/387)
+- Give `PageHeader` the path back and the page actions. The phone bar uses the closest ancestor. Use `usePhone()` for behavior at 620px and
+  media queries for layout. Use `PageUnavailable` or `RouteFailure` to offer a way out. [#391](https://github.com/folkstead/folkstead/pull/391)
+- Mount a `Sheet` only while open. Close it on page, community or account changes, handle dialog cancellation and return focus to the opener.
+  Keep submit actions in `dialog-actions`. Put one `Tray` after its subject, outside transformed or filtered ancestors. Other fixed controls
+  account for both `--bottom-bar` and `--tray-room`. [#402](https://github.com/folkstead/folkstead/pull/402)
+
+**Meetups and community summaries**
+
+- Give each card its own `ReplyControl`. Keep its identity when a series date gets a saved ID. Use the latest Meetup from `onRead`, serialize
+  changes to it and guard against a second tap for half a second when controls move. [#418](https://github.com/folkstead/folkstead/pull/418)
+- Count replies from the same filtered query as the rows. Keep an answered Home card for the visit while access remains valid and the reply
+  stays open. Defer replacements during a sheet or uncertain retry. Restore focus when expanding activity. [#425](https://github.com/folkstead/folkstead/pull/425)
+- Group Meetups by the viewer's day, with one row per Meetup. Keep pending replies and retries in place. Show the next active series date in
+  Upcoming and keep cancelled dates reachable through the series. Move focus when a control disappears. [#426](https://github.com/folkstead/folkstead/pull/426)
+- Reuse `DurationField`, `SheetRow`, `splitStart` and `joinStart`. Render `TimeZoneSheet` outside the form and compare names with `sameTimeZone`.
+  Keep submit available beside its summary and focus the first error on each attempt. [#415](https://github.com/folkstead/folkstead/pull/415)
+- Use `Agenda` for full lists, `AgendaSkeleton` while loading and `ReplyChip` for reply labels. The whole row is a link. Stop a merged preview
+  at the earliest cutoff of its sources and tell the reader about the limit. [#401](https://github.com/folkstead/folkstead/pull/401)
+- Use `PageHeader.headline` to retain the accessible page title behind a greeting. Share `AgendaPreview`, `greeting` and `repliesNeeded`.
+  Supply community summaries through `AreaSource.overview` using the queries behind the lists. [#416](https://github.com/folkstead/folkstead/pull/416)
+- Keep ballot choices, errors and retries together with one save tray. Count only choices the save will send. Give each series link its full
+  date and show cancellation ahead of a saved reply. Keep full dates in reviews. [#423](https://github.com/folkstead/folkstead/pull/423)
+
+**Conversations and profiles**
+
+- Use `placeActions` on a main page and `actions` on a detail page. Let `groupsWithPrevious` determine message groups. Preserve sender and time
+  on every row. Put interactive cards in the bubble's `cards` slot and changing content above the scroll anchor. [#403](https://github.com/folkstead/folkstead/pull/403)
+- Only Announcements requests the newest page without another anchor. Keep readers in place on arrival and use `addSent` for their own sends.
+  Keep `DirectConversation.lastMessage` exclusive to the Messages list. Confirm copies with the shared notice and keep failures in the sheet.
+  [#417](https://github.com/folkstead/folkstead/pull/417)
+- Reserve room for replies on shared cards and open longer steps in sheets. Load each viewer's reply separately. Keep joining mode, reasons
+  and name visibility out of messages and change records. [#424](https://github.com/folkstead/folkstead/pull/424)
+- Reserve space for Message while loading. Use plain headings for owner-named profile groups. Use `PageAction.inMenu` to keep a lone action
+  in More. Hide a Discussion tray that points to the active form while the keyboard is open. [#419](https://github.com/folkstead/folkstead/pull/419)
+
+**Regression coverage**
+
+- Load shared agenda styles from the app stylesheet and read cross-community unread counts from the communities overview. Cover every new
+  rendered route at 320px. Wait for real content and require the expected tray before measuring. [#427](https://github.com/folkstead/folkstead/pull/427)
 
 ## Proposed defaults
 
