@@ -18,27 +18,49 @@ photos=(--include '/logos/**' --include '/chat-photos/**' --include '/profile-ph
 bucket=folkstead:folkstead-backups
 manifest_version='Folkstead account deletions v1'
 manifest=$(mktemp)
-trap 'rm -f -- "$manifest" "$manifest.entries"' EXIT
+trap 'rm -f -- "$manifest" "$manifest.entries" "$manifest.previous"' EXIT
 
 deletion_error() { echo 'Account deletion backup is missing or invalid' >&2; exit 1; }
 
+remote_deletions() {
+  "${rclone[@]}" lsf "$bucket" --recursive --files-only \
+    --include '/account-deletions.sha256' --include '/account-deletions/**'
+}
+
 case ${1:-} in
+  check-empty-ledger)
+    remote=$(remote_deletions) || deletion_error
+    [[ -z $remote ]] || deletion_error
+    ;;
   sync)
     # An absent data volume must fail before sync can remove any remote files.
     test -s /var/lib/folkstead/folkstead.sqlite
     [[ -d /var/lib/folkstead/account-deletions && ! -L /var/lib/folkstead/account-deletions ]] || deletion_error
     [[ -f /var/lib/folkstead/account-deletions/.ledger-v1 && ! -L /var/lib/folkstead/account-deletions/.ledger-v1 ]] || deletion_error
-    IFS= read -r version < /var/lib/folkstead/account-deletions/.ledger-v1 || deletion_error
-    [[ $version == "$manifest_version" ]] || deletion_error
+    cmp -s /var/lib/folkstead/account-deletions/.ledger-v1 <(printf '%s\n' "$manifest_version") || deletion_error
     (
       cd /var/lib/folkstead
       printf '%s\n' "$manifest_version"
       shopt -s nullglob
       for receipt in account-deletions/*.json; do
         [[ $receipt =~ ^account-deletions/[0-9a-f]{64}\.json$ && -f $receipt && ! -L $receipt ]] || deletion_error
-        sha256sum -- "$receipt"
+        sha256sum --text -- "$receipt"
       done
     ) > "$manifest"
+    remote=$(remote_deletions) || deletion_error
+    if grep -Fxq 'account-deletions.sha256' <<< "$remote"; then
+      "${rclone[@]}" copyto "$bucket/account-deletions.sha256" "$manifest.previous" || deletion_error
+      IFS= read -r version < "$manifest.previous" || deletion_error
+      [[ $version == "$manifest_version" ]] || deletion_error
+      # Refuse to publish a manifest that drops a previously protected receipt.
+      if grep -Fxv -f "$manifest" "$manifest.previous" >/dev/null; then
+        deletion_error
+      else
+        [[ $? -eq 1 ]] || deletion_error
+      fi
+    elif [[ -n $remote ]]; then
+      deletion_error
+    fi
     # Publish the manifest only when all receipts it names are already in R2.
     "${rclone[@]}" copy /var/lib/folkstead/account-deletions "$bucket/account-deletions" --immutable --include '/[0-9a-f]*.json'
     "${rclone[@]}" copyto "$manifest" "$bucket/account-deletions.sha256"
@@ -57,7 +79,7 @@ case ${1:-} in
         deletion_error
       fi
     fi
-    mkdir -p -m 2770 -- "$2/account-deletions"
+    mkdir -p -- "$2/account-deletions"
     chmod 2770 -- "$2/account-deletions"
     printf '%s\n' "$manifest_version" > "$2/account-deletions/.ledger-v1"
     "${rclone[@]}" copy "$bucket/files" "$2" "${photos[@]}"

@@ -405,6 +405,9 @@ test("reviews account deletion on a phone, retries an incorrect password and end
     await dialog.getByRole("button", { name: "Delete my account" }).click();
     await expect(page).toHaveURL(/\/sign-in$/);
     expect((await otherContext.request.get("/api/session")).status()).toBe(401);
+    await signIn(page, email);
+    await expect(page.getByRole("alert")).toContainText("Check your email and password and try again.");
+    await expect(page).toHaveURL(/\/sign-in$/);
   } finally {
     await otherContext.close();
   }

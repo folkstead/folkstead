@@ -567,8 +567,10 @@ append-only `account-deletions/` R2 prefix. Keep the latest receipts with every
 restore, including a point-in-time database restore. Keep that prefix outside
 the backup expiry rules while any retained database snapshot could contain an
 affected account. The file job publishes `account-deletions.sha256` after the
-receipts named in it reach R2. Recovery verifies that manifest and each receipt
-it names before using the staged data. A header-only manifest represents an
+receipts named in it reach R2. It refuses to replace a manifest that lists a
+receipt missing from the new manifest, or publish a first manifest if receipts
+already exist in R2. Recovery checks the manifest and each receipt it names
+before using the staged data. A header-only manifest represents an
 empty ledger. The recovery command also copies locally committed receipts
 from a stopped app on an existing host. In a total host loss, R2 contains
 receipts through the last successful receipt copy.
@@ -599,10 +601,14 @@ receipts through the last successful receipt copy.
 
    It prints a root-private `/var/lib/folkstead-restore/recover.XXXXXXXX/data`
    path holding the checked database and downloaded files, with Folkstead
-   data ownership. If recovering from corruption or deletion, inspect the
+data ownership. If recovering from corruption or deletion, inspect the
    staged data before use. Use Litestream's [timestamp restore instructions](https://litestream.io/reference/restore/)
    with the same config and a separate private output path if the latest
-   backup contains the damage.
+   backup contains the damage. Keep the verified `account-deletions/` directory
+   staged by `folkstead-restore recover` alongside the timestamp-restored
+   database. If you assemble the timestamp restore in a separate directory,
+   copy that verified directory there with its ownership and permissions.
+   Never run `init-ledger` on a restored snapshot.
 4. Confirm the stage and live directory share a filesystem. Move the stopped
    live data directory, including its old database sidecars, to a private
    sibling named `/var/lib/folkstead.before-recovery-TIMESTAMP` with mode
@@ -626,16 +632,19 @@ receipts through the last successful receipt copy.
    staging directories under `/var/lib/folkstead-restore` once no job uses them.
 
 Before first starting the account deletion release on an **existing live
-database that predates account deletion**, initialize the empty ledger once:
+database that predates migration 0082**, install the upgraded backup scripts
+from the matching checkout, keep public ingress closed, stop the app, and
+initialize its empty ledger once:
 
 ```bash
-sudo install -d -o folkstead -g folkstead-data -m 2770 /var/lib/folkstead/account-deletions
-sudo -u folkstead bash -c 'umask 0007; set -o noclobber; printf "Folkstead account deletions v1\n" > /var/lib/folkstead/account-deletions/.ledger-v1'
+sudo bash deploy/vps/install-backup.sh
+sudo systemctl stop folkstead.service
+sudo /usr/local/libexec/folkstead-restore init-ledger
 ```
 
-For a restore, use the verified ledger that the restore script stages. Install
-the upgraded backup scripts with `sudo bash deploy/vps/install-backup.sh` from
-the matching checkout. With the new release running, start
-`folkstead-file-backup.service` to publish the first manifest. Once it succeeds,
-start `folkstead-restore-check.service` and confirm the drill passed before
-enabling public deletion.
+The command verifies the stopped app's database schema, the absence of a local
+ledger, and the absence of a manifest or receipts in R2. Stop and investigate
+if any check fails. A fresh installation initializes its own ledger. With the
+new release running, start `folkstead-file-backup.service` to publish the first
+manifest. Once it succeeds, start `folkstead-restore-check.service`. Reopen
+public ingress after the drill passes.

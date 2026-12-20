@@ -84,6 +84,7 @@ export function createAuth(
             )).run();
             throw error;
           }
+          ctx.context.responseHeaders?.delete("set-cookie");
           deleteSessionCookie(ctx);
           await sweepDeletedPhotos();
           return ctx.json({ status: true });

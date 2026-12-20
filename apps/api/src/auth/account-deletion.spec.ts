@@ -166,7 +166,7 @@ it("deletes only the signed-in account across communities and reapplies deletion
     body: "Shared history", author: { id: firstMember, displayName: "Deleted member", deleted: true },
   }));
   expect(shared.items.find(({ id }) => id === imagePost.id)).toMatchObject({ body: null, photo: null, photoHidden: true });
-  expect(shared.items.find(({ id }) => id === quote.id)).toMatchObject({ quote: { body: null, unavailable: true } });
+  expect(shared.items.find(({ id }) => id === quote.id)).toMatchObject({ quote: { body: "This photo is no longer available.", unavailable: true } });
   const changes = chatChangesSchema.parse(await (await app.request(changesPath + beforeChanges, { cookie: peer.cookie })).json());
   expect(changes.changes.some(({ message }) => message.id === galleryCard.id && message.meetupPhoto?.available === false)).toBe(true);
   const direct = directConversationSchema.parse(await (await app.request(conversation, { cookie: peer.cookie })).json());
@@ -174,7 +174,7 @@ it("deletes only the signed-in account across communities and reapplies deletion
   const directPage = directMessagePageSchema.parse(await (await app.request(conversation + "/messages", { cookie: peer.cookie })).json());
   expect(directPage.items).toContainEqual(expect.objectContaining({ body: "Recipient keeps this", isOwn: false }));
   expect(directPage.items.find(({ id }) => id === directImagePost.id)).toMatchObject({ body: null, photo: null, photoHidden: true });
-  expect(directPage.items.find(({ id }) => id === directQuote.id)).toMatchObject({ quote: { body: null, unavailable: true } });
+  expect(directPage.items.find(({ id }) => id === directQuote.id)).toMatchObject({ quote: { body: "This photo is no longer available.", unavailable: true } });
   const staffDetail = await app.request("/api/staff/communities/" + first, { cookie: peer.cookie });
   expect(await staffDetail.json()).toMatchObject({ changes: [{ id: reportId, by: "Deleted member" }] });
   for (const cookie of [person.cookie, secondCookie]) {

@@ -103,8 +103,18 @@ set -euo pipefail
 case "$*" in
   daemon-reload) ;;
   'enable folkstead.service') exec /usr/bin/systemctl --root=/ enable folkstead.service ;;
+  'show -p ActiveState --value folkstead.service') printf 'inactive\n' ;;
   *) echo "Unexpected systemctl: $*" >&2; exit 1 ;;
 esac
+SH
+cat >"$root/stubs/systemd-run" <<'SH'
+#!/bin/bash
+set -euo pipefail
+[[ $* == *' /usr/local/libexec/folkstead-backup-files check-empty-ledger' ]]
+exec setpriv --reuid folkstead-backup --regid folkstead-backup --init-groups \
+  env AWS_ACCESS_KEY_ID=fixture AWS_SECRET_ACCESS_KEY=fixture \
+  R2_ENDPOINT=https://0123456789abcdef0123456789abcdef.r2.cloudflarestorage.com \
+  /usr/local/libexec/folkstead-backup-files check-empty-ledger
 SH
 chmod +x "$root"/stubs/*
 
@@ -196,12 +206,21 @@ SH
 cat >"$fixture/rclone-fixture/rclone" <<'SH'
 #!/bin/bash
 set -euo pipefail
-case "$*" in
-  *'copy folkstead:folkstead-backups/files /tmp/folkstead-restore')
+while [[ $1 == --* ]]; do shift 2; done
+case "$1:$2" in
+  lsf:folkstead:folkstead-backups)
+    if [[ -f /r2-fixture/account-deletions.sha256 ]]; then printf 'account-deletions.sha256\n'; fi
+    ;;
+  copyto:folkstead:folkstead-backups/account-deletions.sha256)
+    cp -- /r2-fixture/account-deletions.sha256 "$3"
+    ;;
+  copyto:*) cp -- "$2" /r2-fixture/account-deletions.sha256 ;;
+  copy:/var/lib/folkstead/account-deletions|copy:folkstead:folkstead-backups) ;;
+  copy:folkstead:folkstead-backups/files)
     mkdir -p /tmp/folkstead-restore/chat-photos
     printf 'downloaded photo\n' >/tmp/folkstead-restore/chat-photos/fixture
     ;;
-  *'sync /var/lib/folkstead folkstead:folkstead-backups/files --delete-after --backup-dir folkstead:folkstead-backups/deleted/'*)
+  sync:/var/lib/folkstead)
     printf '%s\n' "$@" >/var/lib/folkstead/sync-args
     ;;
   *) exit 1 ;;
@@ -322,7 +341,32 @@ prepare_database
 app_sqlite 'CREATE TABLE live(id INTEGER PRIMARY KEY);'
 assert_database_mode 660
 
+if run /usr/local/libexec/folkstead-restore init-ledger; then
+  echo 'Ledger initialization accepted a database with no membership table' >&2
+  exit 1
+fi
+app_sqlite "CREATE TABLE membership(display_name TEXT CHECK(display_name <> 'Deleted member'));"
+if run /usr/local/libexec/folkstead-restore init-ledger; then
+  echo 'Ledger initialization accepted a migrated database' >&2
+  exit 1
+fi
+app_sqlite 'DROP TABLE membership; CREATE TABLE membership(display_name TEXT);'
+run install -d -o folkstead-backup -g folkstead-backup -m 0700 /r2-fixture
+run /usr/local/libexec/folkstead-restore init-ledger
+[[ $(run stat -c '%U:%G:%a' /var/lib/folkstead/account-deletions) == folkstead:folkstead-data:2770 ]]
+if run /usr/local/libexec/folkstead-restore init-ledger; then
+  echo 'Ledger initialization accepted a ledger already on disk' >&2
+  exit 1
+fi
 as_backup /usr/local/libexec/folkstead-backup-files sync
+grep -Fxq 'Folkstead account deletions v1' "$root/r2-fixture/account-deletions.sha256"
+run mv /var/lib/folkstead/account-deletions /var/lib/folkstead/account-deletions.saved
+if run /usr/local/libexec/folkstead-restore init-ledger; then
+  echo 'Ledger initialization accepted a manifest already in R2' >&2
+  exit 1
+fi
+[[ ! -e $root/var/lib/folkstead/account-deletions ]]
+run mv /var/lib/folkstead/account-deletions.saved /var/lib/folkstead/account-deletions
 for dir in logos chat-photos profile-photos; do
   grep -Fxq "/$dir/**" "$root/var/lib/folkstead/sync-args"
 done
@@ -334,6 +378,7 @@ run sqlite3 /restore-fixture.sqlite 'CREATE TABLE p (id INTEGER PRIMARY KEY);
   CREATE TABLE c (p_id INTEGER REFERENCES p(id));'
 as_backup /usr/local/libexec/folkstead-restore-fetch
 [[ $(run stat -c '%G:%a' /tmp/folkstead-restore/folkstead.sqlite) == folkstead-data:660 ]]
+[[ $(run stat -c '%G:%a' /tmp/folkstead-restore/account-deletions) == folkstead-data:2770 ]]
 grep -Fxq 'downloaded photo' "$root/tmp/folkstead-restore/chat-photos/fixture"
 run sqlite3 /restore-fixture.sqlite 'INSERT INTO c VALUES (42);'
 if as_backup /usr/local/libexec/folkstead-restore-fetch; then

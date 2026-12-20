@@ -1,15 +1,19 @@
 import { chatMeetupQuote, chatPhotoQuote, chatThreadQuote } from "#chat/contracts";
-import { celebrationMilestoneLabel, chatQuoteExcerptLength } from "@folkstead/contracts/chat";
+import { celebrationMilestoneLabel, chatPhotoUnavailable, chatQuoteExcerptLength } from "@folkstead/contracts/chat";
 import type { ChatMessage } from "@folkstead/contracts/chat";
 import { messageExcerpt } from "@folkstead/contracts/message-markdown";
 
-export function attachmentQuote(message: Pick<ChatMessage, "thread" | "photo" | "notice" | "author" | "quickInvite" | "meetupPhoto">) {
+export function attachmentQuote(message: Pick<ChatMessage, "thread" | "photo" | "photoHidden" | "notice" | "author" | "quickInvite" | "meetupPhoto" | "meetup">) {
   if (message.quickInvite) return "Quick invite";
   if (message.meetupPhoto) return message.meetupPhoto.available ? "Shared a Meetup photo" : "This photo is unavailable.";
   if (message.notice?.kind === "celebration") {
     return "Celebrating " + (message.author?.displayName ?? "Former member") + ": " + celebrationMilestoneLabel(message.notice.milestone);
   }
-  return message.photo ? chatPhotoQuote : message.thread ? chatThreadQuote : chatMeetupQuote;
+  if (message.photo) return chatPhotoQuote;
+  if (message.photoHidden) return chatPhotoUnavailable;
+  if (message.thread) return chatThreadQuote;
+  if (message.meetup) return chatMeetupQuote;
+  return "Message";
 }
 
 const groupWindow = 5 * 60 * 1000;
@@ -78,11 +82,13 @@ export function mergeMessages(current: ChatMessage[], incoming: ChatMessage[], s
     const quote = loaded.quote;
     const source = quote && sources.get(quote.messageId);
     if (source && quote && source.version > quote.version) {
-      const unavailable = source.removed || source.meetupPhoto?.available === false;
+      const photoUnavailable = !source.removed && source.photoHidden === true && source.body === null && !source.photo;
+      const unavailable = source.removed || source.meetupPhoto?.available === false || photoUnavailable;
       merged.set(id, { ...loaded, quote: {
         messageId: source.id,
         version: source.version,
-        body: unavailable ? null : source.body === null ? attachmentQuote(source) : messageExcerpt(source.body, chatQuoteExcerptLength),
+        body: photoUnavailable ? chatPhotoUnavailable : unavailable ? null
+          : source.body === null ? attachmentQuote(source) : messageExcerpt(source.body, chatQuoteExcerptLength),
         edited: source.edited,
         unavailable,
       } });

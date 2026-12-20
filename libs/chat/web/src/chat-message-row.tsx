@@ -83,7 +83,7 @@ export function ChatNotice({ message, slug, navigate }: { message: ChatMessage; 
 
 function MessageQuote({ quote, source, navigate }: { quote: NonNullable<ChatMessage["quote"]>; source: ThreadSource; navigate: ChatCardProps["navigate"] }) {
   return <blockquote className="hint chat-quote"><a href={source.messageUrl(quote.messageId)} onClick={clientLink(navigate)}>
-    <p>{quote.unavailable ? "Original message unavailable" : quote.body}</p>
+    <p>{quote.body ?? "Original message unavailable"}</p>
     {quote.edited && !quote.unavailable && <span className="meta">Edited</span>}
   </a></blockquote>;
 }

@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { EventEmitter } from "node:events";
 import { BadRequestException, ConflictException, HttpException, HttpStatus, Inject, Injectable, NotFoundException } from "@nestjs/common";
 import { and, asc, count, desc, eq, gt, isNull, lt, lte, ne, notExists, or, sql } from "drizzle-orm";
-import { chatPhotoQuote, chatQuoteExcerptLength } from "#contracts/chat";
+import { chatPhotoQuote, chatPhotoUnavailable, chatQuoteExcerptLength } from "#contracts/chat";
 import type { ChatChangesQuery, ChatMessagesQuery, ChatReadPosition, EditChatMessage, SetChatReaction } from "#contracts/chat";
 import type { SetChatPoll } from "#contracts/chat-poll";
 import { canAdminister } from "#contracts/community";
@@ -634,7 +634,9 @@ export class DirectMessagesService {
   // when nothing of the message can be shown: a photo alone while photos are off.
   private quoteExcerpt(db: ReadDatabase, viewer: Member, row: MessageRow) {
     if (row.body !== null) return messageExcerpt(row.body, chatQuoteExcerptLength);
-    return photosShown(viewer) && this.photos.size(db, row.communityId, row.id) ? chatPhotoQuote : null;
+    const photo = this.photos.size(db, row.communityId, row.id);
+    if (photo) return photosShown(viewer) ? chatPhotoQuote : null;
+    return this.photos.claimedPhotoId(db, row.communityId, row.id) === null ? null : chatPhotoUnavailable;
   }
 
   private project(db: ReadDatabase, viewer: Member, row: MessageRow): DirectMessage {
@@ -673,7 +675,7 @@ export class DirectMessagesService {
         version: quoteRow?.version ?? 1,
         body: quoteBody,
         edited: (quoteRow?.version ?? 1) > 1 && !quoteRow?.removedAt,
-        unavailable: quoteBody === null,
+        unavailable: quoteBody === null || (quoteRow?.body === null && quoteBody === chatPhotoUnavailable),
       } : null,
       reactionRevision: row.reactionRevision,
       reactions,

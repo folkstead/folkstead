@@ -12,7 +12,7 @@ import type { Database, FeatureRow } from "#platform/api";
 import { canAdminister, hasAdminPermission } from "#contracts/community";
 import { messageExcerpt } from "#contracts/message-markdown";
 import { chatMeetupQuote, chatPhotoQuote, chatThreadQuote } from "#chat/contracts";
-import { celebrationMilestoneLabel, chatQuoteExcerptLength } from "#contracts/chat";
+import { celebrationMilestoneLabel, chatPhotoUnavailable, chatQuoteExcerptLength } from "#contracts/chat";
 import { chatCelebration, chatChange, chatFeedHead, chatMessage, chatMessageMeetup, chatMessageThread, chatMutation, chatPollVote, chatReaction, chatReadPosition } from "./schema.js";
 import { meetup } from "#meetups/api";
 import { profileDateField } from "#profile-dates/api";
@@ -682,7 +682,7 @@ export class ChatService {
         version: quoteRow?.version ?? 1,
         body: quoteBody,
         edited: (quoteRow?.version ?? 1) > 1 && !quoteRow?.removedAt && !quoteRow?.meetupPhotoId,
-        unavailable: quoteBody === null,
+        unavailable: quoteBody === null || (quoteRow?.body === null && quoteBody === chatPhotoUnavailable),
       } : null,
       ...(quickInvite ? { quickInvite } : {}),
       ...(meetupPhoto ? { meetupPhoto } : {}),
@@ -828,6 +828,7 @@ export class ChatService {
     }
     const photo = this.livePhotoSize(db, row);
     if (photo && photosShown(member.community, row.feed)) return chatPhotoQuote;
+    if (!photo && claimedPhoto(db, row.communityId, row.id)) return chatPhotoUnavailable;
     if (row.feed !== "community") return null;
     const inMessage = and(eq(chatMessageThread.communityId, row.communityId), eq(chatMessageThread.feed, row.feed), eq(chatMessageThread.messageId, row.id));
     if (db.select({ threadId: chatMessageThread.threadId }).from(chatMessageThread).where(inMessage).get()) return chatThreadQuote;

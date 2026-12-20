@@ -82,6 +82,7 @@ export const chatPhotoHourlyLimit = 30;
 export const chatPhotosOffCode = "CHAT_PHOTOS_DISABLED";
 // What a quote of a photo-only message reads.
 export const chatPhotoQuote = "Photo";
+export const chatPhotoUnavailable = "This photo is no longer available.";
 export const chatPhotoSchema = z.strictObject({ width: z.number().int().positive(), height: z.number().int().positive() });
 export type ChatPhoto = z.infer<typeof chatPhotoSchema>;
 // A staged upload: it belongs to the uploader until a message claims it.

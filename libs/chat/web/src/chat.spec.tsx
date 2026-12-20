@@ -6,7 +6,7 @@ import type { Community } from "@folkstead/contracts/community";
 import type { SharedMeetup } from "@folkstead/contracts/meetup";
 import { NoticeContext } from "#platform/web";
 import { ChatPageView } from "./chat";
-import { groupsWithPrevious, mergeMessages } from "./thread-messages";
+import { attachmentQuote, groupsWithPrevious, mergeMessages } from "./thread-messages";
 import { clearChatDrafts, stageChatMeetup, stageChatThread } from "#messaging/web";
 
 const community: Community = {
@@ -347,6 +347,21 @@ it("keeps an off-window source removal when an older reply page arrives later", 
     quote: { messageId: firstMessage.id, version: 1, body: "Old quoted text", edited: false, unavailable: false },
   };
   expect(mergeMessages([], [staleReply], sources)[0]?.quote).toMatchObject({ version: 3, body: null, unavailable: true });
+});
+
+it("describes a discarded photo in reply previews and refreshes a live quote", () => {
+  const photo: ChatMessage = { ...firstMessage, body: null, photo: null, photoHidden: true, version: 2 };
+  const olderReply: ChatMessage = {
+    ...firstMessage,
+    id: "bb44daaa-0bab-4b02-a238-0b1ebaccdd33",
+    sequence: 5,
+    quote: { messageId: photo.id, version: 1, body: "Photo", edited: false, unavailable: false },
+  };
+  const explanation = "This photo is no longer available.";
+  expect(attachmentQuote(photo)).toBe(explanation);
+  expect(mergeMessages([olderReply], [photo]).find(({ id }) => id === olderReply.id)?.quote)
+    .toMatchObject({ version: 2, body: explanation, unavailable: true });
+  expect(attachmentQuote(firstMessage)).not.toBe("Shared a Meetup");
 });
 
 it("requires an announcement owner to reply or edit", async () => {
