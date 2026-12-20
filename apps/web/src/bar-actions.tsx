@@ -8,7 +8,7 @@ import { useDisclosure } from "./menu";
 
 const menuId = "page-actions-menu";
 
-/** A page's actions in the phone bar: one is an icon button, several are the More actions menu. */
+/** A page's actions in the phone bar, in a menu when there are several or an action asks for it. */
 export function BarActions({ actions }: { actions: readonly PageAction[] }) {
   const [first] = actions;
   if (first === undefined) return null;

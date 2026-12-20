@@ -16,6 +16,8 @@ import {
 import type { Reply } from "#discussions/contracts";
 import { Avatar, Button, Chip, EmptyState, Field, InlineError, PageActionButton, PageHeader, SectionHeading } from "@folkstead/ui/controls";
 import { Tray } from "@folkstead/ui/tray";
+import { usePhone } from "@folkstead/ui/media-query";
+import type { PageAction } from "@folkstead/ui/page-title";
 import { chatPhotoQuote } from "@folkstead/contracts/chat";
 import { messagePlainText } from "@folkstead/contracts/message-markdown";
 import { api, formatNearPosted, formatNearPostedInline, NearTime, NoticeContext, UpdateNotice, useAction, useCreateOperation, useLivePage, useOlderPages, useRefreshedRead, useRefreshedResource, useUnsaved } from "#platform/web";
@@ -55,7 +57,8 @@ export function ConversationsPage({ community, initial }: {
   const router = useRouter();
   const path = threadsPath(community.id);
   const [announcement, setAnnouncement] = useState("");
-  const refocus = useRef<string>();
+  const refocus = useRef<HTMLElement>();
+  const phone = usePhone();
   const resource = useRefreshedResource(initial, path, threadPageSchema, {
     failureMessage: "We couldn’t refresh discussions. Try again.",
     onDenied: () => router.invalidate(),
@@ -63,7 +66,7 @@ export function ConversationsPage({ community, initial }: {
     beforeApply({ changed, manual }) {
       if (changed) {
         const focused = document.activeElement;
-        refocus.current = focused instanceof HTMLElement ? focused.dataset["threadId"] : undefined;
+        refocus.current = focused instanceof HTMLElement && focused.closest(".discussion-list, .discussion-start-tray") ? focused : undefined;
       }
       setAnnouncement(changed ? "Discussions updated." : manual ? "No new activity." : "");
     },
@@ -78,17 +81,17 @@ export function ConversationsPage({ community, initial }: {
   const { report } = useLivePage("discussions", resource);
   // A new first page drops the pages loaded after it, so a member who has read further is asked first, like one with a draft.
   useUnsaved(Boolean(title || body || photo.photo) || page.items.length > latest.items.length, pending || more.pending, report);
-  const listHeading = useRef<HTMLHeadingElement>(null);
+  const refreshHeading = useRef<HTMLHeadingElement>(null);
 
   // A refresh can reorder rows; keep a focused topic link on its topic, or fall back to the list heading.
   useLayoutEffect(() => {
-    const id = refocus.current;
-    if (!id) return;
+    const previous = refocus.current;
+    if (!previous) return;
     refocus.current = undefined;
-    const focused = document.activeElement;
-    if (focused instanceof HTMLElement && focused.isConnected && focused.dataset["threadId"] === id) return;
-    const link = Array.from(document.querySelectorAll<HTMLElement>("[data-thread-id]")).find((candidate) => candidate.dataset["threadId"] === id);
-    (link ?? document.getElementById("recent-discussions"))?.focus();
+    if (document.activeElement === previous) return;
+    const id = previous.dataset["threadId"];
+    const link = id && Array.from(document.querySelectorAll<HTMLElement>("[data-thread-id]")).find((candidate) => candidate.dataset["threadId"] === id);
+    (link || refreshHeading.current)?.focus();
   }, [latest]);
 
   useEffect(() => {
@@ -129,17 +132,17 @@ export function ConversationsPage({ community, initial }: {
   const titleError = status.fields.title?.[0];
   const bodyError = status.fields.body?.[0];
   const hasTopics = page.items.length > 0;
+  const start: PageAction = { label: "Start a discussion", icon: "plus", link: <a href="#start-discussion" /> };
   const excerpt = (thread: Reply) => messagePlainText(thread.body) || thread.body || (thread.photo ? chatPhotoQuote : "");
   return (
     <>
-      <PageHeader eyebrow={community.name} title="Discussions">Ask a question, share an idea, or decide something together.</PageHeader>
-      {hasTopics && <Tray label="Start a Discussion" className="discussion-start-tray">
-        <PageActionButton action={{ label: "Start a discussion", icon: "plus", variant: "primary", link: <a href="#start-discussion" /> }} />
-      </Tray>}
+      <PageHeader eyebrow={community.name} title="Discussions" actions={hasTopics && !phone ? [start] : undefined}>
+        Ask a question, share an idea, or decide something together.
+      </PageHeader>
       <div className="layout">
         {hasTopics ? <section className="panel discussion-list" aria-labelledby="recent-discussions" aria-busy={more.pending || refreshing}>
           <div className="discussion-list-heading">
-            <SectionHeading><h2 className="anchor-target" id="recent-discussions" tabIndex={-1} ref={listHeading}>Recent Discussions</h2></SectionHeading>
+            <SectionHeading><h2 className="anchor-target" id="recent-discussions" tabIndex={-1} ref={refreshHeading}>Recent Discussions</h2></SectionHeading>
             <Button variant="quiet" pending={refreshing} aria-disabled={refreshing} onClick={() => {
               if (refreshing) return;
               setAnnouncement("");
@@ -173,9 +176,12 @@ export function ConversationsPage({ community, initial }: {
         </section> : (
           <EmptyState title="No discussions yet">Start one below.</EmptyState>
         )}
+        {hasTopics && phone && <Tray label="Start a Discussion" className="discussion-start-tray">
+          <PageActionButton action={{ ...start, variant: "primary" }} />
+        </Tray>}
         <section className="panel" aria-busy={pending}>
           <div className="discussion-form-heading">
-            <SectionHeading><h2 className="anchor-target" id="start-discussion" tabIndex={-1}>Start a Discussion</h2></SectionHeading>
+            <SectionHeading><h2 className="anchor-target" id="start-discussion" tabIndex={-1} ref={hasTopics ? undefined : refreshHeading}>Start a Discussion</h2></SectionHeading>
             {hasTopics && <a href="#recent-discussions">Browse discussions</a>}
           </div>
           <form className="form-stack" data-release-editing={Boolean(title || body || photo.photo) || pending || undefined} onSubmit={submit}>
@@ -193,7 +199,7 @@ export function ConversationsPage({ community, initial }: {
           </form>
         </section>
       </div>
-      <UpdateNotice message="Discussions were updated." resource={resource} focusAfter={listHeading} />
+      <UpdateNotice message="Discussions were updated." resource={resource} focusAfter={refreshHeading} />
     </>
   );
 }

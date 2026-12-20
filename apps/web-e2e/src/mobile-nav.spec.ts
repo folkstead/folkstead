@@ -122,8 +122,31 @@ test("mobile community navigation stays reachable and reserves content space", a
   await page.getByRole("link", { name: "Browse discussions", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Recent Discussions", exact: true })).toBeFocused();
   await page.getByRole("link", { name: "Start a discussion", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Start a Discussion", exact: true })).toBeFocused();
-  await expect(page.getByLabel("Topic", { exact: true })).toHaveValue("Keep my draft");
+  const start = page.getByRole("heading", { name: "Start a Discussion", exact: true });
+  await expect(start).toBeFocused();
+  const topic = page.getByLabel("Topic", { exact: true });
+  await expect(topic).toHaveValue("Keep my draft");
+  const tray = page.getByRole("region", { name: "Start a Discussion", includeHidden: true });
+  const formTop = () => start.evaluate((heading) => heading.getBoundingClientRect().top + window.scrollY);
+  await topic.focus();
+  const beforeKeyboard = await formTop();
+  await page.evaluate(() => {
+    const viewport = window.visualViewport;
+    if (!viewport) throw new Error("Expected a visual viewport.");
+    Object.defineProperty(viewport, "height", { configurable: true, value: viewport.height - 250 });
+    viewport.dispatchEvent(new Event("resize"));
+  });
+  await expect(tray).toBeHidden();
+  expect(await formTop()).toBeCloseTo(beforeKeyboard, 0);
+  await expect(topic).toBeFocused();
+  await expect(topic).toHaveValue("Keep my draft");
+  await page.evaluate(() => {
+    const viewport = window.visualViewport;
+    if (!viewport) throw new Error("Expected a visual viewport.");
+    Reflect.deleteProperty(viewport, "height");
+    viewport.dispatchEvent(new Event("resize"));
+  });
+  await expect(tray).toBeVisible();
   await more.click();
   await expect(nav.getByRole("link", { name: "Discussions", exact: true })).toHaveAttribute("aria-current", "page");
   await page.keyboard.press("Escape");
@@ -143,11 +166,11 @@ test("mobile community navigation stays reachable and reserves content space", a
   await home.focus();
   await page.keyboard.press("Shift+Tab");
   await expect(page.getByRole("main").locator(":focus")).toHaveCount(1);
-  await page.getByRole("link", { name: "Start a discussion", exact: true }).focus();
-  await page.keyboard.press("Tab");
-  await expect(page.getByRole("region", { name: "Recent Discussions" }).getByRole("button", { name: "Refresh", exact: true })).toBeFocused();
+  await page.getByRole("region", { name: "Recent Discussions" }).getByRole("button", { name: "Refresh", exact: true }).focus();
   await page.keyboard.press("Tab");
   await expect(page.getByRole("link", { name: "Existing Discussion", exact: true })).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(tray.getByRole("link", { name: "Start a discussion", exact: true })).toBeFocused();
 
   await page.setViewportSize({ width: 320, height: 250 });
   await openMore(page);

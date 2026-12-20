@@ -57,7 +57,7 @@ export function membersRoutes(community: CommunityParent, { messageAction }: { m
       const { membershipId } = memberProfile.useParams<OwnRouter<typeof memberProfile>>();
       const profile = memberProfile.useLoaderData<OwnRouter<typeof memberProfile>>();
       const MessageAction = messageAction.on(current) ? messageAction.part.peek() : undefined;
-      return <MemberProfilePage community={current} membershipId={membershipId} profile={profile}
+      return <MemberProfilePage key={membershipId} community={current} membershipId={membershipId} profile={profile}
         withMessage={MessageAction && ((children) => <MessageAction community={current} membershipId={membershipId}
           navigate={(url) => appRouter.history.push(url)}>{children}</MessageAction>)} />;
     },

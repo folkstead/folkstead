@@ -543,7 +543,8 @@ Rules:
   it stands alone.
 - Keep owner-named profile groups in plain headings and keep consent and shared values in their existing contexts. Milestone dates stay out of the
   masthead, directory and summaries.
-- The Discussions tray jumps to the inline form and keeps its draft. Replies and outcomes stay in the page, with text that identifies an outcome.
+- The phone Discussions tray and desktop masthead action jump to the inline form and keep its draft. Hide the tray while the keyboard is open.
+  Replies and outcomes stay in the page, with text that identifies an outcome.
 
 ### Slice 15: Quick Invites, Find a Time, Activity Ideas, and series
 

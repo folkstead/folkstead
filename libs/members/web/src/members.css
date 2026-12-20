@@ -7,5 +7,5 @@
 .member-list > li > a:focus-visible { outline-offset: -3px; }
 .member-list .member-name { flex: 1; min-width: 0; font-size: var(--type-item-size); line-height: var(--type-item-line); font-weight: var(--type-item-weight); }
 .member-row-badges { display: flex; flex-wrap: wrap; gap: var(--space-1); margin-block-start: var(--space-1); }
-.member-row-badges > .chip { max-width: 100%; }
+.member-row-badges > .chip { max-width: 100%; border-radius: var(--space-3); }
 .member-list > li > a > svg { flex: none; color: var(--muted-foreground); }

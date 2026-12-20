@@ -381,7 +381,6 @@ export function NewMessagePage({ community, directory, navigate }: { community: 
   </section>;
 }
 
-/** The Message action on another member's profile. Direct Messages off never renders it, so its list is never read. It waits for the list while unknown. */
 /** Opens a direct message to a member: a button, or with `children` whatever they draw from it, such as a page header's action. */
 export function MessageMemberAction({ community, membershipId, navigate, label, disabled, variant, children }: {
   community: Community; membershipId: string; navigate?: Navigate; label?: string; disabled?: boolean; variant?: "primary" | "secondary";
@@ -395,8 +394,10 @@ export function MessageMemberAction({ community, membershipId, navigate, label, 
   }, [community.id, on, inbox.status]);
   const shown = on && inbox.status === "ready";
   if (children) {
-    return children(shown ? {
-      label: label ?? "Message", icon: "chat", pending: opener.pending !== undefined, onSelect: () => void opener.open(membershipId),
+    // Reserve the action's space on a profile before its conversation list arrives.
+    return children(on && inbox.status !== "error" ? {
+      label: label ?? "Message", icon: "chat", disabled: !shown || disabled === true,
+      pending: opener.pending !== undefined, onSelect: () => void opener.open(membershipId),
     } : undefined, shown ? opener.error : undefined);
   }
   if (!shown) return null;
