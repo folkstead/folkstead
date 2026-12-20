@@ -98,6 +98,11 @@ test("owners add Text, Link, and single Choice fields and members publish each o
       await expect(member.getByText(message, { exact: true })).toBeVisible();
     };
 
+    // Saving a different field must leave this unconfirmed draft in place.
+    const about = formOf("About me");
+    await about.getByRole("button", { expanded: false }).first().click();
+    const aboutBox = about.getByRole("textbox", { name: "About me", exact: true });
+    await aboutBox.fill("Still editing");
     const town = formOf("Home town");
     await town.getByRole("button", { expanded: false }).first().click();
     await expect(town.getByRole("textbox", { name: "Home town", exact: true })).toHaveAttribute("maxlength", "100");
@@ -108,9 +113,9 @@ test("owners add Text, Link, and single Choice fields and members publish each o
     await save("Home town", "Home town saved and shown on your profile.");
     await expect(town.getByText("Saved · Community members", { exact: true })).toBeVisible();
 
-    const about = formOf("About me");
-    await about.getByRole("button", { expanded: false }).first().click();
-    const aboutBox = about.getByRole("textbox", { name: "About me", exact: true });
+    await expect(aboutBox).toHaveValue("Still editing");
+    await expect(about.getByText("Unsaved → Only me")).toBeVisible();
+    expect(writes).toHaveLength(1);
     await expect(aboutBox).toHaveAttribute("maxlength", "1000");
     await aboutBox.fill("First line\nSecond line");
     await expect(about.getByText("22 / 1,000", { exact: true })).toBeVisible();
@@ -182,6 +187,15 @@ test("owners add Text, Link, and single Choice fields and members publish each o
     await member.setViewportSize({ width: 390, height: 844 });
     await member.goto(profilePath);
     await expect(formOf("About me")).toBeVisible();
+    await member.getByRole("button", { name: "More actions" }).click();
+    await member.getByRole("dialog", { name: "Profile Actions" }).getByRole("button", { name: "Refresh" }).click();
+    await expect(member.getByRole("dialog")).toHaveCount(0);
+    await formOf("About me").getByRole("button", { expanded: false }).click();
+    await aboutBox.fill("Discard this draft");
+    await expect(about.getByRole("button", { name: "Save and hide" })).toBeEnabled();
+    await about.getByRole("button", { name: "Discard" }).click();
+    await expect(about.getByRole("button", { expanded: false })).toBeFocused();
+    await expect(about).toContainText(longWord);
     expect(await noScroll(member)).toBe(true);
 
     await page.setViewportSize({ width: 390, height: 844 });

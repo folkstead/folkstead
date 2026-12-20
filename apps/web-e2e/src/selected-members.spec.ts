@@ -119,6 +119,7 @@ test("members share a date with selected members and the owner's policy controls
     const phoneForm = await chooseRecipient(sharer, "Rae Recipient");
     await saveField(sharer);
     await form.getByRole("button", { expanded: false }).first().click();
+    await expect(phoneForm.getByRole("radio", { name: "Selected members" })).toBeChecked();
     await phoneForm.getByRole("button", { name: "Choose members", exact: true }).click();
     expect(await noScroll(sharer)).toBe(true);
     for (const target of [
