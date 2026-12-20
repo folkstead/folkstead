@@ -90,6 +90,7 @@ for (const size of sizes) {
     await page.goto(meetupPath);
     await expect(page.getByText("Your name is hidden from the attendee list.", { exact: false })).toBeVisible();
     await expect(attendee).toHaveCount(0);
+    await expect(page.getByText("The counts include replies from people whose names aren’t shown.", { exact: true })).toBeVisible();
     const hidden = meetupDetailSchema.parse(await (await page.request.get(`${base}/meetups/${id}`)).json());
     expect(hidden.counts.yes).toBe(1);
     expect(hidden.attendees).toEqual([]);

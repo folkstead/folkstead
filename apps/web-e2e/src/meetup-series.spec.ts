@@ -125,7 +125,7 @@ test("reviews and proposes a standing schedule at phone width and confirms its d
   expect((await readFile(await secondCalendar.path(), "utf8")).replace(/\r\n[ \t]/g, "")).toContain(secondUrl);
   await page.goto(firstUrl);
   await expect(summary.getByText("Confirmed", { exact: true })).toBeVisible();
-  await expect(page.getByText("Awaiting your reply", { exact: true })).toBeVisible();
+  await expect(page.getByText("Can you make it?", { exact: true })).toBeVisible();
 });
 
 function seedSeries(communityId: string) {

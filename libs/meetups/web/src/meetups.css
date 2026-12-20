@@ -61,6 +61,7 @@
 /* Who's coming: one bar, one sentence, then a row for each member whose name shows. */
 .meetup-tally { padding: 14px; }
 .meetup-counts strong { color: var(--foreground); font-weight: 600; font-variant-numeric: tabular-nums; }
+.meetup-tally > .hint { margin-top: var(--space-1); }
 .meetup-attendees { margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--border); }
 .meetup-attendees > li { display: flex; align-items: center; gap: var(--space-3); min-height: 56px; padding: 10px 14px; }
 .meetup-attendees > li + li { border-top: 1px solid var(--border); }
@@ -85,7 +86,10 @@
 .reply-answers { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 /* The widths let three answers share a 320px screen, and wrap once the text is enlarged. */
 .reply-answers > .button { flex: 1 1 26%; padding-inline: 4px; overflow-wrap: normal; }
-.reply-answers > .button[data-answer="yes"] { flex-grow: 1.25; }
+.reply-answers > .button[aria-pressed="true"] { border-color: currentColor; box-shadow: inset 0 0 0 1px currentColor; font-weight: 700; }
+@media (forced-colors: active) {
+  .reply-answers > .button[aria-pressed="true"] { border: 3px double ButtonText; }
+}
 .reply-answers .button-label { gap: 6px; }
 .reply-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) 10px; }
 .reply-row > .button { flex: none; }

@@ -143,6 +143,23 @@ const dialog = () => container.querySelector("dialog");
 const focused = () => document.activeElement?.textContent;
 const offered = () => Object.values(labels).filter((label) => button(label));
 
+it.each([false, true])("shows neutral unanswered choices and identifies a saved choice (compact: %s)", async (compact) => {
+  await show({}, false, compact);
+  expect(text()).toContain("Can you make it?");
+  expect(text()).not.toContain("Awaiting your reply");
+  for (const label of ["Yes", "Maybe", "No"]) {
+    expect(button(label)?.classList.contains("button--secondary")).toBe(true);
+    expect(button(label)?.hasAttribute("aria-pressed")).toBe(false);
+  }
+  await tap("Maybe");
+  expect(text()).toContain("You said maybe");
+  await tap("Change");
+  expect(text()).toContain("Saved reply: Maybe");
+  expect(button("Maybe")?.getAttribute("aria-pressed")).toBe("true");
+  expect(button("Yes")?.getAttribute("aria-pressed")).toBe("false");
+  expect(button("No")?.getAttribute("aria-pressed")).toBe("false");
+});
+
 describe("compact replies", () => {
   const yes = { answer: "yes", participationMode: "in-person", declineReason: null, version: 1 } as const;
   it.each([["Escape", "lost"], ["Close", "fails"]] as const)("lets %s dismiss an uncertain change and retries the same operation inline", async (dismiss, problem) => {
@@ -234,7 +251,6 @@ describe("answering", () => {
   it("asks with three buttons and no draft to save", async () => {
     await show();
     expect(text()).toContain("Can you make it?");
-    expect(text()).toContain("Awaiting your reply");
     expect(controls().map((item) => item.textContent)).toEqual(["Yes", "Maybe", "No"]);
     expect(button("Yes")?.closest('[role="group"]')?.getAttribute("aria-labelledby")).toBeTruthy();
   });
@@ -341,7 +357,7 @@ describe("Change", () => {
     await tap("Clear my reply");
     expect(sent[0]?.body).toEqual({ answer: null, participationMode: null, declineReason: null, proposalRevision: 1, expectedRsvpVersion: 1 });
     expect(notice.mock.calls).toEqual([["Reply cleared."]]);
-    expect(text()).toContain("Awaiting your reply");
+    expect(text()).toContain("Can you make it?");
     expect(onAnswered).not.toHaveBeenCalled();
   });
 });
@@ -422,7 +438,7 @@ describe("a hybrid Meetup", () => {
     await tap("Close");
     expect(dialog()).toBeNull();
     expect(sent).toEqual([]);
-    expect(text()).toContain("Awaiting your reply");
+    expect(text()).toContain("Can you make it?");
   });
 
   it("says No without asking", async () => {
@@ -567,7 +583,7 @@ describe("a stale reply", () => {
     await tap("Yes");
     expect(sent).toHaveLength(1);
     expect(stored).toBe(0);
-    expect(text()).toContain("Awaiting your reply");
+    expect(text()).toContain("Can you make it?");
     expect(focused()).toBe(changed);
     expect(notice).not.toHaveBeenCalled();
     await tap("Yes");
@@ -600,7 +616,7 @@ describe("a stale reply", () => {
     });
     await act(async () => { release(); await settled(); await settled(); });
     expect(text()).toContain(changed);
-    expect(text()).toContain("Awaiting your reply");
+    expect(text()).toContain("Can you make it?");
     expect(notice).not.toHaveBeenCalled();
   });
 

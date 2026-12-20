@@ -140,7 +140,7 @@ describe("Home", () => {
     await wake("home");
     expect(featureTitle()).toBe(revised.title);
     expect(text()).not.toContain("You’re going");
-    expect(text()).toContain("Awaiting your reply");
+    expect(text()).toContain("Can you make it?");
     server[detailPath] = result === "denied" ? new Response(null, { status: 404 }) : { ...answered, ...revised, version: 3, canRsvp: false };
     if (result === "refused") {
       refuse = true;

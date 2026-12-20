@@ -243,29 +243,21 @@ viewer’s authorized change from the existing service and test older responses.
 
 ### Slice 9: Distinguish an open question from a saved answer
 
-- **Status:** in progress
+- **Status:** merged in #439
 - **Merge:** on green
 - **Parity:** M1
 
-Picked for a build from merged Plan PR https://github.com/folkstead/folkstead/pull/431 (8ed25d3d7a550e73805b2a0b8f9de2cd78a77cc7) on 2026-12-20.
+The shared Meetup reply control gives unanswered choices equal emphasis and
+labels the saved reply during changes. Who’s Coming explains limited name
+visibility and omits the ratio bar when there is only one reply and the
+invited total is unknown.
 
-**Outcome** In `ReplyControl`, leave all answers neutral until saved. Keep
-“Can you make it?” and remove redundant waiting text where it repeats the
-question. [Change](../assets/mobile-critique/reply-change.png) already sets
-`aria-pressed`. Make the saved choice clear without relying on color.
+Rules:
 
-**Changes for members** An unanswered invitation no longer looks like Yes.
-Keep the saved words, Change, explicit Clear and the shared confirmation.
-In [Who’s Coming](../assets/mobile-critique/meetup-confirmed.png), explain
-why fewer names can appear than the Going and Maybe counts. Only those two
-answers can show names, and only with Attendee Names on and sharing enabled.
-Omit the ratio bar for a single reply when the total invited is unknown.
-
-**Verify** Exercise Home, Meetups, detail and shared Chat cards. Change each
-answer, tap twice, cancel hybrid joining and skip a No reason. Check retry,
-stale answers, and no false success. In meetup-details check visible and
-hidden names, Attendee Names off and organizer versus ordinary member.
-Never list a No by name, fetch hidden people or reveal individual reasons.
+- Use ReplyControl to present neutral choices until a reply is saved. Mark
+  the saved answer with text and a pressed state when changing it.
+- Render attendee names from the permitted Going and Maybe entries already
+  returned by the API, only while Attendee Names is on.
 
 ### Slice 10: Reply from Your Week
 

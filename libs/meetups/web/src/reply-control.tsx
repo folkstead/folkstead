@@ -272,12 +272,12 @@ export function ReplyControl({ meetup, community, namesOn, compact, held = false
   const answers = <>
     <div className="reply-question">
       <p id={questionId} tabIndex={-1} ref={(node) => { if (node && !message) outcome.current = node; }}>Can you make it?</p>
-      {(!compact || changing) && <span className="meta">{reply.answer === null ? "Awaiting your reply" : "Your reply: " + answerLabels[reply.answer]}</span>}
+      {reply.answer !== null && <span className="meta">Saved reply: {answerLabels[reply.answer]}</span>}
       {changing && !compact && <button type="button" className="icon-button" aria-label="Keep my reply" title="Keep my reply" disabled={busy} onClick={keep}><Icon name="x" /></button>}
     </div>
     <div className="reply-answers" role="group" aria-labelledby={questionId}>
       {meetupAnswerSchema.options.map((answer) => (
-        <Button key={answer} type="button" variant={answer === (reply.answer ?? "yes") ? "primary" : "secondary"} data-answer={answer}
+        <Button key={answer} type="button" variant="secondary"
           aria-pressed={changing ? answer === reply.answer : undefined} pending={action.pending && sending === answer} aria-disabled={busy || undefined}
           ref={(node) => { if (node && changing && answer === reply.answer && !message) outcome.current = node; }}
           onClick={(event) => choose(answer, event.currentTarget)}><Icon name={answerIcons[answer]} size={18} />{answerLabels[answer]}</Button>

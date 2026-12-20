@@ -158,7 +158,7 @@ test("a member finds a time with a ballot, members choose, and the organizer pro
     await noHorizontalOverflow(voter);
     await voter.getByRole("link", { name: "View meetup", exact: true }).click();
     await expect(voter).toHaveURL(new RegExp(meetupPath + "$"));
-    await expect(voter.getByText("Awaiting your reply", { exact: true })).toBeVisible();
+    await expect(voter.getByText("Can you make it?", { exact: true })).toBeVisible();
     await voter.getByRole("button", { name: "Yes", exact: true }).click();
     await joinMeetup(voter, "Online");
     await organizer.reload();
