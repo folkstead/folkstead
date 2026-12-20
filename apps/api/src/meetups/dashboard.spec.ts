@@ -104,7 +104,7 @@ it("returns private meetup priorities across active memberships, ordered before 
     expect([page.upcomingTotal, page.needsReplyTotal]).toEqual([6, 6]);
     expect(page.needsReply.every((row) => row.ownAnswer === null && row.viewerIsOrganizer === undefined)).toBe(true);
     expect(page.needsReply[0]).toMatchObject({ reply: {
-      mode: "hybrid", proposalRevision: 1, replyVersion: 0, canRsvp: true, memberId: northViewer, namesOn: expect.any(Boolean),
+      mode: "hybrid", proposalRevision: 1, replyVersion: 0, canRsvp: true, namesOn: true,
     } });
     expect(JSON.stringify(page)).not.toMatch(/declineReason|participationMode|ownAttendanceShown|Private address/);
     const northPage = meetupPageSchema.parse(await (await app.request(`/api/communities/${north.id}/meetups`, { cookie: viewer })).json());
@@ -119,7 +119,12 @@ it("returns private meetup priorities across active memberships, ordered before 
       json: { proposalRevision: 1, expectedRsvpVersion: 0, answer: "no", participationMode: null, declineReason: null },
     })).status).toBe(200);
     expect((await dashboard()).needsReply.map(({ id }) => id)).not.toContain(firstProposal.id);
-    const check = detailPath + "/dashboard-reply/" + northViewer;
+    const check = detailPath + "/dashboard-reply/" + page.needsReply[0]?.reply?.claim;
+    const otherSession = await app.signIn(viewerEmail);
+    expect((await app.request(check, { cookie: otherSession })).status).toBe(404);
+    expect((await app.request(check, { cookie: otherSession, method: "PUT", headers: headers(),
+      json: { proposalRevision: 1, expectedRsvpVersion: 1, answer: null, participationMode: null, declineReason: null },
+    })).status).toBe(404);
     expect(await (await app.request(check, { cookie: viewer })).json()).toMatchObject({
       row: { id: firstProposal.id, reply: { replyVersion: 1 } }, ownRsvp: { answer: "no", version: 1 }, ownAttendanceShown: true,
     });
@@ -221,13 +226,14 @@ it("leaves out organizers on either side of a block, in that community only, and
     expect(open.page.upcoming[0]?.durationMinutes).toBe(90);
     expect(open.raw).toMatch(ofOrganizer(north));
 
+    const first = open.page.needsReply[0];
+    const scoped = `/api/communities/${north.id}/meetups/${first?.id}/dashboard-reply/${first?.reply?.claim}`;
+    expect((await app.request(scoped, { cookie: cookieOf("viewer") })).status).toBe(200);
     for (const blocker of ["viewer", "organizer"] as const) {
       block(north, blocker, true);
       const blocked = await dashboard();
-      const id = open.page.needsReply[0]?.id;
-      const check = `/api/communities/${north.id}/meetups/${id}/dashboard-reply/${north.viewer}`;
-      expect((await app.request(check, { cookie: cookieOf("viewer") })).status).toBe(404);
-      expect((await app.request(check, {
+      expect((await app.request(scoped, { cookie: cookieOf("viewer") })).status).toBe(404);
+      expect((await app.request(scoped, {
         cookie: cookieOf("viewer"), method: "PUT", headers: { "idempotency-key": randomUUID() },
         json: { proposalRevision: 1, expectedRsvpVersion: 0, answer: "no", participationMode: null, declineReason: null },
       })).status).toBe(404);

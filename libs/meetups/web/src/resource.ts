@@ -1,6 +1,7 @@
 import { useRouter } from "@tanstack/react-router";
 import { useRef, useState } from "react";
 import { z } from "zod";
+import { createOperationHeader } from "@folkstead/contracts/create-operation";
 import { meetupWriteResultSchema } from "@folkstead/contracts/meetup";
 import type { meetupPageSchema } from "@folkstead/contracts/meetup";
 import { accessDenied, api, ApiError, communityPath, useAction, useCreateOperation, useRefreshedResource } from "#platform/web";
@@ -52,6 +53,7 @@ export function useMeetupWrite(onDenied?: () => Promise<void>, onStale?: () => v
     path: string;
     method: "POST" | "PATCH" | "PUT";
     body: object;
+    external: { key: string; settled: () => void } | undefined;
     onSaved: (id: string, meetupId: string | null) => void | Promise<void>;
     onUnavailable: (() => Promise<void>) | undefined;
   };
@@ -68,11 +70,18 @@ export function useMeetupWrite(onDenied?: () => Promise<void>, onStale?: () => v
       let id: string;
       let meetupId: string | null;
       try {
-        const result = await api(path, writeResultSchema, operation.request(body, method, path));
+        const init = operation.request(body, method, path);
+        if (mutation.external) {
+          const headers = new Headers(init.headers);
+          headers.set(createOperationHeader, mutation.external.key);
+          init.headers = headers;
+        }
+        const result = await api(path, writeResultSchema, init);
         id = result.id;
         meetupId = result.meetupId ?? null;
       } catch (error) {
         if (stillHere()) {
+          if (error instanceof ApiError && error.status < 500) mutation.external?.settled();
           if (accessDenied(error)) {
             if (onDenied) await onDenied();
             else await router.invalidate();
@@ -122,7 +131,10 @@ export function useMeetupWrite(onDenied?: () => Promise<void>, onStale?: () => v
         throw error;
       }
       operation.complete();
-      if (stillHere()) await onSaved(id, meetupId);
+      if (stillHere()) {
+        mutation.external?.settled();
+        await onSaved(id, meetupId);
+      }
     });
   }
   return { ...action, conflict, uncertain, acknowledge() {
@@ -130,8 +142,8 @@ export function useMeetupWrite(onDenied?: () => Promise<void>, onStale?: () => v
     setConflict(false);
     setUncertain(false);
     action.setStatus({ message: "", fields: {} });
-  }, write(path: string, method: Mutation["method"], body: object, onSaved: Mutation["onSaved"], onUnavailable?: Mutation["onUnavailable"]) {
-    return send({ path, method, body, onSaved, onUnavailable });
+  }, write(path: string, method: Mutation["method"], body: object, onSaved: Mutation["onSaved"], onUnavailable?: Mutation["onUnavailable"], external?: Mutation["external"]) {
+    return send({ path, method, body, onSaved, onUnavailable, external });
   }, retry() {
     if (unresolved.current) return send(unresolved.current);
   } };

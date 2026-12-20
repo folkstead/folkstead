@@ -6,7 +6,7 @@ export interface WeekMeetup { meetup: DashboardMeetup; needsReply: boolean }
 /** "1 reply needed", the same words wherever a community or a total has any. */
 export const repliesNeeded = (count: number) => `${count} ${count === 1 ? "reply" : "replies"} needed`;
 
-const byStart = (a: DashboardMeetup, b: DashboardMeetup) => Date.parse(a.startAt) - Date.parse(b.startAt) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+export const byStart = (a: DashboardMeetup, b: DashboardMeetup) => Date.parse(a.startAt) - Date.parse(b.startAt) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 
 /** The server's totals. A server without them sends its whole list, as far as the page can tell. */
 export function weekTotals({ upcoming, upcomingTotal = upcoming.length, needsReply, needsReplyTotal = needsReply.length }: CommunitiesDashboard) {

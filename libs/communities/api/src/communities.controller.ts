@@ -56,7 +56,8 @@ export class CommunitiesController implements OnModuleDestroy {
 
   @Get("me/communities/dashboard")
   dashboard(@Req() request: Request) {
-    return this.areas.dashboard(platformAccount(request).id);
+    const { id, sessionId } = platformAccount(request);
+    return this.areas.dashboard(id, sessionId);
   }
 
   @Get("communities/:id/home")

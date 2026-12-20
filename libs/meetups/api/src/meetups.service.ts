@@ -73,6 +73,11 @@ export function upcomingConfirmed(now: Date) {
   return and(gt(meetup.startAt, now), eq(meetup.status, "confirmed"));
 }
 
+/** A stale tab cannot carry a reply across a new session, even for the same account. */
+function replyClaim(sessionId: string, memberId: string) {
+  return fingerprint(["dashboard-reply", sessionId, memberId]);
+}
+
 function dashboardProposal(now: Date, viewer: ViewerMembership) {
   return and(gt(meetup.startAt, now), eq(meetup.status, "proposed"),
     or(ne(meetup.organizerId, viewer), isNotNull(meetup.seriesId)));
@@ -320,15 +325,15 @@ export class MeetupsService {
    * on. Reads in core's transaction. Each section is the next ones by start time across those communities, and its total is what the
    * same query finds without the limit. Like Home, it leaves out organizers who have a block with the member.
    */
-  dashboard(tx: Transaction, members: readonly AreaMember[]): Required<Pick<CommunitiesDashboard, "upcoming" | "upcomingTotal" | "needsReply" | "needsReplyTotal">> {
+  dashboard(tx: Transaction, members: readonly AreaMember[], sessionId: string): Required<Pick<CommunitiesDashboard, "upcoming" | "upcomingTotal" | "needsReply" | "needsReplyTotal">> {
     const now = new Date();
-    const select = this.dashboardRows(tx, members, now);
+    const select = this.dashboardRows(tx, members, now, sessionId);
     const upcoming = select(upcomingConfirmed(now), false);
     const needsReply = select(upcomingNeedsReply(now, membership.id), true);
     return { upcoming: upcoming.rows, upcomingTotal: upcoming.total, needsReply: needsReply.rows, needsReplyTotal: needsReply.total };
   }
 
-  private dashboardRows(tx: Transaction, members: readonly AreaMember[], now: Date) {
+  private dashboardRows(tx: Transaction, members: readonly AreaMember[], now: Date, sessionId: string) {
     const ids = members.map(({ id }) => id);
     const namesOn = new Set(members.filter((member) => featureEnabled(member.community, "attendee-names")).map(({ id }) => id));
     // An organizer is a membership of one community, so a block in one community never reaches another.
@@ -351,7 +356,7 @@ export class MeetupsService {
       return {
         total: found[0]?.total ?? 0,
         rows: found.map(({ organizerId, memberId, startAt, row, mode, proposalRevision, replyVersion }) => ({
-          ...(proposals && { reply: { memberId, mode, proposalRevision, replyVersion: replyVersion ?? 0, canRsvp: true, namesOn: namesOn.has(memberId) } }),
+          ...(proposals && { reply: { claim: replyClaim(sessionId, memberId), mode, proposalRevision, replyVersion: replyVersion ?? 0, canRsvp: true, namesOn: namesOn.has(memberId) } }),
           ...projectDashboardCommunity(row), startAt: startAt.toISOString(),
           ...(organizerId === memberId ? { viewerIsOrganizer: true as const } : {}),
         })),
@@ -360,17 +365,18 @@ export class MeetupsService {
   }
 
   /** Check the same proposal, membership, block and series filters even after answering or falling outside the first page. */
-  private dashboardRow(tx: Transaction, actor: AreaMember, id: string, memberId: string, now: Date) {
-    const select = this.dashboardRows(tx, [actor], now);
-    const row = actor.id === memberId && select(and(eq(meetup.id, id), dashboardProposal(now, memberId)), true).rows[0];
+  private dashboardRow(tx: Transaction, actor: AreaMember, id: string, scope: { sessionId: string; claim: string }, now: Date) {
+    const select = this.dashboardRows(tx, [actor], now, scope.sessionId);
+    const row = scope.claim === replyClaim(scope.sessionId, actor.id) && select(and(eq(meetup.id, id), dashboardProposal(now, actor.id)), true).rows[0];
     if (!row || !row.reply) throw new NotFoundException({ code: "MEETUP_NOT_FOUND" });
     return { ...row, reply: row.reply };
   }
 
-  dashboardReply(accountId: string, communityId: string, id: string, memberId: string) {
+  dashboardReply(accountId: string, communityId: string, id: string, scope: { sessionId: string; claim: string }) {
     return this.db.transaction((tx) => {
       const access = this.access(accountId, communityId);
-      const row = this.dashboardRow(tx, { ...access.membership, community: access.community }, id, memberId, new Date());
+      const memberId = access.membership.id;
+      const row = this.dashboardRow(tx, { ...access.membership, community: access.community }, id, scope, new Date());
       const own = tx.select({ participationMode: meetupRsvp.participationMode, declineReason: meetupRsvp.declineReason })
         .from(meetupRsvp).where(and(eq(meetupRsvp.communityId, communityId), eq(meetupRsvp.meetupId, id),
           eq(meetupRsvp.memberId, memberId), eq(meetupRsvp.proposalRevision, row.reply.proposalRevision))).get();
@@ -690,14 +696,14 @@ export class MeetupsService {
     return id;
   }
 
-  change(accountId: string, communityId: string, targetId: string, operationKey: string, change: Change, dashboardMember?: string) {
+  change(accountId: string, communityId: string, targetId: string, operationKey: string, change: Change, dashboard?: { sessionId: string; claim: string }) {
     const currentFingerprint = fingerprint(change);
     const choice = change.action === "edit" ? timeChoice(change.input) : undefined;
     const target = parseProjectedMeetupDate(targetId);
     const result = this.db.transaction((tx) => {
       const { membership: actor, community: group } = this.access(accountId, communityId);
       const now = new Date();
-      if (dashboardMember !== undefined) this.dashboardRow(tx, { ...actor, community: group }, targetId, dashboardMember, now);
+      if (dashboard) this.dashboardRow(tx, { ...actor, community: group }, targetId, dashboard, now);
       const saved = target ? savedMeetupSeriesDate(tx, communityId, target) : undefined;
       const row = target ? saved ?? useMeetupSeriesDate(tx, communityId, target, now) : this.find(tx, communityId, targetId);
       const { id } = row;

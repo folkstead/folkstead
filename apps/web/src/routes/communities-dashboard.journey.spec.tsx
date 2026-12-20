@@ -313,3 +313,40 @@ it("sends a signed-out member to sign-in when the dashboard request answers 401"
   expect(app.state.location.pathname).toBe("/sign-in");
   expect(container.querySelector("section[aria-labelledby=your-week]")).toBeNull();
 });
+
+it("offers replies beside the link only in Needs reply when the proposal has reply data", async () => {
+  const reply = { claim: "a".repeat(64), canRsvp: true, mode: "online", namesOn: true, proposalRevision: 2, replyVersion: 4 };
+  serve({ needsReply: [{ ...on(1, 1), reply }, on(2, 2), { ...on(3, 3), reply: { ...reply, canRsvp: false } }] });
+  await visit("/communities/dashboard");
+  expect(week().querySelector("button")).toBeNull();
+  await interact(() => viewButton("Needs reply")?.click());
+  expect(week().querySelectorAll("li > a")).toHaveLength(3);
+  expect(week().querySelectorAll("li > a button")).toHaveLength(0);
+  expect(week().querySelectorAll(".reply-answers")).toHaveLength(1);
+});
+
+it("does not retry a rejected operation or an interrupted answer superseded by a newer proposal", async () => {
+  const reply = { claim: "b".repeat(64), canRsvp: true, mode: "online", namesOn: true, proposalRevision: 1, replyVersion: 0 };
+  const row = { ...on(1, 1), ownAnswer: null, reply };
+  let writes = 0;
+  mockApi((path, options) => {
+    if (path === dashboardApi) return Response.json({ ...emptyDashboard, needsReply: [row] });
+    if (!path.includes("/dashboard-reply/")) return new Response(null, { status: 404 });
+    if (options?.method === "PUT") return new Response(null, { status: ++writes === 1 ? 400 : 503 });
+    return Response.json({ row, ownRsvp: { answer: null, participationMode: null, declineReason: null, version: 0 } });
+  });
+  await visit("/communities/dashboard");
+  await interact(() => viewButton("Needs reply")?.click());
+  await interact(() => button("Yes")?.click());
+  expect(writes).toBe(1);
+  expect(button("Try again")).toBeUndefined();
+  await interact(() => button("Maybe")?.click());
+  expect(button("Try again")).toBeDefined();
+  await interact(() => button("Refresh")?.click());
+  expect(button("Try again")).toBeDefined();
+  reply.proposalRevision++;
+  await interact(() => button("Refresh")?.click());
+  expect(button("Try again")).toBeUndefined();
+  expect(button("Yes")).toBeDefined();
+  expect(writes).toBe(2);
+});

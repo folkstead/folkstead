@@ -25,7 +25,7 @@ export interface AreaSource {
    * active memberships in communities where the area is on, in the order core lists communities (name, then slug), and never
    * with an empty list. A section the area leaves out stays empty.
    */
-  dashboard?(tx: AreaTransaction, members: readonly AreaMember[]): DashboardContribution;
+  dashboard?(tx: AreaTransaction, members: readonly AreaMember[], sessionId: string): DashboardContribution;
   /**
    * What each membership's community has waiting besides unread, keyed by membership id, for Your Communities and the switcher.
    * Called like `dashboard`. Omit a membership with nothing.

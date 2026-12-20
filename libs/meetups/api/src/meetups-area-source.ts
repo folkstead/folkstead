@@ -28,8 +28,8 @@ export class MeetupsAreaSource implements AreaSource {
     return this.recent.activity(tx, viewer, since, limit);
   }
 
-  dashboard(tx: AreaTransaction, members: readonly AreaMember[]) {
-    return this.meetups.dashboard(tx, members);
+  dashboard(tx: AreaTransaction, members: readonly AreaMember[], sessionId: string) {
+    return this.meetups.dashboard(tx, members, sessionId);
   }
 
   overview(tx: AreaTransaction, members: readonly AreaMember[]) {

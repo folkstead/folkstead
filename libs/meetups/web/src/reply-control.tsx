@@ -39,13 +39,25 @@ function sameReply(one: Reply, other: Reply) {
   return one.answer === other.answer && one.participationMode === other.participationMode && one.declineReason === other.declineReason;
 }
 
+interface ReplyAttempt { key: string; control: string; input: MeetupRsvp }
+
+/** A dashboard visit can outlive the mounted control. Only an explicit retry may reuse a pending operation. */
+interface InlineReply {
+  path: string;
+  read: () => Promise<ReplyMeetup>;
+  start: (attempt: ReplyAttempt) => void;
+  settled: () => void;
+  retry: ReplyAttempt | undefined;
+  editing: (open: boolean) => void;
+}
+
 /**
  * A member's reply to one Meetup: the question, the saved reply, and everything between them. It sends each reply and reads the
  * Meetup back, and brings no layout, so a page puts it in its own tray or card. Give back what `onRead` hands over as `meetup`:
  * the next reply is sent against it. It keeps state for one Meetup, so each card in a list needs its own instance, keyed by its
  * Meetup. A series date's change of id is still the same Meetup and must not remount it.
  */
-export function ReplyControl({ meetup, community, namesOn, compact, held = false, holdUnread = false, onBusy, onRead, onDenied, onClosed, onAnswered }: {
+export function ReplyControl({ meetup, community, namesOn, compact, held = false, holdUnread = false, onBusy, onRead, inline, onDenied, onClosed, onAnswered }: {
   meetup: ReplyMeetup;
   community: Pick<Community, "id" | "slug">;
   /** Whether Attendee Names is on; off, nothing is said about the member's name. */
@@ -58,14 +70,12 @@ export function ReplyControl({ meetup, community, namesOn, compact, held = false
   holdUnread?: boolean | undefined;
   /** Whether a reply is on its way or being read back, so nothing else changes this Meetup meanwhile. */
   onBusy?: ((busy: boolean) => void) | undefined;
-  /** The Meetup as it is after a reply. A reply can give a series date its own id. */
-  onRead: (detail: MeetupDetail) => void;
   onDenied: () => Promise<void>;
   /** The Meetup turned out to take no more replies. The control then renders nothing. */
   onClosed?: (() => void) | undefined;
   /** Called after an answer is saved, not after a reason alone or a cleared reply. */
   onAnswered?: (() => void) | undefined;
-}) {
+} & ({ inline?: never; onRead: (detail: MeetupDetail) => void } | { inline: InlineReply; onRead?: never })) {
   const [changing, setChanging] = useState(false);
   const [offering, setOffering] = useState(false);
   const [joining, setJoining] = useState<{ answer: Joining; proposalRevision: number; version: number }>();
@@ -94,7 +104,7 @@ export function ReplyControl({ meetup, community, namesOn, compact, held = false
   const opener = useRef<HTMLButtonElement | null>(null);
   const focusNext = useRef<"outcome" | "change">();
   const mounted = useRef(false);
-  useEffect(() => {
+  useLayoutEffect(() => {
     mounted.current = true;
     return () => { mounted.current = false; };
   }, []);
@@ -107,7 +117,12 @@ export function ReplyControl({ meetup, community, namesOn, compact, held = false
   const sameSheetVersion = sheetVersion?.proposalRevision === meetup.proposalRevision && sheetVersion.version === meetup.ownRsvp.version;
   const sheetChanged = !!(compact && changing && !working && !sameSheetVersion);
   const busy = working || held || sheetChanged;
-  const uncertain = action.uncertain || (action.pending && retrying);
+  const uncertain = (inline ? !!inline.retry && !working && !behind : action.uncertain) || (action.pending && retrying);
+  const editing = inline?.editing;
+  useLayoutEffect(() => {
+    editing?.(!!joining || changing);
+    return () => editing?.(false);
+  }, [editing, joining, changing]);
   const asking = !behind && (reply.answer === null || (changing && !compact));
   const reasonsOpen = !behind && reply.answer === "no" && (changing || (offering && (!compact || sameSheetVersion)));
   const settling = useSettling(uncertain ? "uncertain" : behind ? "unread" : asking ? changing ? "change" : "ask" : reasonsOpen ? "reasons" : "saved");
@@ -138,7 +153,22 @@ export function ReplyControl({ meetup, community, namesOn, compact, held = false
     setMessage("");
     // An earlier reply's toast would read as if this one was saved.
     notice("");
-    track(action.write(meetupPath(community.id, meetup.id) + "/rsvp", "PUT", input, (id) => readBack(id, input), refused));
+    if (inline) sendInline({ control, input, key: crypto.randomUUID() });
+    else track(action.write(meetupPath(community.id, meetup.id) + "/rsvp", "PUT", input, (id) => readBack(id, input), refused));
+  }
+
+  function sendInline(attempt: ReplyAttempt) {
+    if (!inline) return;
+    sent.current = attempt;
+    inline.start(attempt);
+    track(action.write(inline.path, "PUT", attempt.input, (id) => readBack(id, attempt.input), refused, { key: attempt.key, settled: inline.settled }));
+  }
+
+  async function read(id: string): Promise<ReplyMeetup> {
+    if (inline) return inline.read();
+    const detail = await api(meetupPath(community.id, id), meetupDetailSchema);
+    if (mounted.current) onRead(detail);
+    return detail;
   }
 
   function track(request: Promise<void> | undefined) {
@@ -152,9 +182,9 @@ export function ReplyControl({ meetup, community, namesOn, compact, held = false
 
   /** `told` says the member already knows this reply was saved, because only reading it back failed. */
   async function readBack(id: string, input: MeetupRsvp, told = false) {
-    let detail: MeetupDetail;
+    let detail: ReplyMeetup;
     try {
-      detail = await api(meetupPath(community.id, id), meetupDetailSchema);
+      detail = await read(id);
     } catch (error) {
       if (!mounted.current) return;
       if (accessDenied(error)) return onDenied();
@@ -167,7 +197,6 @@ export function ReplyControl({ meetup, community, namesOn, compact, held = false
     }
     if (!mounted.current) return;
     setUnread(undefined);
-    onRead(detail);
     close();
     if (!detail.canRsvp) {
       onClosed?.();
@@ -201,9 +230,9 @@ export function ReplyControl({ meetup, community, namesOn, compact, held = false
     action.acknowledge();
     refusal.current = "";
     const input = sent.current?.input;
-    let detail: MeetupDetail;
+    let detail: ReplyMeetup;
     try {
-      detail = await api(meetupPath(community.id, meetup.id), meetupDetailSchema);
+      detail = await read(meetup.id);
     } catch (error) {
       if (!mounted.current) return;
       if (accessDenied(error)) return onDenied();
@@ -211,7 +240,6 @@ export function ReplyControl({ meetup, community, namesOn, compact, held = false
       return;
     }
     if (!mounted.current) return;
-    onRead(detail);
     close();
     if (!detail.canRsvp) onClosed?.();
     else setMessage(detail.proposalRevision === input?.proposalRevision ? replyChangedWords : changedWords);
@@ -245,9 +273,8 @@ export function ReplyControl({ meetup, community, namesOn, compact, held = false
     }
     void reading.run(async () => {
       try {
-        const detail = await api(meetupPath(community.id, meetup.id), meetupDetailSchema);
+        const detail = await read(meetup.id);
         if (!mounted.current) return;
-        onRead(detail);
         if (!detail.canRsvp) onClosed?.();
         else if (detail.proposalRevision !== meetup.proposalRevision || detail.ownRsvp.version !== meetup.ownRsvp.version) {
           focusNext.current = "outcome";
@@ -268,7 +295,7 @@ export function ReplyControl({ meetup, community, namesOn, compact, held = false
   const going = reply.answer === "yes" || reply.answer === "maybe";
   // An online Meetup has no place to change.
   const reasons = meetupDeclineReasonSchema.options.filter((reason) => reason !== "place" || meetup.mode !== "online");
-  const error = Object.values(action.status.fields)[0]?.[0] ?? action.status.message;
+  const error = inline && action.uncertain && !inline.retry ? "" : Object.values(action.status.fields)[0]?.[0] ?? action.status.message;
   const answers = <>
     <div className="reply-question">
       <p id={questionId} tabIndex={-1} ref={(node) => { if (node && !message) outcome.current = node; }}>Can you make it?</p>
@@ -310,7 +337,8 @@ export function ReplyControl({ meetup, community, namesOn, compact, held = false
           if (working || held || inFlight.current) return;
           setRetrying(true);
           setRetries((count) => count + 1);
-          track(action.retry());
+          if (inline?.retry) sendInline(inline.retry);
+          else track(action.retry());
         }}>Try again</Button>
     </div>;
   return <div ref={root} className="reply" aria-busy={working} data-settling={settling ? "" : undefined} data-release-editing={working || uncertain || undefined}>
@@ -324,7 +352,7 @@ export function ReplyControl({ meetup, community, namesOn, compact, held = false
             <p className="meta">
               {compact && reply.answer === "yes" && compact.othersGoing > 0 && <span>with {compact.othersGoing} {compact.othersGoing === 1 ? "other" : "others"}</span>}
               {!compact && going && meetup.mode === "hybrid" && reply.participationMode && <span>{modeLabels[reply.participationMode]}</span>}
-              {going && namesOn && <span>
+              {going && namesOn && !(inline && behind) && <span>
                 {compact ? meetup.ownAttendanceShown ? "Name shown." : "Name hidden."
                   : meetup.ownAttendanceShown ? "Your name is on the attendee list." : "Your name is hidden from the attendee list."}{" "}
                 <Link to="/c/$slug/profile" params={{ slug: community.slug }} hash="privacy">Privacy settings</Link>
@@ -354,7 +382,7 @@ export function ReplyControl({ meetup, community, namesOn, compact, held = false
         </>}
       </div>
     </Sheet>}
-    {joining && <JoinSheet answer={joining.answer} saved={meetup.ownRsvp.participationMode} opener={opener}
+    {joining && <JoinSheet held={held} answer={joining.answer} saved={meetup.ownRsvp.participationMode} opener={opener}
       changed={joining.proposalRevision !== meetup.proposalRevision || joining.version !== meetup.ownRsvp.version || meetup.mode !== "hybrid"}
       onClose={() => setJoining(undefined)} onSave={(participationMode) => {
         setJoining(undefined);
@@ -366,7 +394,8 @@ export function ReplyControl({ meetup, community, namesOn, compact, held = false
 const joinModes = ["in-person", "online"] as const;
 
 /** Asks how a member will join a hybrid Meetup. Closing it saves nothing. */
-function JoinSheet({ answer, saved, changed, opener, onClose, onSave }: {
+function JoinSheet({ answer, saved, changed, held, opener, onClose, onSave }: {
+  held: boolean;
   answer: Joining;
   saved: MeetupRsvp["participationMode"];
   /** The Meetup or the reply changed since the sheet opened. */
@@ -380,7 +409,7 @@ function JoinSheet({ answer, saved, changed, opener, onClose, onSave }: {
   const settling = useSettling("open", "");
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (changed) return;
+    if (changed || held) return;
     if (mode) onSave(mode);
     else setMissing(true);
   }
@@ -397,7 +426,7 @@ function JoinSheet({ answer, saved, changed, opener, onClose, onSave }: {
         </label>)}
       </fieldset>
       <InlineError>{changed ? changedWords : missing && "Choose how you’ll join."}</InlineError>
-      <div className="dialog-actions"><Button type="submit" disabled={changed}>Save</Button></div>
+      <div className="dialog-actions"><Button type="submit" disabled={changed || held}>Save</Button></div>
     </form>
   </Sheet>;
 }

@@ -19,7 +19,7 @@ const dashboardCommunityShape = {
 };
 
 const dashboardReplySchema = sharedMeetupViewerSchema.pick({ proposalRevision: true, replyVersion: true, canRsvp: true }).extend({
-  memberId: z.uuid(), mode: meetupSummarySchema.shape.mode, namesOn: z.boolean(),
+  claim: z.string().regex(/^[a-f0-9]{64}$/), mode: meetupSummarySchema.shape.mode, namesOn: z.boolean(),
 }).strict();
 
 /** The optional fields, here and in the totals below, are absent only from a server older than the page. The server always sends them, and `viewerIsOrganizer` when it is true. */

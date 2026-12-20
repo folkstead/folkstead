@@ -116,6 +116,26 @@ test("a one-tap reply is sent once, retried as itself, and never resent over a c
     await expect(reply.getByText("You said maybe", { exact: true })).toBeVisible();
     expect(sent).toHaveLength(7);
     expect((await read()).ownRsvp.answer).toBe("maybe");
+    // The dashboard also writes against both versions, and never sends a stale answer over a moved proposal.
+    const next = await page.request.post(api, { headers: headers(page), data: { ...plan, title: "Garden walk" } });
+    const walk = meetupWriteResultSchema.parse(await next.json());
+    await mae.goto("/communities/dashboard");
+    await mae.getByRole("button", { name: /^Needs reply/ }).click();
+    const row = mae.getByRole("group", { name: "Reply to Garden walk in Reply Garden" });
+    const attempts: Request[] = [];
+    await mae.route("**/dashboard-reply/*", async (route) => {
+      if (route.request().method() === "PUT") {
+        attempts.push(route.request());
+        expect((await page.request.patch(api + "/" + walk.id, { headers: headers(page),
+          data: { ...plan, title: "Garden walk", localStart: "2040-06-09T10:00", expectedVersion: 1 } })).status()).toBe(200);
+      }
+      await route.continue();
+    });
+    await row.getByRole("button", { name: "Yes" }).dblclick();
+    await expect(row.getByText("Can you make it?")).toBeVisible();
+    await expect(mae.locator(".agenda-time")).toHaveAttribute("datetime", "2040-06-09T10:00:00.000Z");
+    expect(attempts).toHaveLength(1);
+    expect(meetupDetailSchema.parse(await (await mae.request.get(api + "/" + walk.id)).json()).ownRsvp.answer).toBeNull();
     expect(errors).toEqual([]);
   } finally {
     await other.close();

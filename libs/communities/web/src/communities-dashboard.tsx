@@ -1,10 +1,13 @@
 import { Link, useRouter } from "@tanstack/react-router";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { accountChangedCode } from "@folkstead/contracts/account";
 import { communitiesDashboardSchema, dashboardMeetupLimit } from "#communities/contracts";
-import type { CommunitiesDashboard } from "#communities/contracts";
+import type { CommunitiesDashboard, DashboardMeetup } from "#communities/contracts";
 import { Button, ChevronIcon, EmptyState, InlineError, PageHeader, SectionHeading, Skeleton, SkeletonList, SkeletonRegion, UnreadCount } from "@folkstead/ui/controls";
 import { usePhone } from "@folkstead/ui/media-query";
-import { Agenda, AgendaSkeleton, api, ApiError, CommunityMark, communityLogo, rememberCount, sessionSchema, skeletonCount } from "#platform/web";
+import { Agenda, AgendaSkeleton, api, ApiError, useOnDemand, CommunityMark, communityLogo, rememberCount, sessionSchema, skeletonCount } from "#platform/web";
+import { useDashboardReplies } from "./dashboard-replies";
+import type { DashboardControl } from "./dashboard-replies";
 import { mergeUnread, mergeWeek, weekTotals } from "./your-week";
 import { agendaRow, weekCounts, WeekSummary } from "./week-parts";
 
@@ -46,12 +49,12 @@ function ViewSwitch({ view, data, phone, onChange }: { view: View; data: Communi
   );
 }
 
-function WeekAgenda({ data, replies }: { data: CommunitiesDashboard; replies: boolean }) {
+function WeekAgenda({ data, replies, actions }: { data: CommunitiesDashboard; replies: DashboardMeetup[] | undefined; actions: (row: DashboardMeetup) => React.ReactNode }) {
   if (replies) {
     const total = weekTotals(data).needsReply;
-    if (data.needsReply.length === 0) return <EmptyState title="No replies needed" headingLevel={3}>Meetups that need your answer show here.</EmptyState>;
+    if (replies.length === 0) return <EmptyState title="No replies needed" headingLevel={3}>Meetups that need your answer show here.</EmptyState>;
     return <>
-      <Agenda rows={data.needsReply.map((meetup) => agendaRow({ meetup, needsReply: true }))} />
+      <Agenda rows={replies.map((meetup) => ({ ...agendaRow({ meetup, needsReply: !meetup.ownAnswer }), id: meetup.communityId + ":" + meetup.id, actions: actions(meetup) }))} />
       {total > data.needsReply.length && <p className="hint dashboard-cut">Showing the next {data.needsReply.length} of {total}. More appear as you reply.</p>}
     </>;
   }
@@ -101,13 +104,15 @@ function UnreadSection({ data, busy }: {
   );
 }
 
-export function CommunitiesDashboardPage({ accountId }: { accountId: string }) {
+export function CommunitiesDashboardPage({ accountId, reply }: { accountId: string; reply: DashboardControl | undefined }) {
+  const { hide, recheck, rows, actions } = useDashboardReplies();
   const router = useRouter();
   const phone = usePhone();
   const [chosenView, setView] = useState<View>("agenda");
   const [load, setLoad] = useState<DashboardLoad>({ status: "loading" });
   const request = useRef<AbortController | undefined>(undefined);
   const refresh = useCallback(async (scope: "initial" | "refresh" | "retry" = "refresh") => {
+    if (document.visibilityState === "hidden") return;
     request.current?.abort();
     const controller = new AbortController();
     request.current = controller;
@@ -118,6 +123,7 @@ export function CommunitiesDashboardPage({ accountId }: { accountId: string }) {
 
     async function invalidateSession() {
       controller.abort();
+      hide(true);
       setLoad({ status: "error" });
       await router.invalidate();
     }
@@ -133,18 +139,31 @@ export function CommunitiesDashboardPage({ accountId }: { accountId: string }) {
       }
       const data = await api(dashboardPath, communitiesDashboardSchema, { signal: controller.signal, cache: "no-store" });
       if (!isCurrent()) return;
+      const reconcile = await recheck(controller.signal);
+      if (!isCurrent()) return;
+      data.needsReply = reconcile(data.needsReply);
+      const focused = document.activeElement?.closest(".agenda-rows > li");
+      if (focused) requestAnimationFrame(() => {
+        if (!focused.isConnected && document.activeElement === document.body && isCurrent()) {
+          document.querySelector<HTMLElement>(".dashboard-views [aria-pressed=true]")?.focus({ preventScroll: true });
+        }
+      });
       rememberCount("your-week", undefined, mergeWeek(data).meetups.length);
       rememberCount("dashboard-unread", undefined, mergeUnread(data).length);
       setLoad({ status: "ready", data });
     } catch (error) {
       if (!isCurrent()) return;
-      if (error instanceof ApiError && error.status === 401) {
+      if (error instanceof ApiError && error.code === accountChangedCode) {
+        // The account guard is already reloading this tab.
+        hide(true);
+        setLoad({ status: "loading" });
+      } else if (error instanceof ApiError && error.status === 401) {
         await invalidateSession();
       } else {
         setLoad((previous) => "data" in previous ? { status: "outdated", data: previous.data } : { status: "error" });
       }
     }
-  }, [accountId, router]);
+  }, [accountId, router, hide, recheck]);
 
   useEffect(() => {
     let focused = document.hasFocus() && document.visibilityState === "visible";
@@ -158,10 +177,11 @@ export function CommunitiesDashboardPage({ accountId }: { accountId: string }) {
     }
     function onVisibilityChange() {
       if (document.visibilityState === "visible") {
-        if (document.hasFocus()) onFocus();
+        onFocus();
       } else {
         onBlur();
         request.current?.abort();
+        hide();
         setLoad({ status: "loading" });
       }
     }
@@ -175,12 +195,18 @@ export function CommunitiesDashboardPage({ accountId }: { accountId: string }) {
       document.removeEventListener("visibilitychange", onVisibilityChange);
       request.current?.abort();
     };
-  }, [refresh]);
+  }, [refresh, hide]);
 
   const holding = load.status === "loading";
   const data = loadedData(load);
   const refreshing = load.status === "refreshing";
   const view = chosenView === "unread" && !phone ? "agenda" : chosenView;
+  const Control = useOnDemand(view === "needs-reply" && data ? reply : undefined, data);
+  async function denied() {
+    hide();
+    setLoad({ status: "loading" });
+    await refresh();
+  }
   return (
     <>
       <PageHeader title="Communities Dashboard" back={{ label: "Your Communities", link: <Link to="/communities" /> }}
@@ -208,7 +234,8 @@ export function CommunitiesDashboardPage({ accountId }: { accountId: string }) {
       {(holding || data?.hasCommunities) && <div className="dashboard-grid">
         <ViewSwitch view={view} data={data} phone={phone} onChange={setView} />
         {view !== "unread" && <section className="dashboard-week" aria-labelledby="your-week" aria-busy={refreshing || undefined} aria-hidden={holding || undefined}>
-          {data ? <WeekAgenda data={data} replies={view === "needs-reply"} />
+          {data ? <WeekAgenda data={data} replies={view === "needs-reply" ? rows(data.needsReply) : undefined}
+            actions={(row) => actions(row, Control, load.status !== "ready", () => void refresh(), denied)} />
             : <AgendaSkeleton label="Loading your week" count={skeletonCount("your-week", undefined, dashboardMeetupLimit)} />}
         </section>}
         {view !== "needs-reply" || !phone ? <div aria-hidden={holding || undefined}><UnreadSection data={data} busy={refreshing} /></div> : null}

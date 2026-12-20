@@ -2,13 +2,14 @@ import { createRoute } from "@tanstack/react-router";
 import { useContext } from "react";
 import { NoticeContext } from "#platform/web";
 import type { OwnRouter, SecureParent } from "#platform/web";
+import type { DashboardControl } from "./dashboard-replies";
 import { CommunitiesDashboardPage } from "./communities-dashboard";
 import { readCommunities } from "./communities-data";
 import { CommunitiesPage } from "./communities-page";
 import { CreateCommunityPage } from "./create-community";
 
 /** Your Communities, the Communities Dashboard, and Create a community, under the app's signed-in route. */
-export function communitiesRoutes(secure: SecureParent) {
+export function communitiesRoutes(secure: SecureParent, reply?: DashboardControl) {
   const communities = createRoute({
     getParentRoute: () => secure,
     path: "/communities",
@@ -24,7 +25,7 @@ export function communitiesRoutes(secure: SecureParent) {
     path: "/communities/dashboard",
     component: function Dashboard() {
       const { session } = communitiesDashboard.useRouteContext<OwnRouter<typeof communitiesDashboard>>();
-      return <CommunitiesDashboardPage key={session.id} accountId={session.id} />;
+      return <CommunitiesDashboardPage key={session.id} accountId={session.id} reply={reply} />;
     },
   });
 
