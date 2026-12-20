@@ -308,6 +308,7 @@ it("shows updates to the member's meetups on Home", async () => {
   await visit("/c/sunday-table/home");
   const section = element(updatesSection, HTMLElement);
   expect(section.querySelector("h2")?.textContent).toBe("Changes to Your Meetups");
+  expect(section.querySelector(".section-heading-count .sr-only")?.textContent).toBe("2 changes");
   const [updated, removed] = Array.from(section.querySelectorAll("article"));
   const href = "/c/sunday-table/meetups/" + rescheduled.meetupId;
   expect(updated?.getAttribute("data-tone")).toBe("info");
@@ -338,6 +339,7 @@ it("tells a member whose Yes carried over that it still stands", async () => {
   await visit("/c/sunday-table/home");
   const section = element(updatesSection, HTMLElement);
   expect(section.textContent).toContain("Your Yes still stands.");
+  expect(section.querySelector(".section-heading-count .sr-only")?.textContent).toBe("1 change");
   expect(section.textContent).not.toContain("No new RSVP is needed.");
   expect(section.textContent).not.toContain("Reply again");
 });
@@ -532,7 +534,7 @@ it("collapses only adjacent activity of the same kind on the same local day and 
     ({ kind: "meetup", key, meetupId: activityId, createdAt: local(day, hour), title: "Meetup " + key });
   const items = [
     meetup("A", 6, 16), meetup("B", 6, 15),
-    { kind: "announcement", key: "announcement", messageId: activityId, createdAt: local(6, 14), authorName: "Sam" } as const,
+    { kind: "announcement", key: "announcement", messageId: activityId, createdAt: local(6, 14), authorName: "Sam", excerpt: null } as const,
     meetup("C", 6, 13), meetup("D", 5, 12),
   ];
   mockApi((path) => Response.json(path === "/api/communities/" + first.slug ? first : home(emptyPriorities, noUnread, items)));
@@ -556,7 +558,7 @@ it("links each recent activity row to its source, below the member's own priorit
     [`/c/sunday-table/meetups/quick-invites/${activityId}`, "Coffee?", "Sam asked who’s free"],
     [`/c/sunday-table/meetups/${activityId}`, "Potluck", "Sam and 2 others are going"],
     [`/c/sunday-table/meetups/${activityId}`, "Last walk", "Ana said yes"],
-    [`/c/sunday-table/chat/announcements?message=${activityId}`, "Sam posted an announcement", undefined],
+    [`/c/sunday-table/chat/announcements?message=${activityId}`, "Sam posted an announcement", "Seed swap on Friday"],
     [`/c/sunday-table/chat/announcements?message=${activityId}`, "Ana posted an announcement", undefined],
     [`/c/sunday-table/chat?message=${activityId}`, "Congratulations, Sam!", "1 year since their Garden start"],
     [`/c/sunday-table/members/${activityId}`, "Sam joined", undefined],

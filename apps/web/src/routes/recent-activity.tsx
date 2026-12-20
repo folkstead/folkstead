@@ -37,7 +37,7 @@ function ActivityLink({ item, slug }: { item: CommunityActivityItem; slug: strin
   switch (item.kind) {
     case "announcement":
       return <Link to="/c/$slug/chat/announcements" params={{ slug }} search={{ message: item.messageId }}>
-        <Posted item={item} title={item.authorName + " posted an announcement"} label="Announcement" />
+        <Posted item={item} title={item.authorName + " posted an announcement"} detail={item.excerpt} label="Announcement" />
       </Link>;
     case "member-joined":
       return <Link to="/c/$slug/members/$membershipId" params={{ slug, membershipId: item.memberId }}>

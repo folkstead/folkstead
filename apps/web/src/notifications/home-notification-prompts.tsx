@@ -47,7 +47,11 @@ export function HomeNotificationPrompts({ communityId, restoreFocus, onInitialCh
         }
       });
     };
-    const initial = window.setTimeout(refresh, 0);
+    const initial = browserPushAvailability() === "available" ? window.setTimeout(refresh, 0) : undefined;
+    if (initial === undefined) {
+      initialChecked = true;
+      onInitialCheck();
+    }
     const interval = window.setInterval(refresh, 60_000);
     window.addEventListener("focus", refresh, { signal });
     document.addEventListener("visibilitychange", refresh, { signal });

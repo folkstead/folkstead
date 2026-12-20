@@ -41,7 +41,7 @@ for (const width of [320, 390]) {
       const rows = activity(member).getByRole("listitem");
       await expect(rows).toHaveCount(4);
       await expect(rows.nth(0)).toContainText("Olive Organizer posted an announcement");
-      await expect(rows.nth(0)).not.toContainText("Gate code");
+      await expect(rows.nth(0)).toContainText("Gate code changes on");
       await expect(rows.nth(1)).toContainText("Sketch together");
       await expect(rows.nth(2)).toContainText("Alex Member joined");
       await expect(rows.nth(3)).toContainText(title);

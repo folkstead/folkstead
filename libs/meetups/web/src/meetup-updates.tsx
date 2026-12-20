@@ -34,7 +34,9 @@ export function MeetupUpdates({ community, notices, focusFallback, onChanged, on
   return (
     <section className="community-home-updates" aria-labelledby="community-home-updates">
       <div>
-        <SectionHeading count={{ value: current.length, label: "changes" }}><h2 id="community-home-updates" tabIndex={-1} ref={heading}>Changes to Your Meetups</h2></SectionHeading>
+        <SectionHeading count={{ value: current.length, label: `${current.length} ${current.length === 1 ? "change" : "changes"}` }}>
+          <h2 id="community-home-updates" tabIndex={-1} ref={heading}>Changes to Your Meetups</h2>
+        </SectionHeading>
       </div>
       <div className="panel home-change-list">{(expanded ? current : current.slice(0, homeLimit)).map((notice, index) => (
         <div key={noticeKey(notice)} ref={index === homeLimit ? firstExtra : undefined}>

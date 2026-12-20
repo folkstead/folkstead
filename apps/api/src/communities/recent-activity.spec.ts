@@ -133,7 +133,7 @@ it("lists each kind newest first with only what its row needs", async () => {
     { kind: "quick-invite", key: "quick-invite-" + world.invited.id, createdAt: world.posted.createdAt.toISOString(), inviteId: world.invited.id, title: "Coffee?", organizerName: "Sam", startAt: world.invited.startAt.toISOString() },
     { kind: "attendance", key: "attendance-" + world.planned.id, createdAt: world.replied.createdAt.toISOString(), meetupId: world.planned.id, title: "Garden walk", memberName: "Sam", otherCount: 0, startAt: world.planned.startAt.toISOString() },
     { kind: "celebration", key: "chat-" + world.celebrated.id, createdAt: world.celebrated.createdAt.toISOString(), messageId: world.celebrated.id, memberName: "Sam", milestone: { unit: "year", count: 1 }, fieldName: "Garden start" },
-    { kind: "announcement", key: "chat-" + world.announcement.id, createdAt: world.announcement.createdAt.toISOString(), messageId: world.announcement.id, authorName: "Sam" },
+    { kind: "announcement", key: "chat-" + world.announcement.id, createdAt: world.announcement.createdAt.toISOString(), messageId: world.announcement.id, authorName: "Sam", excerpt: "Seed swap on Friday" },
     { kind: "member-joined", key: "chat-" + world.joined.id, createdAt: world.joined.createdAt.toISOString(), memberId: world.samId, memberName: "Sam" },
     { kind: "meetup", key: "meetup-" + world.planned.id, createdAt: world.planned.createdAt.toISOString(), meetupId: world.planned.id, title: "Garden walk" },
     { kind: "activity-idea", key: "activity-idea-" + world.idea.id, createdAt: world.idea.createdAt.toISOString(), ideaId: world.idea.id, title: "Sketch together", authorName: "Sam" },
@@ -176,13 +176,15 @@ it("leaves out what is older than 30 days", async () => {
   expect(kinds(await activity(communityId))).toEqual(["attendance", "announcement"]);
 });
 
-it("lists announcements with and without text and keeps their contents out of Home", async () => {
-  const { communityId, announce } = await openWorld("Announcement privacy");
-  announce("**Keep these words in the feed**", ago(minute));
+it("shortens an announcement to 160 characters of plain text, and keeps one without text", async () => {
+  const { communityId, announce } = await openWorld("Excerpts");
+  announce("**" + "word ".repeat(60).trim() + "**", ago(minute));
   announce(null, ago(2 * minute));
-  const announcements = of(await activity(communityId), "announcement");
-  expect(announcements).toHaveLength(2);
-  for (const item of announcements) expect(item).not.toHaveProperty("excerpt");
+  const [long, empty] = of(await activity(communityId), "announcement");
+  expect(long?.excerpt?.length).toBeGreaterThan(150);
+  expect(long?.excerpt?.length).toBeLessThanOrEqual(160);
+  expect(long?.excerpt).toMatch(/^word word/);
+  expect(empty?.excerpt).toBeNull();
 });
 
 it("follows each feature's switch, off and on again", async () => {
@@ -226,7 +228,7 @@ it("drops a removed announcement and a celebration whose member withdrew consent
     cookie: owner.cookie, headers: { "idempotency-key": randomUUID() }, json: { body: "Posted by mistake" },
   })).status).toBe(201);
   const [announcement] = of(await activity(communityId), "announcement");
-  expect(announcement?.messageId).toBeDefined();
+  expect(announcement?.excerpt).toBe("Posted by mistake");
   expect(kinds(await activity(communityId))).toEqual(["announcement", "celebration"]);
   expect((await app.request(`/api/communities/${communityId}/chat/announcements/messages/${announcement?.messageId}`, {
     cookie: owner.cookie, method: "DELETE", json: { expectedVersion: 1, operationKey: randomUUID() },

@@ -49,8 +49,8 @@ choosing whether to build Slice 4.
   [Activity selection](https://github.com/octadecimal/virtue-crew/blob/59f08a4f1139973cdc8a1db63acb170598594282/server/src/home.ts#L24-L88)
 
 [Mobile redesign, Slice 6](mobile-redesign.md#slice-6-community-home) supersedes
-the order, Home's unread and change labels, the link to all changes in Meetups,
-and the announcement excerpts in this plan. Home lets members answer the first
+the order, Home's unread and change labels, and the link to all changes in Meetups.
+Home lets members answer the first
 invitation and expand Meetup changes and Recent Activity in place.
 
 ## Slice 1 — Home and Meetup Priorities

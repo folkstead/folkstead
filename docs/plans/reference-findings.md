@@ -154,7 +154,8 @@ puts the next meetup, pending replies, reminders, unread counts, and community
 activity on the same page. Folkstead keeps those entry points within the active
 community. The first invitation takes priority and can be answered in place.
 Changes and recent activity expand on Home, and unread rows only show the feed
-and its count. Activity lists announcement authors and links to the feed.
+and its count. Activity lists announcement authors, bounded public excerpts,
+and links to the feed.
 
 At phone width, answer the first invitation, check that it stays through a
 live update, then leave Home and return to see the next invitation. Expand

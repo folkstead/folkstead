@@ -1,5 +1,4 @@
 import { Link } from "@tanstack/react-router";
-import { useState } from "react";
 import { hasFeature } from "@folkstead/contracts/features";
 import type { Community } from "@folkstead/contracts/community";
 import type { MeetupDetail, MeetupReplyPriority } from "@folkstead/contracts/meetup";
@@ -36,9 +35,8 @@ export function NeedsReplyFeature({ community, entry, saved, headingId, onRead, 
   onBusy: (busy: boolean) => void;
   onClosed: () => void;
 }) {
-  const [read, setRead] = useState<MeetupDetail | undefined>(saved);
-  const meetup = read ?? replyTarget(entry);
-  const { id, startAt, title, location, mode, organizerDisplayName, durationMinutes } = read ?? entry;
+  const meetup = saved ?? replyTarget(entry);
+  const { id, startAt, title, location, mode, organizerDisplayName, durationMinutes } = saved ?? entry;
   const modeLabel = mode === "hybrid" ? "Hybrid" : mode === "online" ? "Online" : mode === "in-person" ? "In person" : undefined;
   return <article className="panel featured-surface stack-tight">
     <div className="home-meetup-lead">
@@ -57,9 +55,6 @@ export function NeedsReplyFeature({ community, entry, saved, headingId, onRead, 
       onBusy={onBusy} onClosed={onClosed} onDenied={() => {
         onDenied();
         return Promise.resolve();
-      }} onRead={(detail) => {
-        setRead(detail);
-        onRead(detail);
-      }} />}
+      }} onRead={onRead} />}
   </article>;
 }

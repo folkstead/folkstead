@@ -4,7 +4,12 @@ import type { MeetupDetail, MeetupReplyPriority } from "@folkstead/contracts/mee
 export interface HomeReplyVisit {
   entry: MeetupReplyPriority;
   detail: MeetupDetail;
+  pinned: boolean;
 }
 
 /** Home owns the visit so an access check can close a sheet without forgetting a saved answer. */
-export const HomeReplyVisitContext = createContext<{ current: HomeReplyVisit | undefined } | undefined>(undefined);
+export interface HomeReplyMemory {
+  current: HomeReplyVisit | undefined;
+  excluded: Set<string>;
+}
+export const HomeReplyVisitContext = createContext<HomeReplyMemory | undefined>(undefined);

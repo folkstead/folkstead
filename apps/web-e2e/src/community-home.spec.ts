@@ -108,6 +108,8 @@ test("Home shows this community's unread feeds, leaves read positions alone, and
   await expect(rows.announcements).toHaveAccessibleDescription("2 unread announcements");
   await expect(rows.chat).toHaveAttribute("href", `/c/${garden.slug}/chat`);
   await expect(rows.chat).toHaveAccessibleDescription("1 unread message");
+  await expect(rows.region).not.toContainText("Second garden announcement");
+  await expect(rows.region).not.toContainText("A garden chat message");
   for (const link of [rows.announcements, rows.chat]) {
     expect((await link.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
   }

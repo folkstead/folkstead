@@ -465,7 +465,7 @@ need the same thing.
 - Home uses one feature surface for the first invitation or Next Meetup, with
   a date tile. More invitations use agenda rows. Changes and activity expand
   in place and move focus to the first newly visible row. Show unread counts
-  and announcement author names without quoting messages.
+  and keep public announcement excerpts in Recent Activity.
 - Name the page for its destination. Put the community name in the eyebrow.
   Use the description for what the member can do on the page, not for
   content shown elsewhere. Make the item title easy to find and give the next

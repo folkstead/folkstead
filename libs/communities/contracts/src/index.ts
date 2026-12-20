@@ -61,6 +61,7 @@ export const communitiesOverviewSchema = z.array(z.strictObject({
 
 export const communityActivityLimit = 30;
 export const communityActivityWindowMs = 30 * 24 * 60 * 60 * 1_000;
+export const announcementExcerptLength = 160;
 
 const activityShape = {
   /** Names the source item, so it is unique in the list and settles the order of items from the same moment. */
@@ -71,7 +72,8 @@ const activityShape = {
 
 /** One row of Home's Recent Activity, with only what the row shows and the id its link needs. */
 export const communityActivityItemSchema = z.discriminatedUnion("kind", [
-  z.strictObject({ ...activityShape, kind: z.literal("announcement"), messageId: z.uuid(), authorName: z.string(), excerpt: z.string().nullable().optional() }),
+  /** `excerpt` is plain text, and null for an announcement without text. */
+  z.strictObject({ ...activityShape, kind: z.literal("announcement"), messageId: z.uuid(), authorName: z.string(), excerpt: z.string().max(announcementExcerptLength).nullable() }),
   z.strictObject({ ...activityShape, kind: z.literal("member-joined"), memberId: z.uuid(), memberName: z.string() }),
   z.strictObject({ ...activityShape, kind: z.literal("celebration"), messageId: z.uuid(), memberName: z.string(), milestone: celebrationMilestoneSchema, fieldName: z.string() }),
   z.strictObject({ ...activityShape, kind: z.literal("meetup"), meetupId: z.uuid(), title: z.string() }),

@@ -295,7 +295,7 @@ Rules:
   access rechecks. An access recheck closes any unsaved reply sheet.
 - On Home, change notices expand and dismiss in place. Recent Activity groups adjacent items of selected types from the same local day. Focus the
   first newly visible row on expansion.
-- Unread shows only positive counts. Announcement activity links to the post and names its author.
+- Unread shows only positive counts. Announcement activity links to the post and includes its author and a bounded public excerpt.
 
 ### Slice 7: Meetups page
 

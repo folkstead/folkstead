@@ -89,7 +89,7 @@ test("an open Home shows announcements, Meetups, and recent activity as they hap
     await expect(activity).toContainText("Mae joined");
     await create("chat/announcements/messages", { body: "Garden day on Saturday" });
     await expect(activity.getByRole("link", { name: /posted an announcement/ })).toBeVisible();
-    await expect(activity).not.toContainText("Garden day on Saturday");
+    await expect(activity).toContainText("Garden day on Saturday");
     await expect(mae.getByRole("region", { name: "Unread", exact: true })).toContainText("1");
 
     const meetup = await create("meetups", {
