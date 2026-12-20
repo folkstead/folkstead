@@ -116,7 +116,7 @@ at the very bottom with no tray, and "Share in Community Chat" is the most promi
 
 ## Meetup page and reply
 
-[Changing a saved reply](../assets/mobile-critique/reply-change.png)
+[Before answering](../assets/mobile-critique/meetup-confirmed.png) · [Changing a saved reply](../assets/mobile-critique/reply-change.png)
 
 - "Needs your reply", "Can you make it?", and "Awaiting your reply" say one thing three times. Keep the question.
 - Yes is filled before the member answers and when it is the saved answer, so the Change tray cannot show which is selected. Start all three as
@@ -131,6 +131,8 @@ at the very bottom with no tray, and "Share in Community Chat" is the most promi
 - The tile and the facts card both give the date. On Home's card the meta line repeats it too.
 
 ## Forms
+
+[Quick Invite](../assets/mobile-critique/quick-invite-new.png) · [Usual Times](../assets/mobile-critique/usual-times.png)
 
 - A Quick Invite's tray summary says only "In person" and offers Cancel beside the back link. A date picker is heavy for something within 24 hours.
   Offer times such as "In 30 min" and "Tonight".
