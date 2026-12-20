@@ -14,7 +14,7 @@ const placePages = [
   "/c/$slug/chat", "/c/$slug/chat/announcements", "/c/$slug/chat/messages", "/c/$slug/chat/messages/new", "/c/$slug/chat/messages/$conversationId",
 ];
 const brandPages = ["/communities", "/invitations/$token", "/dev/demo", "/dev/inbox"];
-const signedOutPages = ["/sign-in", "/sign-up", "/forgot-password", "/reset-password"];
+const signedOutPages = ["/sign-in", "/sign-up", "/forgot-password", "/reset-password", "/terms", "/privacy", "/account-deletion"];
 /** Addresses that show no page of their own. */
 const redirects = ["/", "/staff", "/c/$slug/welcome", "/c/$slug/invitations", "/c/$slug/settings/profile-dates"];
 /** The frame around a community's pages. Nothing links to it, and it draws the place bar with no page inside. */

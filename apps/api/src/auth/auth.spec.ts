@@ -65,8 +65,15 @@ describe("platform authentication through HTTP", () => {
   }
 
   function signup(email: string) {
-    return request("/api/auth/sign-up/email", { body: { email, password, name: "Test account", status: "suspended" } });
+    return request("/api/auth/sign-up/email", { body: { email, password, name: "Test account", status: "suspended", ageConfirmed: true } });
   }
+
+  it.each([{}, { ageConfirmed: false }, { ageConfirmed: "true" }])("requires explicit age confirmation at email signup (%j)", async (confirmation) => {
+    const email = "missing-age-confirmation@example.test";
+    const response = await request("/api/auth/sign-up/email", { body: { email, password, name: "Test account", ...confirmation } });
+    expect(response.status).toBe(400);
+    expect(runtime.db.select().from(user).where(eq(user.email, email)).get()).toBeUndefined();
+  });
 
   function signin(email: string, suppliedPassword = password) {
     return request("/api/auth/sign-in/email", { body: { email, password: suppliedPassword } });

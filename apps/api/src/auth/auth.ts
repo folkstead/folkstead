@@ -13,6 +13,7 @@ import { findActivePlatformAccount, isPlaceholderEmail } from "#platform/api";
 import type { MailService } from "#platform/api";
 import { signInMethods } from "./sign-in-methods.js";
 import { communityPasswordRecovery } from "./community-password-reset.js";
+import { ageConfirmationError } from "../../../../libs/contracts/src/legal.js";
 
 export const cloudflareClientAddressHeader = "cf-connecting-ip";
 
@@ -85,6 +86,9 @@ export function createAuth(
           }
         }
         const body: unknown = ctx.body;
+        if (ctx.path === "/sign-up/email" && !z.object({ ageConfirmed: z.literal(true) }).safeParse(body).success) {
+          throw new APIError("BAD_REQUEST", { code: "AGE_CONFIRMATION_REQUIRED", message: ageConfirmationError });
+        }
         const email = typeof body === "object" && body !== null && "email" in body ? body.email : undefined;
         if (typeof email === "string" && isPlaceholderEmail(email)) {
           if (ctx.path === "/sign-up/email") {

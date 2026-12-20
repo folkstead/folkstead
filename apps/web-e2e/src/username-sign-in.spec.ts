@@ -23,6 +23,7 @@ async function inviteWithoutEmail(owner: Page, slug: string) {
 async function fillEnrollment(member: Page, username: string, displayName: string) {
   await member.getByLabel("Username", { exact: true }).fill(username);
   await member.getByLabel("Password", { exact: true }).fill(password);
+  await member.getByRole("checkbox", { name: "I’m 18 or older" }).check();
   await member.getByLabel("Your name here", { exact: true }).fill(displayName);
   await member.getByRole("checkbox", { name: "I agree to these community guidelines." }).check();
 }

@@ -310,7 +310,7 @@ Source: `client/src/help-content.tsx`, `client/src/privacy-policy.tsx`,
 | ID | Virtue Crew capability | Folkstead today | State | Gap or next step |
 | --- | --- | --- | --- | --- |
 | L1 | Help and FAQ by topic | Shared signed-in FAQ with six topics and permanent answer links, plus community-authored questions for active members | Done | [Shared Help](help-and-community-pages.md#slice-1--help) and [community questions](help-and-community-pages.md#slice-2--questions-from-the-owner) (decision 9) |
-| L2 | Privacy policy, terms, and account deletion pages, readable signed out | None | Missing | [Accounts](accounts-and-owner-access.md#terms-privacy-and-account-deletion) Slice 1. A launch prerequisite in any case |
+| L2 | Privacy policy, terms, and account deletion pages, readable signed out | Public Terms, Privacy Policy, and account deletion instructions from sign-in, signup, and the Account menu | Done | [Accounts](accounts-and-owner-access.md#slice-1--terms-privacy-and-deletion-pages) Slice 1 |
 | L3 | A page showing the crew's expenses | Owners can publish expenses as a members-only plain-text page | Done | [Community pages](help-and-community-pages.md#slice-3--community-pages) (decision 9) |
 | L4 | Beta notice and tagline | None | Not needed | Community wording, if wanted |
 

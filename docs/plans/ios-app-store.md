@@ -127,6 +127,12 @@ pre-submission checklist in one place.
 | [Community Admin Slice 4 · Ownership transfer](community-admin.md#slice-4--ownership-transfer) and a community closure slice (not yet written) | 5.1.1(v) | Anyone can create a community, and Accounts Slice 3 blocks sole owners from deleting their account until they transfer or close it; closure's 30-day read-only period must not silently stall account deletion (either allow immediate deletion after closing or disclose the delay and confirm completion) |
 | [Community email Slice 3 · Sign in with Google](community-email-policy.md#slice-3--sign-in-with-google) | 4.8 | Not required for launch, but exposing Google Sign-In on iOS triggers Guideline 4.8 (see Slice 5 below) |
 
+Public listing URLs for the Folkstead release:
+
+- [Terms of Service](https://folkstead.app/terms)
+- [Privacy Policy](https://folkstead.app/privacy)
+- [How to Delete Your Account](https://folkstead.app/account-deletion)
+
 ## Slices
 
 Each slice is its own PR and requires explicit authorization before starting.

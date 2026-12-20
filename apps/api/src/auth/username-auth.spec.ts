@@ -43,7 +43,7 @@ async function newLink() {
 
 function registration(username: string, displayName: string) {
   return {
-    username, password, enrollmentKey: randomBytes(32).toString("base64url"),
+    username, password, enrollmentKey: randomBytes(32).toString("base64url"), ageConfirmed: true,
     acceptance: { displayName, guidelines: "Be kind", guidelinesAccepted: true },
   };
 }
@@ -51,6 +51,19 @@ function registration(username: string, displayName: string) {
 function signIn(username: string) {
   return app.request("/api/auth/sign-in/username", { json: { username, password } });
 }
+
+it("requires age confirmation before creating an account by invitation", async () => {
+  await allowEmailFreeJoins();
+  const path = await newLink() + "/enrollment";
+  const { username, password: suppliedPassword, enrollmentKey, acceptance } = registration("unconfirmed-age", "Willow");
+  const input = { username, password: suppliedPassword, enrollmentKey, acceptance };
+  expect((await app.request(path, { json: input })).status).toBe(400);
+  expect((await app.request(path, { json: { ...input, ageConfirmed: false } })).status).toBe(400);
+  expect((await app.request(path, { json: { ...input, ageConfirmed: "true" } })).status).toBe(400);
+  expect((await app.request(path, { json: { ...input, ageConfirmed: 1 } })).status).toBe(400);
+  expect(app.db.select().from(user).where(eq(user.status, "staged")).all()).toHaveLength(0);
+  expect((await signIn(username)).status).toBe(401);
+});
 
 function sessionCookie(response: Response) {
   const cookie = response.headers.getSetCookie().find((value) => value.includes("better-auth.session_token="));
@@ -150,10 +163,12 @@ it("declines an admitted account's raw reserved address at email flow entry poin
     ["request-password-reset", 200], ["request-contact-email", 400],
   ] as const) {
     const json = path === "request-contact-email" ? { email: " " + rawEmail + " ", password }
-      : { email: rawEmail, password, name: "Test" };
+      : { email: rawEmail, password, name: "Test", ...(path === "sign-up/email" ? { ageConfirmed: true } : {}) };
     const response = await app.request("/api/auth/" + path, { json });
     expect(response.status).toBe(status);
-    expect(await response.text()).not.toMatch(/placeholder\.invalid/i);
+    const body = await response.text();
+    expect(body).not.toMatch(/placeholder\.invalid/i);
+    if (path === "sign-up/email") expect(JSON.parse(body)).toMatchObject({ code: "INVALID_EMAIL" });
     expect(response.headers.getSetCookie()).toHaveLength(0);
   }
   const invitation = await app.request(`/api/communities/${communityId}/invitations`, { cookie: owner.cookie, json: { email } });

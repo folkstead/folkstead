@@ -29,6 +29,7 @@ export const invitationRegistrationSchema = z.strictObject({
   enrollmentKey: z.string().regex(/^[A-Za-z0-9_-]{43}$/),
   username: usernameSchema,
   password: newPasswordSchema,
+  ageConfirmed: z.literal(true),
   acceptance: acceptInvitationSchema,
 });
 

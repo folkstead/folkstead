@@ -14,7 +14,7 @@ const port = 3082;
 const base = `http://127.0.0.1:${port}`;
 const origin = "https://folkstead.app";
 const demoOrigin = "https://dev.folkstead.app";
-const account = { email: "release-check@example.test", password: "test-release-password", name: "Release check" };
+const account = { email: "release-check@example.test", password: "test-release-password", name: "Release check", ageConfirmed: true };
 
 async function start(release: string, dataDirectory: string, secret: string, mode: Record<string, string> = {}) {
   const app = spawn(process.execPath, ["dist/api/apps/api/src/main.js"], {
