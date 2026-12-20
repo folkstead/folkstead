@@ -149,7 +149,14 @@ it("requires a refresh before a date save when Chat consent could have changed",
   expect(toggle()?.checked).toBe(true);
   expect(container.querySelector("[role=alert]")?.textContent).toBe("We couldn’t confirm this choice. Refresh your profile to check it.");
   expect(toggle()?.disabled).toBe(true);
-  expect(container.querySelector<HTMLInputElement>("input[type=date]")?.disabled).toBe(true);
+  const date = container.querySelector<HTMLInputElement>("input[type=date]");
+  if (!date) throw new Error("Missing milestone date");
+  expect(date.disabled).toBe(false);
+  act(() => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(date, "2025-04-05");
+    date.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  expect(date.closest("form")?.querySelector<HTMLButtonElement>("button[type=submit]")?.disabled).toBe(true);
 });
 
 it("shows nothing while Celebrations is off, when the profile carries no celebration, and makes no request", async () => {

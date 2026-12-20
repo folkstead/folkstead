@@ -103,6 +103,9 @@ test("owners add Text, Link, and single Choice fields and members publish each o
     await about.getByRole("button", { expanded: false }).first().click();
     const aboutBox = about.getByRole("textbox", { name: "About me", exact: true });
     await aboutBox.fill("Still editing");
+    await member.getByRole("link", { name: "View profile", exact: true }).click();
+    await member.getByRole("dialog").getByRole("button", { name: "Keep editing" }).click();
+    await expect(aboutBox).toHaveValue("Still editing");
     const town = formOf("Home town");
     await town.getByRole("button", { expanded: false }).first().click();
     await expect(town.getByRole("textbox", { name: "Home town", exact: true })).toHaveAttribute("maxlength", "100");

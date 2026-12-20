@@ -35,6 +35,7 @@ type ProfileDateEditorProps = {
   onPhotoChanged?: () => void | Promise<void>;
   /** Another feature's settings panel, shown after the profile fields. */
   settings?: ReactNode;
+  navigation?: (dirty: boolean) => ReactNode;
 };
 
 type ActiveField = Extract<SelfProfileDates["fields"][number], { type: "date" | "phone" | "email" }>;
@@ -45,6 +46,33 @@ type DateDraft = {
   country: CountryCode | undefined;
   baseCountry: CountryCode | undefined;
 };
+
+type WriteBody = { expectedRevision: number; expectedVersion: number } & (
+  | { shared: boolean; optionIds: string[] }
+  | { shared: boolean; value: string; recipientIds?: string[] }
+  | { shared?: never }
+);
+type SaveResult = {
+  id: string;
+  message: string;
+  draft: DateDraft | ChoiceDraft | ValueDraft | undefined;
+  unconfirmed?: WriteBody;
+};
+
+// A lost response is only resolved by the intended result at the next version, never by replaying the write.
+function matchesWrite(data: SelfProfileDates, id: string, body: WriteBody) {
+  if (data.revision !== body.expectedRevision) return false;
+  const field = data.fields.find((item) => item.id === id);
+  if (!field) return body.shared === undefined && !data.inactiveEntries.some((item) => item.id === id);
+  if (field.version !== body.expectedVersion + 1 || field.shared !== (body.shared ?? false)) return false;
+  if (field.type === "choice") {
+    return body.shared === undefined ? field.selectedOptionIds.length === 0
+      : "optionIds" in body && sameChoices(field.selectedOptionIds, body.optionIds);
+  }
+  if ("optionIds" in body || field.value !== ("value" in body ? body.value : null)) return false;
+  const recipients = "recipients" in field ? field.recipients.map(({ membershipId }) => membershipId) : [];
+  return sameChoices(recipients, "recipientIds" in body ? body.recipientIds : []);
+}
 
 function SavedValue({ field }: { field: Extract<SavedDetail, { type: "date" | "phone" | "email" }> }) {
   return field.type === "date" ? <ProfileDateValue format={field.format} value={field.value} />
@@ -67,7 +95,7 @@ export function ProfileDateEditor(props: ProfileDateEditorProps) {
   return <MemberDateEditor key={props.community.id + "/" + props.initial.membershipId} {...props} />;
 }
 
-function MemberDateEditor({ community, initial, onAccessDenied, onPhotoChanged, settings }: ProfileDateEditorProps) {
+function MemberDateEditor({ community, initial, onAccessDenied, onPhotoChanged, settings, navigation }: ProfileDateEditorProps) {
   const sample = useContext(PageSampleContext);
   const phone = usePhone();
   const [actionsOpen, setActionsOpen] = useState(false);
@@ -79,7 +107,7 @@ function MemberDateEditor({ community, initial, onAccessDenied, onPhotoChanged, 
   const [choiceDrafts, setChoiceDrafts] = useState<Record<string, ChoiceDraft>>({});
   const [valueDrafts, setValueDrafts] = useState<Record<string, ValueDraft>>({});
   const [mutation, setMutation] = useState<{ id: string; method: "PUT" | "DELETE" }>();
-  const [saved, setSaved] = useState<{ id: string; message: string }>();
+  const [result, setResult] = useState<SaveResult>();
   const [needsRefresh, setNeedsRefresh] = useState(false);
   const [unavailable, setUnavailable] = useState(false);
   const [recipientsMessage, setRecipientsMessage] = useState<{ id: string; message: string }>();
@@ -110,6 +138,7 @@ function MemberDateEditor({ community, initial, onAccessDenied, onPhotoChanged, 
 
   async function loseAccess() {
     setUnavailable(true);
+    setResult(undefined);
     setDrafts({});
     setChoiceDrafts({});
     setValueDrafts({});
@@ -125,9 +154,13 @@ function MemberDateEditor({ community, initial, onAccessDenied, onPhotoChanged, 
     return false;
   }
 
-  async function refresh(isCurrent: () => boolean, committed = saved) {
+  function draftFor(id: string) {
+    return drafts[id] ?? choiceDrafts[id] ?? valueDrafts[id];
+  }
+
+  async function refresh(isCurrent: () => boolean, attempt = result) {
     try {
-      const data = await api(path, selfProfileDatesSchema);
+      const data = await api(path, selfProfileDatesSchema, { cache: "no-store" });
       if (!isCurrent()) return;
       if (data.membershipId !== initial.membershipId) {
         await loseAccess();
@@ -136,25 +169,29 @@ function MemberDateEditor({ community, initial, onAccessDenied, onPhotoChanged, 
       setSnapshot({ base: initial, data });
       setNeedsRefresh(false);
       setCheckConsent(false);
-      if (committed) {
-        removeDraft(committed.id);
-        expand(committed.id, false, true);
-        setSaved(undefined);
-        notice(committed.message);
+      setMutation(undefined);
+      setResult(undefined);
+      if (attempt && (!attempt.unconfirmed || matchesWrite(data, attempt.id, attempt.unconfirmed))) {
+        if (draftFor(attempt.id) === attempt.draft) {
+          removeDraft(attempt.id);
+          expand(attempt.id, false, true);
+        }
+        notice(attempt.message);
       }
     } catch (error) {
       if (!isCurrent() || await handleAccessDenied(error)) return;
       setNeedsRefresh(true);
       action.setStatus({
-        message: committed ? "Your change was saved. Refresh to see the latest details."
+        message: attempt && !attempt.unconfirmed ? "Your change was saved. Refresh to see the latest details."
           : "We couldn’t refresh your profile. Please try again.",
         fields: {},
       });
     }
   }
 
-  function write(id: string, method: "PUT" | "DELETE", body: object, message: string) {
+  function write(id: string, method: "PUT" | "DELETE", body: WriteBody, message: string) {
     if (needsRefresh || action.pending || savingConsent) return;
+    const attempt = { id, message, draft: draftFor(id) };
     setMutation({ id, method });
     void action.run(async (isCurrent) => {
       try {
@@ -181,6 +218,7 @@ function MemberDateEditor({ community, initial, onAccessDenied, onPhotoChanged, 
         }
         if (!(error instanceof ApiError) || error.status >= 500) {
           setNeedsRefresh(true);
+          setResult({ ...attempt, unconfirmed: body });
           action.setStatus({ message: "We couldn’t confirm the change. Refresh before trying again.", fields: {} });
           return;
         }
@@ -191,9 +229,8 @@ function MemberDateEditor({ community, initial, onAccessDenied, onPhotoChanged, 
         throw error;
       }
       if (isCurrent()) {
-        const committed = { id, message };
-        setSaved(committed);
-        await refresh(isCurrent, committed);
+        setResult(attempt);
+        await refresh(isCurrent, attempt);
       }
     });
   }
@@ -212,6 +249,7 @@ function MemberDateEditor({ community, initial, onAccessDenied, onPhotoChanged, 
   function refreshProfile() {
     if (action.pending || savingConsent) return;
     if (directory.status !== "idle") void loadDirectory();
+    if (!needsRefresh) setMutation(undefined);
     setRefreshing(true);
     void action.run((isCurrent) => refresh(isCurrent)).finally(() => setRefreshing(false));
   }
@@ -219,17 +257,19 @@ function MemberDateEditor({ community, initial, onAccessDenied, onPhotoChanged, 
   function rowState(field: SelfProfileDates["fields"][number], draft: { version: number; revision: number }): RowState {
     const current = mutation?.id === field.id;
     const policyChanged = draft.revision !== profile.revision;
-    const busy = needsRefresh || action.pending || savingConsent;
+    const busy = action.pending || savingConsent;
     return {
-      expanded: sample || open.includes(field.id), busy, policyChanged, stale: policyChanged || draft.version !== field.version,
+      expanded: sample || open.includes(field.id), busy, needsRefresh, policyChanged, stale: policyChanged || draft.version !== field.version,
       pending: current && action.pending && !refreshing ? mutation.method : undefined,
-      error: needsRefresh && !current && !checkConsent ? "Refresh your profile before saving. Your edits will stay."
-        : current ? action.status.fields.optionIds?.[0] ?? (action.status.message || undefined) : undefined,
-      refreshing, onRefresh: needsRefresh && !checkConsent ? refreshProfile : undefined,
+      error: current ? action.status.fields.optionIds?.[0] ?? (action.status.message || undefined) : undefined,
+      refreshing, onRefresh: needsRefresh && current ? refreshProfile : undefined,
       onToggle: () => expand(field.id, !open.includes(field.id)),
       onDiscard: () => {
         removeDraft(field.id);
-        if (current) action.setStatus({ message: "", fields: {} });
+        if (current) {
+          setMutation(undefined);
+          if (!needsRefresh) action.setStatus({ message: "", fields: {} });
+        }
         if (recipientsMessage?.id === field.id) setRecipientsMessage(undefined);
         expand(field.id, false, true);
         notice("Edits discarded.");
@@ -436,7 +476,8 @@ function MemberDateEditor({ community, initial, onAccessDenied, onPhotoChanged, 
       </div>
     </Sheet>}
     <div className="stack">
-      <ProfilePhotoEditor slug={sample ? "" : community.slug} communityId={community.id} membershipId={profile.membershipId} displayName={profile.displayName}
+      <ProfilePhotoEditor navigation={navigation?.(profile.fields.some(({ id }) => !!draftFor(id)))}
+        communityId={community.id} membershipId={profile.membershipId} displayName={profile.displayName}
         photoVersion={profile.photoVersion} onChanged={onPhotoChanged} onAccessDenied={() => void loseAccess()} />
       <RequiredPrompt names={required.map(({ name }) => name)}>
         <p>You can keep these details private.</p>
@@ -448,7 +489,10 @@ function MemberDateEditor({ community, initial, onAccessDenied, onPhotoChanged, 
         <Field label="Your shared profile link" controlProps={{ value: copyFallback, readOnly: true,
           onFocus: (event) => event.currentTarget.select() }} />
       </div>}
-      {!mutation && action.status.message && <InlineError>{action.status.message}</InlineError>}
+      {!mutation && action.status.message && <>
+        <InlineError>{action.status.message}</InlineError>
+        {needsRefresh && !checkConsent && <Button type="button" variant="secondary" onClick={refreshProfile}>Refresh</Button>}
+      </>}
       {fields.size ? <ProfileDateLayout layout={profile.layout} renderFields={showGroup} />
         : <p className="hint">There are no profile fields to edit yet.</p>}
       {settings}

@@ -164,7 +164,7 @@ it("deletes a member's saved date from an archived field and refreshes the list"
   expect(container.textContent).not.toContain("January 1");
 });
 
-it("keeps the saved date read-only until a failed post-save refresh is retried", async () => {
+it("blocks another write until a failed post-save refresh is retried", async () => {
   let readCount = 0;
   const fetcher = vi.fn<typeof fetch>((_path, init) => {
     if (init?.method === "PUT") return Promise.resolve(new Response(null, { status: 204 }));
@@ -180,8 +180,8 @@ it("keeps the saved date read-only until a failed post-save refresh is retried",
   await click("Save Birthday");
   expect(button("Save Birthday").disabled).toBe(true);
   expect(select("Birthday day").value).toBe("02");
-  expect(select("Birthday month").disabled).toBe(true);
-  expect(select("Birthday day").disabled).toBe(true);
+  expect(select("Birthday month").disabled).toBe(false);
+  expect(select("Birthday day").disabled).toBe(false);
   expect(button("Refresh").disabled).toBe(false);
   expect(container.querySelector('[role="alert"]')?.textContent).toMatch(/saved/i);
 

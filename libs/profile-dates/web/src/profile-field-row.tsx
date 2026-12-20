@@ -24,6 +24,7 @@ function savedValue(field: Field) {
 export interface RowState {
   expanded: boolean;
   busy: boolean;
+  needsRefresh: boolean;
   refreshing: boolean;
   pending: "PUT" | "DELETE" | undefined;
   stale: boolean;
@@ -67,7 +68,7 @@ export function ProfileFieldRow({ field, row, dirty, complete, audience, recipie
   const unsaved = "Unsaved → " + (!complete ? "Incomplete" : audience === "selected" ? describeRecipients(recipients) : labels[audience]);
   const saveLabel = audience === "community" ? "Save and share" : audience === "selected" ? "Save for selected members"
     : shared ? "Save and hide" : field.sharing === "community-visible" ? "Save draft" : "Save privately";
-  const canSave = !blocked && complete && dirty && !missing;
+  const canSave = !row.needsRefresh && !blocked && complete && dirty && !missing;
   const warn = "A milestone post can reveal your date even if you save it privately. Existing posts stay in Chat.";
   const review = row.stale || row.error || invalid;
   const option = (value: Audience) => <label className="check check-row">
@@ -100,7 +101,7 @@ export function ProfileFieldRow({ field, row, dirty, complete, audience, recipie
         {restricted && <p className="hint">{!selected && !community ? "The owner keeps this field private. Only you can see the saved value."
           : selected ? "The owner allows sharing only with selected members." : "The owner allows only private or community sharing."}</p>}
         {row.stale ? <div className="stack-tight">
-          <InlineError>{row.policyChanged ? "The owner changed the profile settings." : "This field changed on another device."}
+          <InlineError>{row.policyChanged ? "The owner changed the profile settings." : "The saved details changed."}
             {" "}{saved ? "Review the latest saved value above." : "There is no saved value."}
             {" "}{!selected && !community ? "Keep your edits to save privately, or discard them." : "Keep your edits and choose the audience again, or discard them."}</InlineError>
           <Button type="button" variant="secondary" disabled={row.busy} onClick={onKeep}>Use latest version with my draft</Button>
@@ -124,7 +125,7 @@ export function ProfileFieldRow({ field, row, dirty, complete, audience, recipie
           <p className="hint">This removes the saved value and any edits to this field.{field.required && " Your community will still ask for it."}
             {chat !== undefined && " Your Chat consent stays the same and existing posts remain."}</p>
           <div className="row">
-            <Button type="button" variant="danger" autoFocus disabled={blocked} pending={row.pending === "DELETE"} onClick={row.onClear}>Clear value</Button>
+            <Button type="button" variant="danger" autoFocus disabled={blocked || row.needsRefresh} pending={row.pending === "DELETE"} onClick={row.onClear}>Clear value</Button>
             <Button type="button" variant="quiet" disabled={!!row.pending} onClick={() => {
               setClearVersion(undefined);
               requestAnimationFrame(() => clearButton.current?.focus());
@@ -134,7 +135,7 @@ export function ProfileFieldRow({ field, row, dirty, complete, audience, recipie
           <Button type="submit" disabled={!canSave} pending={row.pending === "PUT"}
             aria-describedby={chat ? id + "-warning" : undefined}>{saveLabel}</Button>
           {(dirty || row.stale) && <Button type="button" variant="quiet" disabled={row.busy} onClick={row.onDiscard}>Discard</Button>}
-          {saved && <Button type="button" ref={clearButton} variant="quiet" disabled={blocked} onClick={() => setClearVersion(field.version)}>Clear</Button>}
+          {saved && <Button type="button" ref={clearButton} variant="quiet" disabled={blocked || row.needsRefresh} onClick={() => setClearVersion(field.version)}>Clear</Button>}
         </div>}
       </div>
     </div>

@@ -237,3 +237,16 @@ it("renders a single-select Choice as radio buttons that replace the pick and se
   expect(writes).toEqual([{ method: "PUT", body: { expectedRevision: 1, expectedVersion: 0, optionIds: [setup.id], shared: true } }]);
   expect(notices).toEqual(["Preferred contact saved and shown on your profile."]);
 });
+
+it.each([true, false])("confirms a lost choice save only with the intended audience (match %s)", async (shared) => {
+  const writes = serve(() => profile(choiceField({ selectedOptionIds: [drive.id, host.id], version: 1, shared })), 503);
+  render(profile(choiceField()));
+  toggle(checkbox("Can host"));
+  toggle(checkbox("Can drive"));
+  toggle(confirmation());
+  await press("Save Volunteer interests");
+  await press("Refresh");
+  expect(writes).toHaveLength(1);
+  expect(notices).toEqual(shared ? ["Volunteer interests saved and shown on your profile."] : []);
+  expect(form().textContent?.includes("Use latest version")).toBe(!shared);
+});

@@ -1,5 +1,5 @@
 import { useContext, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
-import type { ChangeEvent, PointerEvent } from "react";
+import type { ChangeEvent, PointerEvent, ReactNode } from "react";
 import { createOperationHeader } from "@folkstead/contracts/create-operation";
 import { profilePhotoMaxBytes, profilePhotoSchema } from "@folkstead/contracts/profile-photo";
 import { Avatar, Button, InlineError } from "@folkstead/ui/controls";
@@ -144,9 +144,9 @@ function CropDialog({ communityId, file, onSaved, onCancel, onAccessDenied }: {
 }
 
 /** The member's own photo with Add, Change, and Remove. A change saves on its own and shows the shared confirmation. */
-export function ProfilePhotoEditor({ slug, communityId, membershipId, displayName, photoVersion, onChanged, onAccessDenied }: {
+export function ProfilePhotoEditor({ navigation, communityId, membershipId, displayName, photoVersion, onChanged, onAccessDenied }: {
   communityId: string;
-  slug?: string;
+  navigation?: ReactNode;
   membershipId: string;
   displayName: string;
   photoVersion: string | null;
@@ -195,7 +195,7 @@ export function ProfilePhotoEditor({ slug, communityId, membershipId, displayNam
     <div className="profile-identity">
       <span className="sr-only" id="profile-photo-heading">Profile Photo</span>
       <strong>{displayName}</strong>
-      {slug && <a href={"/c/" + encodeURIComponent(slug) + "/profile/view"}>View profile</a>}
+      {navigation}
     </div>
     <div className="stack-tight">
       <div className="row">

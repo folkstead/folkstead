@@ -326,3 +326,26 @@ it("explains an owner restriction and preserves the new date without recipients"
   await click(button("Save Birthday"));
   expect(puts).toEqual([{ expectedRevision: 2, expectedVersion: 1, value: "01-03", shared: false, recipientIds: [] }]);
 });
+
+it.each([true, false])("checks the exact recipient set after a lost save response (match %s)", async (matches) => {
+  const recipients = matches ? [...savedField.recipients].reverse() : savedField.recipients.slice(0, 1);
+  const { puts } = stub({
+    put: () => new Response(null, { status: 503 }),
+    me: () => Response.json({ ...saved, fields: [{ ...savedField, value: "02-02", version: 2, recipients }] }),
+  });
+  render(saved);
+  await flush();
+  setSelect(selectAt(0), "02");
+  await click(audience("selected"));
+  await click(button("Save Birthday"));
+  await click(button("Refresh"));
+  expect(puts).toHaveLength(1);
+  expect(container.textContent).not.toContain("another device");
+  expect(container.querySelector(".profile-toggle")?.getAttribute("aria-expanded")).toBe(matches ? "false" : "true");
+  if (!matches) {
+    await click(button("Use latest version with my draft"));
+    expect(audience().value).toBe("only-me");
+    await click(audience("selected"));
+    expect(Array.from(container.querySelectorAll(".recipient-pill"), (pill) => pill.textContent)).toEqual(["Ana×"]);
+  }
+});

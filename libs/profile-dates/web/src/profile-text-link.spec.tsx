@@ -341,3 +341,67 @@ it("resets edits and open rows when the membership changes within the same commu
   expect(textbox("Home town").value).toBe("");
   expect(container.querySelector(".profile-toggle")?.getAttribute("aria-expanded")).toBe("false");
 });
+
+it("confirms a shared save after a lost response without clearing other drafts or replaying it", async () => {
+  const initial = profile([textField(), bioField(), linkField()]);
+  const stored = profile([textField({ value: "Willow", shared: true, version: 1 }), bioField(), linkField()]);
+  const writes = serve(() => stored, 503);
+  render(initial);
+  act(() => form("Home town").querySelector<HTMLButtonElement>(".profile-toggle")?.click());
+  type(textbox("Home town"), " Willow ");
+  act(() => confirmation("Home town").click());
+  type(textbox("About me"), "Still editing");
+  await press("Save Home town");
+  expect(form("Website").textContent).not.toContain("Review needed");
+  expect(textbox("About me").disabled).toBe(false);
+  expect(button("Save About me").disabled).toBe(true);
+  type(textbox("About me"), "Newer draft");
+  await press("Refresh");
+  expect(writes).toHaveLength(1);
+  expect(notices).toEqual(["Home town saved and shown on your profile."]);
+  expect(form("Home town").textContent).not.toContain("Use latest");
+  expect(form("Home town").querySelector(".profile-toggle")?.getAttribute("aria-expanded")).toBe("false");
+  expect(textbox("About me").value).toBe("Newer draft");
+  expect(button("Save About me").disabled).toBe(false);
+});
+
+it("recognizes an unconfirmed Clear only after a fresh read and preserves a newer edit", async () => {
+  const town = textField({ value: "Willow", version: 1 });
+  const writes = serve(() => profile([textField({ version: 2 })]), 503);
+  render(profile([town]));
+  type(textbox("Home town"), "Edits to clear");
+  await press("Clear");
+  await press("Clear value");
+  await press("Refresh");
+  expect(notices).toEqual(["Home town cleared."]);
+  expect(textbox("Home town").value).toBe("");
+  expect(writes).toHaveLength(1);
+
+  type(textbox("Home town"), "Birch");
+  serve(() => profile([textField({ value: "Birch", version: 3 })]), 503);
+  await press("Save Home town");
+  type(textbox("Home town"), "Hazel");
+  await press("Refresh");
+  expect(textbox("Home town").value).toBe("Hazel");
+  expect(form("Home town").textContent).not.toContain("another device");
+  expect(button("Save Home town").disabled).toBe(true);
+});
+
+it("keeps a failed page refresh visible after saving and allows discard before retry", async () => {
+  const stored = profile([textField({ value: "Willow", version: 1 }), bioField()]);
+  serve(() => stored);
+  render(profile([textField(), bioField()]));
+  type(textbox("Home town"), "Willow");
+  await press("Save Home town");
+  type(textbox("About me"), "Draft");
+  vi.stubGlobal("fetch", vi.fn<typeof fetch>(() => Promise.resolve(new Response(null, { status: 503 }))));
+  await press("Refresh");
+  expect(container.querySelector(".stack > [role=alert]")?.textContent).toContain("couldn’t refresh");
+  expect(form("Home town").textContent).not.toContain("Review needed");
+  expect(button("Save About me").disabled).toBe(true);
+  await press("Discard");
+  expect(textbox("About me").value).toBe("");
+  serve(() => stored);
+  await press("Refresh");
+  expect(container.querySelector("[role=alert]")).toBeNull();
+});
