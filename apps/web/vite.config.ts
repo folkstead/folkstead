@@ -100,6 +100,20 @@ function notificationWorker(): Plugin {
   };
 }
 
+function demoInstallManifest(): Plugin {
+  return {
+    name: "folkstead-demo-install-manifest",
+    configureServer(server) {
+      server.middlewares.use((request, _response, next) => {
+        if (request.url) {
+          request.url = request.url.replace(/^\/manifest\.webmanifest(?=\?|$)/, "/manifest-dev.webmanifest");
+        }
+        next();
+      });
+    },
+  };
+}
+
 export default defineConfig(({ mode }) => ({
   root,
   // The `paths` in tsconfig.json map the @folkstead aliases for the dev server, builds, and tests alike.
@@ -112,7 +126,11 @@ export default defineConfig(({ mode }) => ({
     // the environment or a .env file: a release build cannot be repointed, and only this define can set it.
     ...(mode === "native-debug" ? { "import.meta.env.FOLKSTEAD_NATIVE_BACKEND": JSON.stringify(process.env.FOLKSTEAD_NATIVE_BACKEND ?? "http://localhost:3001") } : {}),
   },
-  plugins: [react(), tailwind(), changelog(), legalNotices(), notificationWorker(), ...(mode === "native" || mode === "native-debug" ? [nativeViewport()] : [])],
+  plugins: [
+    react(), tailwind(), changelog(), legalNotices(), notificationWorker(),
+    ...(process.env.FOLKSTEAD_DEMO === "1" ? [demoInstallManifest()] : []),
+    ...(mode === "native" || mode === "native-debug" ? [nativeViewport()] : []),
+  ],
   build: {
     outDir: mode === "native" || mode === "native-debug" ? `../../dist/${mode}` : "../../dist/web", emptyOutDir: true,
     rolldownOptions: {

@@ -37,12 +37,17 @@ it("links the install manifest and icons from the page", async () => {
 
 it("installs as a standalone app rather than a browser shortcut", () => {
   // Without standalone display Android Chrome adds a home-screen shortcut that opens in a browser tab.
-  expect(manifest).toMatchObject({ id: "/", name: "Folkstead", start_url: "/", scope: "/", display: "standalone" });
+  expect(manifest).toMatchObject({ id: "/", name: "Folkstead", short_name: "Folkstead", start_url: "/", scope: "/", display: "standalone" });
   // Android Chrome paints the installed app's system navigation bar from these manifest colors, not the page, and they cannot
   // follow the display mode. They match the dark --card of the mobile bottom nav: a dark strip under the light nav stands out
   // less than a light strip under the dark one. index.html's theme-color meta still sets the status bar.
   expect(manifest.background_color).toBe("#1e211c");
   expect(manifest.theme_color).toBe("#1e211c");
+});
+
+it("gives the demo its own install name while preserving the manifest settings", () => {
+  const demo = manifestSchema.parse(JSON.parse(readFileSync(publicFile("/manifest-dev.webmanifest"), "utf8")));
+  expect(demo).toEqual({ ...manifest, name: "Folkstead Dev", short_name: "Folkstead Dev" });
 });
 
 it("provides the icon sizes Android needs, including a maskable one", async () => {

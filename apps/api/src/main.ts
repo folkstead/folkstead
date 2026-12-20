@@ -15,6 +15,11 @@ const webDirectory = resolve("dist/web");
 
 if (!config.local && existsSync(resolve(webDirectory, "index.html"))) {
   const { server } = runtime;
+  if (config.demo) {
+    server.get("/manifest.webmanifest", (_request, response) => {
+      response.sendFile("manifest-dev.webmanifest", { root: webDirectory });
+    });
+  }
   server.use(express.static(webDirectory));
   server.get("/{*path}", (request, response, next) => {
     if (request.path === "/api" || request.path.startsWith("/api/")) {
