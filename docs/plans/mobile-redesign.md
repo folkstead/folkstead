@@ -299,39 +299,21 @@ Rules:
 
 ### Slice 7: Meetups page
 
-- **Status:** in progress
+- **Status:** merged in #426
 - **Depends on:** Slice 6, Slice 9
 - **Parity:** H2, M9
-- **Merge:** after testing
+- **Merge:** on green
 
-Picked for a build from merged Plan PR https://github.com/folkstead/folkstead/pull/385 (0c0b346cedaedfb279a6e3b25c0bb537fc4b6956) on
-Dec 19, 2026.
+Meetups opens with planning links, the first reply, open time ballots, and a day-grouped agenda. Upcoming keeps Propose within reach and shows changes
+on the affected Meetup. Home keeps the change comparisons and dismissal.
 
-Mockup: [Meetups page](mockups/mobile-redesign/7.html)
+Rules:
 
-**Outcome** Meetups is one agenda, with what needs you above it and Propose always in reach.
-
-**Changes for members** The Meetup Changes and Next Confirmed Meetup blocks go. Changes show on the Meetup's own row.
-
-Slice 6 keeps every change reachable on Home and owns the reply card. Slice 9 owns the agenda rows. The slice covers:
-
-- Masthead sentence: "1 needs your reply · 1 is choosing a time · next is Tuesday", leaving out empty parts. The response gains the total and entry
-  fields Slice 6 added to Home.
-- The pill row, with Find a time only while that feature is on, then a full-width Upcoming and Past switch that keeps its links, instant switch, and
-  focus rules.
-- Needs Your Reply uses Home's card, then rows. Choosing a Time lists open ballots, with a Choose chip only when the member can vote and has not, and
-  keeps its own retry.
-- Coming Up is the agenda: time, title, mode and organizer, then the answer, Organizing, or Cancelled. A Meetup shown above is not repeated. A change
-  notice for a new time adds New time and, when the reply was lost, Reply again. The row does not count who is going, because the list does not carry
-  it.
-- Past uses the same rows, newest first.
-- Propose is a pill in the tray, hidden on Past, and an ordinary button above 620px.
-- Documents: the Meetups rules in Visual Hierarchy and Layout. Supersede the order and change block in [Meetup follow-ups](meetup-follow-ups.md)
-  sections 1 and 3.
-
-**Verify** Update `meetups.spec.ts` and the `meetups`, `meetups-switch`, `meetup-series`, `meetup-ballots`, `home-meetup-updates`, and
-`meetup-live-updates` journeys. At 390px a cancelled Meetup sits in its day with a chip, and its notice can still be dismissed on Home. At 320px the
-last row scrolls clear of Propose.
+- Use the same reply card and stable Meetup identity on Home and Meetups. On the list, keep pending replies and retries in place while new data arrives.
+- Group the Meetups list by the viewer’s day in either direction. Keep one visible entry per Meetup, with its reply and change status on the item.
+- Keep the Upcoming and Past links stable and move focus when a retry or pagination control goes away.
+- Count the full set of proposals the member can answer before pagination and use the same filter to choose the first replies. Keep ballots and their
+  retry independent from the agenda.
 
 ### Slice 8: Propose and edit forms
 
