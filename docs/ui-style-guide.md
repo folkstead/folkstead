@@ -294,6 +294,12 @@ need the same thing.
   behind it: `card`, unless its container sets `--badge-behind`. Use `Chip` with `success` for a confirmed
   state, `danger` for a cancelled one, and `accent` for the member's own
   choice.
+- **Post cards.** An Announcement is a `.chat-post` card the width of the
+  timeline, not a bubble: the author's photo and name, the near time with Edited
+  and Pinned, the words, then reactions. A 10px `primary` dot at the end of the
+  first line marks a post that was unread when the page opened, with "Unread" as
+  hidden text, and it stays until the member leaves. Posts run newest first, with
+  no day labels, and an Earlier line divides off the read ones.
 - **Notices.** Use `Notice` for an inline message about a change or a
   decision. Give it a `label`, a word or two that says what happened, such as
   "Schedule updated", then the item title as the link to its source. It is

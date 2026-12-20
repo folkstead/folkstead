@@ -452,7 +452,7 @@ it("still opens message actions when a touch is held on the photo, without openi
     photo?.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, cancelable: true, pointerId: 1, pointerType: "touch", isPrimary: true }));
   });
   await act(() => { vi.advanceTimersByTime(500); return Promise.resolve(); });
-  expect(container.querySelector("dialog.chat-action-sheet[open]")).not.toBeNull();
+  expect(container.querySelector("dialog.sheet[open]")).not.toBeNull();
   await interact(() => photo?.click());
   expect(container.querySelector("dialog.chat-photo-viewer")).toBeNull();
 });

@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import Sqlite from "better-sqlite3";
 import { count, eq } from "drizzle-orm";
-import { afterAll, beforeAll, expect, it } from "vitest";
+import { afterAll, beforeAll, expect, it, vi } from "vitest";
 import { z } from "zod";
 import {
   directConversationListSchema, directMessagePageSchema, directUnreadSummarySchema,
@@ -367,4 +367,22 @@ it("rejects rows that reference another community's conversation or break the pa
   expect(() => db.insert(directConversation).values({
     ...pair, id: randomUUID(), lowMemberId: low, highMemberId: low, createdById: low,
   }).run()).toThrow(/CHECK/);
+});
+
+it("keeps a conversation's last line out of Home, Your Communities, unread totals, and the server's log", async () => {
+  const written = [vi.spyOn(console, "log"), vi.spyOn(console, "warn"), vi.spyOn(console, "error")];
+  try {
+    const id = await f.between("alice", "bob");
+    const secret = "Meet me by the old oak";
+    await f.message(await f.send("alice", id, secret));
+    expect((await f.header("bob", id)).lastMessage).toEqual({ kind: "text", isOwn: false, text: secret });
+    for (const url of [`/api/communities/${f.communityId}/home`, "/api/me/communities/dashboard", f.base() + "/summary", `/api/communities/${f.communityId}/chat/unread`]) {
+      const response = await get("bob", url);
+      expect(response.status, url).toBe(200);
+      const body = await response.text();
+      expect(body, url).not.toContain(secret);
+      expect(body, url).not.toContain("lastMessage");
+    }
+    expect(JSON.stringify(written.map((spy) => spy.mock.calls))).not.toContain(secret);
+  } finally { vi.restoreAllMocks(); }
 });

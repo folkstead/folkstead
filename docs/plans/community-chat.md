@@ -413,6 +413,10 @@ anything else in the community.
 
 Decisions confirmed on Dec 11, 2026.
 
+[Mobile redesign Slice 12](mobile-redesign.md#slice-12-announcements-messages-and-message-actions)
+supersedes the conversation row on phones, which now shows the last message and
+its time, and the header of a conversation there, which is now the detail bar.
+
 Conversations live at `/c/$slug/chat/messages`, with `/messages/new` for the
 member picker and `/messages/$conversationId` for one conversation. A member's
 profile has a **Message** action. A member can start 20 new conversations
@@ -554,6 +558,9 @@ This supersedes the Slice 1 inline **Actions** disclosure and the flat, divided
 message rows. [Mobile redesign Slice 11](mobile-redesign.md#slice-11-chat-band-bubbles-and-composer)
 supersedes the bubble width and colors, the author line and time, the dividers,
 and the look of the jump button here.
+[Mobile redesign Slice 12](mobile-redesign.md#slice-12-announcements-messages-and-message-actions)
+supersedes the grid of action tiles with rows in the shared sheet, and how
+Announcements looks, loads, and follows new posts.
 
 Virtue Crew was re-inspected at `129cfe19776d396367aba4bea42b42416d7152ee`:
 [timeline dividers and notices](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/client/src/chat.tsx#L1720-L1760)

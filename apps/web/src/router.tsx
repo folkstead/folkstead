@@ -1,6 +1,6 @@
 import { Outlet, createRootRoute, createRoute, createRouter, lazyRouteComponent, notFound, redirect, useMatch, useRouter, useRouterState } from "@tanstack/react-router";
 import type { ParsedLocation } from "@tanstack/react-router";
-import { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { useContext, useEffect, useMemo, useRef, useState } from "react";
 import { communitiesSchema, communityViewSchema } from "@folkstead/contracts/community";
 import type { CommunityView } from "@folkstead/contracts/community";
 import { communityHelpSchema } from "@folkstead/contracts/community-help";
@@ -11,7 +11,6 @@ import { invitationPreviewSchema } from "#invitations/contracts";
 import { staffSessionSchema } from "@folkstead/contracts/chat-reports";
 import { Toast } from "@folkstead/ui/controls";
 import { PageReturnContext, PageTitleContext, StickyHeightContext, createPageTitleStore } from "@folkstead/ui/page-title";
-import type { PageTitleHandoff } from "@folkstead/ui/page-title";
 import { accessDenied, accountStorageKey, api, ApiError, communityPath, forgetAccount, launchSlug, onDemand, rememberedCommunityId, rememberLastCommunity, PageUnavailable, RouteFailure, NoticeContext, sessionSchema, useNotice, idSearch, routeResourceError } from "#platform/web";
 import type { AccountSession } from "#platform/web";
 import { communityAdminRoute, communityAdminRoutes, legacyCommunityAdminRoutes } from "#community-admin/web/shell";
@@ -81,10 +80,6 @@ function Shell() {
   }, [accountId]);
   const scrolled = useScrolled();
   const titleStore = useMemo(createPageTitleStore, [pathname, session?.id, currentCommunity?.id]);
-  // A chat page scrolls inside itself and hides its title, so the bar never shows that title.
-  const reportTitle = useCallback((handoff: PageTitleHandoff | undefined) => {
-    titleStore.report(handoff?.hidden && mainRef.current?.querySelector(".chat-page") ? { ...handoff, hidden: false } : handoff);
-  }, [titleStore]);
   const setupReturn = useSetupReturn();
   useEffect(() => {
     if (!signedIn && pathname === "/sign-in") clearChatDrafts();
@@ -130,7 +125,7 @@ function Shell() {
   }, [activeCommunity, session?.id, setNotice]);
   return (
     <NoticeContext.Provider value={setNotice}>
-      <PageTitleContext.Provider value={reportTitle}>
+      <PageTitleContext.Provider value={titleStore.report}>
         <div className="shell" ref={shellRef} data-scrolled={scrolled ? "" : undefined}>
           {accountWork.map(({ id, Work }) => <Work key={id} account={session && accountStorageKey(session)} />)}
           <a className="skip-link" href="#main" onClick={(event) => {

@@ -4,14 +4,14 @@ import type { Locator, Page } from "@playwright/test";
 import sharp from "sharp";
 import { chatMessageSchema, chatPageSchema, chatPhotoUploadSchema, chatReadPositionSchema } from "../../../libs/contracts/src/chat.js";
 import { communityThemes } from "../../../libs/contracts/src/community.js";
-import { createCommunityWithApi, inviteWithApi, joinWithApi, signUp } from "./fixtures.js";
+import { createCommunityWithApi, inviteWithApi, joinWithApi, openMessageActions, signUp, waitForAnimations } from "./fixtures.js";
 import { contrast } from "./theme.js";
 
-/** The API as one signed-in member sees it, for one community's Community Chat. */
-function chatApi(page: Page, communityId: string) {
+/** The API as one signed-in member sees it, for one community's Community Chat or Announcements. */
+function chatApi(page: Page, communityId: string, feed = "community") {
   const { baseURL } = test.info().project.use;
   if (!baseURL) throw new Error("Expected a Playwright baseURL");
-  const base = `/api/communities/${communityId}/chat/community`;
+  const base = `/api/communities/${communityId}/chat/${feed}`;
   const headers = () => ({ origin: new URL(baseURL).origin, "idempotency-key": randomUUID() });
   return {
     async say(body: string, extra: Record<string, string> = {}) {
@@ -234,6 +234,191 @@ test("the reader's place holds while messages load, arrive, and change size arou
       release?.();
       await expect.poll(() => row(member, "The view").locator(".chat-photo img").evaluate((image) => image instanceof HTMLImageElement && image.complete && image.naturalWidth > 0)).toBe(true);
     });
+  } finally {
+    await context.close();
+  }
+});
+
+test("Announcements open at the newest post, keep their unread dots and the reader's place, and mark nothing read from a link", async ({ page, browser }) => {
+  test.setTimeout(120_000);
+  const context = await browser.newContext({ viewport: { width: 390, height: 740 }, isMobile: true, hasTouch: true });
+  try {
+    const member = await context.newPage();
+    const errors: string[] = [];
+    member.on("pageerror", (error) => errors.push(error.message));
+    await signUp(page, "board-owner@example.test");
+    const community = await createCommunityWithApi(page, "Board Garden", "Olive");
+    await signUp(member, "board-member@example.test");
+    await joinWithApi(member, await inviteWithApi(page, community.id, "board-member@example.test"), "Birch");
+    const owner = chatApi(page, community.id, "announcements");
+    const reader = chatApi(member, community.id, "announcements");
+    const post = (index: number) => "Post " + String(index).padStart(2, "0");
+    const address = `/c/${community.slug}/chat/announcements`;
+    const posts = member.getByRole("article");
+    const dots = member.getByText("Unread", { exact: true });
+    const earlier = member.getByRole("separator", { name: "Earlier", exact: true });
+    const settled = () => member.evaluate(() => new Promise((resolve) => { requestAnimationFrame(() => requestAnimationFrame(resolve)); }));
+    const scroll = async (to: "top" | "end") => { await timeline(member).evaluate((host, end) => { host.scrollTop = end ? host.scrollHeight : 0; }, to === "end"); await settled(); };
+    const top = async (body: string) => {
+      const box = await row(member, body).locator(".message-text").boundingBox();
+      if (!box) throw new Error("Expected " + body);
+      return box.y;
+    };
+
+    // Nothing posted yet: a member who cannot post sees who does.
+    await member.goto(address);
+    await expect(member.getByRole("heading", { name: "No announcements yet", exact: true })).toBeVisible();
+    await expect(member.getByText("Owners, and admins they choose, post here. Everyone can react.", { exact: true })).toBeVisible();
+    await expect(member.getByLabel("Message", { exact: true })).toHaveCount(0);
+    await member.goto("about:blank");
+
+    // More unread posts than one page. The newest is first, and a linked post says nothing about what was read.
+    const sent = [];
+    for (let index = 1; index <= 58; index++) sent.push(await owner.say(post(index)));
+    const linked = sent[29];
+    const newest = sent.at(-1);
+    if (!linked || !newest) throw new Error("Expected the posts");
+    const before = await reader.readSequence();
+    await member.goto(`${address}?message=${linked.id}`);
+    await expect(row(member, post(30))).toBeInViewport({ ratio: 1 });
+    await expect(row(member, post(31))).toBeAttached();
+    expect(await top(post(31))).toBeLessThan(await top(post(30)));
+    const load = member.getByRole("button", { name: "Load newer announcements", exact: true });
+    await scroll("top");
+    const held = await posts.first().locator(".message-text").textContent();
+    if (!held) throw new Error("Expected the newest loaded post");
+    const at = await top(held);
+    await load.click();
+    await expect(row(member, post(58))).toBeAttached();
+    await settled();
+    expect(Math.abs(await top(held) - at), "newer posts load above the reader").toBeLessThanOrEqual(1);
+    expect(await reader.readSequence(), "a linked post marks nothing read").toBe(before);
+
+    await member.goto(address);
+    await expect(posts.first()).toContainText(post(58));
+    await expect(posts.first()).toBeInViewport({ ratio: 1 });
+    await expect(dots).toHaveCount(50);
+    await expect(member.getByRole("button", { name: "Jump to newest", exact: true })).toBeHidden();
+    // Seeing the newest post reads up to it, and the dots stay.
+    await expect.poll(() => reader.readSequence()).toBe(newest.sequence);
+    await expect(dots).toHaveCount(50);
+
+    // Older posts load at the end, below the reader, with their dots.
+    await scroll("end");
+    const last = await top(post(9));
+    await member.getByRole("button", { name: "Load earlier announcements", exact: true }).click();
+    await expect(row(member, post(1))).toBeAttached();
+    await settled();
+    expect(Math.abs(await top(post(9)) - last), "older posts load below the reader").toBeLessThanOrEqual(1);
+    await expect(dots).toHaveCount(58);
+
+    // Coming back, they are read. Two new ones have dots that stay while scrolling and are gone on return.
+    const away = async () => {
+      await member.getByRole("link", { name: "Meetups", exact: true }).click();
+      await expect(member.getByRole("heading", { name: "Meetups", exact: true })).toBeVisible();
+    };
+    const back = async () => {
+      await member.getByRole("link", { name: "Chat", exact: true }).click();
+      await member.getByRole("link", { name: /^Announcements/ }).click();
+      await expect(posts.first()).toBeVisible();
+    };
+    await away();
+    await owner.say("Gate code changes");
+    await owner.say("Seed swap on Sunday");
+    await back();
+    await expect(posts.first()).toContainText("Seed swap on Sunday");
+    await expect(dots).toHaveCount(2);
+    await expect(earlier).toBeInViewport();
+    await scroll("end");
+    await scroll("top");
+    await expect(dots).toHaveCount(2);
+
+    // A post that arrives while the reader is at the top, or further down, joins above without moving them.
+    const jump = member.getByRole("button", { name: "Jump to newest", exact: true });
+    const reading = await reader.readSequence();
+    for (const body of ["Water is off today", "Water is back"]) {
+      const at = await top("Gate code changes");
+      await owner.say(body);
+      await expect(row(member, body)).toBeAttached();
+      await settled();
+      expect(Math.abs(await top("Gate code changes") - at), body).toBeLessThanOrEqual(1);
+    }
+    expect(await reader.readSequence(), "a post above the screen is not read").toBe(reading);
+    await expect(jump).toHaveAttribute("aria-description", "2 new messages");
+    await jump.click();
+    await expect(row(member, "Water is back")).toBeInViewport({ ratio: 1 });
+    await expect(jump).toBeHidden();
+    await expect.poll(() => reader.readSequence()).toBeGreaterThan(reading);
+    await away();
+    await back();
+    await expect(posts.first()).toContainText("Water is back");
+    await expect(dots).toHaveCount(0);
+    await expect(earlier).toHaveCount(0);
+
+    // Community Chat still opens at its newest message, at the bottom.
+    const chat = chatApi(page, community.id);
+    for (let index = 1; index <= 20; index++) await chat.say("Chat " + index);
+    await member.goto(`/c/${community.slug}/chat`);
+    await expect(posts.last()).toContainText("Chat 20");
+    await expect(posts.first()).toContainText("Chat 1");
+    expect(errors).toEqual([]);
+  } finally {
+    await context.close();
+  }
+});
+
+test("holding a message on a 320px phone opens its actions once, and closing returns to the message", async ({ page, browser }) => {
+  const context = await browser.newContext({ viewport: { width: 320, height: 640 }, isMobile: true, hasTouch: true, permissions: ["clipboard-read", "clipboard-write"] });
+  try {
+    const member = await context.newPage();
+    await signUp(page, "hold-owner@example.test");
+    const community = await createCommunityWithApi(page, "Hold Garden", "Olive");
+    await signUp(member, "hold-member@example.test");
+    await joinWithApi(member, await inviteWithApi(page, community.id, "hold-member@example.test"), "Birch");
+    const owner = chatApi(page, community.id);
+    const words = "**Bring** a spade, gloves and something warm to drink";
+    await owner.say(words);
+    await member.goto(`/c/${community.slug}/chat`);
+    const held = member.getByRole("article").filter({ hasText: "a spade" });
+    const box = await held.locator(".message-text").boundingBox();
+    if (!box) throw new Error("Expected the message");
+    const touch = await context.newCDPSession(member);
+    const sheet = held.getByRole("dialog", { name: "Message Actions", exact: true });
+    const hold = async () => {
+      await touch.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: box.x + 20, y: box.y + box.height / 2 }] });
+      await expect(sheet).toBeVisible();
+      await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+      await waitForAnimations(sheet);
+      // Lifting the finger neither closes the sheet nor opens another.
+      await expect(member.locator("dialog[open]")).toHaveCount(1);
+    };
+    await hold();
+    await expect(sheet.getByRole("blockquote")).toHaveText("Bring a spade, gloves and something warm to drink");
+    await expect(sheet.locator(".sheet-rows button")).toHaveText(["Reply", "Copy text", "Copy link", "Report"]);
+    expect(await member.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+    const reactions = await sheet.locator(".chat-reaction-option").evaluateAll((items) => items.map((item) => item.getBoundingClientRect()));
+    expect(reactions).toHaveLength(6);
+    expect(new Set(reactions.map(({ top }) => Math.round(top))).size, "one row").toBe(1);
+    for (const { width, height } of reactions) expect(Math.min(width, height)).toBeGreaterThanOrEqual(43.9);
+    await sheet.getByRole("button", { name: "Close", exact: true }).click();
+    await expect(sheet).toBeHidden();
+    await expect(held.locator(":scope:focus, :focus")).toHaveCount(1);
+
+    await hold();
+    await sheet.getByRole("button", { name: "Copy text", exact: true }).click();
+    await expect(sheet).toBeHidden();
+    await expect(member.getByText("Text copied.", { exact: true })).toBeVisible();
+    expect(await member.evaluate(() => navigator.clipboard.readText())).toBe(words);
+
+    // The owner may also pin and remove, and the last row is still reachable on a short phone.
+    await page.setViewportSize({ width: 320, height: 480 });
+    await page.goto(`/c/${community.slug}/chat`);
+    const { sheet: owned } = await openMessageActions(page.getByRole("article").filter({ hasText: "a spade" }));
+    await waitForAnimations(owned);
+    await expect(owned.locator(".sheet-rows button")).toHaveText(["Reply", "Edit", "Copy text", "Copy link", "Pin for everyone", "Remove"]);
+    const remove = owned.getByRole("button", { name: "Remove", exact: true });
+    await remove.scrollIntoViewIfNeeded();
+    await expect(remove).toBeInViewport({ ratio: 1 });
   } finally {
     await context.close();
   }

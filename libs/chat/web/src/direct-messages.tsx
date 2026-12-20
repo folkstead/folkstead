@@ -9,12 +9,13 @@ import {
 } from "#direct-messages/contracts";
 import type { DirectConversation, DirectMessage, DirectMessagePage } from "#direct-messages/contracts";
 import type { MemberDirectory } from "#members/contracts";
-import { Avatar, Button, ChevronIcon, EmptyState, Field, InlineError, Notice, PageHeader, Skeleton, SkeletonList, Spinner } from "@folkstead/ui/controls";
+import { Avatar, Button, EmptyState, Field, InlineError, Notice, PageHeader, Skeleton, SkeletonList, Spinner } from "@folkstead/ui/controls";
+import { Icon } from "@folkstead/ui/icons";
 import { usePhone } from "@folkstead/ui/media-query";
-import type { PageAction } from "@folkstead/ui/page-title";
+import type { PageAction, PageAncestor } from "@folkstead/ui/page-title";
 import { accessDenied, api, ApiError, communityPath, NoticeContext, skeletonCount, useCreateOperation } from "#platform/web";
 import { clientLink, conversationUrl, messagesUrl, newMessageUrl } from "./chat-links";
-import { ConversationLink, NewMessageLink, conversationName, useCanMessage } from "./chat-rail";
+import { ConversationRow, NewMessageLink, conversationName, useCanMessage } from "./chat-rail";
 import { ChatRail } from "./chat-rail";
 import { ChatThread } from "./chat";
 import type { ThreadSource } from "./chat";
@@ -60,28 +61,23 @@ function directParse(community: Community, conversation: DirectConversation): Th
   };
 }
 
-function ConversationHeader({ community, conversation, navigate, onChanged }: {
-  community: Community;
-  conversation: DirectConversation;
-  navigate: Navigate;
-  onChanged: (conversation: DirectConversation) => void;
-}) {
+/** The nearest parent of a conversation and of New Message. Phones show it in the bar. */
+function messagesAncestor(community: Community, navigate: Navigate): PageAncestor {
+  return { label: "Messages", link: <a href={messagesUrl(community.slug)} onClick={clientLink(navigate)} /> };
+}
+
+/** Mute and block, as actions for the phone's bar or the panel's menu, and what they say back. */
+function useConversationActions(community: Community, conversation: DirectConversation, onChanged: (conversation: DirectConversation) => void) {
   const setNotice = useContext(NoticeContext);
   const name = conversationName(conversation);
-  const [menuOpen, setMenuOpen] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
   const inFlight = useRef(false);
-  const menuId = useId();
   const confirmId = useId();
-  const trigger = useRef<HTMLButtonElement>(null);
-  const wrap = useRef<HTMLDivElement>(null);
+  const menuButton = useRef<HTMLButtonElement | null>(null);
   const confirm = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
-    if (menuOpen) wrap.current?.querySelector<HTMLButtonElement>(".chat-dm-menu button")?.focus();
-  }, [menuOpen]);
   useEffect(() => {
     if (confirming) confirm.current?.focus();
   }, [confirming]);
@@ -107,46 +103,66 @@ function ConversationHeader({ community, conversation, navigate, onChanged }: {
 
   const path = conversationPath(community.id, conversation.id);
   const put = (suffix: string, method: "PUT" | "DELETE") => () => api(path + suffix, directConversationSchema, { method, headers: { "Content-Type": "application/json" } });
-  function closeMenu(focus: boolean) {
-    setMenuOpen(false);
-    if (focus) trigger.current?.focus();
-  }
+  const actions = [
+    {
+      label: conversation.muted ? "Unmute" : "Mute", icon: conversation.muted ? "bell" : "bell-off", pending, controlRef: menuButton,
+      onSelect: () => void change(put("/mute", conversation.muted ? "DELETE" : "PUT"), conversation.muted ? "Conversation unmuted." : "Conversation muted."),
+    },
+    {
+      label: conversation.blockedByMe ? "Unblock" : "Block", icon: "block", pending, controlRef: menuButton,
+      onSelect: () => {
+        if (conversation.blockedByMe) void change(put("/block", "DELETE"));
+        else setConfirming(true);
+      },
+    },
+  ] satisfies PageAction[];
+  const notices = (confirming || error) && <div className="chat-dm-header-notices">
+    {confirming && <div className="chat-dm-confirm" ref={confirm} role="group" aria-labelledby={confirmId} tabIndex={-1}>
+      <Notice tone="danger">
+        <p id={confirmId}>Block {name}? Neither of you will be able to send messages here. {name} won’t be told. Their posts in Community Chat and Announcements stay visible.</p>
+        <div className="row">
+          <Button type="button" variant="danger" pending={pending} onClick={() => void change(put("/block", "PUT"))}>Block</Button>
+          <Button type="button" variant="quiet" disabled={pending} onClick={() => { setConfirming(false); menuButton.current?.focus(); }}>Cancel</Button>
+        </div>
+      </Notice>
+    </div>}
+    <InlineError>{error}</InlineError>
+  </div>;
+  return { actions, notices, pending, menuButton };
+}
 
+/** Wider screens: the other member's name and the conversation's menu, in the panel header. */
+function ConversationHeader({ community, name, controls: { actions, notices, pending, menuButton }, navigate }: {
+  community: Community;
+  name: string;
+  controls: ReturnType<typeof useConversationActions>;
+  navigate: Navigate;
+}) {
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuId = useId();
+  const wrap = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (menuOpen) wrap.current?.querySelector<HTMLButtonElement>(".chat-dm-menu button")?.focus();
+  }, [menuOpen]);
+  function closeMenu() {
+    setMenuOpen(false);
+    menuButton.current?.focus();
+  }
   return <>
-    <a className="chat-dm-back" href={messagesUrl(community.slug)} onClick={clientLink(navigate)} aria-label="Back to Direct Messages"><ChevronIcon direction="back" /></a>
     <h2>{name}</h2>
     <NewMessageLink community={community} navigate={navigate} />
     <div className="chat-dm-actions" ref={wrap}
       onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setMenuOpen(false); }}
-      onKeyDown={(event) => { if (event.key === "Escape" && menuOpen) { event.preventDefault(); closeMenu(true); } }}>
-      <Button type="button" variant="quiet" className="chat-dm-actions-button" ref={trigger} aria-label="Conversation actions" title="Conversation actions"
+      onKeyDown={(event) => { if (event.key === "Escape" && menuOpen) { event.preventDefault(); closeMenu(); } }}>
+      <Button type="button" variant="quiet" className="chat-dm-actions-button" ref={menuButton} aria-label="More actions" title="More actions"
         aria-expanded={menuOpen} aria-controls={menuOpen ? menuId : undefined} pending={pending} aria-disabled={pending} onClick={() => { if (!pending) setMenuOpen((open) => !open); }}>
-        <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true" focusable="false"><circle cx="12" cy="5" r="1.8" /><circle cx="12" cy="12" r="1.8" /><circle cx="12" cy="19" r="1.8" /></svg>
+        <Icon name="more" />
       </Button>
       {menuOpen && <div className="chat-dm-menu" id={menuId}>
-        <button type="button" disabled={pending} onClick={() => {
-          closeMenu(true);
-          void change(put("/mute", conversation.muted ? "DELETE" : "PUT"), conversation.muted ? "Conversation unmuted." : "Conversation muted.");
-        }}>{conversation.muted ? "Unmute" : "Mute"}</button>
-        <button type="button" disabled={pending} onClick={() => {
-          closeMenu(false);
-          if (conversation.blockedByMe) void change(put("/block", "DELETE"));
-          else setConfirming(true);
-        }}>{conversation.blockedByMe ? "Unblock" : "Block"}</button>
+        {actions.map(({ label, onSelect }) => <button key={label} type="button" disabled={pending} onClick={() => { closeMenu(); onSelect(); }}>{label}</button>)}
       </div>}
     </div>
-    {(confirming || error) && <div className="chat-dm-header-notices">
-      {confirming && <div className="chat-dm-confirm" ref={confirm} role="group" aria-labelledby={confirmId} tabIndex={-1}>
-        <Notice tone="danger">
-          <p id={confirmId}>Block {name}? Neither of you will be able to send messages here. {name} won’t be told. Their posts in Community Chat and Announcements stay visible.</p>
-          <div className="row">
-            <Button type="button" variant="danger" pending={pending} onClick={() => void change(put("/block", "PUT"))}>Block</Button>
-            <Button type="button" variant="quiet" disabled={pending} onClick={() => { setConfirming(false); trigger.current?.focus(); }}>Cancel</Button>
-          </div>
-        </Notice>
-      </div>}
-      <InlineError>{error}</InlineError>
-    </div>}
+    {notices}
   </>;
 }
 
@@ -211,11 +227,14 @@ export function DirectConversationPage({ community, initial, contextMessageId, n
 
   const name = conversationName(conversation);
   const canSend = conversation.canSend;
+  const phone = usePhone();
+  const controls = useConversationActions(community, conversation, setConversation);
   const source: ThreadSource = {
     kind: "direct",
     base: path,
     scope: "direct:" + conversation.id,
     title: name,
+    newestFirst: false,
     active: { conversationId: conversation.id },
     messageUrl: (messageId) => conversationUrl(community.slug, conversation.id, messageId),
     parse: directParse(community, conversation),
@@ -227,7 +246,8 @@ export function DirectConversationPage({ community, initial, contextMessageId, n
     moderation: false,
     placeholder: "Message " + name,
     composerNotice: <ComposerNotice community={community} conversation={conversation} onChanged={setConversation} />,
-    header: () => <ConversationHeader community={community} conversation={conversation} navigate={navigate} onChanged={setConversation} />,
+    detail: phone ? { ancestors: [messagesAncestor(community, navigate)], actions: controls.actions } : undefined,
+    header: () => phone ? controls.notices : <ConversationHeader community={community} name={name} controls={controls} navigate={navigate} />,
     connect: ({ wake, opened }) => subscribeDirectWakeups(community.id, (event) => {
       if (event === "open") {
         opened();
@@ -264,11 +284,14 @@ export function DirectMessagesPage({ community, navigate }: { community: Communi
             <Button variant="secondary" onClick={() => void loadDirectInbox(community.id)}>Try again</Button>
           </div>}
           {inbox.status === "loading" && <SkeletonList label="Loading conversations" count={skeletonCount("direct-conversations", community.id)} className="chat-dm-items">
-            {(row) => <a className="chat-dm-link" aria-hidden="true"><span className="chat-dm-name"><Skeleton shape="inline" width={row % 2 ? "40%" : "55%"} /></span></a>}
+            {(row) => <span className="chat-dm-row" aria-hidden="true"><Skeleton shape="round" width="36px" height="36px" />
+              <span className="chat-dm-name"><Skeleton shape="inline" width={row % 2 ? "40%" : "55%"} /></span>
+              <span className="chat-dm-last"><Skeleton shape="inline" width={row % 2 ? "80%" : "65%"} /></span></span>}
           </SkeletonList>}
           {inbox.status === "ready" && inbox.items.length > 0 && <ul className="chat-dm-items" aria-label="Conversations">
-            {inbox.items.map((conversation) => <li key={conversation.id}><ConversationLink community={community} conversation={conversation} current={false} navigate={navigate} /></li>)}
+            {inbox.items.map((conversation) => <li key={conversation.id}><ConversationRow community={community} conversation={conversation} navigate={navigate} /></li>)}
           </ul>}
+          {inbox.status === "ready" && inbox.items.length > 0 && <p className="hint chat-foot">Only you and the other person can read a direct message, unless one of you reports it.</p>}
           {inbox.status === "ready" && inbox.items.length === 0 && <p className="hint">No conversations yet. Use New message to start one.</p>}
         </div>
         <div className="chat-dm-choose">
@@ -327,16 +350,15 @@ export function NewMessagePage({ community, directory, navigate }: { community: 
   const others = directory.members.filter((member) => member.membershipId !== directory.viewerMembershipId);
   const term = filter.trim().toLocaleLowerCase();
   const shown = term ? others.filter((member) => member.displayName.toLocaleLowerCase().includes(term)) : others;
-  useEffect(() => { heading.current?.focus({ preventScroll: true }); }, []);
+  const phone = usePhone();
+  // Phones name the page in the bar, so its own title is the heading there.
+  useEffect(() => { (heading.current ?? document.querySelector<HTMLElement>("main h1"))?.focus({ preventScroll: true }); }, []);
   return <section className="chat-page" data-thread="direct-new">
-    <PageHeader eyebrow={community.name} title="Chat" />
+    <PageHeader eyebrow={community.name} title={phone ? "New Message" : "Chat"} ancestors={phone ? [messagesAncestor(community, navigate)] : undefined} />
     <div className="chat-workspace">
       <ChatRail community={community} active="messages" navigate={navigate} />
       <div className="chat-panel panel">
-        <header className="chat-header">
-          <a className="chat-dm-back" href={messagesUrl(community.slug)} onClick={clientLink(navigate)} aria-label="Back to Direct Messages"><ChevronIcon direction="back" /></a>
-          <h2 ref={heading} tabIndex={-1}>New Message</h2>
-        </header>
+        {!phone && <header className="chat-header"><h2 ref={heading} tabIndex={-1}>New Message</h2></header>}
         <div className="chat-dm-picker" aria-busy={opener.pending !== undefined}>
           <Field label="Find a member" controlProps={{ value: filter, onChange: (event) => setFilter(event.target.value), autoComplete: "off", maxLength: 100 }} />
           <InlineError>{opener.error}</InlineError>

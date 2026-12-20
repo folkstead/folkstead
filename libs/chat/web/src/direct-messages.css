@@ -10,8 +10,6 @@
 .chat-new-message { order: 3; display: grid; place-items: center; flex: none; width: 44px; height: 44px; margin-inline-start: auto; border-radius: var(--radius-md); color: var(--muted-foreground); }
 .chat-new-message:hover { background: var(--muted); color: var(--foreground); }
 .chat-new-message + .chat-search-link { margin-inline-start: 0; }
-.chat-dm-back { display: none; place-items: center; flex: none; width: 44px; height: 44px; border-radius: var(--radius-md); color: var(--muted-foreground); }
-.chat-dm-back:hover { background: var(--muted); color: var(--foreground); }
 .chat-dm-actions { order: 4; position: relative; flex: none; }
 .chat-dm-actions .button { width: 44px; min-width: 44px; height: 44px; min-height: 44px; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
 .chat-dm-menu { position: absolute; top: 100%; right: 0; z-index: 20; display: grid; min-width: 10rem; padding: var(--space-1); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--popover); box-shadow: var(--elevation-3); }
@@ -24,10 +22,21 @@
 .chat-dm-choose { flex: 1; display: grid; align-content: center; }
 .chat-dm-items { list-style: none; margin: 0; padding: 0; }
 .chat-dm-items > li + li { border-top: 1px solid var(--border); }
-.chat-dm-items .chat-dm-link { min-height: 52px; padding: var(--space-2) var(--space-4); }
-.chat-dm-items .chat-dm-link:hover { background: var(--muted); }
 .chat-dm-picker { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: var(--space-3); min-height: 0; padding: var(--space-4) 20px; overflow-y: auto; }
-.chat-dm-picker .chat-dm-items { border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--card); }
+/* A conversation in the list: who, the last line, when, and whether it is unread or muted. */
+.chat-dm-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 2px var(--space-3); min-height: 64px; padding: 10px 14px; color: inherit; text-decoration: none; }
+.chat-dm-row:is(a):hover { --badge-behind: var(--muted); background: var(--muted); }
+.chat-dm-row:focus-visible { outline-offset: -3px; }
+.chat-dm-row > :first-child { grid-row: 1 / 3; }
+/* Positioned, so the hidden words for assistive technology are clipped with the line they follow. */
+.chat-dm-row > span { position: relative; }
+.chat-dm-row > .chat-dm-name { grid-area: 1 / 2; font-weight: 600; }
+.chat-dm-last { grid-area: 2 / 2; min-width: 0; overflow: hidden; color: var(--muted-foreground); font-size: .875rem; text-overflow: ellipsis; white-space: nowrap; }
+.chat-dm-row > time { grid-area: 1 / 3; justify-self: end; color: var(--muted-foreground); font-size: .75rem; white-space: nowrap; }
+.chat-dm-status { grid-area: 2 / 3; justify-self: end; display: flex; align-items: center; gap: 6px; min-height: 20px; }
+.chat-dm-row[data-unread] > .chat-dm-name { font-weight: 700; }
+.chat-dm-row[data-unread] > .chat-dm-last { color: var(--foreground); font-weight: 600; }
+:is(.chat-dm-picker, .chat-dm-list) .chat-dm-items { border: 1px solid var(--border); border-radius: var(--radius-lg); overflow: hidden; background: var(--card); }
 .chat-dm-pick { display: flex; align-items: center; gap: var(--space-3); width: 100%; min-height: 52px; padding: var(--space-2) var(--space-4); border: 0; background: transparent; color: inherit; font: inherit; text-align: start; cursor: pointer; }
 .chat-dm-pick:hover { background: var(--muted); }
 .chat-dm-pick[aria-disabled="true"] { cursor: default; }

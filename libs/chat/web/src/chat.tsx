@@ -6,10 +6,10 @@ import type { ChatChanges, ChatFeed, ChatMessage, ChatPage } from "@folkstead/co
 import type { CreateChatPoll } from "@folkstead/contracts/chat-poll";
 import { hasAdminPermission } from "@folkstead/contracts/community";
 import type { Community } from "@folkstead/contracts/community";
-import { Button, ChevronIcon, EmptyState, InlineError, PageHeader, Spinner, UnreadCount } from "@folkstead/ui/controls";
+import { Avatar, Button, ChevronIcon, EmptyState, InlineError, PageHeader, Spinner, UnreadCount } from "@folkstead/ui/controls";
 import { Icon } from "@folkstead/ui/icons";
 import { usePhone } from "@folkstead/ui/media-query";
-import type { PageAction } from "@folkstead/ui/page-title";
+import type { PageAction, PageAncestor } from "@folkstead/ui/page-title";
 import { api, ApiError, communityPath, formatFullTime, formatNearDay, localZone, NoticeContext, openEventStream, useNow } from "#platform/web";
 import { ChatActionsHint } from "./chat-message";
 import { clientLink, feedUrl } from "./chat-links";
@@ -42,6 +42,8 @@ export type ThreadSource = {
   /** Keeps drafts apart within a community and member. */
   scope: string;
   title: string;
+  /** The latest message is at the top, each one a post card. Otherwise it is at the bottom, in bubbles. */
+  newestFirst: boolean;
   /** The rail entry that is current. */
   active: RailSelection;
   /** The client address of the thread, or of one message in it. */
@@ -61,6 +63,8 @@ export type ThreadSource = {
   placeholder: string;
   /** Takes the composer's place while the member cannot send. */
   composerNotice?: ReactNode;
+  /** Gives the thread its own title, way back and actions in the phone's bar, in place of the feed tabs. */
+  detail?: { ancestors: readonly PageAncestor[]; actions: readonly PageAction[] } | undefined;
   /** Icon actions in the phone's place bar, above the feed tabs. */
   placeActions?: readonly PageAction[] | undefined;
   /** Everything inside the panel header, including its heading. */
@@ -70,6 +74,8 @@ export type ThreadSource = {
   /** A send was refused because the conversation is no longer open to the member. */
   onSendRefused?: (code: string) => void;
 };
+
+const whoPosts = "Owners, and admins they choose, post here. Everyone can react.";
 
 /** A day above its first message, in near time, with the whole date as its title. */
 function DayChip({ at }: { at: string }) {
@@ -98,6 +104,9 @@ function ScopedChatThread({ community, source, initial, contextMessageId, naviga
   const base = source.base;
   const [outbound, setOutboundState] = useState(() => chatOutbound(key));
   const unreadStart = useRef(initial.firstUnreadSequence);
+  // The unread dots hold from opening to leaving, while the read position itself moves on.
+  const openedAt = useRef(initial.readSequence);
+  const { newestFirst } = source;
   const sending = useRef(false);
   const setNotice = useContext(NoticeContext);
   const links = useRef<ThreadSyncLinks>();
@@ -106,16 +115,16 @@ function ScopedChatThread({ community, source, initial, contextMessageId, naviga
     photosEnabled: source.canPost && source.photos && initial.photosEnabled === true, busy: !!outbound,
   });
   const sync = useThreadSync({ source, initial, contextMessageId, links });
-  const { messages, hasOlder, hasNewer, olderPending, cursor, catchupError, pinRefresh, mounted, known } = sync;
-  const { timeline, content, following, followLatest, captureAnchor, jumpToBottom, handlers: scrollHandlers } = useChatScroll({
-    messages, pending: outbound, contextMessageId, firstUnreadSequence: initial.firstUnreadSequence,
+  const { messages, hasOlder, hasNewer, olderPending, newerPending, cursor, catchupError, pinRefresh, mounted, known } = sync;
+  const { timeline, content, following, followLatest, captureAnchor, jumpToLatest, visibleMessageId, handlers: scrollHandlers } = useChatScroll({
+    newestFirst, messages, pending: outbound, contextMessageId, firstUnreadSequence: initial.firstUnreadSequence,
     hasNewer: sync.hasNewerNow, loadNewer: () => sync.loadNewer(),
   });
   const read = useReadPosition({
     base, initial, contextMessageId, messages, currentMessages: sync.currentMessages, timeline, mounted, reads: sync.reads,
   });
   links.current = {
-    captureAnchor, followLatest, timeline: () => timeline.current,
+    captureAnchor, followLatest, visibleMessageId, timeline: () => timeline.current,
     raiseRead: read.raiseRead, refreshRead: read.refreshRead, advanceRead: read.advanceRead,
   };
   function setOutbound(value: ReturnType<typeof chatOutbound>) {
@@ -198,7 +207,7 @@ function ScopedChatThread({ community, source, initial, contextMessageId, naviga
         saveChatOutbound(key, undefined);
       }
       if (!mounted.current) return;
-      sync.updateMessages((current) => sync.safeMerge(current, [created]));
+      sync.addSent(created);
       setOutboundState(undefined);
     } catch (caught) {
       const refused = caught instanceof ApiError ? caught.code : undefined;
@@ -244,7 +253,7 @@ function ScopedChatThread({ community, source, initial, contextMessageId, naviga
     if (composer.attachment) composer.removeAttachment();
     if (reply) composer.setReply(undefined);
     followLatest(true);
-    sync.updateMessages((current) => sync.safeMerge(current, [created]));
+    sync.addSent(created);
     setNotice("Poll created.");
   }
   const { canPost } = source;
@@ -252,9 +261,32 @@ function ScopedChatThread({ community, source, initial, contextMessageId, naviga
   const replySource = reply && (known.current.get(reply.id) ?? reply);
   // Notices belong to the community feed only; a removed notice disappears with no tombstone.
   const shown = messages.filter((message) => !message.notice || (source.active === "community" && !message.removed));
-  const unreadBelow = shown.filter((message) => !message.isOwn && !message.removed && !message.notice && message.sequence > read.readSequence).length;
+  const unreadAhead = shown.filter((message) => !message.isOwn && !message.removed && !message.notice && message.sequence > read.readSequence).length;
+  const unreadPost = (message: ChatMessage) => newestFirst && !message.isOwn && !message.removed && message.sequence > openedAt.current;
+  // The first post below the unread ones.
+  const earlier = newestFirst && shown.some(unreadPost) ? shown.findLast((message) => message.sequence <= openedAt.current)?.id : undefined;
+  const pending = outbound && <article className={"chat-message chat-outbound " + (newestFirst ? "chat-post" : "own-message")} data-last aria-busy={outbound.status === "sending"}>
+    {newestFirst
+      ? <header className="chat-post-head"><Avatar name={community.membership.displayName} /><div><span className="author">{community.membership.displayName}</span></div></header>
+      : <span className="sr-only">{community.membership.displayName}</span>}
+    <div className="chat-message-body">
+      {(outbound.body || outbound.attachment?.kind === "photo") && <div className="chat-bubble">
+        {outbound.attachment?.kind === "photo" && <ChatAttachmentCard attachment={outbound.attachment} slug={community.slug} navigate={navigate} />}
+        {outbound.body && <MessageText body={outbound.body} />}
+      </div>}
+      {outbound.attachment && outbound.attachment.kind !== "photo" && <ChatAttachmentCard attachment={outbound.attachment} slug={community.slug} navigate={navigate} />}
+    </div>
+    {outbound.status === "failed" && <div className="row"><InlineError>Failed to send</InlineError><Button variant="secondary" onClick={() => void sendRequest(outbound)}>Retry</Button><Button variant="quiet" onClick={() => { releaseAttachment(outbound.attachment); setOutbound(undefined); }}>Discard</Button></div>}
+  </article>;
+  const row = (message: ChatMessage, place: { grouped: boolean; last: boolean }) => <ChatMessageRow message={message} community={community} source={source} navigate={navigate}
+    highlighted={message.id === contextMessageId} {...place} post={newestFirst} unread={unreadPost(message)} onReply={() => { composer.setReply(message); document.getElementById(composer.composerId)?.focus({ preventScroll: true }); }}
+    onChanged={(changed) => { if (!mounted.current) return; const prior = known.current.get(changed.id); if (!prior || prior.pinRevision !== changed.pinRevision || prior.version !== changed.version || prior.removed !== changed.removed) sync.refreshPins(); sync.updateMessages((current) => {
+      const includesChanged = current.some(({ id }) => id === changed.id);
+      return sync.safeMerge(current, [changed]).filter(({ id }) => includesChanged || id !== changed.id);
+    }); }} />;
+  const loadOlder = hasOlder && <Button variant="quiet" disabled={olderPending} onClick={() => void sync.loadOlder()}>{newestFirst ? "Load earlier announcements" : "Load earlier messages"}</Button>;
   return <section className="chat-page" data-change-cursor={cursor} data-thread={source.kind}>
-    <PageHeader eyebrow={community.name} title="Chat" placeActions={source.placeActions} />
+    <PageHeader eyebrow={community.name} title={source.detail ? source.title : "Chat"} ancestors={source.detail?.ancestors} actions={source.detail?.actions} placeActions={source.placeActions} />
     <div className="chat-workspace">
       <ChatRail community={community} active={source.active} navigate={navigate} />
       <div className="chat-panel panel">
@@ -262,45 +294,43 @@ function ScopedChatThread({ community, source, initial, contextMessageId, naviga
         {contextMessageId && <aside className="chat-context" data-testid="chat-context"><p className="hint">Viewing a linked message in context.</p><a href={source.messageUrl()} onClick={clientLink(navigate)}>Return to chat</a></aside>}
         <div className="chat-timeline-frame">
         <div className="chat-status" data-testid="chat-status" data-loading={!catchupError || undefined} aria-live="polite">
-          {olderPending && <Spinner label="Loading earlier messages" />}
+          {olderPending && <Spinner label={newestFirst ? "Loading earlier announcements" : "Loading earlier messages"} />}
+          {newerPending && <Spinner label="Loading newer announcements" />}
           {outbound?.status === "sending" && <Spinner label="Sending message" />}
           {catchupError && <><span className="error">{catchupError}</span><Button variant="secondary" onClick={() => void sync.catchUp()}>Retry catch-up</Button></>}
         </div>
-        <div className="chat-timeline" ref={timeline} role="feed" aria-label="Chat messages" aria-busy={olderPending} tabIndex={0} {...scrollHandlers}>
+        <div className="chat-timeline" ref={timeline} role="feed" aria-label="Chat messages" aria-busy={olderPending || newerPending} tabIndex={0} {...scrollHandlers}>
           <div className="chat-messages" ref={content}>
-          {hasOlder && <Button variant="quiet" disabled={olderPending} onClick={() => void sync.loadOlder()}>Load earlier messages</Button>}
-          {shown.length ? shown.map((message, index) => {
-            const previous = shown[index - 1];
-            const next = shown[index + 1];
-            const unreadAt = contextMessageId ? null : unreadStart.current;
-            return <Fragment key={message.id}>
-              {startsDay(previous, message) && <DayChip at={message.createdAt} />}
-              {message.sequence === unreadAt && <div className="chat-unread-divider" role="separator" aria-label="New messages">New</div>}
-              {message.notice && message.notice.kind !== "celebration" ? <ChatNotice message={message} slug={community.slug} navigate={navigate} /> : <ChatMessageRow message={message} community={community} source={source} navigate={navigate}
-                highlighted={message.id === contextMessageId} grouped={groupsWithPrevious(previous, message, unreadAt)} last={!next || !groupsWithPrevious(message, next, unreadAt)} onReply={() => { composer.setReply(message); document.getElementById(composer.composerId)?.focus({ preventScroll: true }); }}
-                onChanged={(changed) => { if (!mounted.current) return; const prior = known.current.get(changed.id); if (!prior || prior.pinRevision !== changed.pinRevision || prior.version !== changed.version || prior.removed !== changed.removed) sync.refreshPins(); sync.updateMessages((current) => {
-                  const includesChanged = current.some(({ id }) => id === changed.id);
-                  return sync.safeMerge(current, [changed]).filter(({ id }) => includesChanged || id !== changed.id);
-                }); }} />}
-            </Fragment>;
-          })
-            : <EmptyState title="No messages yet" headingLevel={3}>Start the conversation when you’re ready.</EmptyState>}
-          {outbound && <article className="chat-message own-message chat-outbound" data-last aria-busy={outbound.status === "sending"}>
-            <span className="sr-only">{community.membership.displayName}</span>
-            <div className="chat-message-body">
-              {(outbound.body || outbound.attachment?.kind === "photo") && <div className="chat-bubble">
-                {outbound.attachment?.kind === "photo" && <ChatAttachmentCard attachment={outbound.attachment} slug={community.slug} navigate={navigate} />}
-                {outbound.body && <MessageText body={outbound.body} />}
-              </div>}
-              {outbound.attachment && outbound.attachment.kind !== "photo" && <ChatAttachmentCard attachment={outbound.attachment} slug={community.slug} navigate={navigate} />}
-            </div>
-            {outbound.status === "failed" && <div className="row"><InlineError>Failed to send</InlineError><Button variant="secondary" onClick={() => void sendRequest(outbound)}>Retry</Button><Button variant="quiet" onClick={() => { releaseAttachment(outbound.attachment); setOutbound(undefined); }}>Discard</Button></div>}
-          </article>}
+          {newestFirst ? <>
+            {hasNewer && <Button variant="quiet" disabled={newerPending} onClick={() => void sync.loadNewer("one")}>Load newer announcements</Button>}
+            {pending}
+            {shown.length ? [...shown].reverse().map((message) => <Fragment key={message.id}>
+              {message.id === earlier && <div className="chat-unread-divider" role="separator" aria-label="Earlier">Earlier</div>}
+              {row(message, { grouped: false, last: true })}
+            </Fragment>) : !pending && <EmptyState title="No announcements yet" headingLevel={3}>{canPost ? "Post the first one when you’re ready." : whoPosts}</EmptyState>}
+            {loadOlder}
+            {shown.length > 0 && !canPost && <p className="hint chat-foot">{whoPosts}</p>}
+          </> : <>
+            {loadOlder}
+            {shown.length ? shown.map((message, index) => {
+              const previous = shown[index - 1];
+              const next = shown[index + 1];
+              const unreadAt = contextMessageId ? null : unreadStart.current;
+              return <Fragment key={message.id}>
+                {startsDay(previous, message) && <DayChip at={message.createdAt} />}
+                {message.sequence === unreadAt && <div className="chat-unread-divider" role="separator" aria-label="New messages">New</div>}
+                {message.notice && message.notice.kind !== "celebration" ? <ChatNotice message={message} slug={community.slug} navigate={navigate} />
+                  : row(message, { grouped: groupsWithPrevious(previous, message, unreadAt), last: !next || !groupsWithPrevious(message, next, unreadAt) })}
+              </Fragment>;
+            })
+              : <EmptyState title="No messages yet" headingLevel={3}>Start the conversation when you’re ready.</EmptyState>}
+            {pending}
+          </>}
           </div>
         </div>
-        {(!following || hasNewer) && <Button variant="secondary" className="chat-jump" data-testid="chat-jump" aria-label="Jump to bottom"
-          aria-description={unreadBelow ? `${unreadBelow} new ${unreadBelow === 1 ? "message" : "messages"}` : undefined} onClick={() => void jumpToBottom()}>
-          <ChevronIcon />{unreadBelow > 0 && <UnreadCount>{shownCount(unreadBelow)}</UnreadCount>}
+        {(!following || hasNewer) && <Button variant="secondary" className="chat-jump" data-up={newestFirst || undefined} data-testid="chat-jump" aria-label={newestFirst ? "Jump to newest" : "Jump to bottom"}
+          aria-description={unreadAhead ? `${unreadAhead} new ${unreadAhead === 1 ? "message" : "messages"}` : undefined} onClick={() => void jumpToLatest()}>
+          <ChevronIcon />{unreadAhead > 0 && <UnreadCount>{shownCount(unreadAhead)}</UnreadCount>}
         </Button>}
         </div>
         <ChatActionsHint messages={shown.some((message) => !message.notice)} />
@@ -330,6 +360,7 @@ export function ChatPageView({ community, feed, initial, contextMessageId, navig
     base,
     scope: feed,
     title,
+    newestFirst: feed === "announcements",
     active: feed,
     messageUrl: (messageId) => feedUrl(community.slug, feed, messageId),
     parse: feedParse,

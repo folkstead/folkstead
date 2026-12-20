@@ -205,7 +205,7 @@ Open **Profile** and find **Privacy**. Clear **Show my name on Meetups I’m att
 
 #### How do I block someone?
 
-In your direct conversation, open **Conversation actions**, choose **Block** and confirm. Neither of you can send new messages there. Earlier messages and shared posts stay visible. You can [report a message](#how-do-i-report-a-message) separately.
+In your direct conversation, open **More actions**, choose **Block** and confirm. Neither of you can send new messages there. Earlier messages and shared posts stay visible. You can [report a message](#how-do-i-report-a-message) separately.
 
 #### How do I report a message?
 
@@ -223,7 +223,7 @@ Choose **Forgot your password?** on the sign-in page. Enter your account email a
 
 #### Why is Chat quiet?
 
-In the account menu, open **Notifications**. Under **Chat Sounds**, choose **On** and try **Play sound**. Keep Folkstead open and tap or click the page. One tab plays the tone. If a direct conversation is muted, open **Conversation actions** and choose **Unmute**.
+In the account menu, open **Notifications**. Under **Chat Sounds**, choose **On** and try **Play sound**. Keep Folkstead open and tap or click the page. One tab plays the tone. If a direct conversation is muted, open **More actions** and choose **Unmute**.
 
 ---
 

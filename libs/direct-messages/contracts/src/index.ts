@@ -13,6 +13,17 @@ export type DirectSendBlockedReason = z.infer<typeof directSendBlockedReasonSche
 export const openDirectConversationSchema = z.strictObject({ memberId: z.uuid() });
 export type OpenDirectConversation = z.infer<typeof openDirectConversationSchema>;
 
+export const directLastLineLength = 160;
+
+// What a conversation's row says about its last message. Only the two participants receive it.
+export const directLastMessageSchema = z.discriminatedUnion("kind", [
+  // The first line, as plain text.
+  z.strictObject({ kind: z.literal("text"), isOwn: z.boolean(), text: z.string() }),
+  // "photo-unavailable" is a photo without words while photos are off.
+  z.strictObject({ kind: z.enum(["photo", "photo-unavailable", "poll", "removed"]), isOwn: z.boolean() }),
+]);
+export type DirectLastMessage = z.infer<typeof directLastMessageSchema>;
+
 // The other member's community display name is null once their membership is no longer active.
 export const directConversationSchema = z.strictObject({
   id: z.uuid(),
@@ -23,6 +34,8 @@ export const directConversationSchema = z.strictObject({
   blockedByMe: z.boolean(),
   canSend: z.boolean(),
   sendBlockedReason: directSendBlockedReasonSchema.nullable(),
+  // Absent while nobody has written.
+  lastMessage: directLastMessageSchema.optional(),
 });
 export type DirectConversation = z.infer<typeof directConversationSchema>;
 
