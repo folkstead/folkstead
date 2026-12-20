@@ -320,3 +320,24 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--primary); }
 }
 @keyframes sheet-enter { from { transform: translateY(100%); } }
 @keyframes sheet-backdrop-enter { from { opacity: 0; } }
+.summary-phrases {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: .8em;
+  overflow: clip;
+}
+
+.summary-phrase {
+  position: relative;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* A phrase at the start of a line clips its leading divider at the container edge. */
+.summary-divider {
+  position: absolute;
+  inset-inline-end: 100%;
+  inline-size: .8em;
+  text-align: center;
+  pointer-events: none;
+}

@@ -9,6 +9,7 @@ import type { MeetupBallotList } from "#meetups/contracts";
 import { Button, Chip, EmptyState, InlineError, PageHeader, SectionHeading } from "@folkstead/ui/controls";
 import { Icon } from "@folkstead/ui/icons";
 import { usePhone } from "@folkstead/ui/media-query";
+import { SummaryPhrases } from "@folkstead/ui/summary-phrases";
 import { Tray } from "@folkstead/ui/tray";
 import {
   accessDenied, Agenda, api, formatNearDay, localZone, PageUnavailable, ReplyChip, UnsavedContext, UpdateNotice,
@@ -57,7 +58,7 @@ function MeetupsFrame({ community, view, upcomingTab, pastTab, summary, children
   view: MeetupView;
   upcomingTab?: RefObject<HTMLAnchorElement>;
   pastTab?: RefObject<HTMLAnchorElement>;
-  summary?: string;
+  summary?: ReactNode;
   children: ReactNode;
 }) {
   const params = { slug: community.slug };
@@ -128,10 +129,11 @@ export function MeetupList({ community, initial, ballots: initialBallots, view, 
     replies > 0 && (replies === 1 ? "1 needs your reply" : `${replies} need your reply`),
     ballotCount && (ballotCount === 1 ? "1 is choosing a time" : `${ballotCount} are choosing a time`),
     day && (replies || ballotCount ? "next is " : "Next is ") + day.replace(/^(Today|Tomorrow)$/, (word) => word.toLowerCase()),
-  ].filter(Boolean).join(" · ") : "";
+  ].filter(Boolean) : [];
   if (resource.unavailable) return <PageUnavailable />;
   return (
-    <MeetupsFrame community={community} view={chosen} upcomingTab={upcomingTab} pastTab={pastTab} summary={summary}>
+    <MeetupsFrame community={community} view={chosen} upcomingTab={upcomingTab} pastTab={pastTab}
+      summary={summary.length > 0 && <SummaryPhrases parts={summary} />}>
       {/* Keep the current list, marked busy, until the new view arrives. Its request and reply state belong to that view. */}
       <div className="stack meetup-view" aria-busy={switching || undefined}>
         <InlineError>{resource.refreshError}</InlineError>

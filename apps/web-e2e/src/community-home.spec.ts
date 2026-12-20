@@ -4,6 +4,7 @@ import { chatMessageSchema, chatReadPositionSchema } from "../../../libs/contrac
 import type { ChatFeed } from "../../../libs/contracts/src/chat.js";
 import { memberAccessListSchema } from "#members/contracts";
 import { createCommunityWithApi, inviteWithApi, joinWithApi, signUp } from "./fixtures.js";
+import { expectSummaryLayout } from "./summary-layout.js";
 
 const phone = { width: 390, height: 844 };
 
@@ -13,7 +14,7 @@ const phone = { width: 390, height: 844 };
  */
 const test = base.extend<{ member: Page }>({
   member: async ({ browser }, use) => {
-    const context = await browser.newContext({ viewport: phone });
+    const context = await browser.newContext({ viewport: phone, timezoneId: "UTC" });
     await use(await context.newPage());
     await context.close();
   },
@@ -30,17 +31,21 @@ test("a reply stays on Home through a live update, and the next invitation takes
   await joinWithApi(member, invitation, "Garden member");
   const owner = actions(page, garden.id);
   const origin = new URL(page.url()).origin;
+  const location = "GardenGate".repeat(12);
   for (const [title, day] of [["First invitation", "15"], ["Second invitation", "16"]]) {
     const response = await page.request.post(`${owner.path}/meetups`, {
       headers: { origin, "idempotency-key": randomUUID() },
       data: { title, localStart: `2040-01-${day}T10:00`, planningZone: "UTC", utcOffsetMinutes: 0,
-        durationMinutes: 60, mode: "in-person", location: "Garden gate" },
+        durationMinutes: 60, mode: "in-person", location },
     });
     expect(response.status()).toBe(201);
   }
+  await member.clock.setFixedTime(new Date("2040-01-11T12:00:00Z"));
   await member.goto(`/c/${garden.slug}/home`);
   const feature = member.getByRole("region", { name: "Needs Your Reply", exact: true });
   await expect(feature.getByRole("heading", { name: "First invitation" })).toBeVisible();
+  await expectSummaryLayout(member, feature.locator(".summary-phrases"), ["Sunday, 10:00 AM", "in 4 days", "60 min", "In person", location]);
+  await member.setViewportSize(phone);
   await feature.getByRole("button", { name: "Yes", exact: true }).click();
   await expect(feature.getByText("You’re going", { exact: true })).toBeVisible();
   await owner.post("announcements", "A new announcement after replying");

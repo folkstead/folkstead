@@ -507,7 +507,8 @@ it("reads tomorrow's meetup in near time, counts down the next few days, and kee
     const times = (selector: string) => Array.from(element(selector, HTMLElement).querySelectorAll("time"), (time) => time.textContent?.replace(/\u202f/g, " "));
     expect(element(".home-summary", HTMLElement).textContent).toBe("2 meetups are waiting for your reply. The next one is tomorrow.");
     expect(times('section[aria-labelledby="community-home-next"]')).toEqual(["Tomorrow, 7:00 PM"]);
-    expect(times(".home-meetup-lead")).toEqual(["Tuesday, 7:00 AM · in 3 days"]);
+    expect(times(".home-meetup-lead")).toEqual(["Tuesday, 7:00 AM"]);
+    expect(element(".home-meetup-lead .summary-phrases", HTMLElement).textContent).toContain(" · in 3 days");
     expect(times(updatesSection)).toEqual(["Mon, Dec 21, 2026, 7:00 PM", "Sun, Dec 20, 2026, 7:00 PM"]);
   } finally {
     vi.useRealTimers();
