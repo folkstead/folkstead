@@ -184,7 +184,7 @@ it("shows the change comparison on Home and the reply needed on one Upcoming row
   await visit("/c/sunday-table/meetups");
   const rows = container.querySelectorAll(".agenda-rows a");
   expect(rows).toHaveLength(1);
-  expect(rows[0]?.textContent).toContain("New time");
+  expect(rows[0]?.textContent).toContain("New\u00a0time");
   expect(rows[0]?.textContent).toContain("Reply again");
   expect(rows[0]?.querySelector("time")?.dateTime).toBe("2030-06-16T17:00:00.000Z");
 });

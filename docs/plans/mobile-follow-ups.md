@@ -222,6 +222,7 @@ Rules:
 - Align times in a shared gutter. Keep the day period beside the time where
   it fits and give the title the remaining width. Place the status beside
   the supporting text or below it when space is tight.
+- Keep “New time” together in the grouped Meetups agenda's supporting text.
 
 ### Slice 8: Explain when a changed Meetup needs another reply
 
