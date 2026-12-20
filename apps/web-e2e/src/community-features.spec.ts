@@ -88,7 +88,6 @@ for (const { name, viewport, narrow } of sizes) {
       await member.goto(`/c/${slug}/home`);
       await expect(member.getByRole("main").getByRole("heading", { level: 1 })).toBeVisible();
       if (narrow) {
-        await member.getByRole("navigation", { name: "Community mobile", exact: true }).getByRole("button", { name: "More", exact: true }).click();
         await expect(member.getByRole("navigation", { name: "Community mobile", exact: true }).getByRole("link", { name: "Discussions", exact: true })).toBeVisible();
       }
       await expect(await membersEntry(member, narrow)).toHaveCount(0);

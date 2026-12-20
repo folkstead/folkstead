@@ -135,7 +135,6 @@ test("a lost send response retries a discussion share once and keeps the later d
     await scenario(page, member, "Bravo", title);
     await openChat(page);
     const nav = member.getByRole("navigation", { name: "Community mobile", exact: true });
-    await nav.getByRole("button", { name: "More", exact: true }).click();
     await nav.getByRole("link", { name: "Discussions", exact: true }).click();
     const titleLink = member.getByRole("link", { name: title, exact: true });
     const discussion = member.getByRole("article").filter({ has: titleLink });

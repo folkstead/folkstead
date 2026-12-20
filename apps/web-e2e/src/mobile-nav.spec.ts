@@ -103,6 +103,8 @@ test("mobile community navigation stays reachable and reserves content space", a
   await expect(page.locator(".shell > p.sr-only[role=status]")).toHaveText("Chat");
   await expect(chat).toBeFocused();
 
+  // A busy community has enough unread Chat messages to display the capped badge.
+  await page.route("**/api/communities/*/chat/unread", (route) => route.fulfill({ json: { announcements: 3, community: 120 } }));
   const discussions = nav.getByRole("link", { name: "Discussions", exact: true });
   await discussions.click();
   await expect(discussions).toHaveAttribute("aria-current", "page");
@@ -149,8 +151,28 @@ test("mobile community navigation stays reachable and reserves content space", a
     viewport.dispatchEvent(new Event("resize"));
   });
   await expect(tray).toBeVisible();
+  const badge = chat.locator(".unread-count");
+  await expect(chat).toHaveAccessibleDescription("123 unread in Chat");
+  await expect(badge).toHaveText("99+");
+  const fallbackFont = await page.addStyleTag({ content: ".community-mobile-nav { --font-sans: Arial, sans-serif; }" });
+  const label = discussions.locator("span");
+  await expect.poll(() => label.evaluate((span) => {
+    const text = document.createRange();
+    text.selectNodeContents(span);
+    return text.getClientRects().length;
+  })).toBe(1);
+  await fallbackFont.evaluate((style) => style.parentNode?.removeChild(style));
+
   const enlargedText = await page.addStyleTag({ content: ":root { font-size: 200% !important; }" });
   await expect.poll(() => nav.evaluate((element) => element.getBoundingClientRect().height)).toBeGreaterThan(barHeight);
+  const glyph = chat.locator("svg path").first();
+  await expect.poll(async () => {
+    const box = await glyph.boundingBox();
+    if (!box) throw new Error("Expected the Chat icon to be visible.");
+    // Include the badge's 2px ring and the icon stroke.
+    return box.y - await bottomOf(badge);
+  }).toBeGreaterThanOrEqual(3);
+  await expect(badge).toBeInViewport({ ratio: 1 });
   const targets = nav.locator(":scope > :is(a, button)");
   await expect(targets).toHaveCount(5);
   for (const target of await targets.all()) {
