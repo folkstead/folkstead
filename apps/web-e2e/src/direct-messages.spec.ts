@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import { communitiesSchema } from "../../../libs/contracts/src/community.js";
 import { directConversationListSchema } from "#direct-messages/contracts";
-import { createCommunity, expectUnclippedFocusRing, invite, join, openMessageActions, setFeature, signUp } from "./fixtures.js";
+import { communitySwitcherButton, createCommunity, expectUnclippedFocusRing, invite, join, openCommunitySwitcher, openMessageActions, setFeature, signUp } from "./fixtures.js";
 
 const unavailablePage = "This page is unavailable.";
 const cannotSend = "You can’t send messages in this conversation.";
@@ -79,11 +79,17 @@ test("two members message each other privately, with mute, block, reports, and a
     await expect(tab).toHaveText("Messages");
     await tab.click();
     await expect(aspen.getByRole("heading", { name: "Direct Messages", level: 2 })).toBeVisible();
-    await expect(aspen.getByText("No conversations yet. Use New message to start one.")).toBeVisible();
+    await expect(aspen.getByRole("heading", { name: "No conversations yet" })).toBeVisible();
+    await expect(aspen.getByText("Choose a member to start a private conversation.")).toBeVisible();
     await expectNoOverflow(aspen, 390);
-    const newMessage = aspen.getByRole("link", { name: "New message" });
+    const newMessage = aspen.locator("main").getByRole("link", { name: "New message", exact: true });
+    await expect(aspen.getByRole("banner").getByRole("link", { name: "New message" })).toBeVisible();
     await newMessage.focus();
     await newMessage.press("Enter");
+    await expect(aspen.getByRole("heading", { name: "New Message", level: 1 })).toBeFocused();
+    await aspen.getByRole("link", { name: "Cancel", exact: true }).tap();
+    await expect(newMessage).toBeFocused();
+    await newMessage.tap();
     await expect(aspen.getByRole("heading", { name: "New Message", level: 1 })).toBeFocused();
     const filter = aspen.getByLabel("Find a member");
     const ownerOption = aspen.getByRole("button", { name: ownerName, exact: true });
@@ -96,6 +102,8 @@ test("two members message each other privately, with mute, block, reports, and a
     await expect(ownerOption).toHaveCount(0);
     await expectNoOverflow(aspen, 390);
     await filter.press("Tab");
+    await expect(aspen.getByRole("link", { name: "Cancel", exact: true })).toBeFocused();
+    await aspen.keyboard.press("Tab");
     await expect(aspen.getByRole("button", { name: "Birch" })).toBeFocused();
     await aspen.keyboard.press("Enter");
     await expect(aspen.getByRole("heading", { name: "Birch", level: 1 })).toBeAttached();
@@ -147,6 +155,18 @@ test("two members message each other privately, with mute, block, reports, and a
     await expect(feeds(page).getByRole("link", { name: /Aspen|Birch/ })).toHaveCount(0);
     await expect(feeds(page).getByText("No conversations yet.")).toBeVisible();
     await expect(chatBadge(page)).toHaveCount(0);
+    await page.goto(`/c/${community.slug}/chat/messages`);
+    const desktopStart = page.getByText("New message", { exact: true });
+    await expect(desktopStart).toBeVisible();
+    await expect(page.getByRole("link", { name: "New message", exact: true })).toHaveCount(2);
+    await desktopStart.press("Enter");
+    await expect(page.getByRole("heading", { name: "New Message", level: 2 })).toBeFocused();
+    await page.getByRole("link", { name: "Cancel", exact: true }).press("Enter");
+    await expect(desktopStart).toBeFocused();
+    await page.reload();
+    await expect(desktopStart).toBeVisible();
+    await page.keyboard.press("Tab");
+    await expect(page.getByRole("link", { name: "Skip to content" })).toBeFocused();
     await page.goto(`/c/${community.slug}/chat/messages/${conversationId}`);
     await expect(page.getByRole("heading", { name: unavailablePage, exact: true })).toBeVisible();
     for (const path of [`/api/communities/${community.id}/direct-messages/${conversationId}`, `/api/communities/${community.id}/direct-messages/${conversationId}/messages`]) {
@@ -156,6 +176,7 @@ test("two members message each other privately, with mute, block, reports, and a
     expect(ownerList.items).toEqual([]);
     await signUp(outsider, "dm-outsider@example.test");
     await createCommunity(outsider, "Other Orchard", "Orchard owner");
+    const orchardInvitation = await invite(outsider, aspenEmail);
     await outsider.goto(`/c/${community.slug}/chat/messages/${conversationId}`);
     await expect(outsider.getByRole("heading", { name: unavailablePage, exact: true })).toBeVisible();
     expect((await outsider.request.get(`/api/communities/${community.id}/direct-messages/${conversationId}`)).status()).toBe(404);
@@ -189,6 +210,7 @@ test("two members message each other privately, with mute, block, reports, and a
     const conversation = aspen.getByRole("list", { name: "Conversations" }).getByRole("link", { name: /^Birch/ });
     await expect(conversation).toContainText("You: A quiet note.");
     await expectNoOverflow(aspen, 390);
+    await expect(aspen.locator("main").getByRole("link", { name: "New message", exact: true })).toHaveCount(0);
     // New message is in the bar, so the feed tabs lead into the list.
     await expect(aspen.getByRole("banner").getByRole("link", { name: "New message" })).toBeVisible();
     await feeds(aspen).getByRole("link", { name: "Direct Messages" }).press("Tab");
@@ -297,6 +319,9 @@ test("two members message each other privately, with mute, block, reports, and a
     }
     await birch.goto(`/c/${community.slug}/chat/messages/new`);
     await expect(birch.getByRole("heading", { name: unavailablePage, exact: true })).toBeVisible();
+    await birch.goto(`/c/${community.slug}/chat/messages`);
+    await expect(birch.getByRole("heading", { name: unavailablePage, exact: true })).toBeVisible();
+    await expect(birch.getByRole("link", { name: "New message" })).toHaveCount(0);
     await birch.goto(`/c/${community.slug}/chat`);
     await expect(feeds(birch).getByRole("link", { name: "Messages" })).toHaveCount(0);
     await expect(birch.getByRole("link", { name: "New message" })).toHaveCount(0);
@@ -307,6 +332,24 @@ test("two members message each other privately, with mute, block, reports, and a
     await expect(message(aspen, "Hello Birch, welcome.")).toBeVisible();
     await birch.goto(`/c/${community.slug}/chat`);
     await expect(birch.getByRole("link", { name: "New message" })).toBeVisible();
+
+    await aspen.goto(orchardInvitation);
+    await join(aspen, "Other Orchard", "Orchard member");
+    await openChat(aspen);
+    const switcher = await openCommunitySwitcher(aspen);
+    await switcher.getByRole("link", { name: communityName, exact: true }).click();
+    await expect(communitySwitcherButton(aspen)).toHaveAccessibleName(`${communityName}, switch community`);
+    await feeds(aspen).getByRole("link", { name: "Direct Messages", exact: true }).click();
+    await expect(aspen.getByRole("list", { name: "Conversations" })).toContainText("Birch");
+    const returnSwitcher = await openCommunitySwitcher(aspen);
+    await returnSwitcher.getByRole("link", { name: "Other Orchard", exact: true }).click();
+    await expect(communitySwitcherButton(aspen)).toHaveAccessibleName("Other Orchard, switch community");
+    await feeds(aspen).getByRole("link", { name: "Direct Messages", exact: true }).click();
+    await expect(aspen.getByRole("list", { name: "Conversations" })).toHaveCount(0);
+    await newMessage.tap();
+    await expect(aspen.getByLabel("Find a member")).toHaveValue("");
+    await expect(aspen.getByRole("button", { name: "Orchard owner", exact: true })).toBeVisible();
+    await expect(aspen.getByRole("button", { name: "Birch", exact: true })).toHaveCount(0);
 
     expect(errors).toEqual([]);
   } finally {

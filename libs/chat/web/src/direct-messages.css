@@ -20,6 +20,7 @@
 .chat-panel > .chat-dm-notice { flex: none; margin: var(--space-2) 20px var(--space-3); }
 .chat-dm-list { display: none; }
 .chat-dm-choose { flex: 1; display: grid; align-content: center; }
+.chat-dm-list.chat-dm-empty { flex: 1; display: grid; align-content: center; padding: var(--space-4) 20px; overflow-y: auto; }
 .chat-dm-items { list-style: none; margin: 0; padding: 0; }
 .chat-dm-items > li + li { border-top: 1px solid var(--border); }
 .chat-dm-picker { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: var(--space-3); min-height: 0; padding: var(--space-4) 20px; overflow-y: auto; }

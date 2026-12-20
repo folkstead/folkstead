@@ -1,4 +1,4 @@
-import { useRouter } from "@tanstack/react-router";
+import { useRouter, useRouterState } from "@tanstack/react-router";
 import { useContext, useEffect, useId, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import type { ChatChanges, ChatMessage, ChatPage } from "@folkstead/contracts/chat";
@@ -22,6 +22,13 @@ import type { ThreadSource } from "./chat";
 import { loadDirectInbox, subscribeDirectWakeups, useDirectInbox, useLiveDirectInbox } from "./direct-inbox";
 
 type Navigate = ((url: string) => void) | undefined;
+
+declare module "@tanstack/react-router" {
+  interface HistoryState {
+    /** Connects the empty Messages action to its picker and the focus on return. */
+    emptyMessagesOrigin?: { communityId: string; stage: "picker" | "return" };
+  }
+}
 
 export const directMessagesPath = (communityId: string) => communityPath(communityId) + "/direct-messages";
 const conversationPath = (communityId: string, conversationId: string) => directMessagesPath(communityId) + "/" + encodeURIComponent(conversationId);
@@ -263,11 +270,25 @@ export function DirectConversationPage({ community, initial, contextMessageId, n
 }
 
 /** The conversation list: the phone's Messages tab, and on desktop an empty panel beside the rail's list. */
-export function DirectMessagesPage({ community, navigate }: { community: Community; navigate: Navigate }) {
+export function DirectMessagesPage({ community, navigate, startFromEmpty, clearReturnFocus }: {
+  community: Community; navigate: Navigate; startFromEmpty: (url: string) => void; clearReturnFocus: () => void;
+}) {
   useLiveDirectInbox(community);
   const inbox = useDirectInbox(community.id);
   const phone = usePhone();
   const canMessage = useCanMessage(community);
+  const returnToStart = useRouterState({ select: ({ location }) => {
+    const origin = location.state.emptyMessagesOrigin;
+    return origin?.stage === "return" && origin.communityId === community.id;
+  } });
+  const emptyStart = useRef<HTMLAnchorElement>(null);
+  const empty = inbox.status === "ready" && inbox.items.length === 0;
+  useEffect(() => {
+    if (!returnToStart || inbox.status === "idle" || inbox.status === "loading") return;
+    emptyStart.current?.focus();
+    clearReturnFocus();
+  }, [returnToStart, inbox.status, clearReturnFocus]);
+  const pickerUrl = newMessageUrl(community.slug);
   const start: PageAction = { label: "New message", icon: "pencil", link: <a href={newMessageUrl(community.slug)} onClick={clientLink(navigate)} /> };
   return <section className="chat-page" data-thread="direct-list">
     <PageHeader eyebrow={community.name} title="Chat" placeActions={phone && canMessage ? [start] : undefined} />
@@ -278,7 +299,7 @@ export function DirectMessagesPage({ community, navigate }: { community: Communi
           <h2>Direct Messages</h2>
           <NewMessageLink community={community} navigate={navigate} />
         </header>
-        <div className="chat-dm-list" aria-busy={inbox.status === "loading"}>
+        <div className={empty ? "chat-dm-list chat-dm-empty" : "chat-dm-list"} aria-busy={inbox.status === "loading"}>
           {inbox.status === "error" && <div className="row">
             <InlineError>We couldn’t load your direct messages.</InlineError>
             <Button variant="secondary" onClick={() => void loadDirectInbox(community.id)}>Try again</Button>
@@ -292,11 +313,17 @@ export function DirectMessagesPage({ community, navigate }: { community: Communi
             {inbox.items.map((conversation) => <li key={conversation.id}><ConversationRow community={community} conversation={conversation} navigate={navigate} /></li>)}
           </ul>}
           {inbox.status === "ready" && inbox.items.length > 0 && <p className="hint chat-foot">Only you and the other person can read a direct message, unless one of you reports it.</p>}
-          {inbox.status === "ready" && inbox.items.length === 0 && <p className="hint">No conversations yet. Use New message to start one.</p>}
+          {empty && <EmptyState title="No conversations yet" headingLevel={3} action={canMessage &&
+            <Button asChild>
+              <a href={pickerUrl} ref={emptyStart} onClick={clientLink(startFromEmpty)}>
+                New message
+              </a>
+            </Button>
+          }>Choose a member to start a private conversation.</EmptyState>}
         </div>
-        <div className="chat-dm-choose">
+        {!empty && <div className="chat-dm-choose">
           <EmptyState title="Choose a conversation or start a new one." headingLevel={3} />
-        </div>
+        </div>}
       </div>
     </div>
   </section>;
@@ -342,7 +369,9 @@ export function useOpenConversation(community: Community, navigate: Navigate) {
 }
 
 /** Pick a member to message: a filter, then one button per active member other than the viewer. */
-export function NewMessagePage({ community, directory, navigate }: { community: Community; directory: MemberDirectory; navigate: Navigate }) {
+export function NewMessagePage({ community, directory, navigate, cancelFromEmpty }: {
+  community: Community; directory: MemberDirectory; navigate: Navigate; cancelFromEmpty?: (url: string) => void;
+}) {
   useLiveDirectInbox(community);
   const opener = useOpenConversation(community, navigate);
   const [filter, setFilter] = useState("");
@@ -351,10 +380,15 @@ export function NewMessagePage({ community, directory, navigate }: { community: 
   const term = filter.trim().toLocaleLowerCase();
   const shown = term ? others.filter((member) => member.displayName.toLocaleLowerCase().includes(term)) : others;
   const phone = usePhone();
+  const fromEmpty = useRouterState({ select: ({ location }) => {
+    const origin = location.state.emptyMessagesOrigin;
+    return origin?.stage === "picker" && origin.communityId === community.id;
+  } });
+  const returnToMessages = fromEmpty ? cancelFromEmpty : navigate;
   // Phones name the page in the bar, so its own title is the heading there.
   useEffect(() => { (heading.current ?? document.querySelector<HTMLElement>("main h1"))?.focus({ preventScroll: true }); }, []);
   return <section className="chat-page" data-thread="direct-new">
-    <PageHeader eyebrow={community.name} title={phone ? "New Message" : "Chat"} ancestors={phone ? [messagesAncestor(community, navigate)] : undefined} />
+    <PageHeader eyebrow={community.name} title={phone ? "New Message" : "Chat"} ancestors={phone ? [messagesAncestor(community, returnToMessages)] : undefined} />
     <div className="chat-workspace">
       <ChatRail community={community} active="messages" navigate={navigate} />
       <div className="chat-panel panel">
@@ -362,6 +396,11 @@ export function NewMessagePage({ community, directory, navigate }: { community: 
         <div className="chat-dm-picker" aria-busy={opener.pending !== undefined}>
           <Field label="Find a member" controlProps={{ value: filter, onChange: (event) => setFilter(event.target.value), autoComplete: "off", maxLength: 100 }} />
           <InlineError>{opener.error}</InlineError>
+          {fromEmpty && <div>
+            <Button asChild variant="secondary">
+              <a href={messagesUrl(community.slug)} onClick={clientLink(returnToMessages)}>Cancel</a>
+            </Button>
+          </div>}
           {others.length === 0
             ? <p className="hint">You’re the only member so far.</p>
             : shown.length === 0
