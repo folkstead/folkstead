@@ -58,18 +58,18 @@ it.each(["/c/sunday-table/meetups/find-a-time", "/c/sunday-table/meetups/ballots
     expect(requested(fetcher, "/meetup-ballots")).toBe(false);
   });
 
-it("leaves Find a time, its section, and the ballots request out of the list while Find a Time is off", async () => {
+it("leaves Find a Time, its section, and the ballots request out of the list while the feature is off", async () => {
   const fetcher = mockCommunity(["meetups", "meetup-feedback", "attendee-names"]);
   await visit("/c/sunday-table/meetups");
   expect(container.querySelector("h1")?.textContent).toBe("Meetups");
-  expect(Array.from(container.querySelectorAll("main a")).some((link) => link.textContent === "Find a time")).toBe(false);
+  expect(Array.from(container.querySelectorAll("main a")).some((link) => link.textContent === "Find a Time")).toBe(false);
   expect(container.textContent).not.toContain("Choosing a Time");
   expect(requested(fetcher, "/meetup-ballots")).toBe(false);
 });
 
-it("asks for the ballots and offers Find a time while Find a Time is on", async () => {
+it("asks for the ballots and offers Find a Time while the feature is on", async () => {
   const fetcher = mockCommunity(meetupFeatures);
   await visit("/c/sunday-table/meetups");
-  expect(Array.from(container.querySelectorAll("main a")).some((link) => link.textContent === "Find a time")).toBe(true);
+  expect(Array.from(container.querySelectorAll("main a")).some((link) => link.textContent === "Find a Time")).toBe(true);
   expect(requested(fetcher, "/meetup-ballots")).toBe(true);
 });

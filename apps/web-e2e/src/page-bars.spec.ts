@@ -225,7 +225,7 @@ test("at 320px every page fits with one title, one way out, and room for its act
           const nav = document.querySelector(".community-mobile-nav");
           const box = element.getBoundingClientRect();
           return !!button && !!nav && box.bottom < nav.getBoundingClientRect().top
-            && box.left < 20 && box.right > innerWidth - 20
+            && box.left < 20 && box.right > document.documentElement.clientWidth - 20
             && button.getBoundingClientRect().width >= element.clientWidth - 32
             && parseFloat(document.documentElement.style.getPropertyValue("--tray-height")) === box.height;
         })).toBe(true);
@@ -239,12 +239,15 @@ test("at 320px every page fits with one title, one way out, and room for its act
       await expect(choice).toBeVisible();
       const refresh = alder.getByRole("button", { name: "Refresh", exact: true });
       // Start with the last control behind the tray. Moving focus must bring it clear.
-      await refresh.evaluate((element) => {
+      const wasCovered = await refresh.evaluate((element) => {
         const top = document.querySelector("main .tray")?.getBoundingClientRect().top ?? 0;
         window.scrollBy(0, element.getBoundingClientRect().top - top - 5);
         if (!(element instanceof HTMLElement)) throw new Error("Expected a focusable refresh control");
+        const covered = element.getBoundingClientRect().bottom > top;
         element.focus({ preventScroll: true });
+        return covered;
       });
+      expect(wasCovered).toBe(true);
       await expect(refresh).toBeFocused();
       await expect.poll(async () => {
         const [control, action] = await Promise.all([refresh.boundingBox(), tray.boundingBox()]);
@@ -272,7 +275,7 @@ test("at 320px every page fits with one title, one way out, and room for its act
       await expect(planning.getByRole("link", { name: "Activity Ideas" })).toBeVisible();
       await page.setViewportSize({ width: 390, height: 400 });
       await page.goto(meetups);
-      await expect(page.getByRole("link", { name: /Garden walk.*Organizing/i })).toBeVisible();
+      await expect(page.locator(`.agenda a[href="${meetups}/${ids.$meetupId}"]`)).toContainText("Organizing");
     });
   } finally {
     await Promise.all([alderContext.close(), birchContext.close()]);
