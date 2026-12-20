@@ -49,6 +49,8 @@ async function send(page: Page, body: string) {
   await page.getByLabel("Message", { exact: true }).fill(body);
   await page.getByRole("button", { name: "Send", exact: true }).click();
   await expect(message(page, body)).toBeVisible();
+  // The saved message takes the place of the pending copy.
+  await expect(page.locator(".chat-outbound")).toHaveCount(0);
 }
 
 async function openActions(page: Page, body: string) {

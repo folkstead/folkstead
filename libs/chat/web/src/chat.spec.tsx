@@ -1961,10 +1961,12 @@ describe("announcements", () => {
   };
   const isTimeline = (node: HTMLElement) => node.classList.contains("chat-timeline");
   // Each post is 300 px tall in a 400 px viewport.
-  const heightOf = (node: HTMLElement) => isTimeline(node) ? Math.max(400, node.querySelectorAll("article").length * 300) : 0;
+  let extra = 0;
+  const heightOf = (node: HTMLElement) => isTimeline(node) ? Math.max(400, node.querySelectorAll("article").length * 300 + extra) : 0;
 
   beforeEach(() => {
     state.top = 0;
+    extra = 0;
     define("scrollHeight", { get(this: HTMLElement) { return heightOf(this); } });
     define("clientHeight", { get(this: HTMLElement) { return isTimeline(this) ? 400 : 0; } });
     define("scrollTop", {
@@ -2141,6 +2143,92 @@ describe("announcements", () => {
     await settle();
     expect(calls.some((call) => call.includes("afterSequence=3"))).toBe(true);
     expect(board()[0]).toBe("Notice 12*");
+  });
+
+  it("stays at the newest post after a jump when something above or below changes size", async () => {
+    let resized: () => void = () => undefined;
+    vi.stubGlobal("ResizeObserver", class {
+      constructor(callback: () => void) { resized = callback; }
+      observe() {}
+      disconnect() {}
+    });
+    serve((url, init) => url.endsWith("/messages") && init?.method === "POST" ? Response.json(post(7, { isOwn: true, body: "Gates open" })) : undefined);
+    await show({ items: through(1, 6), readSequence: 6 });
+    const grow = async () => { extra += 100; await interact(() => resized()); };
+    await scrollTo(950);
+    await act(async () => { jump()?.click(); await new Promise((resolve) => setTimeout(resolve, 50)); });
+    expect(state.top).toBe(0);
+    await interact(() => timeline().dispatchEvent(new Event("scroll")));
+    await grow();
+    expect(state.top).toBe(0);
+    // The same after the member's own post.
+    await scrollTo(950);
+    await interact(() => write("Gates open"));
+    await interact(() => button("Send").click());
+    await settle();
+    expect(state.top).toBe(0);
+    await grow();
+    expect(state.top).toBe(0);
+  });
+
+  describe("posting while newer posts are not loaded", () => {
+    const own = post(13, { isOwn: true, body: "Gates open" });
+    const all = ["Gates open", ...Array.from({ length: 12 }, (_, index) => `Notice ${12 - index}`)];
+    const plain = () => board().filter((item) => !item.startsWith("–")).map((item) => item.replace("*", ""));
+    /** Opens at 1 to 3, then a refresh finds 10 to 12 and leaves the gap. */
+    async function openWithGap() {
+      await show({ items: through(1, 3), readSequence: 3 });
+      await show({ items: through(10, 12), readSequence: 3, hasOlder: true });
+      expect(plain()).toEqual(["Notice 3", "Notice 2", "Notice 1"]);
+    }
+    const sendMessage = async () => {
+      await interact(() => write("Gates open"));
+      await interact(() => button("Send").click());
+      await settle();
+    };
+    const sendPoll = async () => {
+      await interact(() => button("Chat actions").click());
+      await interact(() => button("Create a poll").click());
+      const question = container.querySelector<HTMLTextAreaElement>("textarea[name=question]");
+      if (question) question.value = "Which gate?";
+      const fields = [...container.querySelectorAll<HTMLInputElement>(".chat-poll-editor-option input")];
+      for (const [index, field] of fields.entries()) await interact(() => {
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(field, `Answer ${index}`);
+        field.dispatchEvent(new Event("input", { bubbles: true }));
+      });
+      await interact(() => button("Create poll").click());
+      await settle();
+    };
+
+    it.each([["a message", sendMessage], ["a poll", sendPoll]] as const)("loads every post between the window and %s", async (_what, send) => {
+      serve((url, init) => url.endsWith("/messages") && init?.method === "POST" ? Response.json(own)
+        : url.includes("afterSequence=3") ? pageOf(through(4, 8), { hasNewer: true })
+        : url.includes("afterSequence=8") ? pageOf([...through(9, 12), own]) : undefined);
+      await openWithGap();
+      await send();
+      expect(plain()).toEqual(all);
+      expect(container.textContent).not.toContain("Load newer announcements");
+      expect(container.querySelector(".chat-outbound")).toBeNull();
+      expect(state.top).toBe(0);
+    });
+
+    it("keeps the sent post and a way to load the rest when that fails", async () => {
+      let down = true;
+      serve((url, init) => url.endsWith("/messages") && init?.method === "POST" ? Response.json(own)
+        : url.includes("afterSequence=3") ? down ? new Response(null, { status: 500 }) : pageOf([...through(4, 12), own]) : undefined);
+      await openWithGap();
+      await sendMessage();
+      expect(plain()).toEqual(["Gates open", "Notice 3", "Notice 2", "Notice 1"]);
+      expect(container.textContent).not.toContain("Failed to send");
+      expect(container.querySelector("[data-testid=chat-status]")?.textContent).toContain("We couldn’t load newer messages. Try again.");
+      // A refresh of the page in the meantime does not close the gap.
+      await show({ items: [...through(10, 12), own], readSequence: 3, hasOlder: true });
+      expect(plain()).not.toContain("Notice 12");
+      down = false;
+      await interact(() => button("Load newer announcements").click());
+      await settle();
+      expect(plain()).toEqual(all);
+    });
   });
 
   it("takes the member to their own new post at the top", async () => {

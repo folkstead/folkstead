@@ -102,7 +102,7 @@ test("an owner limits Chat history for new members while earlier members keep th
     await expect(late.getByText("Old greenhouse plan.", { exact: true })).toHaveCount(0);
     await late.getByRole("link", { name: "Announcements", exact: true }).click();
     await expect(late.getByRole("heading", { name: "Announcements", exact: true })).toBeVisible();
-    await expect(late.getByText("No messages yet", { exact: true })).toBeVisible();
+    await expect(late.getByText("No announcements yet", { exact: true })).toBeVisible();
     await expect(late.getByText("Old frost warning.", { exact: true })).toHaveCount(0);
 
     // A link to an earlier message is unavailable, and search finds nothing.

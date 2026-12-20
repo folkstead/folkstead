@@ -10,7 +10,7 @@ import { activityPageSchema } from "#contracts/activity-log";
 import { chatChangesSchema, chatMessageSchema, chatPageSchema, chatPhotoUploadSchema } from "#contracts/chat";
 import { chatReportPreviewSchema, chatReportReceiptSchema } from "#contracts/chat-reports";
 import { communitySchema } from "#contracts/community";
-import { directConversationSchema, directMessagePageSchema } from "#direct-messages/contracts";
+import { directConversationListSchema, directConversationSchema, directMessagePageSchema } from "#direct-messages/contracts";
 import { generatedInvitationSchema } from "#invitations/contracts";
 import { CommunityPhotoFiles } from "#platform/api";
 import { communityActivity, memberPhoto, memberPhotoRemoval, membership, user } from "#platform/api/schema";
@@ -426,4 +426,18 @@ it("withdraws gallery photos and Chat previews while keeping reported evidence f
   expect(withdrawn?.message).toMatchObject({ meetupPhoto: { available: false }, author: null });
   const chat = chatPageSchema.parse(await (await s.request("peer", "/chat/community/messages")).json());
   expect(chat.items.find(({ id }) => id === quote.id)?.quote).toMatchObject({ body: null, unavailable: true });
+});
+
+it("keeps the last line of a direct conversation for the member who stays after the other is removed", async () => {
+  const s = await scenario("Removal last line");
+  const opened = await s.request("peer", "/direct-messages", { method: "POST", json: { memberId: s.members.member } });
+  expect(opened.status).toBe(200);
+  const { id } = directConversationSchema.parse(await opened.json());
+  expect((await s.request("peer", `/direct-messages/${id}/messages`, { method: "POST", json: { body: "See you at the hall" } })).status).toBe(201);
+  expect((await s.request("member", `/direct-messages/${id}/messages`, { method: "POST", json: { body: "I will bring the **keys**" } })).status).toBe(201);
+  expect((await s.remove("owner")).status).toBeLessThan(300);
+  const list = directConversationListSchema.parse(await (await s.request("peer", "/direct-messages")).json());
+  expect(list.items).toMatchObject([{ id, otherMember: { displayName: null }, canSend: false, lastMessage: { isOwn: false, kind: "text", text: "I will bring the keys" } }]);
+  expect((await s.request("member", "/direct-messages")).status).toBe(404);
+  expect(await (await s.request("owner", "/direct-messages")).text()).not.toContain("keys");
 });

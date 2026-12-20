@@ -396,6 +396,10 @@ test("holding a message on a 320px phone opens its actions once, and closing ret
     await expect(sheet.getByRole("blockquote")).toHaveText("Bring a spade, gloves and something warm to drink");
     await expect(sheet.locator(".sheet-rows button")).toHaveText(["Reply", "Copy text", "Copy link", "Report"]);
     expect(await member.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+    const reactions = await sheet.locator(".chat-reaction-option").evaluateAll((items) => items.map((item) => item.getBoundingClientRect()));
+    expect(reactions).toHaveLength(6);
+    expect(new Set(reactions.map(({ top }) => Math.round(top))).size, "one row").toBe(1);
+    for (const { width, height } of reactions) expect(Math.min(width, height)).toBeGreaterThanOrEqual(43.9);
     await sheet.getByRole("button", { name: "Close", exact: true }).click();
     await expect(sheet).toBeHidden();
     await expect(held.locator(":scope:focus, :focus")).toHaveCount(1);

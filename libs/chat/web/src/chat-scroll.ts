@@ -160,6 +160,8 @@ export function useChatScroll({ newestFirst, messages, pending, contextMessageId
     if (!jumpRequest || !host) return;
     scrollToLatest(host);
     if (newestFirst) follow.current = false;
+    // The scroll event that follows finds nothing new, so the new place is remembered here.
+    rememberView(host);
     host.focus({ preventScroll: true });
   }, [jumpRequest]);
 

@@ -48,6 +48,8 @@ export function useThreadSync({ source, initial, contextMessageId, links }: {
   const cursorRef = useRef(cursor);
   const hasNewerRef = useRef(hasNewer);
   const messagesRef = useRef(messages);
+  /** Where the loaded window ends, while the viewer's own later message is shown past newer ones that are not loaded. */
+  const gapStart = useRef<number>();
   const contextRef = useRef(contextMessageId);
   const reads = useRef(new AbortController());
   const catchUpRef = useRef<() => Promise<void>>(() => Promise.resolve());
@@ -68,16 +70,15 @@ export function useThreadSync({ source, initial, contextMessageId, links }: {
   }, [base]);
   useEffect(() => {
     remember(initial.items);
-    const newest = messagesRef.current.at(-1);
+    const newest = windowEnd();
     const next = initial.items[0];
     // A fresh newest page can start past the end of what is loaded. The reader keeps their window, with newer posts to load.
-    const gap = source.newestFirst && initial.hasOlder && newest !== undefined && next !== undefined && next.sequence > newest.sequence;
+    const gap = source.newestFirst && initial.hasOlder && newest !== undefined && next !== undefined && next.sequence > newest;
     if (!gap) {
       updateMessages((current) => safeMerge(current, initial.items));
       setHasOlder((current) => current || initial.hasOlder);
     }
-    hasNewerRef.current = gap || initial.hasNewer;
-    setHasNewer(hasNewerRef.current);
+    noteNewer(gap || initial.hasNewer);
     // A bounded snapshot cannot account for missed changes to retained history.
     if (initial.changeCursor > cursorRef.current) void catchUpRef.current();
   }, [initial]);
@@ -105,6 +106,25 @@ export function useThreadSync({ source, initial, contextMessageId, links }: {
     });
   }
 
+  /** The last sequence loaded without a gap before it. */
+  function windowEnd() {
+    return gapStart.current ?? messagesRef.current.at(-1)?.sequence;
+  }
+
+  function noteNewer(more: boolean) {
+    hasNewerRef.current = more;
+    if (!more) gapStart.current = undefined;
+    setHasNewer(more);
+  }
+
+  /** Shows a message the viewer just sent. Past newer messages that are not loaded, loading still starts before those. */
+  function addSent(message: ChatMessage) {
+    if (hasNewerRef.current) gapStart.current ??= messagesRef.current.at(-1)?.sequence;
+    updateMessages((current) => safeMerge(current, [message]));
+    // Newest first, the missing posts would sit unmarked right under this one.
+    if (hasNewerRef.current && source.newestFirst) void loadNewer();
+  }
+
   function refreshPins() {
     setPinRefresh((value) => value + 1);
   }
@@ -122,8 +142,8 @@ export function useThreadSync({ source, initial, contextMessageId, links }: {
     const next = safeMerge([], page.items);
     setMessages(next);
     messagesRef.current = next;
-    hasNewerRef.current = page.hasNewer;
-    setHasNewer(page.hasNewer);
+    gapStart.current = undefined;
+    noteNewer(page.hasNewer);
     setHasOlder(page.hasOlder);
     links.current?.raiseRead(page.readSequence);
     refreshPins();
@@ -226,24 +246,23 @@ export function useThreadSync({ source, initial, contextMessageId, links }: {
 
   /** Loads the next newer page, or every one through the newest message. */
   async function loadNewer(pages: "one" | "all" = "all") {
-    const last = messages.at(-1);
-    if (!last) return;
+    let after = windowEnd();
+    if (after === undefined) return;
     if (pages === "one") {
       links.current?.followLatest(false);
       setNewerPending(true);
     }
-    let after = last.sequence;
     let more = true;
     try {
       while (more && mounted.current) {
-        const page = await api(base + "/messages?" + new URLSearchParams({ afterSequence: String(after) }).toString(), source.parse.page, { signal: reads.current.signal });
+        const page: ChatPage = await api(base + "/messages?" + new URLSearchParams({ afterSequence: String(after) }).toString(), source.parse.page, { signal: reads.current.signal });
         if (!mounted.current) return;
         updateMessages((current) => safeMerge(current, page.items));
         const newest = page.items.at(-1);
         if (newest) after = newest.sequence;
+        if (gapStart.current !== undefined) gapStart.current = after;
         more = page.hasNewer && !!newest;
-        hasNewerRef.current = more;
-        setHasNewer(more);
+        noteNewer(more);
         if (pages === "one") break;
       }
     } catch (error) {
@@ -263,6 +282,6 @@ export function useThreadSync({ source, initial, contextMessageId, links }: {
     known,
     currentMessages: () => messagesRef.current,
     hasNewerNow: () => hasNewerRef.current,
-    safeMerge, updateMessages, refreshPins, catchUp, loadOlder, loadNewer,
+    safeMerge, updateMessages, addSent, refreshPins, catchUp, loadOlder, loadNewer,
   };
 }

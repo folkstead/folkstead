@@ -207,7 +207,7 @@ function ScopedChatThread({ community, source, initial, contextMessageId, naviga
         saveChatOutbound(key, undefined);
       }
       if (!mounted.current) return;
-      sync.updateMessages((current) => sync.safeMerge(current, [created]));
+      sync.addSent(created);
       setOutboundState(undefined);
     } catch (caught) {
       const refused = caught instanceof ApiError ? caught.code : undefined;
@@ -253,7 +253,7 @@ function ScopedChatThread({ community, source, initial, contextMessageId, naviga
     if (composer.attachment) composer.removeAttachment();
     if (reply) composer.setReply(undefined);
     followLatest(true);
-    sync.updateMessages((current) => sync.safeMerge(current, [created]));
+    sync.addSent(created);
     setNotice("Poll created.");
   }
   const { canPost } = source;

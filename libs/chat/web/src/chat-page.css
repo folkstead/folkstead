@@ -162,7 +162,8 @@
 .chat-dialog.chat-reaction-picker { width: max-content; max-width: calc(100% - 2rem); }
 .chat-action-sheet-close.button { flex: none; width: 44px; padding: 0; }
 .chat-reaction-options { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 44px); gap: var(--space-2); }
-.sheet .chat-reaction-options { justify-content: space-between; margin-bottom: var(--space-3); padding-inline: var(--space-2); }
+/* Six 44px targets fit a 320px phone without fixed gaps. */
+.sheet .chat-reaction-options { gap: 0; justify-content: space-between; margin-bottom: var(--space-3); padding-inline: var(--space-2); }
 .sheet .chat-reaction-option.button { border-color: transparent; background: var(--muted); }
 .sheet .chat-reaction-option[aria-pressed="true"] { border-color: var(--primary); background: var(--secondary); }
 /* What the sheet acts on, in the shape it has in the timeline. */
