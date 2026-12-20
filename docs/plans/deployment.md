@@ -427,10 +427,10 @@ Rules:
 **Verify** The cutover checks passed for public health, public HTML matching
 loopback, `www` and HTTP redirects, sign-in rate limits counting separate
 clients via `cf-connecting-ip`, and Emotiona health after the tunnel restart.
-The two-minute idle Chat event-stream check is pending the owner's first sign-up
-and community. After verifying the sign-up email, the owner will check that a
-Chat message sent from one device arrives live on the other after two idle
-minutes, using a phone and desktop.
+The owner's first sign-up passed on Dec 20, 2026: the verification email
+arrived, the owner created a community, and after two idle minutes a Chat
+message sent from a phone appeared live on a desktop browser without a reload,
+so event streams stay open past Cloudflare's 100-second idle limit.
 
 ## Verification
 
@@ -456,9 +456,6 @@ minutes, using a phone and desktop.
 
 ## Open items
 
-- The two-minute idle Chat event-stream check through Cloudflare is pending the
-  owner's first sign-up and community. The owner will verify it on a phone and
-  desktop after two idle minutes.
 
 - Backup lifetime. Backups are kept for 30 days (Decision 2). Set a 30-day
   deletion rule on the GCE backup bucket and check it in the monthly restore
