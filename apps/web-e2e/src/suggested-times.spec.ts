@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import type { Browser, BrowserContext, Page } from "@playwright/test";
 import { communitiesSchema } from "../../../libs/contracts/src/community.js";
-import { createCommunity, goToYourCommunities, invite, join, signUp } from "./fixtures.js";
+import { createCommunity, expectStart, fillStart, goToYourCommunities, invite, join, signUp } from "./fixtures.js";
 
 const phone = { width: 390, height: 844 };
 const first = { name: "Suggested Garden", slug: "suggested-garden" };
@@ -97,14 +97,17 @@ test("a proposal can use a suggestion and still edit the time", async () => {
   await owner.goto(proposal(first.slug));
   await expect(owner.getByRole("heading", { name: "Propose a Meetup", level: 1 })).toBeVisible();
   const group = suggestions(owner);
-  await expect(group.getByText("From the usual times 2 of 3 members have shared.", { exact: true })).toBeVisible();
-  await expect(owner.getByLabel("Date and time", { exact: true })).toHaveValue("");
-  await group.getByRole("button", { name: "Use Thursday evening", exact: true }).click();
-  await expect(owner.getByLabel("Date and time", { exact: true })).toHaveValue(/T18:30$/);
+  await expect(group.getByText("From the usual times 2 of 3 members have shared.", { exact: true })).toHaveCount(1);
+  await expectStart(owner, "");
+  const thursday = group.getByRole("button", { name: "Thursday evening Suits 2 of 2", exact: true });
+  await expect(thursday).toHaveAttribute("aria-pressed", "false");
+  await thursday.click();
+  await expect(owner.getByLabel("Date", { exact: true })).not.toHaveValue("");
+  await expect(owner.getByLabel("Starts", { exact: true })).toHaveValue("18:30");
   await expect(group.getByRole("status")).toHaveText("Thursday evening filled in. You can change the time.");
-  await expect(group.getByRole("button", { name: "Use Thursday evening", exact: true })).toBeDisabled();
-  await owner.getByLabel("Date and time", { exact: true }).fill("2040-06-14T19:00");
-  await expect(group.getByRole("button", { name: "Use Thursday evening", exact: true })).toBeEnabled();
+  await expect(thursday).toHaveAttribute("aria-pressed", "true");
+  await fillStart(owner, "2040-06-14T19:00");
+  await expect(thursday).toHaveAttribute("aria-pressed", "false");
   await expectUsable(owner);
 });
 
@@ -135,6 +138,6 @@ test("each community counts only its own members, and a community where no one s
   await expect(owner.getByLabel("First time", { exact: true })).toBeVisible();
   await expect(suggestions(owner)).toHaveCount(0);
   await owner.goto(proposal(quiet.slug));
-  await expect(owner.getByLabel("Date and time", { exact: true })).toBeVisible();
+  await expect(owner.getByLabel("Date", { exact: true })).toBeVisible();
   await expect(suggestions(owner)).toHaveCount(0);
 });

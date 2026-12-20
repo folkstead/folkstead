@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import type { CDPSession, Page } from "@playwright/test";
 import { accountSessionSchema } from "../../../libs/contracts/src/account.js";
-import { createCommunity, createCommunityWithApi, emailLink, inviteWithApi, join, openAccountMenu, signIn, signOut, signUp, skipSetup } from "./fixtures.js";
+import { createCommunity, createCommunityWithApi, emailLink, fillStart, inviteWithApi, join, openAccountMenu, signIn, signOut, signUp, skipSetup } from "./fixtures.js";
 
 const password = "local-e2e-strong-password";
 
@@ -143,10 +143,10 @@ test("joins with a username and later verifies an email for a second community",
     await member.getByRole("link", { name: "Meetups", exact: true }).click();
     await member.getByRole("link", { name: "Propose a meetup" }).click();
     await member.getByLabel("Title", { exact: true }).fill("Seed swap");
-    await member.getByLabel("Description", { exact: true }).fill("Bring seeds to share.");
-    await member.getByLabel("Date and time", { exact: true }).fill("2030-03-10T13:30");
-    await member.getByLabel("Duration (minutes)", { exact: true }).fill("60");
-    await member.getByLabel("Participation mode").selectOption("in-person");
+    await member.getByLabel("Description (optional)", { exact: true }).fill("Bring seeds to share.");
+    await fillStart(member, "2030-03-10T13:30");
+    await member.getByRole("button", { name: "1 hr", exact: true }).click();
+    await member.getByRole("group", { name: "How people take part" }).getByText("In person", { exact: true }).click();
     await member.getByLabel("Location", { exact: true }).fill("Garden shed");
     await member.getByRole("button", { name: "Propose meetup", exact: true }).click();
     await expect(member.getByRole("heading", { name: "Seed swap", exact: true })).toBeVisible();

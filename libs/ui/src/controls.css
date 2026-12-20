@@ -304,7 +304,7 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--primary); }
 .sheet-rows :is(a, button):disabled { opacity: .55; cursor: default; }
 .sheet-rows :is(a, button) > svg { flex: none; color: var(--muted-foreground); }
 /* Bolder as well as tinted, so the current page is not marked by color alone. */
-.sheet-rows a[aria-current] { --badge-behind: var(--secondary); background: var(--secondary); font-weight: 700; }
+.sheet-rows :is(a[aria-current], button[aria-pressed="true"]) { --badge-behind: var(--secondary); background: var(--secondary); font-weight: 700; }
 .sheet-rows a[aria-current="page"], .sheet-rows a[aria-current="page"] > svg { color: var(--primary); }
 
 @media (max-width: 620px) {

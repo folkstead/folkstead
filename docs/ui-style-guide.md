@@ -211,7 +211,16 @@ need the same thing.
   who can see the answer, directly below that input. Put errors below the hint.
   The control is 48px tall. An error has an icon beside its message and a 2px
   `destructive` edge on the control, and neither moves the control's text.
-  Keep guidance for the whole form in its introduction.
+  Keep guidance for the whole form in its introduction. A form that fills a
+  page sits on the canvas, with a `SectionHeading` over each group and no card
+  around it.
+- **Choosing in a form.** Use `Segmented` for two or three short choices that
+  are always worth showing. Use pills for a few common values, with Other when
+  any value is allowed; Other shows an ordinary field. Put a setting most
+  people leave alone in a row with its name and value, which opens a `Sheet` of
+  choices. Ask for a date and a time in two native inputs, and put the error
+  on the half that is missing. Use `TimeZoneSheet` from `#platform/web` to
+  choose a time zone, and name a zone by its city.
 - **Back link.** Every page below a main page names its parent, with
   `ancestors` or `back` on `PageHeader`. Name the destination in Title Case.
   On phones the link is in the bar: "Meetups", read as "Back to Meetups". On
@@ -419,6 +428,11 @@ need the same thing.
   not leaving.
 - A short form with one action, such as composing a message or a form in a
   dialog, keeps its inline submit button and has no save bar.
+- A page whose one job is a form, such as proposing or editing a Meetup, puts
+  its submit in a `Tray` at the end of the form, beside a line that says what
+  will be created or saved, or what is still missing. Keep the submit enabled:
+  pressing it with problems shows all of them and focuses the first. Its
+  errors, conflicts, and review buttons go in the tray too.
 
 ## Visual Hierarchy and Layout
 

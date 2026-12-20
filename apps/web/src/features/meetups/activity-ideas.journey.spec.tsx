@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import type { ActivityIdea } from "@folkstead/contracts/activity-idea";
-import { button, container, element, first, interact, meetupApi, meetupFixture, meetupId, mockApi, submit, visit, write } from "../../journey-harness";
+import { button, container, element, first, interact, meetupApi, meetupFixture, meetupId, mockApi, submit, visit, write, writeStart, startValue } from "../../journey-harness";
 
 const id = "32fefb6c-9f10-4216-ad72-e182c2e36d15";
 const ideasPath = "/api/communities/" + first.id + "/activity-ideas";
@@ -19,7 +19,7 @@ async function fillProposal() {
   await interact(() => {
     write("[name=title]", "My proposal title");
     write("[name=description]", "Bring colored pencils.");
-    write("[name=localStart]", "2040-04-19T09:00");
+    writeStart("2040-04-19T09:00");
     write("[name=location]", "Riverside bench");
   });
 }
@@ -46,7 +46,7 @@ it("refreshes a stale idea version and keeps the edited proposal ready to submit
   expect(container.querySelector('[role="alert"]')?.textContent).toBe("This idea changed. Review your draft and propose again.");
   expect(element("[name=title]", HTMLInputElement).value).toBe("My proposal title");
   expect(element("[name=description]", HTMLTextAreaElement).value).toBe("Bring colored pencils.");
-  expect(element("[name=localStart]", HTMLInputElement).value).toBe("2040-04-19T09:00");
+  expect(startValue()).toBe("2040-04-19T09:00");
   expect(element("[name=location]", HTMLInputElement).value).toBe("Riverside bench");
   expect(button("Propose meetup")?.disabled).toBe(false);
   await interact(submit);

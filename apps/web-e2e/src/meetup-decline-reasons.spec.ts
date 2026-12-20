@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
-import { createCommunity, invite, join, signUp } from "./fixtures.js";
+import { chooseZone, createCommunity, fillStart, invite, join, signUp } from "./fixtures.js";
 
 const reasonLabel = "The time doesn’t work";
 
@@ -25,8 +25,8 @@ for (const [name, viewport] of [["320px", { width: 320, height: 700 }], ["deskto
       await page.getByRole("link", { name: "Meetups", exact: true }).click();
       await page.getByRole("link", { name: "Propose a meetup", exact: true }).click();
       await page.getByLabel("Title", { exact: true }).fill("Seed swap");
-      await page.getByLabel("Date and time", { exact: true }).fill("2040-03-10T10:00");
-      await page.getByLabel("Planning zone", { exact: true }).fill("UTC");
+      await fillStart(page, "2040-03-10T10:00");
+      await chooseZone(page, "UTC");
       await page.getByLabel("Location", { exact: true }).fill("Library");
       await page.getByRole("button", { name: "Propose meetup", exact: true }).click();
       await expect(page.getByRole("heading", { name: "Seed swap", exact: true })).toBeVisible();

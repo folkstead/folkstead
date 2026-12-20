@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { formatMeetupStart, nextMeetupTime } from "./meetup-time";
+import { formatMeetupStart, nextMeetupTime, plannedTime } from "./meetup-time";
 
 const instant = "2026-03-14T18:05:00.000Z";
 const zoneName = /\b(?:EDT|EST|GMT|UTC|ET)\b|America|New_York|[+-]\d{1,2}:?\d{2}\b/;
@@ -72,5 +72,24 @@ describe("nextMeetupTime", () => {
     expect(nextMeetupTime({ ...source, status: "proposed" }, completedAt)).toBeUndefined();
     expect(nextMeetupTime({ ...source, status: "cancelled" }, completedAt)).toBeUndefined();
     expect(nextMeetupTime(source, completedAt - 1)).toBeUndefined();
+  });
+});
+
+describe("plannedTime", () => {
+  const now = Date.parse("2026-12-19T12:00:00Z");
+  const planned = (startAt: string, minutes: number | undefined, zone = "America/New_York") => {
+    const { day, time } = plannedTime(startAt, minutes, zone, now);
+    return [day, time.replace(/\s+/g, " ")];
+  };
+  it("gives a date and the hours, with the year only when it is another one", () => {
+    expect(planned("2026-12-20T19:00:00Z", 90)).toEqual(["Sun, Dec 20", "2:00 – 3:30 PM"]);
+    expect(planned("2027-01-09T19:00:00Z", 90)).toEqual(["Sat, Jan 9, 2027", "2:00 – 3:30 PM"]);
+    expect(planned("2026-12-20T19:00:00Z", undefined)).toEqual(["Sun, Dec 20", "2:00 PM"]);
+  });
+  it("names the day a late one ends on", () => {
+    expect(planned("2026-12-20T04:00:00Z", 120)).toEqual(["Sat, Dec 19", "11:00 PM – Sun 1:00 AM"]);
+  });
+  it("names each zone when the clocks change in between", () => {
+    expect(planned("2027-03-14T06:30:00Z", 60)).toEqual(["Sun, Mar 14, 2027", "1:30 AM EST – 3:30 AM EDT"]);
   });
 });

@@ -1,7 +1,7 @@
 import { act } from "react";
 import { expect, it, vi } from "vitest";
 import type { MeetupDetail } from "@folkstead/contracts/meetup";
-import { signOutRequest, container, visit, interact, element, write, submit, button, first, second, mockApi, meetupId, meetupsBase, meetupApi, viewerZone, meetupFixture, select, listItem, emptyPage, ballotsBase } from "../../journey-harness";
+import { signOutRequest, container, visit, interact, element, write, submit, button, first, second, mockApi, meetupId, meetupsBase, meetupApi, viewerZone, meetupFixture, select, listItem, emptyPage, ballotsBase, writeStart, startValue, chooseZone } from "../../journey-harness";
 
 it("reports every Meetup problem on the first submit", async () => {
   mockApi((url) => url === "/api/communities/" + first.slug ? Response.json(first) : new Response(null, { status: 404 }));
@@ -9,9 +9,15 @@ it("reports every Meetup problem on the first submit", async () => {
   await interact(submit);
   const messages = Array.from(container.querySelectorAll("form .error[role=alert]"), (error) => error.textContent);
   expect(messages).toContain("Enter a title.");
-  expect(messages).toContain("Enter a date and time.");
+  expect(messages).toContain("Enter a date.");
+  expect(messages).toContain("Enter a start time.");
   expect(messages).toContain("Enter a physical location.");
   expect(messages.join(" ")).not.toMatch(/too small|expected/i);
+  expect(document.activeElement).toBe(element("[name=title]", HTMLInputElement));
+  // The same problems again: focus still goes back to the first.
+  element("[name=location]", HTMLInputElement).focus();
+  await interact(submit);
+  expect(document.activeElement).toBe(element("[name=title]", HTMLInputElement));
 });
 
 it("loads meetup views from the URL", async () => {
@@ -57,18 +63,19 @@ it("shows mode-specific fields and requires an explicit choice of repeated wall 
   });
   await visit("/c/" + first.slug + "/meetups/new");
   expect(container.querySelector("[name=meetingUrl]")).toBeNull();
-  await interact(() => select("mode", "online"));
+  await interact(() => button("Online")?.click());
   expect(container.querySelector("[name=location]")).toBeNull();
   await interact(() => {
     write("[name=title]", meetupFixture.title);
     write("[name=meetingUrl]", meetupFixture.meetingUrl);
-    write("[name=planningZone]", "America/Los_Angeles");
-    write("[name=localStart]", "2030-03-10T02:30");
+    writeStart("2030-03-10T02:30");
   });
+  await chooseZone("Los Angeles");
   await interact(submit);
-  expect(container.textContent).toContain("This time does not exist in the planning zone.");
-  expect(element("[name=localStart]", HTMLInputElement).getAttribute("aria-invalid")).toBe("true");
-  await interact(() => write("[name=localStart]", "2030-11-03T01:30"));
+  expect(container.textContent).toContain("This time does not exist on this date in this time zone. Choose another time.");
+  expect(element("[name=date]", HTMLInputElement).getAttribute("aria-invalid")).toBe("true");
+  expect(element("[name=time]", HTMLInputElement).getAttribute("aria-invalid")).toBe("true");
+  await interact(() => writeStart("2030-11-03T01:30"));
   await interact(submit);
   const choice = element("[name=utcOffsetMinutes]", HTMLSelectElement);
   expect(choice.getAttribute("aria-invalid")).toBe("true");
@@ -96,7 +103,7 @@ it("preserves a stale edit and reapplies only changed fields after review", asyn
   await visit(meetupUrl + "/edit");
   await interact(() => {
     write("[name=title]", "My title change");
-    write("[name=durationMinutes]", "90");
+    button("1½ hr")?.click();
   });
   detail = { ...detail, version: 2, proposalRevision: 2, location: "New library entrance" };
   await interact(submit);
@@ -106,9 +113,10 @@ it("preserves a stale edit and reapplies only changed fields after review", asyn
   expect(button("Save changes")?.disabled).toBe(true);
   expect(element("[name=title]", HTMLInputElement).value).toBe("My title change");
   expect(container.querySelector('[aria-label="Latest meetup details"]')?.textContent).toContain("New library entrance");
+  expect(button("Use latest version with my changes")?.closest(".tray")).not.toBeNull();
   await interact(() => button("Use latest version with my changes")?.click());
   expect(element("[name=location]", HTMLInputElement).value).toBe("New library entrance");
-  expect(element("[name=durationMinutes]", HTMLInputElement).value).toBe("90");
+  expect(button("1½ hr")?.getAttribute("aria-pressed")).toBe("true");
   await interact(submit);
   expect(patches[1]).toContain('"expectedVersion":2');
   expect(patches[1]).toContain('"location":"New library entrance"');
@@ -129,7 +137,7 @@ it("retries a lost meetup response with its original key and ignores success aft
   const app = await visit("/c/" + first.slug + "/meetups/new");
   await interact(() => {
     write("[name=title]", meetupFixture.title);
-    write("[name=localStart]", "2030-06-15T10:00");
+    writeStart("2030-06-15T10:00");
     write("[name=location]", meetupFixture.location);
   });
   await interact(submit);
@@ -341,22 +349,23 @@ it("seeds a new proposal from a completed meetup without its date, place, or lin
   expect(container.querySelector("h1")?.textContent).toBe("Propose a Meetup");
   expect(element("[name=title]", HTMLInputElement).value).toBe("Recipe exchange");
   expect(element("[name=description]", HTMLTextAreaElement).value).toBe("Bring a recipe.");
-  expect(element("[name=durationMinutes]", HTMLInputElement).value).toBe("60");
-  expect(element("[name=mode]", HTMLSelectElement).value).toBe("hybrid");
-  expect(element("[name=localStart]", HTMLInputElement).value).toBe("");
+  expect(button("1 hr")?.getAttribute("aria-pressed")).toBe("true");
+  expect(button("Both")?.getAttribute("aria-pressed")).toBe("true");
+  expect(startValue()).toBe("T");
   expect(element("[name=location]", HTMLInputElement).value).toBe("");
   expect(element("[name=meetingUrl]", HTMLInputElement).value).toBe("");
   expect(container.querySelector('a[href="' + meetupUrl + '"]')?.textContent).toBe("Recipe exchange");
   expect(button("Propose meetup")).toBeDefined();
   await interact(submit);
   const messages = Array.from(container.querySelectorAll("form .error[role=alert]"), (error) => error.textContent);
-  expect(messages).toContain("Enter a date and time.");
+  expect(messages).toContain("Enter a date.");
+  expect(messages).toContain("Enter a start time.");
   expect(messages).toContain("Enter a physical location.");
   expect(messages.length).toBeGreaterThanOrEqual(3);
   expect(element("[name=title]", HTMLInputElement).value).toBe("Recipe exchange");
   expect(fetcher.mock.calls.filter(([, options]) => options?.method === "POST")).toHaveLength(0);
   await interact(() => {
-    write("[name=localStart]", "2030-07-01T18:00");
+    writeStart("2030-07-01T18:00");
     write("[name=location]", "Town hall");
     write("[name=meetingUrl]", "https://example.test/new-room");
   });
@@ -382,14 +391,14 @@ it("suggests next week's time when the organizer meets again", async () => {
   });
   const app = await visit(meetupUrl);
   await interact(() => element('a[href$="?from=' + meetupId + '"]', HTMLAnchorElement).click());
-  expect(element("[name=localStart]", HTMLInputElement).value).toBe("2030-03-10T09:30");
-  expect(element("[name=planningZone]", HTMLInputElement).value).toBe("America/New_York");
+  expect(startValue()).toBe("2030-03-10T09:30");
+  expect(container.textContent).toContain("Time zone New York");
   expect(element("[name=location]", HTMLInputElement).value).toBe("");
   expect(element("[name=meetingUrl]", HTMLInputElement).value).toBe("");
   expect(fetcher.mock.calls.filter(([, options]) => options?.method === "POST")).toHaveLength(0);
 
   await interact(() => {
-    write("[name=localStart]", "2030-03-10T09:45");
+    writeStart("2030-03-10T09:45");
     write("[name=location]", "Town hall");
     write("[name=meetingUrl]", "https://example.test/new-room");
   });
@@ -410,7 +419,7 @@ it("copies the arrival note when meeting again", async () => {
   await visit("/c/" + first.slug + "/meetups/new?from=" + meetupId);
   expect(element("[name=arrivalNote]", HTMLTextAreaElement).value).toBe("Long table by the window.");
   await interact(() => {
-    write("[name=localStart]", "2030-07-01T18:00");
+    writeStart("2030-07-01T18:00");
     write("[name=location]", "Town hall");
     write("[name=meetingUrl]", "https://example.test/new-room");
   });
@@ -438,7 +447,7 @@ it("edits the arrival note without asking for fresh replies and drops it for an 
   expect(container.textContent).toContain("Members who replied will see that the arrival note changed. Their replies are kept.");
   expect(container.textContent).not.toContain("will return the meetup to Proposed");
   expect(container.querySelector("form [role=status] .notice > .notice-status")?.textContent).toBe("Replies kept");
-  await interact(() => select("mode", "online"));
+  await interact(() => button("Online")?.click());
   expect(container.querySelector("[name=arrivalNote]")).toBeNull();
   await interact(submit);
   expect(patches[0]).toContain('"mode":"online"');
@@ -453,11 +462,11 @@ it("says some Yes replies may be kept only for a new time on the same day", asyn
   await visit(meetupUrl + "/edit");
   const kept = "Some Yes replies may be kept. Other members will need to RSVP again.";
   const everyone = "Saving these schedule or joining changes will return the meetup to Proposed. Members will need to RSVP again.";
-  const start = element("[name=localStart]", HTMLInputElement).value;
+  const start = startValue();
   const location = element("[name=location]", HTMLInputElement).value;
   const status = element("form [role=status]", HTMLElement);
   expect(status.querySelector(".notice")).toBeNull();
-  await interact(() => write("[name=localStart]", start.slice(0, 10) + "T12:34"));
+  await interact(() => writeStart(start.slice(0, 10) + "T12:34"));
   expect(container.textContent).toContain(kept);
   // The live region was there before the change, so the label and the text are announced together, once.
   expect(Array.from(container.querySelectorAll("form [role=status]"))).toEqual([status]);
@@ -468,7 +477,7 @@ it("says some Yes replies may be kept only for a new time on the same day", asyn
   expect(container.textContent).not.toContain(kept);
   await interact(() => write("[name=location]", location));
   expect(container.textContent).toContain(kept);
-  await interact(() => write("[name=localStart]", "2031-01-01" + start.slice(10)));
+  await interact(() => writeStart("2031-01-01" + start.slice(10)));
   expect(container.textContent).toContain(everyone);
   expect(container.textContent).not.toContain(kept);
 });
@@ -509,10 +518,175 @@ it("groups details, schedule, and place fields", async () => {
   mockApi((url) => url === "/api/communities/" + first.slug ? Response.json(first) : new Response(null, { status: 404 }));
   await visit("/c/sunday-table/meetups/new");
   expect(Array.from(container.querySelectorAll("form h2"), (heading) => heading.textContent)).toEqual(["What", "When", "Where"]);
-  const row = (name: string) => element("[name=" + name + "]", HTMLElement).closest(".meetup-fields");
-  expect(row("localStart")).not.toBeNull();
-  expect(row("durationMinutes")).toBe(row("localStart"));
-  expect(row("planningZone")).toBeNull();
+  expect(container.querySelector("form.panel")).toBeNull();
+  expect(element("[name=time]", HTMLElement).closest(".meetup-start")).toBe(element("[name=date]", HTMLElement).closest(".meetup-start"));
+});
+
+const formApi = (detail: unknown, community: unknown = first) => {
+  const bodies: unknown[] = [];
+  mockApi((url, options) => {
+    if (url === "/api/communities/" + first.slug) return Response.json(community);
+    if (typeof options?.body === "string") {
+      bodies.push(JSON.parse(options.body));
+      return Response.json({ id: meetupId });
+    }
+    return url === meetupApi ? Response.json(detail) : new Response(null, { status: 404 });
+  });
+  return bodies;
+};
+
+const tray = () => element(".tray", HTMLElement);
+const summary = () => (tray().querySelector(".meetup-tray-summary")?.textContent ?? "").replace(/\s+/g, " ");
+const pressed = (name: string) => button(name)?.getAttribute("aria-pressed");
+
+it("reports only the missing half of a start, and says in the tray what will be proposed", async () => {
+  const bodies = formApi(undefined);
+  await visit("/c/sunday-table/meetups/new");
+  expect(summary()).toBe("Add a date and time.");
+  await interact(() => {
+    write("[name=title]", "Seed swap");
+    write("[name=location]", "Library");
+    write("[name=date]", "2031-01-11");
+  });
+  expect(summary()).toBe("Add a date and time.");
+  await interact(submit);
+  expect(Array.from(container.querySelectorAll("form .field .error"), (error) => error.textContent)).toEqual(["Enter a start time."]);
+  expect(element("[name=date]", HTMLInputElement).getAttribute("aria-invalid")).toBeNull();
+  expect(document.activeElement).toBe(element("[name=time]", HTMLInputElement));
+  await interact(() => write("[name=time]", "14:00"));
+  await interact(() => button("1½ hr")?.click());
+  expect(summary()).toBe("Sat, Jan 11, 2031 2:00 – 3:30 PM · In person");
+  expect(element("#" + CSS.escape(button("Propose meetup")?.getAttribute("aria-describedby") ?? ""), HTMLElement).textContent).toContain("3:30");
+  await interact(submit);
+  expect(bodies).toEqual([{
+    title: "Seed swap", description: "", localStart: "2031-01-11T14:00", planningZone: "UTC", utcOffsetMinutes: 0, durationMinutes: 90,
+    mode: "in-person", location: "Library", meetingUrl: "", arrivalNote: "",
+  }]);
+});
+
+it("keeps an odd saved length under Other and leaves the field open while a common one is typed", async () => {
+  const bodies = formApi({ ...meetupFixture, durationMinutes: 75 });
+  await visit(meetupUrl + "/edit");
+  const minutes = () => container.querySelector<HTMLInputElement>("[name=durationMinutes]");
+  expect(pressed("Other")).toBe("true");
+  expect(minutes()?.value).toBe("75");
+  await interact(() => write("[name=durationMinutes]", "120"));
+  expect(minutes()?.value).toBe("120");
+  expect(pressed("2 hr")).toBe("false");
+  await interact(() => write("[name=durationMinutes]", "0"));
+  await interact(submit);
+  expect(document.activeElement).toBe(minutes());
+  expect(bodies).toEqual([]);
+  await interact(() => button("3 hr")?.click());
+  expect(minutes()).toBeNull();
+  await interact(submit);
+  expect(bodies).toEqual([expect.objectContaining({ durationMinutes: 180 })]);
+});
+
+it("keeps what was typed for each way to take part, and sends only what the choice uses", async () => {
+  const bodies = formApi(undefined);
+  await visit("/c/sunday-table/meetups/new");
+  await interact(() => button("Both")?.click());
+  expect(pressed("Both")).toBe("true");
+  await interact(() => {
+    write("[name=title]", "Seed swap");
+    writeStart("2031-01-11T14:00");
+    write("[name=location]", "Library");
+    write("[name=arrivalNote]", "By the window.");
+    write("[name=meetingUrl]", "https://example.test/room");
+  });
+  expect(summary()).toContain("· Hybrid");
+  await interact(() => button("Online")?.click());
+  expect(container.querySelector("[name=location], [name=arrivalNote]")).toBeNull();
+  await interact(() => button("In person")?.click());
+  expect(container.querySelector("[name=meetingUrl]")).toBeNull();
+  expect(element("[name=location]", HTMLInputElement).value).toBe("Library");
+  expect(element("[name=arrivalNote]", HTMLTextAreaElement).value).toBe("By the window.");
+  await interact(() => button("Both")?.click());
+  expect(element("[name=meetingUrl]", HTMLInputElement).value).toBe("https://example.test/room");
+  await interact(() => button("Online")?.click());
+  await interact(submit);
+  expect(bodies).toEqual([expect.objectContaining({ mode: "online", location: "", arrivalNote: "", meetingUrl: "https://example.test/room" })]);
+});
+
+it("shows a renamed zone by its current city, and choosing it again changes nothing", async () => {
+  const saved = { ...meetupFixture, planningZone: "Asia/Calcutta" };
+  const bodies = formApi(saved, { ...first, timeZone: "Asia/Kolkata" });
+  await visit(meetupUrl + "/edit");
+  expect(container.textContent).toContain("Time zone Kolkata, the community’s zone");
+  await chooseZone("Kolkata");
+  expect(container.querySelector("dialog")).toBeNull();
+  expect(container.textContent).not.toContain("New replies needed");
+  await chooseZone("Auckland");
+  expect(container.textContent).toContain("New replies needed");
+  await chooseZone("Kolkata");
+  expect(container.textContent).not.toContain("New replies needed");
+  await interact(submit);
+  expect(bodies).toEqual([expect.objectContaining({ planningZone: "Asia/Calcutta", utcOffsetMinutes: 330 })]);
+});
+
+function browserKnowsOnlyKiev() {
+  const original = Intl.DateTimeFormat;
+  vi.spyOn(Intl, "supportedValuesOf").mockReturnValue(["Europe/Kiev", "Europe/Paris"]);
+  vi.spyOn(Intl, "DateTimeFormat").mockImplementation(function format(locale, options) {
+    if (options?.timeZone === "Europe/Kyiv") throw new RangeError("Invalid time zone");
+    return new original(locale, options);
+  });
+}
+
+it("lists a zone once when the browser knows only its older name, and choosing it replaces the name it cannot use", async () => {
+  browserKnowsOnlyKiev();
+  const bodies = formApi(undefined, { ...first, timeZone: "Europe/Kyiv" });
+  await visit("/c/sunday-table/meetups/new");
+  await interact(() => {
+    write("[name=title]", "Seed swap");
+    writeStart("2031-01-11T14:00");
+    write("[name=location]", "Library");
+  });
+  await interact(submit);
+  expect(container.textContent).toContain("Choose another time zone.");
+  const row = Array.from(container.querySelectorAll("button")).find((item) => item.textContent?.startsWith("Time zone"));
+  await interact(() => row?.click());
+  const kyiv = Array.from(container.querySelectorAll<HTMLButtonElement>("dialog .sheet-rows button")).filter((item) => item.textContent?.startsWith("Kyiv"));
+  expect(kyiv).toHaveLength(1);
+  await interact(() => kyiv[0]?.click());
+  await interact(submit);
+  expect(bodies).toEqual([expect.objectContaining({ planningZone: "Europe/Kiev", utcOffsetMinutes: 120 })]);
+});
+
+it("keeps the community's and the saved zone within reach when the browser lists neither", async () => {
+  vi.spyOn(Intl, "supportedValuesOf").mockReturnValue(["Europe/Paris", "Pacific/Auckland"]);
+  const bodies = formApi({ ...meetupFixture, planningZone: "US/Eastern" }, { ...first, timeZone: "Etc/GMT-3" });
+  await visit(meetupUrl + "/edit");
+  await chooseZone("Auckland");
+  await interact(() => Array.from(container.querySelectorAll("button")).find((item) => item.textContent?.startsWith("Time zone"))?.click());
+  const likely = Array.from(container.querySelectorAll('dialog [aria-label="Likely time zones"] button'), (item) => item.textContent);
+  expect(likely).toEqual(expect.arrayContaining([expect.stringMatching(/^GMT-3 The community’s zone/), expect.stringMatching(/^Eastern US/)]));
+  await interact(() => write("dialog input[type=search]", "eastern"));
+  await interact(() => container.querySelector<HTMLButtonElement>("dialog .sheet-rows button")?.click());
+  expect(container.textContent).not.toContain("New replies needed");
+  await interact(submit);
+  expect(bodies).toEqual([expect.objectContaining({ planningZone: "US/Eastern" })]);
+});
+
+it("searches the zone sheet without submitting the form, and returns focus to its row", async () => {
+  const bodies = formApi(undefined);
+  await visit("/c/sunday-table/meetups/new");
+  const row = Array.from(container.querySelectorAll("button")).find((item) => item.textContent?.startsWith("Time zone"));
+  await interact(() => row?.click());
+  const sheet = element("dialog", HTMLDialogElement);
+  expect(sheet.closest("form")).toBeNull();
+  expect(sheet.querySelector("button[aria-pressed=true]")?.textContent).toMatch(/^UTC The community’s zone/);
+  await interact(() => write("dialog input[type=search]", "nowhere"));
+  expect(sheet.querySelector("[role=status]")?.textContent).toBe("No time zones match. Try a large city nearby.");
+  await interact(() => write("dialog input[type=search]", "calcutta"));
+  const rows = sheet.querySelectorAll<HTMLButtonElement>(".sheet-rows button");
+  expect(Array.from(rows, (item) => item.textContent)).toEqual(["Kolkata Asia UTC+05:30"]);
+  await interact(() => rows[0]?.click());
+  expect(container.querySelector("dialog")).toBeNull();
+  expect(row?.textContent).toBe("Time zone Kolkata");
+  expect(document.activeElement).toBe(row);
+  expect(bodies).toEqual([]);
 });
 
 function viewLink(name: "Upcoming" | "Past") {

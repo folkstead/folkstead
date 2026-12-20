@@ -3,12 +3,12 @@ import { useContext, useState } from "react";
 import type { FormEvent } from "react";
 import { z } from "zod";
 import type { ZodType } from "zod";
-import { chatHistoryAccessSchema, chatHistorySettingSchema, communityDetailsSchema, communityEmailPolicySchema, communitySchema, currentTimeZoneName, emailPolicySettingSchema, noCommunityLogoVersion } from "@folkstead/contracts/community";
+import { chatHistoryAccessSchema, chatHistorySettingSchema, communityDetailsSchema, communityEmailPolicySchema, communitySchema, emailPolicySettingSchema, noCommunityLogoVersion } from "@folkstead/contracts/community";
 import type { ChatHistoryAccess, Community, CommunityDetails } from "@folkstead/contracts/community";
 import { celebrationSettingsSchema } from "#profile-dates/contracts";
 import type { CelebrationSettings } from "#profile-dates/contracts";
 import { Button, Field, InlineError, PageHeader, SectionHeading } from "@folkstead/ui/controls";
-import { api, ApiError, communityLogo, CommunityMark, communityPath, jsonPost, NoticeContext, useAction } from "#platform/web";
+import { api, ApiError, communityLogo, CommunityMark, communityPath, jsonPost, NoticeContext, timeZoneChoices, useAction, usableTimeZone } from "#platform/web";
 import { AppearancePreview } from "./appearance-preview";
 import { invalidLogo, logoHint, logoTypes, ThemePicker, uploadCommunityLogo, validLogo } from "#communities/web";
 
@@ -182,17 +182,11 @@ export function MilestoneCelebrationsForm({ community, settings }: { community: 
   </form>;
 }
 
-/** Every IANA zone the browser knows, plus UTC and the saved value when the list lacks them, each once under its current name. */
-function zoneChoices(current: string) {
-  const known = typeof Intl.supportedValuesOf === "function" ? Intl.supportedValuesOf("timeZone") : [];
-  return [...new Set([...known, "UTC", current].map(currentTimeZoneName))].sort((left, right) => left.localeCompare(right));
-}
-
 export function TimeZoneForm({ community }: { community: Community }) {
   const [draft, setDraft] = useState<{ expected: string; value: string }>();
-  const value = draft?.value ?? currentTimeZoneName(community.timeZone);
+  const value = draft?.value ?? usableTimeZone(community.timeZone);
   const action = useSettingsSave(communityPath(community.id) + "/settings/time-zone", "Community time zone saved.", () => setDraft(undefined));
-  const changed = !!draft && draft.value !== currentTimeZoneName(draft.expected);
+  const changed = !!draft && draft.value !== usableTimeZone(draft.expected);
   return <form className="panel form-stack" aria-labelledby="time-zone-heading" aria-busy={action.pending} data-release-editing={changed || action.pending || undefined} onSubmit={(event) => {
     event.preventDefault();
     if (draft && changed) action.save({ timeZone: draft.value, expectedTimeZone: draft.expected });
@@ -202,7 +196,7 @@ export function TimeZoneForm({ community }: { community: Community }) {
       error={action.status.fields.timeZone?.[0]} controlProps={{
         name: "timeZone", value, disabled: action.pending,
         onChange: (event) => setDraft({ expected: draft?.expected ?? community.timeZone, value: event.target.value }),
-        children: zoneChoices(community.timeZone).map((zone) => <option key={zone} value={zone}>{zone}</option>),
+        children: timeZoneChoices(community.timeZone).map((zone) => <option key={zone} value={zone}>{zone}</option>),
       }} />
     <SettingsSave {...action} changed={changed} />
   </form>;

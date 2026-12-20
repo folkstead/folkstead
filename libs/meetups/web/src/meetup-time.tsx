@@ -28,6 +28,29 @@ export function timeRange(meetup: Pick<MeetupSummary, "startAt" | "durationMinut
   return labelled.format(start) + " – " + labelled.format(end);
 }
 
+/**
+ * What a form is about to save, as its planning zone reads it: "Sat, Jan 9" and "2:00 – 3:30 PM". The day is always a date, so a
+ * wrong one is easy to notice, with the year only when it is not this one. Without a length there is only a start.
+ */
+export function plannedTime(startAt: string, durationMinutes: number | undefined, timeZone: string, now: number) {
+  const start = new Date(startAt);
+  const format = (options: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat(undefined, { timeZone, ...options });
+  const year = format({ year: "numeric" });
+  const day = format({
+    weekday: "short", month: "short", day: "numeric", ...(year.format(start) !== year.format(now) && { year: "numeric" }),
+  }).format(start);
+  const clock: Intl.DateTimeFormatOptions = { hour: "numeric", minute: "2-digit" };
+  if (!durationMinutes) return { day, time: format(clock).format(start) };
+  const end = new Date(start.getTime() + durationMinutes * 60_000);
+  const zone = format({ timeZoneName: "longOffset" });
+  const offsetAt = (date: Date) => zone.formatToParts(date).find((part) => part.type === "timeZoneName")?.value;
+  const named: Intl.DateTimeFormatOptions = offsetAt(start) === offsetAt(end) ? clock : { ...clock, timeZoneName: "short" };
+  const date = format({ dateStyle: "short" });
+  const sameDay = date.format(start) === date.format(end);
+  if (sameDay && named === clock) return { day, time: format(clock).formatRange(start, end) };
+  return { day, time: format(named).format(start) + " – " + format(sameDay ? named : { weekday: "short", ...named }).format(end) };
+}
+
 export function MeetupTime({ meetup }: { meetup: Pick<MeetupSummary, "startAt" | "durationMinutes"> }) {
   return <p><time dateTime={meetup.startAt}>{timeRange(meetup, localZone())}</time></p>;
 }

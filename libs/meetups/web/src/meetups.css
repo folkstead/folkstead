@@ -67,7 +67,6 @@
 .meetup-review, .meetup-page-error { margin-bottom: var(--space-4); }
 .meetup-edit-impact { list-style: none; padding: 0; }
 .meetup-edit-impact > li { border-block-start: 1px solid var(--border); padding-block-start: var(--space-3); }
-.meetup-proposal-review { margin-bottom: 0; }
 .meetup-proposal-dates { list-style: none; margin: 0; padding: 0; }
 .meetup-proposal-dates > li {
   display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between;
@@ -76,9 +75,36 @@
 .meetup-proposal-dates .hint { flex-basis: 100%; }
 .meetup-proposal-expand { justify-self: start; }
 @media (max-width: 440px) {
-  .meetup-proposal-dates > li, .row.meetup-proposal-actions { display: grid; }
+  .meetup-proposal-dates > li { display: grid; }
 }
 .meetup-form { max-width: 680px; }
+/* Propose and edit: sections apart from each other, with no card around the form. */
+.meetup-form--open, .meetup-form-sections { gap: var(--space-6); }
+.meetup-form--open > .meetup-review { margin-bottom: 0; }
+.meetup-form--open .meetup-welcome-choice { display: flex; gap: var(--space-2); }
+/* Side by side only with room for a whole date, so enlarged text stacks them. */
+.meetup-start { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5rem), 1fr)); gap: var(--space-4) var(--space-3); align-items: start; }
+.option-pills { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.option-pills > button { min-height: 44px; padding: 0 14px; border: 1px solid var(--border-strong); border-radius: var(--radius-full); background: var(--card); color: var(--foreground); font: 600 .875rem/1.2 var(--font-sans); cursor: pointer; }
+.option-pills > button:not(:disabled):hover { background: var(--muted); }
+.option-pills > button[aria-pressed="true"] { border-color: var(--primary); background: var(--secondary); color: var(--primary); box-shadow: inset 0 0 0 1px var(--primary); }
+.option-pills > button:disabled { opacity: .55; cursor: default; }
+.panel.meetup-rows { padding: 0; }
+.meetup-rows > div + div { border-top: 1px solid var(--border); }
+.meetup-rows .error { padding: 0 14px var(--space-3); }
+.meetup-row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); width: 100%; min-height: 56px; padding: var(--space-3) 14px; border: 0; border-radius: var(--radius-lg); background: none; color: var(--foreground); font: 600 1rem/1.3 var(--font-sans); text-align: start; cursor: pointer; }
+.meetup-row:not(:disabled):hover { background: var(--muted); }
+.meetup-row:focus-visible { outline-offset: -3px; }
+.meetup-row:disabled { opacity: .55; cursor: default; }
+.meetup-row > svg { flex: none; color: var(--muted-foreground); }
+.meetup-row-words { display: grid; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+.meetup-mode > .segmented { display: flex; flex-wrap: wrap; justify-self: stretch; }
+.meetup-mode > .segmented > button { flex: 1 1 auto; }
+.meetup-tray { display: grid; gap: var(--space-2); }
+.meetup-tray > :is(.error, .hint) { margin: 0; padding-inline: var(--space-1); }
+.meetup-tray-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--space-2) var(--space-3); }
+.meetup-tray-summary { display: grid; flex: 1 1 6rem; min-width: 0; margin: 0; padding-inline-start: var(--space-1); overflow-wrap: anywhere; }
+.meetup-tray-summary > strong { font-weight: 600; line-height: 1.3; }
 .meetup-fieldset { min-width: 0; }
 .meetup-fieldset > legend, .decline-reasons > legend, .meetup-facts dt, .meetup-comparison dt {
   font-size: var(--type-label-size);
