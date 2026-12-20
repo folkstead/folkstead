@@ -1,11 +1,8 @@
 /* Imported from styles.css at this block's place in the cascade; see the comment there. */
 .meetups-planning { display: flex; flex-wrap: wrap; gap: var(--space-2); }
-.meetups-planning .button { border-radius: var(--radius-full); white-space: nowrap; }
-.meetups-planning .button svg { width: 16px; height: 16px; color: var(--primary); }
+.meetups-planning .button { min-width: 0; max-width: 100%; border-radius: var(--radius-full); text-align: center; overflow-wrap: anywhere; }
 .meetups-views { display: flex; width: 100%; }
 .meetups-views > a { flex: 1; justify-content: center; }
-.meetups-propose.tray { left: auto; padding: 0; border: 0; border-radius: var(--radius-full); }
-.meetups-propose .button { border-radius: inherit; }
 .meetups-list .agenda-support { display: block; overflow-wrap: anywhere; }
 .meetup-view[aria-busy="true"] { opacity: .6; }
 .meetup-group { gap: var(--space-3); }
@@ -205,8 +202,7 @@
 .ballot-rows > li > a > .chip { display: inline-flex; grid-column: 3; align-items: center; gap: var(--space-1); white-space: nowrap; }
 .ballot-rows .chip svg { width: 12px; height: 12px; }
 @media (max-width: 620px) {
-  .meetups-planning { flex-wrap: nowrap; overflow-x: auto; padding: 4px; margin: -4px; scrollbar-width: thin; scrollbar-color: var(--border-strong) transparent; }
-  .meetups-planning .button { flex: none; padding-inline: 10px; gap: 6px; }
+  .meetups-planning .button { padding-inline: 10px; }
 }
 .meetup-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-4); align-items: start; }
 .decline-totals { display: grid; gap: var(--space-2); }

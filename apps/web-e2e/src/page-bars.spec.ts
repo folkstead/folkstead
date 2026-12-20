@@ -201,3 +201,118 @@ test("at 320px every page fits with one title, one way out, and room for its act
     await Promise.all([alderContext.close(), birchContext.close()]);
   }
 });
+
+test("Meetup planning links and create trays leave room on a short phone", async ({ page, browser }) => {
+  await signUp(page, "page-bars-planning-owner@example.test");
+  const community = await createCommunityWithApi(page, "Page Bars Planning", "Planning owner");
+  const api = `/api/communities/${community.id}`;
+  const headers = { origin: new URL(page.url()).origin };
+  const schedule = { planningZone: "America/New_York", durationMinutes: 60, mode: "in-person" };
+  const first = { localStart: "2040-01-15T15:00", utcOffsetMinutes: -300 };
+  const proposal = await page.request.post(api + "/meetups", {
+    headers: { ...headers, "idempotency-key": randomUUID() },
+    data: { ...schedule, ...first, title: "Garden walk", location: "Garden gate" },
+  });
+  expect(proposal.status()).toBe(201);
+  const { id: meetupId } = meetupWriteResultSchema.parse(await proposal.json());
+  const ballot = await page.request.post(api + "/meetup-ballots", {
+    headers: { ...headers, "idempotency-key": randomUUID() },
+    data: { ...schedule, title: "Garden supper", description: "", options: [first, { ...first, localStart: "2040-01-16T15:00" }] },
+  });
+  expect(ballot.status()).toBe(201);
+
+  const alder = await browser.newPage();
+  try {
+    const email = "page-bars-planning-member@example.test";
+    await signUp(alder, email);
+    await joinWithApi(alder, await inviteWithApi(page, community.id, email), "Alder");
+    const root = `/c/${community.slug}`;
+    const meetups = root + "/meetups";
+    await alder.setViewportSize({ width: 320, height: 400 });
+    // Opening the live stream refreshes the ballots. Hold it so only the explicit retry clears the error.
+    await alder.route(`**${api}/events`, () => undefined);
+    let ballotsFail = true;
+    await alder.route(`**${api}/meetup-ballots`, (route) => ballotsFail
+      ? route.fulfill({ status: 500 })
+      : route.continue());
+    await alder.goto(meetups);
+    const tray = alder.getByRole("region", { name: "Propose a meetup" });
+    const create = tray.getByRole("link", { name: "Propose a meetup" });
+    const planning = alder.getByRole("navigation", { name: "Plan a meetup" });
+    for (const [label, path] of [["Quick Invites", "quick-invites"], ["Find a Time", "find-a-time"], ["Activity Ideas", "ideas"]] as const) {
+      await expect(planning.getByRole("link", { name: label, exact: true })).toHaveAttribute("href", `${meetups}/${path}`);
+    }
+    await expect(create).toHaveAttribute("href", meetups + "/new");
+    await alder.evaluate(() => { document.documentElement.style.fontSize = "200%"; });
+    await alder.addStyleTag({ content: ".community-mobile-nav { padding-bottom: 34px; }" });
+    for (const width of [320, 390]) {
+      await alder.setViewportSize({ width, height: 400 });
+      expect(await planning.evaluate((nav) => nav.scrollWidth <= nav.clientWidth)).toBe(true);
+      expect(await alder.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    }
+    const expectCreateTray = async (name: string) => {
+      const action = alder.getByRole("region", { name, exact: true });
+      await expect(action).toHaveCSS("position", "fixed");
+      await expect.poll(() => action.evaluate((element) => {
+        const button = element.querySelector(".button");
+        const nav = document.querySelector(".community-mobile-nav");
+        const box = element.getBoundingClientRect();
+        return !!button && !!nav && box.bottom < nav.getBoundingClientRect().top
+          && box.left < 20 && box.right > document.documentElement.clientWidth - 20
+          && button.getBoundingClientRect().width >= element.clientWidth - 32
+          && parseFloat(document.documentElement.style.getPropertyValue("--tray-height")) === box.height;
+      })).toBe(true);
+    };
+    await expectCreateTray("Propose a meetup");
+    await alder.evaluate(() => { document.documentElement.style.removeProperty("font-size"); });
+    const retry = alder.getByRole("button", { name: "Try again", exact: true });
+    await retry.focus();
+    await expect(retry).toBeFocused();
+    ballotsFail = false;
+    await retry.press("Enter", { timeout: 5_000 });
+    await expect(alder.getByRole("region", { name: "Needs Your Reply" })).toBeVisible();
+    const choice = alder.getByRole("link", { name: /Garden supper.*Choose/ });
+    await expect(choice).toBeVisible();
+    const refresh = alder.getByRole("button", { name: "Refresh", exact: true });
+    // Start with the last control behind the tray. Moving focus must bring it clear.
+    const wasCovered = await refresh.evaluate((element) => {
+      const top = document.querySelector("main .tray")?.getBoundingClientRect().top ?? 0;
+      window.scrollBy(0, element.getBoundingClientRect().top - top - 5);
+      if (!(element instanceof HTMLElement)) throw new Error("Expected a focusable refresh control");
+      const covered = element.getBoundingClientRect().bottom > top;
+      element.focus({ preventScroll: true });
+      return covered;
+    });
+    expect(wasCovered).toBe(true);
+    await expect(refresh).toBeFocused();
+    await expect.poll(async () => {
+      const [control, action] = await Promise.all([refresh.boundingBox(), tray.boundingBox()]);
+      return !!control && !!action && control.y + control.height <= action.y;
+    }).toBe(true);
+    await alder.getByRole("link", { name: "Past", exact: true }).click();
+    await expect(create).toHaveCount(0);
+    for (const [path, name] of [["meetups/quick-invites", "Create a quick invite"],
+      ["meetups/ideas", "Create an activity idea"], ["conversations", "Start a Discussion"]] as const) {
+      await alder.goto(`${root}/${path}`);
+      await alder.addStyleTag({ content: ".community-mobile-nav { padding-bottom: 34px; }" });
+      await expectCreateTray(name);
+    }
+    await alder.setViewportSize({ width: 1280, height: 720 });
+    await alder.goto(meetups);
+    await expect(alder.getByRole("link", { name: "Propose a meetup", exact: true })).toBeVisible();
+    await expect(tray).toHaveCount(0);
+    const off = await page.request.patch(`${api}/features/find-a-time`, {
+      headers, data: { mode: "off", expectedMode: "on" },
+    });
+    expect(off.ok()).toBe(true);
+    await alder.reload();
+    await expect(planning.getByRole("link")).toHaveCount(2);
+    await expect(planning.getByRole("link", { name: "Quick Invites" })).toBeVisible();
+    await expect(planning.getByRole("link", { name: "Activity Ideas" })).toBeVisible();
+    await page.setViewportSize({ width: 390, height: 400 });
+    await page.goto(meetups);
+    await expect(page.locator(`.agenda a[href="${meetups}/${meetupId}"]`)).toContainText("Organizing");
+  } finally {
+    await alder.close();
+  }
+});

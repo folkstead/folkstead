@@ -19,7 +19,7 @@ for (const width of [320, 1280]) {
       const title = "Coffee in an hour?";
       await member.goto(root + "/chat");
       await organizer.goto(root + "/home");
-      await organizer.getByRole("link", { name: "Anyone free?", exact: true }).click();
+      await organizer.getByRole("link", { name: "New quick invite", exact: true }).click();
       await expect(organizer.getByRole("heading", { name: "New Quick Invite" })).toBeVisible();
       await organizer.getByLabel("Title", { exact: true }).fill(title);
       await organizer.getByLabel("Place name").fill("Garden cafe");
@@ -80,6 +80,8 @@ for (const width of [320, 1280]) {
 
       await organizer.goto(root + "/home");
       await expect(organizer.getByRole("region", { name: "Quick Invites", exact: true }).getByRole("link", { name: /Tea in an hour/ })).toBeVisible();
+      await organizer.getByRole("link", { name: "Quick Invites", exact: true }).click();
+      await expect(organizer).toHaveURL(root + "/meetups/quick-invites");
       await organizer.goto(detail);
       await organizer.getByRole("button", { name: "Cancel invite", exact: true }).click();
       await organizer.getByRole("button", { name: "Yes, cancel invite", exact: true }).click();

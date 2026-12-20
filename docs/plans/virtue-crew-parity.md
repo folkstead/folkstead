@@ -181,7 +181,7 @@ Source: `server/src/home.ts`, `client/src/home.tsx`.
 | H3 | Unread Chat and Announcements | Positive unread counts on Home | Done | [Mobile redesign, Slice 6](mobile-redesign.md#slice-6-community-home) |
 | H4 | Around the crew: recent public activity, 30 rows within 30 days | Recent Activity on Home: up to 30 announcements, new members, celebrations, new Meetups, open Quick Invites and Activity Ideas, and consented replies from the last 30 days, newest first, with a four-row preview | Done | [Mobile redesign, Slice 6](mobile-redesign.md#slice-6-community-home) |
 | H5 | Ideas gaining interest | Home links to up to three open ideas ranked by interest, with anonymous counts | Done | [Activity ideas](meetup-follow-ups.md#12-activity-ideas), PR #320 |
-| H6 | Active quick invites | Active invites and an Anyone free? shortcut on Home | Done | [Meetup follow-ups](meetup-follow-ups.md#11-quick-invites) Slice 11 |
+| H6 | Active quick invites | Home shows active invites. New quick invite opens the form, and Quick Invites opens the list when Meetups is on. | Done | [Meetup follow-ups, Slice 11](meetup-follow-ups.md#11-quick-invites) and [Mobile follow-ups, Slice 3](https://github.com/folkstead/folkstead/pull/445) |
 | H7 | Personal reminders | Private Home card with links to the requested tasks and dismissal | Done | [Community Admin](community-admin.md#slice-14--reminders-to-members) Slice 14 |
 
 ## Meetups

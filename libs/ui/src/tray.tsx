@@ -34,7 +34,19 @@ export function Tray({ label, className = "", children }: TrayProps) {
     const node = tray.current;
     // In the page it takes its own room.
     if (!node || !["fixed", "sticky"].includes(getComputedStyle(node).position)) return;
-    return shareHeight(node, "--tray-height", () => clearFocus(node));
+    const release = shareHeight(node, "--tray-height", () => clearFocus(node));
+    let frame = 0;
+    const afterFocus = () => {
+      cancelAnimationFrame(frame);
+      // The browser may scroll to the target as part of moving focus.
+      frame = requestAnimationFrame(() => clearFocus(node));
+    };
+    document.addEventListener("focusin", afterFocus);
+    return () => {
+      document.removeEventListener("focusin", afterFocus);
+      cancelAnimationFrame(frame);
+      release();
+    };
   }, [keyboard, phone]);
   return <section ref={tray} className={`tray ${className}`.trim()} aria-label={label} data-in-page={keyboard ? "" : undefined}>{children}</section>;
 }

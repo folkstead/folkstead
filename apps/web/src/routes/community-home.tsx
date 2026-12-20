@@ -348,7 +348,10 @@ export function CommunityHomePage({ community, accountId, areas = communityAreas
           {(hasMeetups || mayInvite) && <section aria-labelledby="home-start" hidden={!showLinks}>
             <SectionHeading><h2 id="home-start">Start Something</h2></SectionHeading>
             <div className="row">
-              {hasMeetups && <Button asChild variant="secondary"><Link to="/c/$slug/meetups/quick-invites/new" params={params}>Anyone free?</Link></Button>}
+              {hasMeetups && <>
+                <Button asChild variant="secondary"><Link to="/c/$slug/meetups/quick-invites/new" params={params}>New quick invite</Link></Button>
+                <Button asChild variant="secondary"><Link to="/c/$slug/meetups/quick-invites" params={params}>Quick Invites</Link></Button>
+              </>}
               {hasMeetups && <Button asChild variant="secondary">
                 <Link to="/c/$slug/meetups/new" params={params}>Propose a meetup</Link>
               </Button>}

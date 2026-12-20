@@ -63,11 +63,11 @@ function ballotMock(detail: () => MeetupBallotDetail, writes: Handler = () => Re
   });
 }
 
-it("offers Find a time beside Propose a meetup without a second header action", async () => {
+it("offers Find a Time beside Propose a meetup without a second header action", async () => {
   mockApi((url) => url === "/api/communities/" + first.slug ? Response.json(first) : Response.json({ ...emptyPage, items: [] }));
   await visit("/c/sunday-table/meetups");
   const link = element('a[href="' + findUrl + '"]', HTMLAnchorElement);
-  expect(link.textContent).toBe("Find a time");
+  expect(link.textContent).toBe("Find a Time");
   expect(link.classList.contains("button--secondary")).toBe(true);
   expect(container.querySelectorAll("main .button--primary")).toHaveLength(1);
 });

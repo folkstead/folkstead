@@ -105,26 +105,20 @@ Rules:
 
 ### Slice 3: Keep create actions clear of the list
 
-- **Status:** in progress
+- **Status:** merged in #445
 - **Merge:** on green
 
-Picked for a build from merged Plan PR https://github.com/folkstead/folkstead/pull/431 (8ed25d3d7a550e73805b2a0b8f9de2cd78a77cc7) on 2026-12-20.
+On phones, Upcoming uses the full-width Propose tray and the planning links
+wrap within the page. Home has separate links to start a quick invite and to
+browse Quick Invites.
 
-**Outcome** Apply decisions 1 and 4 in `MeetupsFrame` and Home. Remove the
-special pill styling from the existing Propose tray. Use the same full-width
-pattern as Quick Invites, Activity Ideas and Discussions. Reserve the measured
-tray space and scroll focused rows into view. Keep Past free of Propose and
-the desktop action in the masthead.
+Rules:
 
-**Changes for members** [Propose](../assets/mobile-critique/meetups-320.png)
-has a place below the list. The [planning links](../assets/mobile-critique/meetups.png)
-can wrap without clipping Activity Ideas. Home’s “Anyone free?” becomes
-“New quick invite” and still opens the form. Quick Invites opens the list.
-
-**Verify** In page-bars and Meetups journeys, reach Reply, Choose and
-Organizing rows, the last item and retry controls. Check all four destinations
-with Find a Time on and off, and Home with Meetups off. Check a short screen,
-keyboard focus and the home indicator on all four create trays.
+- Use the shared measured tray for Propose on phones so the final rows and
+  focused controls can scroll above it. On desktop, keep Propose in the
+  masthead. Past has no Propose action.
+- Keep each planning link direct. Show Find a Time when its feature is on and
+  the Home meetup actions when Meetups is on.
 
 ### Slice 4: Give Discussions a place in the phone bar
 
