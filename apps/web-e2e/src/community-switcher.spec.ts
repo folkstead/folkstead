@@ -2,8 +2,8 @@ import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
 import { communitiesSchema } from "../../../libs/contracts/src/community.js";
-import { communityUnreadTotalsSchema } from "#communities/contracts";
-import { communitySwitcherButton, createCommunity, expectUnclippedFocusRing, goToYourCommunities, invite, join, openAccountMenu, openCommunitySwitcher, signUp } from "./fixtures.js";
+import { communitiesOverviewSchema } from "#communities/contracts";
+import { communitySwitcherButton, createCommunity, createCommunityWithApi, expectUnclippedFocusRing, goToYourCommunities, invite, inviteWithApi, join, joinWithApi, openAccountMenu, openCommunitySwitcher, signUp } from "./fixtures.js";
 
 const north = "Switch North";
 const south = "Extraordinarily Long Neighborhood Gardening And Potluck Society";
@@ -254,7 +254,7 @@ test("a member of two communities switches between them from the header on deskt
     await expect(outsiderMenu.getByText("No communities yet.", { exact: true })).toBeVisible();
     await expect(outsiderMenu).not.toContainText(north);
     await expect(outsiderMenu).not.toContainText("Neighborhood");
-    expect(communityUnreadTotalsSchema.parse(await (await outsider.request.get("/api/me/communities/unread")).json())).toEqual([]);
+    expect(communitiesOverviewSchema.parse(await (await outsider.request.get("/api/me/communities/overview")).json())).toEqual([]);
   } finally {
     await memberContext.close();
     await outsiderContext.close();
@@ -272,4 +272,70 @@ test("an owner keeps Admin when switching between communities they own", async (
   await menu.getByRole("link", { name: "Admin First", exact: true }).click();
   await expect(page).toHaveURL(/\/c\/admin-first\/admin$/);
   await expect(communitySwitcherButton(page)).toHaveAccessibleName("Admin First, switch community");
+});
+
+test("replies needed agree on Your Communities, in the switcher, and on the dashboard, beyond what the dashboard lists", async ({ page, browser }) => {
+  const memberContext = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  try {
+    const member = await memberContext.newPage();
+    const memberEmail = "replies-member@example.test";
+    await signUp(page, "replies-owner@example.test");
+    await signUp(member, memberEmail);
+    const origin = new URL(page.url()).origin;
+    for (const [name, proposals] of [["Replies Busy", 21], ["Replies Calm", 1], ["Replies Quiet", 0]] as const) {
+      const community = await createCommunityWithApi(page, name, "Owner");
+      await joinWithApi(member, await inviteWithApi(page, community.id, memberEmail), "Member");
+      for (let n = 1; n <= proposals; n++) {
+        const created = await page.request.post(`/api/communities/${community.id}/meetups`, {
+          headers: { origin, "idempotency-key": randomUUID() },
+          data: { title: `Proposal ${n}`, localStart: "2040-01-15T10:00", planningZone: "UTC", utcOffsetMinutes: 0, durationMinutes: 60, mode: "in-person", location: "Garden gate" },
+        });
+        expect(created.status()).toBe(201);
+      }
+    }
+
+    await member.goto("/communities");
+    await expect(member.getByText("22 replies needed", { exact: true })).toBeVisible();
+    const rows = member.getByRole("region", { name: "Your Communities", exact: true });
+    await expect(rows.getByRole("link", { name: "Replies Busy", exact: true })).toHaveAccessibleDescription("21 replies needed");
+    await expect(rows.getByRole("link", { name: "Replies Calm", exact: true })).toHaveAccessibleDescription("1 reply needed");
+    await expect(rows.getByRole("link", { name: "Replies Quiet", exact: true })).not.toHaveAccessibleDescription(/needed/);
+    await expect(member.getByRole("region", { name: "Your Week", exact: true }).getByRole("listitem")).toHaveCount(2);
+    await member.getByRole("link", { name: "Open dashboard", exact: true }).click();
+    await expect(member.getByRole("button", { name: /^Needs reply/ })).toContainText("22");
+
+    await member.goto("/c/replies-calm/home");
+    const sheet = await openCommunitySwitcher(member);
+    await expect(sheet.getByRole("link", { name: "Communities Dashboard", exact: true })).toHaveAccessibleDescription("22 replies needed across communities");
+    await expect(sheet.getByRole("link", { name: "Replies Busy", exact: true })).toHaveAccessibleDescription("21 replies needed");
+    await expect(sheet.getByRole("link", { name: "Replies Calm", exact: true })).toHaveAccessibleDescription("Current community \u00b7 1 reply needed");
+
+    // Nine communities with long names, which the browser is told of here, fit a small phone on both surfaces.
+    const listed = communitiesSchema.parse(await (await member.request.get("/api/me/communities")).json());
+    const calm = listed.find(({ name }) => name === "Replies Calm");
+    if (!calm) throw new Error("Expected the community");
+    const nine = [calm, ...Array.from({ length: 8 }, (_, n) => ({
+      ...calm, id: randomUUID(), slug: `long-${n}`, name: `Neighborhood gardeners and bakers society ${n}`,
+      membership: { ...calm.membership, displayName: `Featherstonehaugh Cholmondeley ${n}` },
+    }))];
+    await member.route("**/api/me/communities", (route) => route.fulfill({ json: nine }));
+    await member.setViewportSize({ width: 320, height: 640 });
+    await member.goto("/communities");
+    await expect(rows.getByRole("link")).toHaveCount(10);
+    expect(await fitsHorizontally(member)).toBe(true);
+    const title = rows.locator(".item-title").nth(1);
+    expect(await title.evaluate((element) => element.scrollWidth > element.clientWidth), "a long name is cut with an ellipsis").toBe(true);
+    await rows.getByRole("link", { name: "Create a community", exact: true }).scrollIntoViewIfNeeded();
+    await expect(rows.getByRole("link", { name: "Create a community", exact: true })).toBeInViewport();
+    await member.goto("/c/replies-calm/home");
+    const long = await openCommunitySwitcher(member);
+    expect(await fitsHorizontally(member)).toBe(true);
+    const name = long.locator(".community-switcher-row-name").nth(1);
+    expect(await name.evaluate((element) => element.scrollWidth > element.clientWidth), "a long name is cut with an ellipsis").toBe(true);
+    const last = long.getByRole("link", { name: "Create a community", exact: true });
+    await last.scrollIntoViewIfNeeded();
+    await expect(last).toBeInViewport();
+  } finally {
+    await memberContext.close();
+  }
 });

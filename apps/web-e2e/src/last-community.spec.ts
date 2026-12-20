@@ -39,6 +39,7 @@ test("a launch opens the last community, and stops once the membership ends", as
     await expect(page.getByText("Neighbor’s access suspended.", { exact: true })).toBeVisible();
     await member.goto("/");
     await expect(member).toHaveURL(/\/communities$/);
+    await expect(member.getByRole("heading", { name: "No communities yet", exact: true })).toBeVisible();
     await expect(member.getByRole("heading", { name: "This page is unavailable.", exact: true })).toHaveCount(0);
     expect(await remembered(member)).toBeNull();
   } finally {

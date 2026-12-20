@@ -15,6 +15,10 @@
 .agenda-rows > li > a > .chip { grid-column: 3; }
 .agenda-rows .chip { display: inline-flex; align-items: center; gap: var(--space-1); white-space: nowrap; }
 .agenda-rows .chip > svg { flex: none; width: 12px; height: 12px; stroke-width: 2.5; }
+/* A preview sits on a tint, and its gutter holds a day over a whole time such as "11:00 AM". */
+.agenda-preview > li + li { border-top-color: color-mix(in srgb, var(--primary) 16%, transparent); }
+.agenda-preview > li > a { grid-template-columns: 4.25rem minmax(0, 1fr) auto; }
+.agenda-preview .chip[data-tone="accent"] { background: var(--card); }
 /* With little room, or enlarged text, the chip goes under the words instead of squeezing them. */
 @container (max-width: 19rem) {
   .agenda-rows > li > a > .chip { grid-column: 2; justify-self: start; margin-top: var(--space-1); }

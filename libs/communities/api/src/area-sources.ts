@@ -1,7 +1,7 @@
 import type { Database, FeatureRow } from "#platform/api";
 import type { membership } from "#platform/api/schema";
 import type { AreaId } from "#contracts/areas";
-import type { CommunityActivityItem, DashboardContribution } from "#communities/contracts";
+import type { CommunityActivityItem, DashboardContribution, OverviewContribution } from "#communities/contracts";
 import type { DynamicModule } from "@nestjs/common";
 import { Module } from "@nestjs/common";
 
@@ -27,6 +27,11 @@ export interface AreaSource {
    */
   dashboard?(tx: AreaTransaction, members: readonly AreaMember[]): DashboardContribution;
   /**
+   * What each membership's community has waiting besides unread, keyed by membership id, for Your Communities and the switcher.
+   * Called like `dashboard`. Omit a membership with nothing.
+   */
+  overview?(tx: AreaTransaction, members: readonly AreaMember[]): ReadonlyMap<string, OverviewContribution>;
+  /**
    * Home's Recent Activity from this area: up to `limit` items since `since`, newest first, that `viewer` may see. The source
    * checks its sub-features' switches, and leaves out members who are inactive or have a block with the viewer.
    */
@@ -46,7 +51,7 @@ class QuietAreaSources {}
 @Module({})
 class AreaSourcesModule {}
 
-/** The do-nothing default: no area contributes to Home, to unread totals, or to the Communities Dashboard. For specs, and for apps with no area to register. */
+/** The do-nothing default: no area contributes to Home, to unread totals, to the overview, or to the Communities Dashboard. For specs, and for apps with no area to register. */
 export function quietAreaSources(): DynamicModule {
   return { module: QuietAreaSources, providers: [{ provide: AREA_SOURCES, useValue: [] }], exports: [AREA_SOURCES] };
 }

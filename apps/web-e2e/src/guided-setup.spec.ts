@@ -85,7 +85,7 @@ test("a new member sets up their account and a community on a phone, resumes aft
     // The notification prompt was held back, not used up.
     await expect(member.getByRole("group", { name: "Turn on notifications" })).toBeVisible();
     await member.goto("/communities");
-    await expect(member.getByRole("link", { name: "Communities Dashboard", exact: true })).toBeVisible();
+    await expect(member.getByRole("link", { name: "Open dashboard", exact: true })).toBeVisible();
     await expect(member.getByRole("link", { name: "Finish Account Setup", exact: true })).toHaveCount(0);
   } finally {
     await memberContext.close();

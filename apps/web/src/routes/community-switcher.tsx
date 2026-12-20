@@ -3,7 +3,7 @@ import { useId, useRef, useState } from "react";
 import { communitiesSchema } from "@folkstead/contracts/community";
 import type { Community } from "@folkstead/contracts/community";
 import { areaForPath, enabledAreas } from "@folkstead/contracts/areas";
-import { communityUnreadTotalsSchema } from "#communities/contracts";
+import { readCommunitiesOverview, repliesNeeded } from "#communities/web";
 import { Button, ChevronIcon, InlineError, Skeleton, SkeletonList, UnreadCount } from "@folkstead/ui/controls";
 import { Icon } from "@folkstead/ui/icons";
 import { usePhone } from "@folkstead/ui/media-query";
@@ -32,17 +32,17 @@ function CommunityRow({ community, destination, current, count, detail, onChoose
   community: Community;
   destination: ReturnType<typeof switchDestination>;
   current: boolean;
-  count: number | undefined;
+  count: number;
   /** More about the community, on the line under its name. */
-  detail?: string;
+  detail?: string | undefined;
   onChoose: () => void;
 }) {
   const lineId = useId();
-  const link = useLinkProps({ to: destination.to, params: destination.params, onClick: onChoose });
   const line = [current && "Current community", detail].filter(Boolean).join(" · ");
+  const link = useLinkProps({ to: destination.to, params: destination.params, onClick: onChoose });
   return (
     <a {...link} className="community-switcher-row" aria-current={current ? "true" : undefined}
-      aria-label={count === undefined ? community.name : `${community.name}, ${count} unread`} aria-describedby={line ? lineId : undefined}>
+      aria-label={count > 0 ? `${community.name}, ${count} unread` : community.name} aria-describedby={line ? lineId : undefined}>
       <span className="community-mark" data-theme={community.theme}>
         <CommunityMark name={community.name} logo={communityLogo(community)} />
       </span>
@@ -50,7 +50,7 @@ function CommunityRow({ community, destination, current, count, detail, onChoose
         <span className="community-switcher-row-name">{community.name}</span>
         {line && <span className="meta" id={lineId}>{line}</span>}
       </span>
-      {count !== undefined ? <UnreadCount>{count > 99 ? "99+" : count}</UnreadCount> : current && (
+      {count > 0 ? <UnreadCount>{count > 99 ? "99+" : count}</UnreadCount> : current && (
         <svg className="community-switcher-check" aria-hidden="true" viewBox="0 0 16 16" width="16" height="16" fill="none"
           stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
           <path d="m3.5 8.5 3 3 6-7" />
@@ -64,6 +64,7 @@ function Switcher({ current }: { current: Community | undefined }) {
   const router = useRouter();
   const { href, pathname } = useRouterState({ select: (state) => state.location });
   const phone = usePhone();
+  const repliesId = useId();
   const { open, setOpen, containerRef, triggerRef, onKeyDown, onBlur } = useDisclosure(`${phone} ${href}`);
   const retryRef = useRef<HTMLButtonElement>(null);
   // Preload on mount so the first open shows the list, counts, and logos without filling in; each open refreshes.
@@ -74,7 +75,7 @@ function Switcher({ current }: { current: Community | undefined }) {
   const expired = (error: unknown) => {
     if (error instanceof ApiError && error.status === 401) void router.invalidate();
   };
-  // The list and the counts are independent: each shows when it arrives, and a failed count shows no badge.
+  // The list and the counts are independent: each shows when it arrives, and a failed overview shows no badges and no lines.
   const list = useLoad(async (signal) => {
     const communities = await api("/api/me/communities", communitiesSchema, { signal, cache: "no-store" });
     if (!signal.aborted) {
@@ -90,14 +91,13 @@ function Switcher({ current }: { current: Community | undefined }) {
     }
     return communities;
   }, { key: "list", revision: opened.count, enabled, onError: expired });
-  const totals = useLoad(
-    (signal) => api("/api/me/communities/unread", communityUnreadTotalsSchema, { signal, cache: "no-store" }),
-    { key: "totals", revision: opened.count, enabled, onError: expired },
-  );
+  const overview = useLoad(readCommunitiesOverview, { key: "overview", revision: opened.count, enabled, onError: expired });
 
   const close = () => setOpen(false);
   const communities = list.data;
-  const unread = new Map(totals.state.status === "ready" ? totals.state.data.map(({ communitySlug, unread: count }) => [communitySlug, count]) : []);
+  const rowsWaiting = overview.state.status === "ready" ? overview.state.data : [];
+  const waiting = new Map(rowsWaiting.map((row) => [row.communityId, row]));
+  const replies = rowsWaiting.reduce((sum, { needsReply }) => sum + needsReply, 0);
   const failed = communities === undefined && list.state.status === "error";
   const retrying = failed && list.reloading;
 
@@ -105,12 +105,13 @@ function Switcher({ current }: { current: Community | undefined }) {
   const mark = phone ? 30 : 28;
   const choices = <>
     {communities !== undefined && (communities.length ? <ul className={"community-switcher-list" + rows}>
-      {communities.map((community) => (
-        <li key={community.id}>
+      {communities.map((community) => {
+        const { unread = 0, needsReply = 0 } = waiting.get(community.id) ?? {};
+        return <li key={community.id}>
           <CommunityRow community={community} destination={switchDestination(pathname, community)} current={community.id === current?.id}
-            count={unread.get(community.slug)} onChoose={close} />
-        </li>
-      ))}
+            count={unread} detail={needsReply > 0 ? repliesNeeded(needsReply) : undefined} onChoose={close} />
+        </li>;
+      })}
     </ul> : <p className="hint community-switcher-hint">No communities yet.</p>)}
     {communities === undefined && !failed && <SkeletonList label="Loading communities" count={skeletonCount("switcher", undefined)} className={"community-switcher-list" + rows}>
       {(row) => <a className="community-switcher-row" aria-hidden="true">
@@ -123,12 +124,18 @@ function Switcher({ current }: { current: Community | undefined }) {
       <Button ref={retryRef} variant="secondary" pending={retrying} aria-disabled={retrying || undefined} onClick={() => {
         if (retrying) return;
         list.reload();
-        totals.reload();
+        overview.reload();
       }}>Try again</Button>
     </div>}
     <hr />
     <div className={"community-switcher-links" + rows}>
-      <Link to="/communities/dashboard" onClick={close}><Icon name="dashboard" />Communities Dashboard</Link>
+      <Link to="/communities/dashboard" onClick={close} aria-label="Communities Dashboard" aria-describedby={replies > 0 ? repliesId : undefined}>
+        <Icon name="dashboard" />
+        <span className="community-switcher-row-text">
+          <span>Communities Dashboard</span>
+          {replies > 0 && <span className="meta" id={repliesId}>{repliesNeeded(replies)} across communities</span>}
+        </span>
+      </Link>
       <Link to="/communities" activeOptions={{ exact: true }} onClick={close}><Icon name="communities" />Your Communities</Link>
       <Link to="/communities/new" onClick={close}><Icon name="plus" />Create a community</Link>
     </div>
@@ -172,7 +179,7 @@ function Switcher({ current }: { current: Community | undefined }) {
 
 /**
  * Moves between the signed-in member's communities from any page. Inside a community the button shows that community
- * from the route; the list and unread counts preload on mount and refresh each time the menu opens. Everything it
+ * from the route; the list, unread counts, and replies needed preload on mount and refresh each time the menu opens. Everything it
  * holds belongs to one account, so a different account starts it afresh.
  */
 export function CommunitySwitcher({ accountId, current }: { accountId: string; current: Community | undefined }) {

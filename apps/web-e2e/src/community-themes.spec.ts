@@ -75,8 +75,8 @@ test("a saved theme reaches each viewer in their own mode and stays in its commu
   await expect.poll(async () => (await tokens(page.locator(".community-view"))).primary).toBe(darkInk);
 
   await goToYourCommunities(page);
-  const palette = page.locator("li.community-card").filter({ hasText: "Palette Room" });
-  const otherCard = page.locator("li.community-card").filter({ hasText: "Other Room" });
+  const palette = page.locator(".community-rows > li").filter({ hasText: "Palette Room" });
+  const otherCard = page.locator(".community-rows > li").filter({ hasText: "Other Room" });
   await expect(palette).toHaveAttribute("data-theme", "ink");
   expect((await tokens(palette)).primary).toBe(darkInk);
   expect((await tokens(otherCard)).primary).toBe(darkClay);

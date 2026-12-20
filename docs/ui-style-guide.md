@@ -93,8 +93,9 @@ face for page titles, display lines, date tiles, and mark initials only. Use wei
 
 - Use one `h1` per page and choose subsequent heading levels for the document
   outline. Links inherit the heading's size and weight.
-- Choose the visual role for the content. A community card on Your Communities
-  uses an `h2` with item type. On Home and Meetups, use a section label for
+- Choose the visual role for the content. A community's name on Your Communities
+  is an item title on one line, with an ellipsis when it is too long, and the
+  lines under it are metadata. On Home and Meetups, use a section label for
   the category `h2` and featured type for the event `h3`. On Home,
   show the start time in foreground body text. Match both skeleton lines
   to the loaded type roles and reserve the `h3` for a real event name.
@@ -480,6 +481,13 @@ need the same thing.
   panel when editing, a Quick Invite’s own page, and accessible names. Use
   `formatPostedAt` (`libs/platform/web/src/posted-at.ts`) for a posted time and
   `formatMeetupStart` (`libs/meetups/web/src/meetup-time.tsx`) for a start.
+- In a list of the member's communities, each row says what waits there. On
+  Your Communities that is replies needed, then the next confirmed Meetup, or
+  else the community's purpose. The switcher shows replies needed only. Unread
+  messages are a count at the end of the row.
+  - Show "Your name here is…" on every row when the member's names differ
+    between communities, and on none when they match.
+  - When those details cannot be loaded, keep the rows and their links.
 - Keep content and control positions stable during background refreshes.
   Show an empty state after a successful load returns no items.
 

@@ -1,3 +1,4 @@
+import { act } from "react";
 import { expect, it, vi } from "vitest";
 import { currentTimeZoneName } from "@folkstead/contracts/community";
 import { container, visit, interact, element, write, submit, button, first, second, mockApi } from "../journey-harness";
@@ -24,19 +25,109 @@ it("offers the guided create flow from an empty communities list", async () => {
   expect(container.querySelector('a[href="/communities/new"]')?.textContent ?? "").toMatch(/create a community/i);
 });
 
-it("shows one filled action, a Dashboard row, and an Owner chip on owned communities only", async () => {
-  mockApi(() => Response.json([first, { ...second, membership: { displayName: "North in the grove", role: "member" } }]), undefined, { communities: true });
+const overviewPath = "/api/me/communities/overview";
+const dashboardPath = "/api/me/communities/dashboard";
+const listPath = "/api/me/communities";
+const emptyWeek = { hasCommunities: true, upcoming: [], needsReply: [], unreadAnnouncements: [], unreadCommunityChat: [] };
+const sameName = { ...second, membership: { ...second.membership, displayName: first.membership.displayName } };
+const weekMeetup = (n: number, startAt: string) => ({
+  id: "5f0f2bd5-8f0e-4a41-9d7c-6c1b7d2c3a1" + n, title: "Garden swap " + n, startAt, communityId: first.id, communityName: first.name,
+  communitySlug: first.slug, communityTheme: "clay", communityHasLogo: false,
+});
+const failed = () => new Response(null, { status: 500 });
+
+/** Serves the page's four reads. `overview` and `week` can fail, and a spec can change `answers` between reads. */
+function servePage(answers: { list?: unknown; overview?: unknown; week?: unknown; setupOpen?: boolean }) {
+  const fetcher = vi.fn((path: string) => {
+    const answer = path === "/api/session" ? { id: "north", email: "north@example.test" }
+      : path === listPath ? answers.list ?? [first, sameName]
+        : path === overviewPath ? answers.overview
+          : path === dashboardPath ? answers.week
+            : path === "/api/account/setup" ? { complete: !answers.setupOpen, steps: [] } : undefined;
+    return Promise.resolve(answer === undefined ? failed() : Response.json(answer));
+  });
+  vi.stubGlobal("fetch", fetcher);
+  return fetcher;
+}
+
+const communityRows = () => Array.from(container.querySelectorAll<HTMLAnchorElement>(".community-rows a"));
+const rowLines = () => communityRows().map((row) => Array.from(row.querySelectorAll(".meta"), ({ textContent }) => textContent));
+const sentence = () => container.querySelector(".week-summary")?.textContent?.replaceAll("\u00a0", " ");
+const refocus = async () => {
+  await interact(() => window.dispatchEvent(new Event("focus")));
+  await act(() => Promise.resolve());
+};
+
+it("shows what waits in each community, or else its purpose, and one link a row", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date(2026, 11, 12, 9, 0));
+  try {
+    const local = (...args: [number, number, number, number, number]) => new Date(...args).toISOString();
+    servePage({
+      overview: [
+        { communityId: first.id, unread: 120, needsReply: 1, nextStartAt: local(2026, 11, 15, 7, 0) },
+        { communityId: second.id, unread: 0, needsReply: 0, nextStartAt: null },
+      ],
+      week: {
+        ...emptyWeek, needsReply: [weekMeetup(1, local(2026, 11, 13, 10, 0))], needsReplyTotal: 1, unreadCommunityChat: [
+          { communityId: first.id, communityName: first.name, communitySlug: first.slug, communityTheme: "clay", communityHasLogo: false },
+        ],
+        upcoming: [weekMeetup(2, local(2026, 11, 15, 7, 0)), weekMeetup(3, local(2026, 11, 16, 7, 0))], upcomingTotal: 2,
+      },
+    });
+    await visit("/communities");
+    expect(Array.from(container.querySelectorAll("h1"), ({ textContent }) => textContent)).toEqual(["Your Communities"]);
+    expect(container.querySelector("p.display")?.textContent).toBe("Good morning");
+    expect(sentence()).toBe("1 reply needed \u00b7 2 meetups coming up \u00b7 unread in 1 community");
+    expect(Array.from(container.querySelectorAll(".your-week li .item-title"), ({ textContent }) => textContent)).toEqual(["Garden swap 1", "Garden swap 2"]);
+    expect(Array.from(container.querySelectorAll("main a"), (link) => link.getAttribute("href")).filter((href) => href === "/communities/dashboard")).toHaveLength(1);
+    expect(communityRows().map((row) => [row.getAttribute("href"), row.getAttribute("aria-label")])).toEqual([
+      ["/c/sunday-table/home", "Sunday Table, 120 unread"], ["/c/morning-grove/home", "Morning Grove"],
+    ]);
+    expect(rowLines()).toEqual([["1 reply needed \u00b7 Next: Tuesday, 7:00 AM"], ["Share food."]]);
+    expect(communityRows().map((row) => row.querySelector(".unread-count")?.textContent ?? null)).toEqual(["99+", null]);
+    expect(communityRows().map((row) => row.getAttribute("aria-describedby")?.split(" ").map((id) => document.getElementById(id)?.textContent))).toEqual(rowLines());
+    expect(container.querySelector("main .community-rows + a")?.getAttribute("href")).toBe("/communities/new");
+    expect(container.querySelector(".page-header-actions")).toBeNull();
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it("says the member's name on every row when their names differ, and on none when they match", async () => {
+  const answers = { list: [first, second], overview: [], week: emptyWeek };
+  servePage(answers);
   await visit("/communities");
-  expect(container.querySelectorAll(".page-header-actions .button").length).toBe(1);
-  expect(container.querySelector(".page-header-actions .button--primary")?.textContent).toBe("Create a community");
-  const row = element("main .settings-list a", HTMLAnchorElement);
-  expect(row.getAttribute("href")).toBe("/communities/dashboard");
-  expect(document.getElementById(row.getAttribute("aria-labelledby") ?? "")?.textContent).toBe("Communities Dashboard");
-  expect(document.getElementById(row.getAttribute("aria-describedby") ?? "")?.textContent).toBe("Upcoming meetups and unread messages across your communities.");
-  const cards = Array.from(container.querySelectorAll("li.community-card"));
-  expect(cards.map((card) => card.classList.contains("linked-card"))).toEqual([true, true]);
-  expect(cards.map((card) => card.querySelector(".chip")?.textContent ?? null)).toEqual(["Owner", null]);
-  expect(cards.map((card) => card.querySelectorAll("a").length)).toEqual([1, 1]);
+  expect(rowLines().map((lines) => lines.at(-1))).toEqual(["Your name here is North at the table.", "Your name here is North in the grove."]);
+  answers.list = [first, sameName];
+  await refocus();
+  expect(container.textContent).not.toContain("Your name here");
+  expect(communityRows()).toHaveLength(2);
+});
+
+it("shows purposes and working links when the overview and the week fail, and tries again", async () => {
+  const answers: Parameters<typeof servePage>[0] = { setupOpen: true };
+  servePage(answers);
+  await visit("/communities");
+  expect(sentence()).toBe("Choose where you\u2019d like to spend time today.");
+  expect(rowLines()).toEqual([["Share food."], ["Share food."]]);
+  expect(communityRows().map((row) => row.getAttribute("href"))).toEqual(["/c/sunday-table/home", "/c/morning-grove/home"]);
+  expect(container.querySelector("main .stack a")?.getAttribute("href")).toBe("/account/setup");
+  expect(container.querySelector(".your-week [role=alert]")?.textContent).toContain("We couldn\u2019t load your week.");
+  answers.week = emptyWeek;
+  answers.overview = [{ communityId: first.id, unread: 2, needsReply: 3, nextStartAt: null }];
+  await interact(() => button("Try again")?.click());
+  await act(() => Promise.resolve());
+  expect(container.querySelector(".your-week")?.textContent).toContain("No upcoming meetups in your communities.");
+  expect(rowLines()[0]).toEqual(["3 replies needed"]);
+  // A later refresh without them keeps what is known while the communities are the same, and drops it when they change.
+  answers.week = answers.overview = undefined;
+  await refocus();
+  expect(rowLines()[0]).toEqual(["3 replies needed"]);
+  answers.list = [first];
+  await refocus();
+  expect(rowLines()).toEqual([["Share food."]]);
+  expect(container.querySelector(".your-week [role=alert]")).not.toBeNull();
 });
 
 it("explains the first-run state with the one Create a community action beside it", async () => {
@@ -44,6 +135,8 @@ it("explains the first-run state with the one Create a community action beside i
   await visit("/communities");
   expect(container.querySelector(".page-header-actions")).toBeNull();
   expect(container.querySelector(".settings-list")).toBeNull();
+  expect(container.querySelector(".your-week")).toBeNull();
+  expect(container.querySelector(".week-summary")?.textContent).toBe("Choose where you\u2019d like to spend time today.");
   expect(container.querySelector(".empty h2")?.textContent).toBe("No communities yet");
   const links = Array.from(container.querySelectorAll("main a")).filter((link) => link.textContent === "Create a community");
   expect(links).toHaveLength(1);

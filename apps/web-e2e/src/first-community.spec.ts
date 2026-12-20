@@ -61,16 +61,14 @@ test("a verified owner invites a member who joins and persists a conversation", 
     const invitation = await invite(page, memberEmail);
     await goToYourCommunities(page);
     const platform = page.getByRole("main");
-    await expect(platform.getByRole("link", { name: "Create a community", exact: true })).toHaveClass(/button--primary/);
-    await expect(platform.locator(".button--primary")).toHaveCount(1);
-    await expect(platform.getByRole("link", { name: "Communities Dashboard", exact: true })).toBeVisible();
-    const ownerCard = page.locator("li.community-card").filter({ hasText: community });
-    await expect(ownerCard.getByText("Owner", { exact: true })).toBeVisible();
-    // The whole card is the target: its centre is not the title.
+    await expect(platform.getByRole("link", { name: "Create a community", exact: true })).toBeVisible();
+    await expect(platform.getByRole("link", { name: "Open dashboard", exact: true })).toHaveAttribute("href", "/communities/dashboard");
+    const ownerCard = page.locator(".community-rows > li").filter({ hasText: community });
+    // The whole row is the target: its centre is not the title.
     await ownerCard.getByRole("link", { name: community, exact: true }).focus();
     await page.keyboard.press("Shift+Tab");
     await page.keyboard.press("Tab");
-    expect(await ownerCard.getByRole("link", { name: community, exact: true }).evaluate((link) => getComputedStyle(link, "::after").outlineStyle), "focused cards show the ring").toBe("solid");
+    expect(await ownerCard.getByRole("link", { name: community, exact: true }).evaluate((link) => getComputedStyle(link).outlineStyle), "a focused row shows the ring").toBe("solid");
     await ownerCard.click();
     await expect(page).toHaveURL(/\/c\/the-sunday-table\/home$/);
     await page.getByRole("link", { name: "Discussions", exact: true }).click();
@@ -137,7 +135,7 @@ test("a verified owner invites a member who joins and persists a conversation", 
     await member.goBack();
     await expect(member).toHaveURL(/\/home$/);
     await goToYourCommunities(member);
-    await expect(member.locator("li.community-card").filter({ hasText: community }).getByText("Owner", { exact: true })).toHaveCount(0);
+    await expect(member.locator(".community-rows > li").filter({ hasText: community })).toBeVisible();
     await member.goBack();
     await expect(member).toHaveURL(/\/home$/);
     await expect(member.getByRole("button", { name: "Debug", exact: true })).toHaveCount(0);

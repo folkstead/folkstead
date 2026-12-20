@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { expect, it } from "vitest";
-import { communitiesDashboardSchema, dashboardMeetupLimit } from "./index.js";
+import { communitiesDashboardSchema, communitiesOverviewSchema, dashboardMeetupLimit } from "./index.js";
 
 const community = (extra: object = {}) => ({
   communityId: randomUUID(), communityName: "North", communitySlug: "north", communityTheme: "grove", communityHasLogo: false, ...extra,
@@ -61,4 +61,12 @@ it("reads a response from a server that has no answers or totals yet", () => {
   expect(communitiesDashboardSchema.safeParse(
     { hasCommunities: true, upcoming: [old], needsReply: [old], unreadAnnouncements: [], unreadCommunityChat: [] },
   ).success).toBe(true);
+});
+
+it("accepts an overview row with counts and a start, and nothing that names a community or a Meetup", () => {
+  const row = { communityId: randomUUID(), unread: 0, needsReply: 2, nextStartAt: null };
+  expect(communitiesOverviewSchema.safeParse([row, { ...row, nextStartAt: "2040-01-15T10:00:00.000Z" }]).success).toBe(true);
+  for (const extra of [{ communityName: "North" }, { title: "Walk" }, { needsReply: -1 }, { nextStartAt: "soon" }]) {
+    expect(communitiesOverviewSchema.safeParse([{ ...row, ...extra }]).success, JSON.stringify(extra)).toBe(false);
+  }
 });

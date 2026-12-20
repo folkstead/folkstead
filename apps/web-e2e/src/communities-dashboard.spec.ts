@@ -82,7 +82,9 @@ test("opens the private dashboard, recovers from failed refreshes and discards a
   const communityName = "Dashboard Garden";
   await createCommunity(page, communityName, "Garden owner");
   await goToYourCommunities(page);
-  const dashboard = page.getByRole("link", { name: "Communities Dashboard", exact: true });
+  const dashboard = page.getByRole("link", { name: "Open dashboard", exact: true });
+  // Your Communities reads the dashboard for its preview, so record only once that page is up.
+  await expect(dashboard).toBeVisible();
   const opened = recordDashboardRequests(page);
   await dashboard.press("Enter");
   await expect(page).toHaveTitle("Communities Dashboard · Folkstead");

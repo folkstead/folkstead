@@ -1,4 +1,4 @@
-// Communities on the API: creating a community, its settings and logo, a member's list of communities, Home, unread totals and the
+// Communities on the API: creating a community, its settings and logo, a member's list of communities, Home, unread totals, the overview and the
 // Communities Dashboard (composed from the areas' sources), and the helpers other features use to show a community on a dashboard and to keep display names unique.
 export { CommunitiesModule } from "./communities.module.js";
 export { AREA_SOURCES, areaSourcesFrom, newestActivity, quietAreaSources } from "./area-sources.js";

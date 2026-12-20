@@ -2,7 +2,7 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import type { Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { Agenda, AgendaSkeleton, ReplyChip } from "./agenda";
+import { Agenda, AgendaPreview, AgendaSkeleton, ReplyChip } from "./agenda";
 import type { AgendaRow } from "./agenda";
 
 const container = document.createElement("div");
@@ -63,6 +63,18 @@ it("shows a community's logo in its mark, and no supporting line when there is n
   render(<Agenda rows={[row("1", local(2026, 11, 19, 18, 30), { community: { ...community, hasLogo: true, logoVersion: "0123456789abcdef" } }), row("2", local(2026, 11, 19, 19, 0))]} />);
   expect(container.querySelector("img.mark")?.getAttribute("src")).toBe(`/api/communities/${community.id}/logo?v=0123456789abcdef`);
   expect(container.querySelectorAll(".agenda-support")).toHaveLength(1);
+});
+
+it("names each row's day in its gutter in a preview, with no headings", () => {
+  render(<AgendaPreview label="Next meetups" rows={[
+    row("1", local(2026, 11, 19, 18, 30), { community, chip: <ReplyChip state="yes" /> }), row("2", local(2026, 11, 20, 11, 0)),
+    row("3", local(2026, 11, 25, 7, 0)), row("4", local(2026, 11, 26, 7, 0)),
+  ]} />);
+  expect(Array.from(container.querySelectorAll("time"), ({ textContent }) => textContent?.replace(/\s/g, " "))).toEqual(["Today 6:30 PM", "Sun 11:00 AM", "Fri 7:00 AM", "Dec 26 7:00 AM"]);
+  expect(container.querySelector("time")?.title).toContain("Saturday, December 19, 2026");
+  expect(container.querySelector("ul")?.getAttribute("aria-label")).toBe("Next meetups");
+  expect(container.querySelector(":is(h3, h4, .panel)")).toBeNull();
+  expect(container.querySelector("li > a")?.textContent).toContain("Garden swap 1SSunday TableGoing");
 });
 
 it("says a reply in words, with a tone only where it needs one", () => {

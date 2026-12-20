@@ -52,7 +52,7 @@ function meetupBucket(row: typeof meetup | typeof otherDate, now: number, past: 
 }
 
 /** Select the representative before cursor and priority filters so sibling dates cannot take extra slots. */
-function seriesRepresentative(tx: Transaction, now: number, past = false) {
+export function seriesRepresentative(tx: Transaction, now: number, past = false) {
   const compare = past ? gt : lt;
   const closer = tx.select({ id: otherDate.id }).from(otherDate).where(and(
     eq(otherDate.communityId, meetup.communityId), eq(otherDate.seriesId, meetup.seriesId), meetupBucket(otherDate, now, past),
@@ -61,18 +61,18 @@ function seriesRepresentative(tx: Transaction, now: number, past = false) {
   return or(isNull(meetup.seriesId), notExists(closer));
 }
 
-function currentReply(viewer: ViewerMembership) {
+export function currentReply(viewer: ViewerMembership) {
   return and(
     eq(meetupRsvp.communityId, meetup.communityId), eq(meetupRsvp.meetupId, meetup.id),
     eq(meetupRsvp.memberId, viewer), eq(meetupRsvp.proposalRevision, meetup.proposalRevision),
   );
 }
 
-function upcomingConfirmed(now: Date) {
+export function upcomingConfirmed(now: Date) {
   return and(gt(meetup.startAt, now), eq(meetup.status, "confirmed"));
 }
 
-function upcomingNeedsReply(now: Date, viewer: ViewerMembership) {
+export function upcomingNeedsReply(now: Date, viewer: ViewerMembership) {
   return and(gt(meetup.startAt, now), eq(meetup.status, "proposed"),
     or(ne(meetup.organizerId, viewer), isNotNull(meetup.seriesId)), isNull(meetupRsvp.answer));
 }

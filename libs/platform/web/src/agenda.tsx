@@ -8,7 +8,7 @@ import { drawLink } from "@folkstead/ui/page-title";
 import type { BareLink } from "@folkstead/ui/page-title";
 import { CommunityMark, communityLogo } from "./community-mark";
 import { groupByDay } from "./day-groups";
-import { formatCountdown, formatFullTime } from "./near-time";
+import { daysFromToday, formatCountdown, formatFullTime } from "./near-time";
 import { localZone } from "./time-zone";
 import { useNow } from "./use-now";
 
@@ -37,6 +37,36 @@ function ClockTime({ at, zone }: { at: string; zone: string }) {
   );
 }
 
+/** The day over the time, for a row with no day heading: "Today", a short weekday through 6 days ahead, then "Dec 28". */
+function DayAndTime({ at, zone, now }: { at: string; zone: string; now: number }) {
+  const start = Date.parse(at);
+  const { days } = daysFromToday(start, zone, now);
+  const day = days === 0 ? "Today" : new Intl.DateTimeFormat(undefined, {
+    timeZone: zone, ...(days > 0 && days <= 6 ? { weekday: "short" } : { month: "short", day: "numeric" }),
+  }).format(start);
+  return (
+    <time className="agenda-time" dateTime={at} title={formatFullTime(at, zone)}>
+      {day} <small>{new Intl.DateTimeFormat(undefined, { timeZone: zone, hour: "numeric", minute: "2-digit" }).format(start)}</small>
+    </time>
+  );
+}
+
+function AgendaItem({ row: { title, link, community, detail, chip }, time }: { row: AgendaRow; time: ReactNode }) {
+  return (
+    <li>{drawLink(link, {}, <>
+      {time}
+      <span className="agenda-body">
+        <span className="item-title">{title}</span>
+        {community ? <span className="agenda-support">
+          <span className="community-mark" data-theme={community.theme}><CommunityMark name={community.name} logo={communityLogo(community)} /></span>
+          <span className="agenda-community">{community.name}</span>
+        </span> : detail && <span className="agenda-support">{detail}</span>}
+      </span>
+      {chip}
+    </>)}</li>
+  );
+}
+
 /**
  * Events in the order given, grouped under a heading for each day in the viewer's zone. Each row has a time gutter, a title,
  * one supporting line, and at most one chip. Rows never have a date tile, because the heading gives the date.
@@ -54,24 +84,23 @@ export function Agenda({ rows, headingLevel = 3 }: { rows: readonly AgendaRow[];
           <div className="agenda-day" key={index}>
             <Heading id={`${id}-${index}`}>{heading} <small>{date}{countdown && ` \u00b7 ${countdown}`}</small></Heading>
             <ul className="panel item-rows agenda-rows" aria-labelledby={`${id}-${index}`}>
-              {day.map(({ id: rowId, startAt, title, link, community, detail, chip }) => (
-                <li key={rowId}>{drawLink(link, {}, <>
-                  <ClockTime at={startAt} zone={zone} />
-                  <span className="agenda-body">
-                    <span className="item-title">{title}</span>
-                    {community ? <span className="agenda-support">
-                      <span className="community-mark" data-theme={community.theme}><CommunityMark name={community.name} logo={communityLogo(community)} /></span>
-                      <span className="agenda-community">{community.name}</span>
-                    </span> : detail && <span className="agenda-support">{detail}</span>}
-                  </span>
-                  {chip}
-                </>)}</li>
-              ))}
+              {day.map((row) => <AgendaItem key={row.id} row={row} time={<ClockTime at={row.startAt} zone={zone} />} />)}
             </ul>
           </div>
         );
       })}
     </div>
+  );
+}
+
+/** The first rows of an agenda, inside a surface of their own such as the feature surface. With no day headings, each row's gutter names its day. */
+export function AgendaPreview({ rows, label }: { rows: readonly AgendaRow[]; label: string }) {
+  const zone = localZone();
+  const now = useNow();
+  return (
+    <ul className="item-rows agenda-rows agenda-preview" aria-label={label}>
+      {rows.map((row) => <AgendaItem key={row.id} row={row} time={<DayAndTime at={row.startAt} zone={zone} now={now} />} />)}
+    </ul>
   );
 }
 

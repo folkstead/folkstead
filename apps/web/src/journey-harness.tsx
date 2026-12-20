@@ -166,7 +166,7 @@ export function mockApi(handler: Handler, unread?: Handler, { communities = fals
   const fetcher = vi.fn((path: string, options?: RequestInit) => {
     if (path === "/api/session") return Promise.resolve(Response.json({ id: "north", email: "north@example.test" }));
     // The header switcher preloads on every signed-in page; its own spec covers it.
-    if (path === "/api/me/communities/unread" || (path === "/api/me/communities" && !communities)) return Promise.resolve(Response.json([]));
+    if (path === "/api/me/communities/overview" || (path === "/api/me/communities" && !communities)) return Promise.resolve(Response.json([]));
     if (/^\/api\/communities\/[\w-]+\/members\/access$/.test(path)) {
       return Promise.resolve(Response.json({ members: [] }));
     }

@@ -72,6 +72,11 @@ time.meta, .meta time { font-variant-numeric: tabular-nums; }
 .masthead-main > .mark { margin: 0; }
 .intro { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .intro > p { color: var(--muted-foreground); margin-top: 6px; max-width: 62ch; }
+/* A headline stands in for the title, which stays for assistive technology and for the bar once the line has scrolled away. */
+.intro:has(> [data-behind-headline]) { position: relative; }
+.intro > [data-behind-headline] { position: absolute; top: 1.25rem; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.intro > h2.display { margin: 0; }
+.intro > p.display { max-width: none; margin: 0; color: var(--foreground); }
 .intro > .eyebrow { color: var(--primary); margin: 0 0 var(--field-gap); }
 .masthead-status { margin-bottom: var(--space-2); }
 .intro > :is(.segmented, .row) { margin-top: var(--space-3); }
