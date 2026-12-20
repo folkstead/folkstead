@@ -5,7 +5,7 @@ import { chatMessageSchema, chatReadPositionSchema } from "../../../libs/contrac
 import { communitiesSchema } from "../../../libs/contracts/src/community.js";
 import { meetupWriteResultSchema } from "../../../libs/contracts/src/meetup.js";
 import { memberAccessListSchema } from "#members/contracts";
-import { backLink, createCommunity, createCommunityWithApi, goToYourCommunities, invite, inviteWithApi, join, joinWithApi, signIn, signOut, signUp } from "./fixtures.js";
+import { backLink, createCommunity, createCommunityWithApi, goToYourCommunities, invite, inviteWithApi, join, joinWithApi, setFeature, signIn, signOut, signUp } from "./fixtures.js";
 
 const dashboardPath = "/communities/dashboard";
 const dashboardApi = "**/api/me/communities/dashboard";
@@ -21,14 +21,14 @@ const showTab = () => {
 const schedule = { localStart: "2040-01-15T10:00", planningZone: "UTC", utcOffsetMinutes: 0,
   durationMinutes: 60, mode: "in-person", location: "Private garden gate" };
 
-async function propose(page: Page, communityName: string, title: string) {
+async function propose(page: Page, communityName: string, title: string, hybrid = false) {
   const response = await page.request.get("/api/me/communities");
   const community = communitiesSchema.parse(await response.json()).find(({ name }) => name === communityName);
   if (!community) throw new Error("Expected dashboard fixture community");
   const communityPath = `/api/communities/${community.id}`;
   const origin = new URL(page.url()).origin;
   const headers = () => ({ origin, "idempotency-key": randomUUID() });
-  const created = await page.request.post(`${communityPath}/meetups`, { headers: headers(), data: { ...schedule, title } });
+  const created = await page.request.post(`${communityPath}/meetups`, { headers: headers(), data: { ...schedule, title, ...(hybrid && { mode: "hybrid", meetingUrl: "https://example.test/join" }) } });
   expect(created.status()).toBe(201);
   const { id } = meetupWriteResultSchema.parse(await created.json());
   return { id, path: `${communityPath}/meetups/${id}`, communityPath, slug: community.slug, headers };
@@ -356,5 +356,168 @@ test("keeps the time gutter aligned and nothing sideways with long names, filter
     expect(Math.abs(right.y - left.y)).toBeLessThan(8);
   } finally {
     await memberContext.close();
+  }
+});
+
+test("keeps only checked replies for this visit, including saves interrupted by hiding the tab", async ({ page, browser }) => {
+  test.setTimeout(120_000);
+  const context = await browser.newContext({ viewport: { width: 320, height: 720 } });
+  try {
+    const member = await context.newPage();
+    const email = "week-replies@example.test";
+    await signUp(page, "week-owner@example.test");
+    await signUp(member, email);
+    for (const name of ["Week North", "Week East"]) {
+      const community = await createCommunityWithApi(page, name, "Owner");
+      await joinWithApi(member, await inviteWithApi(page, community.id, email), "Member");
+    }
+    const north = await propose(page, "Week North", "Lunch", true);
+    const east = await propose(page, "Week East", "Lunch");
+    const sent: { url: string; key: string | undefined; body: string | null }[] = [];
+    const stamps: (string | undefined)[] = [];
+    member.on("request", (request) => {
+      if (!request.url().includes("/dashboard-reply/")) return;
+      stamps.push(request.headers()["x-folkstead-account"]);
+      if (request.method() === "PUT") sent.push({ url: request.url(), key: request.headers()["idempotency-key"], body: request.postData() });
+    });
+    await member.goto(dashboardPath);
+    const show = member.getByRole("button", { name: /^Needs reply/ });
+    await show.click();
+    const first = member.getByRole("group", { name: "Reply to Lunch in Week North" });
+    const second = member.getByRole("group", { name: "Reply to Lunch in Week East" });
+    const press = (row: Locator, name: string) => row.getByRole("button", { name, exact: true }).click();
+    const dialog = member.getByRole("dialog");
+    const hide = async () => {
+      await member.evaluate(hideTab);
+      await expect(member.getByText("Lunch", { exact: true })).toHaveCount(0);
+      await expect(member.locator(".dashboard-reply")).toHaveCount(0);
+      await expect(dialog).toHaveCount(0);
+    };
+    await press(first, "Yes");
+    const online = dialog.getByRole("radio", { name: "Online" });
+    await online.check();
+    const rechecked = member.waitForResponse((response) => response.url().includes("/dashboard-reply/") && response.request().method() === "GET");
+    await member.evaluate(() => { window.dispatchEvent(new Event("blur")); window.dispatchEvent(new Event("focus")); });
+    await rechecked;
+    await expect(online).toBeChecked();
+    await hide();
+    await member.evaluate(showTab);
+    await expect(first).toBeVisible();
+    await expect(dialog).toHaveCount(0);
+    expect(sent).toHaveLength(0);
+    await press(first, "Maybe");
+    await dialog.getByRole("radio", { name: "Online" }).check();
+    const interrupted = await holdNextDashboardResponse(member, "**/dashboard-reply/*");
+    try {
+      await press(dialog, "Save");
+      await interrupted.captured;
+      await hide();
+    } finally {
+      interrupted.release();
+      await interrupted.completed;
+    }
+    await member.evaluate(showTab);
+    await expect(first).toContainText("You said maybe");
+    await expect(first).toContainText("Online");
+    await expect(first).toContainText("Your name is on the attendee list.");
+    await expect(show).toContainText("1");
+    expect(sent).toHaveLength(1);
+    expect(sent[0]?.url).toContain(north.path + "/dashboard-reply/");
+    expect(await member.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+
+    await member.route("**/dashboard-reply/*", (route) => route.abort("connectionreset"), { times: 1 });
+    await press(second, "No");
+    await expect(second).toContainText("Your reply may not have been saved.");
+    await hide();
+    await member.evaluate(showTab);
+    await expect(second).toContainText("Your reply may not have been saved.");
+    expect(sent).toHaveLength(2);
+    await press(second, "Try again");
+    await press(second, "The time doesn’t work");
+    await expect(second).toContainText("You can’t go");
+    await expect(second.getByRole("button", { name: "The time doesn’t work" })).toHaveCount(0);
+    expect(sent[1]?.url).toContain(east.path + "/dashboard-reply/");
+    expect(sent[1]?.key).toBeTruthy();
+    expect(sent[2]).toEqual(sent[1]);
+    expect(sent).toHaveLength(4);
+    await expect(show).toHaveAccessibleName("Needs reply");
+    await press(second, "Change");
+    await press(second, "Clear my reply");
+    await expect(show).toContainText("1");
+    await expect(second).toContainText("Can you make it?");
+    await press(second, "Yes");
+    await expect(second).toContainText("You’re going");
+    await expect(show).toHaveAccessibleName("Needs reply");
+    await hide();
+    await setFeature(page, north.slug, "Attendee Names", "Off");
+    await member.route("**/dashboard-reply/*", (route) => route.fulfill({ status: 503 }), { times: 1 });
+    await member.evaluate(showTab);
+    await expect(member.getByRole("alert")).toHaveText("We couldn’t load Your Week.");
+    await expect(member.getByText("Lunch", { exact: true })).toHaveCount(0);
+    await member.getByRole("button", { name: "Try again" }).click();
+    await expect(first).toContainText("You said maybe");
+    await expect(first.getByRole("link")).toHaveCount(0);
+    await expect(second).toContainText("You’re going");
+    expect(stamps.every(Boolean)).toBe(true);
+    expect(new Set(stamps).size).toBe(1);
+
+    await page.goto("/c/" + north.slug + "/admin/features/meetups");
+    await page.getByRole("radio", { name: "Off", exact: true }).check();
+    await page.getByRole("button", { name: "Save changes" }).click();
+    await page.getByRole("button", { name: "Turn off Meetups" }).click();
+    await expect(page.getByText("Meetups turned off.")).toBeVisible();
+    await first.getByRole("button", { name: "Change" }).focus();
+    await member.evaluate(() => { window.dispatchEvent(new Event("blur")); window.dispatchEvent(new Event("focus")); });
+    await expect(first).toHaveCount(0);
+    await expect(show).toBeFocused();
+    await hide();
+    const roster = memberAccessListSchema.parse(await (await page.request.get(east.communityPath + "/members/access")).json());
+    const viewer = roster.members.find(({ displayName }) => displayName === "Member");
+    if (!viewer) throw new Error("Expected Week East member");
+    expect((await page.request.patch(east.communityPath + "/members/" + viewer.membershipId + "/access", {
+      headers: east.headers(), data: { status: "suspended", expectedAccessVersion: viewer.accessVersion },
+    })).status()).toBe(200);
+    await member.evaluate(showTab);
+    await expect(member.getByRole("region", { name: "Your Week" }).getByRole("heading", { level: 3 })).toHaveText(/^No /);
+    await expect(second).toHaveCount(0);
+    expect(sent).toHaveLength(6);
+  } finally {
+    await context.close();
+  }
+});
+
+test("a hidden dashboard drops an uncertain reply when another account signs in", async ({ page, browser }) => {
+  const context = await browser.newContext();
+  try {
+    const member = await context.newPage();
+    const email = "week-session@example.test";
+    await signUp(page, "week-session-owner@example.test");
+    await signUp(member, email);
+    const community = await createCommunityWithApi(page, "Week session", "Owner");
+    await joinWithApi(member, await inviteWithApi(page, community.id, email), "Member");
+    await propose(page, community.name, "Private tea");
+    await member.goto(dashboardPath);
+    await member.getByRole("button", { name: /^Needs reply/ }).click();
+    const sent: string[] = [];
+    await member.route("**/dashboard-reply/*", (route) => {
+      sent.push(route.request().method());
+      return route.abort("connectionreset");
+    });
+    await member.getByRole("button", { name: "No", exact: true }).click();
+    await expect(member.getByText("Your reply may not have been saved.")).toBeVisible();
+    await member.evaluate(hideTab);
+    await expect(member.getByText("Private tea")).toHaveCount(0);
+    const other = await context.newPage();
+    await other.goto("/communities");
+    await signOut(other);
+    await expect(other).toHaveURL(/\/sign-in$/);
+    await signUp(other, "week-new-account@example.test");
+    await member.evaluate(showTab);
+    await expect(member.getByText("No communities yet")).toBeVisible();
+    await expect(member.getByText("Private tea")).toHaveCount(0);
+    await expect(member.getByRole("button", { name: "Try again" })).toHaveCount(0);
+    expect(sent).toEqual(["PUT"]);
+  } finally {
+    await context.close();
   }
 });

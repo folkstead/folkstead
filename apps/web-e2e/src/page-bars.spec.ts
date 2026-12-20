@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
-import type { Locator, Page } from "@playwright/test";
+import type { Locator, Page, Route } from "@playwright/test";
 import { z } from "zod";
 import { chatMessageSchema } from "../../../libs/contracts/src/chat.js";
 import { meetupSeriesProposalPreviewSchema, meetupWriteResultSchema } from "../../../libs/contracts/src/meetup.js";
@@ -72,13 +72,14 @@ async function inspect(page: Page) {
   };
 }
 
-/** Hold the first read behind a gate, then wait for the real agenda or Home content before measuring. */
+/** StrictMode may cancel the first read and start another. Hold all reads until the loading assertion finishes. */
 async function openWithLoadedMeetup(page: Page, address: string, api: string, meetup: Locator) {
   const release = Promise.withResolvers<void>();
-  await page.route(api, async (route) => {
+  const hold = async (route: Route) => {
     await release.promise;
-    await route.continue();
-  }, { times: 1 });
+    await route.fallback();
+  };
+  await page.route(api, hold);
   const requested = page.waitForRequest(api, { timeout: 10_000 });
   const opening = page.goto(address);
   try {
@@ -89,6 +90,7 @@ async function openWithLoadedMeetup(page: Page, address: string, api: string, me
     await opening;
   }
   await expect(meetup).toBeVisible();
+  await page.unroute(api, hold);
 }
 
 const sound = (wayOut: "back" | "community" | "brand") => ({
@@ -172,9 +174,12 @@ test("at 320px every page fits with one title, one way out, and room for its act
       await test.step(path, async () => {
         if (path === "/c/$slug/home") await openWithLoadedMeetup(page, address, `**${api}/home`,
           page.getByRole("heading", { name: loadedMeetupTitle, exact: true }));
-        else if (path === "/communities/dashboard") await openWithLoadedMeetup(page, address, "**/api/me/communities/dashboard",
-          page.locator(`.agenda a[href="/c/${community.slug}/meetups/${confirmed}"]`));
-        else await page.goto(address);
+        else if (path === "/communities/dashboard") {
+          const agenda = page.locator(".dashboard-week");
+          await openWithLoadedMeetup(page, address, "**/api/me/communities/dashboard",
+            agenda.locator(`.agenda a[href="/c/${community.slug}/meetups/${confirmed}"]`));
+          await expect(agenda.getByRole("button")).toHaveCount(0);
+        } else await page.goto(address);
         if (pagesWithTrays.includes(path)) await expect(page.locator("main .tray")).toBeVisible();
         if (path === "/c/$slug/meetups/$meetupId") {
           const tray = page.getByRole("region", { name: "Confirm meetup", exact: true });

@@ -14,7 +14,7 @@ import { PageReturnContext, PageTitleContext, StickyHeightContext, createPageTit
 import { accessDenied, AccountSettingsOriginContext, accountStorageKey, api, ApiError, communityPath, forgetAccount, launchSlug, onDemand, rememberedCommunityId, rememberLastCommunity, PageUnavailable, RouteFailure, NoticeContext, sessionSchema, useNotice, idSearch, routeResourceError } from "#platform/web";
 import type { AccountSession } from "#platform/web";
 import { communityAdminRoute, communityAdminRoutes, legacyCommunityAdminRoutes } from "#community-admin/web/shell";
-import { attendancePrivacy, meetupRoutes } from "#meetups/web/shell";
+import { attendancePrivacy, dashboardReply, meetupRoutes } from "#meetups/web/shell";
 import { chatRoutes, messageMemberAction } from "#chat/web/shell";
 import { clearChatDrafts } from "#messaging/web/shell";
 import { profileRoutes } from "#profile-dates/web/shell";
@@ -531,7 +531,7 @@ const communityAdmin = communityAdminRoute(community);
 export const router = createRouter({
   routeTree: root.addChildren([
     signIn, signUp, forgotPassword, resetPassword, invitation, terms, privacy, accountDeletion,
-    secure.addChildren([index, ...communitiesRoutes(secure), ...usualTimesRoutes(secure), notifications, signInSettings, accountSetup, help, community.addChildren([
+    secure.addChildren([index, ...communitiesRoutes(secure, dashboardReply), ...usualTimesRoutes(secure), notifications, signInSettings, accountSetup, help, community.addChildren([
       home, communitySetup, communityHelp, ...communityAboutRoutes(community), legacyWelcome, ...membersRoutes(community, { messageAction: { on: (current) => hasFeature(current, "direct-messages"), part: messageMemberAction } }),
       ...discussionRoutes(community), ...meetupRoutes(community, messageMemberAction), ...chatRoutes(community), ...profileRoutes(community, { settings: [availableToCallSetting], privacy: [attendancePrivacy] }),
       communityAdmin.addChildren(communityAdminRoutes(communityAdmin)), ...legacyCommunityAdminRoutes(community),

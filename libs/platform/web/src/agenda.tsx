@@ -25,6 +25,8 @@ export interface AgendaRow {
   detail?: ReactNode;
   /** One status at the end: a `ReplyChip`, or a `Chip` for something else. */
   chip?: ReactNode;
+  /** A sibling of the detail link, outside its hit area. */
+  actions?: ReactNode;
 }
 
 /** The time as the viewer writes it, with a separately styled day period when the locale uses one. */
@@ -51,7 +53,7 @@ function DayAndTime({ at, zone, now }: { at: string; zone: string; now: number }
   );
 }
 
-function AgendaItem({ row: { title, link, community, detail, chip }, time }: { row: AgendaRow; time: ReactNode }) {
+function AgendaItem({ row: { title, link, community, detail, chip, actions }, time }: { row: AgendaRow; time: ReactNode }) {
   return (
     <li>{drawLink(link, {}, <>
       {time}
@@ -63,7 +65,7 @@ function AgendaItem({ row: { title, link, community, detail, chip }, time }: { r
         </span> : detail && <span className="agenda-support">{detail}</span>}
       </span>
       {chip}
-    </>)}</li>
+    </>)}{actions}</li>
   );
 }
 
@@ -76,13 +78,14 @@ export function Agenda({ rows, headingLevel = 3, fullDates = false }: { rows: re
   const zone = localZone();
   const now = useNow();
   const Heading = headingLevel === 3 ? "h3" : "h4";
+  const dayKey = new Intl.DateTimeFormat("en-CA", { timeZone: zone });
   const fullDate = fullDates ? new Intl.DateTimeFormat(undefined, { timeZone: zone, month: "short", day: "numeric", year: "numeric" }) : undefined;
   return (
     <div className="agenda">
       {groupByDay([...rows], zone, now).map(({ heading, date, rows: day }, index) => {
         const countdown = day[0] && formatCountdown(day[0].startAt, zone, now);
         return (
-          <div className="agenda-day" key={index}>
+          <div className="agenda-day" key={day[0] && dayKey.format(Date.parse(day[0].startAt))}>
               <Heading id={`${id}-${index}`}>{heading} <small>{fullDate && day[0] ? fullDate.format(Date.parse(day[0].startAt)) : date}
                 {countdown && ` \u00b7 ${countdown}`}</small></Heading>
             <ul className="panel item-rows agenda-rows" aria-labelledby={`${id}-${index}`}>

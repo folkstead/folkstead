@@ -312,3 +312,89 @@ it("sends a signed-out member to sign-in when the dashboard request answers 401"
   expect(app.state.location.pathname).toBe("/sign-in");
   expect(container.querySelector('section[aria-label="Your Week"]')).toBeNull();
 });
+
+it("offers replies beside the link only in Needs reply when the proposal has reply data", async () => {
+  const reply = { claim: "a".repeat(64), canRsvp: true, mode: "online", namesOn: true, proposalRevision: 2, replyVersion: 4 };
+  serve({ needsReply: [{ ...on(1, 1), reply }, on(2, 2), { ...on(3, 3), reply: { ...reply, canRsvp: false } }] });
+  await visit("/communities/dashboard");
+  expect(week().querySelector("button")).toBeNull();
+  await interact(() => viewButton("Needs reply")?.click());
+  expect(week().querySelectorAll("li > a")).toHaveLength(3);
+  expect(week().querySelectorAll("li > a button")).toHaveLength(0);
+  expect(week().querySelectorAll(".reply-answers")).toHaveLength(1);
+});
+
+it("does not retry a rejected operation or an interrupted answer superseded by a newer proposal", async () => {
+  const reply = { claim: "b".repeat(64), canRsvp: true, mode: "online", namesOn: true, proposalRevision: 1, replyVersion: 0 };
+  const row = { ...on(1, 1), ownAnswer: null, reply };
+  let writes = 0;
+  mockApi((path, options) => {
+    if (path === dashboardApi) return Response.json({ ...emptyDashboard, needsReply: [row] });
+    if (!path.includes("/dashboard-reply/")) return new Response(null, { status: 404 });
+    if (options?.method === "PUT") return new Response(null, { status: ++writes === 1 ? 400 : 503 });
+    return Response.json({ row, ownRsvp: { answer: null, participationMode: null, declineReason: null, version: 0 } });
+  });
+  await visit("/communities/dashboard");
+  await interact(() => viewButton("Needs reply")?.click());
+  await interact(() => button("Yes")?.click());
+  expect(writes).toBe(1);
+  expect(button("Try again")).toBeUndefined();
+  await interact(() => button("Maybe")?.click());
+  expect(button("Try again")).toBeDefined();
+  await interact(() => button("Refresh")?.click());
+  expect(button("Try again")).toBeDefined();
+  reply.proposalRevision++;
+  await interact(() => button("Refresh")?.click());
+  expect(button("Try again")).toBeUndefined();
+  expect(button("Yes")).toBeDefined();
+  expect(writes).toBe(2);
+});
+
+it("keeps a settled rejection out of an overlapping refresh and recovers focus after losing access", async () => {
+  const reply = { claim: "c".repeat(64), canRsvp: true, mode: "online", namesOn: true, proposalRevision: 1, replyVersion: 0 };
+  const row = { ...on(1, 1), ownAnswer: null, reply };
+  const write = Promise.withResolvers<Response>();
+  const read = Promise.withResolvers<Response>();
+  let writes = 0;
+  mockApi((path, options) => {
+    if (path === dashboardApi) return Response.json({ ...emptyDashboard, needsReply: writes < 2 ? [row] : [] });
+    if (!path.includes("/dashboard-reply/")) return new Response(null, { status: 404 });
+    if (options?.method === "PUT") return ++writes === 1 ? write.promise : new Response(null, { status: 404 });
+    return read.promise;
+  });
+  await visit("/communities/dashboard");
+  await interact(() => viewButton("Needs reply")?.click());
+  await interact(() => button("Yes")?.click());
+  await interact(() => button("Refresh")?.click());
+  await interact(() => write.resolve(new Response(null, { status: 400 })));
+  await interact(() => read.resolve(Response.json({ row, ownRsvp: { answer: null, participationMode: null, declineReason: null, version: 0 } })));
+  expect(button("Try again")).toBeUndefined();
+  await interact(() => { button("No")?.focus(); button("No")?.click(); });
+  expect(writes).toBe(2);
+  expect(document.activeElement).toBe(viewButton("Needs reply"));
+});
+
+it("reads a save completed in another dashboard view without offering it again", async () => {
+  const reply = { claim: "d".repeat(64), canRsvp: true, mode: "online", namesOn: true, proposalRevision: 1, replyVersion: 0 };
+  const row = { ...on(1, 1), ownAnswer: null, reply };
+  const write = Promise.withResolvers<Response>();
+  let saved = false;
+  mockApi((path, options) => {
+    if (path === dashboardApi) return Response.json({ ...emptyDashboard, needsReply: saved ? [] : [row] });
+    if (!path.includes("/dashboard-reply/")) return new Response(null, { status: 404 });
+    if (options?.method === "PUT") return write.promise;
+    return Response.json({ row: { ...row, ownAnswer: "yes", reply: { ...reply, replyVersion: 1 } },
+      ownRsvp: { answer: "yes", participationMode: "online", declineReason: null, version: 1 } });
+  });
+  await visit("/communities/dashboard");
+  await interact(() => viewButton("Needs reply")?.click());
+  await interact(() => button("Yes")?.click());
+  await interact(() => viewButton("Agenda")?.click());
+  saved = true;
+  await interact(() => write.resolve(Response.json({ id: row.id })));
+  expect(week().querySelector("li")).toBeNull();
+  await interact(() => viewButton("Needs reply")?.click());
+  expect(button("Try again")).toBeUndefined();
+  expect(button("Change")).toBeDefined();
+  expect(viewButton("Needs reply")?.textContent).toBe("Needs reply");
+});

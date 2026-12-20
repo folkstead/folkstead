@@ -6,7 +6,7 @@ export interface WeekMeetup { meetup: DashboardMeetup; needsReply: boolean }
 /** Only unanswered proposals contribute to this count. */
 export const repliesNeeded = (count: number) => `${count} ${count === 1 ? "proposal needs" : "proposals need"} your reply`;
 
-const byStart = (a: DashboardMeetup, b: DashboardMeetup) => Date.parse(a.startAt) - Date.parse(b.startAt) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+export const byStart = (a: DashboardMeetup, b: DashboardMeetup) => Date.parse(a.startAt) - Date.parse(b.startAt) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 
 /** The server's totals. A server without them sends its whole list, as far as the page can tell. */
 export function weekTotals({ upcoming, upcomingTotal = upcoming.length, needsReply, needsReplyTotal = needsReply.length }: CommunitiesDashboard) {

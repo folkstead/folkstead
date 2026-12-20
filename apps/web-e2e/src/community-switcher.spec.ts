@@ -385,6 +385,28 @@ test("replies needed agree on Your Communities, in the switcher, and on the dash
     const listed = communitiesSchema.parse(await (await member.request.get("/api/me/communities")).json());
     const calm = listed.find(({ name }) => name === "Replies Calm");
     if (!calm) throw new Error("Expected the community");
+    await sheet.getByRole("link", { name: "Your Week", exact: true }).click();
+    const needs = member.getByRole("button", { name: /^Needs reply/ });
+    await needs.click();
+    const week = member.getByRole("region", { name: "Your Week", exact: true });
+    const busy = week.getByRole("group", { name: /in Replies Busy$/ }).first();
+    await expect(week.getByRole("listitem")).toHaveCount(20);
+    await busy.getByRole("button", { name: "Yes", exact: true }).dblclick();
+    await expect(needs).toContainText("21");
+    await expect(week.getByRole("listitem")).toHaveCount(21);
+    await expect(week.getByRole("button", { name: "Change" })).toHaveCount(1);
+    await expect(week.getByText("Showing the next 20 of 21.", { exact: false })).toBeVisible();
+
+    await member.goto("/communities/dashboard");
+    await expect(needs).toContainText("21");
+    await needs.click();
+    await expect(week.getByRole("listitem")).toHaveCount(20);
+    await expect(week.getByRole("button", { name: "Change" })).toHaveCount(0);
+    await member.goto("/c/replies-calm/home");
+    const after = await openCommunitySwitcher(member);
+    await expect(after.getByRole("link", { name: "Your Week", exact: true })).toHaveAccessibleDescription(/^21 /);
+    await expect(after.getByRole("link", { name: "Replies Busy", exact: true })).toHaveAccessibleDescription(/^20 /);
+
     const nine = [calm, ...Array.from({ length: 8 }, (_, n) => ({
       ...calm, id: randomUUID(), slug: `long-${n}`, name: `Neighborhood gardeners and bakers society ${n}`,
       membership: { ...calm.membership, displayName: `Featherstonehaugh Cholmondeley ${n}` },

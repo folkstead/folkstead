@@ -58,14 +58,14 @@ export class CommunityAreasService {
    * The Communities Dashboard in one read: each area that is on in some of the account's active communities adds its sections,
    * from just those communities. An area that is on nowhere is not asked. A source that throws fails the whole request.
    */
-  dashboard(accountId: string): CommunitiesDashboard {
+  dashboard(accountId: string, sessionId: string): CommunitiesDashboard {
     return this.db.transaction((tx) => {
       const rows = this.activeMemberships(tx, accountId);
       const page: CommunitiesDashboard = { hasCommunities: rows.length > 0, upcoming: [], upcomingTotal: 0, needsReply: [], needsReplyTotal: 0, unreadAnnouncements: [], unreadCommunityChat: [] };
       for (const source of this.sources) {
         if (!source.dashboard) continue;
         const members = membersWith(source.area, rows);
-        if (members.length > 0) Object.assign(page, source.dashboard(tx, members));
+        if (members.length > 0) Object.assign(page, source.dashboard(tx, members, sessionId));
       }
       return page;
     });

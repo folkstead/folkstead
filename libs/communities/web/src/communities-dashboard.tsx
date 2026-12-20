@@ -1,10 +1,13 @@
 import { Link, useRouter } from "@tanstack/react-router";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { accountChangedCode } from "@folkstead/contracts/account";
 import { communitiesDashboardSchema, dashboardMeetupLimit } from "#communities/contracts";
-import type { CommunitiesDashboard } from "#communities/contracts";
+import type { CommunitiesDashboard, DashboardMeetup } from "#communities/contracts";
 import { Button, ChevronIcon, EmptyState, InlineError, PageHeader, SectionHeading, Skeleton, SkeletonList, SkeletonRegion, UnreadCount } from "@folkstead/ui/controls";
 import { usePhone } from "@folkstead/ui/media-query";
-import { Agenda, AgendaSkeleton, api, ApiError, CommunityMark, communityLogo, rememberCount, sessionSchema, skeletonCount } from "#platform/web";
+import { Agenda, AgendaSkeleton, api, ApiError, useOnDemand, CommunityMark, communityLogo, rememberCount, sessionSchema, skeletonCount } from "#platform/web";
+import { useDashboardReplies } from "./dashboard-replies";
+import type { DashboardControl } from "./dashboard-replies";
 import { mergeUnread, mergeWeek, weekTotals } from "./your-week";
 import { agendaRow, weekCounts, WeekSummary } from "./week-parts";
 
@@ -46,13 +49,23 @@ function ViewSwitch({ view, data, phone, onChange }: { view: View; data: Communi
   );
 }
 
-function WeekAgenda({ data, replies }: { data: CommunitiesDashboard; replies: boolean }) {
+function WeekAgenda({ data, replies, listed, actions }: {
+  data: CommunitiesDashboard;
+  replies: boolean;
+  /** The server's page size excludes answers kept for this visit. */
+  listed: number;
+  actions: (row: DashboardMeetup) => React.ReactNode;
+}) {
   if (replies) {
     const total = weekTotals(data).needsReply;
     if (data.needsReply.length === 0) return <EmptyState title="No proposals need your reply" headingLevel={3} />;
     return <>
-      <Agenda rows={data.needsReply.map((meetup) => agendaRow({ meetup, needsReply: true }))} />
-      {total > data.needsReply.length && <p className="hint dashboard-cut">Showing the next {data.needsReply.length} of {total}. More appear as you reply.</p>}
+      <Agenda rows={data.needsReply.map((meetup) => ({
+        ...agendaRow({ meetup, needsReply: !meetup.ownAnswer }),
+        id: meetup.communityId + ":" + meetup.id,
+        actions: actions(meetup),
+      }))} />
+      {total > listed && <p className="hint dashboard-cut">Showing the next {listed} of {total}. More appear as you reply.</p>}
     </>;
   }
   const { meetups, cut } = mergeWeek(data);
@@ -101,13 +114,23 @@ function UnreadSection({ data, busy }: {
   );
 }
 
-export function CommunitiesDashboardPage({ accountId }: { accountId: string }) {
+export function CommunitiesDashboardPage({ accountId, reply }: { accountId: string; reply: DashboardControl | undefined }) {
+  const { hide, recheck, rows, actions } = useDashboardReplies();
   const router = useRouter();
   const phone = usePhone();
   const [chosenView, setView] = useState<View>("agenda");
   const [load, setLoad] = useState<DashboardLoad>({ status: "loading" });
+  const restoreViewFocus = useRef(false);
+  useLayoutEffect(() => {
+    if (!restoreViewFocus.current || load.status !== "ready") return;
+    restoreViewFocus.current = false;
+    if (document.activeElement === document.body) {
+      document.querySelector<HTMLElement>(".dashboard-views [aria-pressed=true]")?.focus({ preventScroll: true });
+    }
+  }, [load]);
   const request = useRef<AbortController | undefined>(undefined);
   const refresh = useCallback(async (scope: "initial" | "refresh" | "retry" = "refresh") => {
+    if (document.visibilityState === "hidden") return;
     request.current?.abort();
     const controller = new AbortController();
     request.current = controller;
@@ -118,10 +141,12 @@ export function CommunitiesDashboardPage({ accountId }: { accountId: string }) {
 
     async function invalidateSession() {
       controller.abort();
+      hide(true);
       setLoad({ status: "error" });
       await router.invalidate();
     }
 
+    let checkingReplies = false;
     try {
       if (scope !== "initial") {
         const session = await api("/api/session", sessionSchema, { signal: controller.signal });
@@ -133,18 +158,31 @@ export function CommunitiesDashboardPage({ accountId }: { accountId: string }) {
       }
       const data = await api(dashboardPath, communitiesDashboardSchema, { signal: controller.signal, cache: "no-store" });
       if (!isCurrent()) return;
+      checkingReplies = true;
+      const reconcile = await recheck(controller.signal);
+      if (!isCurrent()) return;
+      data.needsReply = reconcile(data.needsReply);
+      restoreViewFocus.current ||= !!document.activeElement?.closest(".agenda-rows > li");
       rememberCount("your-week", undefined, mergeWeek(data).meetups.length);
       rememberCount("dashboard-unread", undefined, mergeUnread(data).length);
       setLoad({ status: "ready", data });
     } catch (error) {
       if (!isCurrent()) return;
-      if (error instanceof ApiError && error.status === 401) {
+      if (error instanceof ApiError && error.code === accountChangedCode) {
+        // The account guard is already reloading this tab.
+        hide(true);
+        setLoad({ status: "loading" });
+      } else if (error instanceof ApiError && error.status === 401) {
         await invalidateSession();
+      } else if (checkingReplies) {
+        // Do not keep a partially authorized set of rows if any of the private reads failed.
+        hide();
+        setLoad({ status: "error" });
       } else {
         setLoad((previous) => "data" in previous ? { status: "outdated", data: previous.data } : { status: "error" });
       }
     }
-  }, [accountId, router]);
+  }, [accountId, router, hide, recheck]);
 
   useEffect(() => {
     let focused = document.hasFocus() && document.visibilityState === "visible";
@@ -158,10 +196,12 @@ export function CommunitiesDashboardPage({ accountId }: { accountId: string }) {
     }
     function onVisibilityChange() {
       if (document.visibilityState === "visible") {
-        if (document.hasFocus()) onFocus();
+        onFocus();
       } else {
         onBlur();
+        restoreViewFocus.current = false;
         request.current?.abort();
+        hide();
         setLoad({ status: "loading" });
       }
     }
@@ -175,12 +215,22 @@ export function CommunitiesDashboardPage({ accountId }: { accountId: string }) {
       document.removeEventListener("visibilitychange", onVisibilityChange);
       request.current?.abort();
     };
-  }, [refresh]);
+  }, [refresh, hide]);
 
   const holding = load.status === "loading";
   const data = loadedData(load);
   const refreshing = load.status === "refreshing";
   const view = chosenView === "unread" && !phone ? "agenda" : chosenView;
+  const Control = useOnDemand(view === "needs-reply" && data ? reply : undefined, data);
+  const agenda = data && view === "needs-reply"
+    ? { ...data, needsReply: rows(data.needsReply), needsReplyTotal: weekTotals(data).needsReply }
+    : data;
+  async function denied() {
+    restoreViewFocus.current = !!document.activeElement?.closest(".agenda-rows > li");
+    hide();
+    setLoad({ status: "loading" });
+    await refresh();
+  }
   return (
     <>
       <PageHeader title="Your Week" back={{ label: "Your Communities", link: <Link to="/communities" /> }}
@@ -207,7 +257,8 @@ export function CommunitiesDashboardPage({ accountId }: { accountId: string }) {
       {(holding || data?.hasCommunities) && <div className="dashboard-grid">
         <ViewSwitch view={view} data={data} phone={phone} onChange={setView} />
         {view !== "unread" && <section className="dashboard-week" aria-label="Your Week" aria-busy={refreshing || undefined} aria-hidden={holding || undefined}>
-          {data ? <WeekAgenda data={data} replies={view === "needs-reply"} />
+          {data && agenda ? <WeekAgenda data={agenda} replies={view === "needs-reply"} listed={data.needsReply.length}
+            actions={(row) => actions(row, Control, load.status !== "ready", () => void refresh(), denied)} />
             : <AgendaSkeleton label="Loading your week" count={skeletonCount("your-week", undefined, dashboardMeetupLimit)} />}
         </section>}
         {view !== "needs-reply" || !phone ? <div aria-hidden={holding || undefined}><UnreadSection data={data} busy={refreshing} /></div> : null}
