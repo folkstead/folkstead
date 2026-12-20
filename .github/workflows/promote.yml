@@ -49,3 +49,5 @@ jobs:
           DEPLOY_KNOWN_HOSTS: ${{ vars.FOLKSTEAD_VPS_KNOWN_HOSTS }}
           DEPLOY_KEY: ${{ secrets.FOLKSTEAD_DEPLOY_SSH_KEY }}
         run: bash deploy/vps/promote.sh activate "$RELEASE_ID" "$RUNNER_TEMP/folkstead.tar.gz"
+      - name: Verify public health and release HTML
+        run: bash deploy/vps/promote.sh public "$RUNNER_TEMP/folkstead.tar.gz"
