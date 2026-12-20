@@ -287,3 +287,21 @@ it("reloads the member list when Refresh is used after the picker has loaded it"
   await flush();
   expect(membersCalls()).toBe(2);
 });
+
+it("distinguishes saved recipients from edits and never restores a removed grant on recovery", async () => {
+  const latest = { ...saved, fields: [{ ...savedField, version: 2, recipients: savedField.recipients.slice(1) }] };
+  stub({ me: () => Response.json(latest) });
+  render(saved);
+  const row = container.querySelector<HTMLButtonElement>("button[aria-expanded=false]");
+  expect(row?.textContent).toContain("Saved · Ana and Ben");
+  act(() => row?.click());
+  setSelect(selectAt(1), "03");
+  expect(container.textContent).toContain("Unsaved → Only me");
+  await click(button("Refresh"));
+  await click(button("Use latest version with my draft"));
+  expect(selectAt(1).value).toBe("03");
+  expect(container.querySelector<HTMLInputElement>('input[value="only-me"]')?.checked).toBe(true);
+  act(() => container.querySelector<HTMLInputElement>('input[value="selected"]')?.click());
+  expect(container.querySelectorAll(".recipient-pill")).toHaveLength(1);
+  expect(container.querySelector(".recipient-pill")?.textContent).toBe("Ben×");
+});

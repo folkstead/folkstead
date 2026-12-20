@@ -2,7 +2,7 @@ import { useContext, useEffect, useId, useLayoutEffect, useRef, useState } from 
 import type { ChangeEvent, PointerEvent } from "react";
 import { createOperationHeader } from "@folkstead/contracts/create-operation";
 import { profilePhotoMaxBytes, profilePhotoSchema } from "@folkstead/contracts/profile-photo";
-import { Avatar, Button, InlineError, SectionHeading } from "@folkstead/ui/controls";
+import { Avatar, Button, InlineError } from "@folkstead/ui/controls";
 import { accessDenied, api, apiAction, ApiError, communityPath, memberPhoto, NoticeContext } from "#platform/web";
 
 const photoTypes = new Set(["image/jpeg", "image/png", "image/webp"]);
@@ -144,8 +144,9 @@ function CropDialog({ communityId, file, onSaved, onCancel, onAccessDenied }: {
 }
 
 /** The member's own photo with Add, Change, and Remove. A change saves on its own and shows the shared confirmation. */
-export function ProfilePhotoEditor({ communityId, membershipId, displayName, photoVersion, onChanged, onAccessDenied }: {
+export function ProfilePhotoEditor({ slug, communityId, membershipId, displayName, photoVersion, onChanged, onAccessDenied }: {
   communityId: string;
+  slug?: string;
   membershipId: string;
   displayName: string;
   photoVersion: string | null;
@@ -191,8 +192,12 @@ export function ProfilePhotoEditor({ communityId, membershipId, displayName, pho
 
   return <section className="profile-photo" role="group" aria-labelledby="profile-photo-heading">
     <Avatar name={displayName} size="lg" photo={memberPhoto(communityId, membershipId, version)} />
+    <div className="profile-identity">
+      <span className="sr-only" id="profile-photo-heading">Profile Photo</span>
+      <strong>{displayName}</strong>
+      {slug && <a href={"/c/" + encodeURIComponent(slug) + "/profile/view"}>View profile</a>}
+    </div>
     <div className="stack-tight">
-      <SectionHeading><h2 id="profile-photo-heading">Profile Photo</h2></SectionHeading>
       <div className="row">
         <Button type="button" variant="secondary" disabled={removing} onClick={() => input.current?.click()}>
           {version ? "Change photo" : "Add photo"}

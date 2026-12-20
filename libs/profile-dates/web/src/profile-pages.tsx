@@ -22,6 +22,7 @@ export function ProfilePrivacy({ community, initial, onAccessDenied, children }:
 }) {
   return <section id="privacy" className="panel stack">
     <SectionHeading><h2>Privacy</h2></SectionHeading>
+    <p className="hint">Each setting saves immediately in {community.name}.</p>
     <PrivacySetting path={sharingPath(community.id)} name="showMemberSince" initial={initial} onAccessDenied={onAccessDenied}
       label="Show when I joined this community"
       hint={`Members of ${community.name} can see the month and year you joined on your profile.`}
