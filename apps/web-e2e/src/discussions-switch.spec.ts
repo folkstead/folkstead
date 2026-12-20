@@ -7,12 +7,9 @@ const sizes = [
   { name: "desktop", viewport: { width: 1280, height: 800 }, narrow: false },
 ] as const;
 
-/** The Discussions entry in whichever navigation this width shows: a tab on desktop, an entry under More on a phone. */
-async function discussionsEntry(page: Page, narrow: boolean) {
-  if (!narrow) return page.getByRole("navigation", { name: "Community", exact: true }).getByRole("link", { name: "Discussions", exact: true });
-  const nav = page.getByRole("navigation", { name: "Community mobile", exact: true });
-  const more = nav.getByRole("button", { name: "More", exact: true });
-  if (await more.getAttribute("aria-expanded") !== "true") await more.click();
+/** The Discussions entry in whichever navigation this width shows: a primary tab on both desktop and phone. */
+function discussionsEntry(page: Page, narrow: boolean) {
+  const nav = page.getByRole("navigation", { name: narrow ? "Community mobile" : "Community", exact: true });
   return nav.getByRole("link", { name: "Discussions", exact: true });
 }
 
@@ -30,7 +27,7 @@ for (const { name, viewport, narrow } of sizes) {
 
       // A discussion shared into Community Chat.
       await owner.goto(`/c/${slug}/home`);
-      await expect(await discussionsEntry(owner, narrow)).toBeVisible();
+      await expect(discussionsEntry(owner, narrow)).toBeVisible();
       await expect(owner.getByRole("link", { name: "Go to Discussions" })).toHaveCount(0);
       await post(owner, title, "Which weekend suits everyone?");
       const topicUrl = new URL(owner.url()).pathname;
@@ -53,7 +50,11 @@ for (const { name, viewport, narrow } of sizes) {
       // The tab, the Home action, and both old links go.
       await owner.goto(`/c/${slug}/home`);
       await expect(owner.getByRole("main").getByRole("heading", { level: 1 })).toBeVisible();
-      await expect(await discussionsEntry(owner, narrow)).toHaveCount(0);
+      await expect(discussionsEntry(owner, narrow)).toHaveCount(0);
+      if (narrow) {
+        const nav = owner.getByRole("navigation", { name: "Community mobile", exact: true });
+        await expect(nav.locator(":scope > a > span:not(.unread-count)")).toHaveText(["Home", "Meetups", "Chat", "Members"]);
+      }
       await expect(owner.getByRole("link", { name: "Go to Discussions" })).toHaveCount(0);
       await owner.goto(topicUrl);
       await expect(owner.getByRole("heading", { name: "This page is unavailable.", exact: true })).toBeVisible();

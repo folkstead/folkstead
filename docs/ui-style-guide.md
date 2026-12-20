@@ -680,7 +680,9 @@ On phones, keep primary community destinations in a bottom bar with visible
 labels, a current-page indicator, and space for the device's home indicator.
 Keep page content and keyboard focus clear of the bar. The bar is opaque `card`,
 and an unread count on it has a ring in the same color. Enlarged text makes the
-bar taller. Put secondary destinations behind More, with the same role-based
+bar taller. The first four eligible tabs appear before More. The default order
+starts with Home, Meetups, Chat, and Discussions. Put secondary destinations
+behind More, with the same role-based
 visibility as on desktop. More opens a sheet that ends with Help and marks the
 current page.
 See the [reference decision](plans/reference-findings.md#mobile-community-navigation)

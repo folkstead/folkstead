@@ -40,7 +40,6 @@ test("a reply moves its discussion to the top and Refresh keeps the draft and fo
 
     // The member loads the list, starts a draft, and parks focus on Refresh.
     const nav = member.getByRole("navigation", { name: "Community mobile", exact: true });
-    await nav.getByRole("button", { name: "More", exact: true }).click();
     await nav.getByRole("link", { name: "Discussions", exact: true }).click();
     await expect(member.getByRole("article").first()).toContainText("Older topic");
     await member.getByLabel("Topic", { exact: true }).fill("My half-written topic");

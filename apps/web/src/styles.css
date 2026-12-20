@@ -139,12 +139,13 @@ main { --main-start: 16px; padding-top: var(--main-start); }
 .community-nav a:hover { background: var(--muted); color: var(--foreground); }
 .community-nav a[data-status="active"] { border-bottom-color: var(--primary); color: var(--primary); }
 .community-nav .unread-count { --badge-behind: var(--background); margin-inline-start: 6px; }
-.community-mobile-nav { display: none; }
-.community-mobile-nav > :is(a, button) { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; width: 100%; min-width: 0; min-height: 52px; padding: 5px 0; color: var(--muted-foreground); font: var(--type-label-weight) .6875rem/1.1 var(--font-sans); text-align: center; text-decoration: none; cursor: pointer; }
+/* Reserve room for the largest unread badge without shifting the tabs when counts arrive. */
+.community-mobile-nav { --nav-badge-height: max(18px, 1.3 * var(--type-caption-size)); display: none; }
+.community-mobile-nav > :is(a, button) { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; width: 100%; min-width: 0; min-height: 52px; padding: calc(var(--nav-badge-height) - 2px) 0 5px; color: var(--muted-foreground); font: var(--type-label-weight) .6875rem/1.1 var(--font-sans); text-align: center; text-decoration: none; cursor: pointer; }
 .community-mobile-nav > :is(a, button)[data-status="active"] { color: var(--primary); }
 /* Enlarged labels wrap inside their own tab instead of running into the next one. */
 .community-mobile-nav > :is(a, button) > span:not(.unread-count) { max-width: 100%; overflow-wrap: anywhere; }
-.community-mobile-nav > a > .unread-count { position: absolute; top: 2px; left: calc(50% + 8px); }
+.community-mobile-nav > a > .unread-count { position: absolute; top: 0; inset-inline-end: max(0px, calc(50% - 32px)); }
 .community-mobile-nav > :is(a, button) > svg { flex: none; box-sizing: content-box; padding: 4px 18px; border-radius: var(--radius-full); }
 .community-mobile-nav > :is(a, button)[data-status="active"] > svg { background: var(--secondary); }
 .community-nav a, .menu-popover :is(a, button), .community-switcher-trigger, .breadcrumb { font: var(--type-label-weight) .9375rem/1.2 var(--font-sans); }
@@ -304,7 +305,11 @@ main { --main-start: 16px; padding-top: var(--main-start); }
   main:has(.masthead:not([data-plain])) > .password-reset-notice { margin: calc(-1 * var(--main-start)) calc(-1 * var(--shell-end)) var(--main-start) calc(-1 * var(--shell-start)); padding: 6px var(--shell-end) 12px var(--shell-start); background: var(--secondary); }
   /* Inside a community the switcher names it, so the page's eyebrow (the same name) stays for assistive technology only. */
   .shell:has(.community-switcher[data-current-community]) .eyebrow { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-  .community-mobile-nav { position: fixed; z-index: 2; right: 0; bottom: 0; left: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); padding: 4px max(8px, env(safe-area-inset-right)) max(4px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left)); border-top: 1px solid var(--border); background: var(--card); }
+  .community-mobile-nav { position: fixed; z-index: 2; right: 0; bottom: 0; left: 0; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); padding: 4px max(8px, env(safe-area-inset-right)) max(4px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left)); border-top: 1px solid var(--border); background: var(--card); }
+  @media (max-width: 340px) {
+    .community-mobile-nav { padding-inline: max(4px, env(safe-area-inset-left)) max(4px, env(safe-area-inset-right)); }
+    .community-mobile-nav > :is(a, button) { font-size: .65625rem; }
+  }
 }
 
 @media (max-width: 319px) {

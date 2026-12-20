@@ -17,9 +17,10 @@ it("shows the Discussions tab, in both navs, without duplicating it on Home", as
   mockCommunity(["meetups", "chat", "discussions"]);
   await visit("/c/sunday-table/home");
   expect(homeAction()).toHaveLength(0);
-  const onBar = discussionsLinks().length;
+  expect(discussionsLinks()).toHaveLength(2);
   await interact(() => button("More")?.click());
-  expect(discussionsLinks().length).toBeGreaterThan(onBar);
+  expect(container.querySelector("#community-more")).not.toBeNull();
+  expect(discussionsLinks()).toHaveLength(2);
 });
 
 it("removes the Discussions tab from both navs and the Home action while Discussions is off", async () => {
