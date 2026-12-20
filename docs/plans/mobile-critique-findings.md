@@ -2,8 +2,8 @@
 
 **Status:** active
 
-Findings from a design critique of the phone experience after the [mobile redesign](mobile-redesign.md) shipped. This is evidence for a plan, not a
-plan: nothing here is approved, and a planner turns the findings it accepts into slices.
+This critique records what the reviewer saw after the [mobile redesign](mobile-redesign.md) shipped and what they suggested at the time.
+See [Mobile follow-ups](mobile-follow-ups.md) for the member's decisions, proposed slices and work set aside.
 
 [Planning index](../plans.md) · [Mobile redesign](mobile-redesign.md) · [UI style guide](../ui-style-guide.md)
 
@@ -15,15 +15,15 @@ second palette (Samba 1), signed out, and as an owner (Mary B in Rummikub). Abou
 Not reviewed: Admin pages, a direct message thread, the hybrid "how will you join" sheet, the message actions sheet, and anything with the keyboard
 open. The redesign's study mockups are no longer in the tree; they are at `docs/plans/mockups/mobile-redesign/` in commit `0c0b346c`.
 
-Screenshots are in [`docs/assets/mobile-critique/`](../assets/mobile-critique/). A wide image shows one page scrolled, left to right. One reply was
-answered during the review, so later shots show one fewer reply needed.
+The [retained screenshots](../assets/mobile-critique/) illustrate proposed slices. Read a wide image from left to right as the page scrolls.
+One reply was answered during the review, so later shots show one fewer reply needed.
 
 ## What works
 
 The masthead, type, date tiles, sheets, Chat, and the one-tap reply read as one calm system, in light and dark and across palettes. The Propose form
 and the time zone sheet are strong. Most findings below are about density, repetition, and pages the redesign restyled without rethinking.
 
-## Decisions a plan needs first
+## Questions raised during the critique
 
 1. **Create actions.** A tray with a full-width button, or a floating pill. Recommended: the tray everywhere.
 2. **A fifth tab.** Promote Members or Discussions out of More, or keep four.
@@ -98,8 +98,7 @@ at the very bottom with no tray, and "Share in Community Chat" is the most promi
 ## Workflow and navigation
 
 - **The avatar has no Profile link.** The account menu lists Usual Times, Notifications, Sign-in Methods, Help, and three legal pages. Profile is
-  under More. Add Profile first and fold the legal links into one row. [Screenshot](../assets/mobile-critique/home-composer-sign-in.png) shows the
-  same legal links on sign-in.
+  under More. Add Profile first and fold the legal links into one row. The same legal links appear on sign-in.
 - **Account pages lose the member's place.** Notifications and Usual Times go back to Your Communities even when opened inside a community.
   "Usual Times" in the menu opens a page titled "When Are You Usually Free?".
 - **One place has three names.** The link says "Open dashboard", the bar says "Communities Dash…", and the page says "Your Week".
@@ -117,9 +116,7 @@ at the very bottom with no tray, and "Share in Community Chat" is the most promi
 
 ## Meetup page and reply
 
-[Proposed](../assets/mobile-critique/meetup-proposed.png) · [Confirmed](../assets/mobile-critique/meetup-confirmed.png) ·
-[Saved](../assets/mobile-critique/reply-saved.png) · [Change](../assets/mobile-critique/reply-change.png) ·
-[No](../assets/mobile-critique/reply-no.png)
+[Changing a saved reply](../assets/mobile-critique/reply-change.png)
 
 - "Needs your reply", "Can you make it?", and "Awaiting your reply" say one thing three times. Keep the question.
 - Yes is filled before the member answers and when it is the saved answer, so the Change tray cannot show which is selected. Start all three as
@@ -134,9 +131,6 @@ at the very bottom with no tray, and "Share in Community Chat" is the most promi
 - The tile and the facts card both give the date. On Home's card the meta line repeats it too.
 
 ## Forms
-
-[Propose](../assets/mobile-critique/propose.png) · [Quick Invite](../assets/mobile-critique/quick-invite-new.png) ·
-[Usual Times](../assets/mobile-critique/usual-times.png) · [Sheets](../assets/mobile-critique/member-and-sheets.png)
 
 - A Quick Invite's tray summary says only "In person" and offers Cancel beside the back link. A date picker is heavy for something within 24 hours.
   Offer times such as "In 30 min" and "Tonight".
@@ -173,7 +167,5 @@ at the very bottom with no tray, and "Share in Community Chat" is the most promi
 - Demo titles disagree with their days, such as "Thursday mahjong" on a Tuesday.
 
 ## Dark mode and palettes
-
-[Screenshot](../assets/mobile-critique/dark-and-more.png)
 
 No problems found beyond those above. The tile's month band, chips, and reply buttons hold up in dark mode and in Samba 1's palette.
