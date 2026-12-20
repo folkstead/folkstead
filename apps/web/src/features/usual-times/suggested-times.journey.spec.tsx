@@ -23,7 +23,7 @@ it("adds suggested times to Find a Time rows, then to a new row, and stops when 
   suggestedMock(() => Response.json(suggestedFixture));
   await visit(findUrl);
   const group = element("[role=group][aria-label='Suggested times']", HTMLElement);
-  expect(group.textContent).toContain("From the usual times 2 of 3 members have shared.");
+  expect(group.textContent).toContain("2 of 3 members shared their usual times.");
   expect(group.textContent).toContain("Suits 2 of 2");
   await interact(() => container.querySelector<HTMLButtonElement>("button[aria-label='Add Thursday evening']")?.click());
   expect(ballotStart(1)).toMatch(/^\d{4}-\d{2}-\d{2}T18:30$/);
@@ -52,7 +52,7 @@ it("fills the proposal's date and time from a suggestion's card, which stays cho
   expect(startValue()).toBe("T");
   expect(chosen()).toEqual([]);
   expect(card("Monday morning")?.textContent).toBe("Monday morning Suits 1 of 2");
-  expect(container.textContent).toContain("From the usual times 2 of 3 members have shared.");
+  expect(container.textContent).toContain("2 of 3 members shared their usual times.");
   await interact(() => card("Thursday evening")?.dispatchEvent(new MouseEvent("click", { bubbles: true })));
   expect(startValue()).toMatch(/^\d{4}-\d{2}-\d{2}T18:30$/);
   expect(container.querySelector("[role=group] [role=status]")?.textContent).toBe("Thursday evening filled in. You can change the time.");
