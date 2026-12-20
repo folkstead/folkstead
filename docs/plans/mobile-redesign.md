@@ -392,40 +392,23 @@ last row scrolls clear of Propose.
 
 ### Slice 8: Propose and edit forms
 
-- **Status:** in progress
+- **Status:** merged in #415
 - **Depends on:** Slice 2, Slice 4
 - **Parity:** M1, M7, M9
-- **Merge:** after testing
+- **Merge:** on green
 
-Picked for a build from merged Plan PR https://github.com/folkstead/folkstead/pull/385 (0c0b346cedaedfb279a6e3b25c0bb537fc4b6956) on
-Dec 19, 2026.
+Proposing and editing a Meetup is an open form under What, When, and Where. Suggested times are cards, Date and Starts are separate, common lengths are
+buttons, and Repeat and Time zone open sheets. The tray says what will be created, or what is still missing. The values sent, limits, and validation did
+not change. The [UI style guide](../ui-style-guide.md#components) documents the choices under Fields and Choosing in a form.
 
-Mockup: [Propose and edit forms](mockups/mobile-redesign/8.html)
+Rules:
 
-**Outcome** Proposing a Meetup is mostly tapping, and the submit always says what you are about to create.
-
-**Changes for members** Date and time are separate, durations are buttons, and time zones have city names.
-
-It needs Slice 4's tray and sheets and Slice 2's short dates. Propose and Edit both change; the values sent, limits, and validation do not. The slice
-covers:
-
-- What, When, and Where as section labels with no outer card.
-- Suggested times as one-choice cards that fill the date and time, with "Suits 6 of 9", the sharing boundaries, and the empty explanation as now.
-- Native date and time inputs that together make the current start value. A missing half puts the error on that half. The question about a repeated or
-  skipped hour stays under them.
-- Duration pills for 1, 1½, 2, and 3 hours, and Other, which reveals the minutes field.
-- Mode as In person, Online, or Both, keeping what was typed in hidden fields. The stored value and the label elsewhere stay Hybrid.
-- Repeat and Time zone sheets. Zones are searchable by city and region, show the current offset, and start with the community's and the device's. The
-  zone list moves from Admin settings into a shared control in `libs/platform/web`, because `libs/ui` cannot import the zone names from contracts.
-- The tray says "Sat, Jan 9 · 2:00 – 3:30 PM · In person", or "Add a date and time.", beside Propose meetup or Save changes. It stays enabled;
-  submitting with problems reports all of them and focuses the first. Series review, conflicts, and uncertain saves behave as now, with their buttons
-  in the tray.
-- Documents: Fields, and the inline-submit rule in Saving Changes. Update the layout in [Meeting slot discovery](meeting-slot-discovery.md) Slice 2.
-
-**Verify** Test joining date and time, a skipped and a repeated hour, an odd saved duration, zone search and renamed zones, and first-error focus.
-Update `meetups`, `suggested-times`, `usual-times`, `meetup-series`, `meetup-arrival-note`, `home-meetup-updates`, and `username-sign-in`. At 320px
-with the keyboard open, the tray leaves the bottom and the field being typed in stays visible. Submit empty: every problem shows and focus is on
-Title.
+- `DurationField`, `SheetRow`, `splitStart`, and `joinStart` in `libs/meetups/web/src/form-parts.tsx` are for any form that plans a time.
+- Use `TimeZoneSheet` from `#platform/web` to choose a time zone, rendered outside the form. It returns the zone's current name, so compare with
+  `sameTimeZone` before treating a choice as a change: a new zone asks members to reply again.
+- Name a zone with `timeZoneCity`. The stored value stays the full zone name.
+- A form that is the page's one job keeps its submit enabled in the tray. Every press with problems shows all of them and focuses the first.
+- Only the choice in the form says Both. The stored value and every other page say Hybrid.
 
 ### Slice 9: Communities Dashboard
 
