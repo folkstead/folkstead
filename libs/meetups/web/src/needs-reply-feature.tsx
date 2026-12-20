@@ -25,11 +25,16 @@ export function MeetupDateTile({ at }: { at: string }) {
 }
 
 /** A parent's stable key identifies the date even after ReplyControl writes a new id. */
-export function NeedsReplyFeature({ community, entry, saved, headingId, onRead, onDenied, onBusy, onClosed }: {
+export function NeedsReplyFeature({ community, entry, saved, headingId, count, held, holdUnread, newTime = false, needsReplyAgain = false, onRead, onDenied, onBusy, onClosed }: {
   community: Community;
   entry: MeetupReplyPriority;
   saved?: MeetupDetail | undefined;
   headingId: string;
+  count?: number | undefined;
+  held?: boolean | undefined;
+  holdUnread?: boolean | undefined;
+  newTime?: boolean;
+  needsReplyAgain?: boolean;
   onRead: (detail: MeetupDetail) => void;
   onDenied: () => void;
   onBusy: (busy: boolean) => void;
@@ -42,16 +47,17 @@ export function NeedsReplyFeature({ community, entry, saved, headingId, onRead, 
     <div className="home-meetup-lead">
       <MeetupDateTile at={startAt} />
       <div className="stack-tight">
-        <SectionHeading><h2 id={headingId}>Needs Your Reply</h2></SectionHeading>
+        <SectionHeading count={count ? { value: count, label: "meetups need your reply" } : undefined}><h2 id={headingId}>Needs Your Reply</h2></SectionHeading>
         <h3 className="featured-title"><Link to="/c/$slug/meetups/$meetupId" params={{ slug: community.slug, meetupId: id }}>{title}</Link></h3>
         <p className="hint"><NearTime at={startAt} format={startWithCountdown} />
           {durationMinutes !== undefined && ` · ${durationMinutes} min`}
           {modeLabel && ` · ${modeLabel}`}{location && ` · ${location}`}
         </p>
         {organizerDisplayName && <p className="hint">Organized by {organizerDisplayName}</p>}
+        {newTime && <p className="hint">New time{needsReplyAgain && " · Reply again"}</p>}
       </div>
     </div>
-    {meetup && <ReplyControl meetup={meetup} community={community} namesOn={hasFeature(community, "attendee-names")}
+    {meetup && <ReplyControl meetup={meetup} community={community} held={held} holdUnread={holdUnread} namesOn={hasFeature(community, "attendee-names")}
       onBusy={onBusy} onClosed={onClosed} onDenied={() => {
         onDenied();
         return Promise.resolve();

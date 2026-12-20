@@ -177,7 +177,7 @@ Source: `server/src/home.ts`, `client/src/home.tsx`.
 | ID | Virtue Crew capability | Folkstead today | State | Gap or next step |
 | --- | --- | --- | --- | --- |
 | H1 | Next Meetup or an invitation awaiting a reply | Meetup priorities and first reply in place | Done | [Mobile redesign, Slice 6](mobile-redesign.md#slice-6-community-home) |
-| H2 | Updates to your Meetups, showing what changed | Dismissible changes on Home with in-place expansion | Done | [Mobile redesign, Slice 6](mobile-redesign.md#slice-6-community-home) |
+| H2 | Updates to your Meetups, showing what changed | Dismissible changes on Home with in-place expansion. The Meetups agenda shows status on the affected row when it is listed. | Done | [Mobile redesign, Slice 6](mobile-redesign.md#slice-6-community-home) and [Slice 7](mobile-redesign.md#slice-7-meetups-page) |
 | H3 | Unread Chat and Announcements | Positive unread counts on Home | Done | [Mobile redesign, Slice 6](mobile-redesign.md#slice-6-community-home) |
 | H4 | Around the crew: recent public activity, 30 rows within 30 days | Recent Activity on Home: up to 30 announcements, new members, celebrations, new Meetups, open Quick Invites and Activity Ideas, and consented replies from the last 30 days, newest first, with a four-row preview | Done | [Mobile redesign, Slice 6](mobile-redesign.md#slice-6-community-home) |
 | H5 | Ideas gaining interest | Home links to up to three open ideas ranked by interest, with anonymous counts | Done | [Activity ideas](meetup-follow-ups.md#12-activity-ideas), PR #320 |

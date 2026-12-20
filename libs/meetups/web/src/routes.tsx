@@ -56,7 +56,8 @@ export function meetupRoutes(community: CommunityParent, messageAction?: OnDeman
         followed.current = false;
       }, [clearViews, view]);
       const { page, ballots } = meetups.useLoaderData<OwnRouter<typeof meetups>>();
-      return <MeetupList community={meetups.useRouteContext<OwnRouter<typeof meetups>>().community} initial={page} ballots={ballots} view={view} onFollowed={onFollowed} />;
+      const { community } = meetups.useRouteContext<OwnRouter<typeof meetups>>();
+      return <MeetupList key={community.id} community={community} initial={page} ballots={ballots} view={view} onFollowed={onFollowed} />;
     },
     errorComponent: function MeetupsFailure(props: ErrorComponentProps) {
       const { reset } = props;

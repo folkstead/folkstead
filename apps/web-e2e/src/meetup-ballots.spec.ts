@@ -77,9 +77,9 @@ test("a member finds a time with a ballot, members choose, and the organizer pro
 
     // Another member finds it in Upcoming on a phone, chooses two times, revises, and keeps the answer after a reload.
     await voter.goto(`/c/${community.slug}/meetups`);
-    const section = voter.getByRole("region", { name: "Finding a Time", exact: true });
-    await expect(section.getByRole("link", { name: /Garden supper/ })).toContainText("Choose your times");
-    await expect(section.getByRole("link", { name: /Garden supper/ })).toContainText("Organized by Ballot organizer · 3 times");
+    const section = voter.getByRole("region", { name: "Choosing a Time", exact: true });
+    await expect(section.getByRole("link", { name: /Garden supper/ })).toContainText("Choose");
+    await expect(section.getByRole("link", { name: /Garden supper/ })).toContainText("Ballot organizer · 3 times");
     await noHorizontalOverflow(voter);
     await section.getByRole("link", { name: /Garden supper/ }).click();
     await expect(voter.getByRole("heading", { name: "Garden supper", exact: true })).toBeVisible();
@@ -113,7 +113,7 @@ test("a member finds a time with a ballot, members choose, and the organizer pro
     const upcomingUrl = await (await breadcrumbLink(voter, "Back to Meetups")).getAttribute("href");
     if (!upcomingUrl) throw new Error("Expected a link to Upcoming Meetups");
     await voter.goto(upcomingUrl);
-    await expect(voter.getByRole("region", { name: "Finding a Time", exact: true }).getByRole("link", { name: /Garden supper/ })).toContainText("You chose 2 times");
+    await expect(voter.getByRole("region", { name: "Choosing a Time", exact: true }).getByRole("link", { name: /Garden supper/ })).not.toContainText("Choose");
 
     // The organizer sees totals, never names, and nobody can vote on their own ballot.
     await organizer.getByRole("button", { name: "Refresh", exact: true }).click();

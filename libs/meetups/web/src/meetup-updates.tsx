@@ -8,7 +8,7 @@ import { MeetupNoticeCard } from "./meetup-change-notice";
 const homeLimit = 3;
 const noticeKey = ({ meetupId, version }: MeetupChangeNotice) => `${meetupId}:${version}`;
 
-/** Home's view of the member's Meetup change notices: the same cards, dismissal, and expiry as Upcoming Meetups. */
+/** Home shows and dismisses the member's Meetup change notices. The agenda shows their status beside the affected item. */
 export function MeetupUpdates({ community, notices, focusFallback, onChanged, onDenied }: {
   community: Community;
   notices: MeetupChangeNotice[];

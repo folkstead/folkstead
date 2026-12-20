@@ -468,6 +468,18 @@ need the same thing.
   a date tile. More invitations use agenda rows. Changes and activity expand
   in place and move focus to the first newly visible row. Show unread counts
   and keep public announcement excerpts in Recent Activity.
+- Meetups puts planning links in one pill row, then a full-width Upcoming and
+  Past switch. Upcoming shows the first unanswered proposal in the shared
+  reply card, further invitations in rows, open ballots with their own retry,
+  and the rest of the Meetups by day. Past starts with the newest day.
+  Keep a Meetup in one place and show its own reply or change status beside
+  it. Members can review and dismiss change notices on Home. The phone Propose
+  pill floats above the navigation on Upcoming, with enough room for the last
+  row to scroll clear of it. On desktop, Propose sits in the masthead.
+  Upcoming represents a series by its next active date. Open the series dates
+  or the member’s change notice on Home to find a cancelled occurrence that
+  made way for the next date. In Past, mark an unconfirmed proposal even if
+  the member had replied.
 - Name the page for its destination. Put the community name in the eyebrow.
   Use the description for what the member can do on the page, not for
   content shown elsewhere. Make the item title easy to find and give the next

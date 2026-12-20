@@ -1,6 +1,6 @@
 import { act } from "react";
 import { expect, it, vi } from "vitest";
-import { signOutRequest, changelogImport, container, root, visit, interact, element, write, button, first, second, rescheduled, mockApi, updatesSection, homePath, home, priorities, sharedTopic, mockStaff, remountRoot } from "./journey-harness";
+import { signOutRequest, changelogImport, container, root, visit, interact, element, write, button, first, second, rescheduled, mockApi, updatesSection, homePath, home, priorities, sharedTopic, mockStaff, remountRoot, listItem } from "./journey-harness";
 
 it("shows the status page as a page header with one way forward", async () => {
   mockApi(() => new Response(null, { status: 404 }));
@@ -165,12 +165,13 @@ it("keeps the Sign out label while pending and reports a failure inside the open
   expect(container.querySelector("#account-menu")?.querySelector('[role="alert"]')?.textContent).toBe("We couldn't sign you out. Please try again.");
 });
 
-it("renders the same notice on Home and on Upcoming", async () => {
+it("shows the change comparison on Home and the reply needed on one Upcoming row", async () => {
   mockApi((path) => {
     if (path === "/api/communities/" + first.slug) return Response.json(first);
     if (path === homePath) return Response.json(home(priorities([rescheduled])));
     if (path.startsWith("/api/communities/" + first.id + "/meetups")) {
-      return Response.json({ items: [], nextCursor: null, nextConfirmed: null, needsReply: [], changeNotices: [rescheduled] });
+      const item = listItem(rescheduled.meetupId, rescheduled.title, { startAt: "2030-06-16T17:00:00.000Z" });
+      return Response.json({ items: [item], nextCursor: null, nextConfirmed: null, needsReply: [], changeNotices: [rescheduled] });
     }
     return new Response(null, { status: 404 });
   });
@@ -178,15 +179,14 @@ it("renders the same notice on Home and on Upcoming", async () => {
   const onHome = element(updatesSection + " article", HTMLElement);
   expect(onHome.textContent).toContain("New time");
   expect(onHome.textContent).toContain("Reply again");
-  const comparison = onHome.querySelector("dl")?.textContent;
-  const homeTone = onHome.getAttribute("data-tone");
+  expect(onHome.querySelector("dl")?.textContent).toContain("Previously");
   await interact(() => root.render(null));
   await visit("/c/sunday-table/meetups");
-  const list = element('section[aria-labelledby="meetup-changes-heading"] article', HTMLElement);
-  expect(list.textContent).toContain("Schedule updated");
-  expect(list.textContent).toContain("RSVP again");
-  expect(list.querySelector("dl")?.textContent).toBe(comparison);
-  expect(list.getAttribute("data-tone")).toBe(homeTone);
+  const rows = container.querySelectorAll(".agenda-rows a");
+  expect(rows).toHaveLength(1);
+  expect(rows[0]?.textContent).toContain("New time");
+  expect(rows[0]?.textContent).toContain("Reply again");
+  expect(rows[0]?.querySelector("time")?.dateTime).toBe("2030-06-16T17:00:00.000Z");
 });
 
 it.each([

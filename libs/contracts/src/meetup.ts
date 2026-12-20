@@ -238,7 +238,9 @@ export type SharedMeetup = z.infer<typeof sharedMeetupCardSchema>;
 export const meetupShareDraftSchema = sharedMeetupSchema.extend({ id: meetupActionTargetSchema });
 export type MeetupShareDraft = z.infer<typeof meetupShareDraftSchema>;
 
-export const meetupListSummarySchema = meetupSummarySchema.extend({ ownAnswer: meetupAnswerSchema.nullable() });
+export const meetupListSummarySchema = meetupSummarySchema.extend({
+  ownAnswer: meetupAnswerSchema.nullable(), viewerIsOrganizer: z.literal(true).optional(),
+});
 const seriesDateSchema = meetupListSummarySchema.extend({ id: meetupActionTargetSchema });
 export const meetupSeriesDatesSchema = z.object({ title: z.string(), dates: z.array(seriesDateSchema) });
 export const meetupCancellationPreviewSchema = z.object({
@@ -303,7 +305,11 @@ export const meetupPrioritiesSchema = z.strictObject({
 });
 export const meetupPageSchema = z.object({
   items: z.array(meetupListSummarySchema), nextCursor: z.uuid().nullable(),
-  nextConfirmed: meetupListSummarySchema.nullable(), needsReply: z.array(meetupListSummarySchema).max(3),
+  nextConfirmed: meetupListSummarySchema.nullable(),
+  needsReply: z.array(meetupListSummarySchema.extend(meetupReplyPrioritySchema.pick({
+    location: true, proposalRevision: true, ownRsvp: true, ownAttendanceShown: true,
+  }).shape)).max(3),
+  needsReplyTotal: z.int().nonnegative().optional(),
   changeNotices: z.array(meetupChangeNoticeSchema),
 });
 export const meetupWriteResultSchema = z.object({ id: z.uuid() });

@@ -419,15 +419,15 @@ it("lists open ballots above upcoming meetups and hides the section when there a
   });
   await visit("/c/sunday-table/meetups");
   const section = element('section[aria-labelledby="finding-a-time-heading"]', HTMLElement);
-  expect(section.querySelector("h2")?.textContent).toBe("Finding a Time");
+  expect(section.querySelector("h2")?.textContent).toBe("Choosing a Time");
   const rows = Array.from(section.querySelectorAll("li"));
   expect(rows).toHaveLength(2);
   expect(rows[0]?.querySelector("a")?.getAttribute("href")).toBe(ballotUrl);
   expect(rows[0]?.textContent).toContain("Garden supper");
-  expect(rows[0]?.textContent).toContain("Organized by North at the table");
+  expect(rows[0]?.textContent).toContain("North at the table");
   expect(rows[0]?.textContent).toContain("3 times");
-  expect(rows[0]?.textContent).toContain("You chose 2 times");
-  expect(rows[1]?.textContent).toContain("Choose your times");
+  expect(rows[0]?.querySelector(".chip")).toBeNull();
+  expect(rows[1]?.querySelector(".chip")?.textContent).toBe("Choose ");
   const heading = container.querySelector("#chronological-heading");
   expect((section.compareDocumentPosition(heading ?? container)) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   ballots = { items: [] };
@@ -448,9 +448,12 @@ it("keeps the Meetups list when the ballot list fails and retries only that sect
   const section = element('section[aria-labelledby="finding-a-time-heading"]', HTMLElement);
   expect(section.querySelector("[role=alert]")?.textContent).toMatch(/couldn’t load/i);
   fail = false;
-  await interact(() => Array.from(section.querySelectorAll("button")).find((item) => item.textContent === "Try again")?.click());
+  const retry = element('section[aria-labelledby="finding-a-time-heading"] button', HTMLButtonElement);
+  retry.focus();
+  await interact(() => retry.click());
   expect(container.textContent).toContain("Garden supper");
   expect(container.querySelector('section[aria-labelledby="finding-a-time-heading"] [role=alert]')).toBeNull();
+  expect(document.activeElement).toBe(section.querySelector("h2"));
 });
 
 it("does not load ballots for the past view", async () => {

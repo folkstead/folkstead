@@ -129,14 +129,15 @@ test("Home shows a reschedule only to members who replied, and dismissal agrees 
     await expect(eligible.getByRole("heading", { name: "Next Meetup", exact: true })).toBeVisible();
     await expect(updatesRegion(eligible)).toHaveCount(0);
 
-    // Meetups shows the same notice.
-    await eligible.goto(`/c/${garden.slug}/meetups`);
-    const changes = eligible.getByRole("region", { name: "Meetup Changes", exact: true });
-    await expect(changes.getByRole("article")).toHaveCount(1);
-    await expect(changes.locator("dl > div").first().locator("time")).toHaveAttribute("datetime", "2040-01-15T10:00:00.000Z");
-    await expect(changes.locator("dl > div").last().locator("time")).toHaveAttribute("datetime", "2040-01-16T10:00:00.000Z");
+    // Meetups shows the new date and reply state in the agenda.
+    const agendaUrl = `/c/${garden.slug}/meetups`;
+    await eligible.goto(agendaUrl);
+    const row = eligible.getByRole("link", { name: new RegExp(walkTitle, "i") });
+    await expect(row).toHaveCount(1);
+    await expect(row.locator("time")).toHaveAttribute("datetime", "2040-01-16T10:00:00.000Z");
+    await expect(row).toContainText("New time");
+    await expect(row).toContainText("Reply again");
 
-    // Replying again updates the card on both surfaces.
     await eligible.goto(home);
     await updates.getByRole("link", { name: /^(?:RSVP|Reply) again/ }).press("Enter");
     await expect(eligible.getByRole("heading", { name: walkTitle, exact: true, level: 1 })).toBeVisible();
@@ -144,12 +145,10 @@ test("Home shows a reschedule only to members who replied, and dismissal agrees 
     await expect(eligible.getByText("You’re going", { exact: true })).toBeVisible();
     await eligible.goto(home);
     await expect(updates.getByText("No new RSVP is needed.", { exact: true })).toBeVisible();
-    await expect(updates.getByRole("link", { name: /^(?:RSVP|Reply) again/ })).toHaveCount(0);
-    await expect(eligible.getByRole("region", { name: "Needs Your Reply", exact: true }).getByRole("link", { name: walkTitle, exact: false })).toHaveCount(0);
-    await eligible.goto(`/c/${garden.slug}/meetups`);
-    await expect(changes.getByText("No new RSVP is needed.", { exact: true })).toBeVisible();
+    await eligible.goto(agendaUrl);
+    await expect(row).toContainText("Going");
+    await expect(row).not.toContainText("Reply again");
 
-    // Dismissing on Home clears Meetups.
     await eligible.goto(home);
     const homeDismiss = updates.getByRole("button", { name: `Dismiss change for ${walkTitle}`, exact: true });
     await homeDismiss.focus();
@@ -157,23 +156,17 @@ test("Home shows a reschedule only to members who replied, and dismissal agrees 
     await expect(eligible.getByText("Meetup change dismissed.", { exact: true })).toBeVisible();
     await expect(updates).toHaveCount(0);
     await expect(eligible.getByRole("heading", { name: "Next Meetup", exact: true })).toBeFocused();
-    await eligible.goto(`/c/${garden.slug}/meetups`);
-    await expect(eligible.getByRole("heading", { name: "Upcoming Meetups", exact: true })).toBeVisible();
-    await expect(changes).toHaveCount(0);
+    await eligible.goto(agendaUrl);
+    await expect(row).not.toContainText("New time");
     await eligible.goto(home);
     await expect(eligible.getByRole("heading", { name: "Next Meetup", exact: true })).toBeVisible();
     await expect(updates).toHaveCount(0);
 
-    // A dismissal does not hide a later change, and dismissing on Meetups clears Home.
     await owner.reschedule(walk, "2040-01-17T10:00", 120);
     await eligible.reload();
     await expect(updates.getByText("New time", { exact: true })).toBeVisible();
-    await eligible.goto(`/c/${garden.slug}/meetups`);
-    await changes.getByRole("button", { name: `Dismiss change for ${walkTitle}`, exact: true }).click();
-    await expect(changes).toHaveCount(0);
-    await eligible.goto(home);
-    await expect(eligible.getByRole("heading", { name: "Next Meetup", exact: true })).toBeVisible();
-    await expect(updates).toHaveCount(0);
+    await eligible.goto(agendaUrl);
+    await expect(row).toContainText("Reply again");
   } finally {
     await eligibleContext.close();
     await bystanderContext.close();
@@ -216,17 +209,20 @@ test("a Yes that fits the member's usual times stands when the meetup moves with
 
     for (const width of [390, 320]) {
       for (const member of [fits, asked]) await member.setViewportSize({ width, height: 844 });
-      for (const [path, name] of [["home", "Changes to Your Meetups"], ["meetups", "Meetup Changes"]] as const) {
-        await fits.goto(`/c/${garden.slug}/${path}`);
-        const kept = fits.getByRole("region", { name, exact: true });
-        await expect(kept.getByText("Your Yes still stands.", { exact: true })).toBeVisible();
-        await expect(kept.getByRole("link", { name: /^(?:RSVP|Reply) again/ })).toHaveCount(0);
-        expect(await noOverflow(fits)).toBe(true);
-        await asked.goto(`/c/${garden.slug}/${path}`);
-        const again = asked.getByRole("region", { name, exact: true });
-        await expect(again.getByRole("link", { name: /^(?:RSVP|Reply) again/ })).toBeVisible();
-        await expect(again.getByText("Your Yes still stands.", { exact: true })).toHaveCount(0);
-      }
+      await fits.goto(`/c/${garden.slug}/home`);
+      const kept = fits.getByRole("region", { name: "Changes to Your Meetups", exact: true });
+      await expect(kept.getByText("Your Yes still stands.", { exact: true })).toBeVisible();
+      await expect(kept.getByRole("link", { name: /^(?:RSVP|Reply) again/ })).toHaveCount(0);
+      await fits.goto(`/c/${garden.slug}/meetups`);
+      const keptRow = fits.getByRole("link", { name: /Garden walk/ });
+      await expect(keptRow).toContainText("Going");
+      await expect(keptRow).not.toContainText("Reply again");
+      expect(await noOverflow(fits)).toBe(true);
+      await asked.goto(`/c/${garden.slug}/home`);
+      const again = asked.getByRole("region", { name: "Changes to Your Meetups", exact: true });
+      await expect(again.getByRole("link", { name: /^(?:RSVP|Reply) again/ })).toBeVisible();
+      await asked.goto(`/c/${garden.slug}/meetups`);
+      await expect(asked.getByRole("region", { name: "Needs Your Reply", exact: true })).toContainText("Reply again");
     }
     await fits.goto(`/c/${garden.slug}/meetups/${walk}`);
     await expect(fits.getByText("You’re going", { exact: true })).toBeVisible();
@@ -292,7 +288,7 @@ test("a cancellation stays discoverable on Home after the meetup leaves Next Mee
     await expect(updates).toHaveCount(0);
 
     await member.goto(`/c/${meadow.slug}/meetups`);
-    const card = member.getByRole("article").filter({ hasText: "Meadow picnic" });
+    const card = member.getByRole("link", { name: /Meadow picnic/ });
     await expect(card.getByText("Cancelled", { exact: true })).toBeVisible();
   } finally {
     await memberContext.close();
@@ -376,18 +372,13 @@ test("featured meetup titles lead sections while linked community titles keep th
   await expect(title).toHaveCSS("font-size", "24px");
   await expect(title).toHaveCSS("font-weight", "700");
   await page.goto(`/c/${community.slug}/meetups`);
-  const confirmed = page.getByRole("heading", { name: "Next Confirmed Meetup", level: 2, exact: true });
-  await expect(confirmed).toHaveCSS("font-size", "12px");
-  await expect(confirmed.locator("svg")).toHaveCount(0);
-  const featured = page.locator(".meetup-next");
-  const featuredTitle = featured.getByRole("heading", { name: "Garden gathering" });
-  await expect(featured).toHaveCSS("border-top-width", "1px");
-  await expect(featured.locator("time")).toHaveCSS("font-size", "16px");
-  await expect(featured.locator("time")).toHaveCSS("font-variant-numeric", "normal");
-  await expect(featuredTitle).toHaveCSS("font-size", "24px");
-  await expect(featuredTitle.getByRole("link")).toHaveCSS("font-weight", "700");
-  const colors = await tokens(featured);
-  await expect(featuredTitle.getByRole("link")).toHaveCSS("color", colors.foreground ?? "");
+  const comingUp = page.getByRole("heading", { name: "Coming Up", level: 2, exact: true });
+  await expect(comingUp).toHaveCSS("font-size", "12px");
+  await expect(comingUp.locator("svg")).toHaveCount(0);
+  const row = page.getByRole("link", { name: /Garden gathering/ });
+  await expect(row.locator("time")).toHaveCSS("font-variant-numeric", "tabular-nums");
+  const colors = await tokens(row);
+  await expect(row.locator(".item-title")).toHaveCSS("color", colors.foreground ?? "");
 
   await page.goto(`/c/${community.slug}/meetups/${id}`);
   const month = page.locator(".calendar-tile-month");
