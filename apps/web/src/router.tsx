@@ -98,7 +98,11 @@ function Shell() {
     document.addEventListener("pointerdown", markInteracted, true);
     document.addEventListener("keydown", markInteracted, true);
     const unsubscribe = router.subscribe("onRendered", ({ pathChanged }) => {
-      if (!pathChanged || !interacted) return;
+      if (!pathChanged) return;
+      // A title can include a private community display name. Clear it even when focus announces the next page.
+      window.clearTimeout(announceTimer);
+      setAnnouncement("");
+      if (!interacted) return;
       const title = mainRef.current?.querySelector("h1");
       if (!title) return;
       if (document.activeElement === document.body) {
@@ -106,9 +110,7 @@ function Shell() {
         title.focus({ preventScroll: true });
         return;
       }
-      // Clear first so a repeated title is announced again.
       const text = title.textContent ?? "";
-      setAnnouncement("");
       announceTimer = window.setTimeout(() => setAnnouncement(text), 50);
     });
     return () => {

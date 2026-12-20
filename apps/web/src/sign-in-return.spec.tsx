@@ -27,7 +27,7 @@ const accepted: readonly string[] = [
   c + "/admin", c + "/admin/community-details", c + "/admin/appearance", c + "/admin/features", c + "/admin/features/members-directory", c + "/admin/navigation",
   c + "/admin/automatic-posts", c + "/admin/privacy-and-access", c + "/admin/members-and-invitations", c + "/admin/profile-fields",
   // Profile, members, discussions
-  c + "/profile", c + "/settings/profile-dates", c + "/members", c + "/members/" + id, c + "/conversations", c + "/conversations/" + id,
+  c + "/profile", c + "/profile/view", c + "/settings/profile-dates", c + "/members", c + "/members/" + id, c + "/conversations", c + "/conversations/" + id,
   c + "/conversations/not-an-id",
   // Chat
   c + "/chat", c + "/chat/announcements", c + "/chat?message=" + id, c + "/chat/announcements?message=" + id,
@@ -58,6 +58,7 @@ const rejected: readonly string[] = [
   c + "/admin/features?x=1", c + "/admin/navigation/", c + "/admin/navigation/x", c + "/admin?x=1",
   // Profile, members, discussions near-misses
   c + "/profile/", c + "/profile/x", c + "/settings", c + "/settings/", c + "/settings/profile-dates/", c + "/settings/other",
+  c + "/profile/view/", c + "/profile/view/" + id, c + "/profile/view?membershipId=" + id,
   c + "/members/", c + "/members/a/b", c + "/conversations/", c + "/conversations/a/b", c + "/conversations?x=1",
   // Chat near-misses
   c + "/chat/", c + "/chat/announcements/", c + "/chat/announcements/x", c + "/chat?x=1", c + "/chat?message=", c + "/chat?message=nope",
@@ -117,6 +118,7 @@ describe("the query kept when a session expires on a page", () => {
     [c + "/chat/search?q=hello&cursor=x", c + "/chat/search?q=hello"],
     [c + "/home?message=" + id, c + "/home"],
     [c + "/conversations?view=past", c + "/conversations"],
+    [c + "/profile/view?membershipId=" + id, c + "/profile/view"],
     [c + "/admin/reports/" + id, c + "/admin/reports/" + id],
     [c + "/chat/reports/mine", c + "/chat/reports/mine"],
   ];

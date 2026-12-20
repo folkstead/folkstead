@@ -28,7 +28,7 @@ export const areaRecords: readonly AreaRecordOf<AreaId, FeatureId>[] = [
   { id: "chat", feature: "chat" },
   { id: "discussions", feature: "discussions" },
   { id: "members", feature: "members-directory" },
-  { id: "profile", feature: null, contributes: { tab: { label: "Profile", path: "profile" } } },
+  { id: "profile", feature: null, contributes: { tab: { label: "Profile", path: "profile/view" } } },
   { id: "admin", feature: null, adminOnly: true, pin: "last", contributes: { tab: { label: "Admin", path: "admin" } } },
 ];
 

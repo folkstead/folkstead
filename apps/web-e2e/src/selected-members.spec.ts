@@ -66,6 +66,12 @@ test("members share a date with selected members and the owner's policy controls
     await sharer.getByRole("button", { name: "Copy profile link", exact: true }).click();
     await expect(sharer.getByText("Profile link copied.", { exact: true })).toBeVisible();
     const link = new URL(await sharer.evaluate(() => navigator.clipboard.readText())).pathname;
+    await sharer.goto("/c/circle-dates/profile/view");
+    await expect(sharer.getByRole("heading", { name: "Sam Sharer", level: 1 })).toBeVisible();
+    await expect(sharer.getByText("March 6, 2020", { exact: true })).toHaveCount(0);
+    await expect(sharer.getByText("Rae Recipient", { exact: true })).toHaveCount(0);
+    await sharer.getByRole("link", { name: "Edit Profile", exact: true }).click();
+    await expect(pills.getByText("Rae Recipient", { exact: true })).toBeVisible();
     await recipient.goto(link);
     await expect(recipient.getByText(field, { exact: true })).toBeVisible();
     await expect(recipient.getByText("March 6, 2020", { exact: true })).toBeVisible();

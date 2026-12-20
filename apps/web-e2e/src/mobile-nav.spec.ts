@@ -214,7 +214,7 @@ test("mobile community navigation stays reachable and reserves content space", a
   await expect(more).toBeFocused();
   await more.press("Enter");
   await nav.getByRole("link", { name: "Profile", exact: true }).press("Enter");
-  await expect(page).toHaveURL(/\/c\/mobile-garden\/profile$/);
+  await expect(page).toHaveURL(/\/c\/mobile-garden\/profile\/view$/);
   await expect(more).toBeFocused();
   await expect(more).toHaveAttribute("aria-expanded", "false");
   await expect(more).toHaveAttribute("data-status", "active");

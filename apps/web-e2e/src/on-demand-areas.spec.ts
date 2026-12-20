@@ -53,7 +53,7 @@ test("a member downloads an area's pages once, when first opening it, and never 
 
     // Every other area the member can open, with the directory and Discussions off.
     await expect(tab(member, "Discussions")).toHaveCount(0);
-    for (const { label, path } of [{ label: "Chat", path: "chat" }, { label: "Profile", path: "profile" }]) {
+    for (const { label, path } of [{ label: "Chat", path: "chat" }, { label: "Profile", path: "profile/view" }]) {
       await tab(member, label).click();
       await expect(member).toHaveURL(new RegExp(`/c/${slug}/${path}$`));
       await expect(member.getByRole("main")).toBeVisible();

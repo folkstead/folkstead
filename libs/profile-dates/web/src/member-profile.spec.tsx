@@ -264,7 +264,7 @@ it("shows a join month alone in the bio header and keeps the own edit action", (
   }
 });
 
-it("explains an empty own profile, offers Edit Profile, and says what other members see", () => {
+it("offers Edit Profile and distinguishes community-wide and selected sharing in the self view", () => {
   const empty = { displayName: "Rae", photoVersion: null, isViewer: true, owner: false, badges: [], fields: [], layout: { sections: [] } };
   act(() => root.render(<SharedProfile communityId={community.id} membershipId={membershipId} communityName="The Grove" profileAction={{ label: "Edit Profile", icon: "pencil", link: <a href="/edit" /> }} profile={empty} />));
   expect(container.querySelector("h2")?.textContent).toBe("Nothing shared with the community yet");
@@ -274,7 +274,8 @@ it("explains an empty own profile, offers Edit Profile, and says what other memb
   act(() => root.render(<SharedProfile communityId={community.id} membershipId={membershipId} communityName="The Grove" profileAction={{ label: "Edit Profile", icon: "pencil", link: <a href="/edit" /> }} profile={{
     ...empty, layout: groupedLayout, fields: [{ ...birthday, audience: "community-members" as const }],
   }} />));
-  expect(container.textContent).toContain("This is what other members see.");
+  expect(container.textContent).toContain("This view shows what you share with Community Members.");
+  expect(container.textContent).toContain("Details you share with Selected Members appear only for the people you chose.");
   expect(container.querySelectorAll('a[href="/edit"]')).toHaveLength(1);
 });
 

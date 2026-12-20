@@ -9,8 +9,8 @@ import { chatFrame, chatHome, chatPages, listenForChatSoundUnlock } from "#chat/
 import { adminPages } from "#community-admin/web/shell";
 import { discussionsPages } from "#discussions/web/shell";
 import { MeetupsAccountWork, meetupsHome, meetupsPages } from "#meetups/web/shell";
-import { membersPages } from "#members/web/shell";
-import { profilePages, requiredProfileCard } from "#profile-dates/web/shell";
+import { memberProfilePages, membersPages } from "#members/web/shell";
+import { requiredProfileCard } from "#profile-dates/web/shell";
 
 /*
  * What the web app attaches to each area of `@folkstead/contracts/areas`, by id: the tab's route and phone icon, the
@@ -25,7 +25,7 @@ import { profilePages, requiredProfileCard } from "#profile-dates/web/shell";
 
 /** The route each tab leads to. Typed so a tab's `Link` and the switcher's destination are checked against the route tree. */
 export type TabRoute = "/c/$slug/home" | "/c/$slug/meetups" | "/c/$slug/chat" | "/c/$slug/conversations"
-  | "/c/$slug/members" | "/c/$slug/profile" | "/c/$slug/admin";
+  | "/c/$slug/members" | "/c/$slug/profile/view" | "/c/$slug/admin";
 
 /**
  * A destination sign-in may return to, and the query it keeps. Nobody is signed in when this is read, so it cannot follow
@@ -157,7 +157,7 @@ export const areaWeb: Readonly<Record<AreaId, AreaWeb>> = {
     signIn: pages("conversations(?:/[\\w-]+)?"),
   },
   members: { tab: { to: "/c/$slug/members", icon: "users" }, preload: preload(membersPages), signIn: pages("members(?:/[\\w-]+)?") },
-  profile: { tab: { to: "/c/$slug/profile", icon: "user" }, preload: preload(profilePages), signIn: pages("profile", "settings/profile-dates") },
+  profile: { tab: { to: "/c/$slug/profile/view", exact: true, icon: "user" }, preload: preload(memberProfilePages), signIn: pages("profile", "profile/view", "settings/profile-dates") },
   admin: { tab: { to: "/c/$slug/admin", icon: "shield" }, preload: preload(adminPages), signIn: adminReturn },
 };
 

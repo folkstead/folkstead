@@ -45,7 +45,8 @@ export function CommunityFrame({ community, areas = communityAreas }: { communit
   const [bar, barRef] = useState<HTMLElement | null>(null);
   const moreButtonRef = useRef<HTMLButtonElement>(null);
   const tabsRef = useContext(CommunityTabsRefContext);
-  const section = pathname.split("/")[3] ?? "";
+  const [, , , section = "", ...subpath] = pathname.split("/");
+  const page = [section, ...subpath].join("/");
   const unreadId = useId();
   // Home itself leads out of the community, so a Home that fails never links to itself.
   const onHome = section === "home";
@@ -56,9 +57,10 @@ export function CommunityFrame({ community, areas = communityAreas }: { communit
   const tabs = communityTabs(community, areas);
   const barTabs = tabs.slice(0, phoneBarTabs);
   const moreTabs = tabs.slice(phoneBarTabs);
-  const sectionArea = areaForPath(section, areas);
+  const sectionArea = areaForPath(page, areas) ?? areaForPath(section, areas);
   // More is marked for Help, Invitations, secondary tabs, and area pages without a tab.
-  const secondaryActive = section === "help" || section === "invitations" || moreTabs.some(({ path }) => path === section)
+  const secondaryActive = section === "help" || section === "invitations" || moreTabs.some(({ area, path }) =>
+    path === page || (!areaWeb[area].tab.exact && path === section))
     || (sectionArea !== undefined && !tabs.some(({ area }) => area === sectionArea.id));
   const onCount = useCallback((area: AreaId, count: number) => {
     setCounts((current) => current[area] === count ? current : { ...current, [area]: count });

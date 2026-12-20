@@ -75,6 +75,12 @@ const answer = (missing: { id: string; name: string }[], dismissed: boolean) =>
 const missing = [{ id: phoneId, name: "Phone" }, { id: aboutId, name: "About me" }];
 
 describe("OwnProfileRequiredPrompt", () => {
+  it("does not request required fields on another member's profile", async () => {
+    await render(<OwnProfileRequiredPrompt community={community} isViewer={false} />);
+    expect(respond).not.toHaveBeenCalled();
+    expect(container.textContent).toBe("");
+  });
+
   it("lists the missing fields with an Edit Profile link, even after the Home card was dismissed", async () => {
     answer(missing, true);
     await render(<OwnProfileRequiredPrompt community={community} isViewer />);
