@@ -78,13 +78,13 @@ it("shows what waits in each community, or else its purpose, and one link a row"
     await visit("/communities");
     expect(Array.from(container.querySelectorAll("h1"), ({ textContent }) => textContent)).toEqual(["Your Communities"]);
     expect(container.querySelector("p.display")?.textContent).toBe("Good morning");
-    expect(sentence()).toBe("1 reply needed \u00b7 2 meetups coming up \u00b7 unread in 1 community");
+    expect(sentence()).toBe("1 proposal needs your reply \u00b7 2 meetups coming up \u00b7 unread in 1 community");
     expect(Array.from(container.querySelectorAll(".your-week li .item-title"), ({ textContent }) => textContent)).toEqual(["Garden swap 1", "Garden swap 2"]);
     expect(Array.from(container.querySelectorAll("main a"), (link) => link.getAttribute("href")).filter((href) => href === "/communities/dashboard")).toHaveLength(1);
     expect(communityRows().map((row) => [row.getAttribute("href"), row.getAttribute("aria-label")])).toEqual([
       ["/c/sunday-table/home", "Sunday Table, 120 unread"], ["/c/morning-grove/home", "Morning Grove"],
     ]);
-    expect(rowLines()).toEqual([["1 reply needed \u00b7 Next: Tuesday, 7:00 AM"], ["Share food."]]);
+    expect(rowLines()).toEqual([["1 proposal needs your reply \u00b7 Next: Tuesday, 7:00 AM"], ["Share food."]]);
     expect(communityRows().map((row) => row.querySelector(".unread-count")?.textContent ?? null)).toEqual(["99+", null]);
     expect(communityRows().map((row) => row.getAttribute("aria-describedby")?.split(" ").map((id) => document.getElementById(id)?.textContent))).toEqual(rowLines());
     expect(container.querySelector("main .community-rows + a")?.getAttribute("href")).toBe("/communities/new");
@@ -115,7 +115,7 @@ it("never says the member is caught up when the week failed, and keeps the count
   expect(sentence()).toBe("Choose where you\u2019d like to spend time today.");
   answers.overview = [{ ...quiet, unread: 3, needsReply: 2 }];
   await refocus();
-  expect(sentence()).toBe("2 replies needed \u00b7 unread in 1 community");
+  expect(sentence()).toBe("2 proposals need your reply \u00b7 unread in 1 community");
   answers.week = emptyWeek;
   await refocus();
   expect(sentence()).toBe("You\u2019re all caught up.");
@@ -135,11 +135,11 @@ it("shows purposes and working links when the overview and the week fail, and tr
   await interact(() => button("Try again")?.click());
   await act(() => Promise.resolve());
   expect(container.querySelector(".your-week")?.textContent).toContain("No upcoming meetups in your communities.");
-  expect(rowLines()[0]).toEqual(["3 replies needed"]);
+  expect(rowLines()[0]).toEqual(["3 proposals need your reply"]);
   // A later refresh without them keeps what is known while the communities are the same, and drops it when they change.
   answers.week = answers.overview = undefined;
   await refocus();
-  expect(rowLines()[0]).toEqual(["3 replies needed"]);
+  expect(rowLines()[0]).toEqual(["3 proposals need your reply"]);
   answers.list = [first];
   await refocus();
   expect(rowLines()).toEqual([["Share food."]]);

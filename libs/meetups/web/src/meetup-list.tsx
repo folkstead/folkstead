@@ -17,14 +17,14 @@ import {
 } from "#platform/web";
 import type { AgendaRow } from "#platform/web";
 import { BallotSection, useBallotList } from "./ballot-section";
-import { modeLabels } from "./meetup-time";
+import { modeLabels, newTimeLabel } from "./meetup-time";
 import { useReplyPriorities } from "./reply-priorities";
 import { meetupListPath } from "./resource";
 import type { MeetupPage, MeetupView } from "./resource";
 
 function agendaRow(meetup: MeetupListSummary, slug: string, notice: MeetupChangeNotice | undefined, view: MeetupView, now: number): AgendaRow {
   const newTime = notice?.change.kind === "updated" && notice.change.fields.includes("start");
-  const whenChanged = newTime ? "New\u00a0time" : undefined;
+  const whenChanged = newTime ? newTimeLabel : undefined;
   const unconfirmed = meetup.status === "proposed" && view === "past";
   const needsReply = meetup.status === "proposed" && view === "upcoming" && Date.parse(meetup.startAt) > now &&
     (!meetup.viewerIsOrganizer || !!meetup.seriesId);
@@ -32,7 +32,7 @@ function agendaRow(meetup: MeetupListSummary, slug: string, notice: MeetupChange
   const chip = meetup.status === "cancelled" ? <Chip tone="danger">Cancelled</Chip>
     : notice?.needsReply ? <Chip tone="accent">Reply again</Chip>
     : reply ? <ReplyChip state={reply} />
-    : newTime ? <Chip tone="accent">New time</Chip>
+    : newTime ? <Chip tone="accent">{newTimeLabel}</Chip>
     : needsReply ? <ReplyChip state="needed" /> : undefined;
   return {
     id: meetup.id, startAt: meetup.startAt, title: meetup.title,
@@ -126,7 +126,7 @@ export function MeetupList({ community, initial, ballots: initialBallots, view, 
   const now = useNow();
   const day = next && formatNearDay(next.startAt, localZone(), now);
   const summary = view === "upcoming" ? [
-    replies > 0 && (replies === 1 ? "1 needs your reply" : `${replies} need your reply`),
+    replies > 0 && (replies === 1 ? "1 proposal needs your reply" : `${replies} proposals need your reply`),
     ballotCount && (ballotCount === 1 ? "1 is choosing a time" : `${ballotCount} are choosing a time`),
     day && (replies || ballotCount ? "next is " : "Next is ") + day.replace(/^(Today|Tomorrow)$/, (word) => word.toLowerCase()),
   ].filter(Boolean) : [];

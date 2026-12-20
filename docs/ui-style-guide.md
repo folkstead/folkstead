@@ -489,6 +489,10 @@ need the same thing.
   or the member’s change notice on Home to find a cancelled occurrence that
   made way for the next date. In Past, mark an unconfirmed proposal even if
   the member had replied.
+- Count unanswered future proposals in Needs Reply totals. A change to a
+  confirmed meetup can ask someone to reply again in its own notice.
+  On the Meetup page, show the member’s undismissed change and whether
+  a reply is needed or still current. Use “New time” only when the start changes.
 - Name the page for its destination. Put the community name in the eyebrow.
   Use the description for what the member can do on the page, not for
   content shown elsewhere. Make the item title easy to find and give the next

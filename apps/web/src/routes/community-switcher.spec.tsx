@@ -266,10 +266,10 @@ describe("community switcher", () => {
     mockApi(standard([waiting(sunday, { needsReply: 1 }), waiting(hollow, { needsReply: 21, unread: 4 })]));
     await visit("/c/sunday-table/members");
     await open();
-    expect(rows().map((row) => row.querySelector(".meta")?.textContent ?? null)).toEqual(["Current community \u00b7 1 reply needed", null, "21 replies needed"]);
+    expect(rows().map((row) => row.querySelector(".meta")?.textContent ?? null)).toEqual(["Current community \u00b7 1 proposal needs your reply", null, "21 proposals need your reply"]);
     const dashboard = element('.community-switcher-links a[href="/communities/dashboard"]', HTMLAnchorElement);
     expect(dashboard.getAttribute("aria-label")).toBe("Communities Dashboard");
-    expect(document.getElementById(dashboard.getAttribute("aria-describedby") ?? "")?.textContent).toBe("22 replies needed across communities");
+    expect(document.getElementById(dashboard.getAttribute("aria-describedby") ?? "")?.textContent).toBe("22 proposals need your reply across communities");
   });
 
   it("keeps the unread count and marks the current community when it has unread messages", async () => {
