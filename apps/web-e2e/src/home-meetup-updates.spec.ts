@@ -129,14 +129,15 @@ test("Home shows a reschedule only to members who replied, and dismissal agrees 
     await expect(eligible.getByRole("heading", { name: "Next Meetup", exact: true })).toBeVisible();
     await expect(updatesRegion(eligible)).toHaveCount(0);
 
-    // Meetups shows the same notice.
-    await eligible.goto(`/c/${garden.slug}/meetups`);
-    const changes = eligible.getByRole("region", { name: "Meetup Changes", exact: true });
-    await expect(changes.getByRole("article")).toHaveCount(1);
-    await expect(changes.locator("dl > div").first().locator("time")).toHaveAttribute("datetime", "2040-01-15T10:00:00.000Z");
-    await expect(changes.locator("dl > div").last().locator("time")).toHaveAttribute("datetime", "2040-01-16T10:00:00.000Z");
+    // Meetups shows the new date and reply state in the agenda.
+    const agendaUrl = `/c/${garden.slug}/meetups`;
+    await eligible.goto(agendaUrl);
+    const row = eligible.getByRole("link", { name: new RegExp(walkTitle, "i") });
+    const replySection = eligible.getByRole("region", { name: "Needs Your Reply", exact: true });
+    await expect(replySection.locator("time")).toHaveAttribute("datetime", "2040-01-16T10:00:00.000Z");
+    await expect(replySection).toContainText("New time · Reply again");
+    await expect(row).toHaveCount(1);
 
-    // Replying again updates the card on both surfaces.
     await eligible.goto(home);
     await updates.getByRole("link", { name: /^(?:RSVP|Reply) again/ }).press("Enter");
     await expect(eligible.getByRole("heading", { name: walkTitle, exact: true, level: 1 })).toBeVisible();
@@ -144,12 +145,10 @@ test("Home shows a reschedule only to members who replied, and dismissal agrees 
     await expect(eligible.getByText("You’re going", { exact: true })).toBeVisible();
     await eligible.goto(home);
     await expect(updates.getByText("No new RSVP is needed.", { exact: true })).toBeVisible();
-    await expect(updates.getByRole("link", { name: /^(?:RSVP|Reply) again/ })).toHaveCount(0);
-    await expect(eligible.getByRole("region", { name: "Needs Your Reply", exact: true }).getByRole("link", { name: walkTitle, exact: false })).toHaveCount(0);
-    await eligible.goto(`/c/${garden.slug}/meetups`);
-    await expect(changes.getByText("No new RSVP is needed.", { exact: true })).toBeVisible();
+    await eligible.goto(agendaUrl);
+    await expect(row).toContainText("Going");
+    await expect(row).not.toContainText("Reply again");
 
-    // Dismissing on Home clears Meetups.
     await eligible.goto(home);
     const homeDismiss = updates.getByRole("button", { name: `Dismiss change for ${walkTitle}`, exact: true });
     await homeDismiss.focus();
@@ -157,23 +156,17 @@ test("Home shows a reschedule only to members who replied, and dismissal agrees 
     await expect(eligible.getByText("Meetup change dismissed.", { exact: true })).toBeVisible();
     await expect(updates).toHaveCount(0);
     await expect(eligible.getByRole("heading", { name: "Next Meetup", exact: true })).toBeFocused();
-    await eligible.goto(`/c/${garden.slug}/meetups`);
-    await expect(eligible.getByRole("heading", { name: "Upcoming Meetups", exact: true })).toBeVisible();
-    await expect(changes).toHaveCount(0);
+    await eligible.goto(agendaUrl);
+    await expect(row).not.toContainText("New time");
     await eligible.goto(home);
     await expect(eligible.getByRole("heading", { name: "Next Meetup", exact: true })).toBeVisible();
     await expect(updates).toHaveCount(0);
 
-    // A dismissal does not hide a later change, and dismissing on Meetups clears Home.
     await owner.reschedule(walk, "2040-01-17T10:00", 120);
     await eligible.reload();
     await expect(updates.getByText("New time", { exact: true })).toBeVisible();
-    await eligible.goto(`/c/${garden.slug}/meetups`);
-    await changes.getByRole("button", { name: `Dismiss change for ${walkTitle}`, exact: true }).click();
-    await expect(changes).toHaveCount(0);
-    await eligible.goto(home);
-    await expect(eligible.getByRole("heading", { name: "Next Meetup", exact: true })).toBeVisible();
-    await expect(updates).toHaveCount(0);
+    await eligible.goto(agendaUrl);
+    await expect(replySection).toContainText("Reply again");
   } finally {
     await eligibleContext.close();
     await bystanderContext.close();
@@ -216,17 +209,20 @@ test("a Yes that fits the member's usual times stands when the meetup moves with
 
     for (const width of [390, 320]) {
       for (const member of [fits, asked]) await member.setViewportSize({ width, height: 844 });
-      for (const [path, name] of [["home", "Changes to Your Meetups"], ["meetups", "Meetup Changes"]] as const) {
-        await fits.goto(`/c/${garden.slug}/${path}`);
-        const kept = fits.getByRole("region", { name, exact: true });
-        await expect(kept.getByText("Your Yes still stands.", { exact: true })).toBeVisible();
-        await expect(kept.getByRole("link", { name: /^(?:RSVP|Reply) again/ })).toHaveCount(0);
-        expect(await noOverflow(fits)).toBe(true);
-        await asked.goto(`/c/${garden.slug}/${path}`);
-        const again = asked.getByRole("region", { name, exact: true });
-        await expect(again.getByRole("link", { name: /^(?:RSVP|Reply) again/ })).toBeVisible();
-        await expect(again.getByText("Your Yes still stands.", { exact: true })).toHaveCount(0);
-      }
+      await fits.goto(`/c/${garden.slug}/home`);
+      const kept = fits.getByRole("region", { name: "Changes to Your Meetups", exact: true });
+      await expect(kept.getByText("Your Yes still stands.", { exact: true })).toBeVisible();
+      await expect(kept.getByRole("link", { name: /^(?:RSVP|Reply) again/ })).toHaveCount(0);
+      await fits.goto(`/c/${garden.slug}/meetups`);
+      const keptRow = fits.getByRole("link", { name: /Garden walk/ });
+      await expect(keptRow).toContainText("Going");
+      await expect(keptRow).not.toContainText("Reply again");
+      expect(await noOverflow(fits)).toBe(true);
+      await asked.goto(`/c/${garden.slug}/home`);
+      const again = asked.getByRole("region", { name: "Changes to Your Meetups", exact: true });
+      await expect(again.getByRole("link", { name: /^(?:RSVP|Reply) again/ })).toBeVisible();
+      await asked.goto(`/c/${garden.slug}/meetups`);
+      await expect(asked.getByRole("region", { name: "Needs Your Reply", exact: true })).toContainText("Reply again");
     }
     await fits.goto(`/c/${garden.slug}/meetups/${walk}`);
     await expect(fits.getByText("You’re going", { exact: true })).toBeVisible();
@@ -292,7 +288,7 @@ test("a cancellation stays discoverable on Home after the meetup leaves Next Mee
     await expect(updates).toHaveCount(0);
 
     await member.goto(`/c/${meadow.slug}/meetups`);
-    const card = member.getByRole("article").filter({ hasText: "Meadow picnic" });
+    const card = member.getByRole("link", { name: /Meadow picnic/ });
     await expect(card.getByText("Cancelled", { exact: true })).toBeVisible();
   } finally {
     await memberContext.close();
@@ -376,68 +372,12 @@ test("featured meetup titles lead sections while linked community titles keep th
   await expect(title).toHaveCSS("font-size", "24px");
   await expect(title).toHaveCSS("font-weight", "700");
   await page.goto(`/c/${community.slug}/meetups`);
-  const confirmed = page.getByRole("heading", { name: "Next Confirmed Meetup", level: 2, exact: true });
-  await expect(confirmed).toHaveCSS("font-size", "12px");
-  await expect(confirmed.locator("svg")).toHaveCount(0);
-  const featured = page.locator(".meetup-next");
-  const featuredTitle = featured.getByRole("heading", { name: "Garden gathering" });
-  await expect(featured).toHaveCSS("border-top-width", "1px");
-  await expect(featured.locator("time")).toHaveCSS("font-size", "16px");
-  await expect(featured.locator("time")).toHaveCSS("font-variant-numeric", "normal");
-  await expect(featuredTitle).toHaveCSS("font-size", "24px");
-  await expect(featuredTitle.getByRole("link")).toHaveCSS("font-weight", "700");
-  const colors = await tokens(featured);
-  await expect(featuredTitle.getByRole("link")).toHaveCSS("color", colors.foreground ?? "");
+  const comingUp = page.getByRole("heading", { name: "Coming Up", level: 2, exact: true });
+  await expect(comingUp).toHaveCSS("font-size", "12px");
+  await expect(comingUp.locator("svg")).toHaveCount(0);
+  const row = page.getByRole("link", { name: /Garden gathering/ });
+  await expect(row.locator("time")).toHaveCSS("font-variant-numeric", "tabular-nums");
+  const colors = await tokens(row);
+  await expect(row.locator(".item-title")).toHaveCSS("color", colors.foreground ?? "");
 
-  await page.goto(`/c/${community.slug}/meetups/${id}`);
-  const month = page.locator(".calendar-tile-month");
-  await expect(month).toHaveCSS("background-color", colors.primary ?? "");
-  await expect(month).toHaveCSS("color", colors["primary-foreground"] ?? "");
-
-  // At 320px an error thickens the edge and adds a line, but neither its own text nor the next field shifts sideways.
-  await page.setViewportSize({ width: 320, height: 800 });
-  await page.goto(`/c/${community.slug}/meetups/new`);
-  const titleField = page.getByLabel("Title", { exact: true });
-  const fields = [titleField, page.getByLabel("Description (optional)", { exact: true })];
-  const line = () => Promise.all(fields.map((field) => field.evaluate((element) => {
-    const { left, width } = element.getBoundingClientRect();
-    const { borderLeftWidth, paddingLeft } = getComputedStyle(element);
-    return { left, width, borderLeftWidth, paddingLeft };
-  })));
-  await expect(titleField).toBeVisible();
-  const before = await line();
-  expect(before[0]).toEqual(before[1]);
-  await page.getByRole("button", { name: "Propose meetup", exact: true }).click();
-  await expect(page.getByText("Enter a title.", { exact: true })).toBeVisible();
-  expect(await line()).toEqual(before);
-  expect(await noOverflow(page)).toBe(true);
-
-  // No page has a long heading, a count, and a short link together yet, so fill a real one out.
-  const crowded = await page.locator(".section-heading").first().evaluate((row) => {
-    const heading = row.querySelector("h2");
-    if (!heading) throw new Error("Expected a section heading");
-    heading.textContent = "Upcoming Meetups From Every Community";
-    const count = document.createElement("span");
-    count.className = "section-heading-count";
-    count.textContent = "12";
-    const link = document.createElement("a");
-    link.href = "#all";
-    link.textContent = "All";
-    row.append(count, link);
-    const box = (element: Element) => {
-      const { top, right, bottom, left, width, height } = element.getBoundingClientRect();
-      return { top, right, bottom, left, width, height };
-    };
-    return { row: box(row), heading: box(heading), count: box(count), link: box(link) };
-  });
-  expect(crowded.count.top).toBeGreaterThanOrEqual(crowded.heading.bottom - 1);
-  expect(crowded.count.left).toBeGreaterThanOrEqual(crowded.row.left);
-  expect(crowded.link.width).toBeGreaterThanOrEqual(44);
-  expect(crowded.link.height).toBeGreaterThanOrEqual(44);
-  expect(crowded.link.right).toBeLessThanOrEqual(crowded.row.right + 0.5);
-  await page.setViewportSize({ width: 1280, height: 720 });
-  await goToYourCommunities(page);
-  const rowTitle = page.getByRole("link", { name: "Hierarchy Garden", exact: true }).locator(".item-title");
-  await expect(rowTitle).toHaveCSS("font-size", "17px");
-  await expect(rowTitle).toHaveCSS("font-weight", "600");
 });

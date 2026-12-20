@@ -371,28 +371,23 @@ it("keeps newer meetup data when older revalidation finishes later", async () =>
   expect(container.querySelector("h1")?.textContent).toBe("New details");
 });
 
-it("marks meetup status with text and a tone", async () => {
+it("shows reply and cancellation chips in a day-grouped agenda", async () => {
   const items = [
     listItem("00000000-0000-4000-8000-000000000001", "Confirmed supper", { status: "confirmed", ownAnswer: "yes" }),
-    listItem("00000000-0000-4000-8000-000000000002", "Proposed walk"),
-    listItem("00000000-0000-4000-8000-000000000003", "Cancelled picnic", { status: "cancelled" }),
+    listItem("00000000-0000-4000-8000-000000000002", "Proposed walk", { viewerIsOrganizer: true }),
+    listItem("00000000-0000-4000-8000-000000000003", "Cancelled picnic", { status: "cancelled", ownAnswer: "yes" }),
   ];
   mockApi((url) => url === "/api/communities/" + first.slug ? Response.json(first) : Response.json({ ...emptyPage, items }));
   await visit("/c/sunday-table/meetups");
   expect(container.querySelector("h1")?.textContent).toBe("Meetups");
   expect(container.querySelector(".intro .eyebrow")?.textContent).toBe(first.name);
-  const tones = Array.from(container.querySelectorAll("article")).map((card) => {
-    const status = card.querySelector(".chip");
-    return [card.querySelector("h3 a")?.textContent, status?.textContent, status?.getAttribute("data-tone")];
-  });
-  expect(tones).toEqual([["Confirmed supper", "Confirmed", "success"], ["Proposed walk", "Proposed", null], ["Cancelled picnic", "Cancelled", "danger"]]);
-  const heading = container.querySelector("article h3");
-  const chip = container.querySelector("article .chip");
-  expect((heading?.compareDocumentPosition(chip ?? container) ?? 0) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-  const confirmedCard = heading?.closest("article");
-  const replyAndOrganizer = Array.from(confirmedCard?.querySelectorAll("p") ?? [], (paragraph) => paragraph.textContent)
-    .filter((text) => text === "Your reply: Yes" || text === "Organized by North at the table");
-  expect(replyAndOrganizer).toEqual(["Your reply: Yes", "Organized by North at the table"]);
+  const rows = Array.from(container.querySelectorAll(".agenda-rows li a"));
+  expect(rows.map((row) => {
+    const chip = row.querySelector(".chip");
+    return [row.querySelector(".item-title")?.textContent, chip?.textContent, chip?.getAttribute("data-tone")];
+  })).toEqual([["Confirmed supper", "Going", "success"], ["Proposed walk", "Organizing", null], ["Cancelled picnic", "Cancelled", "danger"]]);
+  expect(rows[0]?.querySelector(".agenda-support")?.textContent).toContain("North at the table");
+  expect(container.querySelectorAll(".agenda-day h3")).toHaveLength(1);
   expect(container.querySelectorAll("main .button--primary")).toHaveLength(1);
 });
 
@@ -401,7 +396,7 @@ it("shows neither the planning time nor a zone name on a card planned in another
   const items = [listItem("00000000-0000-4000-8000-000000000005", "Other zone", { planningZone: elsewhere })];
   mockApi((url) => url === "/api/communities/" + first.slug ? Response.json(first) : Response.json({ ...emptyPage, items }));
   await visit("/c/sunday-table/meetups");
-  const card = container.querySelector("article");
+  const card = container.querySelector(".agenda-rows li a");
   expect(card?.textContent).toContain("Other zone");
   expect(card?.textContent).not.toContain("Planning time in");
   expect(card?.textContent).not.toContain(elsewhere);
@@ -822,7 +817,7 @@ it("switches Meetup views in place and shows a recently loaded view at once", as
   });
   await visit("/c/sunday-table/meetups");
   const heading = element("main h1", HTMLElement);
-  const toolbar = element(".meetup-toolbar", HTMLElement);
+  const toolbar = element(".meetups-views", HTMLElement);
   const findATime = element('a[href="/c/sunday-table/meetups/find-a-time"]', HTMLAnchorElement);
   const before = fetcher.mock.calls.length;
   const past = viewLink("Past");
@@ -838,7 +833,7 @@ it("switches Meetup views in place and shows a recently loaded view at once", as
   expect(container.textContent).not.toContain("Soon supper");
   expect(element(".meetup-view", HTMLElement).getAttribute("aria-busy")).toBeNull();
   expect(container.querySelector("main h1")).toBe(heading);
-  expect(container.querySelector(".meetup-toolbar")).toBe(toolbar);
+  expect(container.querySelector(".meetups-views")).toBe(toolbar);
   expect(container.querySelector('a[href="/c/sunday-table/meetups/find-a-time"]')).toBe(findATime);
   expect(document.activeElement).toBe(past);
   // Only the new view's list loads: the session and community verified for this page are reused.

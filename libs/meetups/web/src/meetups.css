@@ -1,11 +1,15 @@
 /* Imported from styles.css at this block's place in the cascade; see the comment there. */
-.meetup-toolbar { gap: var(--space-2); }
+.meetups-planning { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.meetups-planning .button { border-radius: var(--radius-full); white-space: nowrap; }
+.meetups-planning .button svg { width: 16px; height: 16px; color: var(--primary); }
+.meetups-views { display: flex; width: 100%; }
+.meetups-views > a { flex: 1; justify-content: center; }
+.meetups-propose.tray { left: auto; padding: 0; border: 0; border-radius: var(--radius-full); }
+.meetups-propose .button { border-radius: inherit; }
+.meetups-list .agenda-support { display: block; overflow-wrap: anywhere; }
 .meetup-view[aria-busy="true"] { opacity: .6; }
 .meetup-group { gap: var(--space-3); }
-.meetup-card { display: grid; gap: var(--space-2); overflow-wrap: anywhere; }
-.meetup-card-heading { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--space-1) var(--space-3); }
-.meetup-card-heading > * { min-width: 0; }
-.meetup-time, :is(.meetup-card:not(.meetup-next), .meetup-fact-icon, .meetup-review) time {
+.meetup-time, :is(.meetup-fact-icon, .meetup-review) time {
   font-size: var(--type-body-size);
   line-height: var(--type-body-line);
   font-weight: var(--type-body-weight);
@@ -190,7 +194,15 @@
 @media (max-width: 620px) {
   .meetup-create-tray > .button { width: 100%; }
 }
-.ballot-rows .chip { justify-self: start; }
+.ballot-rows > li > a { grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; }
+.ballot-row-icon { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; color: var(--primary); background: var(--secondary); }
+.ballot-rows > li > a > .ballot-row-body { display: grid; grid-column: 2; min-width: 0; gap: var(--space-1); overflow-wrap: anywhere; }
+.ballot-rows > li > a > .chip { display: inline-flex; grid-column: 3; align-items: center; gap: var(--space-1); white-space: nowrap; }
+.ballot-rows .chip svg { width: 12px; height: 12px; }
+@media (max-width: 620px) {
+  .meetups-planning { flex-wrap: nowrap; overflow-x: auto; padding: 4px; margin: -4px; scrollbar-width: thin; scrollbar-color: var(--border-strong) transparent; }
+  .meetups-planning .button { flex: none; padding-inline: 10px; gap: 6px; }
+}
 .meetup-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-4); align-items: start; }
 .decline-totals { display: grid; gap: var(--space-2); }
 .decline-totals h3 { font-size: .9375rem; }

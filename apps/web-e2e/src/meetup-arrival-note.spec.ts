@@ -54,9 +54,9 @@ test("an organizer adds an arrival note that members read and are told about whe
     await page.getByRole("button", { name: "Save changes", exact: true }).click();
     await expect(arrival()).toHaveText("Look for the green flag.");
 
-    await member.getByRole("link", { name: "Meetups", exact: true }).click();
+    await member.getByRole("link", { name: "Home", exact: true }).click();
     const notice = member.locator("article.meetup-notice").filter({ hasText: "Seed swap" });
-    await expect(notice).toContainText("Meetup updated");
+    await expect(notice).toContainText("Updated");
     await expect(notice).toContainText("Changed arrival note.");
     await expect(notice).toContainText("No new RSVP is needed.");
     await notice.getByRole("link", { name: "Seed swap", exact: true }).click();

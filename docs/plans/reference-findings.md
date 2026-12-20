@@ -285,6 +285,26 @@ Verify with the `mobile-nav`, `community-switcher`, and `profile-dates` journeys
 At 390px, open More and close it, then move a field in Admin > Profile Fields and
 scroll to the end of the page.
 
+## Meetups Agenda
+
+The [Virtue Crew Meetups list](https://github.com/octadecimal/virtue-crew/blob/71c6764517b55f441280e99d41a2d116b75b2beb/client/src/meetups.tsx#L223-L353)
+keeps one current date per series, puts unanswered proposals together, and
+lets members reply without leaving the list. It retains the focused proposal
+while an answer is saved. Folkstead carries those behaviors into the shared
+reply card and an agenda grouped by the viewer's day. Upcoming and Past have
+separate addresses so each can be bookmarked. The first reply takes the feature
+surface, and the next confirmed time contributes to the masthead summary.
+
+Virtue Crew's list has no equivalent to Folkstead's time-ballot section.
+Folkstead keeps it beside the agenda with a separate retry, and gives the
+planning destinations their own links. Changes show on the affected Meetup.
+Home keeps the time comparison and dismissal.
+
+Open Meetups at phone width, answer the featured proposal, then switch to Past
+and back. Verify that the reply remains on its own Meetup and its row appears
+once. Open a series date to find the link to its other occurrences. Check a
+reschedule and a cancellation on the list, then dismiss the notice on Home.
+
 ## Meetup Page and One-Tap Reply
 
 Checked Virtue Crew's

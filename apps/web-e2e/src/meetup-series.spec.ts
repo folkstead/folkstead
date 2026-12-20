@@ -183,6 +183,7 @@ test("members browse series dates and organizers and admins cancel at phone widt
     const { title, seriesId, firstId, pastId } = seedSeries(community.id);
     const path = `/c/${community.slug}/meetups`;
     await member.goto(path);
+    await member.getByRole("link", { name: new RegExp(title) }).click();
     await member.getByRole("link", { name: "View series dates" }).click();
     await expect(member.getByRole("heading", { name: `${title} dates` })).toBeVisible();
     const agenda = member.getByRole("region", { name: "Series dates" });

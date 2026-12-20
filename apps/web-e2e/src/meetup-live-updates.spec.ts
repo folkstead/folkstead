@@ -46,6 +46,24 @@ test("two phones with Meetups open see each other's changes without reloading, a
     const entry = mae.getByRole("link", { name: /Seed swap/ }).first();
     await expect(entry).toBeVisible();
 
+    // A live list read cannot replace the featured reply while its retry is unresolved.
+    const priority = mae.getByRole("region", { name: "Needs Your Reply", exact: true });
+    await mae.route("**/rsvp", (route) => route.abort("connectionreset"), { times: 1 });
+    await priority.getByRole("button", { name: "Yes", exact: true }).click();
+    const listRetry = priority.getByRole("button", { name: "Try again", exact: true });
+    await expect(listRetry).toBeVisible();
+    expect((await page.request.post(api, {
+      headers: headers(), data: { ...plan, title: "A later meetup", localStart: "2040-07-12T10:00" },
+    })).status()).toBe(201);
+    await expect(mae.locator(".live-update")).toContainText("These meetups were updated.");
+    await expect(listRetry).toBeVisible();
+    await listRetry.click();
+    await expect(priority.getByText("You’re going", { exact: true })).toBeVisible();
+    await expect(mae.getByRole("link", { name: /Seed swap/ })).toHaveCount(1);
+    await priority.getByRole("button", { name: "Change", exact: true }).click();
+    await priority.getByRole("button", { name: "Clear my reply", exact: true }).click();
+    await expect(mae.getByText("Reply cleared.", { exact: true })).toBeVisible();
+
     // Both open it. A reply on one phone reaches the other.
     await entry.click();
     await page.goto(`${list}/${id}`);

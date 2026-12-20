@@ -467,13 +467,16 @@ it("projects private current replies and full-community upcoming priorities inde
     expect(body).toHaveProperty("needsReply");
     for (const field of ["attendees", "counts", "ownRsvp", "participationMode", "ownAttendanceShown", "declineReason", "declineReasons"]) {
       expect(body).not.toHaveProperty("items.0." + field);
-      expect(body).not.toHaveProperty("needsReply.0." + field);
+      if (!["ownRsvp", "ownAttendanceShown"].includes(field)) expect(body).not.toHaveProperty("needsReply.0." + field);
       expect(body).not.toHaveProperty("nextConfirmed." + field);
     }
     return meetupPageSchema.parse(body);
   }
   const first = await list();
   expect(first.nextConfirmed?.id).toBe(confirmed.id);
+  expect(first.needsReplyTotal).toBe(proposals.length);
+  expect(first.needsReply[0]).toMatchObject({ proposalRevision: 1, ownRsvp: { answer: null, version: 0 } });
+  expect(typeof first.needsReply[0]?.ownAttendanceShown).toBe("boolean");
   expect(first.items.map(({ id }) => id)).not.toContain(confirmed.id);
   expect(first.items.map(({ id }) => id)).toContain(ongoing.id);
   expect(first.needsReply.map(({ id }) => id)).toEqual(proposals.slice(0, 3).map(({ id }) => id));

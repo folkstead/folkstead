@@ -46,6 +46,11 @@ for it. The implementation thread can refine file-level tasks against its base.
 - **Status:** merged in #15
 - **Depends on:** shipped Meetups
 
+[Mobile redesign, Slice 7](mobile-redesign.md#slice-7-meetups-page) supersedes
+the featured confirmed card and the detail-only reply rule below. The next
+confirmed time appears in the summary and the first proposal accepts a reply
+on the list.
+
 In Upcoming, show the next future confirmed Meetup and a **Needs Your Reply**
 section with up to three future proposals the viewer can answer. Show the viewer’s
 own current answer on list cards where applicable. Keep chronological Upcoming
@@ -87,6 +92,10 @@ and members need to update or remove it if the plan changes.
 
 - **Status:** merged in #23
 - **Depends on:** Slice 1 for placement in Upcoming
+
+[Mobile redesign, Slice 7](mobile-redesign.md#slice-7-meetups-page) supersedes
+the separate Upcoming change block below. The Meetups list shows the change on
+the affected item. Home keeps the comparison and dismissal.
 
 Home also shows these notices as
 [Updates to Your Meetups](community-dashboard.md#slice-3--updates-to-your-meetups).

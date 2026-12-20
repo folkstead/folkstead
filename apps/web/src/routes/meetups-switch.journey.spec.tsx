@@ -63,7 +63,7 @@ it("leaves Find a time, its section, and the ballots request out of the list whi
   await visit("/c/sunday-table/meetups");
   expect(container.querySelector("h1")?.textContent).toBe("Meetups");
   expect(Array.from(container.querySelectorAll("main a")).some((link) => link.textContent === "Find a time")).toBe(false);
-  expect(container.textContent).not.toContain("Finding a Time");
+  expect(container.textContent).not.toContain("Choosing a Time");
   expect(requested(fetcher, "/meetup-ballots")).toBe(false);
 });
 

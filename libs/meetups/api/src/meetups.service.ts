@@ -194,6 +194,14 @@ function summary(row: DateRow, organizerDisplayName: string | null): MeetupSumma
   };
 }
 
+function replyPriority(row: MeetupRow, organizerDisplayName: string | null, replyVersion: number | null, ownAttendanceShown: boolean) {
+  return {
+    id: row.id, title: row.title, startAt: row.startAt.toISOString(), durationMinutes: row.durationMinutes,
+    mode: row.mode, location: row.location, organizerDisplayName, proposalRevision: row.proposalRevision, ownAttendanceShown,
+    ownRsvp: { answer: null, participationMode: null, declineReason: null, version: replyVersion ?? 0 },
+  };
+}
+
 function compareSeriesDates(a: DateRow, b: DateRow) {
   return a.startAt.getTime() - b.startAt.getTime() || (a.seriesOrdinal ?? 0) - (b.seriesOrdinal ?? 0);
 }
@@ -237,10 +245,12 @@ export class MeetupsService {
         ? or(compare(meetup.startAt, position.startAt), and(eq(meetup.startAt, position.startAt), compare(meetup.id, cursor)))
         : undefined;
       const order = past ? desc : asc;
-      const selectRows = (condition: SQL | undefined, limit: number, ordering = asc) => tx.select({
+      const selectRows = (condition: SQL | undefined, limit: number, ordering = asc, withTotal = false) => tx.select({
         row: meetup,
         organizerDisplayName: sql<string | null>`case when ${activeCommunityMember()} then ${membership.displayName} end`,
         ownAnswer: meetupRsvp.answer,
+        replyVersion: meetupRsvp.version,
+        total: (withTotal ? sql`count(*) over ()` : sql`0`).mapWith(Number),
       }).from(meetup)
         .leftJoin(membership, and(eq(meetup.organizerId, membership.id), eq(meetup.communityId, membership.communityId)))
         .leftJoin(user, eq(membership.accountId, user.id))
@@ -249,16 +259,22 @@ export class MeetupsService {
         .orderBy(ordering(meetup.startAt), ordering(meetup.id)).limit(limit).all();
       const project = ({ row, organizerDisplayName, ownAnswer }: ReturnType<typeof selectRows>[number]) => ({
         ...summary(row, organizerDisplayName), ownAnswer,
+        ...(row.organizerId === actor.id ? { viewerIsOrganizer: true as const } : {}),
       });
       const nextConfirmed = past ? undefined : selectRows(and(scope, representative, upcomingConfirmed(new Date(now))), 1)[0];
-      const needsReply = past ? [] : selectRows(and(scope, representative, upcomingNeedsReply(new Date(now), actor.id)), 3);
+      const needsReply = past ? [] : selectRows(and(scope, representative, upcomingNeedsReply(new Date(now), actor.id)), 3, asc, true);
+      const ownAttendanceShown = needsReply.length > 0 && attendanceShown(tx, communityId, actor.id);
       const rows = selectRows(and(scoped, fromCursor), pageSize + 1, order);
       const page = rows.slice(0, pageSize);
       return {
         items: page.map(project),
         nextCursor: rows.length > pageSize ? page.at(-1)?.row.id ?? null : null,
         nextConfirmed: nextConfirmed ? project(nextConfirmed) : null,
-        needsReply: needsReply.map(project),
+        needsReplyTotal: needsReply[0]?.total ?? 0,
+        needsReply: needsReply.map((entry) => ({
+          ...project(entry),
+          ...replyPriority(entry.row, entry.organizerDisplayName, entry.replyVersion, ownAttendanceShown),
+        })),
         changeNotices: past ? [] : this.listNotices(tx, actor, new Date(now)),
       };
     });
@@ -361,13 +377,9 @@ export class MeetupsService {
         ...(next.row.organizerId === actor.id ? { viewerIsOrganizer: true as const } : {}),
       } : null,
       needsReplyTotal: replies[0]?.total ?? 0,
-      needsReply: replies.map(({ row, reply }) => ({
-        ...project(row), mode: row.mode, location: row.location,
-        organizerDisplayName: this.organizerName(tx, actor.communityId, row.organizerId),
-        proposalRevision: row.proposalRevision, ownAttendanceShown,
-        ownRsvp: { answer: null, participationMode: null, declineReason: null, version: reply?.version ?? 0 },
-      })),
-      // Home shows the notices Upcoming shows. listNotices is their only query.
+      needsReply: replies.map(({ row, reply }) =>
+        replyPriority(row, this.organizerName(tx, actor.communityId, row.organizerId), reply?.version ?? null, ownAttendanceShown)),
+      // Home and the agenda read the same member-scoped notices.
       changeNotices: this.listNotices(tx, actor, now),
       ...(gainingInterest.length ? { gainingInterest } : {}),
     };
