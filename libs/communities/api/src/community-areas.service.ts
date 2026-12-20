@@ -2,7 +2,7 @@ import { Inject, Injectable } from "@nestjs/common";
 import { and, asc, eq, sql } from "drizzle-orm";
 import { communityAreas } from "#contracts/areas";
 import { communityActivityLimit, communityActivityWindowMs } from "#communities/contracts";
-import type { CommunitiesDashboard, CommunitiesOverview, CommunityActivityItem, CommunityHome, CommunityUnreadTotals, OverviewContribution } from "#communities/contracts";
+import type { CommunitiesDashboard, CommunitiesOverview, CommunityActivityItem, CommunityHome, OverviewContribution } from "#communities/contracts";
 import { activeCommunityAccount, areaEnabled, DATABASE, missingCommunity } from "#platform/api";
 import type { Database } from "#platform/api";
 import { community, memberReminder, membership, user } from "#platform/api/schema";
@@ -16,7 +16,7 @@ function membersWith(area: AreaSource["area"], rows: readonly MembershipRow[]): 
   return rows.filter((row) => areaEnabled(row.community, area)).map((row) => ({ ...row.member, community: row.community }));
 }
 
-/** What the areas give core for shared screens: a community's Home, the overview and unread totals across communities, and the Communities Dashboard. */
+/** What the areas give core for shared screens: a community's Home, the overview across communities, and the Communities Dashboard. */
 @Injectable()
 export class CommunityAreasService {
   constructor(
@@ -68,18 +68,6 @@ export class CommunityAreasService {
         if (members.length > 0) Object.assign(page, source.dashboard(tx, members));
       }
       return page;
-    });
-  }
-
-  /** Unread per active community of the account; communities with none are omitted. Only tabs opened before the overview existed read this. */
-  unreadTotals(accountId: string): CommunityUnreadTotals {
-    return this.db.transaction((tx) => {
-      const rows = this.activeMemberships(tx, accountId);
-      const sums = this.unreadSums(tx, rows);
-      return rows.flatMap(({ member, community: { slug } }) => {
-        const unread = sums.get(member.id) ?? 0;
-        return unread > 0 ? [{ communitySlug: slug, unread }] : [];
-      });
     });
   }
 

@@ -5,7 +5,7 @@ import { z } from "zod";
 import { chatMessageSchema } from "../../../libs/contracts/src/chat.js";
 import { meetupSeriesProposalPreviewSchema, meetupWriteResultSchema } from "../../../libs/contracts/src/meetup.js";
 import { memberAccessListSchema } from "#members/contracts";
-import { createCommunityWithApi, inviteWithApi, joinWithApi, signUp, waitForRouteToSettle } from "./fixtures.js";
+import { createCommunityWithApi, inviteWithApi, joinWithApi, signUp, waitForAnimations, waitForRouteToSettle } from "./fixtures.js";
 
 /** The pages with nothing above them. Every other page must name its parent, so one added later without a parent fails here. */
 const placePages = [
@@ -19,6 +19,11 @@ const signedOutPages = ["/sign-in", "/sign-up", "/forgot-password", "/reset-pass
 const redirects = ["/", "/staff", "/c/$slug/welcome", "/c/$slug/invitations", "/c/$slug/settings/profile-dates"];
 /** The frame around a community's pages. Nothing links to it, and it draws the place bar with no page inside. */
 const frames = ["/c/$slug"];
+const pagesWithTrays = [
+  "/c/$slug/meetups", "/c/$slug/meetups/new", "/c/$slug/meetups/$meetupId/edit",
+  "/c/$slug/meetups/quick-invites", "/c/$slug/meetups/quick-invites/new",
+  "/c/$slug/meetups/ideas", "/c/$slug/meetups/ideas/new", "/c/$slug/conversations",
+];
 
 /** Every route the running app has. */
 async function routePaths(page: Page) {
@@ -32,19 +37,31 @@ async function routePaths(page: Page) {
 /** What a phone's bar offers, and anything that would scroll sideways, repeat the way back, or be hard to tap. */
 async function inspect(page: Page) {
   await waitForRouteToSettle(page);
-  await expect(page.locator("main h1").first()).toBeAttached();
-  const title = await page.locator("main h1").first().textContent();
+  const heading = page.locator("main h1");
+  await expect(heading).toHaveCount(1);
+  const title = await heading.textContent();
+  await waitForAnimations(page.locator("header.topbar"));
   return {
     shown: title !== "This page is unavailable." && title !== "We couldn’t load this page.",
     ...await page.evaluate(() => {
       const visible = (selector: string) => [...document.querySelectorAll(selector)].filter((element) => element.getClientRects().length > 0);
       const bar = document.querySelector("header.topbar");
+      const bottomBar = document.querySelector(".community-mobile-nav")?.getBoundingClientRect();
+      const tray = visible("main .tray");
       const ways: Record<string, string> = { ".topbar-back": "back", ".community-switcher-trigger": "community", ".brand": "brand" };
       return {
         waysOut: Object.entries(ways).flatMap(([selector, name]) => visible("header " + selector).map(() => name)),
         backInPage: visible("main .back-link").length,
         height: bar?.getBoundingClientRect().height,
-        small: visible("header :is(a, button)").filter((element) => {
+        singleFeature: visible("main .featured-surface").length <= 1,
+        singleTray: tray.length <= 1,
+        trayClearsBar: tray.every((element) => {
+          const box = element.getBoundingClientRect();
+          return box.top >= (bar?.getBoundingClientRect().bottom ?? 0)
+            && box.bottom <= (bottomBar?.top ?? window.innerHeight)
+            && box.left >= 0 && box.right <= window.innerWidth;
+        }),
+        small: visible("header.topbar :is(a, button), .community-mobile-nav :is(a, button), .chat-feeds a, .tray :is(a, button)").filter((element) => {
           const box = element.getBoundingClientRect();
           return box.width < 43.9 || box.height < 43.9;
         }).map((element) => element.getAttribute("aria-label") ?? element.textContent),
@@ -54,9 +71,11 @@ async function inspect(page: Page) {
   };
 }
 
-const sound = (wayOut: "back" | "community" | "brand") => ({ shown: true, waysOut: [wayOut], backInPage: 0, height: 52, small: [], overflow: 0 });
+const sound = (wayOut: "back" | "community" | "brand") => ({
+  shown: true, waysOut: [wayOut], backInPage: 0, height: 52, singleFeature: true, singleTray: true, trayClearsBar: true, small: [], overflow: 0,
+});
 
-test("on a phone every page has one way out in its bar, and every page with a parent names it", async ({ page, browser }) => {
+test("at 320px every page fits with one title, one way out, and room for its actions", async ({ page, browser }) => {
   test.setTimeout(240_000);
   await page.setViewportSize({ width: 320, height: 700 });
   await page.goto("/sign-in");
@@ -130,6 +149,7 @@ test("on a phone every page has one way out in its bar, and every page with a pa
       expect(address, "every route parameter has real data here").not.toContain("$");
       await test.step(path, async () => {
         await page.goto(address);
+        if (pagesWithTrays.includes(path)) await expect(page.locator("main .tray")).toBeVisible();
         const wayOut = placePages.includes(path) ? "community" : brandPages.includes(path) ? "brand" : "back";
         expect.soft(await inspect(page), path).toEqual(sound(wayOut));
       });

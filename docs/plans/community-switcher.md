@@ -61,11 +61,10 @@ Design decisions made with the slice:
 - The list reuses `GET /api/me/communities`.
 - The counts now come from `GET /api/me/communities/overview`, added by
   [Mobile redesign Slice 10](mobile-redesign.md#slice-10-your-communities-and-switcher-details)
-  under the same access rules. It supersedes the route below, which stays for
-  tabs that are still open.
-- Add `GET /api/me/communities/unread`, which returns the slug and unread total
-  for each of the caller's active memberships that has unread messages. The
-  server derives the scope from the session. Counts reuse Chat's read
+  under the same access rules. The
+  [final cleanup](mobile-redesign.md#slice-17-retire-the-old-patterns)
+  removes the earlier unread-only endpoint.
+- The server derives the scope from the session. Counts reuse Chat's read
   positions, history floors, and the exclusion of the member's own and removed
   messages. Reading the counts leaves read positions alone.
 - The response carries no message content, names, or other members' data. It

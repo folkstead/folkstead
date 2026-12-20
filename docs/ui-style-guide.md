@@ -13,7 +13,8 @@ sees. Token values live in `libs/ui/src/tokens.css` and shared controls live in
   community mark, the eyebrow, and one feature surface carry it too.
 - Titles are ink (`foreground`), also when they link. Show that a title links
   with its card or row and with an underline on hover and focus.
-- Name a section with a small label, not a heading with an icon.
+- Use a small section label for sections named by the product. Member-written
+  headings retain their own text and styling.
 - Keep chrome quiet. Navigation and account controls use text and spacing, not
   boxes. Content carries the emphasis.
 - Prefer one clear action to several equal ones. A view or panel has at most
@@ -97,8 +98,8 @@ face for page titles, display lines, date tiles, and mark initials only. Use wei
   is an item title on one line, with an ellipsis when it is too long, and the
   lines under it are metadata. On Home and Meetups, use a section label for
   the category `h2` and the event title for the `h3`. Home uses Display for
-  the greeting, featured type for the event on the tinted surface, and item
-  title for the next meetup when an invitation has the feature surface.
+  the greeting. Use featured type for the first Meetup that needs a reply, or
+  for Next Meetup on Home when it has the feature surface.
 - Keep prose under about 65 characters per line.
 - Do not transform the case of names or content supplied by members or owners.
   A section label and a notice status are uppercased by CSS, so write them in
@@ -155,7 +156,7 @@ face for page titles, display lines, date tiles, and mark initials only. Use wei
 | --- | --- | --- |
 | Canvas | The page | `background`, no edge |
 | Panel | A group read together | `card`, hairline edge, `--elevation-1`, 16px radius |
-| Feature surface | The most urgent thing on the page: the next event on Home and Meetups, or the Highlight inside the Appearance preview | `.featured-surface`: `secondary`, hairline `primary` edge at 18%, 22px radius, no shadow |
+| Feature surface | The first Meetup that needs a reply, Next Meetup on Home when there is no reply card, the Your Week preview on Your Communities, or the Highlight inside the Appearance sample | `.featured-surface`: `secondary`, hairline `primary` edge at 18%, 22px radius, no shadow |
 | Preview container | Sign-in, community previews and the outer Appearance sample | 3px `primary` top edge, no shadow. Use `secondary` except in Appearance, where the sample uses the selected mode's `background`. |
 | Inset | A sub-group inside a panel | `muted` or `secondary`, 10px radius, no edge |
 | Notice | A change or a decision the member should not miss | With a status label, an open row with no surface. A `danger` confirmation has `destructive-surface`, a hairline tone edge, and 16px radius. An update notice that floats over the page has `card` and `--elevation-2`. |
@@ -232,11 +233,17 @@ need the same thing.
 - **Page actions.** Declare a page's actions once, as data, with `actions` on
   `PageHeader`: a label, an icon, and a link or a handler. They are buttons
   beside the title. On a phone page with a way back they move into the bar:
-  one is an icon button, and several go in a More actions menu. Mark refresh
-  `quiet`, and pass `pending` so the spinner takes the icon's place.
+  one is an icon button, and several go in a More actions menu. Set `inMenu`
+  when a single action belongs in that menu. Mark refresh `quiet`, and pass
+  `pending` so the spinner takes the icon's place. On the Messages list,
+  New message is a place-bar action on phones and stays beside the
+  conversation list heading on wider screens.
 - **Page header.** Use `PageHeader` on every page. It draws the masthead: the
   community's `secondary` fading into the canvas, with an optional eyebrow, the
-  title in the Display role, and an optional one-sentence description. Pass
+  title in the Display role, and an optional one-sentence description. Use
+  `headline` when a greeting or section heading stands in for the title on
+  screen. The title stays available as the single `h1` and supplies the title
+  in the detail bar. Pass
   `plain`, which drops the tint, when the page is a job: create and edit forms,
   account pages, Admin, sign-in, and errors. On a community page the eyebrow is
   the community name; phones show it only on pages whose bar has the way back.
@@ -367,8 +374,9 @@ need the same thing.
   belongs to one page of one community, so close it when either changes.
 - **Trays.** Use `Tray` from `@folkstead/ui/tray` for the page's one decision,
   such as a reply or the submit of a form. On phones it floats above the bottom
-  bar. On wider screens, and while the on-screen keyboard is open, it is a panel
-  in the page. Render at most one, right after the facts it asks about, so
+  bar. It returns to the page flow while the on-screen keyboard is open. On
+  wider screens it is an inline panel, with the sticky `SaveBar` used for
+  persisted settings. Render at most one, right after the facts it asks about, so
   assistive technology meets it there. Give it a `label` that names the
   decision. It keeps room for itself at the end of the page, when focus scrolls,
   and under the toast, above the bottom bar or the home indicator, so never add
@@ -531,6 +539,9 @@ need the same thing.
   - Show "Your name here is…" on every row when the member's names differ
     between communities, and on none when they match.
   - When those details cannot be loaded, keep the rows and their links.
+- On the Communities Dashboard, group Upcoming and Needs Reply within one
+  agenda and give Unread one row per community. On phones Unread has its own
+  view. On wider screens it sits beside the agenda.
 - Keep content and control positions stable during background refreshes.
   Show an empty state after a successful load returns no items.
 

@@ -405,3 +405,17 @@ at `129cfe1` for the [mobile redesign](mobile-redesign.md), Slice 12.
 
 Verify with the `chat-conversation` and `direct-messages` journeys and at 390px:
 open Announcements with two unread posts, scroll, then leave and come back.
+
+## Cross-Screen Shell Review
+
+[Mobile redesign, Slice 17](mobile-redesign.md#slice-17-retire-the-old-patterns)
+compares the phone shell with Virtue Crew at `129cfe1`. Virtue Crew keeps
+the route labels and selected destination visible in a pinned bottom bar.
+Folkstead carries that forward and reserves room above the bottom bar for the
+page's action tray. The place bar includes a community switcher for members
+who belong to several communities. Detail pages use the available width for
+their parent link and actions. The More sheet follows community navigation
+and access rules for the remaining destinations.
+
+- [Virtue Crew phone header and tab bar](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/client/src/styles.css#L2065-L2099)
+- [Folkstead route and target journey](../../apps/web-e2e/src/page-bars.spec.ts)

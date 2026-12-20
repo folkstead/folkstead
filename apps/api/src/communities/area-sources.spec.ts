@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { expect, it } from "vitest";
 import { chatUnreadSummarySchema } from "#chat/contracts";
-import { communityHomeSchema, communityUnreadTotalsSchema } from "#communities/contracts";
+import { communityHomeSchema, communitiesOverviewSchema } from "#communities/contracts";
 import { communityAreas } from "#contracts/areas";
 import { meetupPrioritiesSchema } from "../../../../libs/contracts/src/meetup.js";
 import { communitySchema } from "../../../../libs/contracts/src/community.js";
@@ -24,7 +24,7 @@ it("serves Home from the registered Meetups and Chat sources, in area order", as
     expect(home.areas.map((area) => area.id)).toEqual(["meetups", "chat"]);
     expect(meetupPrioritiesSchema.parse(home.areas[0]?.data)).toEqual({ nextConfirmed: null, needsReply: [], needsReplyTotal: 0, changeNotices: [] });
     expect(chatUnreadSummarySchema.parse(home.areas[1]?.data)).toEqual({ announcements: 0, community: 0 });
-    expect(communityUnreadTotalsSchema.parse(await (await app.request("/api/me/communities/unread", { cookie })).json())).toEqual([]);
+    expect(communitiesOverviewSchema.parse(await (await app.request("/api/me/communities/overview", { cookie })).json())).toEqual([{ communityId: id, unread: 0, needsReply: 0, nextStartAt: null }]);
   } finally {
     await app.close();
   }

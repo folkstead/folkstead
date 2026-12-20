@@ -5,8 +5,7 @@ import { afterAll, afterEach, beforeAll, expect, it, vi } from "vitest";
 import { chatMessageSchema, chatPageSchema, chatPhotoUploadSchema } from "../../../../libs/contracts/src/chat.js";
 import { meetupDetailSchema, meetupWriteResultSchema } from "../../../../libs/contracts/src/meetup.js";
 import { chatPinsPageSchema, chatReportDetailSchema, chatReportReceiptSchema, chatSearchPageSchema, chatUnreadSummarySchema, staffChatReportListSchema } from "#chat/contracts";
-import { communitiesDashboardSchema, communityUnreadTotalsSchema } from "#communities/contracts";
-import { community } from "#platform/api/schema";
+import { communitiesDashboardSchema, communitiesOverviewSchema } from "#communities/contracts";
 import { chatMessage, meetupRsvp } from "../db/schema.js";
 import { mondayAfternoon, optInToCall, profileBadges } from "../testing/community-world.js";
 import { openDirectFixture } from "../testing/direct-messages.js";
@@ -69,17 +68,16 @@ it("hides Announcements and its posts everywhere while off, in that community on
   const reportId = chatReportReceiptSchema.parse(await reported.json()).id;
   const unread = async (id: string) => chatUnreadSummarySchema.parse(await (await call("alice", `/api/communities/${id}/chat/unread`)).json());
   const totals = async () => {
-    const response = await call("alice", "/api/me/communities/unread");
+    const response = await call("alice", "/api/me/communities/overview");
     expect(response.status).toBe(200);
-    return communityUnreadTotalsSchema.parse(await response.json());
+    return communitiesOverviewSchema.parse(await response.json());
   };
   const dashboard = async () => communitiesDashboardSchema.parse(await (await call("alice", "/api/me/communities/dashboard")).json()).unreadAnnouncements
     .map(({ communityId }) => communityId);
   const search = async () => chatSearchPageSchema.parse(await (await call("alice", `/api/communities/${a}/chat/search?q=news`)).json()).items.map(({ id }) => id);
   const before = await unread(a);
   expect(before.announcements).toBeGreaterThanOrEqual(1);
-  const slug = f.app.db.select({ slug: community.slug }).from(community).where(eq(community.id, a)).get()?.slug;
-  const totalOf = async () => (await totals()).find(({ communitySlug }) => communitySlug === slug)?.unread ?? 0;
+  const totalOf = async () => (await totals()).find(({ communityId }) => communityId === a)?.unread ?? 0;
   const totalBefore = await totalOf();
   expect(await dashboard()).toEqual(expect.arrayContaining([a, b]));
   expect(await search()).toEqual(expect.arrayContaining([first.id, second.id]));

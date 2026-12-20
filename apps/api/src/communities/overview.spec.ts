@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, expect, it } from "vitest";
-import { communitiesDashboardSchema, communitiesOverviewSchema, communityUnreadTotalsSchema, dashboardMeetupLimit } from "#communities/contracts";
+import { communitiesDashboardSchema, communitiesOverviewSchema, dashboardMeetupLimit } from "#communities/contracts";
 import { directMessageBlocks } from "#direct-messages/api";
 import { communitySchema } from "../../../../libs/contracts/src/community.js";
 import { meetup, meetupRsvp, meetupSeries } from "../db/schema.js";
@@ -188,7 +188,7 @@ it("counts a series once, by its next date, even for the organizer", async () =>
   setStatus(group, "viewer", "revoked");
 });
 
-it("agrees with the dashboard's total past its limit, and with the unread totals older tabs read", async () => {
+it("agrees with the dashboard's total past its limit, and counts unread by community", async () => {
   const full = await createCommunity("Full", ["viewer"]);
   const small = await createCommunity("Small", ["viewer"]);
   for (let offset = 0; offset <= dashboardMeetupLimit; offset += 1) plan(full, "owner", "proposed", offset);
@@ -200,6 +200,6 @@ it("agrees with the dashboard's total past its limit, and with the unread totals
   expect(dashboard.needsReply).toHaveLength(dashboardMeetupLimit);
   expect(sum(rows)).toBe(dashboardMeetupLimit + 2);
   expect(dashboard.needsReplyTotal).toBe(sum(rows));
-  const unread = communityUnreadTotalsSchema.parse(await (await app.request("/api/me/communities/unread", { cookie: cookie("viewer") })).json());
-  expect(unread.map(({ unread: count }) => count)).toEqual(rows.filter(({ unread: count }) => count > 0).map(({ unread: count }) => count));
+  expect(of(small)?.unread).toBe(1);
+  expect(of(full)?.unread).toBe(0);
 });
