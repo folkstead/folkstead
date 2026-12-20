@@ -1,6 +1,6 @@
 # Mobile follow-ups
 
-**Status:** proposed
+**Status:** active
 
 Proposed Dec 20, 2026, after the [phone critique](mobile-critique-findings.md).
 The [mobile redesign](mobile-redesign.md) shipped Slices 1–17. Its proposals
@@ -32,6 +32,24 @@ One answer changed during capture, so compare equivalent states.
 3. **Dec 20, 2026.** Profile opens the member view with an Edit action.
 4. **Dec 20, 2026.** Keep direct links for Propose, Quick Invites, Find a
    Time and Activity Ideas. Use consistent names. No combined creation sheet.
+
+5. Use the first four eligible destinations before More on phones and in
+   the Admin member preview. Keep Help under More. [PR #435](https://github.com/folkstead/folkstead/pull/435)
+6. Use the shared grouped Agenda and its matching loading skeleton for
+   dense phone lists. Give titles the full width beside aligned local times.
+   Place the status beside supporting text or below it when space is tight.
+   [PR #436](https://github.com/folkstead/folkstead/pull/436)
+7. Count unanswered future proposals in Needs reply totals. Show the
+   viewer's active change notice and reply state on the Meetup page,
+   including on direct visits. [PR #442](https://github.com/folkstead/folkstead/pull/442)
+8. Reuse `ReplyControl` for Meetup invitations. Give unanswered choices
+   equal emphasis. Mark the saved answer in Change, including in forced
+   colors. [PR #439](https://github.com/folkstead/folkstead/pull/439)
+9. Keep inline actions outside an agenda row's detail link. When the
+   dashboard tab hides, discard rendered community data and unsent
+   choices. Restore saved replies only after fresh authorization. Never
+   automatically resend an interrupted operation.
+   [PR #444](https://github.com/folkstead/folkstead/pull/444)
 
 Keep the Dec 19 [reply wording and undo rules](mobile-redesign.md#proposed-defaults),
 including Reply, Going, Maybe, Can’t go and Organizing on chips and “You’re going”,
