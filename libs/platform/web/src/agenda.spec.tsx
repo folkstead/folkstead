@@ -59,6 +59,19 @@ it("puts the time, the title and one supporting line in one link, in that order"
   expect(container.querySelector(".calendar-tile")).toBeNull();
 });
 
+it("groups midnight under its new local day and prints the full date for series", () => {
+  render(<Agenda fullDates rows={[
+    row("1", local(2026, 11, 31, 23, 59)),
+    row("2", local(2027, 0, 1, 0, 0)),
+  ]} />);
+  expect(Array.from(container.querySelectorAll("h3"), ({ textContent }) => textContent)).toEqual([
+    "Thursday Dec 31, 2026", "Friday Jan 1, 2027",
+  ]);
+  expect(Array.from(container.querySelectorAll("time"), ({ textContent }) => textContent?.replace(/\s/g, " "))).toEqual([
+    "11:59 PM", "12:00 AM",
+  ]);
+});
+
 it("shows a community's logo in its mark, and no supporting line when there is nothing to say", () => {
   render(<Agenda rows={[row("1", local(2026, 11, 19, 18, 30), { community: { ...community, hasLogo: true, logoVersion: "0123456789abcdef" } }), row("2", local(2026, 11, 19, 19, 0))]} />);
   expect(container.querySelector("img.mark")?.getAttribute("src")).toBe(`/api/communities/${community.id}/logo?v=0123456789abcdef`);

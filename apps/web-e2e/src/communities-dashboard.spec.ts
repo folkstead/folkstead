@@ -122,6 +122,10 @@ test("opens the private dashboard, recovers from failed refreshes and discards a
   await expect(link.locator(".community-mark .mark")).toHaveText("D");
   await expect(link.locator(".chip")).toHaveText("Organizing");
   await expect(link).toHaveAccessibleName(/^7:00.PM Garden planning Dashboard Garden Organizing$/);
+  const titleBox = await link.locator(".item-title").boundingBox();
+  const statusBox = await link.locator(".chip").boundingBox();
+  expect(titleBox && statusBox && titleBox.y + titleBox.height <= statusBox.y).toBe(true);
+  await expect(link.locator("time > small")).toHaveCSS("display", "inline-block");
   await expect(page.getByText("1 meetup coming up", { exact: true })).toBeVisible();
   await expect(link).toHaveAttribute("href", `/c/${slug}/meetups/${id}`);
   await link.press("Enter");

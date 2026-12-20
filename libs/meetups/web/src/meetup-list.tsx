@@ -23,7 +23,7 @@ import type { MeetupPage, MeetupView } from "./resource";
 
 function agendaRow(meetup: MeetupListSummary, slug: string, notice: MeetupChangeNotice | undefined, view: MeetupView, now: number): AgendaRow {
   const newTime = notice?.change.kind === "updated" && notice.change.fields.includes("start");
-  const whenChanged = newTime ? "New time" : undefined;
+  const whenChanged = newTime ? "New\u00a0time" : undefined;
   const unconfirmed = meetup.status === "proposed" && view === "past";
   const needsReply = meetup.status === "proposed" && view === "upcoming" && Date.parse(meetup.startAt) > now &&
     (!meetup.viewerIsOrganizer || !!meetup.seriesId);

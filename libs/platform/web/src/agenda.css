@@ -23,3 +23,30 @@
 @container (max-width: 19rem) {
   .agenda-rows > li > a > .chip { grid-column: 2; justify-self: start; margin-top: var(--space-1); }
 }
+
+@media (max-width: 620px) {
+  .agenda { gap: var(--space-3); }
+  .agenda-day > :is(h3, h4, .agenda-heading) { margin-bottom: var(--space-1); }
+  .agenda-day .agenda-rows > li > a {
+    grid-template-columns: 3.75rem minmax(0, 1fr) auto;
+    align-items: center;
+    column-gap: var(--space-2);
+    row-gap: 2px;
+    min-height: 44px;
+    padding: var(--space-2) 10px;
+  }
+  .agenda-day .agenda-time { grid-row: 1; align-self: start; }
+  .agenda-day .agenda-time > small { display: inline-block; }
+  .agenda-day .agenda-time > .skeleton + small { margin-inline-start: .25em; }
+  .agenda-day .agenda-rows > li > a > .agenda-body { display: contents; }
+  .agenda-day .item-title { grid-area: 1 / 2 / 2 / -1; }
+  .agenda-day .agenda-support { grid-area: 2 / 2; }
+  .agenda-day .agenda-rows > li > a:not(:has(> .chip)) .agenda-support { grid-column-end: -1; }
+  .agenda-day .agenda-rows > li > a > .chip { grid-area: 2 / 3; justify-self: start; margin-top: 0; }
+  .agenda-day .agenda-rows > li > a:not(:has(.agenda-support)) > .chip { grid-column: 2 / -1; }
+
+  @container (max-width: 18rem) {
+    .agenda-day .agenda-support { grid-column-end: -1; }
+    .agenda-day .agenda-rows > li > a:has(.agenda-support) > .chip { grid-area: 3 / 2 / 4 / -1; }
+  }
+}
