@@ -22,7 +22,7 @@ it("serves Home from the registered Meetups and Chat sources, in area order", as
     expect(response.status).toBe(200);
     const home = communityHomeSchema.parse(await response.json());
     expect(home.areas.map((area) => area.id)).toEqual(["meetups", "chat"]);
-    expect(meetupPrioritiesSchema.parse(home.areas[0]?.data)).toEqual({ nextConfirmed: null, needsReply: [], changeNotices: [] });
+    expect(meetupPrioritiesSchema.parse(home.areas[0]?.data)).toEqual({ nextConfirmed: null, needsReply: [], needsReplyTotal: 0, changeNotices: [] });
     expect(chatUnreadSummarySchema.parse(home.areas[1]?.data)).toEqual({ announcements: 0, community: 0 });
     expect(communityUnreadTotalsSchema.parse(await (await app.request("/api/me/communities/unread", { cookie })).json())).toEqual([]);
   } finally {
