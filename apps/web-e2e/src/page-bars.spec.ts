@@ -77,7 +77,7 @@ async function openWithLoadedMeetup(page: Page, address: string, api: string, me
   const release = Promise.withResolvers<void>();
   const hold = async (route: Route) => {
     await release.promise;
-    await route.continue();
+    await route.fallback();
   };
   await page.route(api, hold);
   const requested = page.waitForRequest(api, { timeout: 10_000 });
@@ -87,10 +87,10 @@ async function openWithLoadedMeetup(page: Page, address: string, api: string, me
     await expect(meetup).toHaveCount(0);
   } finally {
     release.resolve();
-    await page.unroute(api, hold);
     await opening;
   }
   await expect(meetup).toBeVisible();
+  await page.unroute(api, hold);
 }
 
 const sound = (wayOut: "back" | "community" | "brand") => ({
