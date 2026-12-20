@@ -248,7 +248,7 @@ export class ChatService {
         .where(unreadWhere).orderBy(asc(chatMessage.sequence)).limit(1).get()?.sequence ?? null;
       const unreadCount = tx.select({ value: count() }).from(chatMessage).where(unreadWhere).get()?.value ?? 0;
       let rows: Array<typeof chatMessage.$inferSelect>;
-      if (query.around || (query.beforeSequence === undefined && query.afterSequence === undefined && firstUnreadSequence !== null)) {
+      if (query.around || (!query.newest && query.beforeSequence === undefined && query.afterSequence === undefined && firstUnreadSequence !== null)) {
         const around = query.around
           ? tx.select({ sequence: chatMessage.sequence }).from(chatMessage).where(and(
               eq(chatMessage.communityId, communityId), eq(chatMessage.feed, feed), eq(chatMessage.id, query.around), listed(floors, features),

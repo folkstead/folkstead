@@ -61,7 +61,7 @@ for (const { name, viewport } of widths) {
     await member.goto(`/c/${slug}/chat/messages/new`);
     await member.getByLabel("Find a member").fill("owner");
     await member.getByRole("button", { name: "Garden owner" }).click();
-    await expect(member.getByRole("heading", { name: "Garden owner", level: 2 })).toBeVisible();
+    await expect(member.getByRole("heading", { name: "Garden owner", exact: true })).toBeVisible();
     const conversationUrl = new URL(member.url()).pathname;
     await member.getByRole("button", { name: "Chat actions", exact: true }).click();
     await expect(member.getByRole("button", { name: "Add a photo", exact: true })).toBeVisible();

@@ -103,7 +103,7 @@ test("Home shows this community's unread feeds, leaves read positions alone, and
 
   await rows.announcements.press("Enter");
   await expect(member).toHaveURL(new RegExp(`/c/${garden.slug}/chat/announcements$`));
-  await expect(member.getByRole("separator", { name: "New messages", exact: true })).toBeVisible();
+  await expect(member.getByText("Unread", { exact: true })).toHaveCount(2);
   await expect(member.getByText("Second garden announcement", { exact: true })).toBeVisible();
   await expect.poll(() => memberGarden.position("announcements")).toBe(lastAnnouncement.sequence);
   await member.getByRole("link", { name: "Home", exact: true }).click();

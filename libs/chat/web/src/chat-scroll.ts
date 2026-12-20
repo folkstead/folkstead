@@ -13,10 +13,14 @@ type Anchor = { id?: string; offset: number };
  * scrolls smoothly (instantly under reduced motion); a reader who scrolls up stops following and keeps their place when
  * messages arrive, load, or resize. Attach `timeline` to the scrolling element and `content` to its single child, spread
  * `handlers` on the scroller, and call `captureAnchor()` just before every change to the rendered messages.
+ *
+ * With `newestFirst` the latest message is at the top. It opens there, and `following` says the reader is there, but
+ * an arrival never moves them: it joins above what they see. Only the member's own post takes them to the top.
  */
-export function useChatScroll({ messages, pending, contextMessageId, firstUnreadSequence, hasNewer, loadNewer }: {
+export function useChatScroll({ newestFirst, messages, pending, contextMessageId, firstUnreadSequence, hasNewer, loadNewer }: {
+  newestFirst: boolean;
   messages: ChatMessage[];
-  /** Anything else rendered at the end of the timeline (for example an unsent message); a change re-pins the bottom. */
+  /** Anything else rendered at the latest end of the timeline (for example an unsent message); a change re-pins that end. */
   pending: unknown;
   contextMessageId: string | undefined;
   firstUnreadSequence: number | null;
@@ -44,7 +48,16 @@ export function useChatScroll({ messages, pending, contextMessageId, firstUnread
 
   function followLatest(value: boolean) {
     follow.current = value;
-    setFollowing(value);
+    // Newest first, only the place on screen says whether the reader is at the latest post.
+    if (value || !newestFirst) setFollowing(value);
+  }
+
+  const atLatest = (host: HTMLElement) => (newestFirst ? host.scrollTop : host.scrollHeight - host.clientHeight - host.scrollTop) <= 2;
+
+  /** After the reader or a change moved the timeline: whether they are at its latest end. */
+  function noticePlace(host: HTMLElement) {
+    follow.current = !newestFirst && atLatest(host);
+    setFollowing(atLatest(host));
   }
 
   /** What stays still in a row: its body, because the name line above that comes and goes as the row joins or leaves a group. */
@@ -65,8 +78,13 @@ export function useChatScroll({ messages, pending, contextMessageId, firstUnread
     lastScroll.current = { top: host.scrollTop, height: host.scrollHeight, viewport: host.clientHeight };
   }
 
-  function scrollToBottom(host: HTMLElement, smooth = false) {
+  function scrollToLatest(host: HTMLElement, smooth = false) {
     smoothTarget.current = null;
+    if (newestFirst) {
+      host.scrollTop = 0;
+      recordScroll(host);
+      return;
+    }
     const bottom = host.scrollHeight - host.clientHeight;
     if (smooth && bottom - host.scrollTop > 2 && !prefersReducedMotion()) {
       smoothTarget.current = bottom;
@@ -83,34 +101,34 @@ export function useChatScroll({ messages, pending, contextMessageId, firstUnread
     recordScroll(host);
   }
 
-  /** The viewport or content changed size: keep the bottom pinned while following, else keep the first visible message steady. */
+  /** The viewport or content changed size: keep the latest end pinned while following, else keep the first visible message steady. */
   function settle(host: HTMLElement) {
-    if (follow.current) scrollToBottom(host);
+    if (follow.current) scrollToLatest(host);
     else if (viewAnchor.current) restoreOffset(host, viewAnchor.current);
     else recordScroll(host);
   }
 
-  /** Remember where the reader is, so the next change to the messages keeps that place (or the bottom, while following). */
+  /** Remember where the reader is, so the next change to the messages keeps that place (or the latest end, while following). */
   function captureAnchor() {
     const host = timeline.current;
     if (!host) return;
     pendingAnchor.current = { ...firstVisible(host), bottom: follow.current };
   }
 
-  // The first position: a linked message or the first unread message centered, otherwise the bottom.
+  // The first position: a linked message or the first unread message centered, otherwise the latest end. Newest first opens at the top, where the unread posts are.
   useLayoutEffect(() => {
     if (positioned.current) return;
     positioned.current = true;
     const host = timeline.current;
     const target = contextMessageId
       ? document.getElementById("message-" + contextMessageId)
-      : firstUnreadSequence === null ? null : host?.querySelector<HTMLElement>(`[data-sequence="${firstUnreadSequence}"]`);
+      : newestFirst || firstUnreadSequence === null ? null : host?.querySelector<HTMLElement>(`[data-sequence="${firstUnreadSequence}"]`);
     if (target && "scrollIntoView" in target) {
       target.scrollIntoView({ block: "center", behavior: "instant" });
       if (contextMessageId) target.focus({ preventScroll: true });
-    } else if (host) host.scrollTop = host.scrollHeight;
+    } else if (host) host.scrollTop = newestFirst ? 0 : host.scrollHeight;
     if (host) {
-      followLatest(host.scrollHeight - host.clientHeight - host.scrollTop <= 2);
+      noticePlace(host);
       recordScroll(host);
       rememberView(host);
     }
@@ -125,12 +143,14 @@ export function useChatScroll({ messages, pending, contextMessageId, firstUnread
     pendingAnchor.current = undefined;
     if (anchor.bottom) {
       const oneNew = messages.length === before.length + 1 && messages.at(-1)?.id !== before.at(-1)?.id;
-      scrollToBottom(host, oneNew);
+      scrollToLatest(host, oneNew);
     } else {
       restoreOffset(host, anchor);
-      // Content that doesn't overflow leaves the reader at the bottom, so they are still following.
-      if (!follow.current && host.scrollHeight - host.clientHeight - host.scrollTop <= 2) followLatest(true);
+      // Content that doesn't overflow leaves the reader at the latest end, so they are still following.
+      if (newestFirst || atLatest(host)) noticePlace(host);
     }
+    // Newest first, the top is held only until the member's own post is in place.
+    if (newestFirst && !pending) follow.current = false;
     rememberView(host);
   }, [messages, pending]);
 
@@ -138,7 +158,10 @@ export function useChatScroll({ messages, pending, contextMessageId, firstUnread
   useLayoutEffect(() => {
     const host = timeline.current;
     if (!jumpRequest || !host) return;
-    scrollToBottom(host);
+    scrollToLatest(host);
+    if (newestFirst) follow.current = false;
+    // The scroll event that follows finds nothing new, so the new place is remembered here.
+    rememberView(host);
     host.focus({ preventScroll: true });
   }, [jumpRequest]);
 
@@ -161,8 +184,8 @@ export function useChatScroll({ messages, pending, contextMessageId, firstUnread
     followLatest(false);
   }
 
-  /** Load any newer window, then go to the bottom and resume following. */
-  async function jumpToBottom() {
+  /** Load any newer window, then go to the latest end and resume following. */
+  async function jumpToLatest() {
     if (hasNewer()) await loadNewer();
     if (!mounted.current || hasNewer()) return;
     followLatest(true);
@@ -182,7 +205,7 @@ export function useChatScroll({ messages, pending, contextMessageId, firstUnread
       }
       if (top === previous.top) return;
       recordScroll(host);
-      if (smoothTarget.current === null) followLatest(height - viewport - top <= 2);
+      if (smoothTarget.current === null) noticePlace(host);
       else if (top < previous.top) interruptSmooth(host);
       else if (top >= smoothTarget.current - 2) smoothTarget.current = null;
       rememberView(host);
@@ -194,18 +217,23 @@ export function useChatScroll({ messages, pending, contextMessageId, firstUnread
       const host = event.currentTarget;
       if (event.target !== host) return;
       if (event.key === "ArrowUp" || event.key === "PageUp") interruptSmooth(host);
-      if (event.key === "End") {
+      if (event.key === (newestFirst ? "Home" : "End")) {
         event.preventDefault();
-        void jumpToBottom();
-      } else if (event.key === "Home") {
+        void jumpToLatest();
+      } else if (event.key === "Home" || event.key === "End") {
         event.preventDefault();
-        followLatest(host.scrollHeight <= host.clientHeight);
-        host.scrollTop = 0;
+        host.scrollTop = newestFirst ? host.scrollHeight : 0;
+        noticePlace(host);
         recordScroll(host);
         rememberView(host);
       }
     },
   };
 
-  return { timeline, content, following, follow, followLatest, captureAnchor, jumpToBottom, handlers };
+  /** The message at the top of the view. */
+  function visibleMessageId() {
+    return timeline.current ? firstVisible(timeline.current).id?.replace(/^message-/, "") : undefined;
+  }
+
+  return { timeline, content, following, followLatest, captureAnchor, jumpToLatest, visibleMessageId, handlers };
 }

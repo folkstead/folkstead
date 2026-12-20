@@ -17,7 +17,7 @@
   /* The feed page: the tabs join the place bar as one tinted band, and the panel runs to the screen edges. */
   .shell:has(.chat-page:not(.chat-search-page)) .topbar[data-bar] { background: var(--secondary); box-shadow: none; }
   .chat-page:not(.chat-search-page) .chat-workspace { gap: 0; margin: calc(-1 * var(--main-start)) calc(-1 * var(--shell-end)) 0 calc(-1 * var(--shell-start)); }
-  .chat-page:not(.chat-search-page) .chat-feeds { --badge-behind: var(--secondary); align-self: stretch; display: flex; flex-direction: row; gap: clamp(8px, 12vw - 29px, 18px); padding-inline: max(14px, env(safe-area-inset-left)) max(8px, env(safe-area-inset-right)); border-color: color-mix(in srgb, var(--primary) 14%, var(--border)); background: var(--secondary); }
+  .chat-page:not(.chat-search-page) .chat-feeds { --badge-behind: var(--secondary); align-self: stretch; display: flex; flex-direction: row; gap: clamp(5px, 18.5vw - 54px, 18px); padding-inline: max(14px, env(safe-area-inset-left)) max(8px, env(safe-area-inset-right)); border-color: color-mix(in srgb, var(--primary) 14%, var(--border)); background: var(--secondary); }
   .chat-page:not(.chat-search-page) .chat-feeds a { flex: 0 1 auto; gap: 4px; min-width: 0; margin-bottom: -1px; padding-inline: 0; color: var(--muted-foreground); font-size: clamp(.75rem, 3.85vw, .9375rem); font-weight: 600; }
   .chat-page:not(.chat-search-page) .chat-feeds a[aria-current="page"] { --badge-behind: var(--secondary); color: var(--foreground); }
   .chat-page:not(.chat-search-page) .chat-feeds a:focus-visible { outline-offset: -3px; }
@@ -38,17 +38,19 @@
   .chat-feeds .chat-messages-tab { display: inline-flex; }
   .chat-dm-group { display: none; }
   .chat-new-message { display: none; }
-  .chat-dm-list { display: block; flex: 1; overflow-y: auto; }
-  .chat-dm-list .chat-dm-link:focus-visible { outline-offset: -3px; }
-  .chat-dm-list > .hint, .chat-dm-list > .row { padding: var(--space-4) 14px; margin: 0; }
+  /* The list of people: a section label over a card of rows. */
+  .chat-page[data-thread="direct-list"] .chat-header > h2 { position: static; width: auto; height: auto; margin: 0; padding: var(--space-4) 22px 0; overflow: visible; clip-path: none; color: var(--muted-foreground); font: var(--type-section-label-weight) var(--type-section-label-size)/var(--type-section-label-line) var(--font-sans); letter-spacing: .08em; text-transform: uppercase; }
+  .chat-dm-list { display: block; flex: 1; padding: var(--space-2) 14px var(--space-4); overflow-y: auto; }
+  .chat-dm-list > :is(.hint:not(.chat-foot), .row) { margin: 0; padding: var(--space-2) var(--space-2); }
   .chat-dm-choose { display: none; }
-  /* A conversation or the picker runs full width: a row with the way back takes the tabs' place in the band. */
-  .chat-page:is([data-thread="direct"], [data-thread="direct-new"]) .chat-header { border-bottom: 1px solid color-mix(in srgb, var(--primary) 14%, var(--border)); background: var(--secondary); }
-  .chat-page[data-thread="direct"] .chat-feeds, .chat-page[data-thread="direct-new"] .chat-feeds { display: none; }
-  .chat-page[data-thread="direct"] .chat-header > h2, .chat-page[data-thread="direct-new"] .chat-header > h2 { position: static; width: auto; height: auto; margin: 0; padding-block: 8px; overflow: visible; clip-path: none; white-space: normal; }
-  .chat-dm-back { display: grid; }
-  .chat-header > .chat-dm-back { margin-inline-start: 4px; }
-  .chat-dm-header-notices { padding-inline: 14px; }
+  /* A conversation and New Message have the detail bar, with the way back and their own name, in place of the tabs. */
+  .chat-page:is([data-thread="direct"], [data-thread="direct-new"]) .chat-feeds { display: none; }
+  .shell:has(.chat-page:is([data-thread="direct"], [data-thread="direct-new"])) .topbar[data-bar] { box-shadow: inset 0 -1px 0 color-mix(in srgb, var(--primary) 14%, var(--border)); }
+  /* Their title waits above the screen, so it counts as scrolled under the bar and the bar always shows it. */
+  .chat-page:is([data-thread="direct"], [data-thread="direct-new"]) > .masthead { inset: auto 0 calc(100% + 1rem); width: auto; margin: 0; height: auto; white-space: normal; }
+  .chat-page:is([data-thread="direct-list"], [data-thread="direct-new"]) .chat-panel { background: var(--background); }
+  .chat-header:empty { display: none; }
+  .chat-dm-header-notices { padding: var(--space-3) 14px; }
   .chat-panel > .chat-dm-notice { margin-inline: 14px; }
   .chat-dm-picker { padding: var(--space-3) 14px; }
 }

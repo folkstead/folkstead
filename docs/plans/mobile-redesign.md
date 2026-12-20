@@ -474,42 +474,25 @@ Rules:
 
 ### Slice 12: Announcements, Messages, and message actions
 
-- **Status:** in progress
+- **Status:** merged in #417
 - **Depends on:** Slice 4, Slice 11
 - **Parity:** C2, C3, C5, C6
-- **Merge:** after testing
+- **Merge:** on green
 
-Picked for a build from merged Plan PR https://github.com/folkstead/folkstead/pull/385 (0c0b346cedaedfb279a6e3b25c0bb537fc4b6956) on
-Dec 19, 2026.
+Announcements are post cards with the newest first and a dot on each post that was unread when the page opened. Messages shows each conversation's last
+line and time, a conversation has the detail bar on phones, and message actions are rows in the shared sheet with Copy text.
 
-Mockup: [Announcements, Messages, and message actions](mockups/mobile-redesign/12.html)
+Rules:
 
-**Outcome** Announcements read like a noticeboard, Messages like a list of people, and message actions use the shared sheet.
-
-**Changes for members** The newest announcement is at the top, Messages shows the last line of each conversation, and you can copy a message's text.
-
-It builds on Slice 11's band and bubbles and Slice 4's sheet. The slice covers:
-
-- Announcements as post cards (default 11) with author, near time, body, reactions, and a dot with "Unread" in text. The author's role is not in the
-  response, so it is not shown. Earlier divides off the posts already read. Those who can post keep the composer at the bottom; others see who posts.
-- Newest first changes how Announcements loads, and only Announcements. Today it opens around the first unread post, so many unread posts can leave
-  the newest unloaded. The message read gains an option for the newest page, and older pages load at the end. Dots, on older pages too, come from the
-  read position the page opened with, which then moves to the newest post seen (default 11). A new post joins at the top without moving the reader,
-  and the jump button goes up. A linked post opens the posts around it in the same order, with newer ones loading above, and as now marks nothing
-  read.
-- Messages rows: avatar, name, last line, near time, and unread or muted, with a New message link. Each conversation gains an optional last message:
-  whose it is, and its first line as plain text or that it was a photo, a poll, or removed. While the community has photos in direct messages off, a
-  photo without text reads "This photo is no longer available.", as it does in the conversation. It goes only to the two participants, never to
-  notifications, Home, or logs.
-- A conversation uses a detail bar with its actions menu.
-- Message actions: an excerpt; the six reactions; then Reply, Edit, Copy text, Copy link, Pin for everyone, Report, and Remove as rows, each only when
-  allowed. Press and hold and the "more" button work as now.
-- Documents: the post card component. Supersede the tile grid in [Community Chat](community-chat.md) Slice 6 and the conversation row in its Slice 5.
-
-**Verify** Extend `chat.spec.tsx` for order, dots, actions by role, more unread posts than one page, older pages, and a linked post, and the direct
-message API spec for who receives the last line, including after removal, a block, and switching photos off. Update `chat`, `direct-messages`,
-`chat-reports`, `notifications`, and `discussion-share`. At 390px two unread dots stay while you scroll and are gone when you return. Hold a message
-at 320px: the sheet opens once, and closing it returns focus to the message.
+- `newest=true` on the message read returns the newest page. Only Announcements asks for it, through `ThreadSource.newestFirst`.
+- Newest first, an arrival never moves the reader. Only their own post or the jump button takes them to the top.
+- Show a message the viewer just sent with `addSent` from `useThreadSync`. It keeps newer messages that are not loaded within reach.
+- Unread dots come from the read position the page opened with. A linked post marks nothing read.
+- A conversation's `lastMessage` goes to its two participants, for the Messages list only. Never put it in notifications, Home, or logs.
+- A thread with `ThreadSource.detail` has the detail bar on phones, with its own title, way back, and actions.
+- A sheet about one thing shows that thing under the title, then its choices as `sheet-rows`. A copy is confirmed by the shared notice, and a failure
+  stays in the sheet.
+- Hidden text inside a clipped line needs a positioned parent, or it widens a phone page.
 
 ### Slice 13: Reply from a Meetup shared in Chat
 

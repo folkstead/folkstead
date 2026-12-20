@@ -23,9 +23,9 @@ export { DirectConversationPage, DirectMessagesPage, NewMessagePage } from "./di
 
 const around = (message: string | undefined) => message ? "?around=" + encodeURIComponent(message) : "";
 
-/** Community Chat or Announcements, from the newest messages or around one message. */
+/** Community Chat from the first unread message, Announcements from the newest, or either around one message. */
 export function loadFeed(communityId: string, feed: ChatFeed, message: string | undefined, signal: AbortSignal) {
-  return api(chatPath(communityId, feed) + "/messages" + around(message), chatPageSchema, { signal }).catch(routeResourceError);
+  return api(chatPath(communityId, feed) + "/messages" + (feed === "announcements" && !message ? "?newest=true" : around(message)), chatPageSchema, { signal }).catch(routeResourceError);
 }
 
 export function loadDailyTips(communityId: string, signal: AbortSignal) {

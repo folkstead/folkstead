@@ -154,7 +154,7 @@ export const helpTopics: readonly HelpTopic[] = [
         id: "how-do-i-block-someone",
         question: "How do I block someone?",
         answer: <>
-          <p>In your direct conversation, open <strong>Conversation actions</strong>, choose <strong>Block</strong> and confirm. Neither of you can send new messages there. Earlier messages and shared posts stay visible. You can <Link to="." activeOptions={{ includeHash: true }} hash="how-do-i-report-a-message">report a message</Link> separately.</p>
+          <p>In your direct conversation, open <strong>More actions</strong>, choose <strong>Block</strong> and confirm. Neither of you can send new messages there. Earlier messages and shared posts stay visible. You can <Link to="." activeOptions={{ includeHash: true }} hash="how-do-i-report-a-message">report a message</Link> separately.</p>
         </>,
       },
       {
@@ -188,7 +188,7 @@ export const helpTopics: readonly HelpTopic[] = [
         id: "why-is-chat-quiet",
         question: "Why is Chat quiet?",
         answer: <>
-          <p>In the account menu, open <strong>Notifications</strong>. Under <strong>Chat Sounds</strong>, choose <strong>On</strong> and try <strong>Play sound</strong>. Keep Folkstead open and tap or click the page. One tab plays the tone. If a direct conversation is muted, open <strong>Conversation actions</strong> and choose <strong>Unmute</strong>.</p>
+          <p>In the account menu, open <strong>Notifications</strong>. Under <strong>Chat Sounds</strong>, choose <strong>On</strong> and try <strong>Play sound</strong>. Keep Folkstead open and tap or click the page. One tab plays the tone. If a direct conversation is muted, open <strong>More actions</strong> and choose <strong>Unmute</strong>.</p>
         </>,
       },
     ],

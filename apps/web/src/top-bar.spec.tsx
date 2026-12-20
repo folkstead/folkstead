@@ -175,7 +175,11 @@ it.each(Object.entries(failures))("offers a way out of every %s page without nam
     for (const path of routes) {
       mockApi((request) => communityLoads && request === "/api/communities/" + first.slug ? Response.json(first) : fail());
       const app = await visitAnother(path);
-      for (let turn = 0; turn < 50 && (app.state.status === "pending" || !container.querySelector("main h1")); turn += 1) {
+      // The first visit also downloads the page's code, which takes real time on a busy machine.
+      const deadline = Date.now() + 10_000;
+      // The community's frame has no page of its own, so only its bar can show.
+      const shown = path === "/c/" + first.slug ? "header :is(a, button)" : "main h1";
+      for (let turn = 0; (turn < 50 && app.state.status === "pending") || (!container.querySelector(shown) && Date.now() < deadline); turn += 1) {
         await act(() => new Promise((resolve) => { setTimeout(resolve, 0); }));
       }
       const wayOut = back() ?? container.querySelector('header :is(.brand, .community-switcher-trigger)');

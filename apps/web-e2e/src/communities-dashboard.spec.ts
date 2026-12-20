@@ -241,7 +241,7 @@ test("retries the whole dashboard once, resumes each feed, and removes links aft
 
     await announcementLink.press("Enter");
     await expect(member).toHaveURL(new RegExp(`/c/${slug}/chat/announcements$`));
-    await expect(member.getByRole("separator", { name: "New messages", exact: true })).toBeVisible();
+    await expect(member.getByText("Unread", { exact: true })).toHaveCount(1);
     await expect(member.getByText("The focus community has an update.", { exact: true })).toBeVisible();
     await expect.poll(async () => chatReadPositionSchema.parse(await (await member.request.get(announcementFeedPath + "/read")).json()).sequence)
       .toBe(announcement.sequence);

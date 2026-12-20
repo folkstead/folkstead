@@ -220,6 +220,27 @@ describe("the Chat rail and conversation list", () => {
     expect(container.querySelector(".chat-search-link")).toBeNull();
   });
 
+  it("shows the last line of each conversation, when, and whether it is unread or muted", async () => {
+    const at = new Date(Date.now() - 5 * 60_000).toISOString();
+    const last = [
+      { kind: "text", isOwn: false, text: "Can you bring the spare drum?" }, { kind: "text", isOwn: true, text: "Thanks, see you there." },
+      { kind: "photo", isOwn: true }, { kind: "poll", isOwn: false }, { kind: "photo-unavailable", isOwn: false }, { kind: "removed", isOwn: true }, undefined,
+    ];
+    mockApi({ ["GET " + base + "?limit=50"]: { nextCursor: null, items: last.map((lastMessage, index) => conversation({
+      id: conversationId.slice(0, -1) + String(index), lastActivityAt: at, unreadCount: index === 0 ? 1 : 0, muted: index === 1, ...(lastMessage ? { lastMessage } : {}),
+    })) } });
+    await visit("/c/sunday-table/chat/messages");
+    const rows = [...container.querySelectorAll(".chat-dm-list a")];
+    expect(rows.map((row) => row.querySelector(".chat-dm-last")?.firstChild?.textContent)).toEqual([
+      "Can you bring the spare drum?", "You: Thanks, see you there.", "You: Photo", "Poll", "This photo is no longer available.", "Message removed", "No messages yet",
+    ]);
+    expect(rows[0]?.textContent).toMatch(/^RRiver\. Can you bring the spare drum\?\. [45] min ago1, 1 unread message$/);
+    expect(rows[1]?.querySelector(".chat-dm-status")?.textContent).toBe(", muted");
+    expect(rows[0]?.querySelector("time")?.getAttribute("datetime")).toBe(at);
+    // The rail beside an open conversation stays names only.
+    expect(rail()?.textContent).not.toContain("spare drum");
+  });
+
   it("explains an unloadable list and offers a retry", async () => {
     let attempts = 0;
     mockApi({ ["GET " + base + "?limit=50"]: () => ++attempts === 1 ? new Response(null, { status: 500 }) : Response.json({ items: listed, nextCursor: null }) });
@@ -400,11 +421,11 @@ describe("a conversation", () => {
     const theirsLabels = await sheetActions(articles[0]);
     expect(theirsLabels).not.toContain("Remove");
     expect(theirsLabels).toContain("Report");
-    expect(theirsLabels).not.toContain("Pin message");
+    expect(theirsLabels).not.toContain("Pin for everyone");
     const mineLabels = await sheetActions(articles[1]);
     expect(mineLabels).toContain("Remove");
     expect(mineLabels).not.toContain("Report");
-    expect(mineLabels).not.toContain("Pin message");
+    expect(mineLabels).not.toContain("Pin for everyone");
   });
 
   it("reports a message through the conversation's endpoints and says only that message is shared", async () => {
@@ -474,7 +495,7 @@ describe("a conversation", () => {
       ["PUT " + conversationBase + "/block"]: conversation({ canSend: false, sendBlockedReason: "unavailable", blockedByMe: true }),
     }));
     await visit("/c/sunday-table/chat/messages/" + conversationId);
-    const actions = requiredButton("Conversation actions");
+    const actions = requiredButton("More actions");
     await interact(() => actions.click());
     expect(actions.getAttribute("aria-expanded")).toBe("true");
     await interact(() => requiredButton("Block").click());
@@ -495,17 +516,55 @@ describe("a conversation", () => {
     expect(container.querySelector(".chat-dm-confirm")).toBeNull();
   });
 
+  describe("on a phone", () => {
+    beforeEach(() => {
+      vi.stubGlobal("matchMedia", (query: string) => ({ matches: query === "(max-width: 620px)", addEventListener: () => undefined, removeEventListener: () => undefined }));
+    });
+    const bar = () => container.querySelector("header.topbar");
+
+    it("puts the way back, the name and the actions in the bar, and returns focus after Cancel", async () => {
+      const { calls } = mockApi(conversationRoutes(conversation(), [theirs()], { ["PUT " + conversationBase + "/mute"]: conversation({ muted: true }) }));
+      await visit("/c/sunday-table/chat/messages/" + conversationId);
+      expect(container.querySelector("main h1")?.textContent).toBe("River");
+      expect(container.querySelector("main h2")).toBeNull();
+      expect(bar()?.querySelector(".topbar-back")?.getAttribute("href")).toBe("/c/sunday-table/chat/messages");
+      expect(bar()?.querySelector(".topbar-back")?.getAttribute("aria-label")).toBe("Back to Messages");
+      // jsdom lays nothing out, so every title counts as under the bar, as this hidden one does in a browser.
+      expect(bar()?.querySelector(".topbar-title")?.textContent).toBe("River");
+      const actions = requiredButton("More actions");
+      expect(bar()?.contains(actions)).toBe(true);
+      await interact(() => actions.click());
+      await interact(() => requiredButton("Block").click());
+      expect(document.activeElement).toBe(container.querySelector(".chat-dm-confirm"));
+      await interact(() => requiredButton("Cancel").click());
+      expect(document.activeElement).toBe(requiredButton("More actions"));
+      await interact(() => requiredButton("More actions").click());
+      await interact(() => requiredButton("Mute").click());
+      expect(calls.some((call) => call.method === "PUT" && call.path === conversationBase + "/mute")).toBe(true);
+      expect(container.querySelector(".toast")?.textContent).toBe("Conversation muted.");
+    });
+
+    it("names New Message in the bar and starts there", async () => {
+      mockApi({ ["GET /api/communities/" + communityId + "/members/choices"]: directory });
+      await visit("/c/sunday-table/chat/messages/new");
+      expect(bar()?.querySelector(".topbar-back")?.getAttribute("aria-label")).toBe("Back to Messages");
+      expect(container.querySelector("main h1")?.textContent).toBe("New Message");
+      expect(document.activeElement).toBe(container.querySelector("main h1"));
+      expect(container.querySelector("main h2")).toBeNull();
+    });
+  });
+
   it("mutes and unmutes privately with a transient confirmation", async () => {
     const { calls } = mockApi(conversationRoutes(conversation(), [theirs()], {
       ["PUT " + conversationBase + "/mute"]: conversation({ muted: true }),
       ["DELETE " + conversationBase + "/mute"]: conversation(),
     }));
     await visit("/c/sunday-table/chat/messages/" + conversationId);
-    await interact(() => requiredButton("Conversation actions").click());
+    await interact(() => requiredButton("More actions").click());
     await interact(() => requiredButton("Mute").click());
     expect(calls.some((call) => call.method === "PUT" && call.path === conversationBase + "/mute")).toBe(true);
     expect(container.querySelector(".toast")?.textContent).toBe("Conversation muted.");
-    await interact(() => requiredButton("Conversation actions").click());
+    await interact(() => requiredButton("More actions").click());
     expect(button("Unmute")).toBeDefined();
     await interact(() => requiredButton("Unmute").click());
     expect(calls.some((call) => call.method === "DELETE" && call.path === conversationBase + "/mute")).toBe(true);

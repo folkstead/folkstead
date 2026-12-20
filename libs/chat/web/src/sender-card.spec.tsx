@@ -211,13 +211,13 @@ it("starts no message hold from a press inside the card, but a hold on the name 
   if (!inside) throw new Error("Missing heading");
   await touch(inside, "pointerdown");
   await advance(700);
-  expect(document.querySelector("dialog.chat-action-sheet")).toBeNull();
+  expect(document.querySelector("dialog.sheet")).toBeNull();
   await interact(() => card()?.querySelector<HTMLButtonElement>("button[aria-label=Close]")?.click());
   const name = trigger();
   if (!name) throw new Error("Missing sender button");
   await touch(name, "pointerdown");
   await advance(500);
-  expect(document.querySelector("dialog.chat-action-sheet[open]")).not.toBeNull();
+  expect(document.querySelector("dialog.sheet[open]")).not.toBeNull();
   // The release after a hold is not a request for the card.
   await interact(() => { name.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 1 })); });
   expect(card()).toBeNull();

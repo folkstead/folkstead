@@ -3,12 +3,16 @@ import { celebrationMilestoneLabel, chatQuoteExcerptLength } from "@folkstead/co
 import type { ChatMessage } from "@folkstead/contracts/chat";
 import { messageExcerpt } from "@folkstead/contracts/message-markdown";
 
-export function attachmentQuote(message: Pick<ChatMessage, "thread" | "photo" | "notice" | "author" | "quickInvite" | "meetupPhoto">) {
+/** A photo without words, while its place has photos off. */
+export const photoGone = "This photo is no longer available.";
+
+export function attachmentQuote(message: Pick<ChatMessage, "thread" | "photo" | "photoHidden" | "notice" | "author" | "quickInvite" | "meetupPhoto">) {
   if (message.quickInvite) return "Quick invite";
   if (message.meetupPhoto) return message.meetupPhoto.available ? "Shared a Meetup photo" : "This photo is unavailable.";
   if (message.notice?.kind === "celebration") {
     return "Celebrating " + (message.author?.displayName ?? "Former member") + ": " + celebrationMilestoneLabel(message.notice.milestone);
   }
+  if (message.photoHidden) return photoGone;
   return message.photo ? chatPhotoQuote : message.thread ? chatThreadQuote : chatMeetupQuote;
 }
 

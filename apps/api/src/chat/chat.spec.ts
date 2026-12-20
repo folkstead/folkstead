@@ -291,6 +291,23 @@ it("enforces feed and community permissions and safely replays sends after a los
   })).status).toBe(404);
 });
 
+it("reads the newest page on request, whatever is unread, and changes no read position", async () => {
+  const path = base("announcements");
+  for (let index = 1; index <= 6; index++) await message((await send(`Notice ${index}`, owner, "announcements")).response);
+  const read = async (query: string) => chatPageSchema.parse(await (await app.request(path + "/messages" + query, { cookie: member })).json());
+  const usual = await read("?limit=3");
+  expect(usual.firstUnreadSequence).not.toBeNull();
+  expect(usual.hasNewer).toBe(true);
+  const newest = await read("?newest=true&limit=3");
+  expect(newest.items.map(({ body }) => body)).toEqual(["Notice 4", "Notice 5", "Notice 6"]);
+  expect(newest).toMatchObject({ hasOlder: true, hasNewer: false, readSequence: usual.readSequence, firstUnreadSequence: usual.firstUnreadSequence, unreadCount: usual.unreadCount });
+  expect((await read("?limit=3")).readSequence).toBe(usual.readSequence);
+  for (const query of ["?newest=true&afterSequence=1", "?newest=true&beforeSequence=9", `?newest=true&around=${randomUUID()}`, "?newest=1"]) {
+    expect((await app.request(path + "/messages" + query, { cookie: member })).status).toBe(400);
+  }
+  expect((await app.request(path + "/messages?newest=true", { cookie: outsider })).status).toBe(404);
+});
+
 it("quotes a formatted message as plain text and cuts after flattening", async () => {
   const formatted = await message((await send("**Bold** and _soft_ with [a link](https://example.com/secret) and ![pic](https://example.com/p.png)", member)).response);
   const reply = await message((await send("Replying", owner, "community", formatted.id)).response);
