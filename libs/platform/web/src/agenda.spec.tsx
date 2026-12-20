@@ -68,9 +68,9 @@ it("shows a community's logo in its mark, and no supporting line when there is n
 it("names each row's day in its gutter in a preview, with no headings", () => {
   render(<AgendaPreview label="Next meetups" rows={[
     row("1", local(2026, 11, 19, 18, 30), { community, chip: <ReplyChip state="yes" /> }), row("2", local(2026, 11, 20, 11, 0)),
-    row("3", local(2026, 11, 25, 7, 0)), row("4", local(2026, 11, 26, 7, 0)),
+    row("3", local(2026, 11, 25, 7, 0)), row("4", local(2026, 11, 26, 7, 0)), row("5", local(2027, 0, 4, 7, 0)),
   ]} />);
-  expect(Array.from(container.querySelectorAll("time"), ({ textContent }) => textContent?.replace(/\s/g, " "))).toEqual(["Today 6:30 PM", "Sun 11:00 AM", "Fri 7:00 AM", "Dec 26 7:00 AM"]);
+  expect(Array.from(container.querySelectorAll("time"), ({ textContent }) => textContent?.replace(/\s/g, " "))).toEqual(["Today 6:30 PM", "Sun 11:00 AM", "Fri 7:00 AM", "Dec 26 7:00 AM", "Jan 4, 2027 7:00 AM"]);
   expect(container.querySelector("time")?.title).toContain("Saturday, December 19, 2026");
   expect(container.querySelector("ul")?.getAttribute("aria-label")).toBe("Next meetups");
   expect(container.querySelector(":is(h3, h4, .panel)")).toBeNull();

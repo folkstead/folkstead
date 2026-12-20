@@ -105,6 +105,22 @@ it("says the member's name on every row when their names differ, and on none whe
   expect(communityRows()).toHaveLength(2);
 });
 
+it("never says the member is caught up when the week failed, and keeps the counts it knows", async () => {
+  const quiet = { communityId: first.id, unread: 0, needsReply: 0, nextStartAt: "2040-01-15T10:00:00.000Z" };
+  const answers: Parameters<typeof servePage>[0] = { overview: [quiet] };
+  servePage(answers);
+  await visit("/communities");
+  expect(rowLines()[0]?.[0]).toContain("Next: ");
+  expect(container.querySelector(".your-week [role=alert]")).not.toBeNull();
+  expect(sentence()).toBe("Choose where you\u2019d like to spend time today.");
+  answers.overview = [{ ...quiet, unread: 3, needsReply: 2 }];
+  await refocus();
+  expect(sentence()).toBe("2 replies needed \u00b7 unread in 1 community");
+  answers.week = emptyWeek;
+  await refocus();
+  expect(sentence()).toBe("You\u2019re all caught up.");
+});
+
 it("shows purposes and working links when the overview and the week fail, and tries again", async () => {
   const answers: Parameters<typeof servePage>[0] = { setupOpen: true };
   servePage(answers);

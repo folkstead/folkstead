@@ -18,13 +18,12 @@ function Greeting() {
   return <p className="display">{greeting(localZone(), useNow())}</p>;
 }
 
-/** The dashboard's counts, or what the overview knows of them. */
+/** The dashboard's counts, or those the overview knows of. Undefined when that is none, because meetups may still be coming up. */
 function pageCounts({ week, overview }: CommunitiesData): WeekCounts | undefined {
   if (week) return weekCounts(week);
-  return overview && {
-    needsReply: overview.reduce((sum, { needsReply }) => sum + needsReply, 0),
-    unread: overview.filter(({ unread }) => unread > 0).length,
-  };
+  const needsReply = overview?.reduce((sum, row) => sum + row.needsReply, 0) ?? 0;
+  const unread = overview?.filter((row) => row.unread > 0).length ?? 0;
+  return needsReply + unread > 0 ? { needsReply, unread } : undefined;
 }
 
 function YourWeek({ week, retrying, onRetry }: { week: CommunitiesData["week"]; retrying: boolean; onRetry: () => void }) {

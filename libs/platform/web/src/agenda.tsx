@@ -37,12 +37,12 @@ function ClockTime({ at, zone }: { at: string; zone: string }) {
   );
 }
 
-/** The day over the time, for a row with no day heading: "Today", a short weekday through 6 days ahead, then "Dec 28". */
+/** The day over the time, for a row with no day heading: "Today", a short weekday through 6 days ahead, then "Dec 28", with the year only when it differs. */
 function DayAndTime({ at, zone, now }: { at: string; zone: string; now: number }) {
   const start = Date.parse(at);
-  const { days } = daysFromToday(start, zone, now);
+  const { days, sameYear } = daysFromToday(start, zone, now);
   const day = days === 0 ? "Today" : new Intl.DateTimeFormat(undefined, {
-    timeZone: zone, ...(days > 0 && days <= 6 ? { weekday: "short" } : { month: "short", day: "numeric" }),
+    timeZone: zone, ...(days > 0 && days <= 6 ? { weekday: "short" } : { month: "short", day: "numeric", ...(!sameYear && { year: "numeric" }) }),
   }).format(start);
   return (
     <time className="agenda-time" dateTime={at} title={formatFullTime(at, zone)}>
