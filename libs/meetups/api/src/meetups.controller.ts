@@ -90,6 +90,18 @@ export class MeetupsController {
     });
   }
 
+  @Get(":meetupId/dashboard-reply/:memberId")
+  dashboardReply(@Req() request: Request, @Param("id") id: string, @Param("meetupId") meetupId: string, @Param("memberId") memberId: string) {
+    return this.meetups.dashboardReply(platformAccount(request).id, id, meetupId, memberId);
+  }
+
+  @Put(":meetupId/dashboard-reply/:memberId")
+  answerProposal(@Req() request: Request, @Param("id") id: string, @Param("meetupId") meetupId: string, @Param("memberId") memberId: string, @Body() body: unknown) {
+    return this.meetups.change(platformAccount(request).id, id, meetupId, operationKey(request), {
+      action: "rsvp", input: validation(meetupRsvpSchema, body),
+    }, memberId);
+  }
+
   @Put(":meetupId/rsvp")
   rsvp(@Req() request: Request, @Param("id") id: string, @Param("meetupId") meetupId: string, @Body() body: unknown) {
     return this.meetups.change(platformAccount(request).id, id, meetupId, operationKey(request), {

@@ -73,9 +73,13 @@ export function upcomingConfirmed(now: Date) {
   return and(gt(meetup.startAt, now), eq(meetup.status, "confirmed"));
 }
 
-export function upcomingNeedsReply(now: Date, viewer: ViewerMembership) {
+function dashboardProposal(now: Date, viewer: ViewerMembership) {
   return and(gt(meetup.startAt, now), eq(meetup.status, "proposed"),
-    or(ne(meetup.organizerId, viewer), isNotNull(meetup.seriesId)), isNull(meetupRsvp.answer));
+    or(ne(meetup.organizerId, viewer), isNotNull(meetup.seriesId)));
+}
+
+export function upcomingNeedsReply(now: Date, viewer: ViewerMembership) {
+  return and(dashboardProposal(now, viewer), isNull(meetupRsvp.answer));
 }
 
 export type ProposalDetails = ReturnType<typeof schedule>;
@@ -318,12 +322,21 @@ export class MeetupsService {
    */
   dashboard(tx: Transaction, members: readonly AreaMember[]): Required<Pick<CommunitiesDashboard, "upcoming" | "upcomingTotal" | "needsReply" | "needsReplyTotal">> {
     const now = new Date();
+    const select = this.dashboardRows(tx, members, now);
+    const upcoming = select(upcomingConfirmed(now), false);
+    const needsReply = select(upcomingNeedsReply(now, membership.id), true);
+    return { upcoming: upcoming.rows, upcomingTotal: upcoming.total, needsReply: needsReply.rows, needsReplyTotal: needsReply.total };
+  }
+
+  private dashboardRows(tx: Transaction, members: readonly AreaMember[], now: Date) {
     const ids = members.map(({ id }) => id);
+    const namesOn = new Set(members.filter((member) => featureEnabled(member.community, "attendee-names")).map(({ id }) => id));
     // An organizer is a membership of one community, so a block in one community never reaches another.
     const blocked = members.flatMap(({ id, communityId }) => [...this.blocks.blockedWith(tx, communityId, id)]);
-    const select = (eligibility: SQL | undefined) => {
+    return (eligibility: SQL | undefined, proposals: boolean) => {
       const found = tx.select({
         total: sql`count(*) over ()`.mapWith(Number), organizerId: meetup.organizerId, memberId: membership.id, startAt: meetup.startAt,
+        mode: meetup.mode, proposalRevision: meetup.proposalRevision, replyVersion: meetupRsvp.version,
         row: { id: meetup.id, title: meetup.title, durationMinutes: meetup.durationMinutes, ownAnswer: meetupRsvp.answer, ...dashboardCommunityColumns },
       }).from(membership)
         .innerJoin(community, eq(community.id, membership.communityId))
@@ -337,15 +350,35 @@ export class MeetupsService {
         .orderBy(asc(meetup.startAt), asc(meetup.id)).limit(dashboardMeetupLimit).all();
       return {
         total: found[0]?.total ?? 0,
-        rows: found.map(({ organizerId, memberId, startAt, row }) => ({
+        rows: found.map(({ organizerId, memberId, startAt, row, mode, proposalRevision, replyVersion }) => ({
+          ...(proposals && { reply: { memberId, mode, proposalRevision, replyVersion: replyVersion ?? 0, canRsvp: true, namesOn: namesOn.has(memberId) } }),
           ...projectDashboardCommunity(row), startAt: startAt.toISOString(),
           ...(organizerId === memberId ? { viewerIsOrganizer: true as const } : {}),
         })),
       };
     };
-    const upcoming = select(upcomingConfirmed(now));
-    const needsReply = select(upcomingNeedsReply(now, membership.id));
-    return { upcoming: upcoming.rows, upcomingTotal: upcoming.total, needsReply: needsReply.rows, needsReplyTotal: needsReply.total };
+  }
+
+  /** Check the same proposal, membership, block and series filters even after answering or falling outside the first page. */
+  private dashboardRow(tx: Transaction, actor: AreaMember, id: string, memberId: string, now: Date) {
+    const select = this.dashboardRows(tx, [actor], now);
+    const row = actor.id === memberId && select(and(eq(meetup.id, id), dashboardProposal(now, memberId)), true).rows[0];
+    if (!row || !row.reply) throw new NotFoundException({ code: "MEETUP_NOT_FOUND" });
+    return { ...row, reply: row.reply };
+  }
+
+  dashboardReply(accountId: string, communityId: string, id: string, memberId: string) {
+    return this.db.transaction((tx) => {
+      const access = this.access(accountId, communityId);
+      const row = this.dashboardRow(tx, { ...access.membership, community: access.community }, id, memberId, new Date());
+      const own = tx.select({ participationMode: meetupRsvp.participationMode, declineReason: meetupRsvp.declineReason })
+        .from(meetupRsvp).where(and(eq(meetupRsvp.communityId, communityId), eq(meetupRsvp.meetupId, id),
+          eq(meetupRsvp.memberId, memberId), eq(meetupRsvp.proposalRevision, row.reply.proposalRevision))).get();
+      return {
+        row, ownAttendanceShown: attendanceShown(tx, communityId, memberId),
+        ownRsvp: { answer: row.ownAnswer, version: row.reply.replyVersion, participationMode: own?.participationMode ?? null, declineReason: own?.declineReason ?? null },
+      };
+    });
   }
 
   /** The member's Meetups Home data. Core calls it for a member of a community where Meetups is on. */
@@ -657,13 +690,14 @@ export class MeetupsService {
     return id;
   }
 
-  change(accountId: string, communityId: string, targetId: string, operationKey: string, change: Change) {
+  change(accountId: string, communityId: string, targetId: string, operationKey: string, change: Change, dashboardMember?: string) {
     const currentFingerprint = fingerprint(change);
     const choice = change.action === "edit" ? timeChoice(change.input) : undefined;
     const target = parseProjectedMeetupDate(targetId);
     const result = this.db.transaction((tx) => {
-      const { membership: actor } = this.access(accountId, communityId);
+      const { membership: actor, community: group } = this.access(accountId, communityId);
       const now = new Date();
+      if (dashboardMember !== undefined) this.dashboardRow(tx, { ...actor, community: group }, targetId, dashboardMember, now);
       const saved = target ? savedMeetupSeriesDate(tx, communityId, target) : undefined;
       const row = target ? saved ?? useMeetupSeriesDate(tx, communityId, target, now) : this.find(tx, communityId, targetId);
       const { id } = row;

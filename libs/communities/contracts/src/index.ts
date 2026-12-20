@@ -2,7 +2,7 @@
 import { z } from "zod";
 import { celebrationMilestoneSchema } from "#contracts/chat";
 import { communityLogoVersionSchema, communityThemeSchema } from "#contracts/community";
-import { meetupAnswerSchema, meetupSummarySchema } from "#contracts/meetup";
+import { meetupAnswerSchema, meetupDetailSchema, meetupSummarySchema, sharedMeetupViewerSchema } from "#contracts/meetup";
 import { memberReminderSchema } from "#contracts/member-reminders";
 
 /** The most Meetups the dashboard lists in each section. Its totals count the rest. */
@@ -18,6 +18,10 @@ const dashboardCommunityShape = {
   communityLogoVersion: communityLogoVersionSchema.optional(),
 };
 
+const dashboardReplySchema = sharedMeetupViewerSchema.pick({ proposalRevision: true, replyVersion: true, canRsvp: true }).extend({
+  memberId: z.uuid(), mode: meetupSummarySchema.shape.mode, namesOn: z.boolean(),
+}).strict();
+
 /** The optional fields, here and in the totals below, are absent only from a server older than the page. The server always sends them, and `viewerIsOrganizer` when it is true. */
 const dashboardMeetupSchema = meetupSummarySchema.pick({ id: true, title: true, startAt: true }).extend({
   durationMinutes: meetupSummarySchema.shape.durationMinutes.optional(),
@@ -25,8 +29,16 @@ const dashboardMeetupSchema = meetupSummarySchema.pick({ id: true, title: true, 
   ownAnswer: meetupAnswerSchema.nullable().optional(),
   /** Present only when the member organizes this Meetup. */
   viewerIsOrganizer: z.literal(true).optional(),
+  reply: dashboardReplySchema.optional(),
   ...dashboardCommunityShape,
 }).strict();
+
+/** Only a scoped reply read carries the viewer's private choices. */
+export const dashboardReplyDetailSchema = meetupDetailSchema.pick({ ownRsvp: true }).extend({
+  ownAttendanceShown: z.boolean().optional(),
+  row: dashboardMeetupSchema.extend({ reply: dashboardReplySchema }),
+}).strict();
+export type DashboardReplyDetail = z.infer<typeof dashboardReplyDetailSchema>;
 
 const dashboardCommunitySchema = z.strictObject(dashboardCommunityShape);
 

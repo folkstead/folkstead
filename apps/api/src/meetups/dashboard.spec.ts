@@ -103,6 +103,10 @@ it("returns private meetup priorities across active memberships, ordered before 
     expect(page.needsReply.map(({ title }) => title)).toEqual(["North plans", "East plans", "Proposal 4", "Proposal 5", "Proposal 6", "Proposal 7"]);
     expect([page.upcomingTotal, page.needsReplyTotal]).toEqual([6, 6]);
     expect(page.needsReply.every((row) => row.ownAnswer === null && row.viewerIsOrganizer === undefined)).toBe(true);
+    expect(page.needsReply[0]).toMatchObject({ reply: {
+      mode: "hybrid", proposalRevision: 1, replyVersion: 0, canRsvp: true, memberId: northViewer, namesOn: expect.any(Boolean),
+    } });
+    expect(JSON.stringify(page)).not.toMatch(/declineReason|participationMode|ownAttendanceShown|Private address/);
     const northPage = meetupPageSchema.parse(await (await app.request(`/api/communities/${north.id}/meetups`, { cookie: viewer })).json());
     expect(northPage.items.map(({ id }) => id)).not.toContain(firstProposal.id);
     expect(await dashboard(outsider)).toEqual({ hasCommunities: false, upcoming: [], upcomingTotal: 0, needsReply: [], needsReplyTotal: 0, unreadAnnouncements: [], unreadCommunityChat: [] });
@@ -115,6 +119,11 @@ it("returns private meetup priorities across active memberships, ordered before 
       json: { proposalRevision: 1, expectedRsvpVersion: 0, answer: "no", participationMode: null, declineReason: null },
     })).status).toBe(200);
     expect((await dashboard()).needsReply.map(({ id }) => id)).not.toContain(firstProposal.id);
+    const check = detailPath + "/dashboard-reply/" + northViewer;
+    expect(await (await app.request(check, { cookie: viewer })).json()).toMatchObject({
+      row: { id: firstProposal.id, reply: { replyVersion: 1 } }, ownRsvp: { answer: "no", version: 1 }, ownAttendanceShown: true,
+    });
+    expect((await app.request(check, { cookie: owner })).status).toBe(404);
     expect((await app.request(detailPath, {
       cookie: owner, method: "PATCH", headers: headers(),
       json: { title: firstProposal.title, localStart: "2040-01-15T10:01", planningZone: "UTC", utcOffsetMinutes: 0,
@@ -123,6 +132,7 @@ it("returns private meetup priorities across active memberships, ordered before 
     expect((await dashboard()).needsReply[0]?.id).toBe(firstProposal.id);
 
     app.db.update(membership).set({ status: "revoked" }).where(eq(membership.id, northViewer)).run();
+    expect((await app.request(check, { cookie: viewer })).status).toBe(404);
     const revoked = await dashboard();
     expect(revoked.upcoming.map(({ title }) => title)).toEqual(["East first", "East tie"]);
     expect(revoked.needsReply.map(({ title }) => title)).toEqual(["East plans"]);
@@ -214,6 +224,13 @@ it("leaves out organizers on either side of a block, in that community only, and
     for (const blocker of ["viewer", "organizer"] as const) {
       block(north, blocker, true);
       const blocked = await dashboard();
+      const id = open.page.needsReply[0]?.id;
+      const check = `/api/communities/${north.id}/meetups/${id}/dashboard-reply/${north.viewer}`;
+      expect((await app.request(check, { cookie: cookieOf("viewer") })).status).toBe(404);
+      expect((await app.request(check, {
+        cookie: cookieOf("viewer"), method: "PUT", headers: { "idempotency-key": randomUUID() },
+        json: { proposalRevision: 1, expectedRsvpVersion: 0, answer: "no", participationMode: null, declineReason: null },
+      })).status).toBe(404);
       expect(blocked.totals, blocker).toEqual([24, 23]);
       // The lists fill up again from what is left, and the other community is untouched.
       expect([blocked.page.upcoming.length, blocked.page.needsReply.length], blocker).toEqual([dashboardMeetupLimit, dashboardMeetupLimit]);
