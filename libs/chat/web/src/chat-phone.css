@@ -41,6 +41,7 @@
   /* The list of people: a section label over a card of rows. */
   .chat-page[data-thread="direct-list"] .chat-header > h2 { position: static; width: auto; height: auto; margin: 0; padding: var(--space-4) 22px 0; overflow: visible; clip-path: none; color: var(--muted-foreground); font: var(--type-section-label-weight) var(--type-section-label-size)/var(--type-section-label-line) var(--font-sans); letter-spacing: .08em; text-transform: uppercase; }
   .chat-dm-list { display: block; flex: 1; padding: var(--space-2) 14px var(--space-4); overflow-y: auto; }
+  .chat-dm-list.chat-dm-empty { display: block; padding: var(--space-2) 14px var(--space-4); }
   .chat-dm-list > :is(.hint:not(.chat-foot), .row) { margin: 0; padding: var(--space-2) var(--space-2); }
   .chat-dm-choose { display: none; }
   /* A conversation and New Message have the detail bar, with the way back and their own name, in place of the tabs. */
