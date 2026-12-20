@@ -90,21 +90,18 @@ Rules:
 
 ### Slice 2: Wrap short summaries at natural breaks
 
-- **Status:** in progress
+- **Status:** merged in #438
 - **Merge:** on green
 
-Picked for a build from merged Plan PR https://github.com/folkstead/folkstead/pull/431 (8ed25d3d7a550e73805b2a0b8f9de2cd78a77cc7) on 2026-12-20.
+Short summaries on Home, Meetups, Your Communities and Your Week wrap between
+phrases. The browser journeys check the layout at 320px, 390px and desktop
+widths with standard and enlarged text.
 
-**Outcome** Let Home, Meetups and the shared `WeekSummary` break between
-phrases. Keep a count with its noun, “next” with its day and separators off
-line ends. Shorten a phrase or let it reflow before it can cause overflow.
+Rules:
 
-**Changes for members** The [community summary](../assets/mobile-critique/your-communities.png)
-and the next Meetup read cleanly across lines.
-
-**Verify** Exercise zero, one, several and large totals, long weekdays and
-missing sections on Home, Meetups, Your Communities and Your Week. Compare
-rendered lines at both phone widths and enlarged text. Counts stay identical.
+- Keep counts with their nouns and the next Meetup label with its date when the
+  phrase fits. Omit empty phrases and show dividers only between phrases on
+  the same line. Let a phrase reflow when it is wider than its container.
 
 ### Slice 3: Keep create actions clear of the list
 

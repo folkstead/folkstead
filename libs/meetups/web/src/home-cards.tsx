@@ -2,10 +2,10 @@ import { Link } from "@tanstack/react-router";
 import type { z } from "zod";
 import type { meetupPrioritiesSchema } from "@folkstead/contracts/meetup";
 import { Button, InlineError, SectionHeading, Skeleton, SkeletonRegion } from "@folkstead/ui/controls";
-import { NearTime, ReplyChip } from "#platform/web";
+import { ReplyChip } from "#platform/web";
 import type { HomeCardProps } from "#platform/web";
 import { MeetupUpdates } from "./meetup-updates";
-import { MeetupDateTile, startWithCountdown } from "./needs-reply-feature";
+import { MeetupDateTile, MeetupStartSummary } from "./needs-reply-feature";
 import { useReplyPriorities } from "./reply-priorities";
 
 export type MeetupPriorities = z.infer<typeof meetupPrioritiesSchema>;
@@ -40,8 +40,7 @@ export function NextMeetupCard({ community, load, onRetry, onChanged, onDenied, 
         <MeetupDateTile at={next.startAt} />
         <div>
           <h3 className={showing ? "item-title" : "featured-title"}>{next.title}</h3>
-          <span className="hint"><NearTime at={next.startAt} format={startWithCountdown} />
-            {next.durationMinutes !== undefined && ` · ${next.durationMinutes} min`}</span>
+          <span className="hint"><MeetupStartSummary at={next.startAt} durationMinutes={next.durationMinutes} /></span>
         </div>
         {nextState && <ReplyChip state={nextState} />}
       </Link>}
