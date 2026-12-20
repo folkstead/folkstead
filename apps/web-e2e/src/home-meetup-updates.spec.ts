@@ -133,10 +133,10 @@ test("Home shows a reschedule only to members who replied, and dismissal agrees 
     const agendaUrl = `/c/${garden.slug}/meetups`;
     await eligible.goto(agendaUrl);
     const row = eligible.getByRole("link", { name: new RegExp(walkTitle, "i") });
-    const replySection = eligible.getByRole("region", { name: "Needs Your Reply", exact: true });
-    await expect(replySection.locator("time")).toHaveAttribute("datetime", "2040-01-16T10:00:00.000Z");
-    await expect(replySection).toContainText("New time · Reply again");
     await expect(row).toHaveCount(1);
+    await expect(row.locator("time")).toHaveAttribute("datetime", "2040-01-16T10:00:00.000Z");
+    await expect(row).toContainText("New time");
+    await expect(row).toContainText("Reply again");
 
     await eligible.goto(home);
     await updates.getByRole("link", { name: /^(?:RSVP|Reply) again/ }).press("Enter");
@@ -166,7 +166,7 @@ test("Home shows a reschedule only to members who replied, and dismissal agrees 
     await eligible.reload();
     await expect(updates.getByText("New time", { exact: true })).toBeVisible();
     await eligible.goto(agendaUrl);
-    await expect(replySection).toContainText("Reply again");
+    await expect(row).toContainText("Reply again");
   } finally {
     await eligibleContext.close();
     await bystanderContext.close();

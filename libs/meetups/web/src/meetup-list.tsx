@@ -1,5 +1,5 @@
 import { Link, useRouterState } from "@tanstack/react-router";
-import { useCallback, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { ContextType, ReactNode, RefObject } from "react";
 import type { Community } from "@folkstead/contracts/community";
 import { hasFeature } from "@folkstead/contracts/features";
@@ -158,13 +158,21 @@ function MeetupViewList({ community, view, resource, ballots, stale, onFollowed,
   const reading = useRef(false);
   // A new first page drops the pages after it, so a member who has read further is asked first.
   reading.current = more.pending || page.items.length > resource.data.items.length;
-  const live = useLivePage("meetups", {
-    async follow(hold) {
-      const changed = await resource.follow((fresh, shown) => reading.current || hold(fresh, shown));
-      if (changed) onFollowed?.();
-      return changed;
-    },
-  });
+  const follow: typeof resource.follow = async (hold) => {
+    const changed = await resource.follow((fresh, shown) => reading.current || hold(fresh, shown));
+    if (changed) onFollowed?.();
+    return changed;
+  };
+  const live = useLivePage("meetups", { follow });
+  // Returning to the window rechecks access even when the member is mid-reply or paging the agenda.
+  // A successful read uses the same guard as a live update.
+  const focusRead = useRef<() => void>();
+  focusRead.current = () => { void follow(live.unsaved); };
+  useEffect(() => {
+    const onFocus = () => focusRead.current?.();
+    window.addEventListener("focus", onFocus);
+    return () => window.removeEventListener("focus", onFocus);
+  }, []);
   const [unsaved, setUnsaved] = useState(false);
   const report: ContextType<typeof UnsavedContext> = useCallback((place, state) => {
     live.report(place, state);
@@ -178,9 +186,7 @@ function MeetupViewList({ community, view, resource, ballots, stale, onFollowed,
   const priorities = useReplyPriorities({
     community,
     data: upcoming ? resource.data : undefined,
-    onChanged: () => {
-      void resource.follow(() => reading.current).then((changed) => { if (changed) onFollowed?.(); });
-    },
+    onChanged: () => void follow(() => false),
     onDenied: () => void resource.denyAccess(),
     focusFallback: upcomingTab,
     count: resource.data.needsReplyTotal ?? resource.data.needsReply.length,

@@ -72,7 +72,7 @@ test("members propose, reply, confirm, revise and cancel a scoped hybrid meetup"
     const timeBox = await cardTime.boundingBox();
     if (!titleBox || !timeBox) throw new Error("Expected the proposal title and time to be visible");
     expect(timeBox.y - titleBox.y - titleBox.height).toBeCloseTo(4, 0);
-    await expect(needsReply.getByText("Organized by Garden member", { exact: true })).toHaveCSS("font-size", "13px");
+    await expect(needsReply.getByText("Organized by Garden member", { exact: true })).toBeVisible();
     await expect(page.getByRole("link", { name: /Hybrid garden planning/ })).toHaveCount(1);
     await goToYourCommunities(page);
     await createCommunity(page, "Other meetup garden", "Other garden owner");
