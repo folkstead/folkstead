@@ -199,10 +199,10 @@ export function BallotForm({ community }: { community: Community }) {
             </div>
             <p>The organizer sees how many members can make each time, not who chose it. In a small group, totals can sometimes reveal individual choices.</p>
           </section>
-          <section className="form-stack meetup-form-group" aria-labelledby="ballot-participation-heading">
-            <SectionHeading><h2 id="ballot-participation-heading">Participation</h2></SectionHeading>
+          <section className="form-stack meetup-form-group" aria-labelledby="ballot-where-heading">
+            <SectionHeading><h2 id="ballot-where-heading">Where</h2></SectionHeading>
             <div className="stack-tight meetup-mode">
-              <Segmented label="Participation mode" value={draft.mode} options={modeChoices} disabled={disabled}
+              <Segmented label="How people take part" value={draft.mode} options={modeChoices} disabled={disabled}
                 onChange={(mode) => change("mode", mode)} />
               <p className="hint">{joinHints[draft.mode]}</p>
               <InlineError>{fieldError("mode")}</InlineError>

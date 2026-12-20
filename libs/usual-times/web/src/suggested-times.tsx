@@ -88,7 +88,7 @@ export function SuggestedTimes({ communityId, planningZone, disabled, actionLabe
           );
         })}
       </ul>
-      <p className="hint">From the usual times {data.membersShared} of {data.membersTotal} members have shared.</p>
+      <p className="hint">{data.membersShared} of {data.membersTotal} members shared their usual times.</p>
       {full && fullHint && <p className="hint">{fullHint}</p>}
       <p className={announcement ? "hint" : "sr-only"} role="status">{announcement}</p>
     </div>
@@ -130,7 +130,7 @@ export function SuggestedTimeCards({ communityId, planningZone, disabled, start,
           </li>;
         })}
       </ul>
-      <p className="hint">From the usual times {data.membersShared} of {data.membersTotal} members have shared.</p>
+      <p className="hint">{data.membersShared} of {data.membersTotal} members shared their usual times.</p>
       <p className="sr-only" role="status">{announcement}</p>
     </div>
   );

@@ -49,7 +49,8 @@ test("a member finds a time with a ballot, members choose, and the organizer pro
     await organizer.getByLabel("Title", { exact: true }).fill("Garden supper");
     await organizer.getByLabel("Description", { exact: true }).fill("Pick every evening that works.");
     await organizer.getByRole("button", { name: "1½ hr", exact: true }).click();
-    await organizer.getByRole("button", { name: "Both", exact: true }).click();
+    const mode = organizer.getByRole("group", { name: "How people take part", exact: true });
+    await mode.getByRole("button", { name: "Both", exact: true }).click();
     await expect(organizer.getByText("The location and meeting link are entered when a time is chosen.")).toBeVisible();
     await expect(organizer.getByText(/not who chose it/)).toBeVisible();
     await fillTime(organizer, "First time", "2030-06-15", "10:00");
@@ -95,11 +96,17 @@ test("a member finds a time with a ballot, members choose, and the organizer pro
     const saveTimes = votingTray.getByRole("button", { name: "Save my times", exact: true });
     await expect(votingTray).toHaveCSS("position", "fixed");
     await expect(saveTimes).toBeDisabled();
-    await boxes.nth(0).check();
+    const firstChoice = voter.getByTestId("ballot-option").first().locator("label");
+    await expect(firstChoice).toHaveCSS("min-height", "52px");
+    await expect(firstChoice.locator("time")).toContainText("2030");
+    await firstChoice.tap({ position: { x: 8, y: 45 } });
+    await expect(boxes.nth(0)).toBeChecked();
     await boxes.nth(2).check();
+    await expect(voter.getByText("2 times selected", { exact: true })).toHaveCount(1);
     await saveTimes.click();
     await expect(voter.getByText("Times saved.", { exact: true })).toBeVisible();
     await expect(voter.getByText("You chose 2 times.", { exact: true })).toBeVisible();
+    await expect(voter.getByText("2 times selected", { exact: true })).toHaveCount(0);
     await boxes.nth(2).uncheck();
     await boxes.nth(1).check();
     await saveTimes.click();

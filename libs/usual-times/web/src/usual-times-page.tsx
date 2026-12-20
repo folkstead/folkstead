@@ -13,7 +13,7 @@ export function UsualTimesPage({ initial, onSignedOut }: { initial: SelfUsualTim
   const changed = !sameUsualTimes(draft, saved);
   return (
     <>
-      <PageHeader plain title={usualTimesCopy.title} back={{ label: "Your Communities", link: <Link to="/communities" /> }}>{usualTimesCopy.summary}</PageHeader>
+      <PageHeader plain title={usualTimesCopy.title} back={{ label: "Your Communities", link: <Link to="/communities" /> }} />
       <form className="form-stack" aria-busy={writes.pending} data-release-editing={changed || writes.pending || undefined} noValidate
         onSubmit={(event) => {
           event.preventDefault();
@@ -21,8 +21,7 @@ export function UsualTimesPage({ initial, onSignedOut }: { initial: SelfUsualTim
           writes.save(draft, (result) => { setSaved(result.slots); setDraft(result.slots); });
         }}>
         <div className="stack-tight">
-          <p>{usualTimesCopy.scope}</p>
-          <p>{usualTimesCopy.privacy}</p>
+          <p>{usualTimesCopy.scope} {usualTimesCopy.privacy}</p>
           <p className="hint">{usualTimesCopy.carriedYes}</p>
           <p className="hint">{usualTimesCopy.availableToCall}</p>
         </div>

@@ -188,9 +188,10 @@
 .ballot-options { display: grid; padding: 0; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--card); }
 .ballot-options > li { display: grid; gap: var(--space-2); padding: var(--space-2) var(--space-3); overflow-wrap: anywhere; }
 .ballot-options > li + li { border-top: 1px solid var(--border); }
-.ballot-options label { padding-inline: var(--space-2); border-radius: var(--radius-md); }
+.ballot-options > li:has(> label) { padding: 0; }
+.ballot-options label { align-items: center; min-height: 52px; padding-inline: var(--space-3); border-radius: var(--radius-md); }
 .ballot-options label:has(input:checked) { background: var(--secondary); }
-.ballot-options label input { flex: none; margin-top: 2px; }
+.ballot-options label input { flex: none; }
 @media (max-width: 620px) {
   .meetup-create-tray > .button { width: 100%; }
 }

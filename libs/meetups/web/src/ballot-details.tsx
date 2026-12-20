@@ -99,16 +99,15 @@ function VoteForm({ ballot, path, refreshing, refresh, refreshError, denyAccess 
           ))}
         </ul>
       </fieldset>
-      <div className="stack-tight">
-        <p role="status">{saved.length ? `You chose ${saved.length === 1 ? "1 time" : `${saved.length} times`}.` : "You have not chosen any times yet."}</p>
-        <p>The organizer sees how many members can make each time, not who chose it.</p>
-      </div>
+      <p>The organizer sees how many members can make each time, not who chose it.</p>
       <Tray label="Save your times" className="meetup-tray">
         <InlineError>{refreshError}</InlineError>
         <InlineError>{action.status.message}</InlineError>
         {action.uncertain && <p className="hint">Your times may have been saved. Retry the same request to check.</p>}
         <div className="meetup-tray-row">
-          <p className="meetup-tray-summary">{votableSelection.length === 1 ? "1 time selected" : `${votableSelection.length} times selected`}</p>
+          <p className="meetup-tray-summary" role="status">{draft
+            ? (votableSelection.length === 1 ? "1 time selected" : `${votableSelection.length} times selected`)
+            : (saved.length ? `You chose ${saved.length === 1 ? "1 time" : `${saved.length} times`}.` : "No times selected")}</p>
           {action.uncertain
             ? <Button type="button" variant="secondary" pending={action.pending} disabled={action.pending || refreshing || !!refreshError}
               onClick={() => void action.retry()}>Retry saving times</Button>

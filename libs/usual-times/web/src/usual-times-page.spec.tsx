@@ -50,9 +50,9 @@ describe("UsualTimesPage", () => {
     await show({ slots: [{ day: "fri", part: "evening" }], reminder: null });
     expect(container.querySelector("h1")?.textContent).toBe("When Are You Usually Free?");
     expect(text()).toContain("Organizers see how many members a time suits, never who.");
-    expect(text()).toContain("These times apply in every community you belong to.");
-    expect(text()).toContain("If an organizer moves a meetup to another time on the same day, your Yes stays when these times cover it. Others may guess you’re free then.");
-    expect(text()).toContain("If you show Available to call in a community, the badge follows these times.");
+    expect(text()).toContain("These times apply in all your communities.");
+    expect(text()).toContain("Your Yes stays if a meetup moves to a usual time that same day. Others may guess you’re free then.");
+    expect(text()).toContain("Where you show Available to call, the badge follows these times.");
     expect([...container.querySelectorAll("a")].map((link) => link.textContent)).toEqual(["Back to Your Communities"]);
     expect(named("Friday evening").getAttribute("aria-pressed")).toBe("true");
     expect(text()).not.toContain("Not now");

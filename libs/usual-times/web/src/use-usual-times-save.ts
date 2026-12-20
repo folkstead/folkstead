@@ -6,11 +6,10 @@ import { api, ApiError, jsonPost, localZone, NoticeContext, useAction } from "#p
 
 export const usualTimesCopy = {
   title: "When Are You Usually Free?",
-  summary: "A rough guide is fine. It helps organizers pick times that suit more people.",
-  scope: "These times apply in every community you belong to.",
+  scope: "These times apply in all your communities.",
   privacy: "Organizers see how many members a time suits, never who.",
-  availableToCall: "If you show Available to call in a community, the badge follows these times.",
-  carriedYes: "If an organizer moves a meetup to another time on the same day, your Yes stays when these times cover it. Others may guess you’re free then.",
+  availableToCall: "Where you show Available to call, the badge follows these times.",
+  carriedYes: "Your Yes stays if a meetup moves to a usual time that same day. Others may guess you’re free then.",
   saved: "Usual times saved.",
 };
 const failure = "We couldn’t save your usual times. Try again.";

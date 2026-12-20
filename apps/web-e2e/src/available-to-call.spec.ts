@@ -77,7 +77,7 @@ test("the switch is disabled until usual times are saved, then turns the badge o
   await expect(panel(alice)).toContainText("Set your usual times first. The badge follows them.");
   await alice.getByRole("link", { name: "Set usual times", exact: true }).click();
   await expect(alice).toHaveURL(/\/account\/usual-times$/);
-  await expect(alice.getByText("If you show Available to call in a community, the badge follows these times.", { exact: true })).toBeVisible();
+  await expect(alice.getByText("Where you show Available to call, the badge follows these times.", { exact: true })).toBeVisible();
   const grid = alice.getByRole("group", { name: "Usual free times", exact: true });
   for (const day of days) await grid.getByRole("button", { name: day + ", all day", exact: true }).click();
   await expect(grid.locator("button[aria-pressed=true]")).toHaveCount(21);
