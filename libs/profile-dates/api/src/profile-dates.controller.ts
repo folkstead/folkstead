@@ -80,4 +80,9 @@ export class ProfileDatesController {
   shared(@Req() request: Request, @Param("id") id: string, @Param("membershipId") membershipId: string) {
     return this.profileDates.shared(platformAccount(request).id, id, membershipId);
   }
+
+  @Get("profile-view")
+  ownProfileView(@Req() request: Request, @Param("id") id: string) {
+    return this.profileDates.ownProfileView(platformAccount(request).id, id);
+  }
 }
