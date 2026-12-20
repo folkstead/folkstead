@@ -318,9 +318,11 @@ Rules:
 
 ### Slice 14: Shorten Edit Profile without changing consent
 
-- **Status:** proposed
+- **Status:** in progress
 - **Merge:** on green
 - **Parity:** D2
+
+Picked for a build by the user on Dec 20, 2026.
 
 The user approved [Edit Profile revision 2](mockups/mobile-follow-ups/14-edit-profile-r2.html)
 on Dec 20, 2026. During stale-save recovery, do not restore a recipient
@@ -350,8 +352,10 @@ implicit consent in either direction. Check success, error and disabled states.
 
 ### Slice 15: Review notification settings by community
 
-- **Status:** proposed
+- **Status:** in progress
 - **Merge:** on green
+
+Picked for a build by the user on Dec 20, 2026.
 
 The user approved [Notifications revision 2](mockups/mobile-follow-ups/15-notifications-r2.html)
 on Dec 20, 2026. Keep the existing device guidance for supported, unsupported
