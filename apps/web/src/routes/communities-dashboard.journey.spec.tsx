@@ -33,7 +33,7 @@ it("names the page for assistive technology, shows Your Week, and says when ther
   expect(unreadSection().textContent).toContain("You\u2019re caught up.");
   expect(container.querySelector("main .dashboard-grid .unread-count")).toBeNull();
   await interact(() => viewButton("Needs reply")?.click());
-  expect(week().querySelector("h3")?.textContent).toBe("No replies needed");
+  expect(week().querySelector("h3")?.textContent).toBe("No proposals need your reply");
 });
 
 it("sums up the week with the server's totals, leaving out what is empty", async () => {

@@ -49,7 +49,7 @@ function ViewSwitch({ view, data, phone, onChange }: { view: View; data: Communi
 function WeekAgenda({ data, replies }: { data: CommunitiesDashboard; replies: boolean }) {
   if (replies) {
     const total = weekTotals(data).needsReply;
-    if (data.needsReply.length === 0) return <EmptyState title="No replies needed" headingLevel={3}>Proposals that need your answer show here.</EmptyState>;
+    if (data.needsReply.length === 0) return <EmptyState title="No proposals need your reply" headingLevel={3} />;
     return <>
       <Agenda rows={data.needsReply.map((meetup) => agendaRow({ meetup, needsReply: true }))} />
       {total > data.needsReply.length && <p className="hint dashboard-cut">Showing the next {data.needsReply.length} of {total}. More appear as you reply.</p>}

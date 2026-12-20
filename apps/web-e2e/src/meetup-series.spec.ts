@@ -324,7 +324,7 @@ test("organizers review one date and following edits with replies and cancellati
     await expect(member.getByText(/^Your reply:/)).toHaveCount(0);
     await member.goto(cancelled);
     await expect(member.locator(".masthead").getByText("Cancelled", { exact: true })).toBeVisible();
-    await expect(notice).toHaveCount(0); // The member declined this date and only received a notice for the later Yes above.
+    await expect(notice).toHaveCount(0);
     await member.goto(first);
     await expect(member.getByRole("heading", { name: "Book club with a guest speaker" })).toBeVisible();
     await expect(notice).toHaveCount(0);
