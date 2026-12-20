@@ -49,13 +49,23 @@ function ViewSwitch({ view, data, phone, onChange }: { view: View; data: Communi
   );
 }
 
-function WeekAgenda({ data, replies, actions }: { data: CommunitiesDashboard; replies: DashboardMeetup[] | undefined; actions: (row: DashboardMeetup) => React.ReactNode }) {
+function WeekAgenda({ data, replies, listed, actions }: {
+  data: CommunitiesDashboard;
+  replies: boolean;
+  /** The server's page size excludes answers kept for this visit. */
+  listed: number;
+  actions: (row: DashboardMeetup) => React.ReactNode;
+}) {
   if (replies) {
     const total = weekTotals(data).needsReply;
-    if (replies.length === 0) return <EmptyState title="No replies needed" headingLevel={3}>Meetups that need your answer show here.</EmptyState>;
+    if (data.needsReply.length === 0) return <EmptyState title="No replies needed" headingLevel={3}>Meetups that need your answer show here.</EmptyState>;
     return <>
-      <Agenda rows={replies.map((meetup) => ({ ...agendaRow({ meetup, needsReply: !meetup.ownAnswer }), id: meetup.communityId + ":" + meetup.id, actions: actions(meetup) }))} />
-      {total > data.needsReply.length && <p className="hint dashboard-cut">Showing the next {data.needsReply.length} of {total}. More appear as you reply.</p>}
+      <Agenda rows={data.needsReply.map((meetup) => ({
+        ...agendaRow({ meetup, needsReply: !meetup.ownAnswer }),
+        id: meetup.communityId + ":" + meetup.id,
+        actions: actions(meetup),
+      }))} />
+      {total > listed && <p className="hint dashboard-cut">Showing the next {listed} of {total}. More appear as you reply.</p>}
     </>;
   }
   const { meetups, cut } = mergeWeek(data);
@@ -128,6 +138,7 @@ export function CommunitiesDashboardPage({ accountId, reply }: { accountId: stri
       await router.invalidate();
     }
 
+    let checkingReplies = false;
     try {
       if (scope !== "initial") {
         const session = await api("/api/session", sessionSchema, { signal: controller.signal });
@@ -139,6 +150,7 @@ export function CommunitiesDashboardPage({ accountId, reply }: { accountId: stri
       }
       const data = await api(dashboardPath, communitiesDashboardSchema, { signal: controller.signal, cache: "no-store" });
       if (!isCurrent()) return;
+      checkingReplies = true;
       const reconcile = await recheck(controller.signal);
       if (!isCurrent()) return;
       data.needsReply = reconcile(data.needsReply);
@@ -159,6 +171,10 @@ export function CommunitiesDashboardPage({ accountId, reply }: { accountId: stri
         setLoad({ status: "loading" });
       } else if (error instanceof ApiError && error.status === 401) {
         await invalidateSession();
+      } else if (checkingReplies) {
+        // Do not keep a partially authorized set of rows if any of the private reads failed.
+        hide();
+        setLoad({ status: "error" });
       } else {
         setLoad((previous) => "data" in previous ? { status: "outdated", data: previous.data } : { status: "error" });
       }
@@ -202,6 +218,9 @@ export function CommunitiesDashboardPage({ accountId, reply }: { accountId: stri
   const refreshing = load.status === "refreshing";
   const view = chosenView === "unread" && !phone ? "agenda" : chosenView;
   const Control = useOnDemand(view === "needs-reply" && data ? reply : undefined, data);
+  const agenda = data && view === "needs-reply"
+    ? { ...data, needsReply: rows(data.needsReply), needsReplyTotal: weekTotals(data).needsReply }
+    : data;
   async function denied() {
     hide();
     setLoad({ status: "loading" });
@@ -234,7 +253,7 @@ export function CommunitiesDashboardPage({ accountId, reply }: { accountId: stri
       {(holding || data?.hasCommunities) && <div className="dashboard-grid">
         <ViewSwitch view={view} data={data} phone={phone} onChange={setView} />
         {view !== "unread" && <section className="dashboard-week" aria-labelledby="your-week" aria-busy={refreshing || undefined} aria-hidden={holding || undefined}>
-          {data ? <WeekAgenda data={data} replies={view === "needs-reply" ? rows(data.needsReply) : undefined}
+          {data && agenda ? <WeekAgenda data={agenda} replies={view === "needs-reply"} listed={data.needsReply.length}
             actions={(row) => actions(row, Control, load.status !== "ready", () => void refresh(), denied)} />
             : <AgendaSkeleton label="Loading your week" count={skeletonCount("your-week", undefined, dashboardMeetupLimit)} />}
         </section>}

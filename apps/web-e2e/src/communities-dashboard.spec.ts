@@ -387,7 +387,12 @@ test("keeps only checked replies for this visit, including saves interrupted by 
       await expect(dialog).toHaveCount(0);
     };
     await press(first, "Yes");
-    await dialog.getByRole("radio", { name: "Online" }).check();
+    const online = dialog.getByRole("radio", { name: "Online" });
+    await online.check();
+    const rechecked = member.waitForResponse((response) => response.url().includes("/dashboard-reply/") && response.request().method() === "GET");
+    await member.evaluate(() => { window.dispatchEvent(new Event("blur")); window.dispatchEvent(new Event("focus")); });
+    await rechecked;
+    await expect(online).toBeChecked();
     await hide();
     await member.evaluate(showTab);
     await expect(first).toBeVisible();

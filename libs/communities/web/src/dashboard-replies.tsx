@@ -72,7 +72,8 @@ export function useDashboardReplies() {
       try {
         return { key, target, detail: await readReply(target, signal) };
       } catch (error) {
-        if (!accessDenied(error) || error instanceof ApiError && error.status === 401) throw error;
+        if (!accessDenied(error) || (error instanceof ApiError && error.status === 401)) throw error;
+        if (!signal.aborted) entries.current.delete(key);
         return { key, target, detail: undefined };
       }
     }));
@@ -82,7 +83,6 @@ export function useDashboardReplies() {
       const denied = new Set<string>();
       for (const { key, target, detail } of reads) {
         if (!detail) {
-          entries.current.delete(key);
           denied.add(key + target.claim);
           continue;
         }
