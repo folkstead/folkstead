@@ -706,11 +706,11 @@ Requested by the user on Dec 12, 2026, after using a Meetup's page, and built in
 
 ### RSVP and attendance rules
 
-- **Answers.** The RSVP answers stay a native radio group, styled as the shared
-  `.theme-list--prominent` tiles in `apps/web/src/styles.css`. The reply is a
-  draft until **Save RSVP**, because hybrid replies also choose how to join
-  and the save is revision-checked. The status line shows the saved reply, not
-  the draft. The selection never depends on colour alone.
+- **Answers.** Yes, Maybe, and No are buttons that save when tapped. A hybrid
+  Meetup first asks how the member will join. The save is still
+  revision-checked, and the page shows only a saved reply as saved. The
+  [mobile redesign](mobile-redesign.md) Slice 5 replaced the radio group and
+  its explicit save. The selection never depends on colour alone.
 - **Attendance sharing.** One setting per community membership, stored by
   Meetups in `meetup_attendance_sharing`, and on when no row exists. It
   applies when attendance is read, to every reply, so the RSVP no longer
@@ -735,8 +735,10 @@ Requested by the user on Dec 12, 2026, after using a Meetup's page, and built in
 - **Gates:** none; the user reviewed the mockup on Dec 12, 2026
 - **Parity:** M1
 
-**Can you make it?** shows Yes, Maybe, and No as large tiles, with a filled,
-checked selection and a "Your reply" status line for the saved answer. See
+**Can you make it?** showed Yes, Maybe, and No as large tiles, with a filled,
+checked selection and a "Your reply" status line for the saved answer. The
+[mobile redesign](mobile-redesign.md) Slice 5 replaced the tiles and their save
+button with answers that save in one tap. See
 [RSVP and attendance rules](#rsvp-and-attendance-rules).
 
 ## 17. Attendance sharing from privacy settings
@@ -977,8 +979,8 @@ Rules:
   wakes its author, and the organizer if they can see the author. A greeting
   change wakes the two members, and the attending members whose list of
   volunteers changes.
-- A page with nothing unsaved updates in place. With an RSVP or feedback draft,
-  an open confirmation, or an edit form, it keeps what it shows and offers
+- A page with nothing unsaved updates in place. With a feedback draft,
+  a reply on its way, an open sheet or confirmation, or an edit form, it keeps what it shows and offers
   "This meetup was updated." with **Refresh**. Refreshing keeps the draft.
 - Time ballot and series dates pages, dismissed change notices, and the
   attendance name setting do not update live.

@@ -257,8 +257,10 @@ patterns above. It differs on purpose:
 - A cancellation links to the cancelled Meetup, which Folkstead keeps.
 - Updates are scoped to one community and the caller's membership there, and
   Home reads a snapshot instead of listening to events.
-- RSVP stays a radio group with an explicit save, because participation mode
-  and attendance sharing need a form. Cancel keeps the Meetup as a cancelled
+- RSVP first kept a radio group with an explicit save. The
+  [mobile redesign](mobile-redesign.md) Slice 5 replaced it with answers that
+  save in one tap, as Virtue Crew's do, and a hybrid Meetup asks how the member
+  will join. Cancel keeps the Meetup as a cancelled
   record instead of deleting it.
 
 ### Verification for Slice 3

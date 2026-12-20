@@ -145,7 +145,7 @@ Open **Profile** in the community you want to update. Choose **Add photo** to ad
 
 #### How do I reply to a meetup?
 
-Open **Meetups** and choose the meetup. When replies are open, select **Yes**, **Maybe** or **No**. If asked, choose how you’ll attend. Select **Save RSVP**. You can change the answer and save again, or choose **Clear RSVP** while replies are open.
+Open **Meetups** and choose the meetup. When replies are open, select **Yes**, **Maybe** or **No**. Your reply saves right away. If the meetup is both in person and online, choose how you’ll join and select **Save**. While replies are open, choose **Change** to pick another answer or **Clear my reply**.
 
 #### Is a proposed meetup going ahead?
 
@@ -236,7 +236,7 @@ In the account menu, open **Notifications**. Under **Chat Sounds**, choose **On*
 | Belong to more than one community? Choose the name at the top to switch. Check it before you post. | [Switching](#how-do-i-switch-communities) |
 | You can use a different photo in each community. Open **Profile** in the one you want to update. | [Profile](#how-do-i-change-my-profile) |
 | A **Yes** helps the organizer plan. Look for **Confirmed** before you count on the time. | [Proposals](#is-a-proposed-meetup-going-ahead) |
-| Plans changed? While replies are open, choose a new answer and select **Save RSVP**. | [Replies](#how-do-i-reply-to-a-meetup) |
+| Plans changed? While replies are open, choose **Change** on the meetup and pick a new answer. | [Replies](#how-do-i-reply-to-a-meetup) |
 | A rough idea of your week helps organizers. In **Usual Times**, mark the parts of the day that work for you across your communities. | [Usual Times](#how-do-i-tell-organizers-when-i-am-free) |
 | Want someone to notice a group message? Type **@** and choose their name. Everyone in the conversation can still read it. | [Mentions](#how-do-i-mention-someone) |
 | Before you share a photo, check who’s in it and who can see the conversation. | [Photos](#how-do-i-add-a-photo-to-a-message) |
