@@ -244,3 +244,23 @@ at `129cfe1` for the [mobile redesign](mobile-redesign.md), Slice 8.
 Verify with the `meetups`, `suggested-times`, and `meetup-series` journeys. At
 390px, propose a Meetup from a suggested time, change its time zone, and check
 that the line beside Propose meetup follows each change.
+
+## Your Communities
+
+Checked Virtue Crew's
+[pages](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/client/src/main.tsx#L122-L145)
+and the **For you** section of its
+[Home](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/client/src/home.tsx#L200-L224)
+at `129cfe1` for the [mobile redesign](mobile-redesign.md), Slice 10.
+
+- **Carried forward:** the first page says what waits for the member: replies
+  first, then what is coming up, and unread messages.
+- **Different on purpose:** it says so for each community, because Virtue Crew
+  has one crew. Each row adds up only that community, with its count in its own
+  color, and no row says anything about another.
+- **No equivalent found** for a list of communities, a switcher, or totals
+  across them.
+
+Verify with the `community-switcher` and `isolation` journeys. At 390px, open
+Your Communities, then the switcher and the dashboard, and compare the replies
+needed.

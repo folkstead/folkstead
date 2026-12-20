@@ -1,12 +1,8 @@
 /* Imported from styles.css at this block's place in the cascade; see the comment there. The agenda's rules come with it. */
 @import "../../../platform/web/src/agenda.css";
 
-/* The display line stands in for the title, which stays for assistive technology and for the bar once the line has scrolled away. */
-.intro:has(> .dashboard-lead) { position: relative; }
-.intro:has(> .dashboard-lead) > h1 { position: absolute; top: 1.25rem; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-.dashboard-lead > h2 { margin: 0; }
-.dashboard-summary { margin-top: 6px; color: var(--muted-foreground); font-size: .9375rem; line-height: 1.45; }
-.dashboard-summary b { color: var(--foreground); font-weight: 600; }
+.intro > .week-summary { font-size: .9375rem; line-height: 1.45; }
+.week-summary b { color: var(--foreground); font-weight: 600; }
 
 .dashboard-grid { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: var(--space-5) var(--space-6); }
 .dashboard-outdated { margin-bottom: var(--space-4); }

@@ -53,6 +53,12 @@ export class CommunitiesController implements OnModuleDestroy {
     return this.areas.unreadTotals(platformAccount(request).id);
   }
 
+  @Get("me/communities/overview")
+  @Header("Cache-Control", "no-store")
+  overview(@Req() request: Request) {
+    return this.areas.overview(platformAccount(request).id);
+  }
+
   @Get("me/communities/dashboard")
   dashboard(@Req() request: Request) {
     return this.areas.dashboard(platformAccount(request).id);

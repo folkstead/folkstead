@@ -1,4 +1,4 @@
-// Communities contracts: the Communities Dashboard, the unread totals the community switcher shows, and a community's Home.
+// Communities contracts: the Communities Dashboard, the overview that Your Communities and the community switcher show, and a community's Home.
 import { z } from "zod";
 import { celebrationMilestoneSchema } from "#contracts/chat";
 import { communityLogoVersionSchema, communityThemeSchema } from "#contracts/community";
@@ -48,6 +48,17 @@ export const communityUnreadTotalsSchema = z.array(z.strictObject({
   unread: z.number().int().positive(),
 }));
 
+/** What waits for the member in each of their active communities, by name: a row on Your Communities and in the switcher. It carries no names or titles. */
+export const communitiesOverviewSchema = z.array(z.strictObject({
+  communityId: z.uuid(),
+  /** Unread Announcements and Community Chat together. */
+  unread: z.int().nonnegative(),
+  /** The proposals the member has not answered. Across communities they add up to the dashboard's `needsReplyTotal`. */
+  needsReply: z.int().nonnegative(),
+  /** When the next confirmed Meetup starts. */
+  nextStartAt: z.iso.datetime().nullable(),
+}));
+
 export const communityActivityLimit = 30;
 export const communityActivityWindowMs = 30 * 24 * 60 * 60 * 1_000;
 export const announcementExcerptLength = 160;
@@ -82,6 +93,9 @@ export const communityHomeSchema = z.strictObject({
 export type CommunityActivityItem = z.infer<typeof communityActivityItemSchema>;
 export type CommunityHome = z.infer<typeof communityHomeSchema>;
 export type CommunityUnreadTotals = z.infer<typeof communityUnreadTotalsSchema>;
+export type CommunitiesOverview = z.infer<typeof communitiesOverviewSchema>;
+/** What one area contributes to a community's row in the overview, beside the unread count it gives on its own. */
+export type OverviewContribution = Partial<Pick<CommunitiesOverview[number], "needsReply" | "nextStartAt">>;
 export type CommunitiesDashboard = z.infer<typeof communitiesDashboardSchema>;
 export type DashboardMeetup = z.infer<typeof dashboardMeetupSchema>;
 export type DashboardUnreadCommunities = CommunitiesDashboard["unreadAnnouncements"];

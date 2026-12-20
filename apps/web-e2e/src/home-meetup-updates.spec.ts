@@ -439,12 +439,7 @@ test("featured meetup titles lead sections while linked community titles keep th
   expect(crowded.link.right).toBeLessThanOrEqual(crowded.row.right + 0.5);
   await page.setViewportSize({ width: 1280, height: 720 });
   await goToYourCommunities(page);
-  const dashboard = page.getByRole("link", { name: "Communities Dashboard", exact: true });
-  await expect(dashboard.locator(".item-title")).toHaveCSS("font-size", "17px");
-  await expect(dashboard).toHaveCSS("row-gap", "4px");
-  const card = page.locator(".community-card").getByRole("heading", { name: "Hierarchy Garden" });
-  await expect(card).toHaveCSS("font-size", "17px");
-  await expect(card).toHaveCSS("font-weight", "600");
-  await expect(card.getByRole("link")).toHaveCSS("font-weight", "600");
-  await expect(card.getByRole("link")).toHaveCSS("font-size", "17px");
+  const rowTitle = page.getByRole("link", { name: "Hierarchy Garden", exact: true }).locator(".item-title");
+  await expect(rowTitle).toHaveCSS("font-size", "17px");
+  await expect(rowTitle).toHaveCSS("font-weight", "600");
 });

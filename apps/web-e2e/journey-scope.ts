@@ -45,10 +45,9 @@ export const journeysOutsideFeature: Readonly<Record<string, readonly string[]>>
   // Joining a community lands on Home, whose required-profile card calls the Profile Dates API.
   "profile-dates": [],
   // Reached from Meetups (the meetup and ballot forms, meetup details), the account's Usual Times page, and the Available to
-  // call badge, which the Members directory, shared profiles, and Edit Profile read. These journeys open none of them: only
-  // Admin's Members & Invitations, the community switcher, and themes.
+  // call badge, which the Members directory, shared profiles, and Edit Profile read. This journey opens none of them: only
+  // Admin's Members & Invitations, Your Communities, and themes.
   "usual-times": [
-    "community-switcher.spec.ts",
     "community-themes.spec.ts",
   ],
 };

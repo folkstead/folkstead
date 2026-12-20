@@ -41,6 +41,9 @@ Design decisions made with the slice:
   menu, which keeps identity, Staff Reports, and Sign out.
 - The count is unread Announcements plus unread Community Chat, using the same
   rules as each community's Home. It shows as a number, capped at 99+.
+  [Mobile redesign Slice 10](mobile-redesign.md#slice-10-your-communities-and-switcher-details)
+  supersedes the rows: each also says how many replies it needs, and
+  **Communities Dashboard** gives their sum.
 - The list, counts, and community logos preload once after sign-in, so the
   first open on a phone shows the finished sheet instead of skeleton rows,
   late badges, and logos popping in. Each open refreshes them in the background
@@ -56,6 +59,10 @@ Design decisions made with the slice:
 ## Data and access
 
 - The list reuses `GET /api/me/communities`.
+- The counts now come from `GET /api/me/communities/overview`, added by
+  [Mobile redesign Slice 10](mobile-redesign.md#slice-10-your-communities-and-switcher-details)
+  under the same access rules. It supersedes the route below, which stays for
+  tabs that are still open.
 - Add `GET /api/me/communities/unread`, which returns the slug and unread total
   for each of the caller's active memberships that has unread messages. The
   server derives the scope from the session. Counts reuse Chat's read
