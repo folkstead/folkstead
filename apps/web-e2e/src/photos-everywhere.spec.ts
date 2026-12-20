@@ -90,15 +90,25 @@ for (const { name, viewport } of widths) {
 
     // Discussion: the owner starts a topic and the member replies with a photo and a caption.
     await page.goto(`/c/${slug}/conversations`);
-    if (viewport.width < 600) await page.getByRole("button", { name: "Start a discussion", exact: true }).click();
+    const startTopic = page.getByRole("button", { name: "Start a discussion", exact: true });
+    if (viewport.width < 600) await startTopic.click();
     await page.getByLabel("Topic", { exact: true }).fill("Garden day");
     await page.getByLabel("Your message", { exact: true }).fill("Which Saturday suits everyone?");
+    if (viewport.width < 600) {
+      await attach(page, "garden.jpg");
+      await page.getByRole("dialog", { name: "Start a Discussion" }).getByRole("button", { name: "Close" }).click();
+      await startTopic.click();
+      await expect(page.locator(".chat-photo-draft")).toBeVisible();
+    }
     await page.getByRole("button", { name: "Post discussion" }).click();
     await page.getByRole("link", { name: "Garden day", exact: true }).click();
     await expect(page.getByRole("heading", { name: "Garden day", exact: true })).toBeVisible();
     const topicUrl = new URL(page.url()).pathname;
     await member.goto(topicUrl);
     await expect(member.getByRole("heading", { name: "Garden day", exact: true })).toBeVisible();
+    if (viewport.width < 600) {
+      await expect(member.getByRole("button", { name: "Photo from Garden owner: Which Saturday suits everyone? Open full size" })).toBeVisible();
+    }
     await attach(member, "bed.jpg");
     await member.getByLabel(/^Reply to this discussion/).fill("Here is the bed");
     await member.getByRole("button", { name: "Reply", exact: true }).click();
@@ -150,6 +160,7 @@ for (const { name, viewport } of widths) {
     await expect(member.getByRole("button", { name: "Photo from Garden member: Here is the bed. Open full size" })).toHaveCount(0);
     await expect(member.getByRole("button", { name: "Add a photo", exact: true })).toHaveCount(0);
     await member.goto(`/c/${slug}/conversations`);
+    if (viewport.width < 600) await member.getByRole("button", { name: "Start a discussion", exact: true }).click();
     await expect(member.getByLabel("Topic", { exact: true })).toBeVisible();
     await expect(member.getByRole("button", { name: "Add a photo", exact: true })).toHaveCount(0);
 
