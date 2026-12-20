@@ -48,6 +48,7 @@ test("the featured Next Meetup keeps its countdown as prominent as its start", a
   await expect(summary.locator("time")).toHaveText("Sunday, 10:00 AM");
   const countdown = summary.getByText("in 4 days");
   await expect(countdown).toBeVisible();
+  await member.evaluate(async () => { await document.fonts.ready; });
   const readText = (element: Element) => {
     const { color, fontSize } = getComputedStyle(element);
     const baselineMarker = document.createElement("span");
@@ -68,8 +69,8 @@ test("the featured Next Meetup keeps its countdown as prominent as its start", a
   try {
     const divider = summary.locator(".summary-phrase").filter({ has: member.getByText("in 4 days") }).locator(".summary-divider");
     // At doubled text, platform fonts can wrap the countdown even in the desktop card.
-    // Give the existing summary room for one line so the visible divider can be measured.
-    const singleLine = await member.addStyleTag({ content: ".community-home-next .summary-phrases { inline-size: max-content; }" });
+    // Leave room beyond the intrinsic widths, and keep the temporary baseline markers with their text.
+    const singleLine = await member.addStyleTag({ content: ".community-home-next .summary-phrases { inline-size: max-content; min-inline-size: 28rem; white-space: nowrap; }" });
     try {
       const enlargedTime = await summary.locator("time").evaluate(readText);
       const enlargedCountdown = await countdown.evaluate(readText);

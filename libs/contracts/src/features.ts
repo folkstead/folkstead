@@ -108,7 +108,7 @@ export const featureRecords: readonly FeatureRecord[] = [{
   },
   title: "Meetups",
   summary: "Members propose a meetup, reply Yes, Maybe, or No, and see what’s coming up.",
-  whenOff: "Members no longer see the Meetups tab, their meetups on Home and the Communities Dashboard, or Meetup cards and attendance notices in Chat. Phone calendar events stop updating.",
+  whenOff: "Members no longer see the Meetups tab, their meetups on Home and Your Week, or Meetup cards and attendance notices in Chat. Phone calendar events stop updating.",
 }, {
   id: "find-a-time",
   parent: "meetups",

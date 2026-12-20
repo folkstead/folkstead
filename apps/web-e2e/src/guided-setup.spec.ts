@@ -68,6 +68,11 @@ test("a new member sets up their account and a community on a phone, resumes aft
     await (await backLink(member, "Back to Community Setup")).click();
     await expect(member.getByRole("heading", { name: "Community Setup", exact: true })).toBeVisible();
 
+    await step(member, "Notifications").getByRole("link", { name: "Choose notifications", exact: true }).click();
+    await expect(await backLink(member, "Back to Community Setup")).toHaveAttribute("href", `/c/${community.slug}/setup`);
+    await member.reload();
+    await expect(await backLink(member, "Back to Your Communities")).toHaveAttribute("href", "/communities");
+
     const prompts: string[] = [];
     member.on("request", (request) => {
       if (/\/notifications\/prompt$|\/profile-dates\/me\/required$/.test(request.url())) prompts.push(request.url());

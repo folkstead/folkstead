@@ -3,7 +3,7 @@ import type { ParsedLocation } from "@tanstack/react-router";
 import { useMemo } from "react";
 import { communityViewSchema } from "@folkstead/contracts/community";
 import type { CommunityView } from "@folkstead/contracts/community";
-import type { PageTitleStore } from "@folkstead/ui/page-title";
+import type { PageBack, PageTitleStore } from "@folkstead/ui/page-title";
 import { api, communityPath, useLoad } from "#platform/web";
 
 interface Origin {
@@ -12,6 +12,8 @@ interface Origin {
   slug: string;
   title: string;
 }
+
+const checkingReturn: PageBack = { label: "Your Communities", disabled: true, onSelect: () => undefined };
 
 export function useAccountSettingsReturn(accountId: string | undefined, community: CommunityView | undefined, titles: PageTitleStore) {
   // History carries a key only. Paths, search and labels come from the verified community on screen and
@@ -35,11 +37,12 @@ export function useAccountSettingsReturn(accountId: string | undefined, communit
     };
   }, [accountId, community, location, origins, titles]);
   const verified = membership.state.status === "ready" && membership.state.data;
+  const checking = origin !== undefined && membership.state.status === "loading";
   const back = useMemo(() => origin && verified ? {
     label: origin.title,
     link: <Link to={origin.location.pathname} search={() => origin.location.search} hash={origin.location.hash}
       state={{ returningToCommunity: true }} />,
   } : undefined, [verified, origin]);
 
-  return { launch, back, settings };
+  return { launch, back: checking ? checkingReturn : back, settings };
 }

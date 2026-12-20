@@ -176,7 +176,8 @@ Rules:
 - Keep Your Communities separate from Your Week.
 - Offer a community Back link only for an origin held in the current app
   session with active membership. Preserve the origin's view and fragment.
-  Use Your Communities for direct visits, missing context or lost access.
+  Use Your Communities for direct visits, reloads or lost access, including
+  reloads of account settings opened from Community Setup.
 - Keep the usual-times grid's unsaved changes confirmation when going back.
 
 ### Slice 7: Fit more of the agenda on a phone
