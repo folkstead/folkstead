@@ -135,24 +135,19 @@ keyboard focus and the home indicator on all four create trays.
 
 ### Slice 4: Give Discussions a place in the phone bar
 
-- **Status:** in progress
+- **Status:** merged in #435
 - **Merge:** on green
 
-Picked for a build from merged Plan PR https://github.com/folkstead/folkstead/pull/431 (8ed25d3d7a550e73805b2a0b8f9de2cd78a77cc7) on 2026-12-20.
+Discussions joins Home, Meetups, and Chat on the default phone bar. A
+community's enabled features and saved order determine which tabs appear,
+and the Admin preview shows the member's arrangement.
 
-**Outcome** Apply decision 2 by taking up to four eligible destinations from
-`communityTabs` before More. Change the shared `phoneBarTabs` limit, the
-community frame grid and the Admin navigation preview together. Preserve
-stored orders, pinned ends, role checks, unread counts and Help in More.
+Rules:
 
-**Changes for members** Discussions is one tap away by default. If disabled
-or reordered, the next eligible destination fills its place.
-
-**Verify** Extend community-areas, mobile-nav and community-navigation.
-Compare owner preview with a member’s bar, reorder, toggle features, switch
-communities and check secondary active states. At 320px with enlarged text,
-let labels wrap and the measured bar grow. Keep every target, badge, tray
-and final row reachable. Check fewer than four destinations and desktop.
+- Use the first four eligible community tabs before More, with the same
+  limit in the Admin member preview. Help stays under More.
+- Size bar slots to the destinations shown and keep page content and trays
+  clear of the measured bar height as labels wrap.
 
 ### Slice 5: Open my community profile before editing
 
