@@ -9,18 +9,30 @@ const documents = [
 
 test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
 
-test("reads all three public documents signed out on a phone", async ({ page }) => {
-  for (const { path, title, section } of documents) {
-    await page.goto(path);
-    await expect(page.getByRole("heading", { level: 1, name: title })).toBeVisible();
-    await expect(page.getByRole("heading", { level: 2, name: section })).toBeVisible();
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
-  }
+for (const width of [320, 390]) {
+  test(`reads all three public documents at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    for (const { path, title, section } of documents) {
+      await page.goto(path);
+      await expect(page.getByRole("heading", { level: 1, name: title })).toBeVisible();
+      const article = page.getByRole("article");
+      await expect(article.getByRole("heading", { level: 2, name: section })).toBeVisible();
+      await expect(article).not.toContainText("[");
+      await expect(article).not.toContainText("operates Folkstead");
+      await expect(article.getByText("This is a draft for an early development preview.", { exact: true })).toBeVisible();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+    }
+  });
+}
+
+test("follows the public legal links while signed out", async ({ page }) => {
+  await page.goto("/account-deletion");
   await expect(page.getByRole("link", { name: "privacy@folkstead.app" }).first()).toHaveAttribute("href", "mailto:privacy@folkstead.app");
   await page.getByRole("link", { name: "Privacy Policy" }).click();
   await expect(page).toHaveURL(/\/privacy$/);
-  await expect(page.getByText("Effective [Effective date]", { exact: true })).toBeVisible();
-  await expect(page.getByText(/^\[Operator legal name\] operates Folkstead\./)).toBeVisible();
+  await expect(page.getByText(/^We use the information below to run/)).toBeVisible();
+  await expect(page.getByText(/contact us at privacy@folkstead\.app\./)).toBeVisible();
+  await expect(page.getByText(/^Effective /)).toHaveCount(0);
 
   for (const source of ["/sign-in", "/sign-up"]) {
     await page.goto(source);
@@ -30,7 +42,8 @@ test("reads all three public documents signed out on a phone", async ({ page }) 
     }
     await links.getByRole("link", { name: "Terms of Service" }).click();
     await expect(page.getByRole("heading", { level: 1, name: "Terms of Service" })).toBeVisible();
-    await expect(page.getByText(/governed by \[Governing law\]/)).toBeVisible();
+    await expect(page.getByText(/“we” means the operator of Folkstead/)).toBeVisible();
+    await expect(page.getByText(/These terms are governed by/)).toHaveCount(0);
     await page.getByRole("link", { name: "How to Delete Your Account", exact: true }).click();
     await expect(page).toHaveURL(/\/account-deletion$/);
   }

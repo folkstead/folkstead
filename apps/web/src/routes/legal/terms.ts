@@ -1,7 +1,9 @@
-export default `Effective [Effective date]
+import { legalDetails } from "@folkstead/contracts/legal";
 
-Folkstead is a hosted service for independent communities. [Operator legal name]
-operates Folkstead. In these terms, “we” means the operator.
+const { operatorLegalName, governingLaw } = legalDetails;
+
+export default `Folkstead is a hosted service for independent communities.
+${operatorLegalName === null ? "" : `${operatorLegalName} operates Folkstead. `}In these terms, “we” means the operator of Folkstead.
 
 ## Your Account and Communities
 
@@ -83,5 +85,5 @@ operation, or the conduct of other members. To the extent allowed by law, we
 are not liable for indirect or consequential losses arising from use of the
 service. Any rights and liabilities that the law protects still apply.
 
-These terms are governed by [Governing law], subject to any mandatory protections
-that apply to you. Send questions about these terms to privacy@folkstead.app.`;
+${governingLaw === null ? "" : `These terms are governed by ${governingLaw}, subject to any mandatory protections
+that apply to you. `}Send questions about these terms to privacy@folkstead.app.`;
