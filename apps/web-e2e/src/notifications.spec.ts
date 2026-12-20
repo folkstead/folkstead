@@ -195,6 +195,11 @@ test("shows iPhone Home Screen installation guidance without claiming notificati
   await install.getByRole("button", { name: "Not now" }).click();
   await page.reload();
   await expect(install).toHaveCount(0);
+  await page.goto("/account/notifications");
+  const device = page.getByRole("region", { name: "This Device" });
+  await expect(device.getByRole("button", { name: "This Device" })).toHaveAttribute("aria-expanded", "false");
+  await expect(device.getByRole("heading", { name: "Open Folkstead from your Home Screen" })).toBeVisible();
+  await expect(device.getByText("In Safari, tap Share, then Add to Home Screen.", { exact: false })).toBeVisible();
 });
 
 test("opts in on one browser, preserves community choices, and turns off device alerts", async ({ page }) => {
@@ -205,8 +210,10 @@ test("opts in on one browser, preserves community choices, and turns off device 
   await createCommunity(page, name, "Sam");
   await openAccountMenu(page);
   await page.getByRole("link", { name: "Notifications", exact: true }).click();
-  await openDevice(page);
   const device = page.getByRole("region", { name: "This Device" });
+  await expect(device.getByRole("button", { name: "This Device" })).toHaveAttribute("aria-expanded", "false");
+  await expect(device.getByText("Your browser will ask for permission when you turn alerts on.", { exact: false })).toBeVisible();
+  await openDevice(page);
   const alerts = device.getByRole("switch", { name: "Direct messages" });
   await expect(alerts).toBeEnabled();
   await expect(alerts).not.toBeChecked();
@@ -344,6 +351,7 @@ test("autosaves quiet hours and pauses on this device at phone width", async ({ 
   await openDevice(page);
   const alerts = page.getByRole("switch", { name: "Direct messages" });
   const timing = page.getByRole("region", { name: "Notification Timing" });
+  const deviceToggle = page.getByRole("button", { name: "This Device" });
   const quiet = timing.getByRole("switch", { name: "Quiet hours" });
   const from = timing.getByLabel("From", { exact: true });
   const until = timing.getByLabel("Until", { exact: true });
@@ -360,8 +368,14 @@ test("autosaves quiet hours and pauses on this device at phone width", async ({ 
   await expect(from).toHaveAttribute("aria-invalid", "true");
   await from.fill("08:00");
   await expect(timing.getByText("Choose two different times.")).toBeVisible();
+  await deviceToggle.click();
+  await expect(deviceToggle).toHaveAttribute("aria-expanded", "false");
+  await expect(deviceToggle).toHaveAccessibleDescription(/1 of 9 categories on.*Review quiet hours/);
+  await openDevice(page);
+  await expect(from).toHaveValue("08:00");
   await from.fill("21:30");
   await expect(timing.getByText("Choose two different times.")).toHaveCount(0);
+  await expect(deviceToggle).not.toHaveAccessibleDescription(/Review quiet hours/);
   await expect(from).toBeEnabled();
   await page.reload();
   await openDevice(page);
@@ -383,9 +397,10 @@ test("autosaves quiet hours and pauses on this device at phone width", async ({ 
 
   await page.route("**/api/notifications/device/timing", (route) => route.fulfill({ status: 503 }), { times: 1 });
   await timing.getByRole("button", { name: "1 hour", exact: true }).click();
-  await expect(timing.getByRole("alert")).toContainText("We couldn’t save notification timing.");
-  await timing.getByRole("button", { name: "Try again" }).click();
+  await expect(timing.getByText("We couldn’t save notification timing. Try again.", { exact: true })).toBeVisible();
+  await timing.getByRole("button", { name: "Try again" }).press("Enter");
   await expect(page.getByRole("status").filter({ hasText: "Notifications paused." })).toBeVisible();
+  await expect(timing.getByRole("heading", { name: "Notification Timing" })).toBeFocused();
   await expect(timing.getByText("Paused until", { exact: false })).toBeVisible();
   await timing.getByRole("button", { name: "24 hours", exact: true }).click();
   await expect.poll(async () => {
@@ -487,11 +502,31 @@ test("keeps community edits independent through save failure, owner changes and 
       await expect(toggle).toHaveAttribute("aria-expanded", "false");
     } finally { respond?.(); }
     await expect(room.getByText("Review needed")).toBeVisible();
+    const announcement = room.getByRole("status").filter({ hasText: "We couldn’t save your notification settings." });
+    await expect(announcement).toHaveCount(1);
+    await expect(toggle).toHaveAttribute("aria-expanded", "false");
     await toggle.click();
     await expect(feed).toBeChecked();
-    await room.getByRole("button", { name: "Try again" }).click();
+    const retry = room.getByRole("button", { name: "Try again" });
+    let retryResponse: (() => void) | undefined;
+    const retryGate = new Promise<void>((resolve) => { retryResponse = resolve; });
+    await member.route(`**${preferences}`, async (route) => {
+      await retryGate;
+      await route.fulfill({ status: 503 });
+    }, { times: 1 });
+    try {
+      await retry.press("Enter");
+      await expect(retry).toBeDisabled();
+      await expect(retry).toBeFocused();
+      await expect(announcement).toHaveCount(0);
+      await retry.press("Enter");
+    } finally { retryResponse?.(); }
+    await expect(announcement).toHaveCount(1);
+    await expect(retry).toBeFocused();
+    await retry.press("Enter");
     await expect(feed).not.toBeChecked();
-    expect(writes).toEqual([{ chatMuted: true }, { chatMuted: true }]);
+    await expect(toggle).toBeFocused();
+    expect(writes).toEqual([{ chatMuted: true }, { chatMuted: true }, { chatMuted: true }]);
 
     await names.click();
     await expect(sample).toHaveText("Willow GardenNew message from Sam");
@@ -520,7 +555,7 @@ test("keeps community edits independent through save failure, owner changes and 
     }, { times: 1 });
     const full = room.getByRole("button", { name: "Full", exact: true });
     await full.click();
-    await expect(room.getByRole("alert")).toContainText("The owner now limits alerts to Private.");
+    await expect(room.getByRole("status").filter({ hasText: "The owner now limits alerts to Private." })).toHaveCount(1);
     await expect(sample).toHaveText("FolksteadNew activity");
     await expect(full).toBeDisabled();
     await expect(toggle).toHaveAccessibleDescription(/Lock screen: Private/);

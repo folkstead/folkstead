@@ -6,7 +6,8 @@ import { Button, ChevronIcon, Chip, Field, GlyphIcon, InlineError, Spinner } fro
 import { NoticeContext, useAction, useLoad } from "#platform/web";
 import { loadBrowserPush, turnPushOff, turnPushOn } from "./browser-push";
 import { DeviceCheckIns } from "./device-check-ins";
-import { DeviceTiming, formatNotificationClock } from "./device-timing";
+import { DeviceTiming, formatNotificationClock, quietHoursError } from "./device-timing";
+import type { QuietHours } from "./device-timing";
 
 const guidance = {
   blocked: ["Notifications are blocked", "Allow notifications for Folkstead in your browser or device settings, then check again."],
@@ -97,6 +98,9 @@ export function DeviceNotifications({ info, hasCheckIns, expanded, setExpanded, 
   const action = useAction();
   const checkInAction = useAction();
   const timingAction = useAction();
+  const [quietDraft, setQuietDraft] = useState<{ endpoint: string; hours: QuietHours }>();
+  const endpoint = current?.on ? current.subscription.endpoint : undefined;
+  const draft = quietDraft?.endpoint === endpoint ? quietDraft?.hours : undefined;
   const busy = action.pending || checkInAction.pending || timingAction.pending || device.reloading || device.state.status === "loading";
 
   function change(category: keyof NotificationCategories, label: string) {
@@ -137,6 +141,8 @@ export function DeviceNotifications({ info, hasCheckIns, expanded, setExpanded, 
   }
 
   const enabled = current && (current.checkInTimes !== null || Object.values(current.categories).some(Boolean));
+  const offGuidance = current && !enabled && (Notification.permission === "default"
+    ? "Your browser will ask for permission when you turn alerts on." : "Alerts are off on this device.");
 
   return <section className="panel notification-device" aria-labelledby="notification-device-heading">
     <h2 id="notification-device-heading">
@@ -146,7 +152,8 @@ export function DeviceNotifications({ info, hasCheckIns, expanded, setExpanded, 
         <span className="notification-device-icon"><GlyphIcon path="M5 1.5h6a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-11a1 1 0 0 1 1-1ZM7.5 12h1" /></span>
         <span className="notification-disclosure-text"><span>This Device</span>
           <span className="meta notification-summary" id="notification-device-summary">
-            {summary}{delivery.status && <span className="sr-only">. {delivery.status}.</span>}
+            {summary}{draft && quietHoursError(draft) && " · Review quiet hours"}
+            {delivery.status && <span className="sr-only">. {delivery.status}.</span>}
           </span>
         </span>
         {delivery.status && <Chip tone={delivery.status === "On" ? "success" : undefined} aria-hidden="true">{delivery.status}</Chip>}
@@ -155,15 +162,14 @@ export function DeviceNotifications({ info, hasCheckIns, expanded, setExpanded, 
         </span>
       </button>
     </h2>
-    {reason === "blocked" && <div className="notification-expanded stack-tight">
+    <p className="sr-only" role="status" aria-atomic="true">{current?.on ? timingAction.status.message : ""}</p>
+    {reason && <div className="notification-expanded stack-tight">
       <h3>{guidance[reason][0]}</h3><p className="hint">{guidance[reason][1]}</p>
-      <div><Button type="button" variant="secondary" pending={device.reloading} onClick={device.reload}>Check again</Button></div>
+      {reason === "blocked" && <div><Button type="button" variant="secondary" pending={device.reloading} onClick={device.reload}>Check again</Button></div>}
     </div>}
+    {offGuidance && <p className="notification-expanded hint">{offGuidance} Muted conversations stay quiet.</p>}
     <div className="notification-expanded stack" id="notification-device-settings" hidden={!expanded} aria-busy={busy || undefined}>
-      {reason && <>
-        {reason !== "blocked" && <div className="stack-tight"><h3>{guidance[reason][0]}</h3><p className="hint">{guidance[reason][1]}</p></div>}
-        <p className="hint">Your community settings still apply on other devices.</p>
-      </>}
+      {reason && <p className="hint">Your community settings still apply on other devices.</p>}
       {current && !reason && <>
         <h3>Categories</h3>
         {options.map(({ key, label, hint }) => <div className="stack-tight" key={key}>
@@ -182,12 +188,12 @@ export function DeviceNotifications({ info, hasCheckIns, expanded, setExpanded, 
             {minutes === 60 ? "1 hour before" : `${minutes} minutes before`}
           </option>),
         }} />}
-        <p className="hint">{enabled ? "Alerts stop when you sign out on this device." : Notification.permission === "default"
-          ? "Your browser will ask for permission when you turn alerts on." : "Alerts are off on this device."} Muted conversations stay quiet.</p>
+        {enabled && <p className="hint">Alerts stop when you sign out on this device. Muted conversations stay quiet.</p>}
         {(hasCheckIns || current.checkInTimes) && <DeviceCheckIns key={JSON.stringify(current.checkInTimes)} initial={current.checkInTimes}
           busy={busy} pending={checkInAction.pending} save={saveCheckIns} />}
         {checkInAction.status.message && <InlineError>{checkInAction.status.message}</InlineError>}
-        {current.on && <DeviceTiming key={current.subscription.endpoint} endpoint={current.subscription.endpoint} initial={current.timing}
+        {current.on && endpoint && <DeviceTiming key={endpoint} endpoint={endpoint} initial={current.timing} draft={draft}
+          setDraft={(hours) => setQuietDraft(hours ? { endpoint, hours } : undefined)}
           action={timingAction} busy={busy} reload={device.reload} />}
       </>}
       <div><Button type="button" variant="secondary" onClick={() => {

@@ -1,7 +1,7 @@
 import { useContext, useEffect, useId, useRef, useState } from "react";
 import { effectiveNotificationDetail, notificationDetails, notificationPreferencesSchema } from "@folkstead/contracts/notifications";
 import type { NotificationCommunity, NotificationPreferencesUpdate } from "@folkstead/contracts/notifications";
-import { Button, ChevronIcon, Chip, InlineError, SectionHeading, Spinner } from "@folkstead/ui/controls";
+import { Button, ChevronIcon, Chip, InlineError, Notice, SectionHeading, Spinner } from "@folkstead/ui/controls";
 import { accessDenied, api, ApiError, CommunityMark, communityPath, jsonPost, NoticeContext, NotificationSample, notificationDetailDescriptions, notificationDetailLabels, useAction } from "#platform/web";
 import type { DeviceDelivery } from "./device-notifications";
 
@@ -9,6 +9,10 @@ const feeds = [
   { key: "chatMuted", category: "communityChat", label: "Community Chat", switchLabel: "Community Chat alerts" },
   { key: "announcementsMuted", category: "announcements", label: "Announcements", switchLabel: "Announcement alerts" },
 ] as const;
+
+type PreferenceFeedback =
+  | { kind: "save"; message: string; change: NotificationPreferencesUpdate }
+  | { kind: "refresh" | "limit"; message: string };
 
 export function CommunityNotifications({ communities, delivery, reviewDevice }: {
   communities: NotificationCommunity[];
@@ -46,61 +50,69 @@ function CommunityPreferences({ initial, delivery, reviewDevice, onDenied }: {
 }) {
   const [selection, setSelection] = useState(initial);
   const [expanded, setExpanded] = useState(false);
-  const [attempt, setAttempt] = useState<NotificationPreferencesUpdate>();
-  const [limitChanged, setLimitChanged] = useState(false);
+  const [feedback, setFeedback] = useState<PreferenceFeedback>();
   const [refreshNeeded, setRefreshNeeded] = useState(false);
   const id = useId();
   const setNotice = useContext(NoticeContext);
   const action = useAction();
   const header = useRef<HTMLButtonElement>(null);
+  const retryButton = useRef<HTMLButtonElement>(null);
   const { muted, name, limit } = selection;
   const detail = effectiveNotificationDetail(selection.detail, limit);
   const path = communityPath(initial.id) + "/notifications/preferences";
   const summary = muted ? "Muted" : selection.chatMuted && selection.announcementsMuted ? "Both feeds off"
     : selection.chatMuted ? "Chat off" : selection.announcementsMuted ? "Announcements off" : "Alerts on";
-  const needsReview = action.status.message || limitChanged;
   const disabled = action.pending || refreshNeeded;
 
-  async function refresh(isCurrent: () => boolean) {
+  function returnRetryFocus() {
+    if (document.activeElement === retryButton.current) header.current?.focus();
+  }
+
+  async function refreshLimit(isCurrent: () => boolean) {
     try {
       const updated = await api(path, notificationPreferencesSchema);
       if (!isCurrent()) return;
       setSelection({ ...initial, ...updated });
       setRefreshNeeded(false);
+      returnRetryFocus();
+      setFeedback({ kind: "limit", message: `The owner now limits alerts to ${notificationDetailLabels[updated.limit]}. Your change wasn’t saved.` });
     } catch (error) {
       if (!isCurrent()) return;
       if (accessDenied(error)) onDenied();
-      else throw error;
+      else setFeedback({ kind: "refresh", message: "The owner changed what alerts can show. Your detail change wasn’t saved. Check the new limit before editing." });
     }
   }
 
-  function save(change: NotificationPreferencesUpdate) {
+  function save(change: NotificationPreferencesUpdate, retrying = false) {
     void action.run(async (isCurrent) => {
-      setAttempt(change);
-      setLimitChanged(false);
+      if (!retrying) setFeedback(undefined);
       try {
         const saved = await api(path, notificationPreferencesSchema, { ...jsonPost(change), method: "PUT" });
         if (!isCurrent()) return;
         setSelection({ ...initial, ...saved });
-        setAttempt(undefined);
+        returnRetryFocus();
+        setFeedback(undefined);
         setNotice(change.detail === undefined ? `${name} alerts updated.` : "Lock-screen detail saved.");
       } catch (error) {
         if (!isCurrent()) return;
         if (accessDenied(error)) onDenied();
         else if (error instanceof ApiError && error.code === "NOTIFICATION_DETAIL_LIMIT") {
-          setAttempt(undefined);
-          setLimitChanged(true);
           setRefreshNeeded(true);
-          await refresh(isCurrent);
-        } else throw error;
+          await refreshLimit(isCurrent);
+        } else setFeedback({ kind: "save", message: "We couldn’t save your notification settings.", change });
       }
-    }, "We couldn’t save your notification settings.");
+    });
+  }
+
+  function retry() {
+    if (action.pending || !feedback) return;
+    if (feedback.kind === "refresh") void action.run(refreshLimit);
+    else if (feedback.kind === "save") save(feedback.change, true);
   }
 
   function dismiss() {
-    setAttempt(undefined);
-    setLimitChanged(false);
-    action.setStatus({ message: "", fields: {} });
+    if (action.pending) return;
+    setFeedback(undefined);
     header.current?.focus();
   }
 
@@ -117,7 +129,7 @@ function CommunityPreferences({ initial, delivery, reviewDevice, onDenied }: {
         <span className="notification-disclosure-text"><span>{name}</span>
           <span className="meta notification-summary" id={`${id}-summary`}>{summary}
             <span className="sr-only">. Lock screen: {refreshNeeded ? "Review needed" : notificationDetailLabels[detail]}.</span>
-            {needsReview && <span className="notification-review">Review needed</span>}
+            {feedback && <span className="notification-review">Review needed</span>}
           </span>
         </span>
         {!refreshNeeded && <Chip aria-hidden="true" tone={detail === "private" ? "accent" : undefined}>{notificationDetailLabels[detail]}</Chip>}
@@ -126,21 +138,17 @@ function CommunityPreferences({ initial, delivery, reviewDevice, onDenied }: {
         </span>
       </button>
     </h3>
+    <p className="sr-only" role="status" aria-atomic="true">{feedback && !action.pending ? `${name}. ${feedback.message}` : ""}</p>
     <div className="notification-expanded stack" id={id} hidden={!expanded} aria-busy={action.pending || undefined}>
-      {needsReview && <div className="stack-tight">
-        <InlineError>{limitChanged ? refreshNeeded
-          ? "The owner changed what alerts can show. Your detail change wasn’t saved. Check the new limit before editing."
-          : `The owner now limits alerts to ${notificationDetailLabels[limit]}. Your change wasn’t saved.`
-          : action.status.message}</InlineError>
+      {feedback && <Notice tone="danger" className="stack-tight">
+        <p>{feedback.message}</p>
         <div className="row">
-          {(refreshNeeded || attempt) && <Button type="button" variant="secondary" disabled={action.pending}
-            onClick={() => {
-              if (refreshNeeded) void action.run(refresh, "We couldn’t check the owner’s limit.");
-              else if (attempt) save(attempt);
-            }}>Try again</Button>}
-          {!refreshNeeded && <Button type="button" variant="quiet" onClick={dismiss}>{limitChanged ? "Got it" : "Dismiss"}</Button>}
+          {feedback.kind !== "limit" && <Button ref={retryButton} type="button" variant="secondary"
+            pending={action.pending} aria-disabled={action.pending} onClick={retry}>Try again</Button>}
+          {feedback.kind !== "refresh" && <Button type="button" variant="quiet" aria-disabled={action.pending}
+            onClick={dismiss}>{feedback.kind === "limit" ? "Got it" : "Dismiss"}</Button>}
         </div>
-      </div>}
+      </Notice>}
       <div className="stack-tight">
         <label className="check check-row notification-check">
           <span>Community alerts</span>
