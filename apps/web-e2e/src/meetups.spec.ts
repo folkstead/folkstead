@@ -5,6 +5,7 @@ import { communitiesSchema } from "../../../libs/contracts/src/community.js";
 import { meetupDetailSchema, meetupPageSchema, meetupWriteResultSchema } from "../../../libs/contracts/src/meetup.js";
 import { breadcrumbLink, chooseZone, createCommunity, expectStart, fillStart, goToYourCommunities, invite, join, joinMeetup, pickAction, signUp, waitForAnimations } from "./fixtures.js";
 import { chooseDisplayMode } from "./theme.js";
+import { expectSummaryLayout } from "./summary-layout.js";
 
 const calendarLabel = "Download calendar file";
 
@@ -293,6 +294,7 @@ test("members propose, reply, confirm, revise and cancel a scoped hybrid meetup"
     }
     await page.getByRole("button", { name: "Refresh", exact: true }).click();
     await expect(page.locator(".masthead")).toContainText("22 need your reply");
+    await expectSummaryLayout(page, page.locator(".masthead .summary-phrases"), ["22 need your reply", "next is Mon, Jun 23, 2031"]);
     await expect(page.getByRole("region", { name: "Needs Your Reply", exact: true }).getByRole("article")).toHaveCount(1);
     await expect(page.getByRole("link", { name: /Future proposal 4\b/ }).locator(".chip")).toHaveText("Reply");
     await page.getByRole("button", { name: "Load more meetups", exact: true }).click();

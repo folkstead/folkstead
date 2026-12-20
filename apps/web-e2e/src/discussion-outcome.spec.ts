@@ -72,8 +72,42 @@ test("the topic author marks, replaces, and clears an outcome that members can f
     await expect(memberTarget.getByText("Outcome", { exact: true })).toBeVisible();
     expect(await member.evaluate(() => document.documentElement.scrollWidth <= 390)).toBe(true);
 
-    await member.getByLabel("Reply to this discussion").fill("Count me in.");
-    await member.getByRole("button", { name: "Reply", exact: true }).click();
+    await member.evaluate(() => window.scrollTo(0, 0));
+    const composer = member.getByRole("region", { name: "Write a reply" });
+    const replyField = member.getByLabel("Reply to this discussion");
+    const replyButton = member.getByRole("button", { name: "Reply", exact: true });
+    await expect(replyField).toHaveCount(1);
+    await expect(replyButton).toBeInViewport({ ratio: 1 });
+    const composerBox = await composer.boundingBox();
+    const navBox = await member.getByRole("navigation", { name: "Community mobile" }).boundingBox();
+    if (!composerBox || !navBox) throw new Error("Expected the reply composer above the navigation");
+    expect(composerBox.y + composerBox.height).toBeLessThanOrEqual(navBox.y);
+    await replyField.fill("Count me in.");
+    await member.evaluate(() => {
+      const viewport = window.visualViewport;
+      if (!viewport) throw new Error("Expected a visual viewport");
+      Object.defineProperty(viewport, "height", { configurable: true, value: viewport.height - 300 });
+      viewport.dispatchEvent(new Event("resize"));
+    });
+    await expect(composer).toHaveAttribute("data-in-page", "");
+    await expect(replyField).toBeFocused();
+    await expect(replyField).toHaveValue("Count me in.");
+    let failNextPost = true;
+    await member.route("**/api/communities/*/threads/*/replies", async (route) => {
+      if (route.request().method() !== "POST" || !failNextPost) return route.fallback();
+      failNextPost = false;
+      await route.fulfill({ status: 503 });
+    });
+    await replyButton.click();
+    await expect(composer.getByText("Please try again.", { exact: false })).toBeVisible();
+    await expect(replyField).toHaveValue("Count me in.");
+    await replyButton.click();
+    await member.evaluate(() => {
+      const viewport = window.visualViewport;
+      if (!viewport) throw new Error("Expected a visual viewport");
+      Reflect.deleteProperty(viewport, "height");
+      viewport.dispatchEvent(new Event("resize"));
+    });
     await expect(member.getByText("Reply posted.", { exact: true })).toBeVisible();
     await expect(member.getByText("Count me in.", { exact: true })).toBeVisible();
 

@@ -27,11 +27,13 @@ it("presents the topic list as Discussions with community context and clear brow
   expect(container.textContent).not.toContain("Welcome, North at the table.");
 });
 
-it("offers no browse or start links before the first discussion and shows the shared empty state", async () => {
+it("links the empty state to the desktop form before the first discussion", async () => {
   mockApi((path) => path === "/api/communities/" + first.slug ? Response.json(first) : Response.json({ items: [], nextCursor: null, photosEnabled: false }));
   await visit("/c/sunday-table/conversations");
   const links = (name: string) => Array.from(container.querySelectorAll("a")).filter((link) => link.textContent === name);
-  expect(links("Start a discussion")).toHaveLength(0);
+  expect(links("Start a discussion")).toHaveLength(1);
+  expect(links("Start a discussion")[0]?.closest(".empty")).not.toBeNull();
+  expect(links("Start a discussion")[0]?.getAttribute("href")).toBe("#start-discussion");
   expect(links("Browse discussions")).toHaveLength(0);
   expect(container.querySelector(".empty h2")?.textContent).toBe("No discussions yet");
 });

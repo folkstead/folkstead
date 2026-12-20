@@ -200,16 +200,20 @@ test("open Discussions gain topics and replies, and keep the words being written
     await expect(entry).toBeVisible();
 
     const words = mae.getByLabel("Your message", { exact: true });
+    const start = mae.getByRole("button", { name: "Start a discussion", exact: true });
+    const sheet = mae.getByRole("dialog", { name: "Start a Discussion" });
+    await start.click();
     await mae.getByLabel("Topic", { exact: true }).fill("My topic");
     await words.fill("My words");
     await create(`threads/${topic}/replies`, { body: "By the gate." });
+    await sheet.getByRole("button", { name: "Close" }).click();
     const refreshList = await waitingUpdate(mae, "Discussions were updated.");
     await expect(mae.getByText("1 reply")).toBeHidden();
     await refreshList.click();
     await expect(mae.getByText("1 reply")).toBeVisible();
+    await start.click();
     await expect(words).toHaveValue("My words");
-    await mae.getByLabel("Topic", { exact: true }).fill("");
-    await words.fill("");
+    await sheet.getByRole("button", { name: "Close" }).click();
 
     await entry.click();
     await expect(mae.getByRole("heading", { level: 1, name: "Seed library" })).toBeVisible();
