@@ -5,6 +5,7 @@ import type { Community } from "@folkstead/contracts/community";
 import type { MeetupShareDraft } from "@folkstead/contracts/meetup";
 import { Button, InlineError, Skeleton, SkeletonRegion } from "@folkstead/ui/controls";
 import { MeetupStatusChip, sharedMeetupReply, useSharedMeetupReplyOpen } from "#meetups/web/shell";
+import type { SharedMeetupReplyClosure } from "#meetups/web/shell";
 import { formatNearStart, localZone, NearTime, ReplyChip, useLoad } from "#platform/web";
 import { clientLink } from "./chat-links";
 
@@ -40,12 +41,15 @@ export function ChatMessageMeetup({ meetup, community, navigate, onRefresh }: {
   onRefresh: () => void;
 }) {
   const [denied, setDenied] = useState<ChatMeetupCard>();
+  const [closed, setClosed] = useState<SharedMeetupReplyClosure & { meetupId: string }>();
   const root = useRef<HTMLDivElement>(null);
   const focused = useRef<HTMLElement>();
   const available = meetup.available && denied !== meetup;
   const viewer = meetup.available ? meetup.viewerReply : undefined;
   const replyOpen = useSharedMeetupReplyOpen(available ? meetup : undefined);
-  const canReply = replyOpen && !!viewer?.canRsvp;
+  const directClosure = meetup.available && closed?.meetupId === meetup.id && closed.version >= meetup.version &&
+    closed.proposalRevision >= (viewer?.proposalRevision ?? 0) ? closed : undefined;
+  const canReply = replyOpen && !directClosure && !!viewer?.canRsvp;
   useLayoutEffect(() => {
     if (focused.current && !focused.current.isConnected && document.activeElement === document.body) {
       focused.current = undefined;
@@ -62,9 +66,10 @@ export function ChatMessageMeetup({ meetup, community, navigate, onRefresh }: {
   if (!available) return <div className="chat-card" ref={root} tabIndex={-1}>
     <span className="chat-card-kind">Meetup</span><p className="hint chat-gone">This meetup is no longer available.</p>
   </div>;
-  const state = viewer?.ownAnswer ?? (replyOpen && viewer?.viewerIsOrganizer ? "organizing" : undefined);
+  const state = directClosure ? directClosure.ownAnswer : viewer?.ownAnswer ?? (replyOpen && viewer?.viewerIsOrganizer ? "organizing" : undefined);
   return <ChatMeetupPreview meetup={meetup} slug={community.slug} navigate={navigate} surface={surface}>
-      {canReply && viewer ? <CardReply meetup={meetup} viewer={viewer} community={community} onRefresh={onRefresh} onUnavailable={() => setDenied(meetup)} />
+      {canReply && viewer ? <CardReply meetup={meetup} viewer={viewer} community={community} onRefresh={onRefresh}
+        onClosed={(closure) => setClosed({ ...closure, meetupId: meetup.id })} onUnavailable={() => setDenied(meetup)} />
         : state && <div className="chat-meetup-closed"><ReplyChip state={state} /></div>}
   </ChatMeetupPreview>;
 }

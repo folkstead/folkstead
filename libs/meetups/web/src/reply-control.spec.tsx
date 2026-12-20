@@ -98,7 +98,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-async function show(detail: Partial<MeetupDetail> = {}, namesOn = true) {
+async function show(detail: Partial<MeetupDetail> = {}, namesOn = true, compact = false) {
   server = { ...meetup, ...detail };
   const initial = server;
   function Page() {
@@ -108,8 +108,12 @@ async function show(detail: Partial<MeetupDetail> = {}, namesOn = true) {
       toast = message;
       if (message) notice(message);
     }}>
-      <a href="#elsewhere">Elsewhere</a>
-      <ReplyControl meetup={shown} community={community} namesOn={namesOn} onRead={setShown} onDenied={onDenied} onClosed={onClosed} onAnswered={onAnswered} />
+      <main>
+        <h1 tabIndex={-1}>Chat</h1>
+        <a href="#elsewhere">Elsewhere</a>
+        <ReplyControl meetup={shown} community={community} namesOn={namesOn} onRead={setShown} onDenied={onDenied} onClosed={onClosed} onAnswered={onAnswered}
+          compact={compact ? { title: meetup.title, othersGoing: 0 } : undefined} />
+      </main>
     </NoticeContext.Provider>;
   }
   const route = createRootRoute();
@@ -138,6 +142,93 @@ const choose = (mode: string) => act(() => container.querySelector<HTMLInputElem
 const dialog = () => container.querySelector("dialog");
 const focused = () => document.activeElement?.textContent;
 const offered = () => Object.values(labels).filter((label) => button(label));
+
+describe("compact replies", () => {
+  const yes = { answer: "yes", participationMode: "in-person", declineReason: null, version: 1 } as const;
+  it.each([["Escape", "lost"], ["Close", "fails"]] as const)("lets %s dismiss an uncertain change and retries the same operation inline", async (dismiss, problem) => {
+    await show({ ownRsvp: yes }, false, true);
+    await tap("Change");
+    trouble = [problem];
+    await tap("No");
+    expect(dialog()?.textContent).toContain(unsure);
+    if (dismiss === "Escape") act(() => { dialog()?.dispatchEvent(new Event("cancel", { cancelable: true })); });
+    else await tap("Close");
+    expect(dialog()).toBeNull();
+    expect(text()).toContain(unsure);
+    expect(focused()).toBe("Try again");
+    await tap("Try again");
+    expect(sent).toHaveLength(2);
+    expect(sent[0]?.key).toBe(sent[1]?.key);
+    expect(stored).toBe(1);
+    expect(server.ownRsvp.answer).toBe("no");
+  });
+
+  it("can close an uncertain reason sheet and retry the reason without saving it twice", async () => {
+    await show({}, false, true);
+    await tap("No");
+    trouble = ["lost"];
+    await tap(labels.time);
+    expect(dialog()?.textContent).toContain(unsure);
+    await tap("Close");
+    expect(dialog()).toBeNull();
+    await tap("Try again");
+    expect(sent[1]?.key).toBe(sent[2]?.key);
+    expect(stored).toBe(2);
+    expect(server.ownRsvp.declineReason).toBe("time");
+  });
+
+  it.each(["cleared", "rescheduled"])("shows the new choices and focuses the notice when a reply was %s before Change", async (event) => {
+    await show({ ownRsvp: yes }, false, true);
+    server = { ...server, proposalRevision: event === "rescheduled" ? 2 : 1, ownRsvp: { ...meetup.ownRsvp, version: 2 } };
+    await tap("Change");
+    expect(dialog()).toBeNull();
+    expect(button("Clear my reply")).toBeUndefined();
+    expect(button("Yes")).toBeDefined();
+    expect(focused()).toBe(event === "rescheduled" ? changed : "Your reply changed somewhere else.");
+  });
+
+  it("focuses the reply question after Clear even when the page title can take focus", async () => {
+    await show({ ownRsvp: yes }, false, true);
+    await tap("Change");
+    await tap("Clear my reply");
+    expect(dialog()).toBeNull();
+    expect(focused()).toBe("Can you make it?");
+  });
+
+  it("does not announce a conflict when Chat reads the cleared reply before its write returns", async () => {
+    const release = Promise.withResolvers<void>();
+    hold = release.promise;
+    await show({ ownRsvp: yes }, false, true);
+    await tap("Change");
+    await tap("Clear my reply");
+    act(() => refresh({ ...server, ownRsvp: { ...meetup.ownRsvp, version: 2 } }));
+    expect(dialog()?.textContent).not.toContain("Your reply changed somewhere else.");
+    await act(async () => { release.resolve(); await settled(); });
+    expect(focused()).toBe("Can you make it?");
+  });
+
+  it("focuses a reschedule conflict in the card when the Change sheet closes", async () => {
+    await show({ ownRsvp: yes }, false, true);
+    await tap("Change");
+    server = { ...server, proposalRevision: 2, ownRsvp: meetup.ownRsvp };
+    await tap("No");
+    expect(dialog()).toBeNull();
+    expect(focused()).toBe(changed);
+    expect(stored).toBe(0);
+  });
+
+  it("does not reopen an old reason offer after the answer changes elsewhere and back", async () => {
+    await show({}, false, true);
+    await tap("No");
+    expect(dialog()).not.toBeNull();
+    const no = server;
+    act(() => refresh({ ...no, ownRsvp: { ...yes, version: 2 } }));
+    expect(dialog()).toBeNull();
+    act(() => refresh({ ...no, ownRsvp: { ...no.ownRsvp, version: 3 } }));
+    expect(dialog()).toBeNull();
+    expect(text()).toContain("You can’t go");
+  });
+});
 
 describe("answering", () => {
   it("asks with three buttons and no draft to save", async () => {

@@ -12,6 +12,7 @@ export { QuickInviteInterest } from "./quick-invite-interest";
 export { quickInviteLocation, quickInvitePath, useInviteTime } from "./quick-invite-resource";
 export { MeetupStatusChip, useSharedMeetupReplyOpen } from "./meetup-status";
 export const sharedMeetupReply = onDemand(() => import("./shared-meetup-reply").then(({ SharedMeetupReply }) => SharedMeetupReply));
+export type { SharedMeetupReplyClosure } from "./shared-meetup-reply";
 
 /** Meetups' cards on Home. */
 export const meetupsHome = onDemand(() => import("./meetups-home").then(({ home }) => home));

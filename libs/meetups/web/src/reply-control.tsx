@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { useContext, useEffect, useId, useRef, useState } from "react";
+import { useContext, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import type { Community } from "@folkstead/contracts/community";
 import { meetupAnswerSchema, meetupDeclineReasonSchema, meetupDetailSchema, meetupRsvpSchema } from "@folkstead/contracts/meetup";
@@ -22,6 +22,7 @@ export type ReplyMeetup = Pick<MeetupDetail, "id" | "mode" | "proposalRevision" 
 const answerIcons: Record<Answer, IconName> = { yes: "check", maybe: "help", no: "x" };
 const savedWords: Record<Answer, string> = { yes: "You’re going", maybe: "You said maybe", no: "You can’t go" };
 const changedWords = "This meetup changed. Check the details, then reply.";
+const replyChangedWords = "Your reply changed somewhere else.";
 const settleMs = 500;
 
 /** True for half a second after `view` changes, so the second tap of a double tap never presses what has just appeared. */
@@ -101,22 +102,22 @@ export function ReplyControl({ meetup, community, namesOn, compact, held = false
     ? unread : undefined;
   const reply: Reply = behind?.input ?? meetup.ownRsvp;
   const working = action.pending || reading.pending;
-  const sheetChanged = !!(compact && (changing || offering) && sheetVersion &&
-    (sheetVersion.proposalRevision !== meetup.proposalRevision || sheetVersion.version !== meetup.ownRsvp.version));
+  const sameSheetVersion = sheetVersion?.proposalRevision === meetup.proposalRevision && sheetVersion.version === meetup.ownRsvp.version;
+  const sheetChanged = !!(compact && changing && !working && !sameSheetVersion);
   const busy = working || held || sheetChanged;
   const uncertain = action.uncertain || (action.pending && retrying);
   const asking = !behind && (reply.answer === null || (changing && !compact));
-  const reasonsOpen = !behind && reply.answer === "no" && (changing || offering);
+  const reasonsOpen = !behind && reply.answer === "no" && (changing || (offering && (!compact || sameSheetVersion)));
   const settling = useSettling(uncertain ? "uncertain" : behind ? "unread" : asking ? changing ? "change" : "ask" : reasonsOpen ? "reasons" : "saved");
   useUnsaved(joining !== undefined || uncertain || !!(compact && changing), working);
   useEffect(() => {
     onBusy?.(working);
   }, [onBusy, working]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (action.uncertain) focusNext.current = "outcome";
   }, [action.uncertain]);
-  useEffect(() => {
+  useLayoutEffect(() => {
     const target = focusNext.current === "change" ? changeButton.current : outcome.current;
     if (!focusNext.current || !target) return;
     focusNext.current = undefined;
@@ -172,7 +173,7 @@ export function ReplyControl({ meetup, community, namesOn, compact, held = false
       setMessage(changedWords);
       return;
     } else if (!sameReply(detail.ownRsvp, input)) {
-      setMessage("Your reply changed somewhere else.");
+      setMessage(replyChangedWords);
       return;
     }
     if (sent.current?.control === "no") {
@@ -211,7 +212,7 @@ export function ReplyControl({ meetup, community, namesOn, compact, held = false
     onRead(detail);
     close();
     if (!detail.canRsvp) onClosed?.();
-    else setMessage(detail.proposalRevision === input?.proposalRevision ? "Your reply changed somewhere else." : changedWords);
+    else setMessage(detail.proposalRevision === input?.proposalRevision ? replyChangedWords : changedWords);
   }
 
   function choose(answer: Answer, button: HTMLButtonElement) {
@@ -229,7 +230,7 @@ export function ReplyControl({ meetup, community, namesOn, compact, held = false
   function keep() {
     setChanging(false);
     setOffering(false);
-    focusNext.current = "change";
+    focusNext.current = uncertain ? "outcome" : "change";
   }
 
   function changeReply() {
@@ -246,8 +247,10 @@ export function ReplyControl({ meetup, community, namesOn, compact, held = false
         if (!mounted.current) return;
         onRead(detail);
         if (!detail.canRsvp) onClosed?.();
-        else if (detail.proposalRevision !== meetup.proposalRevision) setMessage(changedWords);
-        else {
+        else if (detail.proposalRevision !== meetup.proposalRevision || detail.ownRsvp.version !== meetup.ownRsvp.version) {
+          focusNext.current = "outcome";
+          setMessage(detail.proposalRevision === meetup.proposalRevision ? replyChangedWords : changedWords);
+        } else {
           setSheetVersion({ proposalRevision: detail.proposalRevision, version: detail.ownRsvp.version });
           setChanging(true);
         }
@@ -341,11 +344,11 @@ export function ReplyControl({ meetup, community, namesOn, compact, held = false
       {!compact && <>{reasonsPanel}{clear}</>}
       {!optionsSheet && <InlineError>{error}</InlineError>}
     </>}
-    {optionsSheet && <Sheet title={changing ? "Change Your Reply" : "Can’t Go"} opener={changeButton} onClose={() => { if (!working && !uncertain) keep(); }}>
+    {optionsSheet && <Sheet title={changing ? "Change Your Reply" : "Can’t Go"} opener={changeButton} onClose={() => { if (!working) keep(); }}>
       <div className="reply chat-meetup-reply-sheet" data-settling={settling ? "" : undefined}>
         <p className="item-title">{compact.title}</p>
         {uncertain ? retry : <>{changing && answers}{reasonsPanel}{clear}
-          <InlineError>{sheetChanged ? sheetVersion?.proposalRevision === meetup.proposalRevision ? "Your reply changed somewhere else." : changedWords : error}</InlineError>
+          <InlineError>{sheetChanged ? sheetVersion?.proposalRevision === meetup.proposalRevision ? replyChangedWords : changedWords : error}</InlineError>
         </>}
       </div>
     </Sheet>}
