@@ -378,21 +378,18 @@ then save across communities. Keep individual schedules private.
 
 ### Slice 13: Make the first direct message easy to start
 
-- **Status:** in progress
+- **Status:** merged in #434
 - **Merge:** on green
 
-Picked for a build from merged Plan PR https://github.com/folkstead/folkstead/pull/431 (8ed25d3d7a550e73805b2a0b8f9de2cd78a77cc7) on 2026-12-20.
+Members can choose **New message** in an empty Messages inbox. It opens the
+same recipient picker as the pencil. Cancel returns focus to the labelled
+action.
 
-**Outcome** Give [empty Messages](../assets/mobile-critique/messages-and-search.png)
-a labelled New message action using the same recipient picker as the pencil.
-Keep the existing search scope and access to My Reports.
+Rules:
 
-**Changes for members** Members can start a conversation from the empty state
-without recognizing the pencil icon.
-
-**Verify** In direct-messages, try keyboard and touch, cancel, return focus,
-then send. Check the nonempty inbox, blocked contacts and Direct Messages
-off. Switch communities and verify no recipients or previews carry over.
+- Show the labelled action after an enabled Messages inbox loads empty.
+- Use the current community's recipient picker and permissions from either
+  entry point. Keep Chat search scope and access to My Reports.
 
 ### Slice 14: Shorten Edit Profile without changing consent
 
