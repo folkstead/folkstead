@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
+import { randomUUID } from "node:crypto";
 import { memberAccessListSchema } from "#members/contracts";
 import { createCommunity, createCommunityWithApi, inviteWithApi, join, joinWithApi, openAccountMenu, signIn, signUp, stubBrowserPush, subscriptionKey } from "./fixtures.js";
 
@@ -543,7 +544,7 @@ test("keeps community edits independent through save failure, owner changes and 
     const membership = members.find(({ displayName }) => displayName === "Riley");
     if (!membership) throw new Error("Missing notification test member");
     expect((await owner.request.patch(`${membersPath}/${membership.membershipId}/access`, {
-      headers: { origin }, data: { status: "suspended", expectedAccessVersion: membership.accessVersion },
+      headers: { origin, "idempotency-key": randomUUID() }, data: { status: "suspended", expectedAccessVersion: membership.accessVersion },
     })).ok()).toBe(true);
     await alerts.click();
     const lost = list.getByRole("alert");
