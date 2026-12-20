@@ -46,7 +46,9 @@ interface InlineReply {
   path: string;
   read: () => Promise<ReplyMeetup>;
   start: (attempt: ReplyAttempt) => void;
-  settled: () => void;
+  settled: (attempt: ReplyAttempt, detached: boolean) => void;
+  message: string;
+  setMessage: (message: string) => void;
   retry: ReplyAttempt | undefined;
   editing: (open: boolean) => void;
 }
@@ -80,7 +82,9 @@ export function ReplyControl({ meetup, community, namesOn, compact, held = false
   const [offering, setOffering] = useState(false);
   const [joining, setJoining] = useState<{ answer: Joining; proposalRevision: number; version: number }>();
   const [sheetVersion, setSheetVersion] = useState<{ proposalRevision: number; version: number }>();
-  const [message, setMessage] = useState("");
+  const [localMessage, setLocalMessage] = useState("");
+  const message = inline?.message ?? localMessage;
+  const setMessage = inline?.setMessage ?? setLocalMessage;
   // Saved, but not read back yet.
   const [unread, setUnread] = useState<{ id: string; input: MeetupRsvp }>();
   const [sending, setSending] = useState("");
@@ -102,7 +106,8 @@ export function ReplyControl({ meetup, community, namesOn, compact, held = false
   const outcome = useRef<HTMLElement | null>(null);
   const changeButton = useRef<HTMLButtonElement>(null);
   const opener = useRef<HTMLButtonElement | null>(null);
-  const focusNext = useRef<"outcome" | "change">();
+  // A reschedule can move this row to another day and mount the control again.
+  const focusNext = useRef<"outcome" | "change" | undefined>(inline?.message ? "outcome" : undefined);
   const mounted = useRef(false);
   useLayoutEffect(() => {
     mounted.current = true;
@@ -161,7 +166,9 @@ export function ReplyControl({ meetup, community, namesOn, compact, held = false
     if (!inline) return;
     sent.current = attempt;
     inline.start(attempt);
-    track(action.write(inline.path, "PUT", attempt.input, (id) => readBack(id, attempt.input), refused, { key: attempt.key, settled: inline.settled }));
+    track(action.write(inline.path, "PUT", attempt.input, (id) => readBack(id, attempt.input), refused, {
+      key: attempt.key, settled: (detached) => inline.settled(attempt, detached),
+    }));
   }
 
   async function read(id: string): Promise<ReplyMeetup> {

@@ -134,6 +134,9 @@ test("a one-tap reply is sent once, retried as itself, and never resent over a c
     await row.getByRole("button", { name: "Yes" }).dblclick();
     await expect(row.getByText("Can you make it?")).toBeVisible();
     await expect(mae.locator(".agenda-time")).toHaveAttribute("datetime", "2040-06-09T10:00:00.000Z");
+    const changed = row.getByText("This meetup changed. Check the details, then reply.", { exact: true });
+    await expect(changed).toBeVisible();
+    await expect(changed).toBeFocused();
     expect(attempts).toHaveLength(1);
     expect(meetupDetailSchema.parse(await (await mae.request.get(api + "/" + walk.id)).json()).ownRsvp.answer).toBeNull();
     expect(errors).toEqual([]);

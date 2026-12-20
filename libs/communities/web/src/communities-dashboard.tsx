@@ -1,5 +1,5 @@
 import { Link, useRouter } from "@tanstack/react-router";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { accountChangedCode } from "@folkstead/contracts/account";
 import { communitiesDashboardSchema, dashboardMeetupLimit } from "#communities/contracts";
 import type { CommunitiesDashboard, DashboardMeetup } from "#communities/contracts";
@@ -120,6 +120,14 @@ export function CommunitiesDashboardPage({ accountId, reply }: { accountId: stri
   const phone = usePhone();
   const [chosenView, setView] = useState<View>("agenda");
   const [load, setLoad] = useState<DashboardLoad>({ status: "loading" });
+  const restoreViewFocus = useRef(false);
+  useLayoutEffect(() => {
+    if (!restoreViewFocus.current || load.status !== "ready") return;
+    restoreViewFocus.current = false;
+    if (document.activeElement === document.body) {
+      document.querySelector<HTMLElement>(".dashboard-views [aria-pressed=true]")?.focus({ preventScroll: true });
+    }
+  }, [load]);
   const request = useRef<AbortController | undefined>(undefined);
   const refresh = useCallback(async (scope: "initial" | "refresh" | "retry" = "refresh") => {
     if (document.visibilityState === "hidden") return;
@@ -154,12 +162,7 @@ export function CommunitiesDashboardPage({ accountId, reply }: { accountId: stri
       const reconcile = await recheck(controller.signal);
       if (!isCurrent()) return;
       data.needsReply = reconcile(data.needsReply);
-      const focused = document.activeElement?.closest(".agenda-rows > li");
-      if (focused) requestAnimationFrame(() => {
-        if (!focused.isConnected && document.activeElement === document.body && isCurrent()) {
-          document.querySelector<HTMLElement>(".dashboard-views [aria-pressed=true]")?.focus({ preventScroll: true });
-        }
-      });
+      restoreViewFocus.current ||= !!document.activeElement?.closest(".agenda-rows > li");
       rememberCount("your-week", undefined, mergeWeek(data).meetups.length);
       rememberCount("dashboard-unread", undefined, mergeUnread(data).length);
       setLoad({ status: "ready", data });
@@ -196,6 +199,7 @@ export function CommunitiesDashboardPage({ accountId, reply }: { accountId: stri
         onFocus();
       } else {
         onBlur();
+        restoreViewFocus.current = false;
         request.current?.abort();
         hide();
         setLoad({ status: "loading" });
@@ -222,6 +226,7 @@ export function CommunitiesDashboardPage({ accountId, reply }: { accountId: stri
     ? { ...data, needsReply: rows(data.needsReply), needsReplyTotal: weekTotals(data).needsReply }
     : data;
   async function denied() {
+    restoreViewFocus.current = !!document.activeElement?.closest(".agenda-rows > li");
     hide();
     setLoad({ status: "loading" });
     await refresh();

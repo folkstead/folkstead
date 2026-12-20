@@ -22,7 +22,9 @@ interface ControlProps {
     path: string;
     read: () => Promise<Reply>;
     start: (attempt: Attempt) => void;
-    settled: () => void;
+    settled: (attempt: Attempt, detached: boolean) => void;
+    message: string;
+    setMessage: (message: string) => void;
     retry: Attempt | undefined;
     editing: (open: boolean) => void;
   };
@@ -50,6 +52,7 @@ export function useDashboardReplies() {
   const entries = useRef(new Map<string, Entry>());
   const editing = useRef(new Map<string, Target>());
   const visit = useRef(new AbortController());
+  const [messages, setMessages] = useState(new Map<string, string>());
   const [details, setDetails] = useState(new Map<string, DashboardReplyDetail>());
   const [attempts, setAttempts] = useState(new Map<string, Attempt>());
 
@@ -58,6 +61,7 @@ export function useDashboardReplies() {
     visit.current = new AbortController();
     editing.current.clear();
     if (forget) entries.current.clear();
+    setMessages(new Map());
     setDetails(new Map());
     setAttempts(new Map());
   }, []);
@@ -87,7 +91,8 @@ export function useDashboardReplies() {
           continue;
         }
         const { attempt } = target;
-        if (attempt && attempt.input.proposalRevision === detail.row.reply.proposalRevision &&
+        // A response can settle the exact attempt while these private reads are in flight.
+        if (attempt && entries.current.get(key)?.attempt === attempt && attempt.input.proposalRevision === detail.row.reply.proposalRevision &&
           attempt.input.expectedRsvpVersion === detail.ownRsvp.version) retries.set(key, attempt);
         else if (detail.ownRsvp.answer) entries.current.set(key, { communityId: target.communityId, id: target.id, claim: target.claim });
         else entries.current.delete(key);
@@ -111,6 +116,7 @@ export function useDashboardReplies() {
     const { communityId, id, reply: { claim, mode, proposalRevision, namesOn, replyVersion } } = row;
     const target = { communityId, id, claim };
     const key = keyOf(target);
+    const path = pathOf(target);
     const detail = details.get(key);
     const signal = visit.current.signal;
     return <div className="dashboard-reply" role="group" aria-label={`Reply to ${row.title} in ${row.communityName}`}>
@@ -124,7 +130,16 @@ export function useDashboardReplies() {
           await denied();
         }}
         inline={{
-          path: pathOf(target), retry: attempts.get(key),
+          path, retry: attempts.get(key), message: messages.get(path) ?? "",
+          setMessage(message) {
+            if (signal.aborted) return;
+            setMessages((previous) => {
+              const next = new Map(previous);
+              if (message) next.set(path, message);
+              else next.delete(path);
+              return next;
+            });
+          },
           editing(open) {
             if (open) editing.current.set(key, target);
             else editing.current.delete(key);
@@ -133,10 +148,11 @@ export function useDashboardReplies() {
             entries.current.set(key, { ...target, attempt });
             setAttempts((previous) => new Map(previous).set(key, attempt));
           },
-          settled() {
-            if (signal.aborted) return;
+          settled(attempt, detached) {
+            if (signal.aborted || entries.current.get(key)?.attempt !== attempt) return;
             entries.current.set(key, target);
             setAttempts((previous) => { const next = new Map(previous); next.delete(key); return next; });
+            if (detached) refresh();
           },
           async read() {
             const latest = await readReply(target, signal);

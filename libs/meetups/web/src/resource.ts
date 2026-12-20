@@ -53,7 +53,7 @@ export function useMeetupWrite(onDenied?: () => Promise<void>, onStale?: () => v
     path: string;
     method: "POST" | "PATCH" | "PUT";
     body: object;
-    external: { key: string; settled: () => void } | undefined;
+    external: { key: string; settled: (detached: boolean) => void } | undefined;
     onSaved: (id: string, meetupId: string | null) => void | Promise<void>;
     onUnavailable: (() => Promise<void>) | undefined;
   };
@@ -80,8 +80,9 @@ export function useMeetupWrite(onDenied?: () => Promise<void>, onStale?: () => v
         id = result.id;
         meetupId = result.meetupId ?? null;
       } catch (error) {
+        // A dashboard visit can outlive this control when the member switches views.
+        if (error instanceof ApiError && error.status < 500) mutation.external?.settled(!stillHere());
         if (stillHere()) {
-          if (error instanceof ApiError && error.status < 500) mutation.external?.settled();
           if (accessDenied(error)) {
             if (onDenied) await onDenied();
             else await router.invalidate();
@@ -131,10 +132,8 @@ export function useMeetupWrite(onDenied?: () => Promise<void>, onStale?: () => v
         throw error;
       }
       operation.complete();
-      if (stillHere()) {
-        mutation.external?.settled();
-        await onSaved(id, meetupId);
-      }
+      mutation.external?.settled(!stillHere());
+      if (stillHere()) await onSaved(id, meetupId);
     });
   }
   return { ...action, conflict, uncertain, acknowledge() {
