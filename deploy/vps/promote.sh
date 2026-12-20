@@ -69,11 +69,43 @@ activate() {
     -i "$tmp/key" "folkstead-deploy@$DEPLOY_HOST" "activate $release_id" < "$2"
 }
 
-[[ $# == 3 ]] || fail 'Usage: promote.sh prepare <commit-or-empty> <tarball> | activate <release-id> <tarball>'
+verify_public() {
+  local origin=https://folkstead.app attempt status problem
+  local -a curl_options=(-q --silent --compressed --connect-timeout 5 --max-time 10 --write-out '%{http_code}')
+  if ! tar -xOzf "$1" ./dist/web/index.html > "$tmp/expected.html" 2>/dev/null ||
+     [[ ! -s $tmp/expected.html ]]; then
+    fail 'Unable to extract a nonempty dist/web/index.html from the promoted archive.'
+  fi
+
+  for attempt in 1 2 3 4 5; do
+    if ! status=$(curl "${curl_options[@]}" --output "$tmp/health.json" "$origin/api/health") ||
+       [[ $status != 200 ]]; then
+      problem='Health endpoint request failed.'
+    elif ! jq -e -s '. == [{"status":"ok"}]' "$tmp/health.json" >/dev/null 2>&1; then
+      problem='Health endpoint did not return {"status":"ok"}.'
+    elif ! status=$(curl "${curl_options[@]}" --output "$tmp/public.html" "$origin/") ||
+         [[ $status != 200 ]]; then
+      problem='Home page request failed.'
+    elif ! cmp -s "$tmp/expected.html" "$tmp/public.html"; then
+      problem='Public HTML does not match the promoted release.'
+    else
+      printf 'Public health and release HTML verified at %s.\n' "$origin"
+      return
+    fi
+    printf 'Public verification at %s (attempt %s/5): %s\n' "$origin" "$attempt" "$problem" >&2
+    if [[ $attempt != 5 ]]; then sleep 3; fi
+  done
+  fail "Public verification at $origin failed after 5 attempts."
+}
+
+usage() { fail 'Usage: promote.sh prepare <commit-or-empty> <tarball> | activate <release-id> <tarball> | public <tarball>'; }
+
+(( $# > 0 )) || usage
 tmp=$(mktemp -d)
 trap 'rm -rf -- "$tmp"' EXIT
 case $1 in
-  prepare) prepare "$2" "$3" ;;
-  activate) activate "$2" "$3" ;;
-  *) fail 'Expected prepare or activate.' ;;
+  prepare) [[ $# == 3 ]] || usage; prepare "$2" "$3" ;;
+  activate) [[ $# == 3 ]] || usage; activate "$2" "$3" ;;
+  public) [[ $# == 2 ]] || usage; verify_public "$2" ;;
+  *) usage ;;
 esac

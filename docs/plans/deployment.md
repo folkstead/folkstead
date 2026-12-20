@@ -19,9 +19,11 @@ GCE VM.
 
 ## Current deployment
 
-Merges to `master` deploy automatically to `https://dev.folkstead.app` once
-the operator enables deployment. Until Slice 6, `folkstead.app` and
-`www.folkstead.app` redirect to dev with HTTP 302. Dev runs on the existing GCE VM
+Prod runs in ordinary mode at `https://folkstead.app` on the VPS through the
+shared Cloudflare Tunnel. The tunnel serves the apex and `www.folkstead.app`.
+GCE Caddy no longer serves those hostnames or renews their certificates.
+Merges to `master` deploy automatically to `https://dev.folkstead.app`. Dev keeps
+its existing DNS A record and Caddy block on the GCE VM
 `medspread-dev` (project `medspread-pixel-f5d8ca`, zone `us-west1-b`, static
 address `34.3.102.31`) beside Virtue Crew, behind the same Caddy. The user approved
 sharing the VM on 2026-12-11. The VM is an e2-micro with about 950 MB of memory,
@@ -382,11 +384,15 @@ Rules:
 ### Slice 6: Prod live on folkstead.app
 
 - **Status:** proposed
+- **Merge:** on green
 - **Depends on:** Slice 1, Slice 5, accounts-and-owner-access/1 (Decision 17),
   and the Emotiona pull request adding Folkstead's tunnel hostnames merged and applied
 - **Gates:** operator approval for
   the tunnel restart window, the DNS cutover, and the first public deployment
 - **Parity:** O4
+
+Picked by Build: Deployment, Dec 19, 2026. The owner approved go-live through the
+Emotiona build thread.
 
 **Outcome** `https://folkstead.app` serves prod from the VPS through the tunnel,
 in ordinary mode with fresh data, and dev stays at `dev.folkstead.app`
@@ -395,37 +401,36 @@ in ordinary mode with fresh data, and dev stays at `dev.folkstead.app`
 **Changes for members** `folkstead.app` stops redirecting to the demo and opens
 the real service. Accounts start fresh.
 
-The slice covers, in this order:
+On Dec 20, 2026 UTC, prod went live with release
+`c63da06447b2ea46df140724681a4145930681ca-17344079969`
+([Promote run 50575325441](https://github.com/folkstead/folkstead/actions/runs/50575325441)),
+including the draft legal notice from [#414](https://github.com/folkstead/folkstead/pull/414).
+The operator configured `FOLKSTEAD_STAFF_EMAILS` on the server.
+[Emotiona #502](https://github.com/octadecimal/emotiona/pull/502), merged as
+`c4c8903f`, added the apex and `www` routes to loopback port 3082 before the
+catch-all. The operator restarted cloudflared and switched both DNS records to
+proxied CNAMEs to the tunnel.
 
-1. The Emotiona pull request adds `folkstead.app` and `www.folkstead.app` →
-   `http://127.0.0.1:3082` before the catch-all 404, applied with the contract's
-   restart steps in a scheduled window. The runbook links it.
-2. Promote ships the current dev build. Before cutover the database holds only
-   the schema, since no public route reached it; the operator confirms it has no
-   accounts. The operator sets `FOLKSTEAD_STAFF_EMAILS` in
-   `/etc/folkstead/app.env` to the owner's address on the server, never in Git
-   or chat, and restarts the service.
-3. DNS: `folkstead.app` and `www.folkstead.app` change from DNS-only A records to
-   proxied tunnel CNAMEs. Proposed: a Cloudflare redirect rule sends `www` to the
-   apex, Always Use HTTPS is on, and Email Obfuscation and Rocket Loader stay
-   off so pages match the archive.
-4. Checks through Cloudflare: health, rate limits, and event streams. The
-   owner makes the first sign-up, which also checks sign-up and its email.
-5. The GCE VM's Caddy drops the `folkstead.app` redirects (validate and reload),
-   so Caddy stops renewing their certificates.
-6. `promote.yml` gains its final step: public health and HTML matching the
-   archive at `https://folkstead.app/`.
+Rules:
 
-It also updates this plan's current-deployment text and parity row O4.
+- Cloudflare redirects `www` to the apex with HTTP 301, retaining the path and
+  query. Always Use HTTPS is on, SSL mode is Full, and Email Obfuscation and
+  Rocket Loader are off.
+- The coordinator removed the apex and `www` redirect block from the GCE
+  Caddyfile, validated it, and reloaded Caddy at 03:32 UTC on Dec 20. Before
+  and after checks confirmed that dev, Virtue Crew, and the other sites stayed
+  healthy. The dev Caddy block and DNS A record remain in place.
+- After loopback activation succeeds, Promote checks public health and compares
+  the public home page byte for byte with `dist/web/index.html` from the archive.
+  It retries briefly and fails the workflow if either check keeps failing.
 
-**Verify** Promote passes public checks. Sign-up through `https://folkstead.app`
-delivers a verification email. Sign-in limits count separate clients. Event
-streams at `/chat/:feed/events`, `/chat-arrivals`, `/direct-messages/events`, and
-`/communities/:id/events` deliver without buffering and stay open past
-Cloudflare's 100-second idle limit on their 15-second heartbeat: a Chat message
-arrives live in a second browser after two idle minutes. `www` and `http://`
-redirect to `https://folkstead.app`. Emotiona's hostnames answer after the
-restart. Dev still deploys on merge.
+**Verify** The cutover checks passed for public health, public HTML matching
+loopback, `www` and HTTP redirects, sign-in rate limits counting separate
+clients via `cf-connecting-ip`, and Emotiona health after the tunnel restart.
+The two-minute idle Chat event-stream check is pending the owner's first sign-up
+and community. After verifying the sign-up email, the owner will check that a
+Chat message sent from one device arrives live on the other after two idle
+minutes, using a phone and desktop.
 
 ## Verification
 
@@ -450,6 +455,10 @@ restart. Dev still deploys on merge.
   well under the free tier.
 
 ## Open items
+
+- The two-minute idle Chat event-stream check through Cloudflare is pending the
+  owner's first sign-up and community. The owner will verify it on a phone and
+  desktop after two idle minutes.
 
 - Backup lifetime. Backups are kept for 30 days (Decision 2). Set a 30-day
   deletion rule on the GCE backup bucket and check it in the monthly restore

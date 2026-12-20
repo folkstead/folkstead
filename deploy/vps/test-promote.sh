@@ -1,12 +1,12 @@
 #!/bin/bash
-# Exercises the promotion CLI with real artifacts and fake GitHub and SSH endpoints.
+# Exercises the promotion CLI with real artifacts and fake GitHub, SSH, and public endpoints.
 set -euo pipefail
 
 promote=$(realpath "$(dirname "$0")/promote.sh")
 tmp=$(mktemp -d)
 trap 'rm -rf -- "$tmp"' EXIT
 cd "$tmp"
-mkdir bin payload
+mkdir -p bin payload/dist/web
 export PATH="$tmp/bin:$PATH" GITHUB_REPOSITORY=folkstead/folkstead GITHUB_OUTPUT="$tmp/output"
 export DEPLOY_HOST=100.64.0.1 DEPLOY_KNOWN_HOSTS='100.64.0.1 test-host-key' DEPLOY_KEY=test
 export NEWEST=1111111111111111111111111111111111111111
@@ -14,6 +14,7 @@ export OLDER=2222222222222222222222222222222222222222
 export FAILED=3333333333333333333333333333333333333333
 
 printf '%s\n' "$NEWEST" > payload/release.txt
+printf '<!doctype html><title>Folkstead</title>\n' > payload/dist/web/index.html
 tar -czf folkstead.tar.gz -C payload .
 digest=$(sha256sum folkstead.tar.gz)
 export DIGEST=${digest%% *}
@@ -60,6 +61,34 @@ cmp expected.tar.gz -
 printf '%s\n' "${!#}" >> activations
 exit "${SSH_EXIT:-0}"
 EOF
+cat > bin/curl <<'EOF'
+#!/bin/bash
+set -euo pipefail
+while [[ $1 != --output ]]; do shift; done
+output=$2
+case ${!#} in
+  https://folkstead.app/api/health)
+    printf '{"status":"%s"}\n' "${HEALTH_STATUS:-ok}" > "$output"
+    printf '%s' "${HEALTH_HTTP_STATUS:-200}"
+    ;;
+  https://folkstead.app/)
+    printf 'request\n' >> html-requests
+    if [[ ${HTML_STATUS:-match} == mismatch ||
+          ( ${HTML_STATUS:-match} == retry && $(wc -l < html-requests) == 1 ) ]]; then
+      # Differ only in the trailing newline.
+      tr -d '\n' < payload/dist/web/index.html > "$output"
+    else
+      cp payload/dist/web/index.html "$output"
+    fi
+    printf '200'
+    ;;
+  *) exit 1 ;;
+esac
+EOF
+cat > bin/sleep <<'EOF'
+#!/bin/bash
+exit 0
+EOF
 chmod +x bin/*
 
 fail() { printf '%s\n' "$*" >&2; exit 1; }
@@ -96,4 +125,15 @@ if SSH_EXIT=12 bash "$promote" activate "$NEWEST-20" verified.tar.gz; then
 else
   [[ $? == 12 ]] || fail 'The remote exit status was lost'
 fi
-printf 'Promotion selection, archive verification, and activation checks passed.\n'
+
+bash "$promote" public verified.tar.gz
+refuse 'HTML does not match the promoted release' env HTML_STATUS=mismatch \
+  bash "$promote" public verified.tar.gz
+refuse 'Health endpoint did not return {"status":"ok"}' env HEALTH_STATUS=starting \
+  bash "$promote" public verified.tar.gz
+refuse 'Health endpoint request failed' env HEALTH_HTTP_STATUS=503 \
+  bash "$promote" public verified.tar.gz
+: > html-requests
+HTML_STATUS=retry bash "$promote" public verified.tar.gz
+[[ $(wc -l < html-requests) == 2 ]] || fail 'Public verification did not retry the stale HTML'
+printf 'Promotion selection, archive verification, activation, and public checks passed.\n'
