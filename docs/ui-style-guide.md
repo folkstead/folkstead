@@ -557,7 +557,7 @@ see. Developer tools are outside this review.
 
 | Screens | What to compare |
 | --- | --- |
-| Sign-in, signup, password recovery and reset, invitations, community creation, Notifications | Keep instructions with the field, consequences before consent and progress inside the action. |
+| Sign-in, signup, password recovery and reset, invitations, community creation, Notifications | Keep instructions with the field, consequences before consent and progress inside the action. At 320px with the keyboard open, the password and sign-in error fit together. Check Notifications and both invitation forms with enlarged text. |
 | Your Communities, Communities Dashboard, Home | Keep the community identifiable on each cross-community row. Compare the switcher, dashboard and Home while loading, after failure and during retry. |
 | Meetups, proposal and edit forms, details, Find a Time, ballots, Usual Times | Match the featured event and time on Home and Meetups. Keep times easy to compare and saved replies distinct from edits. |
 | Chat, Announcements, direct message list, picker and thread, Search Messages, My Reports | Tab through the header and conversation list. A long recipient name must leave the search field and its focus ring fully visible. At 320px the feed tabs and their counts stay on one line. |
@@ -566,7 +566,7 @@ see. Developer tools are outside this review.
 | About and community pages | Read the purpose and guidelines, then follow a page row. Check wrapping and visible focus at phone width. |
 | Admin, Community Details, Appearance, Features and feature details, Navigation, Privacy & Access, Celebrations, Members & Invitations, Profile Fields | Group settings with section labels. Check that a single settings form uses one save tray and that pages with several forms keep each save beside its fields. Toggle both modes in the Appearance sample and verify the surrounding page stays the same. |
 | Community and Staff report lists and details, Staff Communities and community details | Check restricted views with authorized test fixtures. An ordinary member should see no privileged content, even while access is checked. |
-| Account and community Help, changelog and update dialogs | Open a linked answer at 320px with enlarged text. Its heading receives focus and the page fits without horizontal scrolling. Use a simulated newer release to exercise the update dialog. |
+| Account and community Help, changelog and update dialogs | Open a linked answer at 320px with enlarged text. The question receives focus and the page fits without horizontal scrolling. Use a simulated newer release to exercise the update dialog. |
 
 Walk from an invitation through Home, a meetup, Chat and a profile. Then
 start at the dashboard and open an owned community’s Admin → Appearance.

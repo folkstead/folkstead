@@ -182,8 +182,12 @@ test("dragging a handle by touch at 320px moves the tab and does not scroll the 
     expect(scrollable).toBe(true);
     const handle = page.locator('ol.navigation-list li[data-area="chat"] .navigation-handle');
     const target = page.locator('ol.navigation-list li[data-area="meetups"]');
-    // Mid-screen, away from the edges where the library scrolls on its own.
-    await handle.evaluate((element) => element.scrollIntoView({ block: "center" }));
+    // Center in the viewport. scrollIntoView centers in the smaller scrollport
+    // that reserves room for the save tray, leaving the drop near the top edge.
+    await handle.evaluate((element) => {
+      const box = element.getBoundingClientRect();
+      window.scrollBy({ top: box.top + box.height / 2 - window.innerHeight / 2, behavior: "instant" });
+    });
     const scrollBefore = await page.evaluate(() => window.scrollY);
     const from = await handle.boundingBox();
     const to = await target.boundingBox();

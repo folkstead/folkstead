@@ -539,32 +539,19 @@ times and save from the tray; reload and both are kept.
 
 ### Slice 16: Admin, account, sign-in, and Help
 
-- **Status:** in progress
+- **Status:** merged in #420
 - **Depends on:** Slice 4
-- **Merge:** after testing
+- **Merge:** on green
 
-Picked for a build from merged Plan PR https://github.com/folkstead/folkstead/pull/385 (0c0b346cedaedfb279a6e3b25c0bb537fc4b6956) on
-Dec 19, 2026.
+Admin groups its destinations under section labels. Single settings forms use a shared save tray, and the Appearance sample displays
+a masthead and Meetup date tile in the selected mode. Help, Notifications, and invitation content wraps at narrow widths with enlarged text.
 
-Mockup: [Nearest approved frames](mockups/mobile-redesign/16.html); these pages themselves were not drawn.
+Rules:
 
-**Outcome** Every settings and account page is plain, grouped, and has one clear action.
-
-**Changes for members** Settings pages lose nested boxes and share the floating Save changes.
-
-It needs Slice 4's tray and applies the rules only (default 15). The slice covers:
-
-- Admin, Staff, Notifications, Usual Times, Sign-in Methods, setup, Create a community, invitations, sign-in and recovery, and Help. Settings rows
-  keep their icon tiles, and groups use section labels.
-- A page with one settings form uses the tray. A page with several small forms keeps each save beside its fields, so it is clear what a save covers.
-- The Appearance preview shows the new masthead, tile, and ink titles in both modes, and still changes neither the viewer's mode nor a saved setting.
-- Staff and report pages still show nothing while access is checked. Signed-out pages keep Grove, their field order, and their password manager
-  behavior.
-- Documents: Settings lists, Previews, and the affected rows in Cross-Screen Review.
-
-**Verify** Update `community-admin`, `community-features`, `community-themes`, `notifications`, `username-sign-in`, `guided-setup`, `first-community`,
-and `help`. At 320px with the keyboard open on sign-in, the password field and its error are visible. Try all ten palettes in Appearance in both
-modes: the sample stays readable and the page around it does not change.
+- Keep the icon tile and chevron on Admin setting links. Give each group a section label.
+- Use one save tray for a single settings form. Keep saves beside their fields when several independent forms share the page.
+- The Appearance sample scopes the draft palette and mode to itself. Its sample controls stay out of the tab order.
+- Put sign-in feedback beside the password. Keep the original field order, autocomplete, and account and invitation access rules.
 
 ### Slice 17: Retire the old patterns
 
