@@ -32,7 +32,7 @@ and the time zone sheet are strong. Most findings below are about density, repet
 
 ## Largest findings
 
-### 1. Edit Profile repeats itself for every field
+### Edit Profile repeats itself for every field
 
 [Screenshot](../assets/mobile-critique/edit-profile.png)
 
@@ -44,7 +44,7 @@ a "Show this on my profile" checkbox, a "Leave this unchecked to save a draft" l
 - Save the whole form from one tray.
 - Milestone dates keep their separate consent. This finding does not ask to weaken it.
 
-### 2. Notifications repeats one block per community
+### Notifications repeats one block per community
 
 [Screenshot](../assets/mobile-critique/notifications.png)
 
@@ -55,28 +55,28 @@ The page is 4,400px for nine communities: three toggles, a select, and a sample 
 - Replace "Mute" toggles with positive ones, such as "Community Chat alerts". A switch that is on when alerts are off is hard to read.
 - The community mark sits higher than the name beside it.
 
-### 3. Replying across communities takes a visit per Meetup
+### Replying across communities takes a visit per Meetup
 
 [Screenshot](../assets/mobile-critique/your-week-needs-reply.png)
 
 The dashboard's Needs reply filter lists rows with a "Reply ›" chip that looks like a button but only opens the Meetup. Seven replies take seven
 page visits. Put Yes, Maybe, and No on those rows, as Home does.
 
-### 4. Home's changes card has no row padding
+### Home's changes card has no row padding
 
 [Screenshot](../assets/mobile-critique/home.png)
 
 `.home-change-list .notice` computes to zero padding. "CANCELLED" touches the card's top edge, each title sits on its divider, and the next label is
 jammed under it. It shows in light, dark, and every palette.
 
-### 5. Propose covers the reply chips
+### Propose covers the reply chips
 
 [390px](../assets/mobile-critique/meetups.png) · [320px](../assets/mobile-critique/meetups-320.png)
 
 On Meetups the floating Propose pill sits over the right column, where the Reply, Choose, and Organizing chips are. Quick Invites, Activity Ideas,
 and Discussions use a full-width tray button for the same job. Use one pattern.
 
-### 6. Agenda rows are tall
+### Agenda rows are tall
 
 [Screenshot](../assets/mobile-critique/your-week.png)
 
@@ -84,7 +84,7 @@ and Discussions use a full-width tray button for the same job. Use one pattern.
 - Each day is a heading and a card, often around one row, so 20 Meetups take 3,000px. Tighten a day's rows or drop the card per day.
 - The chip sits beside the title and forces wraps, such as "Game and craft / afternoon". Move it to the supporting line.
 
-### 7. Discussions has two composers
+### Discussions has two composers
 
 [List](../assets/mobile-critique/discussions.png) · [Thread](../assets/mobile-critique/discussion.png)
 
