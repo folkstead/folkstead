@@ -1,11 +1,16 @@
 export const currentTermsVersion = "1";
 
-export const legalDetails = {
-  operatorLegalName: "[Operator legal name]",
-  governingLaw: "[Governing law]",
-  effectiveDate: "[Effective date]",
+export const legalDetails: {
+  readonly operatorLegalName: string | null;
+  readonly governingLaw: string | null;
+  readonly effectiveDate: string | null;
+  readonly privacyEmail: string;
+} = {
+  operatorLegalName: null,
+  governingLaw: null,
+  effectiveDate: null,
   privacyEmail: "privacy@folkstead.app",
-} as const;
+};
 
 export const legalPages = {
   terms: { path: "/terms", title: "Terms of Service" },

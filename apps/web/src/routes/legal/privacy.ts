@@ -1,6 +1,8 @@
-export default `Effective [Effective date]
+import { legalDetails } from "@folkstead/contracts/legal";
 
-[Operator legal name] operates Folkstead. We use the information below to run
+const { operatorLegalName } = legalDetails;
+
+export default `${operatorLegalName ?? "The operator of Folkstead"} operates Folkstead. We use the information below to run
 the service, deliver the features you choose, protect accounts, and review
 reports.
 
@@ -150,4 +152,4 @@ someone under 18 has created an account.
 We publish updates to this policy here with a new effective date. When the
 version changes, we show you a summary and ask you to accept the updated policy
 along with the Terms before continuing. For privacy questions or requests,
-contact [Operator legal name] at privacy@folkstead.app.`;
+contact ${operatorLegalName ?? "the operator of Folkstead"} at privacy@folkstead.app.`;
