@@ -87,6 +87,9 @@
 /* The widths let three answers share a 320px screen, and wrap once the text is enlarged. */
 .reply-answers > .button { flex: 1 1 26%; padding-inline: 4px; overflow-wrap: normal; }
 .reply-answers > .button[aria-pressed="true"] { border-color: currentColor; box-shadow: inset 0 0 0 1px currentColor; font-weight: 700; }
+@media (forced-colors: active) {
+  .reply-answers > .button[aria-pressed="true"] { border: 3px double ButtonText; }
+}
 .reply-answers .button-label { gap: 6px; }
 .reply-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) 10px; }
 .reply-row > .button { flex: none; }

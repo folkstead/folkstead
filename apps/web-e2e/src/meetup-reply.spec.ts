@@ -55,6 +55,10 @@ test("a one-tap reply is sent once, retried as itself, and never resent over a c
 
     // The server saves the next reply, but its answer never arrives: not shown as saved, and Try again sends the same operation.
     await button("Change").click();
+    await mae.emulateMedia({ forcedColors: "active" });
+    await expect(button("Yes")).toHaveCSS("border-top-style", "double");
+    await expect(button("Maybe")).toHaveCSS("border-top-style", "solid");
+    await mae.emulateMedia({ forcedColors: "none" });
     await mae.route("**/rsvp", async (route) => {
       await route.fetch();
       await route.abort("connectionreset");

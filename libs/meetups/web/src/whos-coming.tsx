@@ -21,7 +21,7 @@ export function WhosComing({ meetup, namesOn }: { meetup: MeetupDetail; namesOn:
           <strong>{counts.yes}</strong> going · <strong>{counts.maybe}</strong> maybe · <strong>{counts.no}</strong> can’t
           {awaiting !== null && <> · {awaiting} {awaiting === 1 ? "hasn’t" : "haven’t"} replied</>}
         </p>
-        {namesOn && people.length < counts.yes + counts.maybe && <p className="hint">Only people who say Yes or Maybe and share their attendance are listed.</p>}
+        {namesOn && people.length < counts.yes + counts.maybe && <p className="hint">The counts include replies from people whose names aren’t shown.</p>}
       </div>
       {people.length > 0 && <ul className="meetup-attendees">{people.map((person, index) => (
         <li key={index} data-viewer={person.isViewer}>

@@ -113,7 +113,7 @@ function link(overrides: Partial<MeetupDetail> = {}) {
 }
 
 describe("Who’s Coming", () => {
-  const namesHint = "Only people who say Yes or Maybe and share their attendance are listed.";
+  const namesHint = "The counts include replies from people whose names aren’t shown.";
   const visible = { displayName: "Visible guest", answer: "maybe", participationMode: "in-person" } as const;
 
   it("shows the permitted names and explains the difference from the counts", async () => {
@@ -132,6 +132,12 @@ describe("Who’s Coming", () => {
     });
     expect(text()).toContain("0 going · 1 maybe · 0 can’t");
     expect(text()).not.toContain("Visible guest");
+    expect(text()).not.toContain(namesHint);
+  });
+
+  it("omits the hint when every Going or Maybe reply has a visible name", async () => {
+    await show({ ...meetup, counts: { yes: 0, maybe: 1, no: 1 }, attendees: [visible] });
+    expect(text()).toContain("Visible guest");
     expect(text()).not.toContain(namesHint);
   });
 
