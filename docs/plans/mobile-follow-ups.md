@@ -318,37 +318,23 @@ Rules:
 
 ### Slice 14: Shorten Edit Profile without changing consent
 
-- **Status:** in progress
+- **Status:** merged in #450
 - **Merge:** on green
 - **Parity:** D2
 
-Picked for a build by the user on Dec 20, 2026.
+Edit Profile groups collapsible rows under the owner’s headings. Each row
+shows the saved value and audience, with the pending choice beside the edit.
+Members can jump to a required field or discard a single draft.
 
-The user approved [Edit Profile revision 2](mockups/mobile-follow-ups/14-edit-profile-r2.html)
-on Dec 20, 2026. During stale-save recovery, do not restore a recipient
-another device removed.
+Rules:
 
-**Outcome** Compare the [current editor](../assets/mobile-critique/edit-profile.png)
-with a working phone mockup that explains visibility once per group and
-shows the saved audience and pending choice at each field. Demonstrate
-draft, publish, hide, clear, discard and stale-save recovery before building.
-
-**Changes for members** Less repeated guidance, with a clear answer beside
-each value to “Who can see this?” Editing a shared value still requires
-fresh confirmation. Keep field saves and their version checks. A single
-form-wide save would need a separate decision on partial failures.
-
-Retain owner policy, required fields, community and selected-member audiences,
-recipient review, photo controls and independent privacy settings. Milestone
-dates start private. Sharing a date and consenting to celebrations in Chat
-remain separate explicit choices. Keep the warning that a post can reveal
-the date and that existing posts remain.
-
-**Verify** With profile-widgets, profile-contacts, profile-dates and required
-fields, compare two memberships, a selected recipient and another viewer.
-Change one field while another is dirty, lose a recipient, race a policy
-change, retry and reload. Verify no other publication, no lost draft and no
-implicit consent in either direction. Check success, error and disabled states.
+- Keep saves and version checks per field. Show saved and pending audiences
+  separately. Editing a shared value requires fresh confirmation.
+- When reconciling a stale sharing draft, never restore a recipient removed
+  on another device. Review the latest owner limits before retrying.
+- Keep milestone dates private by default and Chat consent independent.
+  Warn beside Save when a celebration could reveal the date. Existing
+  posts stay in Chat.
 
 ### Slice 15: Review notification settings by community
 
