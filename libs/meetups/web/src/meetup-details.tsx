@@ -43,18 +43,21 @@ export function MeetupDetails({ community, initial, account, messageAction, onMo
   const { data: meetup, unavailable, refresh, refreshing, refreshError, denyAccess } = resource;
   const { report, unsaved } = useLivePage("meetups", resource);
   const [cancelling, setCancelling] = useState<{ version: number; following: boolean }>();
-  const [attempt, setAttempt] = useState<{ transition: Transition; version: number; following: boolean }>();
+  const [attempt, setAttempt] = useState<{ transition: Transition; version: number; following: boolean; inPills: boolean }>();
   const action = useMeetupWrite(denyAccess);
   useUnsaved(cancelling !== undefined || action.conflict || action.uncertain, action.pending, report);
   const refreshButton = useRef<HTMLButtonElement | null>(null);
   const cancelButton = useRef<HTMLButtonElement | null>(null);
   const header = useRef<HTMLDivElement>(null);
   const review = useRef<HTMLDivElement>(null);
-  const kept = useRef(false);
+  const kept = useRef<"button" | "heading">();
   const closedLine = useRef<HTMLParagraphElement>(null);
   const onPhone = usePhone();
   // A reply was turned down because the Meetup had closed.
   const [closed, setClosed] = useState(false);
+  // One change at a time: each may give a series date its own address, and the page must not move under the other.
+  const [replying, setReplying] = useState(false);
+  const [moving, setMoving] = useState(false);
   const notice = useContext(NoticeContext);
   const router = useRouter();
   const calendarHint = useId();
@@ -87,13 +90,21 @@ export function MeetupDetails({ community, initial, account, messageAction, onMo
   const heroDay = new Intl.DateTimeFormat(undefined, { day: "numeric" }).format(startDate);
   const reviewing = cancelling !== undefined;
   const confirming = attempt?.transition === "confirm" && (action.pending || action.conflict || action.uncertain || action.status.message !== "");
+  const unresolved = confirming && (action.pending || action.uncertain);
+  // The Meetup takes no confirmation any more, which leaves the member a message and nothing to decide.
+  const confirmRefused = confirming && !unresolved && !meetup.canConfirm;
+  const inPills = meetup.canConfirm ? meetup.canRsvp : attempt?.inPills === true;
+  const confirmTray = !meetup.canRsvp && (meetup.canConfirm || (unresolved && !inPills));
 
   const move = (id: string) => {
+    setMoving(true);
     onMoved?.(id);
     return router.navigate({ to: "/c/$slug/meetups/$meetupId", params: { slug: community.slug, meetupId: id }, replace: true });
   };
   const latestMove = useRef(move);
   useEffect(() => { latestMove.current = move; });
+
+  useEffect(() => { setMoving(false); }, [initial.id]);
 
   useEffect(() => {
     // A write in flight or a draft keeps the address it began at, and moves on itself once it is saved.
@@ -104,14 +115,20 @@ export function MeetupDetails({ community, initial, account, messageAction, onMo
   useEffect(() => {
     const node = review.current;
     if (!reviewing || !node) {
-      // Only now is the button that opened the review enabled again.
-      if (kept.current) cancelButton.current?.focus({ preventScroll: true });
-      kept.current = false;
+      // Only now is the button that opened the review enabled again, if the Meetup can still be cancelled.
+      if (kept.current === "button") cancelButton.current?.focus({ preventScroll: true });
+      else if (kept.current) header.current?.querySelector("h1")?.focus();
+      kept.current = undefined;
       return;
     }
     node.scrollIntoView({ block: "start" });
     node.querySelector<HTMLElement>("input, button:not(:disabled)")?.focus({ preventScroll: true });
   }, [reviewing]);
+
+  useEffect(() => {
+    // The button that had the focus is gone.
+    if (confirmRefused && (document.activeElement === null || document.activeElement === document.body)) header.current?.querySelector("h1")?.focus();
+  }, [confirmRefused]);
 
   useEffect(() => {
     if (closed) closedLine.current?.focus();
@@ -147,7 +164,7 @@ export function MeetupDetails({ community, initial, account, messageAction, onMo
   }
 
   function keepMeetup() {
-    kept.current = true;
+    kept.current = meetup.canCancel ? "button" : "heading";
     setCancelling(undefined);
     if (attempt?.transition !== "cancel") return;
     setAttempt(undefined);
@@ -155,9 +172,9 @@ export function MeetupDetails({ community, initial, account, messageAction, onMo
   }
 
   function change(transition: Transition, input: MeetupCancellation) {
-    if (writeBlocked) return;
+    if (writeBlocked || replying || moving) return;
     const following = "scope" in input;
-    setAttempt({ transition, version: input.expectedVersion, following });
+    setAttempt({ transition, version: input.expectedVersion, following, inPills: meetup.canRsvp });
     void action.write(path + "/" + transition, "POST", input, async (id) => {
       setAttempt(undefined);
       setCancelling(undefined);
@@ -170,6 +187,10 @@ export function MeetupDetails({ community, initial, account, messageAction, onMo
   const actions: PageAction[] = [{
     label: "Refresh", icon: "refresh", variant: "quiet", pending: refreshing, controlRef: refreshButton,
     onSelect: () => {
+      if (confirmRefused) {
+        setAttempt(undefined);
+        action.acknowledge();
+      }
       void refresh();
       setGalleryRefresh((current) => current + 1);
     },
@@ -196,12 +217,12 @@ export function MeetupDetails({ community, initial, account, messageAction, onMo
     }}>I reviewed the latest meetup</Button></div>}
     {action.uncertain && attempt && <div className="stack-tight">
       <p className="hint">The change may have gone through. Retry this action to check.</p>
-      <div><Button type="button" variant="secondary" disabled={writeBlocked}
+      <div><Button type="button" variant="secondary" disabled={writeBlocked || replying || moving}
         onClick={() => void action.retry()}>Retry {attempt.transition === "confirm" ? "confirmation" : "cancellation"}</Button></div>
     </div>}
   </>;
   const confirmButton = meetup.canConfirm && <Button type="button" pending={action.pending && attempt?.transition === "confirm"}
-    disabled={writeBlocked || action.conflict || action.uncertain || reviewing}
+    disabled={writeBlocked || replying || moving || action.conflict || action.uncertain || reviewing}
     onClick={() => change("confirm", { expectedVersion: meetup.version })}>Confirm meetup</Button>;
   const about = (meetup.description || meetup.sourceIdea) && <section aria-label="About this meetup">
     <SectionHeading><h2>About This Meetup</h2></SectionHeading>
@@ -245,7 +266,7 @@ export function MeetupDetails({ community, initial, account, messageAction, onMo
         {outcome}
         <div className="row">
           {meetup.canCancel && <Button type="button" variant="danger" pending={action.pending || (reviewingFollowing && (preview.state.status === "loading" || preview.reloading))}
-            disabled={writeBlocked || cancellationStale || action.conflict || action.uncertain || (cancelling.following && !reviewed)}
+            disabled={writeBlocked || replying || moving || cancellationStale || action.conflict || action.uncertain || (cancelling.following && !reviewed)}
             onClick={() => {
               if (!cancelling.following) change("cancel", { expectedVersion: cancelling.version });
               else if (reviewed) change("cancel", { scope: "future", expectedVersion: cancelling.version, revision: reviewed.revision });
@@ -258,17 +279,19 @@ export function MeetupDetails({ community, initial, account, messageAction, onMo
         <MeetupFacts meetup={meetup} joinUrl={joinUrl} busy={refreshing || !!refreshError} />
         <div className="stack meetup-aside">
           {meetup.canRsvp ? <Tray label="Your reply">
-            <ReplyControl meetup={meetup} community={community} namesOn={namesOn} onDenied={denyAccess} onClosed={() => setClosed(true)}
+            <ReplyControl meetup={meetup} community={community} namesOn={namesOn} held={action.pending || moving} onBusy={setReplying}
+              onDenied={denyAccess} onClosed={() => setClosed(true)}
               onAnswered={() => setAnsweredRsvps((count) => count + 1)} onRead={(detail) => {
                 resource.replace(() => detail);
                 if (detail.id !== initial.id) void move(detail.id);
               }} />
-          </Tray> : meetup.canConfirm || confirming ? <Tray label="Confirm meetup">
+          </Tray> : confirmTray ? <Tray label="Confirm meetup">
             <div className="stack-tight" aria-busy={action.pending}>
-              {confirming && outcome}
+              {confirming && !inPills && outcome}
               {confirmButton}
             </div>
           </Tray> : closed && <p className="hint" tabIndex={-1} ref={closedLine}>This meetup no longer takes replies.</p>}
+          {confirming && !inPills && !confirmTray && <div className="stack-tight">{outcome}</div>}
           <UsualTimesReminderLine check={answeredRsvps} />
           {onPhone && about}
           <WhosComing meetup={meetup} namesOn={namesOn} />
@@ -292,7 +315,7 @@ export function MeetupDetails({ community, initial, account, messageAction, onMo
               {showPhoneAdd && <Button type="button" variant="secondary" ref={phone.addButton} aria-describedby={calendarHint} pending={phoneAdding}
                 disabled={calendarBlocked} onClick={phone.start}><Icon name="calendar" size={18} />Add to phone calendar</Button>}
             </div>
-            {meetup.canRsvp && confirming && <div className="stack-tight">{outcome}</div>}
+            {confirming && inPills && <div className="stack-tight">{outcome}</div>}
             {showCalendar && <p className="hint" id={calendarHint}>This is a copy. If the meetup changes, update or remove it in your calendar.</p>}
             {showPhoneAdd && <p className="hint" id={calendarHint}>Adds this meetup to your phone’s calendar. Folkstead updates the event when you open the app.</p>}
             {showPhoneAdd && phone.state === "explaining" && <Notice label="Calendar access">

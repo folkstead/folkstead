@@ -76,16 +76,17 @@
 .reply .button[aria-disabled="true"] { opacity: .5; cursor: default; box-shadow: none; }
 .reply-question { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--space-2); padding-inline: 2px; }
 .reply-question > p { flex: 1 1 auto; font-size: var(--type-label-size); line-height: var(--type-label-line); font-weight: var(--type-label-weight); }
-.reply-question > :is(.icon-button, .button) { margin-block: -8px; }
+.reply-question > :is(.icon-button, .button) { margin-block: -8px; margin-inline-start: auto; }
 .reply-answers { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 /* The widths let three answers share a 320px screen, and wrap once the text is enlarged. */
-.reply-answers > .button { flex: 1 1 26%; padding-inline: 4px; }
+.reply-answers > .button { flex: 1 1 26%; padding-inline: 4px; overflow-wrap: normal; }
 .reply-answers > .button[data-answer="yes"] { flex-grow: 1.25; }
 .reply-answers .button-label { gap: 6px; }
-.reply-row { display: flex; align-items: center; gap: 10px; }
+.reply-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) 10px; }
 .reply-row > .button { flex: none; }
 .reply-row > .button--quiet { padding-inline: 10px; }
-.reply-said { flex: 1; min-width: 0; }
+/* Wide enough to read, so with enlarged text the button goes under the words instead of squeezing them. */
+.reply-said { flex: 1 1 8rem; min-width: 0; }
 .reply-said > .meta > span { display: block; }
 .reply-said a { position: relative; }
 /* The link is one line of small text, so it answers to a press around it. */

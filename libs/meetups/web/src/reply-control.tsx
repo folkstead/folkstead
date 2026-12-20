@@ -41,13 +41,18 @@ function sameReply(one: Reply, other: Reply) {
 /**
  * A member's reply to one Meetup: the question, the saved reply, and everything between them. It sends each reply and reads the
  * Meetup back, and brings no layout, so a page puts it in its own tray or card. Give back what `onRead` hands over as `meetup`:
- * the next reply is sent against it.
+ * the next reply is sent against it. It keeps state for one Meetup, so each card in a list needs its own instance, keyed by its
+ * Meetup. A series date's change of id is still the same Meetup and must not remount it.
  */
-export function ReplyControl({ meetup, community, namesOn, onRead, onDenied, onClosed, onAnswered }: {
+export function ReplyControl({ meetup, community, namesOn, held = false, onBusy, onRead, onDenied, onClosed, onAnswered }: {
   meetup: ReplyMeetup;
   community: Pick<Community, "id" | "slug">;
   /** Whether Attendee Names is on; off, nothing is said about the member's name. */
   namesOn: boolean;
+  /** Something else is changing this Meetup, or its page is moving to another address, so no reply can be sent yet. */
+  held?: boolean | undefined;
+  /** Whether a reply is on its way or being read back, so nothing else changes this Meetup meanwhile. */
+  onBusy?: ((busy: boolean) => void) | undefined;
   /** The Meetup as it is after a reply. A reply can give a series date its own id. */
   onRead: (detail: MeetupDetail) => void;
   onDenied: () => Promise<void>;
@@ -64,6 +69,8 @@ export function ReplyControl({ meetup, community, namesOn, onRead, onDenied, onC
   const [unread, setUnread] = useState<{ id: string; input: MeetupRsvp }>();
   const [sending, setSending] = useState("");
   const [retrying, setRetrying] = useState(false);
+  // Counts the presses of Try again, so each one that fails is announced.
+  const [retries, setRetries] = useState(0);
   const sent = useRef<{ control: string; input: MeetupRsvp }>();
   // Two taps can arrive before the first one's render.
   const inFlight = useRef(false);
@@ -90,12 +97,16 @@ export function ReplyControl({ meetup, community, namesOn, onRead, onDenied, onC
   const behind = unread && unread.input.proposalRevision === meetup.proposalRevision && meetup.ownRsvp.version <= unread.input.expectedRsvpVersion
     ? unread : undefined;
   const reply: Reply = behind?.input ?? meetup.ownRsvp;
-  const busy = action.pending || reading.pending;
+  const working = action.pending || reading.pending;
+  const busy = working || held;
   const uncertain = action.uncertain || (action.pending && retrying);
   const asking = !behind && (reply.answer === null || changing);
   const reasonsOpen = !behind && reply.answer === "no" && (changing || offering);
   const settling = useSettling(uncertain ? "uncertain" : behind ? "unread" : asking ? changing ? "change" : "ask" : reasonsOpen ? "reasons" : "saved");
-  useUnsaved(joining !== undefined || uncertain, busy);
+  useUnsaved(joining !== undefined || uncertain, working);
+  useEffect(() => {
+    onBusy?.(working);
+  }, [onBusy, working]);
 
   useEffect(() => {
     if (action.uncertain) focusNext.current = "outcome";
@@ -115,7 +126,10 @@ export function ReplyControl({ meetup, community, namesOn, onRead, onDenied, onC
     sent.current = { control, input };
     setSending(control);
     setRetrying(false);
+    setUnread(undefined);
     setMessage("");
+    // An earlier reply's toast would read as if this one was saved.
+    notice("");
     track(action.write(meetupPath(community.id, meetup.id) + "/rsvp", "PUT", input, (id) => readBack(id, input), refused));
   }
 
@@ -128,20 +142,22 @@ export function ReplyControl({ meetup, community, namesOn, onRead, onDenied, onC
     });
   }
 
-  async function readBack(id: string, input: MeetupRsvp) {
+  /** `told` says the member already knows this reply was saved, because only reading it back failed. */
+  async function readBack(id: string, input: MeetupRsvp, told = false) {
     let detail: MeetupDetail;
     try {
       detail = await api(meetupPath(community.id, id), meetupDetailSchema);
     } catch (error) {
       if (!mounted.current) return;
       if (accessDenied(error)) return onDenied();
-      if (!unread) confirm(input);
+      // Focus stays on Try again.
+      if (told) return;
+      confirm(input);
       setUnread({ id, input });
       close();
       return;
     }
     if (!mounted.current) return;
-    const told = unread !== undefined;
     setUnread(undefined);
     onRead(detail);
     close();
@@ -213,14 +229,15 @@ export function ReplyControl({ meetup, community, namesOn, onRead, onDenied, onC
   // An online Meetup has no place to change.
   const reasons = meetupDeclineReasonSchema.options.filter((reason) => reason !== "place" || meetup.mode !== "online");
   const error = Object.values(action.status.fields)[0]?.[0] ?? action.status.message;
-  return <div ref={root} className="reply" aria-busy={busy} data-settling={settling ? "" : undefined} data-release-editing={busy || uncertain || undefined}>
+  return <div ref={root} className="reply" aria-busy={working} data-settling={settling ? "" : undefined} data-release-editing={working || uncertain || undefined}>
     {message && <p className="reply-message" tabIndex={-1} ref={(node) => { if (node) outcome.current = node; }}>{message}</p>}
     {uncertain ? <div className="reply-row">
-      <InlineError className="reply-said">Your reply may not have been saved.</InlineError>
-      <Button type="button" variant="secondary" pending={action.pending} aria-disabled={action.pending || undefined}
+      <InlineError key={retrying && action.pending ? retries - 1 : retries} className="reply-said">Your reply may not have been saved.</InlineError>
+      <Button type="button" variant="secondary" pending={action.pending} aria-disabled={busy || undefined}
         ref={(node) => { if (node) outcome.current = node; }} onClick={() => {
           if (busy || inFlight.current) return;
           setRetrying(true);
+          setRetries((count) => count + 1);
           track(action.retry());
         }}>Try again</Button>
     </div> : <>
@@ -260,8 +277,12 @@ export function ReplyControl({ meetup, community, namesOn, onRead, onDenied, onC
           }}>Change</Button>}
         </div>}
       {behind && <div className="reply-row">
-        <InlineError className="reply-said">We couldn’t load the latest details.</InlineError>
-        <Button type="button" variant="secondary" pending={reading.pending} onClick={() => void reading.run(() => readBack(behind.id, behind.input))}>Try again</Button>
+        <InlineError key={reading.pending ? retries - 1 : retries} className="reply-said">We couldn’t load the latest details.</InlineError>
+        <Button type="button" variant="secondary" pending={reading.pending} aria-disabled={busy || undefined} onClick={() => {
+          if (busy) return;
+          setRetries((count) => count + 1);
+          void reading.run(() => readBack(behind.id, behind.input, true));
+        }}>Try again</Button>
       </div>}
       {reasonsOpen && <div className="reply-reasons" role="group" aria-labelledby={reasonsId} aria-describedby={hintId}>
         <div className="reply-question">

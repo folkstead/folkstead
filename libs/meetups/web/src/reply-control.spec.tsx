@@ -25,6 +25,8 @@ const labels = { time: "The time doesn’t work", place: "The place doesn’t wo
 interface Sent { path: string; key: string | null; body: MeetupRsvp }
 
 const notice = vi.fn<(message: string) => void>();
+/** What the toast says now. An empty notice takes it away. */
+let toast = "";
 const onClosed = vi.fn<() => void>();
 const onDenied = vi.fn<() => Promise<void>>();
 const onAnswered = vi.fn<() => void>();
@@ -102,7 +104,10 @@ async function show(detail: Partial<MeetupDetail> = {}, namesOn = true) {
   function Page() {
     const [shown, setShown] = useState(initial);
     refresh = setShown;
-    return <NoticeContext.Provider value={notice}>
+    return <NoticeContext.Provider value={(message) => {
+      toast = message;
+      if (message) notice(message);
+    }}>
       <a href="#elsewhere">Elsewhere</a>
       <ReplyControl meetup={shown} community={community} namesOn={namesOn} onRead={setShown} onDenied={onDenied} onClosed={onClosed} onAnswered={onAnswered} />
     </NoticeContext.Provider>;
@@ -382,6 +387,17 @@ describe("an uncertain save", () => {
     expect(container.querySelector("[data-release-editing]")).toBeNull();
   });
 
+  it("takes away the toast of an earlier reply, which would read as if this one was saved", async () => {
+    await show();
+    await tap("Yes");
+    expect(toast).toBe("Reply saved.");
+    await tap("Change");
+    trouble = ["lost"];
+    await tap("Maybe");
+    expect(text()).toContain(unsure);
+    expect(toast).toBe("");
+  });
+
   it("does not claim an answer that was changed elsewhere before Try again", async () => {
     trouble = ["lost"];
     await show();
@@ -410,6 +426,46 @@ describe("an uncertain save", () => {
     await tap("Change");
     await tap("Maybe");
     expect(sent[1]?.body).toMatchObject({ answer: "maybe", expectedRsvpVersion: 1 });
+  });
+});
+
+describe("another failure", () => {
+  it("confirms the next reply after one that was never read back here", async () => {
+    readTrouble = [503];
+    await show();
+    await tap("Yes");
+    expect(button("Change")).toBeUndefined();
+    // The page reads the Meetup itself, such as after a live update.
+    act(() => refresh(server));
+    notice.mockClear();
+    onAnswered.mockClear();
+    await tap("Change");
+    await tap("Maybe");
+    expect(notice.mock.calls).toEqual([["Reply saved."]]);
+    expect(onAnswered).toHaveBeenCalledOnce();
+  });
+
+  it("is announced each time Try again fails, with focus kept there", async () => {
+    trouble = ["lost", "lost"];
+    await show();
+    await tap("Yes");
+    const first = container.querySelector("[role=alert]");
+    await tap("Try again");
+    expect(container.querySelector("[role=alert]")?.textContent).toBe(unsure);
+    expect(container.querySelector("[role=alert]")).not.toBe(first);
+    expect(document.activeElement).toBe(button("Try again"));
+  });
+
+  it("is announced each time reading the Meetup back fails, with focus kept on Try again", async () => {
+    readTrouble = [503, 503];
+    await show();
+    await tap("Yes");
+    const first = container.querySelector("[role=alert]");
+    expect(first?.textContent).toBe("We couldn’t load the latest details.");
+    await tap("Try again");
+    expect(container.querySelector("[role=alert]")?.textContent).toBe("We couldn’t load the latest details.");
+    expect(container.querySelector("[role=alert]")).not.toBe(first);
+    expect(document.activeElement).toBe(button("Try again"));
   });
 });
 

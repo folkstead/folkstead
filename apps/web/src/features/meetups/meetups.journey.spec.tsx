@@ -1,6 +1,7 @@
 import { act } from "react";
-import { expect, it, vi } from "vitest";
-import type { MeetupDetail } from "@folkstead/contracts/meetup";
+import { describe, expect, it, vi } from "vitest";
+import { meetupRsvpSchema } from "@folkstead/contracts/meetup";
+import type { MeetupDetail, MeetupRsvp } from "@folkstead/contracts/meetup";
 import { signOutRequest, container, visit, interact, element, write, submit, button, first, second, mockApi, meetupId, meetupsBase, meetupApi, viewerZone, meetupFixture, select, listItem, emptyPage, ballotsBase, writeStart, startValue, chooseZone } from "../../journey-harness";
 
 it("reports every Meetup problem on the first submit", async () => {
@@ -208,6 +209,70 @@ it("keeps the page, its focus and the offered reasons when a reply gives a serie
     { answer: "no", participationMode: null, declineReason: null, proposalRevision: 1, expectedRsvpVersion: 0 },
     { answer: "no", participationMode: null, declineReason: "time", proposalRevision: 1, expectedRsvpVersion: 1 },
   ]);
+});
+
+describe("a series date that gets its own address", () => {
+  const projected: MeetupDetail = { ...replying, id: ["series", meetupId, 2, Date.parse(meetupFixture.startAt), meetupFixture.durationMinutes].join(":"), mode: "in-person", meetingUrl: "", seriesId: meetupId, canConfirm: true };
+  const address = "/c/" + first.slug + "/meetups/" + encodeURIComponent(projected.id);
+  const blocked = (name: string) => button(name)?.disabled === true || button(name)?.getAttribute("aria-disabled") === "true";
+  const rest = () => act(async () => { await new Promise((resolve) => setTimeout(resolve, 20)); });
+
+  it("takes the next choice only once it has moved, so an older read never replaces it", async () => {
+    const opening = Promise.withResolvers<undefined>();
+    const bodies: MeetupRsvp[] = [];
+    let current = projected;
+    let reads = 0;
+    mockApi(async (url, options) => {
+      if (url === "/api/communities/" + first.slug) return Response.json(first);
+      if (options?.method === "PUT") {
+        const body = meetupRsvpSchema.parse(JSON.parse(typeof options.body === "string" ? options.body : "null"));
+        bodies.push(body);
+        current = { ...current, id: meetupId, ownRsvp: { answer: body.answer, participationMode: body.participationMode, declineReason: body.declineReason, version: current.ownRsvp.version + 1 } };
+        return Response.json({ id: meetupId });
+      }
+      const answer = Response.json(current);
+      // The reply reads the Meetup back first, then the page at the new address reads it.
+      if (url.endsWith("/" + meetupId) && ++reads === 2) await opening.promise;
+      return answer;
+    });
+    const app = await visit(address);
+    await interact(() => button("No")?.click());
+    await rest();
+    expect(container.textContent).toContain("You can’t go");
+    expect(container.textContent).toContain("Reply saved.");
+    await interact(() => button("The time doesn’t work")?.click());
+    await rest();
+    expect(bodies).toHaveLength(1);
+    expect(blocked("The time doesn’t work")).toBe(true);
+    expect(blocked("Confirm meetup")).toBe(true);
+    await interact(() => opening.resolve(undefined));
+    await rest();
+    expect(app.state.location.pathname).toBe(meetupUrl);
+    expect(blocked("Confirm meetup")).toBe(false);
+    await interact(() => button("The time doesn’t work")?.click());
+    await rest();
+    expect(bodies[1]).toMatchObject({ answer: "no", declineReason: "time", expectedRsvpVersion: 1 });
+    expect(container.querySelector(".tray")?.textContent).toContain("The time doesn’t work");
+    expect(button("The time doesn’t work")).toBeUndefined();
+  });
+
+  it.each([["Yes", "Confirm meetup", "Your reply may not have been saved."], ["Confirm meetup", "Yes", "The change may have gone through."]] as const)("holds the other change while %s is on its way, so the move loses neither outcome", async (tapped, other, unsure) => {
+    const answer = Promise.withResolvers<undefined>();
+    mockApi(async (url, options) => {
+      if (url === "/api/communities/" + first.slug) return Response.json(first);
+      if (options?.method === "PUT" || options?.method === "POST") {
+        await answer.promise;
+        throw new TypeError("Failed to fetch");
+      }
+      return Response.json(projected);
+    });
+    await visit(address);
+    await interact(() => button(tapped)?.click());
+    expect(blocked(other)).toBe(true);
+    await interact(() => answer.resolve(undefined));
+    await rest();
+    expect(container.textContent).toContain(unsure);
+  });
 });
 
 it("displays both endpoints with their zone abbreviations when a meetup crosses a clock change", async () => {

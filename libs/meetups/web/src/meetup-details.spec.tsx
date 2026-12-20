@@ -266,7 +266,8 @@ describe("the tray", () => {
     await tap("Yes");
     expect(tray()).toBeNull();
     expect(document.activeElement?.textContent).toBe("This meetup no longer takes replies.");
-    expect(notice).not.toHaveBeenCalled();
+    // An empty notice shows no toast.
+    expect(notice.mock.calls).toEqual([[""]]);
   });
 });
 
@@ -346,6 +347,25 @@ describe("the cancellation review", () => {
     expect(container.querySelector('[aria-label="Cancel meetup"]')?.textContent).toContain("This meetup can no longer be cancelled.");
     await tap("Close");
     expect(container.querySelector('[aria-label="Cancel meetup"]')).toBeNull();
+    // The button that opened it is gone.
+    expect(document.activeElement).toBe(container.querySelector("h1"));
+  });
+});
+
+describe("a confirmation the Meetup no longer takes", () => {
+  const gone = "That action is no longer available for this meetup.";
+
+  it.each([["an organizer", false, ".meetup-aside"], ["a series organizer, who replies in the tray", true, ".meetup-more"]] as const)("says so where the button was, without a tray, until %s refreshes", async (_who, canRsvp, place) => {
+    await show({ ...meetup, status: "proposed", canConfirm: true, canRsvp });
+    server.detail = { ...meetup, status: "cancelled" };
+    writes.answer = () => Response.json({ code: "MEETUP_ACTION_UNAVAILABLE" }, { status: 409 });
+    await tap("Confirm meetup");
+    expect(container.querySelector(".tray")).toBeNull();
+    expect(container.querySelector(place)?.textContent).toContain(gone);
+    expect(document.activeElement).toBe(container.querySelector("h1"));
+    await tap("Refresh");
+    expect(text()).not.toContain(gone);
+    expect(container.querySelector(".tray")).toBeNull();
   });
 });
 
