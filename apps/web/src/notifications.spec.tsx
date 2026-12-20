@@ -32,41 +32,40 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-const radio = (label: "On" | "Off") => {
-  const input = [...container.querySelectorAll("label")].find((item) => item.textContent === label)?.querySelector("input");
-  if (!input) throw new Error("Missing radio " + label);
+function soundSwitch() {
+  const input = container.querySelector<HTMLInputElement>('input[role="switch"]');
+  if (!input) throw new Error("Missing Chat Sounds switch");
   return input;
-};
+}
 
 describe("Notifications page", () => {
-  it("defaults Chat sounds to On", () => {
+  it("enables Chat sounds by default", () => {
     expect(container.querySelector("h1")?.textContent).toBe("Notifications");
-    expect(radio("On").checked).toBe(true);
-    expect(radio("Off").checked).toBe(false);
+    expect(soundSwitch().checked).toBe(true);
   });
 
   it("saves Off at once on this device and confirms with the toast", () => {
-    act(() => radio("Off").click());
+    act(() => soundSwitch().click());
     expect(window.localStorage.getItem(chatSoundsKey)).toBe("off");
-    expect(radio("Off").checked).toBe(true);
+    expect(soundSwitch().checked).toBe(false);
     expect(notices).toEqual(["Chat sounds turned off."]);
-    act(() => radio("On").click());
+    act(() => soundSwitch().click());
     expect(window.localStorage.getItem(chatSoundsKey)).toBe("on");
     expect(notices.at(-1)).toBe("Chat sounds turned on.");
   });
 
   it("shows an inline error and keeps On when storage cannot save", () => {
     vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => { throw new Error("blocked"); });
-    act(() => radio("Off").click());
+    act(() => soundSwitch().click());
     expect(container.querySelector("[role=alert]")?.textContent).toBe("We couldn’t save this setting on this device. Try again.");
-    expect(radio("On").checked).toBe(true);
+    expect(soundSwitch().checked).toBe(true);
     expect(notices).toEqual([]);
   });
 
   it("follows a change made in another tab", () => {
     window.localStorage.setItem(chatSoundsKey, "off");
     act(() => { window.dispatchEvent(new StorageEvent("storage", { key: chatSoundsKey, newValue: "off" })); });
-    expect(radio("Off").checked).toBe(true);
+    expect(soundSwitch().checked).toBe(false);
   });
 
   it("says when the sound cannot play", async () => {

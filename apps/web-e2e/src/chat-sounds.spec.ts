@@ -79,6 +79,6 @@ test("the Notifications page fits a phone", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 800 });
   await signUp(page, "sounds-phone@example.test", "/account/notifications");
   await expect(page.getByRole("heading", { name: "Notifications", level: 1 })).toBeVisible();
-  await expect(page.getByRole("radio", { name: "On", exact: true })).toBeChecked();
+  await expect(page.getByRole("switch", { name: "Play sounds on this device" })).toBeChecked();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
 });

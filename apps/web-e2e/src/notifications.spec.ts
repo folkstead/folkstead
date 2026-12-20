@@ -1,5 +1,13 @@
 import { expect, test } from "@playwright/test";
-import { createCommunity, createCommunityWithApi, inviteWithApi, join, openAccountMenu, signIn, signUp, stubBrowserPush, subscriptionKey } from "./fixtures.js";
+import type { Page } from "@playwright/test";
+import { memberAccessListSchema } from "#members/contracts";
+import { createCommunity, createCommunityWithApi, inviteWithApi, join, joinWithApi, openAccountMenu, signIn, signUp, stubBrowserPush, subscriptionKey } from "./fixtures.js";
+
+async function openDevice(page: Page) {
+  const toggle = page.getByRole("button", { name: "This Device", exact: true });
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+  await toggle.click();
+}
 
 test("saves owner wording and keeps daily check-ins separate on each device at phone width", async ({ browser, page }) => {
   const email = "check-ins-owner@example.test";
@@ -25,6 +33,7 @@ test("saves owner wording and keeps daily check-ins separate on each device at p
 
   await page.setViewportSize({ width: 320, height: 840 });
   await page.goto("/account/notifications");
+  await openDevice(page);
   const device = page.getByRole("region", { name: "This Device" });
   const panel = device.getByRole("form", { name: "Daily Check-ins" });
   const optIn = panel.getByRole("checkbox", { name: "Get daily check-ins" });
@@ -38,6 +47,7 @@ test("saves owner wording and keeps daily check-ins separate on each device at p
   await panel.getByRole("button", { name: "Save check-ins" }).click();
   await expect(page.getByRole("status").filter({ hasText: "Check-in times saved on this device." })).toBeVisible();
   await page.reload();
+  await openDevice(page);
   await expect(optIn).toBeChecked();
   await expect(panel.getByLabel("Second check-in")).toHaveValue("19:45");
   await expect(direct).not.toBeChecked();
@@ -51,6 +61,7 @@ test("saves owner wording and keeps daily check-ins separate on each device at p
   await lead.selectOption("30");
   await expect(page.getByRole("status").filter({ hasText: "Meetup reminder timing saved." })).toBeVisible();
   await page.reload();
+  await openDevice(page);
   await expect(lead).toHaveValue("30");
   await expect(chat).toBeChecked();
   await expect(panel.getByLabel("Second check-in")).toHaveValue("19:45");
@@ -67,6 +78,7 @@ test("saves owner wording and keeps daily check-ins separate on each device at p
     await desktop.goto("/sign-in?next=%2Faccount%2Fnotifications");
     await signIn(desktop, email);
     await expect(desktop).toHaveURL(/\/account\/notifications$/);
+    await openDevice(desktop);
     await expect(desktop.getByRole("checkbox", { name: "Get daily check-ins" })).not.toBeChecked();
     await expect(desktop.getByLabel("First check-in")).toHaveCount(0);
   } finally {
@@ -119,6 +131,7 @@ test("prompts after joining, claims once across browsers, and queues only a synt
     await expect(other.getByRole("group", { name: "Turn on notifications" })).toHaveCount(0);
 
     await member.goto("/account/notifications");
+    await openDevice(member);
     const direct = member.getByRole("switch", { name: "Direct messages" });
     await expect(direct).toBeEnabled();
     await direct.click();
@@ -191,6 +204,7 @@ test("opts in on one browser, preserves community choices, and turns off device 
   await createCommunity(page, name, "Sam");
   await openAccountMenu(page);
   await page.getByRole("link", { name: "Notifications", exact: true }).click();
+  await openDevice(page);
   const device = page.getByRole("region", { name: "This Device" });
   const alerts = device.getByRole("switch", { name: "Direct messages" });
   await expect(alerts).toBeEnabled();
@@ -199,22 +213,28 @@ test("opts in on one browser, preserves community choices, and turns off device 
   await expect(alerts).toBeChecked();
   await expect(device.getByText("Alerts stop when you sign out on this device.", { exact: false })).toBeVisible();
   await page.reload();
+  await openDevice(page);
   await expect(alerts).toBeChecked();
   await alerts.click();
   await expect(alerts).not.toBeChecked();
 
   const area = page.getByRole("region", { name: "Your Communities" });
-  const detail = area.getByRole("combobox", { name: `${name} notification detail` });
-  await detail.selectOption("private");
+  const row = area.getByRole("button", { name, exact: true });
+  await expect(row).toHaveAttribute("aria-expanded", "false");
+  await row.press("Enter");
+  const detail = area.getByRole("button", { name: "Private", exact: true });
+  await detail.click();
   await expect(area.getByText("New activity", { exact: true })).toBeVisible();
-  const mute = area.getByRole("switch", { name: `Mute ${name} on all devices` });
-  await mute.click();
+  const communityAlerts = area.getByRole("switch", { name: "Community alerts", exact: true });
+  await communityAlerts.click();
   await expect(area.getByText("Muted on all devices", { exact: true })).toBeVisible();
   await page.reload();
+  await openDevice(page);
   await expect(alerts).not.toBeChecked();
-  await expect(mute).toBeChecked();
-  await mute.click();
-  await expect(detail).toHaveValue("private");
+  await row.click();
+  await expect(communityAlerts).not.toBeChecked();
+  await communityAlerts.click();
+  await expect(detail).toHaveAttribute("aria-pressed", "true");
 
   for (const width of [320, 390, 1280]) {
     await page.setViewportSize({ width, height: 840 });
@@ -229,14 +249,16 @@ test("opts in on one browser, preserves community choices, and turns off device 
   await owner.getByRole("radio", { name: "Names Community and sender only." }).click();
   await expect(owner.getByText("New message from Sam", { exact: true })).toBeVisible();
   await page.goto("/account/notifications");
-  await expect(detail.locator("option[value=full]")).toBeDisabled();
-  await expect(detail).toHaveValue("private");
+  await row.click();
+  await expect(area.getByRole("button", { name: "Full", exact: true })).toBeDisabled();
+  await expect(detail).toHaveAttribute("aria-pressed", "true");
 });
 
 test("retires the earlier browser subscription when the same browser signs in as someone else", async ({ browser, page }) => {
   await stubBrowserPush(page);
   const endpoint = () => page.evaluate((key) => localStorage.getItem(key), subscriptionKey);
   await signUp(page, "notifications-first-session@example.test", "/account/notifications");
+  await openDevice(page);
   const alerts = page.getByRole("switch", { name: "Direct messages" });
   await alerts.click();
   await expect(alerts).toBeChecked();
@@ -254,6 +276,7 @@ test("retires the earlier browser subscription when the same browser signs in as
   await page.goto("/communities");
   await expect.poll(endpoint).toBeNull();
   await page.goto("/account/notifications");
+  await openDevice(page);
   await expect(alerts).not.toBeChecked();
   await alerts.click();
   await expect(alerts).toBeChecked();
@@ -270,6 +293,7 @@ test("saves Chat, Announcements, and Reactions separately from community feed mu
   await page.goto("/communities");
   await createCommunity(page, "Other Garden", "Sam");
   await page.goto("/account/notifications");
+  await openDevice(page);
   const device = page.getByRole("region", { name: "This Device" });
   const chat = device.getByRole("switch", { name: "Community Chat" });
   const announcements = device.getByRole("switch", { name: "Announcements" });
@@ -282,23 +306,33 @@ test("saves Chat, Announcements, and Reactions separately from community feed mu
   }
   await announcements.click();
   await expect(announcements).not.toBeChecked();
-  const muteChat = page.getByRole("switch", { name: "Mute Community Chat in Garden Circle" });
-  const muteAnnouncements = page.getByRole("switch", { name: "Mute Announcements in Garden Circle" });
-  const otherChat = page.getByRole("switch", { name: "Mute Community Chat in Other Garden" });
-  await muteChat.click();
-  await expect(muteChat).toBeChecked();
-  await expect(muteAnnouncements).not.toBeChecked();
-  await expect(otherChat).not.toBeChecked();
+  const garden = page.getByRole("listitem").filter({ has: page.getByRole("button", { name: "Garden Circle", exact: true }) });
+  const other = page.getByRole("listitem").filter({ has: page.getByRole("button", { name: "Other Garden", exact: true }) });
+  const openGardens = async () => {
+    await garden.getByRole("button", { name: "Garden Circle", exact: true }).click();
+    await other.getByRole("button", { name: "Other Garden", exact: true }).click();
+  };
+  await openGardens();
+  const chatHere = garden.getByRole("switch", { name: "Community Chat alerts" });
+  const announcementsHere = garden.getByRole("switch", { name: "Announcement alerts" });
+  const otherChat = other.getByRole("switch", { name: "Community Chat alerts" });
+  await expect(garden.getByText("This device allows 2 of 9 categories. Announcements are off on this device.")).toBeVisible();
+  await chatHere.click();
+  await expect(chatHere).not.toBeChecked();
+  await expect(announcementsHere).toBeChecked();
+  await expect(otherChat).toBeChecked();
   await page.reload();
+  await openDevice(page);
+  await openGardens();
   await expect(chat).toBeChecked();
   await expect(announcements).not.toBeChecked();
   await expect(reactions).toBeChecked();
-  await expect(muteChat).toBeChecked();
-  await expect(otherChat).not.toBeChecked();
+  await expect(chatHere).not.toBeChecked();
+  await expect(otherChat).toBeChecked();
   await chat.click();
   await expect(chat).not.toBeChecked();
   await expect(reactions).toBeChecked();
-  await expect(muteChat).toBeChecked();
+  await expect(chatHere).not.toBeChecked();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
 });
 
@@ -306,6 +340,7 @@ test("autosaves quiet hours and pauses on this device at phone width", async ({ 
   await stubBrowserPush(page);
   await page.setViewportSize({ width: 320, height: 840 });
   await signUp(page, "notifications-timing@example.test", "/account/notifications");
+  await openDevice(page);
   const alerts = page.getByRole("switch", { name: "Direct messages" });
   const timing = page.getByRole("region", { name: "Notification Timing" });
   const quiet = timing.getByRole("switch", { name: "Quiet hours" });
@@ -319,12 +354,16 @@ test("autosaves quiet hours and pauses on this device at phone width", async ({ 
   await expect(page.getByRole("status").filter({ hasText: "Quiet hours saved." })).toBeVisible();
   await expect(from).toHaveValue("22:00");
   await expect(until).toHaveValue("08:00");
+  await from.fill("");
+  await expect(timing.getByRole("alert")).toContainText("Enter a start and end time. Your saved quiet hours still apply");
+  await expect(from).toHaveAttribute("aria-invalid", "true");
   await from.fill("08:00");
   await expect(timing.getByText("Choose two different times.")).toBeVisible();
   await from.fill("21:30");
   await expect(timing.getByText("Choose two different times.")).toHaveCount(0);
   await expect(from).toBeEnabled();
   await page.reload();
+  await openDevice(page);
   await expect(quiet).toBeChecked();
   await expect(from).toHaveValue("21:30");
 
@@ -335,6 +374,7 @@ test("autosaves quiet hours and pauses on this device at phone width", async ({ 
   await alerts.click();
   await expect(alerts).not.toBeChecked();
   await page.reload();
+  await openDevice(page);
   await expect(quickInvites).toBeChecked();
   await expect(alerts).not.toBeChecked();
   await expect(quiet).toBeChecked();
@@ -352,6 +392,7 @@ test("autosaves quiet hours and pauses on this device at phone width", async ({ 
     return Date.parse(expiry ?? "") - Date.now();
   }).toBeGreaterThan(23 * 3_600_000);
   await page.reload();
+  await openDevice(page);
   await expect(timing.getByText("Paused until", { exact: false })).toBeVisible();
   await timing.getByRole("button", { name: "Resume now" }).click();
   await expect(page.getByRole("status").filter({ hasText: "Notifications resumed." })).toBeVisible();
@@ -367,6 +408,7 @@ test("opts into Meetup categories and saves the reminder lead time at phone widt
   await stubBrowserPush(page);
   await page.setViewportSize({ width: 320, height: 840 });
   await signUp(page, "meetup-notification-timing@example.test", "/account/notifications");
+  await openDevice(page);
   const device = page.getByRole("region", { name: "This Device" });
   const reminders = device.getByRole("switch", { name: "Meetup reminders" });
   const lead = device.getByLabel("Remind me", { exact: true });
@@ -383,9 +425,134 @@ test("opts into Meetup categories and saves the reminder lead time at phone widt
   await lead.selectOption("15");
   await expect(page.getByRole("status").filter({ hasText: "Meetup reminder timing saved." })).toBeVisible();
   await page.reload();
+  await openDevice(page);
   await expect(lead).toHaveValue("15");
   await reminders.click();
   await expect(lead).toHaveCount(0);
   await expect(device.getByRole("switch", { name: "Meetup invitations" })).toBeChecked();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+});
+
+test("keeps community edits independent through save failure, owner changes and access loss", async ({ browser, page: owner }) => {
+  const email = "notification-privacy-member@example.test";
+  await signUp(owner, "notification-privacy-owner@example.test");
+  const community = await createCommunityWithApi(owner, "Willow Garden", "Owner");
+  const invitation = await inviteWithApi(owner, community.id, email);
+  const origin = new URL(owner.url()).origin;
+  const preferences = `/api/communities/${community.id}/notifications/preferences`;
+  const context = await browser.newContext({ viewport: { width: 390, height: 840 }, reducedMotion: "reduce" });
+  const second = await browser.newContext();
+  try {
+    const member = await context.newPage();
+    await stubBrowserPush(member);
+    await signUp(member, email);
+    await joinWithApi(member, invitation, "Riley");
+    for (const name of ["Harbor Chorus", "Saturday Rides", "Supper Club", "Open Studio", "Maple Readers", "Bridge Night", "Park Stewards", "Hilltop Walkers"]) {
+      await createCommunityWithApi(member, name, "Riley");
+    }
+    await member.goto("/account/notifications");
+    const list = member.getByRole("region", { name: "Your Communities" });
+    const toggle = list.getByRole("button", { name: community.name, exact: true });
+    const room = list.getByRole("listitem").filter({ has: toggle });
+    const sample = room.locator(".notification-sample-message");
+    const feed = room.getByRole("switch", { name: "Community Chat alerts" });
+    const alerts = room.getByRole("switch", { name: "Community alerts", exact: true });
+    const names = room.getByRole("button", { name: "Names", exact: true });
+    await expect(list.locator('button[aria-expanded="false"]')).toHaveCount(9);
+    const writes: unknown[] = [];
+    member.on("request", (request) => {
+      if (request.method() === "PUT" && request.url().endsWith(preferences)) writes.push(request.postDataJSON());
+    });
+    await toggle.press("Enter");
+    await expect(toggle).toBeFocused();
+    await expect(sample).toContainText("Sam: Running ten minutes late.");
+    await toggle.press("Space");
+    await expect(sample).toBeHidden();
+    expect(writes).toEqual([]);
+    await toggle.press("Enter");
+    await expect(feed).toBeChecked();
+
+    let respond: (() => void) | undefined;
+    const gate = new Promise<void>((resolve) => { respond = resolve; });
+    await member.route(`**${preferences}`, async (route) => {
+      await gate;
+      await route.fulfill({ status: 503 });
+    }, { times: 1 });
+    try {
+      await feed.click();
+      await expect(feed).toBeDisabled();
+      await expect(alerts).toBeDisabled();
+      await toggle.click();
+      await expect(toggle).toHaveAttribute("aria-expanded", "false");
+    } finally { respond?.(); }
+    await expect(room.getByText("Review needed")).toBeVisible();
+    await toggle.click();
+    await expect(feed).toBeChecked();
+    await room.getByRole("button", { name: "Try again" }).click();
+    await expect(feed).not.toBeChecked();
+    expect(writes).toEqual([{ chatMuted: true }, { chatMuted: true }]);
+
+    await names.click();
+    await expect(sample).toHaveText("Willow GardenNew message from Sam");
+    await alerts.click();
+    await expect(feed).toBeDisabled();
+    await expect(feed).not.toBeChecked();
+    await expect(room.getByText("Sample when unmuted")).toBeVisible();
+
+    const otherDevice = await second.newPage();
+    await stubBrowserPush(otherDevice);
+    await otherDevice.goto("/sign-in?next=%2Faccount%2Fnotifications");
+    await signIn(otherDevice, email);
+    const otherRoom = otherDevice.getByRole("listitem").filter({ has: otherDevice.getByRole("button", { name: community.name, exact: true }) });
+    await otherRoom.getByRole("button", { name: community.name, exact: true }).click();
+    await expect(otherRoom.getByRole("switch", { name: "Community alerts", exact: true })).not.toBeChecked();
+    await expect(otherRoom.getByRole("switch", { name: "Community Chat alerts" })).not.toBeChecked();
+    await expect(otherRoom.getByRole("button", { name: "Names", exact: true })).toHaveAttribute("aria-pressed", "true");
+    await alerts.click();
+    await expect(feed).not.toBeChecked();
+
+    await member.route(`**${preferences}`, async (route) => {
+      expect((await owner.request.put(`/api/communities/${community.id}/notifications/limit`, {
+        headers: { origin }, data: { limit: "private" },
+      })).ok()).toBe(true);
+      await route.continue();
+    }, { times: 1 });
+    const full = room.getByRole("button", { name: "Full", exact: true });
+    await full.click();
+    await expect(room.getByRole("alert")).toContainText("The owner now limits alerts to Private.");
+    await expect(sample).toHaveText("FolksteadNew activity");
+    await expect(full).toBeDisabled();
+    await expect(toggle).toHaveAccessibleDescription(/Lock screen: Private/);
+    await expect(room.getByText("Your saved choice is Names.", { exact: false })).toBeVisible();
+
+    await member.evaluate(() => localStorage.setItem("synthetic-push-permission", "denied"));
+    await member.reload();
+    await expect(member.getByText("Notifications are blocked")).toBeVisible();
+    await toggle.click();
+    await expect(room.getByText("Permission is blocked on this device.")).toBeVisible();
+    for (const width of [320, 390, 1280]) {
+      await member.setViewportSize({ width, height: 840 });
+      expect(await member.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+    }
+    await member.setViewportSize({ width: 320, height: 840 });
+    await member.addStyleTag({ content: "html { font-size: 200%; --font-sans: Verdana, sans-serif; }" });
+    expect(await member.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+
+    const membersPath = `/api/communities/${community.id}/members`;
+    const { members } = memberAccessListSchema.parse(await (await owner.request.get(`${membersPath}/access`)).json());
+    const membership = members.find(({ displayName }) => displayName === "Riley");
+    if (!membership) throw new Error("Missing notification test member");
+    expect((await owner.request.patch(`${membersPath}/${membership.membershipId}/access`, {
+      headers: { origin }, data: { status: "suspended", expectedAccessVersion: membership.accessVersion },
+    })).ok()).toBe(true);
+    await alerts.click();
+    const lost = list.getByRole("alert");
+    await expect(lost).toContainText("You no longer have access to a community.");
+    await expect(lost.locator("..")).toBeFocused();
+    await expect(toggle).toHaveCount(0);
+    await expect(list.locator('button[aria-expanded="false"]')).toHaveCount(8);
+  } finally {
+    await second.close();
+    await context.close();
+  }
 });

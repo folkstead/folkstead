@@ -1,23 +1,19 @@
 import { Link } from "@tanstack/react-router";
-import { useContext, useEffect, useId, useState } from "react";
+import { useContext, useEffect, useId, useRef, useState } from "react";
 import { Button, InlineError, PageHeader, SectionHeading, Spinner } from "@folkstead/ui/controls";
 import { notificationSettingsSchema } from "@folkstead/contracts/notifications";
+import type { NotificationCommunity } from "@folkstead/contracts/notifications";
 import { chatSoundsEnabled, chatSoundsKey, previewChatSound, setChatSoundsEnabled } from "#chat/web/shell";
 import { api, NoticeContext, useLoad } from "#platform/web";
 import { CommunityNotifications } from "../notifications/community-notifications";
-import { DeviceNotifications } from "../notifications/device-notifications";
-
-const options = [{ value: true, label: "On" }, { value: false, label: "Off" }] as const;
+import { DeviceNotifications, useNotificationDevice } from "../notifications/device-notifications";
 
 export function NotificationsPage() {
   const settings = useLoad((signal) => api("/api/notifications", notificationSettingsSchema, { signal }), { key: "account-notifications" });
   return <div className="account-page notification-page wrap-anywhere">
-    <PageHeader plain title="Notifications" back={{ label: "Your Communities", link: <Link to="/communities" /> }}>Choose which alerts reach this device and what they show.</PageHeader>
+    <PageHeader plain title="Notifications" back={{ label: "Your Communities", link: <Link to="/communities" /> }} />
     <div className="stack">
-      {settings.data && <>
-        <DeviceNotifications mode={settings.data.deviceAlerts} hasCheckIns={settings.data.communities.some(({ dailyCheckIns }) => dailyCheckIns)} />
-        <CommunityNotifications communities={settings.data.communities} />
-      </>}
+      {settings.data && <AlertSettings communities={settings.data.communities} mode={settings.data.deviceAlerts} />}
       {settings.state.status === "loading" && <div className="panel notification-loading"><Spinner label="Loading notification settings" /></div>}
       {settings.state.status === "error" && <div className="panel form-stack">
         <InlineError>We couldn’t load your notification settings.</InlineError>
@@ -26,6 +22,23 @@ export function NotificationsPage() {
       <ChatSounds />
     </div>
   </div>;
+}
+
+function AlertSettings({ communities, mode }: { communities: NotificationCommunity[]; mode: "available" | "hosted-demo" | "unavailable" }) {
+  const [expanded, setExpanded] = useState(false);
+  const disclosure = useRef<HTMLButtonElement>(null);
+  const info = useNotificationDevice(mode);
+
+  function reviewDevice() {
+    setExpanded(true);
+    disclosure.current?.focus();
+  }
+
+  return <>
+    <DeviceNotifications info={info} expanded={expanded} setExpanded={setExpanded} disclosure={disclosure}
+      hasCheckIns={communities.some(({ dailyCheckIns }) => dailyCheckIns)} />
+    <CommunityNotifications communities={communities} delivery={info.delivery} reviewDevice={reviewDevice} />
+  </>;
 }
 
 /** Chat sound plays locally while the app is open and is saved immediately on this browser. */
@@ -67,23 +80,19 @@ function ChatSounds() {
   }
 
   return (
-    <form className="form-stack notification-settings border-t border-border pt-4" aria-labelledby="chat-sounds-heading" onSubmit={(event) => event.preventDefault()}>
+    <section className="stack-tight" aria-labelledby="chat-sounds-heading">
       <SectionHeading><h2 id="chat-sounds-heading">Chat Sounds</h2></SectionHeading>
-      <fieldset className="theme-field" aria-describedby={saveError ? `${hintId} ${saveErrorId}` : hintId}>
-        <legend>Chat sounds</legend>
-        <div className="field">
-          <div className="stack-tight">
-            {options.map((option) => <label key={option.label} className="check check-row">
-              <input type="radio" name="chatSounds" value={option.label.toLowerCase()} checked={on === option.value} onChange={() => choose(option.value)} />
-              <span>{option.label}</span>
-            </label>)}
-          </div>
-          <p id={hintId} className="hint">Plays a short tone when someone else’s message arrives while Folkstead is open on this device, after you’ve tapped or clicked the page. One open tab plays it. Muted conversations stay quiet.</p>
-          {saveError && <InlineError id={saveErrorId}>We couldn’t save this setting on this device. Try again.</InlineError>}
-        </div>
-      </fieldset>
-      <div className="row"><Button type="button" variant="secondary" pending={playing} onClick={play}>Play sound</Button></div>
-      {playError && <InlineError>We couldn’t play the sound. Check this device’s sound settings.</InlineError>}
-    </form>
+      <div className="panel notification-expanded stack-tight">
+        <label className="check check-row notification-check">
+          <span>Play sounds on this device</span>
+          <input type="checkbox" role="switch" checked={on} onChange={(event) => choose(event.currentTarget.checked)}
+            aria-describedby={saveError ? `${hintId} ${saveErrorId}` : hintId} />
+        </label>
+        <p id={hintId} className="hint">While Folkstead is open, unmuted conversations can play a short tone. This works separately from notifications.</p>
+        {saveError && <InlineError id={saveErrorId}>We couldn’t save this setting on this device. Try again.</InlineError>}
+        <div><Button type="button" variant="secondary" pending={playing} onClick={play}>Play sound</Button></div>
+        {playError && <InlineError>We couldn’t play the sound. Check this device’s sound settings.</InlineError>}
+      </div>
+    </section>
   );
 }

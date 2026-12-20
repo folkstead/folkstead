@@ -1,11 +1,12 @@
 import { meetupReminderLeadTimes } from "@folkstead/contracts/notifications";
 import type { CheckInTimes, MeetupReminderMinutes, NotificationCategories } from "@folkstead/contracts/notifications";
-import { useContext } from "react";
-import { Button, Chip, Field, InlineError, SectionHeading, Spinner } from "@folkstead/ui/controls";
+import { useContext, useEffect, useState } from "react";
+import type { RefObject } from "react";
+import { Button, ChevronIcon, Chip, Field, GlyphIcon, InlineError, Spinner } from "@folkstead/ui/controls";
 import { NoticeContext, useAction, useLoad } from "#platform/web";
 import { loadBrowserPush, turnPushOff, turnPushOn } from "./browser-push";
 import { DeviceCheckIns } from "./device-check-ins";
-import { DeviceTiming } from "./device-timing";
+import { DeviceTiming, formatNotificationClock } from "./device-timing";
 
 const guidance = {
   blocked: ["Notifications are blocked", "Allow notifications for Folkstead in your browser or device settings, then check again."],
@@ -28,14 +29,74 @@ const options = [
   { key: "meetupReminders", label: "Meetup reminders", hint: "Get a reminder before a confirmed Meetup you said Yes to." },
 ] as const satisfies readonly { key: keyof NotificationCategories; label: string; hint: string }[];
 
-export function DeviceNotifications({ mode, hasCheckIns }: { mode: "available" | "hosted-demo" | "unavailable"; hasCheckIns: boolean }) {
-  const setNotice = useContext(NoticeContext);
+type DeviceMode = "available" | "hosted-demo" | "unavailable";
+type DeviceStatus = "On" | "Off" | "Paused" | "Quiet hours" | "Blocked" | "Unavailable";
+
+export interface DeviceDelivery {
+  status: DeviceStatus | undefined;
+  count: string;
+  message: string;
+  categories: NotificationCategories | undefined;
+}
+
+const deliveryMessages: Record<DeviceStatus, string> = {
+  On: "", Off: "Alerts are off on this device.", Paused: "Notifications are paused on this device.",
+  "Quiet hours": "Quiet hours are in effect on this device.", Blocked: "Permission is blocked on this device.",
+  Unavailable: "Alerts are unavailable on this device.",
+};
+
+export function useNotificationDevice(mode: DeviceMode) {
   const device = useLoad(loadBrowserPush, { key: "browser-push", enabled: mode === "available", refreshOnFocus: true });
+  const current = device.data?.availability === "available" ? device.data : undefined;
+  const reason: keyof typeof guidance | undefined = mode !== "available" ? mode
+    : device.data?.availability !== "available" ? device.data?.availability : undefined;
+  const [clock, setClock] = useState(Date.now);
+  const pausedUntil = current?.on ? current.timing.pausedUntil : null;
+  const quiet = current?.on ? current.timing.quietHours : null;
+
+  useEffect(() => {
+    if (!quiet && !pausedUntil) return;
+    const now = Date.now();
+    const minute = 60_000 - now % 60_000;
+    const pause = pausedUntil ? Date.parse(pausedUntil) - now : 0;
+    const timer = window.setTimeout(() => setClock(Date.now()), pause > 0 ? Math.min(minute, pause) : minute);
+    return () => window.clearTimeout(timer);
+  }, [clock, quiet, pausedUntil]);
+
+  const now = new Date();
+  const localTime = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+  const quietNow = quiet && (quiet.from < quiet.until ? localTime >= quiet.from && localTime < quiet.until
+    : localTime >= quiet.from || localTime < quiet.until);
+  const enabled = current && options.filter(({ key }) => current.categories[key]).length;
+  const checkIns = Boolean(current?.checkInTimes);
+  const status = reason ? reason === "blocked" ? "Blocked" : "Unavailable"
+    : device.state.status === "error" ? "Unavailable"
+    : !current ? undefined : !enabled && !checkIns ? "Off"
+    : pausedUntil && Date.parse(pausedUntil) > now.getTime() ? "Paused" : quietNow ? "Quiet hours" : "On";
+  const delivery: DeviceDelivery = {
+    status,
+    count: enabled === undefined ? "" : `This device allows ${enabled} of ${options.length} categories.`,
+    message: status ? deliveryMessages[status] : "Checking whether this device can receive alerts.",
+    categories: current?.categories,
+  };
+  const summary = [enabled === undefined ? "" : `${enabled} of ${options.length} categories on`, checkIns ? "Check-ins on" : "",
+    status === "Blocked" ? "Permission needed" : "", status === "Quiet hours" && quiet ? `Quiet until ${formatNotificationClock(quiet.until)}` : ""]
+    .filter(Boolean).join(" · ");
+  return { device, current, reason, delivery, summary };
+}
+
+export function DeviceNotifications({ info, hasCheckIns, expanded, setExpanded, disclosure }: {
+  info: ReturnType<typeof useNotificationDevice>;
+  hasCheckIns: boolean;
+  expanded: boolean;
+  setExpanded: (expanded: boolean) => void;
+  disclosure: RefObject<HTMLButtonElement>;
+}) {
+  const { device, current, reason, delivery, summary } = info;
+  const setNotice = useContext(NoticeContext);
   const action = useAction();
   const checkInAction = useAction();
   const timingAction = useAction();
-  const current = device.data?.availability === "available" ? device.data : undefined;
-  const reason = mode !== "available" ? mode : device.data?.availability !== "available" ? device.data?.availability : undefined;
   const busy = action.pending || checkInAction.pending || timingAction.pending || device.reloading || device.state.status === "loading";
 
   function change(category: keyof NotificationCategories, label: string) {
@@ -77,44 +138,66 @@ export function DeviceNotifications({ mode, hasCheckIns }: { mode: "available" |
 
   const enabled = current && (current.checkInTimes !== null || Object.values(current.categories).some(Boolean));
 
-  return <section className="form-stack" aria-labelledby="notification-device-heading" aria-busy={busy || undefined}>
-    <div className="notification-pair">
-      <SectionHeading><h2 id="notification-device-heading">This Device</h2></SectionHeading>
-      <div className="notification-status">
-        {busy && !current ? <Spinner label="Preparing device notifications" /> : reason ? <Chip>{reason === "blocked" ? "Blocked" : "Unavailable"}</Chip>
-          : current && <Chip tone={enabled ? "success" : undefined}>{enabled ? "On" : "Off"}</Chip>}
-      </div>
-    </div>
-    {reason && <div className="notification-inset stack-tight">
+  return <section className="panel notification-device" aria-labelledby="notification-device-heading">
+    <h2 id="notification-device-heading">
+      <button type="button" className="notification-disclosure" ref={disclosure} aria-label="This Device"
+        aria-describedby="notification-device-summary" aria-expanded={expanded} aria-controls="notification-device-settings"
+        onClick={() => setExpanded(!expanded)}>
+        <span className="notification-device-icon"><GlyphIcon path="M5 1.5h6a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-11a1 1 0 0 1 1-1ZM7.5 12h1" /></span>
+        <span className="notification-disclosure-text"><span>This Device</span>
+          <span className="meta notification-summary" id="notification-device-summary">
+            {summary}{delivery.status && <span className="sr-only">. {delivery.status}.</span>}
+          </span>
+        </span>
+        {delivery.status && <Chip tone={delivery.status === "On" ? "success" : undefined} aria-hidden="true">{delivery.status}</Chip>}
+        <span className="notification-disclosure-icon">
+          {busy ? <Spinner label="Updating device notifications" /> : <ChevronIcon />}
+        </span>
+      </button>
+    </h2>
+    {reason === "blocked" && <div className="notification-expanded stack-tight">
       <h3>{guidance[reason][0]}</h3><p className="hint">{guidance[reason][1]}</p>
-      {reason === "blocked" && <div><Button type="button" variant="secondary" pending={device.reloading} onClick={device.reload}>Check again</Button></div>}
+      <div><Button type="button" variant="secondary" pending={device.reloading} onClick={device.reload}>Check again</Button></div>
     </div>}
-    {current && !reason && <>
-      {options.map(({ key, label, hint }) => <div className="stack-tight" key={key}>
-        <label className="check check-row notification-check">
-          <input type="checkbox" role="switch" checked={current.categories[key]} disabled={busy}
-            onChange={() => change(key, label)} aria-describedby={`notification-${key}-hint`} />
-          <span>{label}</span>
-        </label>
-        <p id={`notification-${key}-hint`} className="hint">{hint}</p>
-      </div>)}
-      {current.categories.meetupReminders && <Field as="select" label="Remind me" controlProps={{
-        value: current.meetupReminderMinutes, disabled: busy, onChange: (event) => {
-          const value = meetupReminderLeadTimes.find((minutes) => String(minutes) === event.currentTarget.value);
-          if (value !== undefined) changeReminder(value);
-        }, children: meetupReminderLeadTimes.map((minutes) => <option key={minutes} value={minutes}>
-          {minutes === 60 ? "1 hour before" : `${minutes} minutes before`}
-        </option>),
-      }} />}
-      <p className="hint">{enabled ? "Alerts stop when you sign out on this device." : Notification.permission === "default"
-        ? "Your browser will ask for permission when you turn alerts on." : "Alerts are off on this device."} Muted conversations stay quiet.</p>
-      {(hasCheckIns || current.checkInTimes) && <DeviceCheckIns key={JSON.stringify(current.checkInTimes)} initial={current.checkInTimes}
-        busy={busy} pending={checkInAction.pending} save={saveCheckIns} />}
-      {checkInAction.status.message && <InlineError>{checkInAction.status.message}</InlineError>}
-      {current.on && <DeviceTiming key={current.subscription.endpoint} endpoint={current.subscription.endpoint} initial={current.timing}
-        action={timingAction} busy={busy} reload={device.reload} />}
-    </>}
-    {device.state.status === "error" && <InlineError>We couldn’t check alerts on this device. <Button variant="quiet" onClick={device.reload}>Try again</Button></InlineError>}
-    {action.status.message && <InlineError>{action.status.message}</InlineError>}
+    <div className="notification-expanded stack" id="notification-device-settings" hidden={!expanded} aria-busy={busy || undefined}>
+      {reason && <>
+        {reason !== "blocked" && <div className="stack-tight"><h3>{guidance[reason][0]}</h3><p className="hint">{guidance[reason][1]}</p></div>}
+        <p className="hint">Your community settings still apply on other devices.</p>
+      </>}
+      {current && !reason && <>
+        <h3>Categories</h3>
+        {options.map(({ key, label, hint }) => <div className="stack-tight" key={key}>
+          <label className="check check-row notification-check">
+            <span>{label}</span>
+            <input type="checkbox" role="switch" checked={current.categories[key]} disabled={busy}
+              onChange={() => change(key, label)} aria-describedby={`notification-${key}-hint`} />
+          </label>
+          <p id={`notification-${key}-hint`} className="hint">{hint}</p>
+        </div>)}
+        {current.categories.meetupReminders && <Field as="select" label="Remind me" controlProps={{
+          value: current.meetupReminderMinutes, disabled: busy, onChange: (event) => {
+            const value = meetupReminderLeadTimes.find((minutes) => String(minutes) === event.currentTarget.value);
+            if (value !== undefined) changeReminder(value);
+          }, children: meetupReminderLeadTimes.map((minutes) => <option key={minutes} value={minutes}>
+            {minutes === 60 ? "1 hour before" : `${minutes} minutes before`}
+          </option>),
+        }} />}
+        <p className="hint">{enabled ? "Alerts stop when you sign out on this device." : Notification.permission === "default"
+          ? "Your browser will ask for permission when you turn alerts on." : "Alerts are off on this device."} Muted conversations stay quiet.</p>
+        {(hasCheckIns || current.checkInTimes) && <DeviceCheckIns key={JSON.stringify(current.checkInTimes)} initial={current.checkInTimes}
+          busy={busy} pending={checkInAction.pending} save={saveCheckIns} />}
+        {checkInAction.status.message && <InlineError>{checkInAction.status.message}</InlineError>}
+        {current.on && <DeviceTiming key={current.subscription.endpoint} endpoint={current.subscription.endpoint} initial={current.timing}
+          action={timingAction} busy={busy} reload={device.reload} />}
+      </>}
+      <div><Button type="button" variant="secondary" onClick={() => {
+        disclosure.current?.focus();
+        setExpanded(false);
+      }}>Done</Button></div>
+    </div>
+    {(device.state.status === "error" || action.status.message) && <div className="notification-expanded">
+      {device.state.status === "error" && <InlineError>We couldn’t check alerts on this device. <Button variant="quiet" onClick={device.reload}>Try again</Button></InlineError>}
+      {action.status.message && <InlineError>{action.status.message}</InlineError>}
+    </div>}
   </section>;
 }

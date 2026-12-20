@@ -3,18 +3,58 @@
 .notification-page :is(.form-stack, fieldset) { min-width: 0; }
 .notification-page .button { max-width: 100%; }
 .notification-inset, .notification-sample-message { padding: var(--space-3); background: var(--muted); border-radius: var(--radius-md); }
-.notification-community { position: relative; border-top: 1px solid var(--border); padding-block: var(--space-4); }
-.notification-community-name { display: flex; min-width: 0; align-items: center; gap: var(--space-2); overflow-wrap: anywhere; }
-.notification-community-name > span { display: grid; flex: none; }
-.notification-community-name .mark { width: 32px; height: 32px; font-size: .9375rem; border-radius: var(--radius-sm); }
+.notification-communities { list-style: none; padding: 0; }
+.notification-device.panel { padding: 0; }
+.notification-community + .notification-community { border-top: 1px solid var(--border); }
+.notification-disclosure {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: 72px;
+  padding: var(--space-3);
+  border-radius: inherit;
+  text-align: start;
+  font: inherit;
+  font-size: 1rem;
+  font-weight: 600;
+  scroll-margin-block-start: 5rem;
+}
+.notification-disclosure:focus-visible { outline-offset: -3px; }
+.notification-disclosure:hover, .notification-disclosure[aria-expanded="true"] { background: var(--secondary); }
+.notification-device > h2, .notification-community:first-child > h3 { border-start-start-radius: var(--radius-lg); border-start-end-radius: var(--radius-lg); }
+.notification-disclosure-text { flex: 1; min-width: 0; }
+.notification-summary { display: block; margin-top: .125rem; font-weight: 400; }
+.notification-review { display: block; color: var(--destructive); font-weight: 600; }
+.notification-disclosure .chip { max-width: 34%; white-space: normal; overflow-wrap: anywhere; text-align: center; }
+.notification-disclosure-icon { display: grid; place-items: center; flex: 0 0 20px; }
+.notification-disclosure .chevron { transform: rotate(90deg); }
+.notification-disclosure[aria-expanded="true"] .chevron { transform: rotate(-90deg); }
+.notification-mark, .notification-device-icon { display: grid; flex: none; place-items: center; }
+.notification-mark .mark, .notification-device-icon {
+  width: 34px;
+  height: 34px;
+  font-size: min(1rem, 20px);
+  border-radius: var(--radius-sm);
+}
+.notification-device-icon { background: var(--muted); color: var(--primary); }
+.notification-expanded { padding: var(--space-3); min-width: 0; }
+.notification-expanded[hidden] { display: none; }
+.notification-expanded h3, .notification-lock-screen legend { font-size: 1rem; font-weight: 600; }
+.notification-lock-screen { border-top: 1px solid var(--border); }
+.notification-lock-screen legend { margin-bottom: var(--space-2); padding-inline-end: var(--space-2); }
+.notification-feed-options { border-inline-start: 2px solid var(--border); padding-inline-start: var(--space-3); }
+.notification-detail-options { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.notification-detail-options > .button { flex: 1 1 5rem; min-height: 44px; }
+.notification-detail-options > .button[aria-pressed="true"] { border-color: var(--primary); background: var(--secondary); color: var(--primary); }
 .notification-check { min-height: 44px; }
+.notification-expanded .notification-check:has(input:last-child) { justify-content: space-between; }
 .notification-check input[role="switch"] { appearance: none; width: 36px; height: 22px; border: 1px solid var(--border-strong); border-radius: var(--radius-full); background: var(--field); cursor: pointer; }
 .notification-check input[role="switch"]::before { content: ""; display: block; width: 14px; height: 14px; margin: 3px; border-radius: 50%; background: var(--muted-foreground); }
 .notification-check input[role="switch"]:checked { background: var(--primary); border-color: var(--primary); }
 .notification-check input[role="switch"]:checked::before { margin-inline-start: 17px; background: var(--primary-foreground); }
 .notification-sample { display: grid; gap: var(--space-2); }
 .notification-sample-message { display: grid; overflow-wrap: anywhere; }
-.notification-save-status { position: absolute; inset-inline-end: 0; bottom: 0; }
 .notification-timing { border-top: 1px solid var(--border); padding-top: var(--space-4); }
 .notification-timing-times { display: flex; flex-wrap: wrap; gap: var(--space-3); }
 .notification-timing-times > .field { flex: 0 1 10rem; min-width: 0; }

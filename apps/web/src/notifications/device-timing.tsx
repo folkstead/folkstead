@@ -10,6 +10,11 @@ type QuietHours = NonNullable<NotificationTiming["quietHours"]>;
 type TimingChange = Pick<NotificationTimingUpdate, "quietHours" | "pauseHours">;
 const defaultHours = { from: "22:00", until: "08:00" };
 
+export function formatNotificationClock(value: string) {
+  const date = new Date(`2000-01-01T${value}:00Z`);
+  return new Intl.DateTimeFormat(undefined, { timeStyle: "short", timeZone: "UTC" }).format(date);
+}
+
 export function DeviceTiming({ endpoint, initial, action, busy, reload }: {
   endpoint: string;
   initial: NotificationTiming;
@@ -82,7 +87,9 @@ export function DeviceTiming({ endpoint, initial, action, busy, reload }: {
       <Field label="Until" controlProps={{ type: "time", value: quiet.until, disabled: busy, "aria-invalid": Boolean(clockError) || undefined,
         "aria-describedby": clockError ? errorId : undefined, onChange: (event) => edit({ ...quiet, until: event.currentTarget.value }) }} />
     </div>}
-    {clockError && <InlineError id={errorId}>{clockError}</InlineError>}
+    {clockError && <InlineError id={errorId}>{clockError}
+      {timing.quietHours && <> Your saved quiet hours still apply from {formatNotificationClock(timing.quietHours.from)} to {formatNotificationClock(timing.quietHours.until)}.</>}
+    </InlineError>}
     <fieldset className="stack-tight">
       <legend>Pause notifications</legend>
       <div className="row">
