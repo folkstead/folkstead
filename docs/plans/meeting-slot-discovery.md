@@ -146,7 +146,12 @@ suits.
   when both are filled. With three filled, **Add** is unavailable and a line
   says to clear one. A suggestion already among the times cannot be added
   twice.
-- **Proposal form.** **Use** fills **Date and time**.
+- **Proposal form.** Suggestions are cards, and choosing one fills **Date** and
+  **Starts**. The card stays marked while the form has that time. The line about
+  how many members have shared is under the cards. This replaces the **Use**
+  button and the single **Date and time** field, as the
+  [mobile redesign](mobile-redesign.md) Slice 8 describes. **Find a Time** keeps
+  its rows and **Add**.
 - **Default start.** A suggestion fills the next date after today that falls
   on its day, in the planning zone, at 10:00 AM for a morning, 2:00 PM for an
   afternoon, and 6:30 PM for an evening. The field stays editable.

@@ -118,7 +118,7 @@ Reference: Virtue Crew's [`client/src/terms-of-service.tsx`](https://github.com/
 
 ### Slice 1 · Terms, privacy, and deletion pages
 
-- **Status:** in progress
+- **Status:** merged in #408
 - **Merge:** after testing
 - **Parity:** L2
 
@@ -167,15 +167,14 @@ The wording is its own review before this slice is built.
 
 ### Slice 2 · Accepting the terms
 
-- **Status:** in progress
-- **Merge:** after testing
+- **Status:** proposed
 - **Depends on:** Slice 1
-
-Picked for a build by Build: Deployment on Dec 19, 2026, as a prerequisite of
-[deployment/6](deployment.md#slice-6-prod-live-on-folksteadapp) (its decision 17).
-The owner confirmed the pick through the Emotiona build thread, their single
-point of contact for this build.
 - **Parity:** A6
+
+Parked on Dec 19, 2026, when the owner limited the deployment build to getting
+deploys working. Draft #410 holds the built and reviewed work for a later
+build. It must land before real users are invited
+([#411](https://github.com/folkstead/folkstead/issues/411)).
 
 **Outcome** Everyone accepts the Terms and Privacy Policy once, and again when
 they change.
@@ -195,15 +194,14 @@ call that skips the page, and the native app.
 
 ### Slice 3 · Delete my account
 
-- **Status:** in progress
-- **Merge:** after testing
+- **Status:** proposed
 - **Depends on:** Slice 1 for the public instructions
-
-Picked for a build by Build: Deployment on Dec 19, 2026, as a prerequisite of
-[deployment/6](deployment.md#slice-6-prod-live-on-folksteadapp) (its decision 17).
-The owner confirmed the pick through the Emotiona build thread, their single
-point of contact for this build.
 - **Parity:** A7
+
+Parked on Dec 19, 2026, when the owner limited the deployment build to getting
+deploys working. Draft #409 holds the built and reviewed work for a later
+build. It must land before real users are invited
+([#411](https://github.com/folkstead/folkstead/issues/411)).
 
 **Outcome** A person deletes their own Folkstead account from the account
 menu, following the [lifecycle defaults](#confirmed-lifecycle-defaults).

@@ -33,7 +33,7 @@ export function timeProblem(
   if (offset !== undefined && offset !== null) return undefined;
   if (!validZone(planningZone)) return { field: "planningZone", message: "Enter a valid IANA time zone, such as America/Los_Angeles." };
   if (options.length > 1) return { field: "utcOffsetMinutes", message: "Choose which occurrence of this time you mean." };
-  return { field: "localStart", message: localStart ? "This time does not exist in the planning zone." : "Enter a date and time." };
+  return { field: "localStart", message: localStart ? "This time does not exist on this date in this time zone. Choose another time." : "Enter a date and time." };
 }
 
 /** Asks which occurrence is meant when the clocks change and a wall time happens twice. */

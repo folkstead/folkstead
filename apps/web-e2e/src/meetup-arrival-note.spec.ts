@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
 import { communitiesSchema } from "../../../libs/contracts/src/community.js";
 import { meetupDetailSchema } from "../../../libs/contracts/src/meetup.js";
-import { createCommunity, invite, join, signUp } from "./fixtures.js";
+import { chooseZone, createCommunity, fillStart, invite, join, signUp } from "./fixtures.js";
 
 test.use({ viewport: { width: 390, height: 844 } });
 
@@ -23,14 +23,14 @@ test("an organizer adds an arrival note that members read and are told about whe
     await page.getByRole("link", { name: "Meetups", exact: true }).click();
     await page.getByRole("link", { name: "Propose a meetup", exact: true }).click();
     await page.getByLabel("Title", { exact: true }).fill("Seed swap");
-    await page.getByLabel("Date and time", { exact: true }).fill("2040-03-10T10:00");
-    await page.getByLabel("Planning zone", { exact: true }).fill("UTC");
+    await fillStart(page, "2040-03-10T10:00");
+    await chooseZone(page, "UTC");
     await page.getByLabel("Location", { exact: true }).fill("Library");
     const note = page.getByLabel("Arrival note (optional)", { exact: true });
     await note.fill("We are at the long table by the window.");
-    await page.getByLabel("Participation mode", { exact: true }).selectOption("online");
+    await page.getByRole("group", { name: "How people take part" }).getByText("Online", { exact: true }).click();
     await expect(note).toHaveCount(0);
-    await page.getByLabel("Participation mode", { exact: true }).selectOption("in-person");
+    await page.getByRole("group", { name: "How people take part" }).getByText("In person", { exact: true }).click();
     await expect(note).toHaveValue("We are at the long table by the window.");
     await page.getByRole("button", { name: "Propose meetup", exact: true }).click();
     await expect(page.getByRole("heading", { name: "Seed swap", exact: true })).toBeVisible();

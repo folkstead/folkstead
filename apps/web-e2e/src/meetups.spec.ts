@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import { expect, test, type Page } from "@playwright/test";
 import { communitiesSchema } from "../../../libs/contracts/src/community.js";
 import { meetupDetailSchema, meetupPageSchema, meetupWriteResultSchema } from "../../../libs/contracts/src/meetup.js";
-import { breadcrumbLink, createCommunity, goToYourCommunities, invite, join, signUp } from "./fixtures.js";
+import { breadcrumbLink, chooseZone, createCommunity, expectStart, fillStart, goToYourCommunities, invite, join, signUp } from "./fixtures.js";
 
 const calendarLabel = "Download calendar file";
 
@@ -40,11 +40,11 @@ test("members propose, reply, confirm, revise and cancel a scoped hybrid meetup"
     await member.getByRole("link", { name: "Meetups", exact: true }).click();
     await member.getByRole("link", { name: "Propose a meetup", exact: true }).click();
     await member.getByLabel("Title", { exact: true }).fill("Hybrid garden planning");
-    await member.getByLabel("Description", { exact: true }).fill("Bring ideas for our shared garden.");
-    await member.getByLabel("Date and time", { exact: true }).fill("2030-03-10T01:30");
-    await member.getByLabel("Planning zone", { exact: true }).fill("America/Los_Angeles");
-    await member.getByLabel("Duration (minutes)", { exact: true }).fill("60");
-    await member.getByLabel("Participation mode", { exact: true }).selectOption("hybrid");
+    await member.getByLabel("Description (optional)", { exact: true }).fill("Bring ideas for our shared garden.");
+    await fillStart(member, "2030-03-10T01:30");
+    await chooseZone(member, "Los Angeles");
+    await member.getByRole("button", { name: "1 hr", exact: true }).click();
+    await member.getByRole("group", { name: "How people take part" }).getByText("Both", { exact: true }).click();
     await member.getByLabel("Location", { exact: true }).fill(meetupLocation);
     await member.getByLabel("Meeting URL", { exact: true }).fill("https://example.test/garden-call");
     await member.getByRole("button", { name: "Propose meetup", exact: true }).click();
@@ -194,8 +194,8 @@ test("members propose, reply, confirm, revise and cancel a scoped hybrid meetup"
     await page.getByLabel("How will you join?", { exact: true }).selectOption("in-person");
 
     await member.getByRole("link", { name: "Edit meetup", exact: true }).click();
-    await member.getByLabel("Date and time", { exact: true }).fill("2030-06-16T10:00");
-    await member.getByLabel("Duration (minutes)", { exact: true }).fill("90");
+    await fillStart(member, "2030-06-16T10:00");
+    await member.getByRole("button", { name: "1½ hr", exact: true }).click();
     await member.getByRole("button", { name: "Save changes", exact: true }).click();
     await expect(member.getByText("Proposed", { exact: true })).toBeVisible();
     await expect(member.getByRole("button", { name: calendarLabel, exact: true })).toHaveCount(0);
@@ -376,17 +376,14 @@ test("Meet again suggests next week's time only to the organizer", async ({ page
     await member.clock.setFixedTime(afterSource);
     await member.goto(sourcePath);
     await member.getByRole("link", { name: "Meet again", exact: true }).click();
-    const organizerDate = member.getByLabel("Date and time", { exact: true });
-    await expect(organizerDate).toHaveValue("2030-03-10T10:00");
-    const organizerZone = member.getByLabel("Planning zone", { exact: true });
-    await expect(organizerZone).toHaveValue("America/New_York");
-    await expect(organizerZone).toBeEditable();
+    await expectStart(member, "2030-03-10T10:00");
+    await expect(member.getByRole("button", { name: /^Time zone New York/ })).toBeEnabled();
     await expect(member.getByLabel("Location", { exact: true })).toHaveValue("");
     await expect(member.getByLabel("Meeting URL", { exact: true })).toHaveValue("");
     const beforeSubmit = meetupPageSchema.parse(await (await member.request.get(apiPath)).json());
     expect(beforeSubmit.items.map((item) => item.id)).toEqual([id]);
 
-    await organizerDate.fill("2030-03-10T10:15");
+    await fillStart(member, "2030-03-10T10:15");
     await member.getByLabel("Location", { exact: true }).fill("Tool shed");
     await member.getByLabel("Meeting URL", { exact: true }).fill("https://example.test/next-seed-call");
     const memberCreate = member.waitForResponse((response) => new URL(response.url()).pathname === apiPath && response.request().method() === "POST");
@@ -419,17 +416,19 @@ test("Meet again suggests next week's time only to the organizer", async ({ page
     await expect(page).toHaveURL(new RegExp(`/c/${community.slug}/meetups/new\\?from=${id}$`));
     await expect(page.getByRole("heading", { name: "Propose a Meetup", exact: true })).toBeVisible();
     await expect(page.getByLabel("Title", { exact: true })).toHaveValue("Seed swap");
-    await expect(page.getByLabel("Description", { exact: true })).toHaveValue("Bring seeds to share.");
-    await expect(page.getByLabel("Duration (minutes)", { exact: true })).toHaveValue("90");
-    await expect(page.getByLabel("Participation mode", { exact: true })).toHaveValue("hybrid");
-    await expect(page.getByLabel("Date and time", { exact: true })).toHaveValue("");
+    await expect(page.getByLabel("Description (optional)", { exact: true })).toHaveValue("Bring seeds to share.");
+    await expect(page.getByRole("button", { name: "1½ hr", exact: true })).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByRole("button", { name: "Both", exact: true })).toHaveAttribute("aria-pressed", "true");
+    await expectStart(page, "");
     await expect(page.getByLabel("Location", { exact: true })).toHaveValue("");
     await expect(page.getByLabel("Meeting URL", { exact: true })).toHaveValue("");
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
     await page.getByRole("button", { name: "Propose meetup", exact: true }).click();
-    await expect(page.getByText("Enter a date and time.", { exact: true })).toBeVisible();
+    await expect(page.getByText("Enter a date.", { exact: true })).toBeVisible();
+    await expect(page.getByText("Enter a start time.", { exact: true })).toBeVisible();
+    await expect(page.getByLabel("Date", { exact: true })).toBeFocused();
     await expect(page.getByLabel("Title", { exact: true })).toHaveValue("Seed swap");
-    await page.getByLabel("Date and time", { exact: true }).fill("2031-05-10T10:00");
+    await fillStart(page, "2031-05-10T10:00");
     await page.getByLabel("Location", { exact: true }).fill("Greenhouse");
     await page.getByLabel("Meeting URL", { exact: true }).fill("https://example.test/second-seed-call");
     await page.getByRole("button", { name: "Propose meetup", exact: true }).click();
@@ -462,4 +461,44 @@ test("Meet again suggests next week's time only to the organizer", async ({ page
   } finally {
     await memberContext.close();
   }
+});
+
+test("an empty proposal shows every problem, and the tray leaves the line being typed visible", async ({ page }) => {
+  const phone = { width: 320, height: 700 };
+  await page.setViewportSize(phone);
+  await signUp(page, "proposal-form-owner@example.test");
+  await createCommunity(page, "Proposal Form Garden", "Form owner");
+  await page.getByRole("link", { name: "Meetups", exact: true }).click();
+  await page.getByRole("link", { name: "Propose a meetup", exact: true }).click();
+  const title = page.getByLabel("Title", { exact: true });
+  const tray = page.getByRole("region", { name: "Propose this meetup", exact: true });
+  await expect(tray).toHaveCSS("position", "fixed");
+  await expect(tray.getByText("Add a date and time.", { exact: true })).toBeVisible();
+  await tray.getByRole("button", { name: "Propose meetup", exact: true }).click();
+  for (const problem of ["Enter a title.", "Enter a date.", "Enter a start time.", "Enter a physical location."]) {
+    await expect(page.getByText(problem, { exact: true })).toBeVisible();
+  }
+  await expect(title).toBeFocused();
+
+  // The screen shrinks as it does for an on-screen keyboard.
+  for (const field of [title, page.getByLabel("Location", { exact: true }), page.getByLabel("Arrival note (optional)", { exact: true })]) {
+    await page.setViewportSize(phone);
+    await field.click();
+    await page.setViewportSize({ width: 320, height: 360 });
+    await page.keyboard.type("Seed swap");
+    await expect(tray).toHaveCSS("position", "static");
+    // The line being typed, because a tall field can end behind the bottom bar.
+    await expect.poll(() => field.evaluate((element) => {
+      const { left, top } = element.getBoundingClientRect();
+      return document.elementFromPoint(left + 20, top + 24) === element;
+    })).toBe(true);
+  }
+  await page.setViewportSize(phone);
+  await expect(tray).toHaveCSS("position", "fixed");
+
+  await fillStart(page, "2031-06-14T14:00");
+  await page.getByRole("button", { name: "1½ hr", exact: true }).click();
+  await expect(tray).toContainText("Sat, Jun 14, 2031");
+  await expect(tray).toContainText(/2:00 – 3:30\sPM · In person/);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
 });

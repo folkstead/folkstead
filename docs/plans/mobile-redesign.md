@@ -392,40 +392,24 @@ last row scrolls clear of Propose.
 
 ### Slice 8: Propose and edit forms
 
-- **Status:** in progress
+- **Status:** merged in #415
 - **Depends on:** Slice 2, Slice 4
 - **Parity:** M1, M7, M9
-- **Merge:** after testing
+- **Merge:** on green
 
-Picked for a build from merged Plan PR https://github.com/folkstead/folkstead/pull/385 (0c0b346cedaedfb279a6e3b25c0bb537fc4b6956) on
-Dec 19, 2026.
+Proposing and editing a Meetup is an open form under What, When, and Where. Suggested times are cards, Date and Starts are separate, common lengths are
+buttons, and Repeat and Time zone open sheets. The tray says what will be created, or what is still missing. The values sent, limits, and validation did
+not change. The [UI style guide](../ui-style-guide.md#components) documents the choices under Fields and Choosing in a form.
 
-Mockup: [Propose and edit forms](mockups/mobile-redesign/8.html)
+Rules:
 
-**Outcome** Proposing a Meetup is mostly tapping, and the submit always says what you are about to create.
-
-**Changes for members** Date and time are separate, durations are buttons, and time zones have city names.
-
-It needs Slice 4's tray and sheets and Slice 2's short dates. Propose and Edit both change; the values sent, limits, and validation do not. The slice
-covers:
-
-- What, When, and Where as section labels with no outer card.
-- Suggested times as one-choice cards that fill the date and time, with "Suits 6 of 9", the sharing boundaries, and the empty explanation as now.
-- Native date and time inputs that together make the current start value. A missing half puts the error on that half. The question about a repeated or
-  skipped hour stays under them.
-- Duration pills for 1, 1½, 2, and 3 hours, and Other, which reveals the minutes field.
-- Mode as In person, Online, or Both, keeping what was typed in hidden fields. The stored value and the label elsewhere stay Hybrid.
-- Repeat and Time zone sheets. Zones are searchable by city and region, show the current offset, and start with the community's and the device's. The
-  zone list moves from Admin settings into a shared control in `libs/platform/web`, because `libs/ui` cannot import the zone names from contracts.
-- The tray says "Sat, Jan 9 · 2:00 – 3:30 PM · In person", or "Add a date and time.", beside Propose meetup or Save changes. It stays enabled;
-  submitting with problems reports all of them and focuses the first. Series review, conflicts, and uncertain saves behave as now, with their buttons
-  in the tray.
-- Documents: Fields, and the inline-submit rule in Saving Changes. Update the layout in [Meeting slot discovery](meeting-slot-discovery.md) Slice 2.
-
-**Verify** Test joining date and time, a skipped and a repeated hour, an odd saved duration, zone search and renamed zones, and first-error focus.
-Update `meetups`, `suggested-times`, `usual-times`, `meetup-series`, `meetup-arrival-note`, `home-meetup-updates`, and `username-sign-in`. At 320px
-with the keyboard open, the tray leaves the bottom and the field being typed in stays visible. Submit empty: every problem shows and focus is on
-Title.
+- `DurationField`, `SheetRow`, `splitStart`, and `joinStart` in `libs/meetups/web/src/form-parts.tsx` are for any form that plans a time.
+- Use `TimeZoneSheet` from `#platform/web` to choose a time zone, rendered outside the form. It returns the name this browser accepts, so compare with
+  `sameTimeZone` before treating a choice as a change: a new zone asks members to reply again.
+- List zones with `timeZoneChoices` and show a saved one with `usableTimeZone`, because some browsers know only a zone's older name.
+- Name a zone with `timeZoneCity`. The stored value stays the full zone name.
+- A form that is the page's one job keeps its submit enabled in the tray. Every press with problems shows all of them and focuses the first.
+- Only the choice in the form says Both. The stored value and every other page say Hybrid.
 
 ### Slice 9: Communities Dashboard
 
@@ -448,39 +432,24 @@ Rules:
 
 ### Slice 10: Your Communities and switcher details
 
-- **Status:** in progress
+- **Status:** merged in #416
 - **Depends on:** Slice 4, Slice 9
-- **Merge:** after testing
+- **Merge:** on green
 
-Picked for a build from merged Plan PR https://github.com/folkstead/folkstead/pull/385 (0c0b346cedaedfb279a6e3b25c0bb537fc4b6956) on
-Dec 19, 2026.
+Your Communities opens with a greeting and a preview of Your Week, then one row per community with its replies needed, next Meetup, and unread count. The
+switcher shows replies needed too, with their sum under Communities Dashboard. Both read `GET /api/me/communities/overview`. The [UI style
+guide](../ui-style-guide.md#visual-hierarchy-and-layout) documents the rows.
 
-Mockup: [Your Communities and switcher details](mockups/mobile-redesign/10.html)
+Rules:
 
-**Outcome** Both places that list your communities say what is waiting in each.
-
-**Changes for members** Community rows show replies needed, the next meetup, and unread messages.
-
-It needs Slice 9's agenda rows and dashboard data and Slice 4's sheet rows. The slice covers:
-
-- `GET /api/me/communities/overview`: unread count, replies needed, and next confirmed start for each of the caller's active memberships, never
-  cached. The dashboard cannot supply this, because its lists run across all communities up to a limit. Communities cannot import Meetups, so
-  `AreaSource` gains an optional `overview` beside `dashboard`, and Meetups supplies the replies and next start under default 13's block rule. Areas
-  that are off contribute nothing. The old unread route stays until Slice 17 for tabs still open.
-- The page, with a hidden `h1` of Your Communities: the greeting and a sentence; a Your Week feature with the first two agenda rows and a dashboard
-  link; one row per community with its replies needed and next meetup, or else its purpose, and its count in its own color; and a dashed Create a
-  community row last.
-- "Your name here is…" shows on every row when the member's names differ, and on none when they match.
-- Finish Account Setup stays first while setup is open. With no communities the page keeps today's empty state and has no feature. If the overview
-  fails, rows show the purpose and every link still works.
-- In the switcher sheet the supporting line shows replies needed only, and the dashboard row gives their sum.
-- Documents: the community list rules in Typography and Visual Hierarchy and Layout. Supersede the counts and rows in [Community
-  switcher](community-switcher.md).
-
-**Verify** Test the endpoint for two accounts, a suspended membership, a blocked organizer, a feature that is off, and a series. Update
-`communities.journey.spec.tsx`, `community-switcher.spec.tsx`, and the `community-switcher`, `first-community`, `guided-setup`, `isolation`, and
-`last-community` journeys. At 390px the replies needed agree here, in the switcher, and on the dashboard. At 320px with nine communities the page and
-sheet scroll and long names truncate.
+- An area adds to these rows through `overview` on its `AreaSource`. A number shown there uses the same query and block rule as the list it counts, so it
+  agrees with the dashboard.
+- The overview holds ids, counts, and a start, never a name or a title, and is never cached.
+- A failed overview or week leaves the rows with their purpose and links. Only a failed list fails the page.
+- `PageHeader` takes a `headline` that stands in for its title on screen. The title stays the page's `h1`. Use `greeting` from `#platform/web` for the
+  greeting.
+- `AgendaPreview` shows the first few agenda rows in a featured surface. `repliesNeeded` is the only source of "1 reply needed".
+- The old unread route stays until Slice 17. Nothing in the app reads it now.
 
 ### Slice 11: Chat band, bubbles, and composer
 

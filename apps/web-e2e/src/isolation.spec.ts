@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
 import { communitiesSchema } from "../../../libs/contracts/src/community.js";
+import { communitiesOverviewSchema } from "#communities/contracts";
 import { createCommunity, invite, join, post, signUp } from "./fixtures.js";
 
 test("two memberships use independent names and an unrelated account gets no community access", async ({ page, browser }) => {
@@ -43,6 +44,13 @@ test("two memberships use independent names and an unrelated account gets no com
     if (!north || !south) throw new Error("Expected two independently authorized memberships");
     expect(north.membership.displayName).toBe("North member");
     expect(south.membership.displayName).toBe("South member");
+    // Their names differ, so each row says its own. The overview names only these two communities.
+    const overview = communitiesOverviewSchema.parse(await (await member.request.get("/api/me/communities/overview")).json());
+    expect(overview.map(({ communityId }) => communityId).sort()).toEqual([north.id, south.id].sort());
+    await member.goto("/communities");
+    await expect(member.getByRole("link", { name: first, exact: true })).toHaveAccessibleDescription(/Your name here is North member\.$/);
+    await expect(member.getByRole("link", { name: second, exact: true })).toHaveAccessibleDescription(/Your name here is South member\.$/);
+    expect(communitiesOverviewSchema.parse(await (await outsider.request.get("/api/me/communities/overview")).json())).toEqual([]);
     const threadId = firstThread.split("/").at(-1);
     if (!threadId) throw new Error("Expected a private thread ID");
 

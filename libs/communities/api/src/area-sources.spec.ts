@@ -5,8 +5,8 @@ import { Module } from "@nestjs/common";
 import type { DynamicModule } from "@nestjs/common";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, expect, it } from "vitest";
-import { communitiesDashboardSchema, communityActivityWindowMs, communityHomeSchema, communityUnreadTotalsSchema } from "#communities/contracts";
-import type { CommunityActivityItem } from "#communities/contracts";
+import { communitiesDashboardSchema, communitiesOverviewSchema, communityActivityWindowMs, communityHomeSchema, communityUnreadTotalsSchema } from "#communities/contracts";
+import type { CommunityActivityItem, OverviewContribution } from "#communities/contracts";
 import { communitiesWithArea } from "#platform/api";
 import { community as communityTable, membership } from "#platform/api/schema";
 import { openFeatureTestApp } from "#platform/api-testing";
@@ -15,7 +15,7 @@ import { AREA_SOURCES } from "./area-sources.js";
 import type { AreaMember, AreaSource } from "./area-sources.js";
 import { CommunitiesModule } from "./communities.module.js";
 
-const calls: { area: string; kind: "home" | "unread" | "dashboard"; memberIds: string[] }[] = [];
+const calls: { area: string; kind: "home" | "unread" | "dashboard" | "overview"; memberIds: string[] }[] = [];
 const memberUnread = new Map<string, number>();
 const alwaysUnread = new Map<string, number>();
 const activity = new Map<string, CommunityActivityItem[]>();
@@ -40,6 +40,10 @@ const sources: AreaSource[] = [
     home: (_tx, viewer) => { calls.push({ area: "members", kind: "home", memberIds: [viewer.id] }); return { who: viewer.displayName }; },
     unread: (_tx, members) => { calls.push({ area: "members", kind: "unread", memberIds: members.map(({ id }) => id) }); return pick(members, memberUnread); },
     dashboard: (_tx, members) => { calls.push({ area: "members", kind: "dashboard", memberIds: members.map(({ id }) => id) }); return { unreadAnnouncements: members.map(row) }; },
+    overview: (_tx, members) => {
+      calls.push({ area: "members", kind: "overview", memberIds: members.map(({ id }) => id) });
+      return new Map<string, OverviewContribution>([...members.map(({ id }) => [id, { needsReply: 2, nextStartAt: "2040-01-15T10:00:00.000Z" }] as const), ["not-asked-about", { needsReply: 9 }] as const]);
+    },
     activity: recent("members"),
   },
   {
@@ -140,6 +144,32 @@ it("keeps totals to the account's own communities, omits zero, and orders by nam
   alwaysUnread.clear();
   memberUnread.clear();
   expect(await totals(alice)).toEqual([]);
+});
+
+it("gives one overview row for each active community, from the areas that are on there and nothing else", async () => {
+  const overview = async (cookie = alice) => communitiesOverviewSchema.parse(await (await get("/api/me/communities/overview", cookie)).json());
+  memberUnread.set(directoryOn.membership, 2);
+  memberUnread.set(directoryOff.membership, 5);
+  alwaysUnread.set(directoryOn.membership, 1);
+  memberUnread.set(bobOnly.membership, 7);
+  const off = { communityId: directoryOff.id, unread: 0, needsReply: 0, nextStartAt: null };
+  const on = { communityId: directoryOn.id, unread: 3, needsReply: 2, nextStartAt: "2040-01-15T10:00:00.000Z" };
+  expect(await overview()).toEqual([off, on]);
+  expect(calls.filter(({ kind }) => kind === "overview")).toEqual([{ area: "members", kind: "overview", memberIds: [directoryOn.membership] }]);
+  expect((await overview(bob)).map(({ communityId }) => communityId)).toEqual([bobOnly.id]);
+  calls.length = 0;
+  expect(await overview(carol)).toEqual([off]);
+  expect(await overview(outsider)).toEqual([]);
+  expect(calls).toEqual([]);
+  for (const status of ["suspended", "revoked"] as const) {
+    app.db.update(membership).set({ status }).where(eq(membership.id, directoryOn.membership)).run();
+    try {
+      expect(await overview(), status).toEqual([off]);
+    } finally {
+      app.db.update(membership).set({ status: "active" }).where(eq(membership.id, directoryOn.membership)).run();
+    }
+  }
+  expect((await app.request("/api/me/communities/overview")).status).toBe(401);
 });
 
 const dashboard = async (cookie = alice) => communitiesDashboardSchema.parse(await (await get("/api/me/communities/dashboard", cookie)).json());

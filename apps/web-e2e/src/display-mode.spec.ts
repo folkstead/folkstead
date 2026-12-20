@@ -143,7 +143,7 @@ test("Dark mode covers signed-out and community pages, keeps the shell on Grove,
   await expect.poll(() => colorScheme(page)).toBe("dark");
   expectReadable(await tokens(shell), "dark");
   await signIn(page, "display-mode-owner@example.test");
-  await expect(page.getByRole("heading", { name: "Your Communities", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Your Communities", level: 1, exact: true })).toBeVisible();
   expect(await savedDisplayMode(page)).toBe("dark");
   await openAccountMenu(page);
   await expect(displayModeChoice(page, "dark")).toHaveAttribute("aria-pressed", "true");
@@ -186,7 +186,7 @@ test("Display mode is an icon button that stays compact, keyboard-operable, and 
 
 test("the phone header stays on one row with wide fonts", async ({ page }) => {
   await signUp(page, "display-mode-phone@example.test");
-  await expect(page.getByRole("heading", { name: "Your Communities", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Your Communities", level: 1, exact: true })).toBeVisible();
   // Wide fallback fonts on some systems must not push the header onto a second row.
   await page.addStyleTag({ content: "body { font-family: Verdana, 'DejaVu Sans', sans-serif; font-size: 105%; }" });
   const header = page.getByRole("banner");

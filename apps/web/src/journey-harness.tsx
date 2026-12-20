@@ -103,6 +103,26 @@ export function write(selector: string, value: string) {
   input.dispatchEvent(new Event("input", { bubbles: true }));
 }
 
+/** Fills a Meetup form's date and its start time from one wall time. */
+export function writeStart(localStart: string) {
+  const [date = "", time = ""] = localStart.split("T");
+  write("[name=date]", date);
+  write("[name=time]", time);
+}
+
+export function startValue() {
+  return element("[name=date]", HTMLInputElement).value + "T" + element("[name=time]", HTMLInputElement).value;
+}
+
+/** Chooses a time zone by its city in a Meetup form's sheet. */
+export async function chooseZone(city: string) {
+  await interact(() => Array.from(container.querySelectorAll("button")).find((row) => row.textContent?.startsWith("Time zone"))?.click());
+  await interact(() => {
+    Array.from(container.querySelectorAll("dialog .sheet-rows button")).find((row) => row.textContent?.startsWith(city + " "))
+      ?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+  });
+}
+
 export function submit() {
   element("form", HTMLFormElement).dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
 }
@@ -146,7 +166,7 @@ export function mockApi(handler: Handler, unread?: Handler, { communities = fals
   const fetcher = vi.fn((path: string, options?: RequestInit) => {
     if (path === "/api/session") return Promise.resolve(Response.json({ id: "north", email: "north@example.test" }));
     // The header switcher preloads on every signed-in page; its own spec covers it.
-    if (path === "/api/me/communities/unread" || (path === "/api/me/communities" && !communities)) return Promise.resolve(Response.json([]));
+    if (path === "/api/me/communities/overview" || (path === "/api/me/communities" && !communities)) return Promise.resolve(Response.json([]));
     if (/^\/api\/communities\/[\w-]+\/members\/access$/.test(path)) {
       return Promise.resolve(Response.json({ members: [] }));
     }

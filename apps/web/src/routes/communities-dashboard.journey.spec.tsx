@@ -305,7 +305,7 @@ it("sends a signed-out member to sign-in when the dashboard request answers 401"
       signedOut = true;
       return Promise.resolve(new Response(null, { status: 401 }));
     }
-    if (path === "/api/me/communities/unread" || path === "/api/me/communities") return Promise.resolve(Response.json([]));
+    if (path === "/api/me/communities/overview" || path === "/api/me/communities") return Promise.resolve(Response.json([]));
     return Promise.resolve(new Response(null, { status: 404 }));
   }));
   const app = await visit("/communities/dashboard");

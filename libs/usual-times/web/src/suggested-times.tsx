@@ -36,23 +36,9 @@ export function suggestedLocalStart(day: UsualDay, part: UsualPart, planningZone
   return new Date(base + ahead * 86_400_000).toISOString().slice(0, 10) + "T" + usualPartDefaultStart[part];
 }
 
-/**
- * Optional help for organizers: the day and time of day that suit the most members, from totals only. Nothing renders
- * while loading, on failure, or when nobody has shared, so it never blocks its form. `onUse` returns the message announced.
- */
-export function SuggestedTimes({ communityId, planningZone, disabled, actionLabel, usedStarts, full, fullHint, onUse }: {
-  communityId: string;
-  planningZone: string;
-  disabled: boolean;
-  actionLabel: "Add" | "Use";
-  usedStarts: readonly string[];
-  full?: boolean;
-  fullHint?: string;
-  onUse: (localStart: string, label: string) => string;
-}) {
+/** The community's totals. Undefined while loading, on failure, and when nobody has shared, so they never block a form. */
+function useSuggestedTimes(communityId: string) {
   const [data, setData] = useState<SuggestedTimesData>();
-  const [announcement, setAnnouncement] = useState("");
-
   useEffect(() => {
     let current = true;
     api(communityPath(communityId) + "/suggested-times", suggestedTimesSchema, { cache: "no-store" }).then((result) => {
@@ -60,8 +46,27 @@ export function SuggestedTimes({ communityId, planningZone, disabled, actionLabe
     }, () => undefined);
     return () => { current = false; };
   }, [communityId]);
+  return data && data.suggestions.length > 0 ? data : undefined;
+}
 
-  if (!data || data.suggestions.length === 0) return null;
+/**
+ * Optional help for organizers: the day and time of day that suit the most members, from totals only. Each is added to a list
+ * of times. Nothing renders while loading, on failure, or when nobody has shared. `onUse` returns the message announced.
+ */
+export function SuggestedTimes({ communityId, planningZone, disabled, actionLabel, usedStarts, full, fullHint, onUse }: {
+  communityId: string;
+  planningZone: string;
+  disabled: boolean;
+  actionLabel: "Add";
+  usedStarts: readonly string[];
+  full?: boolean;
+  fullHint?: string;
+  onUse: (localStart: string, label: string) => string;
+}) {
+  const data = useSuggestedTimes(communityId);
+  const [announcement, setAnnouncement] = useState("");
+
+  if (!data) return null;
   const zone = planningZone.trim();
   return (
     <div className="suggested-times" role="group" aria-label="Suggested times">
@@ -88,6 +93,47 @@ export function SuggestedTimes({ communityId, planningZone, disabled, actionLabe
       </ul>
       {full && fullHint && <p className="hint">{fullHint}</p>}
       <p className={announcement ? "hint" : "sr-only"} role="status">{announcement}</p>
+    </div>
+  );
+}
+
+/**
+ * The same suggestions as cards, for a form with one time. Choosing a card fills the time, and the card stays marked for as long
+ * as `start` is the time it fills.
+ */
+export function SuggestedTimeCards({ communityId, planningZone, disabled, start, onChoose }: {
+  communityId: string;
+  planningZone: string;
+  disabled: boolean;
+  /** The form's date and time, as `YYYY-MM-DDTHH:MM`. */
+  start: string;
+  onChoose: (localStart: string) => void;
+}) {
+  const data = useSuggestedTimes(communityId);
+  const [announcement, setAnnouncement] = useState("");
+
+  if (!data) return null;
+  return (
+    <div className="suggested-times suggested-times--cards" role="group" aria-label="Suggested times">
+      <h3>Suggested times</h3>
+      <ul className="suggested-cards">
+        {data.suggestions.map(({ day, part, suits }) => {
+          const label = suggestedLabel(day, part);
+          const suggested = suggestedLocalStart(day, part, planningZone);
+          return <li key={day + part}>
+            <button type="button" className="suggested-card" aria-pressed={suggested === start} disabled={disabled} onClick={() => {
+              onChoose(suggested);
+              setAnnouncement(label + " filled in. You can change the time.");
+            }}>
+              <span className="suggested-card-label">{label}</span>{" "}
+              <span className="meta">Suits {suits} of {data.membersShared}</span>
+              <span className="suggested-share" aria-hidden="true"><span style={{ width: `${100 * suits / data.membersShared}%` }} /></span>
+            </button>
+          </li>;
+        })}
+      </ul>
+      <p className="hint">From the usual times {data.membersShared} of {data.membersTotal} members have shared.</p>
+      <p className="sr-only" role="status">{announcement}</p>
     </div>
   );
 }

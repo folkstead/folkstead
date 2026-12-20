@@ -224,3 +224,43 @@ at `129cfe1` for the [mobile redesign](mobile-redesign.md), Slice 4.
 Verify with the `mobile-nav`, `community-switcher`, and `profile-dates` journeys.
 At 390px, open More and close it, then move a field in Admin > Profile Fields and
 scroll to the end of the page.
+
+## Propose and Edit Forms
+
+Checked Virtue Crew's
+[date and duration fields](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/client/src/meetups.tsx#L941-L951)
+at `129cfe1` for the [mobile redesign](mobile-redesign.md), Slice 8.
+
+- **Carried forward:** a native date input of its own, and a length in minutes
+  from 1 to 1,440.
+- **Different on purpose:** the start time is a second native input, because
+  Virtue Crew picks the time from a list of shared free times after the date.
+  Common lengths are buttons and Other takes any number of minutes. The time zone
+  can be chosen by city, where Virtue Crew uses the member's home zone. The submit
+  says when and how the Meetup will happen.
+- **No equivalent found** in those lines for a time zone picker or a summary
+  beside the submit. These are Folkstead's own design.
+
+Verify with the `meetups`, `suggested-times`, and `meetup-series` journeys. At
+390px, propose a Meetup from a suggested time, change its time zone, and check
+that the line beside Propose meetup follows each change.
+
+## Your Communities
+
+Checked Virtue Crew's
+[pages](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/client/src/main.tsx#L122-L145)
+and the **For you** section of its
+[Home](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/client/src/home.tsx#L200-L224)
+at `129cfe1` for the [mobile redesign](mobile-redesign.md), Slice 10.
+
+- **Carried forward:** the first page says what waits for the member: replies
+  first, then what is coming up, and unread messages.
+- **Different on purpose:** it says so for each community, because Virtue Crew
+  has one crew. Each row adds up only that community, with its count in its own
+  color, and no row says anything about another.
+- **No equivalent found** for a list of communities, a switcher, or totals
+  across them.
+
+Verify with the `community-switcher` and `isolation` journeys. At 390px, open
+Your Communities, then the switcher and the dashboard, and compare the replies
+needed.

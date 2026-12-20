@@ -93,8 +93,9 @@ face for page titles, display lines, date tiles, and mark initials only. Use wei
 
 - Use one `h1` per page and choose subsequent heading levels for the document
   outline. Links inherit the heading's size and weight.
-- Choose the visual role for the content. A community card on Your Communities
-  uses an `h2` with item type. On Home and Meetups, use a section label for
+- Choose the visual role for the content. A community's name on Your Communities
+  is an item title on one line, with an ellipsis when it is too long, and the
+  lines under it are metadata. On Home and Meetups, use a section label for
   the category `h2` and featured type for the event `h3`. On Home,
   show the start time in foreground body text. Match both skeleton lines
   to the loaded type roles and reserve the `h3` for a real event name.
@@ -211,7 +212,16 @@ need the same thing.
   who can see the answer, directly below that input. Put errors below the hint.
   The control is 48px tall. An error has an icon beside its message and a 2px
   `destructive` edge on the control, and neither moves the control's text.
-  Keep guidance for the whole form in its introduction.
+  Keep guidance for the whole form in its introduction. A form that fills a
+  page sits on the canvas, with a `SectionHeading` over each group and no card
+  around it.
+- **Choosing in a form.** Use `Segmented` for two or three short choices that
+  are always worth showing. Use pills for a few common values, with Other when
+  any value is allowed; Other shows an ordinary field. Put a setting most
+  people leave alone in a row with its name and value, which opens a `Sheet` of
+  choices. Ask for a date and a time in two native inputs, and put the error
+  on the half that is missing. Use `TimeZoneSheet` from `#platform/web` to
+  choose a time zone, and name a zone by its city.
 - **Back link.** Every page below a main page names its parent, with
   `ancestors` or `back` on `PageHeader`. Name the destination in Title Case.
   On phones the link is in the bar: "Meetups", read as "Back to Meetups". On
@@ -419,6 +429,11 @@ need the same thing.
   not leaving.
 - A short form with one action, such as composing a message or a form in a
   dialog, keeps its inline submit button and has no save bar.
+- A page whose one job is a form, such as proposing or editing a Meetup, puts
+  its submit in a `Tray` at the end of the form, beside a line that says what
+  will be created or saved, or what is still missing. Keep the submit enabled:
+  pressing it with problems shows all of them and focuses the first. Its
+  errors, conflicts, and review buttons go in the tray too.
 
 ## Visual Hierarchy and Layout
 
@@ -466,6 +481,13 @@ need the same thing.
   panel when editing, a Quick Invite’s own page, and accessible names. Use
   `formatPostedAt` (`libs/platform/web/src/posted-at.ts`) for a posted time and
   `formatMeetupStart` (`libs/meetups/web/src/meetup-time.tsx`) for a start.
+- In a list of the member's communities, each row says what waits there. On
+  Your Communities that is replies needed, then the next confirmed Meetup, or
+  else the community's purpose. The switcher shows replies needed only. Unread
+  messages are a count at the end of the row.
+  - Show "Your name here is…" on every row when the member's names differ
+    between communities, and on none when they match.
+  - When those details cannot be loaded, keep the rows and their links.
 - Keep content and control positions stable during background refreshes.
   Show an empty state after a successful load returns no items.
 

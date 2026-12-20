@@ -4,7 +4,7 @@ import type { Page } from "@playwright/test";
 import { communitiesSchema } from "../../../libs/contracts/src/community.js";
 import { meetupDetailSchema, meetupPrioritiesSchema, meetupWriteResultSchema } from "../../../libs/contracts/src/meetup.js";
 import { communityHomeSchema } from "#communities/contracts";
-import { createCommunity, goToYourCommunities, invite, join, signUp, waitForRouteToSettle } from "./fixtures.js";
+import { createCommunity, fillStart, goToYourCommunities, invite, join, signUp, waitForRouteToSettle } from "./fixtures.js";
 import { tokens } from "./theme.js";
 
 test.use({ viewport: { width: 390, height: 844 }, timezoneId: "Asia/Tokyo" });
@@ -209,7 +209,7 @@ test("a Yes that fits the member's usual times stands when the meetup moves with
 
     // The organizer is told only that some replies may be kept.
     await page.goto(`/c/${garden.slug}/meetups/${walk}/edit`);
-    await page.getByLabel("Date and time", { exact: true }).fill("2040-01-15T11:00");
+    await fillStart(page, "2040-01-15T11:00");
     await expect(page.getByText(/Some Yes replies may be kept/)).toBeVisible();
     expect(await noOverflow(page)).toBe(true);
     await page.getByRole("button", { name: "Save changes", exact: true }).click();
@@ -309,16 +309,18 @@ test("Meetups screens hold their layout at desktop and phone widths", async ({ p
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto(base + "/new");
   await expect(page.getByRole("heading", { name: "Propose a Meetup", exact: true })).toBeVisible();
-  const date = await page.getByLabel("Date and time", { exact: true }).boundingBox();
-  const duration = await page.getByLabel("Duration (minutes)", { exact: true }).boundingBox();
-  const zone = await page.getByLabel("Planning zone", { exact: true }).boundingBox();
-  if (!date || !duration || !zone) throw new Error("Expected the schedule fields to be visible");
-  expect(Math.abs(date.y - duration.y)).toBeLessThanOrEqual(1);
-  expect(Math.abs(date.height - duration.height)).toBeLessThanOrEqual(1);
+  const date = await page.getByLabel("Date", { exact: true }).boundingBox();
+  const starts = await page.getByLabel("Starts", { exact: true }).boundingBox();
+  const duration = await page.getByRole("button", { name: "1 hr", exact: true }).boundingBox();
+  const zone = await page.getByRole("button", { name: /^Time zone / }).boundingBox();
+  if (!date || !starts || !duration || !zone) throw new Error("Expected the schedule fields to be visible");
+  expect(Math.abs(date.y - starts.y)).toBeLessThanOrEqual(1);
+  expect(Math.abs(date.height - starts.height)).toBeLessThanOrEqual(1);
+  expect(duration.y).toBeGreaterThan(date.y + date.height);
   expect(zone.y).toBeGreaterThan(duration.y + duration.height);
   await page.getByLabel("Title", { exact: true }).fill("A layout check meetup with a very long title that keeps going well past one line");
-  await page.getByLabel("Date and time", { exact: true }).fill("2040-02-10T10:00");
-  await page.getByLabel("Participation mode", { exact: true }).selectOption("hybrid");
+  await fillStart(page, "2040-02-10T10:00");
+  await page.getByRole("group", { name: "How people take part" }).getByText("Both", { exact: true }).click();
   await page.getByLabel("Location", { exact: true }).fill("Library reading room");
   await page.getByLabel("Meeting URL", { exact: true }).fill("https://example.test/layout-room");
   await page.getByRole("button", { name: "Propose meetup", exact: true }).click();
@@ -398,7 +400,7 @@ test("featured meetup titles lead sections while linked community titles keep th
   await page.setViewportSize({ width: 320, height: 800 });
   await page.goto(`/c/${community.slug}/meetups/new`);
   const titleField = page.getByLabel("Title", { exact: true });
-  const fields = [titleField, page.getByLabel("Description", { exact: true })];
+  const fields = [titleField, page.getByLabel("Description (optional)", { exact: true })];
   const line = () => Promise.all(fields.map((field) => field.evaluate((element) => {
     const { left, width } = element.getBoundingClientRect();
     const { borderLeftWidth, paddingLeft } = getComputedStyle(element);
@@ -437,12 +439,7 @@ test("featured meetup titles lead sections while linked community titles keep th
   expect(crowded.link.right).toBeLessThanOrEqual(crowded.row.right + 0.5);
   await page.setViewportSize({ width: 1280, height: 720 });
   await goToYourCommunities(page);
-  const dashboard = page.getByRole("link", { name: "Communities Dashboard", exact: true });
-  await expect(dashboard.locator(".item-title")).toHaveCSS("font-size", "17px");
-  await expect(dashboard).toHaveCSS("row-gap", "4px");
-  const card = page.locator(".community-card").getByRole("heading", { name: "Hierarchy Garden" });
-  await expect(card).toHaveCSS("font-size", "17px");
-  await expect(card).toHaveCSS("font-weight", "600");
-  await expect(card.getByRole("link")).toHaveCSS("font-weight", "600");
-  await expect(card.getByRole("link")).toHaveCSS("font-size", "17px");
+  const rowTitle = page.getByRole("link", { name: "Hierarchy Garden", exact: true }).locator(".item-title");
+  await expect(rowTitle).toHaveCSS("font-size", "17px");
+  await expect(rowTitle).toHaveCSS("font-weight", "600");
 });

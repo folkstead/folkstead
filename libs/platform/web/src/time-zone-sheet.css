@@ -1,0 +1,9 @@
+/* The time zone sheet keeps its full height, so its search stays where it is while the list gets shorter. */
+.time-zone-sheet { display: grid; align-content: start; gap: var(--space-2); min-height: 78dvh; }
+/* Sticks under the sheet's header: its padding, the grab bar on phones, and the 44px Close button. */
+.time-zone-search { position: sticky; z-index: 1; top: 56px; padding: 0 var(--space-2) var(--space-2); background: var(--popover); }
+.time-zone-sheet .sheet-rows button { scroll-margin-top: 6rem; justify-content: space-between; }
+.time-zone-sheet .meta { flex: none; }
+.time-zone-sheet > .hint { padding-inline: var(--space-2); }
+.time-zone-place { display: grid; gap: 2px; min-width: 0; }
+@media (max-width: 620px) { .time-zone-search { top: 60px; } }

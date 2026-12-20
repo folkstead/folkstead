@@ -1,13 +1,12 @@
 import { Link, useRouter } from "@tanstack/react-router";
-import { Fragment, useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { communitiesDashboardSchema, dashboardMeetupLimit } from "#communities/contracts";
 import type { CommunitiesDashboard } from "#communities/contracts";
 import { Button, ChevronIcon, EmptyState, InlineError, PageHeader, SectionHeading, Skeleton, SkeletonList, SkeletonRegion, UnreadCount } from "@folkstead/ui/controls";
 import { usePhone } from "@folkstead/ui/media-query";
-import { Agenda, AgendaSkeleton, api, ApiError, CommunityMark, communityLogo, rememberCount, ReplyChip, sessionSchema, skeletonCount } from "#platform/web";
-import type { AgendaRow, ReplyState } from "#platform/web";
+import { Agenda, AgendaSkeleton, api, ApiError, CommunityMark, communityLogo, rememberCount, sessionSchema, skeletonCount } from "#platform/web";
 import { mergeUnread, mergeWeek, weekTotals } from "./your-week";
-import type { WeekMeetup } from "./your-week";
+import { agendaRow, weekCounts, WeekSummary } from "./week-parts";
 
 /**
  * `refreshing` keeps the last data on screen while a newer copy loads; a skeleton shows only when there is none.
@@ -25,24 +24,6 @@ function keepData(load: DashboardLoad): DashboardLoad {
 const dashboardPath = "/api/me/communities/dashboard";
 
 type View = "agenda" | "needs-reply" | "unread";
-
-/** A number and its noun, which stand out and stay on one line. */
-function Count({ value, one, many }: { value: number; one: string; many: string }) {
-  return <b>{value}{"\u00a0"}{value === 1 ? one : many}</b>;
-}
-
-/** What waits across the communities, in one sentence. A part with nothing to say is left out. */
-function WeekSummary({ data }: { data: CommunitiesDashboard }) {
-  const totals = weekTotals(data);
-  const unread = mergeUnread(data).length;
-  const parts = [
-    totals.needsReply > 0 && <Fragment key="replies"><Count value={totals.needsReply} one="reply" many="replies" /> needed</Fragment>,
-    totals.upcoming > 0 && <Fragment key="meetups"><Count value={totals.upcoming} one="meetup" many="meetups" /> coming up</Fragment>,
-    unread > 0 && <Fragment key="unread">{totals.needsReply + totals.upcoming > 0 ? "unread" : "Unread"} in <Count value={unread} one="community" many="communities" /></Fragment>,
-  ].filter((part) => part !== false);
-  if (parts.length === 0) return <>You’re all caught up.</>;
-  return <>{parts.map((part, index) => <Fragment key={index}>{index > 0 && " · "}{part}</Fragment>)}</>;
-}
 
 /** The segmented switch, with the server's totals. Unread has its own column on wider screens, so it is a view only on phones. */
 function ViewSwitch({ view, data, phone, onChange }: { view: View; data: CommunitiesDashboard | undefined; phone: boolean; onChange: (view: View) => void }) {
@@ -63,21 +44,6 @@ function ViewSwitch({ view, data, phone, onChange }: { view: View; data: Communi
       ))}
     </div>
   );
-}
-
-function agendaRow({ meetup, needsReply }: WeekMeetup): AgendaRow {
-  const reply: ReplyState | undefined = needsReply ? "needed" : meetup.viewerIsOrganizer ? "organizing" : meetup.ownAnswer ?? undefined;
-  return {
-    id: meetup.id,
-    startAt: meetup.startAt,
-    title: meetup.title,
-    link: <Link to="/c/$slug/meetups/$meetupId" params={{ slug: meetup.communitySlug, meetupId: meetup.id }} />,
-    community: {
-      id: meetup.communityId, name: meetup.communityName, theme: meetup.communityTheme, hasLogo: meetup.communityHasLogo,
-      ...(meetup.communityLogoVersion && { logoVersion: meetup.communityLogoVersion }),
-    },
-    ...(reply && { chip: <ReplyChip state={reply} /> }),
-  };
 }
 
 function WeekAgenda({ data, replies }: { data: CommunitiesDashboard; replies: boolean }) {
@@ -219,12 +185,10 @@ export function CommunitiesDashboardPage({ accountId }: { accountId: string }) {
     <>
       <PageHeader title="Communities Dashboard" back={{ label: "Your Communities", link: <Link to="/communities" /> }}
         actions={[{ label: "Refresh", icon: "refresh", variant: "quiet", pending: holding || refreshing, onSelect: () => void refresh() }]}
-        details={<div className="dashboard-lead">
-          <h2 className="display" id="your-week">Your Week</h2>
-          <p className="dashboard-summary">
-            {data?.hasCommunities ? <WeekSummary data={data} /> : holding ? <Skeleton shape="inline" width="16em" /> : "What’s coming up and what’s new across your communities."}
-          </p>
-        </div>} />
+        headline={<h2 className="display" id="your-week">Your Week</h2>}
+        details={<p className="week-summary dashboard-summary">
+          {data?.hasCommunities ? <WeekSummary counts={weekCounts(data)} /> : holding ? <Skeleton shape="inline" width="16em" /> : "What’s coming up and what’s new across your communities."}
+        </p>} />
       {holding && <SkeletonRegion label="Loading dashboard" />}
       {(load.status === "error" || load.status === "retrying") && <div className="panel">
         <div className="row">

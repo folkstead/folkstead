@@ -192,6 +192,8 @@ interface PageHeaderProps {
   actions?: readonly PageAction[] | undefined;
   /** Icon actions in the place bar, for a page with no way back that hides its masthead, as Chat does. The page draws them itself on wider screens. */
   placeActions?: readonly PageAction[] | undefined;
+  /** A display line that stands in for the title on screen, such as a greeting: `<p className="display">`. The title stays for assistive technology and the bar. */
+  headline?: ReactNode;
   /** Beside the title, such as a member's photo. */
   lead?: ReactNode;
   /** Above the title, such as a status. */
@@ -210,7 +212,7 @@ function documentTitle(title: string, eyebrow: string | undefined) {
  * technology. A page with a way back (`back`, or the last of its `ancestors`) gets the detail bar on phones, which then holds
  * the way back and the actions; every other page gets the place bar.
  */
-export function PageHeader({ eyebrow, title, children, plain = false, back: ownBack, ancestors: ownAncestors, actions, placeActions, lead, status, details }: PageHeaderProps) {
+export function PageHeader({ eyebrow, title, children, plain = false, back: ownBack, ancestors: ownAncestors, actions, placeActions, headline, lead, status, details }: PageHeaderProps) {
   const sample = useContext(PageSampleContext);
   const report = useContext(PageTitleContext);
   const inheritedAncestors = useContext(PageAncestorsContext);
@@ -267,7 +269,8 @@ export function PageHeader({ eyebrow, title, children, plain = false, back: ownB
           <section className="intro">
             {status && <div className="masthead-status">{status}</div>}
             {eyebrow && <p className="eyebrow">{eyebrow}</p>}
-            {sample ? <h2>{title}</h2> : <h1 className="display" tabIndex={-1} ref={titleRef}>{title}</h1>}
+            {sample ? <h2>{title}</h2> : <h1 className="display" data-behind-headline={headline ? "" : undefined} tabIndex={-1} ref={titleRef}>{title}</h1>}
+            {headline}
             {children && <p className="reading-text">{children}</p>}
             {details}
           </section>

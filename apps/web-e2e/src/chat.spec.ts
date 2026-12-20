@@ -160,8 +160,14 @@ test("Chat navigation and search fit phone and desktop viewports", async ({ page
   const pinSummary = page.locator(".chat-pins summary");
   const newMessage = page.getByRole("link", { name: "New message", exact: true });
   const searchLink = page.getByRole("link", { name: "Search Messages", exact: true });
+  const chatHeading = page.getByRole("heading", { name: "Community Chat", exact: true });
+  // The desktop header replaces the phone's after the resize, with its own search link, and a box is read only once.
+  const desktopSearch = page.locator(".chat-search-link");
+  await expect(desktopSearch).toBeVisible();
+  await expect(searchLink).toHaveCount(1);
+  for (const part of [chatHeading, pinSummary, searchLink]) await expect(part).toBeVisible();
   const [heading, desktopStrip, search] = await Promise.all([
-    page.getByRole("heading", { name: "Community Chat", exact: true }).boundingBox(),
+    chatHeading.boundingBox(),
     pinSummary.boundingBox(), searchLink.boundingBox(),
   ]);
   if (!heading || !desktopStrip || !search) throw new Error("Expected desktop header geometry");
@@ -182,6 +188,8 @@ test("Chat navigation and search fit phone and desktop viewports", async ({ page
   expect(content.width).toBeGreaterThan(desktopPanel.width * 0.9);
   await pinSummary.click();
   await page.setViewportSize({ width: 320, height: 844 });
+  await expect(desktopSearch).toHaveCount(0);
+  await expect(page.getByRole("navigation", { name: "Community mobile" })).toBeVisible();
   await pinSummary.click();
   await expect(page.locator(".chat-pin-preview")).toBeHidden();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);

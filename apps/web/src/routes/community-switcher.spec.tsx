@@ -55,7 +55,10 @@ const hollow: Community = {
 };
 const all = [sunday, grove, hollow];
 const listPath = "/api/me/communities";
-const unreadPath = "/api/me/communities/unread";
+const overviewPath = "/api/me/communities/overview";
+
+const waiting = (community: Community, counts: { unread?: number; needsReply?: number }) =>
+  ({ communityId: community.id, unread: 0, needsReply: 0, nextStartAt: null, ...counts });
 
 type Handler = (path: string, options?: RequestInit) => Response | Promise<Response>;
 
@@ -102,10 +105,10 @@ async function open() {
 
 const members = { viewerMembershipId: "10000000-0000-4000-8000-000000000001", members: [] };
 
-function standard(totals: unknown = [], extra?: (path: string) => Response | undefined): Handler {
+function standard(overview: unknown = [], extra?: (path: string) => Response | undefined): Handler {
   return (path) => {
     if (path === listPath) return Response.json(all);
-    if (path === unreadPath) return Response.json(totals);
+    if (path === overviewPath) return Response.json(overview);
     if (/^\/api\/communities\/[\w-]+\/members$/.test(path)) return Response.json(members);
     return extra?.(path) ?? Response.json({});
   };
@@ -214,11 +217,11 @@ describe("community switcher", () => {
     vi.stubGlobal("Image", class { set src(value: string) { images.push(value); } });
     const fetcher = mockApi((path) => path === listPath
       ? Response.json([sunday, { ...grove, hasLogo: true, features: ["members-directory"], logoVersion: "0123456789abcdef" }, hollow])
-      : standard([{ communitySlug: "morning-grove", unread: 3 }])(path));
+      : standard([waiting(grove, { unread: 3 })])(path));
     await visit("/c/sunday-table/members");
     expect(menu()).toBeNull();
     expect(requests(fetcher, listPath)).toHaveLength(1);
-    expect(requests(fetcher, unreadPath)).toHaveLength(1);
+    expect(requests(fetcher, overviewPath)).toHaveLength(1);
     expect(images).toEqual([`/api/communities/${grove.id}/logo?v=0123456789abcdef`]);
     await interact(() => trigger().click());
     expect(container.querySelector("#community-switcher-menu [role=status]")).toBeNull();
@@ -228,7 +231,7 @@ describe("community switcher", () => {
   });
 
   it("lists communities with unread counts and marks the current one", async () => {
-    const fetcher = mockApi(standard([{ communitySlug: "morning-grove", unread: 3 }, { communitySlug: "quiet-hollow", unread: 120 }]));
+    const fetcher = mockApi(standard([waiting(grove, { unread: 3 }), waiting(hollow, { unread: 120 })]));
     await visit("/c/sunday-table/members");
     await open();
     expect(trigger().getAttribute("aria-expanded")).toBe("true");
@@ -243,23 +246,33 @@ describe("community switcher", () => {
     expect(rows()[1]?.querySelector(".community-switcher-check")).toBeNull();
     expect(rows().map((row) => row.querySelector("[data-theme]")?.getAttribute("data-theme"))).toEqual(["clay", "ink", "grove"]);
     expect(menu()?.getAttribute("data-theme")).toBeNull();
-    for (const call of [listPath, unreadPath]) {
+    for (const call of [listPath, overviewPath]) {
       const init = requests(fetcher, call)[0]?.[1];
       expect(init?.cache).toBe("no-store");
       expect(init?.signal).toBeInstanceOf(AbortSignal);
     }
   });
 
-  it("shows no count for a community the server leaves out of the totals, as it does while Chat is off there", async () => {
-    mockApi(standard([{ communitySlug: "quiet-hollow", unread: 4 }]));
+  it("shows no count for a community the server leaves out of the overview, as it does while Chat is off there", async () => {
+    mockApi(standard([waiting(hollow, { unread: 4 })]));
     await visit("/c/sunday-table/members");
     await open();
     expect(rows().map((row) => row.querySelector(".unread-count")?.textContent ?? null)).toEqual([null, null, "4"]);
     expect(rows().map((row) => row.getAttribute("aria-label"))).toEqual(["Sunday Table", "Morning Grove", "Quiet Hollow, 4 unread"]);
   });
 
+  it("says which communities need replies, and their sum on the dashboard row", async () => {
+    mockApi(standard([waiting(sunday, { needsReply: 1 }), waiting(hollow, { needsReply: 21, unread: 4 })]));
+    await visit("/c/sunday-table/members");
+    await open();
+    expect(rows().map((row) => row.querySelector(".meta")?.textContent ?? null)).toEqual(["Current community \u00b7 1 reply needed", null, "21 replies needed"]);
+    const dashboard = element('.community-switcher-links a[href="/communities/dashboard"]', HTMLAnchorElement);
+    expect(dashboard.getAttribute("aria-label")).toBe("Communities Dashboard");
+    expect(document.getElementById(dashboard.getAttribute("aria-describedby") ?? "")?.textContent).toBe("22 replies needed across communities");
+  });
+
   it("keeps the unread count and marks the current community when it has unread messages", async () => {
-    mockApi(standard([{ communitySlug: "sunday-table", unread: 2 }]));
+    mockApi(standard([waiting(sunday, { unread: 2 })]));
     await visit("/c/sunday-table/members");
     await open();
     const current = rows()[0];
@@ -320,7 +333,7 @@ describe("community switcher", () => {
     let calls = 0;
     mockApi((path) => {
       if (path === listPath) return ++calls <= 2 ? Response.json(all) : second.promise;
-      if (path === unreadPath) return Response.json([]);
+      if (path === overviewPath) return Response.json([]);
       return Response.json(members);
     });
     await visit("/c/sunday-table/members");
@@ -417,12 +430,13 @@ describe("community switcher", () => {
     expect(document.activeElement === next).toBe(true);
   });
 
-  it("shows the list without counts when the counts fail", async () => {
-    mockApi((path) => path === unreadPath ? new Response(null, { status: 500 }) : standard()(path));
+  it("shows the list without counts or replies when the overview fails", async () => {
+    mockApi((path) => path === overviewPath ? new Response(null, { status: 500 }) : standard()(path));
     await visit("/c/sunday-table/members");
     await open();
     expect(rows()).toHaveLength(3);
     expect(container.querySelector(".unread-count")).toBeNull();
+    expect(menu()?.textContent).not.toContain("needed");
     expect(container.querySelector('#community-switcher-menu [role="alert"]')).toBeNull();
   });
 
@@ -470,7 +484,7 @@ describe("community switcher", () => {
     const sheet = () => container.querySelector<HTMLDialogElement>("dialog#community-switcher-menu");
 
     it("is a sheet in the platform's palette, with the same choices", async () => {
-      mockApi(standard([{ communitySlug: "morning-grove", unread: 3 }]));
+      mockApi(standard([waiting(grove, { unread: 3 })]));
       await visit("/c/sunday-table/members");
       await open();
       expect(sheet()?.open).toBe(true);
@@ -535,7 +549,7 @@ describe("community switcher", () => {
   it("stops loading when the menu closes", async () => {
     const signals: Array<AbortSignal | null | undefined> = [];
     mockApi((path, options) => {
-      if (path === listPath || path === unreadPath) {
+      if (path === listPath || path === overviewPath) {
         signals.push(options?.signal);
         return new Promise<Response>(() => undefined);
       }
