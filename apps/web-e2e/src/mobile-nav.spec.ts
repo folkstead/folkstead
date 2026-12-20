@@ -285,15 +285,13 @@ test("an open sheet goes with its page: going back, a wider screen, another comm
   const first = await createCommunityWithApi(page, "Sheet First", "Sheet owner");
   const second = await createCommunityWithApi(page, "Sheet Second", "Sheet owner");
   const nav = page.getByRole("navigation", { name: "Community mobile", exact: true });
-  const more = nav.getByRole("button", { name: "More", exact: true });
   const sheet = page.getByRole("dialog");
   await page.goto(`/c/${first.slug}/home`);
   await nav.getByRole("link", { name: "Meetups", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Meetups", exact: true })).toBeVisible();
 
   // The browser's own Back.
-  await more.click();
-  await expect(sheet).toBeVisible();
+  await openMore(page);
   await page.goBack();
   await expect(page).toHaveURL(`/c/${first.slug}/home`);
   await expectUsablePage(page);
@@ -302,7 +300,7 @@ test("an open sheet goes with its page: going back, a wider screen, another comm
   await expectUsablePage(page);
 
   // Across the width where phones end, with each sheet, and back.
-  for (const open of [() => more.click(), async () => { await openCommunitySwitcher(page); }]) {
+  for (const open of [() => openMore(page), () => openCommunitySwitcher(page)]) {
     await open();
     await expect(sheet).toBeVisible();
     await page.setViewportSize({ width: 640, height: 700 });
@@ -320,8 +318,7 @@ test("an open sheet goes with its page: going back, a wider screen, another comm
 
   // Signed out in another tab while More is open here. Coming back to this one refreshes the page, which finds the session gone.
   // Nothing is pressed in the sheet, because a refresh of the page's own can close it first.
-  await more.click();
-  await expect(sheet).toBeVisible();
+  await openMore(page);
   await page.context().clearCookies();
   await page.evaluate(() => window.dispatchEvent(new Event("focus")));
   await expect(page).toHaveURL(/\/sign-in/);
