@@ -3,7 +3,7 @@ import { useRef } from "react";
 import type { RefObject } from "react";
 import type { MemberReminder } from "@folkstead/contracts/member-reminders";
 import { Button, InlineError, SectionHeading } from "@folkstead/ui/controls";
-import { accessDenied, apiAction, communityPath, useAction } from "#platform/web";
+import { AccountSettingsLink, accessDenied, apiAction, communityPath, useAction } from "#platform/web";
 
 const titles = { "profile-photo": "Add a profile photo", "usual-times": "Review your usual times" };
 
@@ -44,7 +44,7 @@ function ReminderRow({ reminder, communityId, slug, onDismissed, onDenied }: {
   const title = titles[reminder.kind];
   const destination = reminder.kind === "profile-photo" ? (
     <Link to="/c/$slug/profile" params={{ slug }}>Edit profile</Link>
-  ) : <Link to="/account/usual-times">Open usual times</Link>;
+  ) : <AccountSettingsLink to="/account/usual-times">Open usual times</AccountSettingsLink>;
   return <li className="stack-tight">
     <h3>{title}</h3>
     <div className="row">

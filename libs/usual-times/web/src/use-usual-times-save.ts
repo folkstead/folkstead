@@ -5,7 +5,7 @@ import { communityTimeZoneSchema } from "@folkstead/contracts/community";
 import { api, ApiError, jsonPost, localZone, NoticeContext, useAction } from "#platform/web";
 
 export const usualTimesCopy = {
-  title: "When Are You Usually Free?",
+  title: "Usual Times",
   scope: "These times apply in all your communities.",
   privacy: "Organizers see how many members a time suits, never who.",
   availableToCall: "Where you show Available to call, the badge follows these times.",

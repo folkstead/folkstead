@@ -126,7 +126,7 @@ it("closes the community switcher when a link is chosen and moves focus to the n
     dashboard.click();
   });
   expect(container.querySelector("#community-switcher-menu")).toBeNull();
-  expect(container.querySelector("h1")?.textContent).toBe("Communities Dashboard");
+  expect(container.querySelector("h1")?.textContent).toBe("Your Week");
   expect(document.activeElement).toBe(container.querySelector("h1"));
   await interact(() => trigger.click());
   await interact(() => element('#community-switcher-menu a[href="/communities/dashboard"]', HTMLAnchorElement).click());

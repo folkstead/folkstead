@@ -131,10 +131,10 @@ function Switcher({ current }: { current: Community | undefined }) {
     </div>}
     <hr />
     <div className={"community-switcher-links" + rows}>
-      <Link to="/communities/dashboard" onClick={close} aria-label="Communities Dashboard" aria-describedby={replies > 0 ? repliesId : undefined}>
+      <Link to="/communities/dashboard" onClick={close} aria-label="Your Week" aria-describedby={replies > 0 ? repliesId : undefined}>
         <Icon name="dashboard" />
         <span className="community-switcher-row-text">
-          <span>Communities Dashboard</span>
+          <span>Your Week</span>
           {replies > 0 && <span className="meta" id={repliesId}>{repliesNeeded(replies)} across communities</span>}
         </span>
       </Link>

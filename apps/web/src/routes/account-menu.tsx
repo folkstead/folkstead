@@ -4,7 +4,7 @@ import { createPortal } from "react-dom";
 import { staffSessionSchema } from "@folkstead/contracts/chat-reports";
 import { accountSetupSchema } from "@folkstead/contracts/setup";
 import { legalPages } from "@folkstead/contracts/legal";
-import { api, setDisplayMode, useDisplayMode, useSignOut } from "#platform/web";
+import { AccountSettingsLink, api, setDisplayMode, useDisplayMode, useSignOut } from "#platform/web";
 import { useChangelogDialog } from "../changelog";
 import { DebugLinks, useDebugLinks } from "../debug-links";
 import { useDisclosure } from "../menu";
@@ -66,8 +66,8 @@ export function AccountMenu({ email, accountId, name, slug }: {
           {slug !== undefined && <Link to="/c/$slug/profile/view" params={{ slug }} activeOptions={{ exact: true }}
             onClick={() => setOpen(false)}>Profile</Link>}
           {setup?.accountId === accountId && setup.open && <Link to="/account/setup">Account Setup</Link>}
-          <Link to="/account/usual-times">Usual Times</Link>
-          <Link to="/account/notifications">Notifications</Link>
+          <AccountSettingsLink to="/account/usual-times">Usual Times</AccountSettingsLink>
+          <AccountSettingsLink to="/account/notifications">Notifications</AccountSettingsLink>
           <Link to="/account/sign-in">Sign-in Methods</Link>
           <Link to="/help">Help</Link>
           {Object.values(legalPages).map(({ path, title }) => <Link key={path} to={path}>{title}</Link>)}

@@ -31,7 +31,7 @@ function YourWeek({ week, retrying, onRetry }: { week: CommunitiesData["week"]; 
   const next = week && mergeWeek(week).meetups.slice(0, previewLength);
   return (
     <section className="featured-surface your-week" aria-labelledby={id}>
-      <SectionHeading link={<Link to="/communities/dashboard">Open dashboard</Link>}><h2 id={id}>Your Week</h2></SectionHeading>
+      <SectionHeading link={<Link to="/communities/dashboard">Open Your Week</Link>}><h2 id={id}>Your Week</h2></SectionHeading>
       {next?.length ? <AgendaPreview label="Next meetups" rows={next.map(agendaRow)} />
         : next ? <p className="hint">No upcoming meetups in your communities.</p>
           : <div className="row">

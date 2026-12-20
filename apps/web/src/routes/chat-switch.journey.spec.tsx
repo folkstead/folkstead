@@ -185,7 +185,7 @@ it("still counts open reports on Admin's page while Chat is off", async () => {
   expect(container.querySelector('nav[aria-label="Admin sections"] a[href$="/admin/reports"] .unread-count')?.textContent).toBe("1");
 });
 
-it("opens the Communities Dashboard when no community has Chat unread, as when every community has Chat off", async () => {
+it("opens the Your Week when no community has Chat unread, as when every community has Chat off", async () => {
   const fetcher = mockApi((path) => {
     if (path === "/api/me/communities/dashboard") return Response.json({ hasCommunities: true, upcoming: [], needsReply: [], unreadAnnouncements: [], unreadCommunityChat: [] });
     return new Response(null, { status: 404 });
