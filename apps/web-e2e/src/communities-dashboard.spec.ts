@@ -122,6 +122,10 @@ test("opens the private dashboard, recovers from failed refreshes and discards a
   await expect(link.locator(".community-mark .mark")).toHaveText("D");
   await expect(link.locator(".chip")).toHaveText("Organizing");
   await expect(link).toHaveAccessibleName(/^7:00.PM Garden planning Dashboard Garden Organizing$/);
+  const titleBox = await link.locator(".item-title").boundingBox();
+  const statusBox = await link.locator(".chip").boundingBox();
+  expect(titleBox && statusBox && titleBox.y + titleBox.height <= statusBox.y).toBe(true);
+  await expect(link.locator("time > small")).toHaveCSS("display", "inline-block");
   await expect(page.getByText("1 meetup coming up", { exact: true })).toBeVisible();
   await expect(link).toHaveAttribute("href", `/c/${slug}/meetups/${id}`);
   await link.press("Enter");
@@ -312,7 +316,7 @@ test("keeps the time gutter aligned and nothing sideways with long names, filter
     await expect(rows).toHaveCount(2);
     await expect(member.getByText("1 reply needed · 1 meetup coming up · unread in 1 community", { exact: true })).toBeVisible();
     const fits = () => member.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
-    const gutters = async () => new Set(await week.locator(".agenda-body").evaluateAll((bodies) => bodies.map((body) => body.getBoundingClientRect().x)));
+    const gutters = async () => new Set(await rows.locator(".item-title").evaluateAll((titles) => titles.map((title) => title.getBoundingClientRect().x)));
     expect(await gutters()).toHaveProperty("size", 1);
     expect(await fits()).toBe(true);
     await expect(week.locator(".calendar-tile")).toHaveCount(0);

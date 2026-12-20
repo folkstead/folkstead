@@ -27,7 +27,7 @@ export interface AgendaRow {
   chip?: ReactNode;
 }
 
-/** The time as the viewer writes it, with AM or PM on a line of its own so the digits line up. */
+/** The time as the viewer writes it, with a separately styled day period when the locale uses one. */
 function ClockTime({ at, zone }: { at: string; zone: string }) {
   const parts = new Intl.DateTimeFormat(undefined, { timeZone: zone, hour: "numeric", minute: "2-digit" }).formatToParts(Date.parse(at));
   return (

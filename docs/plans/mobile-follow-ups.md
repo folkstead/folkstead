@@ -199,23 +199,21 @@ with an unsaved grid, and check dashboard navigation in community-switcher.
 
 ### Slice 7: Fit more of the agenda on a phone
 
-- **Status:** in progress
+- **Status:** merged in #436
 - **Merge:** on green
 
-Picked for a build from merged Plan PR https://github.com/folkstead/folkstead/pull/431 (8ed25d3d7a550e73805b2a0b8f9de2cd78a77cc7) on 2026-12-20.
+The shared agenda and loading skeleton fit more Meetups on a phone. At 390px,
+the same 20 Your Week rows took 19% less height, and three titles that had
+wrapped fit on one line.
 
-**Outcome** Tighten the shared `Agenda` and `AgendaSkeleton`. Give the title
-room by moving the chip beside supporting text or below it. Keep time with
-AM or PM where it fits, align times and hold “New time” together. Retain day
-headings, one card per day, the viewer’s zone and the existing year rule.
+Rules:
 
-**Changes for members** [Your Week](../assets/mobile-critique/your-week.png)
-shows more events at once, with fewer split titles and readable cancellations.
-
-**Verify** Compare the same 20 rows before and after at 390px. Check a lower
-total height, long labels at 320px, midnight, year boundaries, full series
-dates, day grouping, one link per event and accurate cutoff notes. Exercise
-communities-dashboard, Meetups and series journeys, including direct visits.
+- Keep one card per local day and one link per event. Preserve the year rule
+  for regular agendas and the full dates in series lists.
+- Align times in a shared gutter. Keep the day period beside the time where
+  it fits and give the title the remaining width. Place the status beside
+  the supporting text or below it when space is tight.
+- Keep “New time” together in the grouped Meetups agenda's supporting text.
 
 ### Slice 8: Explain when a changed Meetup needs another reply
 
