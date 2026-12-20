@@ -20,7 +20,7 @@ export function AppearancePreview({ community, theme }: { community: Community; 
         <Segmented label="Preview mode" value={mode} options={previewModes} onChange={setChosenMode} />
       </div>
       <aside className="preview appearance-sample" aria-labelledby={headingId} data-theme={theme} data-mode={mode}>
-        <div className="masthead appearance-sample-identity">
+        <div className="appearance-sample-identity">
           <CommunityMark name={community.name} logo={communityLogo(community)} />
           <div>
             <h3 className="display">{community.name}</h3>

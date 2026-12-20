@@ -2,4 +2,4 @@
 // the review of reports about messages, which stays open while Chat is off. The app loads `#community-admin/web/shell`
 // at start, which registers the routes.
 export { ReportDetailView, ReportList, staffOutcomes } from "./report-review";
-export { SettingsSave, useSettingsSave } from "./community-settings";
+export { SettingsSaveBar, useSettingsSave } from "./community-settings";

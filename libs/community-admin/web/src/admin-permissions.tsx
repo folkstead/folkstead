@@ -43,7 +43,7 @@ export function AdminPermissionsPanel({ community, setNotice }: { community: Com
     }, "We couldn’t save admin permissions. Review the current settings and try again.");
   }
 
-  return <section id="admin-permissions-panel" className="panel form-stack" aria-labelledby="admin-permissions-heading">
+  return <section id="admin-permissions-panel" className="form-stack border-t border-border pt-4" aria-labelledby="admin-permissions-heading">
     <SectionHeading><h2 id="admin-permissions-heading">Admin Permissions</h2></SectionHeading>
     <p className="hint">These choices apply to every admin in {community.name}. Only you can change them or appoint admins.</p>
     <fieldset className="theme-field admin-permission-options" aria-label="Admin permissions"

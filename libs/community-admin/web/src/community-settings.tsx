@@ -1,5 +1,5 @@
 import { Link, useRouter } from "@tanstack/react-router";
-import { useContext, useState } from "react";
+import { useContext, useId, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { z } from "zod";
 import type { ZodType } from "zod";
@@ -8,8 +8,8 @@ import type { ChatHistoryAccess, Community, CommunityDetails } from "@folkstead/
 import { celebrationSettingsSchema } from "#profile-dates/contracts";
 import type { CelebrationSettings } from "#profile-dates/contracts";
 import { Button, Field, InlineError, PageHeader, SectionHeading } from "@folkstead/ui/controls";
-import { Tray } from "@folkstead/ui/tray";
-import { api, ApiError, communityLogo, CommunityMark, communityPath, jsonPost, NoticeContext, timeZoneChoices, useAction, usableTimeZone } from "#platform/web";
+import { SaveBar, UnsavedChangesGuard } from "@folkstead/ui/unsaved-changes";
+import { api, ApiError, communityLogo, CommunityMark, communityPath, jsonPost, NoticeContext, sameTimeZone, timeZoneCity, TimeZoneSheet, useAction, usableTimeZone } from "#platform/web";
 import { AppearancePreview } from "./appearance-preview";
 import { invalidLogo, logoHint, logoTypes, ThemePicker, uploadCommunityLogo, validLogo } from "#communities/web";
 
@@ -50,7 +50,12 @@ export function useSettingsSave(path: string, savedMessage: string, discard: () 
     });
   }
 
-  return { ...action, save, reload, conflict };
+  function discardDraft() {
+    discard();
+    action.setStatus({ message: "", fields: {} });
+  }
+
+  return { ...action, save, reload, conflict, discardDraft };
 }
 
 export function SettingsSaveFeedback({ pending, conflict, reload, status, reloadLabel = "Discard draft and reload" }: Pick<
@@ -65,15 +70,19 @@ export function SettingsSaveFeedback({ pending, conflict, reload, status, reload
   </>;
 }
 
-export function SettingsSave({ changed, label = "Save changes", tray = false, ...action }: ReturnType<typeof useSettingsSave> & {
-  changed: boolean;
-  label?: string;
-  tray?: boolean;
-}) {
-  const submit = <Button type="submit" pending={action.pending} disabled={action.conflict || !changed}>{label}</Button>;
+export function SettingsSave({ changed, label = "Save changes", ...action }: ReturnType<typeof useSettingsSave> & { changed: boolean; label?: string }) {
   return <>
     <SettingsSaveFeedback {...action} />
-    {tray ? <Tray label={label} className="save-bar"><div className="row justify-end">{submit}</div></Tray> : <div>{submit}</div>}
+    <div><Button type="submit" pending={action.pending} disabled={action.conflict || !changed}>{label}</Button></div>
+  </>;
+}
+
+export function SettingsSaveBar({ changed, action }: { changed: boolean; action: ReturnType<typeof useSettingsSave> }) {
+  return <>
+    <SaveBar dirty={changed} pending={action.pending} saveDisabled={action.conflict || !changed} onDiscard={action.discardDraft}>
+      {(action.conflict || action.status.message) && <SettingsSaveFeedback {...action} />}
+    </SaveBar>
+    <UnsavedChangesGuard when={changed || action.pending} />
   </>;
 }
 
@@ -92,7 +101,7 @@ export function AppearancePage({ community }: { community: Community }) {
           setDraft({ expectedTheme: draft?.expectedTheme ?? community.theme, theme: selected });
         }} />
         <p className="hint">Each theme has a light and a dark version. Members see the one that matches their own display mode.</p>
-        <SettingsSave {...action} tray changed={!!draft && draft.theme !== draft.expectedTheme} />
+        <SettingsSaveBar action={action} changed={!!draft && draft.theme !== draft.expectedTheme} />
       </form>
       <AppearancePreview community={community} theme={theme} />
     </div>
@@ -106,7 +115,7 @@ export function ChatHistoryForm({ community, chatHistory }: { community: Communi
   const value = draft?.value ?? chatHistory;
   const action = useSettingsSave(communityPath(community.id) + "/settings/chat-history", "Chat history setting saved.", () => setDraft(undefined), chatHistorySettingSchema);
   const changed = !!draft && draft.value !== draft.expected;
-  return <form className="panel form-stack" aria-labelledby="chat-history-heading" aria-busy={action.pending} data-release-editing={changed || action.pending || undefined} onSubmit={(event) => {
+  return <form className="form-stack border-t border-border pt-4" aria-labelledby="chat-history-heading" aria-busy={action.pending} data-release-editing={changed || action.pending || undefined} onSubmit={(event) => {
     event.preventDefault();
     if (draft && changed) action.save({ chatHistory: draft.value, expectedChatHistory: draft.expected });
   }}>
@@ -184,28 +193,38 @@ export function MilestoneCelebrationsForm({ community, settings }: { community: 
     }} />
     {noFields && <p className="hint">Add a full date under Profile Fields to celebrate it.</p>}
     <p>Changing the date clears members’ choices for the old one.</p>
-    <SettingsSave {...action} tray changed={changed} />
+    <SettingsSaveBar action={action} changed={changed} />
   </form>;
 }
 
 export function TimeZoneForm({ community }: { community: Community }) {
   const [draft, setDraft] = useState<{ expected: string; value: string }>();
-  const value = draft?.value ?? usableTimeZone(community.timeZone);
+  const [open, setOpen] = useState(false);
+  const sheetId = useId();
+  const opener = useRef<HTMLButtonElement>(null);
+  const saved = usableTimeZone(community.timeZone);
+  const value = draft?.value ?? saved;
   const action = useSettingsSave(communityPath(community.id) + "/settings/time-zone", "Community time zone saved.", () => setDraft(undefined));
-  const changed = !!draft && draft.value !== usableTimeZone(draft.expected);
-  return <form className="panel form-stack" aria-labelledby="time-zone-heading" aria-busy={action.pending} data-release-editing={changed || action.pending || undefined} onSubmit={(event) => {
-    event.preventDefault();
-    if (draft && changed) action.save({ timeZone: draft.value, expectedTimeZone: draft.expected });
-  }}>
-    <SectionHeading><h2 id="time-zone-heading">Time Zone</h2></SectionHeading>
-    <Field as="select" label="Community time zone" hint="Decides when a day starts for Chat’s scheduled posts, and is the starting zone for new Meetups."
-      error={action.status.fields.timeZone?.[0]} controlProps={{
-        name: "timeZone", value, disabled: action.pending,
-        onChange: (event) => setDraft({ expected: draft?.expected ?? community.timeZone, value: event.target.value }),
-        children: timeZoneChoices(community.timeZone).map((zone) => <option key={zone} value={zone}>{zone}</option>),
-      }} />
-    <SettingsSave {...action} changed={changed} />
-  </form>;
+  const changed = !!draft && !sameTimeZone(draft.value, draft.expected);
+  return <>
+    <form className="form-stack border-t border-border pt-4" aria-labelledby="time-zone-heading" aria-busy={action.pending} data-release-editing={changed || action.pending || undefined} onSubmit={(event) => {
+      event.preventDefault();
+      if (draft && changed) action.save({ timeZone: draft.value, expectedTimeZone: draft.expected });
+    }}>
+      <SectionHeading><h2 id="time-zone-heading">Time Zone</h2></SectionHeading>
+      <div><Button ref={opener} type="button" variant="secondary" aria-haspopup="dialog" aria-expanded={open} aria-controls={open ? sheetId : undefined}
+        aria-describedby="community-time-zone-hint" disabled={action.pending || action.conflict} onClick={() => setOpen(true)}>Community time zone: {timeZoneCity(value)}</Button></div>
+      <p id="community-time-zone-hint" className="hint">Decides when a day starts for Chat’s scheduled posts, and is the starting zone for new Meetups.</p>
+      <InlineError>{action.status.fields.timeZone?.[0]}</InlineError>
+      <SettingsSave {...action} changed={changed} />
+    </form>
+    {open && <TimeZoneSheet id={sheetId} opener={opener} communityZone={saved} savedZone={saved} value={value}
+      onClose={() => setOpen(false)} onChoose={(zone) => {
+        const expected = draft?.expected ?? community.timeZone;
+        setDraft(sameTimeZone(zone, expected) ? undefined : { expected, value: zone });
+        setOpen(false);
+      }} />}
+  </>;
 }
 
 export function CommunityDetailsPage({ community }: { community: Community }) {
@@ -233,7 +252,8 @@ export function CommunityDetailsPage({ community }: { community: Community }) {
   return <>
     <PageHeader plain eyebrow={community.name} title="Community Details" />
     <div className="layout">
-      <form className="panel form-stack" aria-label="Community Details" aria-busy={action.pending} data-release-editing={changed || action.pending || undefined} onSubmit={save}>
+      <form className="form-stack" aria-label="Community Details" aria-busy={action.pending} data-release-editing={changed || action.pending || undefined} onSubmit={save}>
+        <SectionHeading><h2>Name and Guidelines</h2></SectionHeading>
         <Field label="Community name" hint="Changing the name keeps your existing community link." error={action.status.fields.name?.[0]}
           controlProps={{ name: "name", value: details.name, disabled: action.pending, required: true, maxLength: 70, onChange: (event) => update("name", event.target.value) }} />
         <Field as="textarea" label="Community purpose" error={action.status.fields.purpose?.[0]}
@@ -242,7 +262,7 @@ export function CommunityDetailsPage({ community }: { community: Community }) {
           controlProps={{ name: "guidelines", value: details.guidelines, disabled: action.pending, required: true, maxLength: 1_000, onChange: (event) => update("guidelines", event.target.value) }} />
         <SettingsSave {...action} changed={changed} />
       </form>
-      <div className="stack">
+      <div className="stack max-[620px]:border-t max-[620px]:border-border max-[620px]:pt-4">
         <CommunityLogoForm community={community} />
         <TimeZoneForm community={community} />
       </div>
@@ -295,7 +315,7 @@ function CommunityLogoForm({ community }: { community: Community }) {
     });
   }
 
-  return <form className="panel form-stack" aria-label="Community Logo" aria-busy={pending} data-release-editing={!!selection || pending || undefined} onSubmit={save}>
+  return <form className="form-stack" aria-label="Community Logo" aria-busy={pending} data-release-editing={!!selection || pending || undefined} onSubmit={save}>
     <SectionHeading><h2>Community Logo</h2></SectionHeading>
     <div className="logo-current">
       <CommunityMark name={community.name} logo={communityLogo(community)} />

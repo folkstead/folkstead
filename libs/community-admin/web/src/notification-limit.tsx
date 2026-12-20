@@ -21,7 +21,7 @@ export function NotificationLimit({ communityId, name }: { communityId: string; 
     }, "We couldn’t save the notification detail. Try again.");
   }
 
-  return <section className="panel form-stack" aria-labelledby="notification-limit" aria-busy={busy || undefined}>
+  return <section className="form-stack" aria-labelledby="notification-limit" aria-busy={busy || undefined}>
     <div className="notification-pair"><SectionHeading><h2 id="notification-limit">Notification Detail</h2></SectionHeading>
       <div className="notification-status">{busy && <Spinner label="Updating notification detail" />}</div>
     </div>

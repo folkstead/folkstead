@@ -82,7 +82,7 @@ export async function loadFeature(communityId: string, featureId: string, signal
 
 export function SingleFeaturePage({ community, feature }: { community: Community; feature: Awaited<ReturnType<typeof loadFeature>> }) {
   const { record, mode, ancestorOff, ancestorLocked, locked, needs, dailyTips, dailyRoundup } = feature;
-  const page = <FeaturePage key={record.id} community={community} record={record} mode={mode} {...(ancestorOff ? { ancestorOff } : {})} {...(ancestorLocked ? { ancestorLocked } : {})} {...(locked ? { locked } : {})} {...(needs ? { needs } : {})} />;
+  const page = <FeaturePage key={record.id} community={community} record={record} mode={mode} inlineSave={!!(dailyTips || dailyRoundup)} {...(ancestorOff ? { ancestorOff } : {})} {...(ancestorLocked ? { ancestorLocked } : {})} {...(locked ? { locked } : {})} {...(needs ? { needs } : {})} />;
   return <AdminSection slug={community.slug} parent={{ label: "Features", link: <Link to="/c/$slug/admin/features" params={{ slug: community.slug }} /> }}>
     {dailyTips || dailyRoundup ? <div className="stack">
       {page}

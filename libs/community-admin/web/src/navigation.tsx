@@ -7,7 +7,7 @@ import type { AreaCommunity } from "@folkstead/contracts/areas";
 import type { Community } from "@folkstead/contracts/community";
 import { MoveControls, PageHeader, SectionHeading } from "@folkstead/ui/controls";
 import { communityPath } from "#platform/web";
-import { SettingsSave, useSettingsSave } from "./community-settings";
+import { SettingsSaveBar, useSettingsSave } from "./community-settings";
 
 const pointerSensors = [PointerSensor];
 
@@ -136,7 +136,7 @@ export function NavigationPage({ community }: { community: Community }) {
           </ol>
         </DragDropProvider>
         <p className="hint">Drag a tab by its handle, or use the Move buttons. The first three tabs go on the phone bar and the rest under More.</p>
-        <SettingsSave {...action} tray changed={changed} />
+        <SettingsSaveBar action={action} changed={changed} />
         <p className="sr-only" role="status">{announcement}</p>
       </form>
       <NavigationPreview tabs={memberTabs(community, order)} />

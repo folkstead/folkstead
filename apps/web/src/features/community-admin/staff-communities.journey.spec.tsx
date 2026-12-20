@@ -73,7 +73,7 @@ it("saves a plan and a feature change with the values it was showing, then shows
   expect(container.querySelector("main a.back-link")?.textContent).toBe("Back to Staff Communities");
   expect(container.textContent).toContain("Available to this community.");
   expect(container.textContent).toContain("No changes yet.");
-  expect(button("Save changes")?.disabled).toBe(true);
+  expect(button("Save changes") ?? null).toBeNull();
   const feature = element("select[name=members-directory]", HTMLSelectElement);
   expect(container.querySelector("label[for='" + feature.id + "']")?.textContent).toBe("Members Directory");
   expect(Array.from(feature.options, (option) => option.textContent)).toEqual(["Follow plan", "Available", "Not available"]);
@@ -111,6 +111,7 @@ it("shows the shared conflict message, and Discard draft and reload brings the l
   expect(container.textContent).toContain("These settings changed while you were editing.");
   expect(button("Save changes")?.disabled).toBe(true);
   await interact(() => button("Discard draft and reload")?.click());
+  expect(button("Save changes")).toBeUndefined();
   expect(container.textContent).not.toContain("These settings changed while you were editing.");
   expect(element("select[name=members-directory]", HTMLSelectElement).value).toBe("unavailable");
   expect(element("select[name=plan]", HTMLSelectElement).value).toBe("plus");

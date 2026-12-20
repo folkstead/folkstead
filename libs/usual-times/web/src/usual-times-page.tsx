@@ -2,7 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import type { SelfUsualTimes } from "#usual-times/contracts";
 import { Button, InlineError, PageHeader } from "@folkstead/ui/controls";
-import { Tray } from "@folkstead/ui/tray";
+import { SaveBar, UnsavedChangesGuard } from "@folkstead/ui/unsaved-changes";
 import { sameUsualTimes, UsualTimesGrid } from "./usual-times-grid";
 import { usualTimesCopy, useSaveUsualTimes } from "./use-usual-times-save";
 
@@ -27,9 +27,17 @@ export function UsualTimesPage({ initial, onSignedOut }: { initial: SelfUsualTim
           <p className="hint">{usualTimesCopy.availableToCall}</p>
         </div>
         <UsualTimesGrid value={draft} onChange={setDraft} disabled={writes.pending} />
-        <InlineError>{writes.error}</InlineError>
-        <Tray label="Save times" className="save-bar"><div className="row justify-end"><Button type="submit" disabled={writes.pending}>Save times</Button></div></Tray>
+        {!changed && <div className="stack-tight">
+          <InlineError>{writes.error}</InlineError>
+          <Button type="submit" pending={writes.pending}>{saved.length ? "Confirm times" : "Save times"}</Button>
+        </div>}
+        <SaveBar dirty={changed} pending={changed && writes.pending}
+          saveLabel={changed || !saved.length ? "Save times" : "Confirm times"}
+          onDiscard={() => { setDraft(saved); writes.clearError(); }}>
+          {changed && writes.error && <InlineError>{writes.error}</InlineError>}
+        </SaveBar>
       </form>
+      <UnsavedChangesGuard when={changed || writes.pending} />
     </>
   );
 }

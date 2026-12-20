@@ -73,7 +73,7 @@ it("previews a theme in light and dark without saving or changing the display mo
   expect(sample().dataset.mode).toBe("dark");
   expect(document.documentElement.dataset.mode).toBe(pageMode);
   expect(localStorage.getItem("folkstead.display-mode")).toBeNull();
-  expect(button("Save changes")?.disabled).toBe(true);
+  expect(button("Save changes") ?? null).toBeNull();
   expect(fetcher.mock.calls.every(([, options]) => (options?.method ?? "GET") === "GET")).toBe(true);
   await interact(() => element('input[value="ink"]', HTMLInputElement).click());
   expect(sample().dataset.theme).toBe("ink");
@@ -182,11 +182,11 @@ it("gives Admin pages a breadcrumb link with a decorative chevron", async () => 
 it("points to Features for direct messages and photos, and no longer holds their forms", async () => {
   mockAdmin();
   await visit("/c/sunday-table/admin/privacy-and-access");
-  const panel = Array.from(container.querySelectorAll("section.panel")).find((section) => section.querySelector("h2")?.textContent === "Direct Messages and Photos");
+  const panel = Array.from(container.querySelectorAll("section")).find((section) => section.querySelector("h2")?.textContent === "Direct Messages and Photos");
   expect(panel?.querySelector("p")?.textContent).toBe("Choose whether members can send direct messages and photos under Features.");
   expect(panel?.querySelector("a")?.textContent).toBe("Features");
   expect(panel?.querySelector("a")?.getAttribute("href")).toBe("/c/sunday-table/admin/features");
-  const formPanels = Array.from(container.querySelectorAll("form"), (form) => form.closest(".panel")?.querySelector("h2")?.textContent);
+  const formPanels = Array.from(container.querySelectorAll("form"), (form) => (form.querySelector("h2") ?? form.closest("section")?.querySelector("h2"))?.textContent);
   expect(formPanels).toEqual(["Daily Check-ins", "Chat History"]);
   expect(container.querySelector("input[name=directMessages], input[name=chatPhotos], input[name=directMessagePhotos]")).toBeNull();
 });

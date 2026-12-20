@@ -91,25 +91,25 @@ export function PrivacyAndAccessPage({ community, chatHistory }: { community: Co
     <div className="stack privacy-access">
       {community.membership.role === "owner" && <NotificationLimit key={community.id} communityId={community.id} name={community.name} />}
       {community.membership.role === "owner" && <DailyCheckInSettings key={`check-ins-${community.id}`} communityId={community.id} />}
-      <section className="panel admin-prose">
+      <section className="admin-prose border-t border-border pt-4">
         <SectionHeading><h2>Joining the Community</h2></SectionHeading>
         <p>Membership is invite-only. People with a valid invitation can read the community name, purpose, and guidelines once they meet its joining requirements.</p>
         {community.membership.role === "owner" && community.emailPolicy && <EmailPolicyForm community={community} emailPolicy={community.emailPolicy} />}
         <p><Link to="/c/$slug/admin/members-and-invitations" params={{ slug }}>Members &amp; Invitations</Link></p>
       </section>
-      <section className="panel admin-prose">
+      <section className="admin-prose border-t border-border pt-4">
         <SectionHeading><h2>Community Visibility</h2></SectionHeading>
         <p>Only active members can see community content and member profiles.</p>
         <p>Suspending a membership blocks that person’s access and hides their shared profile. Restoring access resumes any sharing choices that are still saved and permitted. Dates other members shared with this person through Selected Members are withdrawn and must be shared again.</p>
         <p><Link to="/c/$slug/admin/members-and-invitations" params={{ slug }}>Manage Member Access</Link></p>
       </section>
       {chatHistory && <ChatHistoryForm community={community} chatHistory={chatHistory} />}
-      <section className="panel admin-prose">
+      <section className="admin-prose border-t border-border pt-4">
         <SectionHeading><h2>Direct Messages and Photos</h2></SectionHeading>
         <p>Choose whether members can send direct messages and photos under Features.</p>
         <p><Link to="/c/$slug/admin/features" params={{ slug }}>Features</Link></p>
       </section>
-      <section className="panel admin-prose">
+      <section className="admin-prose border-t border-border pt-4">
         <SectionHeading><h2>Profile Fields</h2></SectionHeading>
         <p>Dates are private by default, including from community owners. Members can share an individual date with members they select or with all Community Members, when the field allows it. Only the member can see who they selected.</p>
         <p>Saving Only Me or archiving a field clears its existing sharing choices and keeps saved dates private. Removing an audience from a date field clears the choices that used it. If you allow sharing again, members can choose to share that date again.</p>

@@ -543,13 +543,14 @@ times and save from the tray; reload and both are kept.
 - **Depends on:** Slice 4
 - **Merge:** on green
 
-Admin groups its destinations under section labels. Single settings forms use a shared save tray, and the Appearance sample displays
+Admin groups its destinations under section labels. Single settings forms use the shared save bar with Discard and a navigation guard. The Appearance sample displays
 a masthead and Meetup date tile in the selected mode. Help, Notifications, and invitation content wraps at narrow widths with enlarged text.
 
 Rules:
 
 - Keep the icon tile and chevron on Admin setting links. Give each group a section label.
-- Use one save tray for a single settings form. Keep saves beside their fields when several independent forms share the page.
+- Use the shared save bar and navigation guard for a single settings form. Keep saves beside their fields when several independent forms share the page.
+- Choose a community time zone in `TimeZoneSheet`. Name the zone by city and send the original stored zone as the expected value.
 - The Appearance sample scopes the draft palette and mode to itself. Its sample controls stay out of the tab order.
 - Put sign-in feedback beside the password. Keep the original field order, autocomplete, and account and invitation access rules.
 

@@ -6,7 +6,7 @@ import type { CommunityHelpQuestion, CommunityHelpSettings } from "@folkstead/co
 import type { Community } from "@folkstead/contracts/community";
 import { Button, Field, MoveControls, PageHeader } from "@folkstead/ui/controls";
 import { communityPath } from "#platform/web";
-import { SettingsSave, useSettingsSave } from "./community-settings";
+import { SettingsSaveBar, useSettingsSave } from "./community-settings";
 
 const addButtonId = "add-help-question";
 const questionInputId = (id: string) => "help-question-input-" + id;
@@ -101,7 +101,7 @@ export function HelpQuestionsPage({ community, initial }: { community: Community
         <div><Button id={addButtonId} type="button" variant="secondary" disabled={locked || questions.length >= communityHelpQuestionLimit} onClick={add}>Add question</Button></div>
         <p className="hint">{questions.length} of {communityHelpQuestionLimit} questions</p>
       </div>
-      <SettingsSave {...action} tray changed={changed} />
+      <SettingsSaveBar action={action} changed={changed} />
       <p className="sr-only" role="status">{announcement}</p>
     </form>
   </>;

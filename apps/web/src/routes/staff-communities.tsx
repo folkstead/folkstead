@@ -5,7 +5,7 @@ import type { FeatureAvailability } from "@folkstead/contracts/features";
 import { staffCommunityDetailSchema, staffCommunityListSchema } from "@folkstead/contracts/staff-communities";
 import type { StaffCommunityChange, StaffCommunityDetail, StaffCommunityList } from "@folkstead/contracts/staff-communities";
 import { Field, PageHeader, SectionHeading } from "@folkstead/ui/controls";
-import { SettingsSave, useSettingsSave } from "#community-admin/web";
+import { SettingsSaveBar, useSettingsSave } from "#community-admin/web";
 import { api, routeResourceError } from "#platform/web";
 
 /*
@@ -93,7 +93,7 @@ export function StaffCommunityPage({ detail }: { detail: StaffCommunityDetail })
             }} />)}
         </div>
       </fieldset>
-      <SettingsSave {...action} tray changed={changed} />
+      <SettingsSaveBar action={action} changed={changed} />
     </form>
     <section className="stack" aria-labelledby="staff-community-changes">
       <SectionHeading><h2 id="staff-community-changes">Recent Changes</h2></SectionHeading>

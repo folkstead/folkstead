@@ -52,8 +52,12 @@ test("sign-in keeps the password and error visible in a short phone viewport", a
   await password.press("Enter");
   const error = page.getByRole("alert");
   await expect(error).toBeVisible();
-  await expect(password).toBeInViewport();
-  await expect(error).toBeInViewport();
+  await expect(password).toBeInViewport({ ratio: 1 });
+  await expect(error).toBeInViewport({ ratio: 1 });
+  const header = await page.getByRole("banner").boundingBox();
+  const field = await password.boundingBox();
+  if (!header || !field) throw new Error("Expected the header and password field");
+  expect(field.y).toBeGreaterThanOrEqual(header.y + header.height);
 });
 
 test("a verified owner invites a member who joins and persists a conversation", async ({ page, browser }) => {

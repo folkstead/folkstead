@@ -54,7 +54,7 @@ async function click(name: string) {
 const rows = () => Array.from(container.querySelectorAll("ol.navigation-list > li"));
 const labels = () => rows().map((row) => row.querySelector(".navigation-name")?.textContent);
 const placementOf = (label: string) => rows().find((row) => row.querySelector(".navigation-name")?.textContent === label)?.querySelector(".navigation-placement")?.textContent;
-const status = () => container.querySelector("[role=status]")?.textContent;
+const status = () => container.querySelector(".sr-only[role=status]")?.textContent;
 const preview = () => container.querySelector("section[aria-labelledby]")?.textContent ?? "";
 const patches = () => fetcher.mock.calls.filter(([, init]) => init?.method === "PATCH").map(([target, init]) => ({
   target, body: typeof init?.body === "string" ? JSON.parse(init.body) as unknown : undefined,
@@ -77,7 +77,7 @@ describe("Navigation page", () => {
     expect(rows()[6]?.textContent).toContain("Always last");
     expect(rows()[0]?.querySelector("button")).toBeNull();
     expect(rows()[6]?.querySelector("button")).toBeNull();
-    expect(container.querySelector<HTMLButtonElement>("button[type=submit]")?.disabled).toBe(true);
+    expect(container.querySelector("button[type=submit]")).toBeNull();
   });
 
   it("honours the stored order on load", async () => {
@@ -113,7 +113,7 @@ describe("Navigation page", () => {
     expect(preview()).toContain("Under More: Chat, Members, Profile, Help.");
     await click("Move Discussions down");
     expect(labels()).toEqual(["Home", "Meetups", "Chat", "Discussions", "Members", "Profile", "Admin"]);
-    expect(container.querySelector<HTMLButtonElement>("button[type=submit]")?.disabled).toBe(true);
+    expect(container.querySelector("button[type=submit]")).toBeNull();
   });
 
   it("disables Move up on the first movable tab and Move down on the last", async () => {
