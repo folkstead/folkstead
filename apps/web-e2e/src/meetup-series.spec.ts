@@ -264,9 +264,10 @@ test("organizers review one date and following edits with replies and cancellati
     await page.getByRole("radio", { name: "This and following meetups" }).check();
     const field = page.getByLabel("Date and time");
     const original = new Date(await field.inputValue() + ":00.000Z");
-    const changed = new Date(original.getTime() + 60 * 60_000).toISOString().slice(0, 16);
-    const end = new Date(original.getTime() + 7 * 86_400_000).toISOString().slice(0, 10);
-    await field.fill(changed);
+    // From the changed time, because an hour later can be the next day.
+    const changed = new Date(original.getTime() + 60 * 60_000);
+    const end = new Date(changed.getTime() + 7 * 86_400_000).toISOString().slice(0, 10);
+    await field.fill(changed.toISOString().slice(0, 16));
     await page.getByLabel("Series ends").selectOption("date");
     await page.getByLabel("End date").fill(end);
     await page.getByRole("button", { name: "Review changes" }).click();
