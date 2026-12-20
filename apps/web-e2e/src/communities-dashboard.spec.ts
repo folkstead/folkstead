@@ -316,7 +316,7 @@ test("keeps the time gutter aligned and nothing sideways with long names, filter
     await expect(rows).toHaveCount(2);
     await expect(member.getByText("1 reply needed · 1 meetup coming up · unread in 1 community", { exact: true })).toBeVisible();
     const fits = () => member.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
-    const gutters = async () => new Set(await week.locator(".agenda-body").evaluateAll((bodies) => bodies.map((body) => body.getBoundingClientRect().x)));
+    const gutters = async () => new Set(await rows.locator(".item-title").evaluateAll((titles) => titles.map((title) => title.getBoundingClientRect().x)));
     expect(await gutters()).toHaveProperty("size", 1);
     expect(await fits()).toBe(true);
     await expect(week.locator(".calendar-tile")).toHaveCount(0);
