@@ -139,7 +139,7 @@ test("Home shows a reschedule only to members who replied, and dismissal agrees 
     // Replying again updates the card on both surfaces.
     await eligible.goto(home);
     await updates.getByRole("link", { name: /^(?:RSVP|Reply) again/ }).press("Enter");
-    await expect(eligible.getByRole("heading", { name: walkTitle, exact: true })).toBeVisible();
+    await expect(eligible.getByRole("heading", { name: walkTitle, exact: true, level: 1 })).toBeVisible();
     await eligible.getByRole("button", { name: "Yes", exact: true }).click();
     await expect(eligible.getByText("You’re going", { exact: true })).toBeVisible();
     await eligible.goto(home);
