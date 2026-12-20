@@ -26,7 +26,10 @@ case ${1:-} in
   sync)
     # An absent data volume must fail before sync can remove any remote files.
     test -s /var/lib/folkstead/folkstead.sqlite
-    [[ -d /var/lib/folkstead/account-deletions ]] || deletion_error
+    [[ -d /var/lib/folkstead/account-deletions && ! -L /var/lib/folkstead/account-deletions ]] || deletion_error
+    [[ -f /var/lib/folkstead/account-deletions/.ledger-v1 && ! -L /var/lib/folkstead/account-deletions/.ledger-v1 ]] || deletion_error
+    IFS= read -r version < /var/lib/folkstead/account-deletions/.ledger-v1 || deletion_error
+    [[ $version == "$manifest_version" ]] || deletion_error
     (
       cd /var/lib/folkstead
       printf '%s\n' "$manifest_version"
@@ -54,6 +57,9 @@ case ${1:-} in
         deletion_error
       fi
     fi
+    mkdir -p -m 2770 -- "$2/account-deletions"
+    chmod 2770 -- "$2/account-deletions"
+    printf '%s\n' "$manifest_version" > "$2/account-deletions/.ledger-v1"
     "${rclone[@]}" copy "$bucket/files" "$2" "${photos[@]}"
     ;;
   *) exit 2 ;;

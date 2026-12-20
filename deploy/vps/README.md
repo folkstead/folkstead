@@ -432,8 +432,8 @@ mode `0660` for the `folkstead-data` group.
    secret store for recovery. Litestream needs object deletes for retention.
 3. In the bucket's **Settings → Object Lifecycle Rules**, add a rule with the
    prefix `deleted/` and **Delete objects after 30 days**. Litestream maintains
-   the database chain in `database/` itself. Leave `database/` and `files/`
-   outside this expiry rule.
+   the database chain in `database/` itself. Leave `database/`, `files/`,
+   `account-deletions/`, and `account-deletions.sha256` outside this expiry rule.
 4. In the operator's Healthchecks.io project, add three checks with the simple
    schedule below, connect the operator's email integration, and copy their
    UUID ping URLs. Each unit reports success only after its job passes and
@@ -625,9 +625,17 @@ receipts through the last successful receipt copy.
    re-enable the timers and resume Promote. Remove verified obsolete recovery
    staging directories under `/var/lib/folkstead-restore` once no job uses them.
 
-After upgrading to the release that introduces account deletion, reinstall
-the backup scripts with `sudo bash deploy/vps/install-backup.sh` from the
-matching checkout. With the new release running, start
+Before first starting the account deletion release on an **existing live
+database that predates account deletion**, initialize the empty ledger once:
+
+```bash
+sudo install -d -o folkstead -g folkstead-data -m 2770 /var/lib/folkstead/account-deletions
+sudo -u folkstead bash -c 'umask 0007; set -o noclobber; printf "Folkstead account deletions v1\n" > /var/lib/folkstead/account-deletions/.ledger-v1'
+```
+
+For a restore, use the verified ledger that the restore script stages. Install
+the upgraded backup scripts with `sudo bash deploy/vps/install-backup.sh` from
+the matching checkout. With the new release running, start
 `folkstead-file-backup.service` to publish the first manifest. Once it succeeds,
 start `folkstead-restore-check.service` and confirm the drill passed before
 enabling public deletion.

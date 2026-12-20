@@ -58,8 +58,9 @@ transient=
 if [[ $mode == recover ]]; then
   # Preserve receipts that were committed on this machine after its last R2 file backup.
   # The recovery runbook stops the app before staging data, so this tree is stable.
-  if [[ -d /var/lib/folkstead/account-deletions ]]; then
-    install -d -m 0770 "$data/account-deletions"
+  [[ ! -L /var/lib/folkstead/account-deletions ]] || die 'unexpected local account deletion ledger link'
+  if [[ -d /var/lib/folkstead/account-deletions && ! -L /var/lib/folkstead/account-deletions ]]; then
+    install -d -m 2770 "$data/account-deletions"
     shopt -s nullglob
     for receipt in /var/lib/folkstead/account-deletions/*.json; do
       [[ -f $receipt && ! -L $receipt ]] || die 'unexpected account deletion receipt type'
@@ -76,7 +77,7 @@ if [[ $mode == recover ]]; then
   [[ -z $(find "$data" ! -type f ! -type d -print -quit) ]] || die 'unexpected restored file type'
   # Preserve the SQLite modes set by the fetch step when assigning app ownership.
   chown -hR folkstead:folkstead-data "$data"
-  chmod 2770 "$data"
+  chmod 2770 "$data" "$data/account-deletions"
   retain=yes
   printf 'Verified recovery data staged at %s\n' "$data"
   exit 0

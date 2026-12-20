@@ -90,7 +90,7 @@ export function DeleteAccount({ onClose }: { onClose: () => void }) {
       <Button type="button" variant="quiet" disabled={Boolean(pending)} onClick={onClose}>Cancel</Button>
       {options && !options.blocked && options.password && <Button type="submit" form={formId} variant="danger"
         disabled={!password || Boolean(pending)} pending={pending === "password"}>Delete my account</Button>}
-      {options && !options.blocked && passkey && <Button type="button" variant="danger" disabled={Boolean(pending)}
+      {options && !options.blocked && passkey && <Button type="button" variant={options.password ? "secondary" : "danger"} disabled={Boolean(pending)}
         pending={pending === "passkey"} onClick={() => void remove("passkey")}>Delete with a passkey</Button>}
     </div>
   </ModalDialog>;

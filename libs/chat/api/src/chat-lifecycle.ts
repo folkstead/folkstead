@@ -1,4 +1,4 @@
-import { and, eq, inArray, isNull } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import type { MemberLifecycleSource } from "#platform/api";
 import { community, membership } from "#platform/api/schema";
 import { meetupPhoto } from "#meetups/api/schema";
@@ -39,12 +39,9 @@ export const chatLifecycle: MemberLifecycleSource = {
   suspended: () => undefined,
   left: withdrawMeetupPhotos,
   accountDeleted(tx, accountId) {
-    const memberIds = tx.select({ id: membership.id }).from(membership).where(eq(membership.accountId, accountId));
-    const now = new Date();
-    tx.update(meetupPhoto).set({ removedAt: now }).where(and(inArray(meetupPhoto.uploaderId, memberIds), isNull(meetupPhoto.removedAt))).run();
-    tx.update(chatPhoto).set({ discardedAt: now }).where(and(
-      inArray(chatPhoto.uploaderId, memberIds), eq(chatPhoto.place, "meetup"), isNull(chatPhoto.discardedAt),
-    )).run();
+    const members = tx.select({ communityId: membership.communityId, membershipId: membership.id }).from(membership)
+      .where(eq(membership.accountId, accountId)).all();
+    for (const member of members) withdrawMeetupPhotos(tx, member);
   },
   removed(tx, { communityId, membershipId }) {
     tx.delete(chatReadPosition).where(and(eq(chatReadPosition.communityId, communityId), eq(chatReadPosition.memberId, membershipId))).run();

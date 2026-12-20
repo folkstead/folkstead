@@ -3,6 +3,7 @@ import { demoAdmission } from "./demo/admission.js";
 import { mountDemo } from "./demo/demo.js";
 import { Body, Controller, Get, HttpCode, Inject, Module, Post, Req, UseGuards } from "@nestjs/common";
 import { and, eq } from "drizzle-orm";
+import { statSync } from "node:fs";
 import type { DynamicModule } from "@nestjs/common";
 import { dirname, resolve } from "node:path";
 import { NestFactory } from "@nestjs/core";
@@ -14,7 +15,7 @@ import type { Request } from "express";
 import { z } from "zod";
 import type { AppConfig } from "./config.js";
 import { demoPasskeyOrigin } from "./config.js";
-import { accountChangedCode, accountHeader, passwordResetNoticeSchema } from "../../../libs/contracts/src/account.js";
+import { accountChangedCode, accountHeader, deleteAccountPasskeyHeader, passwordResetNoticeSchema } from "../../../libs/contracts/src/account.js";
 import { cloudflareClientAddressHeader, createAuth } from "./auth/auth.js";
 import type { PlatformAuth } from "./auth/auth.js";
 import { InvitationEnrollment } from "./auth/invitation-enrollment.js";
@@ -163,6 +164,7 @@ class AppModule {
 const clientIp = z.union([z.ipv4(), z.ipv6()]);
 
 export async function createApp(config: AppConfig, mail: MailService, inbox?: TestInbox, testPush?: PushProvider) {
+  const newDatabase = !statSync(config.databasePath, { throwIfNoEntry: false })?.size;
   const database = openDatabase(config.databasePath);
   const adapter = new ExpressAdapter();
   const server = adapter.getInstance<ReturnType<typeof express>>();
@@ -192,7 +194,7 @@ export async function createApp(config: AppConfig, mail: MailService, inbox?: Te
     if (native && request.method === "OPTIONS" && request.get("access-control-request-method")) {
       response.set({
         "Access-Control-Allow-Methods": "GET, HEAD, POST, PUT, PATCH, DELETE",
-        "Access-Control-Allow-Headers": "content-type, idempotency-key, x-expected-logo-version, x-photo-consent, " + accountHeader,
+        "Access-Control-Allow-Headers": "content-type, idempotency-key, x-expected-logo-version, x-photo-consent, " + accountHeader + ", " + deleteAccountPasskeyHeader,
         "Access-Control-Max-Age": "600",
       });
       response.status(204).end();
@@ -256,7 +258,7 @@ export async function createApp(config: AppConfig, mail: MailService, inbox?: Te
   });
 
   try {
-    const deletion = new AccountDeletion(database.db, new MemberLifecycle(lifecycleSources), config.databasePath);
+    const deletion = new AccountDeletion(database.db, new MemberLifecycle(lifecycleSources), config.databasePath, newDatabase);
     deletion.replay();
     // Report evidence that expired while the app was down, or that a restore brought back, goes before any request is served.
     purgeExpiredChatReports(database.db);

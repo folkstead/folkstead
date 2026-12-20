@@ -17,7 +17,7 @@ import { chatCelebration, chatChange, chatFeedHead, chatMessage, chatMessageMeet
 import { meetup } from "#meetups/api";
 import { profileDateField } from "#profile-dates/api";
 import { ChatPhotoFiles } from "./chat-photo-files.js";
-import { claimPhoto, livePhoto, releasePhoto } from "./chat-photo-records.js";
+import { claimedPhoto, claimPhoto, livePhoto, releasePhoto } from "./chat-photo-records.js";
 import { ChatFeedWakeups, recordChatChange, reserveSequence } from "./feed-changes.js";
 import { chatMentionAliases, clearChatMentions, readChatMentions, replaceChatMentions } from "./mentions.js";
 import { CHAT_SHAREABLES, chatShareable, ChatArrivals, encodePageCursor, fingerprint, mentionSuggestions, noMentions, pageCursor, REACTION_PUSH, requirePhotos, resolveMentions } from "#messaging/api";
@@ -655,6 +655,7 @@ export class ChatService {
       : quoteRow.body === null ? this.attachmentQuote(db, member, quoteRow) : messageExcerpt(quoteRow.body, chatQuoteExcerptLength);
     const photo = this.livePhotoSize(db, row);
     const photoShown = photosShown(member.community, row.feed);
+    const photoHidden = photo ? !photoShown : !row.removedAt && row.body === null && claimedPhoto(db, row.communityId, row.id) !== undefined;
     const attachment = !row.removedAt && row.feed === "community" ? db.select({ meetupId: chatMessageMeetup.meetupId })
       .from(chatMessageMeetup).where(and(eq(chatMessageMeetup.communityId, row.communityId), eq(chatMessageMeetup.feed, row.feed),
         eq(chatMessageMeetup.messageId, row.id))).get() : undefined;
@@ -689,7 +690,7 @@ export class ChatService {
       thread: threadAttachment ? this.sharedThread(db, member, threadAttachment.threadId) : null,
       photo: photoShown ? photo : null,
       ...(poll ? { poll } : {}),
-      ...(photo && !photoShown ? { photoHidden: true as const } : {}),
+      ...(photoHidden ? { photoHidden: true as const } : {}),
       reactionRevision: row.reactionRevision,
       pinned: row.pinnedAt !== null,
       pinRevision: row.pinRevision,
@@ -827,13 +828,13 @@ export class ChatService {
     }
     const photo = this.livePhotoSize(db, row);
     if (photo && photosShown(member.community, row.feed)) return chatPhotoQuote;
-    if (row.feed !== "community") return photo ? null : chatMeetupQuote;
+    if (row.feed !== "community") return null;
     const inMessage = and(eq(chatMessageThread.communityId, row.communityId), eq(chatMessageThread.feed, row.feed), eq(chatMessageThread.messageId, row.id));
     if (db.select({ threadId: chatMessageThread.threadId }).from(chatMessageThread).where(inMessage).get()) return chatThreadQuote;
     const meetupShared = db.select({ meetupId: chatMessageMeetup.meetupId }).from(chatMessageMeetup).where(and(
       eq(chatMessageMeetup.communityId, row.communityId), eq(chatMessageMeetup.feed, row.feed), eq(chatMessageMeetup.messageId, row.id),
     )).get();
-    return photo && !meetupShared ? null : chatMeetupQuote;
+    return meetupShared ? chatMeetupQuote : null;
   }
 
   // Everyone posts in Community Chat. The owner can delegate posting in Announcements.

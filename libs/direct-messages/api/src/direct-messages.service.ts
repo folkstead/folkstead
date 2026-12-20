@@ -652,6 +652,7 @@ export class DirectMessagesService {
     const quoteBody = !quoteRow || quoteRow.removedAt ? null : this.quoteExcerpt(db, viewer, quoteRow);
     const photo = row.removedAt ? null : this.photos.size(db, row.communityId, row.id);
     const shown = photosShown(viewer);
+    const photoHidden = photo ? !shown : !row.removedAt && row.body === null && this.photos.claimedPhotoId(db, row.communityId, row.id) !== null;
     const poll = !row.removedAt && row.poll ? this.projectPoll(db, viewer, row, row.poll) : undefined;
     return {
       id: row.id,
@@ -666,7 +667,7 @@ export class DirectMessagesService {
       removed: row.removedAt !== null,
       photo: shown ? photo : null,
       ...(poll ? { poll } : {}),
-      ...(photo && !shown ? { photoHidden: true as const } : {}),
+      ...(photoHidden ? { photoHidden: true as const } : {}),
       quote: row.removedAt ? null : row.quoteMessageId ? {
         messageId: row.quoteMessageId,
         version: quoteRow?.version ?? 1,

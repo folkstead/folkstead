@@ -1,5 +1,8 @@
 import { expect, test } from "@playwright/test";
 import type { CDPSession, Page } from "@playwright/test";
+import Sqlite from "better-sqlite3";
+import { join as joinPath } from "node:path";
+import { z } from "zod";
 import { accountSessionSchema } from "../../../libs/contracts/src/account.js";
 import { createCommunity, createCommunityWithApi, emailLink, inviteWithApi, join, openAccountMenu, signIn, signOut, signUp, skipSetup } from "./fixtures.js";
 
@@ -209,6 +212,11 @@ async function addPasskey(page: Page, name: string) {
   await expect(page.getByRole("button", { name: "Remove " + name })).toBeVisible();
 }
 
+async function sessionIds(page: Page) {
+  return z.array(z.object({ id: z.string() }))
+    .parse(await (await page.request.get("/api/auth/list-sessions")).json()).map(({ id }) => id).sort();
+}
+
 test("a second passkey signs in independently and can remove the lost passkey and end old sessions", async ({ page: owner, browser }) => {
   test.setTimeout(120_000);
   const memberContext = await browser.newContext();
@@ -286,21 +294,58 @@ test("a second passkey signs in independently and can remove the lost passkey an
 });
 
 test("deletes an account with a fresh passkey and leaves a sole owner's account intact", async ({ page: owner, browser }) => {
+  test.setTimeout(90_000);
   const memberContext = await browser.newContext();
   try {
     const member = await memberContext.newPage();
     await signUp(owner, "delete-passkey-owner@example.test");
     await createCommunity(owner, "Passkey Deletion Garden", "Garden owner");
     await member.goto(await inviteWithoutEmail(owner, "passkey-deletion-garden"));
+    await owner.goto("/account/sign-in");
+    const ownerCdp = await owner.context().newCDPSession(owner);
+    const ownerAuthenticator = await authenticator(ownerCdp);
+    await addPasskey(owner, "Owner's key");
+    const ownerKey = (await ownerCdp.send("WebAuthn.getCredentials", { authenticatorId: ownerAuthenticator })).credentials[0];
+    if (!ownerKey) throw new Error("Expected the owner's passkey");
     await fillEnrollment(member, "delete-passkey-member", "Passkey gardener");
     await member.getByRole("button", { name: "Create account and join" }).click();
     await skipSetup(member);
     await member.goto("/account/sign-in");
-    await authenticator(await memberContext.newCDPSession(member));
+    const memberCdp = await memberContext.newCDPSession(member);
+    const memberAuthenticator = await authenticator(memberCdp);
     await addPasskey(member, "Deletion passkey");
+    const memberKey = (await memberCdp.send("WebAuthn.getCredentials", { authenticatorId: memberAuthenticator })).credentials[0];
+    if (!memberKey) throw new Error("Expected the member's passkey");
+    await memberCdp.send("WebAuthn.removeVirtualAuthenticator", { authenticatorId: memberAuthenticator });
+    const otherAuthenticator = await authenticator(memberCdp);
+    await memberCdp.send("WebAuthn.addCredential", { authenticatorId: otherAuthenticator, credential: ownerKey });
     await openAccountMenu(member);
     await member.getByRole("button", { name: "Delete my account", exact: true }).click();
     const dialog = member.getByRole("dialog", { name: "Delete my account?" });
+    await dialog.getByRole("button", { name: "Delete with a passkey" }).click();
+    await expect(dialog.getByRole("alert")).toContainText("We couldn’t verify your passkey.");
+    expect((await memberContext.request.get("/api/session")).status()).toBe(200);
+    expect((await owner.request.get("/api/session")).status()).toBe(200);
+    await memberCdp.send("WebAuthn.removeVirtualAuthenticator", { authenticatorId: otherAuthenticator });
+    const ownAuthenticator = await authenticator(memberCdp);
+    await memberCdp.send("WebAuthn.addCredential", { authenticatorId: ownAuthenticator, credential: memberKey });
+    const dataDirectory = process.env.FOLKSTEAD_E2E_DATA_DIR;
+    if (!dataDirectory) throw new Error("Expected the disposable browser test database");
+    const originalMemberSessions = await sessionIds(member);
+    const db = new Sqlite(joinPath(dataDirectory, "folkstead.sqlite"), { fileMustExist: true, timeout: 5_000 });
+    try {
+      db.exec(`CREATE TRIGGER synthetic_failed_passkey_deletion BEFORE DELETE ON user WHEN OLD.username = 'delete-passkey-member'
+        BEGIN SELECT RAISE(ABORT, 'synthetic account deletion failure'); END;`);
+      const failedDeletion = member.waitForResponse("**/api/auth/passkey/verify-authentication");
+      await dialog.getByRole("button", { name: "Delete with a passkey" }).click();
+      expect((await failedDeletion).status()).toBe(500);
+      await expect(dialog.getByRole("alert")).toContainText("We couldn’t verify your passkey.");
+      expect(await sessionIds(member)).toEqual(originalMemberSessions);
+      expect((await memberContext.request.get("/api/session")).status()).toBe(200);
+    } finally {
+      db.exec("DROP TRIGGER IF EXISTS synthetic_failed_passkey_deletion");
+      db.close();
+    }
     await dialog.getByRole("button", { name: "Delete with a passkey" }).click();
     await expect(member).toHaveURL((url) => url.pathname === "/sign-in");
     expect((await memberContext.request.get("/api/session")).status()).toBe(401);
@@ -315,6 +360,18 @@ test("deletes an account with a fresh passkey and leaves a sole owner's account 
     await expect(ownerDialog.getByRole("alert")).toContainText("Transfer ownership or close each community");
     await expect(ownerDialog.getByRole("button", { name: "Delete my account", exact: true })).toHaveCount(0);
     expect((await owner.request.get("/api/session")).status()).toBe(200);
+
+    // Show a stale dialog to exercise the server check with a real owner passkey.
+    const originalSessions = await sessionIds(owner);
+    await ownerDialog.getByRole("button", { name: "Cancel" }).click();
+    await owner.route("**/api/auth/delete-my-account", (route) => route.fulfill({
+      json: { blocked: false, password: true, passkey: true },
+    }));
+    await openAccountMenu(owner);
+    await owner.getByRole("button", { name: "Delete my account", exact: true }).click();
+    await ownerDialog.getByRole("button", { name: "Delete with a passkey" }).click();
+    await expect(ownerDialog.getByRole("alert")).toContainText("Transfer ownership or close each community");
+    expect(await sessionIds(owner)).toEqual(originalSessions);
   } finally {
     await memberContext.close();
   }

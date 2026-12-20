@@ -40,8 +40,14 @@ export function invalidDeletionProof() {
 export class AccountDeletion {
   private readonly ledger: ReturnType<typeof deletionLedger>;
 
-  constructor(private readonly db: AppDatabase, private readonly lifecycle: MemberLifecycle, databasePath: string) {
-    this.ledger = deletionLedger(databasePath);
+  constructor(private readonly db: AppDatabase, private readonly lifecycle: MemberLifecycle, databasePath: string, initialize: boolean) {
+    this.ledger = deletionLedger(databasePath, initialize);
+  }
+
+  requireNoSoleOwnership(accountId: string, db: Reader = this.db) {
+    if (lastOwner(db, accountId)) {
+      throw new APIError("CONFLICT", { code: "LAST_COMMUNITY_OWNER", message: "Transfer ownership or close each community where you are the only owner before deleting your account." });
+    }
   }
 
   options(accountId: string) {
@@ -63,9 +69,7 @@ export class AccountDeletion {
           eq(passkey.credentialID, proof.credentialId), eq(passkey.userId, accountId),
         )).get() !== undefined;
       if (!current || !valid) throw invalidDeletionProof();
-      if (lastOwner(tx, accountId)) {
-        throw new APIError("CONFLICT", { code: "LAST_COMMUNITY_OWNER", message: "Transfer ownership or close each community where you are the only owner before deleting your account." });
-      }
+      this.requireNoSoleOwnership(accountId, tx);
       const receipt = { accountId, profilePhotos: this.erase(tx, accountId) };
       // A successful commit can never get ahead of its durable receipt.
       this.ledger.record(receipt);
@@ -73,7 +77,9 @@ export class AccountDeletion {
   }
 
   replay() {
+    let hasReceipts = false;
     for (const receipt of this.ledger.receipts()) {
+      hasReceipts = true;
       this.db.transaction((tx) => {
         // An old snapshot may predate an ownership transfer that made deletion possible.
         if (lastOwner(tx, receipt.accountId)) throw new Error("Account deletion replay requires a snapshot with the completed ownership changes.");
@@ -81,6 +87,9 @@ export class AccountDeletion {
         for (const photo of receipt.profilePhotos) this.queueRestoredProfilePhoto(tx, photo);
       }, { behavior: "immediate" });
     }
+    if (!hasReceipts && this.db.select({ id: membership.id }).from(membership).where(and(
+      isNull(membership.accountId), eq(membership.displayName, deletedMember),
+    )).get()) throw new Error("The account deletion ledger is empty but the database contains deleted members.");
     // A file backup can be older than SQLite, so a restored file may have already been marked as removed.
     this.db.update(chatPhoto).set({ fileRemovedAt: null }).where(and(
       isNotNull(chatPhoto.fileRemovedAt), exists(this.db.select({ id: membership.id }).from(membership).where(and(
@@ -110,12 +119,16 @@ export class AccountDeletion {
       retireMeetupEvents(tx, and(eq(meetupPushEvent.communityId, communityId), or(
         eq(meetupPushEvent.actorId, id), eq(meetupPushEvent.recipientId, id),
       )), now);
-      // A grouped reply alert can also contain replies from members whose accounts stay active.
-      tx.update(meetupPushEvent).set({
-        replyActors: sql`(select json_group_array(value) from json_each(${meetupPushEvent.replyActors}) where value <> ${id})`,
-      }).where(and(eq(meetupPushEvent.communityId, communityId),
-        sql`exists (select 1 from json_each(${meetupPushEvent.replyActors}) where value = ${id})`,
-      )).run();
+      // A grouped reply alert belongs to the organizer but can include the deleted member's reply.
+      const replyEvents = tx.select({ id: meetupPushEvent.id, actors: meetupPushEvent.replyActors }).from(meetupPushEvent)
+        .where(and(eq(meetupPushEvent.communityId, communityId), eq(meetupPushEvent.kind, "reply"))).all();
+      for (const { id: eventId, actors } of replyEvents) {
+        if (!actors?.includes(id)) continue;
+        const remaining = actors.filter((actorId) => actorId !== id);
+        const event = and(eq(meetupPushEvent.communityId, communityId), eq(meetupPushEvent.id, eventId));
+        if (remaining.length === 0) retireMeetupEvents(tx, event, now);
+        else tx.update(meetupPushEvent).set({ replyActors: remaining }).where(event).run();
+      }
       tx.update(chatPhoto).set({ discardedAt: now }).where(and(
         eq(chatPhoto.communityId, communityId), eq(chatPhoto.uploaderId, id), isNull(chatPhoto.discardedAt),
       )).run();
