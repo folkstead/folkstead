@@ -320,8 +320,11 @@ Rules:
 
 - **Status:** proposed
 - **Merge:** on green
-- **Gates:** Await user approval of an interactive Edit Profile mockup covering visibility, saving and recovery.
 - **Parity:** D2
+
+The user approved [Edit Profile revision 2](mockups/mobile-follow-ups/14-edit-profile-r2.html)
+on Dec 20, 2026. During stale-save recovery, do not restore a recipient
+another device removed.
 
 **Outcome** Compare the [current editor](../assets/mobile-critique/edit-profile.png)
 with a working phone mockup that explains visibility once per group and
@@ -349,7 +352,11 @@ implicit consent in either direction. Check success, error and disabled states.
 
 - **Status:** proposed
 - **Merge:** on green
-- **Gates:** Await user approval of an interactive Notifications mockup covering device state, community controls and lock-screen privacy.
+
+The user approved [Notifications revision 2](mockups/mobile-follow-ups/15-notifications-r2.html)
+on Dec 20, 2026. Keep the existing device guidance for supported, unsupported
+and unavailable states. Report a missing quiet-hours time and format the
+last saved hours the same way as the inputs.
 
 **Outcome** Mock up [Notifications](../assets/mobile-critique/notifications.png)
 with nine collapsed rows, aligned marks, names, alert summaries and effective

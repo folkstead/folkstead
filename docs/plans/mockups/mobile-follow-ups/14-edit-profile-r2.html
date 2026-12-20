@@ -1,0 +1,404 @@
+<!doctype html><html lang="en" data-mode="light"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="color-scheme" content="light dark"><meta name="referrer" content="no-referrer"><title>Folkstead · Edit Profile · 14 / r2</title><style>/* Folkstead design tokens. Roles are documented in docs/ui-style-guide.md. */
+
+/*
+ * Mode and palette are two independent attributes:
+ *   data-mode="light|dark"       neutrals, elevation, color-scheme. On <html> it is the viewer's
+ *                                display mode (apps/web/src/display-mode.ts). On any other element
+ *                                it starts a nested scope, such as the Admin > Appearance preview.
+ *   data-theme="<palette>"       the four accent tokens of one community palette.
+ * A nested mode scope must carry data-theme on the same element and set its own background and
+ * color. data-theme on a descendant of a nested scope is not supported.
+ */
+:root {
+  /* Type */
+  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  --font-heading: "Iowan Old Style", "Palatino Linotype", Palatino, "URW Palladio L", P052, ui-serif, Georgia, serif;
+
+  /* Space: n × 4px, matching Tailwind's spacing numbers */
+  --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px; --space-5: 20px;
+  --space-6: 24px; --space-8: 32px; --space-10: 40px; --space-12: 48px;
+  --field-gap: 6px;
+  --content-max: 60rem;
+
+  /* Type roles: size, line height, and weight stay together across screens. */
+  --type-page-size: clamp(1.75rem, 1.4rem + 1.6vw, 2.125rem);
+  --type-page-line: 1.15; --type-page-weight: 700;
+  --type-display-size: 1.75rem; --type-display-line: 1.15; --type-display-weight: 700;
+  --type-section-label-size: .75rem; --type-section-label-line: 1.4; --type-section-label-weight: 700;
+  --type-featured-size: 1.5rem; --type-featured-line: 1.3; --type-featured-weight: 700;
+  --type-section-size: 1.25rem; --type-section-line: 1.3; --type-section-weight: 700;
+  --type-item-size: 1.0625rem; --type-item-line: 1.35; --type-item-weight: 600;
+  --type-body-size: 1rem; --type-body-line: 1.55; --type-body-weight: 400;
+  --type-label-size: .875rem; --type-label-line: 1.4; --type-label-weight: 600;
+  --type-support-size: .875rem; --type-support-line: 1.5; --type-support-weight: 400;
+  --type-meta-size: .8125rem; --type-meta-line: 1.5; --type-meta-weight: 400;
+  --type-caption-size: .75rem; --type-caption-line: 1.4; --type-caption-weight: 600;
+
+  /* Shape */
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-control: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 22px;
+  --radius-full: 999px;
+
+  /* Media viewer: a dark surface in light and dark mode alike, so a photo is judged on a neutral ground */
+  --media-surface: #11120f;
+  --media-foreground: #f1efe8;
+
+  /* Motion */
+  --duration-fast: 120ms;
+  --duration-base: 180ms;
+  --duration-slow: 280ms;
+  --ease-standard: cubic-bezier(.2, .8, .2, 1);
+  --loading-delay: 200ms; /* Spinners and skeletons stay hidden this long, so fast responses never flash. */
+}
+
+/* Light neutrals, shared by every palette. */
+:root, [data-mode="light"] {
+  color-scheme: light;
+  --background: #f6f3ec;
+  --foreground: #27251f;
+  --card: #fffdf9;
+  --popover: #fffdf9;
+  --raised: #fffdf9;
+  --field: #ffffff;
+  --muted: #efebe1;
+  --muted-foreground: #5c574b;
+  --border: #e0d9ca;
+  --border-strong: #8d8775;
+  --destructive: #a12a28;
+  --destructive-surface: #fbebe8;
+  --success: #285641;
+  --warning: #9a6700;
+  --warning-surface: #fdf2da;
+  --success-surface: #e4f0e6;
+  --shadow-color: 60 45 20;
+  --panel-highlight: 0 0 0 0 transparent;
+  --elevation-1: 0 1px 2px rgb(var(--shadow-color) / 6%), 0 3px 10px rgb(var(--shadow-color) / 4%);
+  --elevation-2: 0 1px 3px rgb(var(--shadow-color) / 7%), 0 6px 16px rgb(var(--shadow-color) / 6%);
+  --elevation-3: 0 2px 6px rgb(var(--shadow-color) / 8%), 0 10px 28px rgb(var(--shadow-color) / 14%);
+}
+
+/* Dark neutrals, shared by every palette. */
+[data-mode="dark"] {
+  color-scheme: dark;
+  --background: #151713;
+  --foreground: #e9e7de;
+  --card: #1e211c;
+  --popover: #262a23;
+  --raised: #343a30;
+  --field: #171a15;
+  --muted: #262a23;
+  --muted-foreground: #adb0a2;
+  --border: #343a30;
+  --border-strong: #737a69;
+  --destructive: #ff9a8f;
+  --destructive-surface: #3a1f1c;
+  --success: #8fd3ad;
+  --warning: #e3b341;
+  --warning-surface: #352c19;
+  --success-surface: #1c3226;
+  --shadow-color: 0 0 0;
+  --panel-highlight: inset 0 1px 0 rgb(255 255 255 / 5%);
+  --elevation-1: 0 2px 8px rgb(0 0 0 / 32%);
+  --elevation-2: 0 3px 10px rgb(0 0 0 / 34%), 0 8px 20px rgb(0 0 0 / 26%);
+  --elevation-3: 0 2px 6px rgb(0 0 0 / 35%), 0 12px 32px rgb(0 0 0 / 45%);
+}
+
+/*
+ * Community palettes, light. The platform shell and signed-out pages use Grove.
+ * The last selector in each list keeps a light preview scope light inside a dark page:
+ * it must outrank the two-attribute dark selectors below. Saved light values are unchanged.
+ */
+:root, [data-theme="grove"], [data-mode] [data-theme="grove"][data-mode="light"] {
+  --primary: #38563c; --primary-foreground: #ffffff; --secondary: #e6eedf; --ring: #4c7251;
+}
+[data-theme="clay"], [data-mode] [data-theme="clay"][data-mode="light"] {
+  --primary: #794635; --primary-foreground: #ffffff; --secondary: #f4e4d8; --ring: #89503d;
+}
+[data-theme="ink"], [data-mode] [data-theme="ink"][data-mode="light"] {
+  --primary: #364961; --primary-foreground: #ffffff; --secondary: #e3eaf3; --ring: #46627b;
+}
+[data-theme="tide"], [data-mode] [data-theme="tide"][data-mode="light"] {
+  --primary: #1f5a5b; --primary-foreground: #ffffff; --secondary: #dcefed; --ring: #2c6d6e;
+}
+[data-theme="plum"], [data-mode] [data-theme="plum"][data-mode="light"] {
+  --primary: #5b3d6b; --primary-foreground: #ffffff; --secondary: #efe4f3; --ring: #6e4b80;
+}
+[data-theme="berry"], [data-mode] [data-theme="berry"][data-mode="light"] {
+  --primary: #7a2f4d; --primary-foreground: #ffffff; --secondary: #f6e1e8; --ring: #8c3a5b;
+}
+[data-theme="ochre"], [data-mode] [data-theme="ochre"][data-mode="light"] {
+  --primary: #6b4f12; --primary-foreground: #ffffff; --secondary: #f5ebcf; --ring: #7d5d18;
+}
+[data-theme="amber"], [data-mode] [data-theme="amber"][data-mode="light"] {
+  --primary: #7a4a12; --primary-foreground: #ffffff; --secondary: #f6e7d4; --ring: #8f591a;
+}
+[data-theme="olive"], [data-mode] [data-theme="olive"][data-mode="light"] {
+  --primary: #4f5a1e; --primary-foreground: #ffffff; --secondary: #ecefd6; --ring: #5f6c26;
+}
+[data-theme="slate"], [data-mode] [data-theme="slate"][data-mode="light"] {
+  --primary: #45484f; --primary-foreground: #ffffff; --secondary: #e7e8ea; --ring: #575b63;
+}
+
+/* Community palettes, dark: inside a dark page, or on a dark preview scope. */
+[data-mode="dark"], [data-mode="dark"] [data-theme="grove"], [data-theme="grove"][data-mode="dark"] {
+  --primary: #9fcca3; --primary-foreground: #132316; --secondary: #27332a; --ring: #8fc596;
+}
+[data-mode="dark"] [data-theme="clay"], [data-theme="clay"][data-mode="dark"] {
+  --primary: #e4a78c; --primary-foreground: #2c150c; --secondary: #382a23; --ring: #dc9878;
+}
+[data-mode="dark"] [data-theme="ink"], [data-theme="ink"][data-mode="dark"] {
+  --primary: #a8c3e4; --primary-foreground: #111e30; --secondary: #252f3d; --ring: #93b4dc;
+}
+[data-mode="dark"] [data-theme="tide"], [data-theme="tide"][data-mode="dark"] {
+  --primary: #8fd0cc; --primary-foreground: #0e2423; --secondary: #21332f; --ring: #7cc6c1;
+}
+[data-mode="dark"] [data-theme="plum"], [data-theme="plum"][data-mode="dark"] {
+  --primary: #cfaee0; --primary-foreground: #24142d; --secondary: #322839; --ring: #c29cd6;
+}
+[data-mode="dark"] [data-theme="berry"], [data-theme="berry"][data-mode="dark"] {
+  --primary: #eba5bf; --primary-foreground: #2e0f1c; --secondary: #3a2530; --ring: #e292b0;
+}
+[data-mode="dark"] [data-theme="ochre"], [data-theme="ochre"][data-mode="dark"] {
+  --primary: #e3c27a; --primary-foreground: #261b05; --secondary: #36301f; --ring: #d9b563;
+}
+[data-mode="dark"] [data-theme="amber"], [data-theme="amber"][data-mode="dark"] {
+  --primary: #e9a45f; --primary-foreground: #211509; --secondary: #382c1d; --ring: #f3b97a;
+}
+[data-mode="dark"] [data-theme="olive"], [data-theme="olive"][data-mode="dark"] {
+  --primary: #c3cf8a; --primary-foreground: #1c2108; --secondary: #2e3220; --ring: #b5c374;
+}
+[data-mode="dark"] [data-theme="slate"], [data-theme="slate"][data-mode="dark"] {
+  --primary: #c2c6cf; --primary-foreground: #1a1c21; --secondary: #2c2f33; --ring: #b1b6c1;
+}
+
+*{box-sizing:border-box;min-width:0}html{height:100%;background:var(--background);color:var(--foreground);font:16px/1.5 var(--font-sans);accent-color:var(--primary)}body{margin:0;min-height:100%;display:flex;align-items:center;justify-content:center;gap:clamp(30px,7vw,108px);background:linear-gradient(124deg,var(--secondary),var(--background) 62%);padding:20px;overflow-wrap:anywhere}
+h1,h2,h3,p,fieldset,legend,ul,ol{margin:0;padding:0}h1{font:700 1.75rem/1.15 var(--font-heading);letter-spacing:-.02em;margin:12px 0 18px}h2{font-size:1.22rem;line-height:1.3}h3,.item{font-size:1.04rem;font-weight:600;line-height:1.35}h3{margin:4px 0}.hint,.meta,.tiny{font-size:.875rem;line-height:1.48;color:var(--muted-foreground);font-weight:400}.meta{font-size:.8125rem}.tiny{font-size:.75rem;font-weight:600}.cap{font-size:.75rem;line-height:1.4;letter-spacing:.08em;color:var(--muted-foreground);font-weight:700;text-transform:uppercase}.accent{color:var(--primary)}.section{margin:22px 2px 9px}.section .hint{margin-top:5px}strong{font-weight:600}
+button,input,select,textarea{font:inherit;color:inherit;max-width:100%;min-height:44px}button,select,input[type=checkbox],input[type=radio],summary,.check{cursor:pointer}button{background:transparent;border:none;border-radius:12px;padding:8px 12px;color:var(--primary);font-size:.9375rem;font-weight:600;line-height:1.35;min-width:44px}button:hover:enabled,summary:hover{background:var(--muted)}:focus-visible{outline:3px solid var(--ring);outline-offset:2px}button.primary{background:var(--primary);color:var(--primary-foreground);padding-inline:18px}button.primary:hover:enabled{background:var(--primary);filter:brightness(1.12)}button.outline{border:1px solid var(--border-strong);background:var(--field);color:var(--foreground)}button:disabled,.check:has(:disabled),select:disabled{cursor:default;opacity:.62}button:disabled{background:var(--muted);color:var(--muted-foreground)}.danger{color:var(--destructive)}button.remove{background:var(--destructive);color:var(--background)}button.remove:hover:enabled{background:var(--destructive);filter:brightness(1.1)}
+label,legend,.label{font-size:.875rem;font-weight:600;display:block}input:not([type=checkbox],[type=radio],[type=range]),textarea,select{border:1px solid var(--border-strong);border-radius:12px;padding:9px 10px;background:var(--field);width:100%;display:block;font-size:1rem;font-weight:400;min-width:0}textarea{resize:vertical;line-height:1.45}input[type=date],input[type=time]{appearance:none}label>select,label>input:not([type=checkbox],[type=radio]){margin-top:5px}fieldset{border:0}.check{display:flex;align-items:center;gap:10px;min-height:44px}.check input{width:20px;height:20px;min-height:20px;flex:none;margin:0}.check input[role=switch]{appearance:none;width:40px;height:24px;border-radius:15px;border:1px solid var(--border-strong);background:var(--field);padding:3px}.check input[role=switch]:before{content:"";display:block;height:16px;width:16px;border-radius:50%;background:var(--muted-foreground)}.check input[role=switch]:checked{background:var(--primary);border-color:var(--primary)}.check input[role=switch]:checked:before{background:var(--primary-foreground);margin-left:16px}
+.row,.between{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.between{justify-content:space-between}.stack{display:grid;gap:12px}.compact{display:grid;gap:6px}.fill{flex:1}.panel{border-radius:16px;background:var(--card);border:1px solid var(--border);box-shadow:var(--elevation-1)}.inset,.error,.note{border-radius:10px;padding:12px;background:var(--muted);font-size:.875rem}.error{color:var(--destructive);background:var(--destructive-surface)}.note{background:var(--secondary)}.pad{padding:14px}.line{border-top:1px solid var(--border);padding-top:12px}.section+.panel,.panel+.panel{margin-top:10px}.tile,.mark,.avatar{height:34px;width:34px;border-radius:10px;display:inline-grid;place-items:center;background:var(--secondary);color:var(--primary);flex:none}.mark{font:700 1.05rem/1 var(--font-heading);background:var(--primary);color:var(--primary-foreground)}.avatar{border-radius:50%;background:var(--foreground);color:var(--background);font-size:.82rem;font-weight:700;overflow:hidden}.chip{display:inline-flex;gap:4px;align-items:center;background:var(--muted);color:var(--muted-foreground);padding:4px 8px;line-height:1.3;border-radius:16px;font-weight:600;font-size:.75rem}.chip.on{background:var(--secondary);color:var(--primary)}svg{display:block;flex:none}.split{display:flex;align-items:center;gap:10px}.head{display:flex;align-items:center;gap:10px;width:100%;color:var(--foreground);text-align:left;padding:13px;border-radius:14px}.head[aria-expanded=true]{background:var(--secondary);border-radius:14px 14px 0 0}.head[aria-expanded=true] .chev{transform:rotate(180deg)}.head .meta,.head .item{display:block}.head .meta{margin-top:3px}.entries>article+article{border-top:1px solid var(--border)}.entries>article:not(:first-child) .head{border-top-left-radius:0;border-top-right-radius:0}.entries>article:not(:last-child) .head{border-bottom-left-radius:0;border-bottom-right-radius:0}.head:focus-visible{outline-offset:-3px}
+#study{width:322px;max-height:calc(100dvh - 40px);overflow:auto;padding:4px 6px 12px}#study summary{display:none}#study>div{display:grid;gap:18px}.intro{font:700 2.35rem/1.09 var(--font-heading);letter-spacing:-.025em}.question{font-size:1rem;line-height:1.5}.trial{display:grid;gap:8px}.trial button{text-align:left;display:flex;align-items:center;gap:10px;width:100%;border:1px solid var(--border-strong);color:var(--foreground);background:var(--card)}.trial button:hover{background:var(--secondary)}.trial button span{flex:1}.trial button[aria-pressed=true]{background:var(--secondary);border-color:var(--primary);color:var(--primary)}.trial button[aria-pressed=true]:after{content:'✓'}.tools{display:flex;gap:4px;flex-wrap:wrap}.tools button{padding-inline:9px;font-size:.875rem}.tools [aria-pressed=true]{background:var(--primary);color:var(--primary-foreground)}
+#phone{width:390px;height:min(844px,calc(100dvh - 42px));position:relative;isolation:isolate;display:flex;flex-direction:column;background:var(--background);box-shadow:0 0 0 1px var(--border),0 0 0 6px var(--card),0 0 0 7px var(--border),0 22px 65px #191c1421;border-radius:28px;overflow:hidden}#bar{min-height:52px;flex:none;background:var(--background);padding:4px 14px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;gap:8px}#bar button{padding-inline:0}#bar .brand{font-size:1.06rem;color:var(--foreground);gap:9px}#main{flex:1;overflow-y:auto;overscroll-behavior:contain;padding:0 max(14px,env(safe-area-inset-left)) calc(36px + env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-right));scrollbar-width:thin;scrollbar-color:var(--border) transparent;scroll-padding-block:12px 60px}#main:focus-visible{outline-offset:-3px}#toast{position:absolute;bottom:calc(16px + env(safe-area-inset-bottom));left:16px;right:16px;pointer-events:none;background:var(--foreground);color:var(--background);padding:12px 16px;box-shadow:var(--elevation-3);border-radius:14px;font-size:.9rem;font-weight:600;z-index:3}#toast:empty{display:none}dialog{width:min(358px,calc(100vw - 28px));max-height:82dvh;overflow:auto;background:var(--popover);border:1px solid var(--border);box-shadow:var(--elevation-3);border-radius:20px;padding:18px;color:var(--foreground)}dialog::backdrop{background:#16191373}dialog .between{margin-bottom:10px}dialog h2{flex:1}dialog .close{padding:8px}.busy{position:relative}.busy:after{content:"";position:absolute;right:8px;top:calc(50% - 8px);border:2px solid currentColor;border-right-color:transparent;border-radius:50%;width:12px;height:12px}button.busy:after{right:2px}.busy input[role=switch]{visibility:hidden}
+@media(prefers-reduced-motion:no-preference){.busy:after{animation:spin .7s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}.check input:before{transition:margin-left .13s}button{transition:background .12s}}
+@media(max-width:795px){body{padding:0;gap:0;align-items:center;flex-direction:column;height:100dvh;background:var(--background)}#phone{border-radius:0;box-shadow:none;width:min(100%,430px);height:auto;flex:1;min-height:0}#study{position:relative;flex:none;width:min(100%,430px);padding:0;background:var(--secondary);z-index:5;overflow:visible;max-height:none;padding-top:env(safe-area-inset-top)}#study summary{display:flex;align-items:center;justify-content:space-between;gap:6px;min-height:44px;padding:6px 14px;font-size:.8rem;font-weight:600;color:var(--primary)}#study summary::-webkit-details-marker{display:none}#study>div{position:absolute;inset:auto 0 auto 0;max-height:calc(94dvh - 48px);overflow:auto;background:var(--background);padding:16px;box-shadow:var(--elevation-3);border-radius:0 0 18px 18px;gap:12px}#study[open] summary .chev{transform:rotate(180deg)}.intro{font-size:1.75rem}}
+@media(max-width:355px){.head,.pad{padding:12px}.head{gap:8px}.chip{padding:4px 6px}}@media(max-height:430px){#bar{display:none}}.mark{font-size:min(1.05rem,22px)}.avatar{font-size:min(.82rem,18px)}.portrait:not(.big){font-size:min(1rem,22px)}.head .meta{row-gap:3px}.head .chip{overflow-wrap:anywhere}#toast{bottom:calc(12px + env(safe-area-inset-bottom))}.portrait{width:48px;height:48px;border-radius:50%;overflow:hidden;display:grid;place-items:center;background:var(--secondary);font-size:1rem;font-weight:700;color:var(--primary);flex:none}.portrait svg{width:100%;height:auto}.portrait.big{height:160px;width:160px;margin:auto;touch-action:none;cursor:grab}.identity{padding:2px 0 9px}.identity button{padding:5px}.face .head{display:grid;grid-template-columns:1fr auto;gap:5px 8px}.face .head .meta{grid-column:1/-1;margin-top:0;display:flex;align-items:center;gap:6px;flex-wrap:wrap}.face .head .value{font-size:.92rem;font-weight:400;color:var(--muted-foreground);line-height:1.42;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.face .head .value,.face .head .pending{grid-column:1/-1}.face .head .item{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.pending{font-size:.82rem;color:var(--primary);font-weight:600}.saved{white-space:pre-wrap;font-size:.92rem;line-height:1.5}.recipient{padding:2px 0}.recipient+.recipient{border-top:1px solid var(--border)}.setting+.setting{border-top:1px solid var(--border);margin-top:12px;padding-top:8px}.setting .check{justify-content:space-between}.vis{display:grid;gap:6px}.vis .check{padding:4px 8px;border:1px solid var(--border-strong);border-radius:11px}.vis .check:has(:checked){border-color:var(--primary);background:var(--secondary)}.heading{display:flex;align-items:center;gap:8px}.heading .tile{height:28px;width:28px;border-radius:8px}.save{flex:1}.editor{padding:12px 14px 14px}.editor .row button{padding-inline:10px}.pair{display:flex;gap:8px;flex-wrap:wrap}.pair>*{flex:1 1 90px}.profileView .saved{margin-top:6px}.profileView .line{padding-bottom:6px}#bar .brand{flex:1;text-align:left}#bar .mark{height:30px;width:30px}#bar .mark+.fill{flex:0 1 auto}.photoBtn{font-size:.875rem}.policy{display:flex;align-items:flex-start;gap:6px}.policy svg{margin-top:2px}input[type=range]{width:100%}.required{font-size:.75rem;font-weight:600;color:var(--primary);background:var(--secondary);padding:2px 7px;border-radius:12px}</style></head><body>
+<details id="study"><summary><span>Mockup 14 · r2</span><span class="split">Try scenarios <svg class="chev" aria-hidden="true" width="15" height="15" viewBox="0 0 16 16"><path d="M3 6l5 5 5-5" fill="none" stroke="currentColor" stroke-width="2"/></svg></span></summary>
+<div><div class="cap accent">Folkstead &nbsp; / &nbsp; Mobile 14 &nbsp; · &nbsp; r2</div><div class="intro">Edit Profile</div><p class="question">Can you tell who sees each saved detail and what will change when you save?</p>
+<p class="hint">Edit About Me, then compare the saved profile for two members. Open a scenario to try saving or recovering a draft.</p>
+<button class="outline split" onclick="finishStudy();viewProfile()">Compare member views</button>
+<div class="trial"><p class="cap">Try a scenario</p><button data-case="draft" onclick="simulate('draft')"><span>Two unsaved fields</span>›</button><button data-case="stale" onclick="simulate('stale')"><span>Stale save</span>›</button><button data-case="contacts" onclick="simulate('contacts')"><span>Stale recipient list</span>›</button><button data-case="policy" onclick="simulate('policy')"><span>Owner changes sharing</span>›</button><button data-case="lost" onclick="simulate('lost')"><span>Recipient leaves</span>›</button><button data-case="fail" onclick="simulate('fail')"><span>Save rejected</span>›</button><button data-case="unknown" onclick="simulate('unknown')"><span>Save unconfirmed</span>›</button><button data-case="date" onclick="simulate('date')"><span>Milestone consent</span>›</button></div>
+<div class="tools"><button onclick="simulate('reset')">Reset</button><button id="dark" aria-pressed="false" onclick="theme()">Dark mode</button></div>
+<p class="meta">Synthetic data only. Each scenario starts fresh. All actions stay in this tab.</p><button class="outline" onclick="finishStudy();show('Outside this mockup',document.getElementById('scope').innerHTML)">What stays the same?</button><template id="scope"><div class="stack"><p class="hint">For larger directories, keep search above eight members, the 200-recipient limit and inline retry on directory errors. Keep inactive fields private in Manage Saved Details with individual deletion. Photo, privacy and celebration changes save independently. Keep their pending controls, inline errors and last confirmed state on failure.</p><button class="outline" onclick="modal.close()">Close</button></div></template></div></details>
+<section id="phone" aria-label="Edit Profile phone mockup"><header id="bar"></header><main id="main" tabindex="-1"></main><div id="toast" role="status"></div></section><dialog id="dialog" aria-labelledby="dialogTitle"></dialog>
+<script>const $=id=>document.getElementById(id),main=$('main'),bar=$('bar'),study=$('study'),modal=$('dialog'),desk=matchMedia('(min-width:796px)');
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const icon=(type,n=18)=>'<svg aria-hidden="true" class="'+type+'" width="'+n+'" height="'+n+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="'+({
+chev:'M6 9l6 6 6-6',back:'M15 6l-6 6 6 6',next:'M9 6l6 6-6 6',close:'M6 6l12 12M6 18L18 6',phone:'M7 2h10q2 0 2 2v16q0 2-2 2H7q-2 0-2-2V4Q5 2 7 2M11 18h2',people:'M3 20v-2q0-4 4-4h4q4 0 4 4v2M13 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0M17 4q5 3 0 7M18 14q4 1 3 6',lock:'M7 10V7a5 5 0 0 1 10 0v3M6 10h12q2 0 2 2v7q0 2-2 2H6q-2 0-2-2v-7q0-2 2-2M12 14v3',bell:'M5 10a7 7 0 1 1 14 0q0 4 2 7H3q2-3 2-7M10 21h4',more:'M5 12h.1m6.9 0h.1m6.9 0h.1',eye:'M2 12Q12-3 22 12Q12 27 2 12M15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0',pen:'M4 16L17 3l4 4L8 20l-5 1zM14 6l4 4',calendar:'M4 5h16v16H4zM4 10h16M8 3v4M16 3v4',info:'M12 2a10 10 0 1 1 0 20 10 10 0 1 1 0-20M12 11v5M12 7v.4',refresh:'M4 11a8 8 0 1 1 1 5M4 5v6h6'
+})[type]+'" '+(type==='more'?'stroke-width="4"':'')+'/></svg>';
+const mark=(name,theme='grove')=>'<span aria-hidden="true" class="mark" data-theme="'+theme+'">'+name[0]+'</span>';
+const dis=b=>b?' disabled':'',check=b=>b?' checked':'',sel=b=>b?' selected':'';
+let timer;
+function toast(message){clearTimeout(timer);$('toast').textContent=message;timer=setTimeout(()=>$('toast').textContent='',2800)}
+function show(title,body){modal.innerHTML='<div class="between"><h2 id="dialogTitle">'+title+'</h2><button class="close" aria-label="Close" onclick="modal.close()">'+icon('close',22)+'</button></div>'+body;modal.showModal()}
+function focusAt(id,align='nearest'){let el=$(id);if(!el)return;el.focus({preventScroll:true});el.scrollIntoView({block:align})}
+function draw(html,focus){const prev=focus||document.activeElement.id,pos=main.scrollTop;main.innerHTML=html;main.scrollTop=pos;if(prev&&$(prev)&&!$(prev).disabled)$(prev).focus({preventScroll:true})}
+function finishStudy(){study.open=desk.matches}
+desk.onchange=finishStudy;finishStudy();
+study.addEventListener('keydown',e=>{if(e.key==='Escape'&&!desk.matches){study.open=false;study.querySelector('summary').focus()}});
+function theme(){let dark=document.documentElement.dataset.mode!=='dark';document.documentElement.dataset.mode=dark?'dark':'light';$('dark').setAttribute('aria-pressed',dark)}
+function simulate(name){finishStudy();document.querySelectorAll('.trial button').forEach(el=>el.setAttribute('aria-pressed',el.dataset.case===name));toast('');run(name)}
+modal.addEventListener('click',e=>{if(e.target===modal){let r=modal.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)modal.close()}})
+
+
+const labels={me:'Only me',all:'Community members',few:'Selected members'}
+const sections=[['About','info','Save a private draft or share with active members. Editing a value resets its audience to Only me.',['about','interests','town','website','help','prefer']],['Contact','people','Only you can see the list of members you choose. Your community sets the available audiences.',['email','phone']],['Dates','calendar','Dates start private. Choose who can see each date on your profile.',['birthday','milestone']]]
+function initial(second=false){
+ const field=(name,kind,v='',a='me',allowed=['me','all'],rec=[])=>({name,kind,allowed,v,a,rec,ver:1})
+ const contacts=['me','few','all']
+ return {name:second?'Harbor Chorus':'Willow Garden',person:second?'Jo Finch':'Robin Vale',theme:second?'tide':'grove',names:second?['Lee Hart','Ray Yu','Max Vega']:['Mira Bell','Kit Park','Drew Reed'],portrait:second?null:[1,0,0],revision:1,privacy:{joined:false,attendance:false,call:false,celebrate:false},fields:{
+ about:field('About Me','long',second?'Alto and occasional pianist.':'I grow sweet peas and save seeds.','all'),
+ interests:field('Interests','text',second?'':'Bird walks, sourdough'),
+ town:{...field('Town or Region','text',second?'Bayview':''),required:true},
+ website:field('Website','url'),
+ help:{...field('Volunteer interests','multi',second?'':'Can set up'),options:['Can host','Can drive','Can set up','Can bring food']},
+ prefer:{...field('Preferred contact','single','Chat','all'),options:['Chat','Phone','Email']},
+ email:field('Email','email',second?'jo@example.test':'robin@example.test',second?'me':'few',contacts,second?[]:['Mira Bell']),
+ phone:field('Phone','tel',second?'':'+1 202 555 0136','me',['me','few']),
+ milestone:field('Milestone date','date',second?'':'2024-03-12','me',contacts),
+ birthday:field('Birthday','md','','me',second?['me']:['me','all'])
+ }}
+}
+let profiles,p,drafts,open,pending,issue,forced,confirmClear,photo,started,changedVersion
+const fresh=k=>{let f=p.fields[k];return {v:f.v,base:f.v,a:f.a,rec:f.rec.slice(),ver:f.ver,rev:p.revision}}
+const dft=k=>drafts[k]||fresh(k)
+const dirty=k=>{let f=p.fields[k],d=dft(k);return f.v!==d.v||f.a!==d.a||d.a==='few'&&f.rec.join()!==d.rec.join()}
+const stale=k=>drafts[k]&&(drafts[k].ver!==p.fields[k].ver||drafts[k].rev!==p.revision)
+const aud=d=>d.a==='few'?(d.rec.length?d.rec.join(', '):'Choose members'):labels[d.a]
+const active=d=>d.a==='all'?'people':d.a==='few'?'eye':'lock'
+const dateText=(v,md=false)=>{let dt=new Date((md?'2024-':'')+v+'T12:00:00Z');return isNaN(dt)?v:dt.toLocaleDateString('en-US',{month:'long',day:'numeric',...(!md&&{year:'numeric'}),timeZone:'UTC'})}
+const val=(f,v=f.v)=>esc(!v?'Not added':f.kind==='date'||f.kind==='md'?dateText(v,f.kind==='md'):v)
+
+
+const portrait=(params=p.portrait,big=false)=>`<span class="portrait ${big?'big':''}" aria-hidden="true">${params?`<svg viewBox="0 0 100 100"><g transform="translate(${50+params[1]} ${50+params[2]}) scale(${params[0]}) translate(-50 -50)"><rect x="-40" y="-40" width="180" height="180" fill="#efcb95"/><circle cx="52" cy="43" r="32" fill="#44322a"/><path d="M5 110Q13 71 49 71Q89 71 96 110" fill="#32635a"/><path d="M40 57v18q11 16 21 0V57" fill="#bf774d"/><ellipse cx="50" cy="47" rx="22" ry="25" fill="#d99162"/><path d="M24 43Q44 40 56 22Q62 38 76 42Q80 12 53 13Q20 10 24 43" fill="#44322a"/><path d="M39 48h1m18 0h1" stroke="#382d29" stroke-width="4" stroke-linecap="round"/><path d="M44 58q6 5 12 0" stroke="#663b31" stroke-width="2" fill="none" stroke-linecap="round"/></g></svg>`:p.person.split(' ').map(n=>n[0]).join('')}</span>`
+function photoDialog(){
+ photo=p.portrait?.slice()||[1,0,0]
+ show('Profile photo',`<div class="stack"><p class="hint">Members of ${p.name} can see your photo. Try cropping this sample portrait.</p><div id="crop">${portrait(photo,true)}</div>${['Zoom','Horizontal position','Vertical position'].map((t,i)=>`<label>${t}<input type="range" id="slider${i}" min="${i?-20:1}" max="${i?20:2.5}" step="${i?1:0.05}" value="${photo[i]}" oninput="photo[${i}]=+this.value; recrop()"></label>`).join('')}<div class="row"><button class="primary" onclick="savePhoto(photo)">Save photo</button><button onclick="modal.close()">Cancel</button>${p.portrait?'<button class="danger" onclick="savePhoto(null)">Remove photo</button>':''}</div></div>`)
+ const c=$('crop')
+ c.onpointerdown=e=>{c.setPointerCapture(e.pointerId);started=[e.clientX,e.clientY,...photo]}
+ c.onpointermove=e=>{if(!c.hasPointerCapture(e.pointerId))return;for(let i=1;i<3;i++){photo[i]=Math.min(20,Math.max(-20,Math.round(started[i+2]+((i===1?e.clientX:e.clientY)-started[i-1])/1.6)));$('slider'+i).value=photo[i]}recrop()}
+}
+function recrop(){$('crop').innerHTML=portrait(photo,true)}
+function savePhoto(next){p.portrait=next;modal.close();render();toast(next?'Photo saved.':'Photo removed.')}
+function viewProfile(i=0){
+ show('Member view',`<div class="stack profileView"><label>Preview saved profile as<select id="viewer" onchange="viewProfile(+this.value)">${p.names.map((n,j)=>`<option value="${j}"${sel(i===j)}>${n}</option>`).join('')}</select></label><p class="hint">Only details shared with this member appear here.</p><div class="split">${portrait()}<div><h3>${p.person}</h3><p class="meta">${p.name}${p.privacy.joined?' · Joined May 2025':''}</p></div></div>${Object.values(p.fields).filter(f=>f.v&&(f.a==='all'||f.a==='few'&&f.rec.includes(p.names[i]))).map(f=>`<div class="line"><strong>${f.name}</strong><p class="saved">${val(f)}</p></div>`).join('')||'<p class="hint">No shared details yet.</p>'}<button class="outline" onclick="modal.close()">Back to editor</button></div>`)
+ $('viewer').focus()
+}
+function switcher(){show('Switch community',`<div class="stack">${Object.keys(drafts).length?'<p class="error">Switching discards unsaved edits. Your saved details stay in this community.</p>':''}${profiles.map((c,i)=>`<button class="split outline" onclick="changeCommunity(${i})"${dis(c===p||!!pending)}>${mark(c.name,c.theme)}${c.name}${c===p?' · Here':''}</button>`).join('')}<button onclick="modal.close()">Cancel</button></div>`)}
+function changeCommunity(i){modal.close();resetState(i);render();main.scrollTop=0;toast('Editing your profile in '+p.name+'.')}
+function actions(){show('Profile actions',`<div class="stack"><p class="hint">Active members of ${p.name} can open your link. Each sees only what you share with them.</p><button class="outline" onclick="modal.close();toast('Profile link copied in this demo.')">Copy profile link</button><button class="outline" onclick="modal.close();refresh()"${dis(!!pending)}>Refresh</button></div>`)}
+function setting(k,label,hint){
+ return `<div class="setting"><label class="check"><span>${label}</span><input id="${k}" type="checkbox" role="switch" aria-describedby="${k}Hint"${check(p.privacy[k])} onchange="setPrivacy('${k}',this.checked)"></label><p class="hint" id="${k}Hint">${hint}</p></div>`
+}
+function setPrivacy(k,next){p.privacy[k]=next;render(k);toast(k==='celebrate'?`Chat celebrations turned ${next?'on':'off'}.`:'Privacy setting saved.')}
+function render(focus){
+ $('phone').dataset.theme=p.theme
+ if(bar.dataset.name!==p.name){
+ bar.dataset.name=p.name
+ bar.innerHTML=`<button class="split brand" aria-label="Switch community, ${p.name}" onclick="switcher()">${mark(p.name,p.theme)}<span class="fill">${p.name}</span>${icon('chev')}</button><span class="avatar">${p.person.split(' ').map(t=>t[0]).join('')}</span>`}
+ const needs=!p.fields.town.v
+ draw(`<div class="between"><h1>Edit Profile</h1><button aria-label="More actions" onclick="actions()">${icon('more',22)}</button></div>
+ <div class="split identity">${portrait()}<div class="fill"><p class="item">${p.person}</p><button class="split photoBtn" onclick="viewProfile()">${icon('eye',16)}View profile</button></div><button class="outline" onclick="photoDialog()">${p.portrait?'Change':'Add'} photo</button></div>
+ ${needs?'<div class="note"><div class="cap accent">Required</div><p>Add <strong>Town or Region</strong>. You can keep it private.</p><button onclick="jumpTo(\'town\')" style="padding-left:0">Add town or region ›</button></div>':''}
+ ${sections.map(([name,ico,hint,ids])=>`<div class="section"><h2 class="heading"><span class="tile">${icon(ico)}</span>${name}</h2><p class="hint">${hint}</p></div><div class="entries panel">${ids.map(fieldRow).join('')}</div>${name==='Dates'?`<div class="panel pad"><h3>Chat Celebrations</h3><p class="hint">A milestone post in Community Chat can reveal your date even if it’s private. Existing posts stay in Chat.</p>${setting('celebrate','Celebrate my milestones in Community Chat',`This saves separately and uses your saved milestone date. ${p.privacy.celebrate&&!p.fields.milestone.v?'Celebrations will start when you save a date.':'Changing or clearing the date leaves this choice in place.'}`)}</div>`:''}`).join('')}
+ <div class="section"><h2>Privacy</h2><p class="hint">Each setting saves immediately in ${p.name}.</p></div>
+ <div class="panel pad">${setting('joined','Show when I joined','Members see the month and year on your profile.')}${setting('attendance','Show my name on Meetups I’m attending','Members see your name for Going and Maybe replies, including attendance notices in Chat.')}${setting('call','Show when I’m available to call','Members see a badge during your usual times. Your schedule stays private.')}</div>`,focus)
+}
+
+
+function fieldRow(k){
+ const f=p.fields[k],d=dft(k),expanded=open.has(k),changes=dirty(k),error=issue[k]
+ return `<article id="field-${k}" class="face"><button class="head" id="toggle-${k}" aria-expanded="${expanded}" onclick="toggle('${k}')"><span class="item">${f.name}${f.required?'<span class="required">Required</span>':''}</span>${icon('chev')}
+ ${expanded?'':`<span class="value">${val(f)}</span>`}
+ <span class="meta">${icon(active(f),15)}${f.v?'Saved · '+aud(f):'Only me by default'}${k==='milestone'?' · Chat '+(p.privacy.celebrate?'on':'off'):''}</span>
+ ${!expanded&&(changes||error||stale(k))?`<span class="pending">${error||stale(k)?'Review needed':`Unsaved → ${aud(d)}`}</span>`:''}${!expanded&&changes&&k==='milestone'&&p.privacy.celebrate?'<span class="hint">Chat celebrations can reveal this date even if you save it privately.</span>':''}</button>
+ ${expanded?`<div class="editor stack" id="edit-${k}">${editor(k)}</div>`:''}</article>`
+}
+function inputFor(k,f,d){
+ const attrs=`id="input-${k}" aria-label="${f.name}"${dis(!!pending)}`
+ if(f.options)return `<fieldset><legend>${f.name}</legend>${f.options.map((name,i)=>`<label class="check"><input type="${f.kind==='multi'?'checkbox':'radio'}" name="choices${k}" id="choice-${k}-${i}" value="${name}" ${check(d.v.split(', ').includes(name))}${dis(!!pending)} onchange="editValue('${k}',Array.from(document.querySelectorAll('[name=choices${k}]:checked')).map(e=>e.value).join(', '))">${name}</label>`).join('')}</fieldset>`
+ if(f.kind==='md')return `<div class="pair">${['Month','Day'].map((l,j)=>`<label>${l}<select id="${l}"${dis(!!pending)} onchange="editValue('${k}', $('Month').value+'-'+$('Day').value)"><option value="">Choose</option>${Array.from({length:j?31:12},(_,i)=>{let n=String(i+1).padStart(2,'0');return `<option value="${n}"${sel(d.v.split('-')[j]===n)}>${j?n:new Date(2024,i,1).toLocaleDateString('en-US',{month:'long'})}</option>`}).join('')}</select></label>`).join('')}</div>`
+ const limit=f.kind==='long'?1000:f.kind==='text'?100:f.kind==='url'?2000:254
+ return `<label class="compact">${f.name}${f.kind==='long'?`<textarea rows="3" ${attrs} maxlength="${limit}" oninput="editValue('${k}',this.value)">${esc(d.v)}</textarea>`:`<input type="${f.kind}" value="${esc(d.v)}" ${attrs} maxlength="${limit}" ${f.kind==='tel'?'placeholder="+1 202 555 0100"':''} oninput="editValue('${k}',this.value)">`}</label>${['long','text'].includes(f.kind)?`<p class="meta" id="count-${k}">${d.v.length} / ${limit}</p>`:''}`
+}
+function editor(k){
+ let f=p.fields[k],d=dft(k)
+ return `${f.v?`<div><p class="cap">Saved value</p><p class="saved">${val(f)}</p></div>`:''}${inputFor(k,f,d)}<div class="stack" id="state-${k}">${state(k)}</div>`
+}
+function state(k){
+ const f=p.fields[k],d=dft(k),err=issue[k],wait=!!pending||!!stale(k)||!!changedVersion||err==='refresh',complete=!!d.v.trim()&&(f.kind!=='md'||/^\d\d-\d\d$/.test(d.v))
+ const restricted=f.allowed.length<3&&['date','md','email','tel'].includes(f.kind)
+ const cc=confirmClear===k,changed=dirty(k),bad=!complete||d.a==='few'&&!d.rec.length
+ let prompt=d.a==='all'?'Save and share':d.a==='few'?'Save for selected members':f.a!=='me'?'Save and hide':['date','md','tel','email'].includes(f.kind)?'Save privately':'Save draft'
+ const staleUI=`<div class="error stack" role="alert"><strong>${p.revision!==d.rev?'The owner changed the sharing rules.':'The saved value changed on another device.'}</strong><p>${f.allowed.length===1?'Only me is now the only audience. The saved value is already hidden from members. Keep your edits to save privately, or discard them.':'Review the latest saved value above. Keep your edits and choose the audience again, or discard your edits.'}</p><button id="keep-${k}" class="outline" onclick="keep('${k}')"${dis(!!pending)}>Use latest version with my draft</button></div>`
+ const controls=`${f.allowed.length===1?'<div class="note"><strong>Only me</strong><p>The owner keeps this field private. Saving changes the value only you can see.</p></div>':`<fieldset class="compact"><legend>Who can see this after saving?</legend>${restricted?`<p class="hint policy">${icon('lock',15)}${f.allowed.length===1?'The owner keeps this field private.':f.allowed.includes('few')?'The owner allows sharing only with selected members.':'The owner allows only private or community sharing.'}</p>`:''}
+ <div class="vis">${f.allowed.map(a=>`<label class="check"><input type="radio" id="${k}-${a}" name="aud-${k}"${check(d.a===a)}${dis(wait||!complete||f.allowed.length===1)} onchange="setAudience('${k}','${a}')">${labels[a]}</label>`).join('')}</div></fieldset>`}
+ ${d.a==='few'?`<fieldset class="inset"><legend class="label">Review recipients</legend>${p.names.map((n,i)=>`<label class="check recipient"><input type="checkbox" id="rec-${k}-${i}"${dis(wait||!complete)}${check(d.rec.includes(n))} onchange="recipient('${k}',${i},this.checked)">${n}</label>`).join('')}<p class="hint">${d.rec.length?'Only you see this list.':'Choose at least one member.'}</p></fieldset>`:''}
+ ${changed?`<div class="note" aria-live="polite"><strong>Unsaved → ${complete?aud(d):'Incomplete'}</strong>${f.a!=='me'&&d.a==='me'?`<p>Saving privately hides the old value from ${aud(f)}. Choose an audience again to share the edit.</p>`:''}</div>`:''}`
+ const chatWarning=k==='milestone'&&p.privacy.celebrate?`<div class="note" id="dateWarning" role="note"><strong>Chat celebrations are on.</strong><p>A milestone post can reveal your date even if you save it privately. Existing posts stay in Chat.</p></div>`:''
+ const clear=`<div class="error stack"><strong>Clear ${f.name}?</strong><p>This removes the saved value and any edits to this field.${f.required?' Your community will still ask for it.':''}${k==='milestone'?' Your Chat consent stays the same and existing posts remain.':''}</p><div class="row"><button id="confirm-${k}" class="remove" onclick="save('${k}',true)"${dis(wait)}>Clear value</button><button onclick="confirmClear='';render('clear-${k}')">Cancel</button></div></div>`
+ const buttons=`<div class="row"><button class="primary save ${pending===k?'busy':''}" id="save-${k}" ${chatWarning?'aria-describedby="dateWarning"':''} onclick="save('${k}')"${dis(wait||bad||!changed)}>${prompt}</button>${drafts[k]?`<button id="discard-${k}" onclick="discard('${k}')"${dis(!!pending)}>Discard</button>`:''}${f.v?`<button id="clear-${k}" class="danger" onclick="confirmClear='${k}';render('confirm-${k}');focusAt('confirm-${k}')"${dis(wait)}>Clear</button>`:''}</div>`
+ return `${stale(k)?staleUI:controls}
+ ${changedVersion&&changedVersion.k!==k?`<div class="error compact">Refresh your profile before saving. Your edits will stay.<button class="outline" onclick="refresh()">Refresh</button></div>`:''}
+ ${err?`<div class="error compact" role="alert">${err==='refresh'?`${changedVersion?.reason==='unknown'?'We couldn’t confirm the save. Refresh to check the saved value before retrying.':'Your profile changed. Refresh to review it.'} Your edits will stay.<button id="refresh-${k}" class="outline" onclick="refresh('${k}')">Refresh</button>`:err}</div>`:''}
+ ${chatWarning}${cc?clear:buttons}`
+}
+
+
+function toggle(k){if(open.has(k)){open.delete(k);confirmClear='';render('toggle-'+k);focusAt('toggle-'+k)}else jumpTo(k)}
+function jumpTo(k){open.add(k);render('toggle-'+k);focusAt('toggle-'+k,'start')}
+function discard(k){delete drafts[k];delete issue[k];if(changedVersion?.k===k)refresh();confirmClear='';open.delete(k);render();focusAt('toggle-'+k);toast('Edits discarded.')}
+function update(k,patch){
+ drafts[k]={...dft(k),...patch}
+ if(!dirty(k)&&!stale(k)&&issue[k]!=='refresh'&&drafts[k].rec.join()===p.fields[k].rec.join())delete drafts[k]
+ if(issue[k]!=='refresh')delete issue[k]
+ confirmClear=''
+ const id=document.activeElement.id
+ $('state-'+k).innerHTML=state(k)
+ if(id&&$(id)&&$(id)!==document.activeElement)$(id).focus({preventScroll:true})
+}
+function editValue(k,v){
+ if(v===dft(k).v)return
+ update(k,{v,a:'me',rec:dft(k).rec.filter(n=>p.names.includes(n))})
+ if($('count-'+k))$('count-'+k).textContent=v.length+' / '+(k==='about'?1000:100)
+}
+function setAudience(k,a){update(k,{a})}
+function recipient(k,i,yes){const r=dft(k).rec;update(k,{rec:p.names.filter(n=>n===p.names[i]?yes:r.includes(n))})}
+function refresh(k){
+ if(changedVersion){
+  k=changedVersion.k
+  const f=p.fields[k]
+  if(changedVersion.reason==='policy'){p.revision++;f.allowed=['me'];f.a='me';f.rec=[]}
+  else if(changedVersion.reason==='contacts'){f.ver++;f.v='seedlings@example.test'}
+  else if(changedVersion.reason==='stale'){f.ver++;f.v='I run the Sunday seed swap.';f.a='me'}
+  else if(changedVersion.reason==='unknown'&&drafts[k])issue[k]='Refresh confirmed this field was unchanged. Review your draft and save again.'
+  changedVersion=null
+  if(issue[k]==='refresh')delete issue[k]
+ }
+ render()
+ if(k&&open.has(k))focusAt('toggle-'+k,'start')
+ toast('Profile refreshed. Your edits are still here.')
+}
+function keep(k){
+ const d=dft(k),b=fresh(k)
+ drafts[k]={...b,v:d.v===d.base?b.v:d.v,a:'me',rec:p.fields[k].allowed.includes('few')?d.rec.filter(n=>p.names.includes(n)):[]}
+ if(!dirty(k)&&drafts[k].rec.join()===b.rec.join())delete drafts[k]
+ render();focusAt('toggle-'+k,'start')
+}
+function save(k,clear=false){
+ if(pending||changedVersion||stale(k)||issue[k]==='refresh')return
+ const f=p.fields[k],d=dft(k)
+ let v=d.v.trim(),error=''
+ if(!clear){
+  if(!dirty(k)||!v||!f.allowed.includes(d.a)||d.a==='few'&&!d.rec.length)return
+  if(f.kind==='email'&&!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v))error='Enter a valid email address.'
+  if(f.kind==='tel'&&!/^\+?\d{7,15}$/.test(v.replace(/[ ().-]/g,'')))error='Check the phone number and country code.'
+  if(f.kind==='md'&&(!/^\d\d-\d\d$/.test(v)||new Date('2024-'+v+'T12:00:00Z').getUTCDate()!==+v.slice(-2)))error='Enter a valid calendar date.'
+  if(f.kind==='url'){try{const u=new URL(v.includes('://')?v:'https://'+v);if(u.protocol!=='https:'||!u.hostname.includes('.')||u.username||u.password)throw 1;v=u.href}catch{error='Enter a valid HTTPS address.'}}
+  if(error){issue[k]=error;render();focusAt('save-'+k);return}
+ }
+ const reason=forced;forced=''
+ pending=k;delete issue[k];render()
+ let old=p
+ setTimeout(()=>{
+  if(old!==p)return
+  pending='';confirmClear=''
+  if(['stale','policy','contacts','unknown'].includes(reason)){changedVersion={k,reason};issue[k]='refresh'}
+  else if(reason==='lost'){
+   const removed=p.names.shift()
+   for(const x of Object.values(p.fields)){x.rec=x.rec.filter(n=>n!==removed);if(x.a==='few'&&!x.rec.length)x.a='me'}
+   d.rec=d.rec.filter(n=>n!==removed)
+   issue[k]=`${removed} is no longer available. Review the remaining recipients before saving again.`
+  }else if(reason==='fail')issue[k]='The server rejected this change. Nothing was saved. Review your edits and try again.'
+  else{
+   f.v=clear?'':v;f.a=clear?'me':d.a;f.rec=f.a==='few'?[...d.rec]:[];f.ver++
+   delete drafts[k];open.delete(k);render();focusAt('toggle-'+k);toast(f.name+(clear?' cleared.':` saved · ${aud(f)}`));return
+  }
+  render();focusAt(issue[k]==='refresh'?'refresh-'+k:'save-'+k)
+ },550)
+}
+function resetState(i){p=profiles[i];drafts={};open=new Set;issue={};pending='';forced='';confirmClear='';changedVersion=null}
+function run(name){
+ profiles=[initial(),initial(true)];resetState(0);render();main.scrollTop=0
+ if(name==='reset')return
+ if(name==='date'){focusAt('toggle-milestone','start');return}
+ const k=['policy','lost','contacts'].includes(name)?'email':'about'
+ drafts[k]={...fresh(k),v:k==='about'?'I grow sunflowers and trade seeds.':'garden@example.test',a:['lost','contacts'].includes(name)?'few':name==='policy'?'all':'me',rec:['lost','contacts'].includes(name)?p.names.slice(0,2):fresh(k).rec}
+ if(name==='draft'||name==='stale')drafts.interests={...fresh('interests'),v:'Woodworking and watercolor'}
+ jumpTo(k)
+ if(name!=='draft'){forced=name;save(k)}
+}
+
+run('reset')</script></body></html>
