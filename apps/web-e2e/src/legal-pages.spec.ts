@@ -18,6 +18,7 @@ for (const width of [320, 390]) {
       const article = page.getByRole("article");
       await expect(article.getByRole("heading", { level: 2, name: section })).toBeVisible();
       await expect(article).not.toContainText("[");
+      await expect(article).not.toContainText("operates Folkstead");
       await expect(article.getByText("This is a draft for an early development preview.", { exact: true })).toBeVisible();
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
     }
@@ -29,7 +30,8 @@ test("follows the public legal links while signed out", async ({ page }) => {
   await expect(page.getByRole("link", { name: "privacy@folkstead.app" }).first()).toHaveAttribute("href", "mailto:privacy@folkstead.app");
   await page.getByRole("link", { name: "Privacy Policy" }).click();
   await expect(page).toHaveURL(/\/privacy$/);
-  await expect(page.getByText(/^The operator of Folkstead operates Folkstead\./)).toBeVisible();
+  await expect(page.getByText(/^We use the information below to run/)).toBeVisible();
+  await expect(page.getByText(/contact us at privacy@folkstead\.app\./)).toBeVisible();
   await expect(page.getByText(/^Effective /)).toHaveCount(0);
 
   for (const source of ["/sign-in", "/sign-up"]) {
@@ -40,6 +42,7 @@ test("follows the public legal links while signed out", async ({ page }) => {
     }
     await links.getByRole("link", { name: "Terms of Service" }).click();
     await expect(page.getByRole("heading", { level: 1, name: "Terms of Service" })).toBeVisible();
+    await expect(page.getByText(/“we” means the operator of Folkstead/)).toBeVisible();
     await expect(page.getByText(/These terms are governed by/)).toHaveCount(0);
     await page.getByRole("link", { name: "How to Delete Your Account", exact: true }).click();
     await expect(page).toHaveURL(/\/account-deletion$/);

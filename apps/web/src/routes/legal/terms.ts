@@ -2,8 +2,8 @@ import { legalDetails } from "@folkstead/contracts/legal";
 
 const { operatorLegalName, governingLaw } = legalDetails;
 
-export default `Folkstead is a hosted service for independent communities. ${operatorLegalName ?? "The operator of Folkstead"}
-operates Folkstead. In these terms, “we” means the operator.
+export default `Folkstead is a hosted service for independent communities.
+${operatorLegalName === null ? "" : `${operatorLegalName} operates Folkstead. `}In these terms, “we” means the operator of Folkstead.
 
 ## Your Account and Communities
 
