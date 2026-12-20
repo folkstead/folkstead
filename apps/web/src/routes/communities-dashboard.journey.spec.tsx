@@ -15,7 +15,7 @@ const dashboardMeetup = (n: number, startAt: string, community: Partial<typeof d
 
 /** The switch between views, whose buttons carry the server's totals. */
 const viewButton = (name: string) => Array.from(container.querySelectorAll<HTMLButtonElement>("[role=group][aria-label=Show] button")).find(({ textContent }) => textContent?.startsWith(name));
-const week = () => element("section[aria-labelledby=your-week]", HTMLElement);
+const week = () => element('section[aria-label="Your Week"]', HTMLElement);
 const unreadSection = () => element("section[aria-labelledby=dashboard-unread]", HTMLElement);
 const titles = () => Array.from(week().querySelectorAll("li .item-title"), ({ textContent }) => textContent);
 const summary = () => container.querySelector(".dashboard-summary")?.textContent?.replaceAll("\u00a0", " ");
@@ -26,14 +26,13 @@ const asPhone = (phone: boolean) => vi.stubGlobal("matchMedia", (query: string) 
 it("names the page for assistive technology, shows Your Week, and says when there is nothing to do", async () => {
   serve({});
   await visit("/communities/dashboard");
-  expect(Array.from(container.querySelectorAll("h1"), ({ textContent }) => textContent)).toEqual(["Communities Dashboard"]);
-  expect(container.querySelector("h2.display")?.textContent).toBe("Your Week");
+  expect(Array.from(container.querySelectorAll("h1"), ({ textContent }) => textContent)).toEqual(["Your Week"]);
   expect(summary()).toBe("You\u2019re all caught up.");
   expect(Array.from(container.querySelectorAll("main .dashboard-grid :is(h2, h3)"), ({ textContent }) => textContent)).toEqual(["No upcoming meetups", "Unread"]);
   expect(unreadSection().textContent).toContain("You\u2019re caught up.");
   expect(container.querySelector("main .dashboard-grid .unread-count")).toBeNull();
   await interact(() => viewButton("Needs reply")?.click());
-  expect(week().querySelector("h3")?.textContent).toBe("No replies needed");
+  expect(week().querySelector("h3")?.textContent).toBe("No proposals need your reply");
 });
 
 it("sums up the week with the server's totals, leaving out what is empty", async () => {
@@ -43,8 +42,8 @@ it("sums up the week with the server's totals, leaving out what is empty", async
   expect(summary()).toBe("1 meetup coming up \u00b7 unread in 1 community");
   serve({ upcoming: [meetup], upcomingTotal: 34, needsReply: [dashboardMeetup(2, "2040-01-16T10:00:00.000Z")], needsReplyTotal: 21 });
   await interact(() => button("Refresh")?.click());
-  expect(summary()).toBe("21 replies needed \u00b7 34 meetups coming up");
-  expect(viewButton("Needs reply")?.textContent).toBe("Needs reply21 21 meetups");
+  expect(summary()).toBe("21 proposals need your reply \u00b7 34 meetups coming up");
+  expect(viewButton("Needs reply")?.textContent).toBe("Needs reply21 21 proposals");
 });
 
 it("starts the summary with a capital when unread feeds are all there is", async () => {
@@ -120,7 +119,7 @@ it.each([
 it("reads a response without totals or answers as whole lists without chips", async () => {
   serve({ upcoming: [on(1, 1)], needsReply: [on(2, 2)] });
   await visit("/communities/dashboard");
-  expect(summary()).toBe("1 reply needed \u00b7 1 meetup coming up");
+  expect(summary()).toBe("1 proposal needs your reply \u00b7 1 meetup coming up");
   expect(Array.from(week().querySelectorAll("li > a"), (row) => row.querySelector(".chip")?.textContent)).toEqual([undefined, "Reply"]);
   expect(week().textContent).not.toContain(cutNote);
 });
@@ -143,13 +142,13 @@ it("offers Unread as a view on phones only, and shows it under the agenda but no
   asPhone(true);
   serve({ upcoming: [on(1, 1)], upcomingTotal: 1, unreadCommunityChat: [dashboardCommunity] });
   await visit("/communities/dashboard");
-  const sections = () => Array.from(container.querySelectorAll(".dashboard-grid section[aria-labelledby]"), (section) => section.getAttribute("aria-labelledby"));
-  expect(sections()).toEqual(["your-week", "dashboard-unread"]);
+  const sections = () => Array.from(container.querySelectorAll(".dashboard-grid section[aria-labelledby], .dashboard-grid section[aria-label]"), (section) => section.getAttribute("aria-labelledby") ?? section.getAttribute("aria-label"));
+  expect(sections()).toEqual(["Your Week", "dashboard-unread"]);
   expect(viewButton("Unread")?.textContent).toBe("Unread1 1 community");
   await interact(() => viewButton("Unread")?.click());
   expect(sections()).toEqual(["dashboard-unread"]);
   await interact(() => viewButton("Needs reply")?.click());
-  expect(sections()).toEqual(["your-week"]);
+  expect(sections()).toEqual(["Your Week"]);
 });
 
 it("keeps Unread beside either view on wider screens, with no Unread view", async () => {
@@ -164,7 +163,7 @@ it("keeps Unread beside either view on wider screens, with no Unread view", asyn
 it("shows a community's logo in its dashboard mark", async () => {
   serve({ upcoming: [dashboardMeetup(1, "2040-01-15T10:00:00.000Z", { communityHasLogo: true, communityLogoVersion: "0123456789abcdef" })] });
   await visit("/communities/dashboard");
-  expect(element("section[aria-labelledby=your-week] .community-mark img.mark", HTMLImageElement).getAttribute("src"))
+  expect(element('section[aria-label="Your Week"] .community-mark img.mark', HTMLImageElement).getAttribute("src"))
     .toBe(`/api/communities/${dashboardCommunity.communityId}/logo?v=0123456789abcdef`);
 });
 
@@ -186,11 +185,11 @@ it("keeps the dashboard content on screen while Refresh loads, marking its secti
   expect(container.querySelector(".skeleton")).toBeNull();
   expect(button("Refresh")?.getAttribute("aria-busy")).toBe("true");
   expect(button("Refresh")?.disabled).toBe(true);
-  expect(container.querySelector("section[aria-labelledby=your-week]")?.getAttribute("aria-busy")).toBe("true");
+  expect(container.querySelector('section[aria-label="Your Week"]')?.getAttribute("aria-busy")).toBe("true");
   await interact(() => second.resolve(Response.json({ ...emptyDashboard, upcoming: [{ ...meetup, title: "Seed swap" }] })));
   expect(container.textContent).toContain("Seed swap");
   expect(container.textContent).not.toContain("Garden swap 1");
-  expect(container.querySelector("section[aria-labelledby=your-week]")?.hasAttribute("aria-busy")).toBe(false);
+  expect(container.querySelector('section[aria-label="Your Week"]')?.hasAttribute("aria-busy")).toBe(false);
   expect(button("Refresh")?.hasAttribute("aria-busy")).toBe(false);
 });
 
@@ -219,7 +218,7 @@ it("shows one loading state for the whole page while its one request is pending"
   const held = Promise.withResolvers<Response>();
   mockApi((path) => path === dashboardApi ? held.promise : new Response(null, { status: 404 }));
   await visit("/communities/dashboard");
-  const loading = () => Array.from(container.querySelectorAll("[role=status]")).filter((region) => region.textContent === "Loading dashboard");
+  const loading = () => Array.from(container.querySelectorAll("[role=status]")).filter((region) => region.textContent === "Loading Your Week");
   expect(loading()).toHaveLength(1);
   expect(container.querySelector("[role=alert]")).toBeNull();
   expect(button("Try again")).toBeUndefined();
@@ -236,7 +235,7 @@ it("shows one error and one Try again when the request fails, and no sections, u
   });
   await visit("/communities/dashboard");
   expect(container.querySelectorAll("[role=alert]")).toHaveLength(1);
-  expect(container.querySelector("[role=alert]")?.textContent).toBe("We couldn\u2019t load your dashboard.");
+  expect(container.querySelector("[role=alert]")?.textContent).toBe("We couldn\u2019t load Your Week.");
   expect(Array.from(container.querySelectorAll("button")).filter((candidate) => candidate.textContent === "Try again")).toHaveLength(1);
   expect(container.querySelector("section[aria-labelledby]")).toBeNull();
   expect(viewButton("Agenda")).toBeUndefined();
@@ -289,11 +288,11 @@ it("keeps the page on screen, busy, while Try again retries a failed refresh", a
   expect(calls).toBe(3);
   expect(container.textContent).toContain("Garden swap 1");
   expect(container.querySelector("section[aria-labelledby=dashboard-unread] a")).not.toBeNull();
-  expect(container.querySelector("section[aria-labelledby=your-week]")?.getAttribute("aria-busy")).toBe("true");
-  expect(container.textContent).not.toContain("We couldn\u2019t load your dashboard.");
+  expect(container.querySelector('section[aria-label="Your Week"]')?.getAttribute("aria-busy")).toBe("true");
+  expect(container.textContent).not.toContain("We couldn\u2019t load Your Week.");
   await interact(() => retry.resolve(Response.json(loaded)));
   expect(container.querySelector("[role=alert]")).toBeNull();
-  expect(container.querySelector("section[aria-labelledby=your-week]")?.hasAttribute("aria-busy")).toBe(false);
+  expect(container.querySelector('section[aria-label="Your Week"]')?.hasAttribute("aria-busy")).toBe(false);
   expect(container.textContent).toContain("Garden swap 1");
 });
 
@@ -311,5 +310,5 @@ it("sends a signed-out member to sign-in when the dashboard request answers 401"
   const app = await visit("/communities/dashboard");
   await interact(() => undefined);
   expect(app.state.location.pathname).toBe("/sign-in");
-  expect(container.querySelector("section[aria-labelledby=your-week]")).toBeNull();
+  expect(container.querySelector('section[aria-label="Your Week"]')).toBeNull();
 });

@@ -62,7 +62,7 @@ function useHomeParts(community: Community, areas: readonly ResolvedArea[]) {
 function homeSummary(replies: number, next: string | undefined, unread: number) {
   const day = next === "Today" || next === "Tomorrow" ? next.toLowerCase() : next;
   if (replies > 0) {
-    const waiting = replies === 1 ? "1 meetup is waiting for your reply." : `${replies} meetups are waiting for your reply.`;
+    const waiting = replies === 1 ? "1 proposal needs your reply." : `${replies} proposals need your reply.`;
     return day ? `${waiting} The next one is ${day}.` : waiting;
   }
   if (day) return `The next meetup is ${day}.`;

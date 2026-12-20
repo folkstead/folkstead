@@ -1,15 +1,14 @@
-import { Link } from "@tanstack/react-router";
 import { useContext, useState } from "react";
 import type { Community } from "@folkstead/contracts/community";
 import { availableToCallSettingSchema, saveAvailableToCallSchema } from "#usual-times/contracts";
 import type { AvailableToCallSetting as Setting } from "#usual-times/contracts";
 import type { MemberSettingPart } from "#platform/web";
 import { InlineError, SectionHeading } from "@folkstead/ui/controls";
-import { accessDenied, api, ApiError, communityPath, NoticeContext, useAction } from "#platform/web";
+import { AccountSettingsLink, accessDenied, api, ApiError, communityPath, NoticeContext, useAction } from "#platform/web";
 import { deviceTimeZone, putJson } from "./use-usual-times-save";
 
 const failure = "We couldn’t save that. Try again.";
-const usualTimesLink = (label: string) => <Link to="/account/usual-times">{label}</Link>;
+const usualTimesLink = (label: string) => <AccountSettingsLink to="/account/usual-times">{label}</AccountSettingsLink>;
 
 /** Edit Profile's switch for the badge in one community. It saves on change; the setting loads with the page. */
 export function AvailableToCallSetting({ community, initial, onAccessDenied }: {

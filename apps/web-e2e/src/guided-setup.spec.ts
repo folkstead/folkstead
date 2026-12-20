@@ -38,7 +38,7 @@ test("a new member sets up their account and a community on a phone, resumes aft
 
     // A step opens its own page, whose way back survives a reload.
     await step(member, "Usual Times").getByRole("link", { name: "Set usual times", exact: true }).click();
-    await expect(member.getByRole("heading", { name: "When Are You Usually Free?", exact: true })).toBeVisible();
+    await expect(member.getByRole("heading", { name: "Usual Times", exact: true })).toBeVisible();
     await member.reload();
     await member.getByRole("button", { name: "Monday evening", exact: true }).click();
     await member.getByRole("button", { name: "Save times", exact: true }).click();
@@ -68,6 +68,11 @@ test("a new member sets up their account and a community on a phone, resumes aft
     await (await backLink(member, "Back to Community Setup")).click();
     await expect(member.getByRole("heading", { name: "Community Setup", exact: true })).toBeVisible();
 
+    await step(member, "Notifications").getByRole("link", { name: "Choose notifications", exact: true }).click();
+    await expect(await backLink(member, "Back to Community Setup")).toHaveAttribute("href", `/c/${community.slug}/setup`);
+    await member.reload();
+    await expect(await backLink(member, "Back to Your Communities")).toHaveAttribute("href", "/communities");
+
     const prompts: string[] = [];
     member.on("request", (request) => {
       if (/\/notifications\/prompt$|\/profile-dates\/me\/required$/.test(request.url())) prompts.push(request.url());
@@ -85,7 +90,7 @@ test("a new member sets up their account and a community on a phone, resumes aft
     // The notification prompt was held back, not used up.
     await expect(member.getByRole("group", { name: "Turn on notifications" })).toBeVisible();
     await member.goto("/communities");
-    await expect(member.getByRole("link", { name: "Open dashboard", exact: true })).toBeVisible();
+    await expect(member.getByRole("link", { name: "Open Your Week", exact: true })).toBeVisible();
     await expect(member.getByRole("link", { name: "Finish Account Setup", exact: true })).toHaveCount(0);
   } finally {
     await memberContext.close();

@@ -424,7 +424,8 @@ Rules:
 - A failed overview or week leaves the rows with their purpose and links. Only a failed list fails the page.
 - `PageHeader` takes a `headline` that stands in for its title on screen. The title stays the page's `h1`. Use `greeting` from `#platform/web` for the
   greeting.
-- `AgendaPreview` shows the first few agenda rows in a featured surface. `repliesNeeded` is the only source of "1 reply needed".
+- `AgendaPreview` shows the first few agenda rows in a featured surface. [Mobile follow-ups, Slice 8](mobile-follow-ups.md#slice-8-explain-when-a-changed-meetup-needs-another-reply)
+  gives `repliesNeeded` proposal-specific wording for the community rows and switcher.
 - The old unread route stays until Slice 17. Nothing in the app reads it now.
 
 ### Slice 11: Chat band, bubbles, and composer

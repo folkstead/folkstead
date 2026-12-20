@@ -24,7 +24,7 @@ function Count({ value, one, many }: { value: number; one: string; many: string 
 /** What waits across the communities, in one sentence. A part with nothing to say is left out. */
 export function WeekSummary({ counts: { needsReply, upcoming = 0, unread } }: { counts: WeekCounts }) {
   const parts = [
-    needsReply > 0 && <Fragment key="replies"><Count value={needsReply} one="reply" many="replies" /> needed</Fragment>,
+    needsReply > 0 && <Fragment key="replies"><Count value={needsReply} one="proposal" many="proposals" /> {needsReply === 1 ? "needs" : "need"} your reply</Fragment>,
     upcoming > 0 && <Fragment key="meetups"><Count value={upcoming} one="meetup" many="meetups" /> coming up</Fragment>,
     unread > 0 && <Fragment key="unread">{needsReply + upcoming > 0 ? "unread" : "Unread"} in <Count value={unread} one="community" many="communities" /></Fragment>,
   ].filter((part) => part !== false);

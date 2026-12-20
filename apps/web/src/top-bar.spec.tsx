@@ -127,7 +127,7 @@ it("keeps an action's icon until its spinner is due", async () => {
   expect(refresh.querySelector(":scope > .button-spinner")).not.toBeNull();
 });
 
-it("drops a setup checklist's way back with the page it opened, even when the next page cannot be shown", async () => {
+it("drops the account settings return with the page it opened, even when the next page cannot be shown", async () => {
   let firstLoads = true;
   mockApi((path) => {
     if (path === "/api/communities/" + first.slug) return firstLoads ? Response.json(first) : Response.json(null, { status: 500 });
@@ -137,8 +137,11 @@ it("drops a setup checklist's way back with the page it opened, even when the ne
   });
   const app = await visitAnother("/c/sunday-table/home");
   const openStep = async () => {
-    await interact(() => { void app.navigate({ to: "/account/usual-times", state: { setupReturn: { slug: first.slug } } }); });
-    expect(back()?.getAttribute("aria-label")).toBe("Back to Community Setup");
+    await interact(() => { void app.navigate({ to: "/c/$slug/home", params: { slug: first.slug } }); });
+    await interact(() => element('button[aria-label="Account menu"]', HTMLButtonElement).click());
+    await interact(() => element('#account-menu a[href="/account/usual-times"]', HTMLAnchorElement).click());
+    expect(back()?.getAttribute("aria-label")).toBe("Back to Home");
+    expect(back()?.getAttribute("href")).toBe("/c/sunday-table/home");
   };
   const elsewhere = "/c/" + second.slug;
   for (const path of [elsewhere + "/nothing-here", elsewhere + "/conversations/" + meetupId]) {

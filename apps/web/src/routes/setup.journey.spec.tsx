@@ -87,12 +87,12 @@ it("opens a step with a way back to the checklist, and to the page’s own paren
   const usualTimes = Promise.withResolvers<Response>();
   mockSetup(accountSetup(), communitySetup(), (path) => path === "/api/account/usual-times" ? usualTimes.promise : undefined);
   const app = await visit("/c/sunday-table/setup");
-  await interact(() => { void app.navigate({ to: "/account/usual-times", state: { setupReturn: { slug: first.slug } } }); });
+  await interact(() => element('a[href="/account/usual-times"]', HTMLAnchorElement).click());
   // The checklist stays on screen while the next page loads, and must not link back to itself.
   expect(container.querySelector("h1")?.textContent).toBe("Community Setup");
   expect(container.querySelector(".back-link")?.textContent).toBe("Back to Home");
   await interact(() => usualTimes.resolve(Response.json({ slots: [], reminder: null })));
-  expect(container.querySelector("h1")?.textContent).toBe("When Are You Usually Free?");
+  expect(container.querySelector("h1")?.textContent).toBe("Usual Times");
   expect(container.querySelector(".back-link")?.textContent).toBe("Back to Community Setup");
   expect(element(".back-link", HTMLAnchorElement).getAttribute("href")).toBe("/c/sunday-table/setup");
   await interact(() => { void app.navigate({ to: "/account/sign-in" }); });

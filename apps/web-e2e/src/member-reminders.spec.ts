@@ -68,7 +68,7 @@ test("community admins send fixed reminders and a phone member dismisses or comp
     expect(await member.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 
     await card(member).getByRole("link", { name: "Open usual times", exact: true }).click();
-    await expect(member.getByRole("heading", { name: "When Are You Usually Free?" })).toBeVisible();
+    await expect(member.getByRole("heading", { name: "Usual Times" })).toBeVisible();
     await openHome(member);
     await member.route("**/members/me/reminders/*", (route) => route.fulfill({ status: 503 }), { times: 1 });
     const dismissTimes = card(member).getByRole("button", { name: "Dismiss reminder to review your usual times" });

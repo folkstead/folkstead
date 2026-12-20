@@ -76,19 +76,19 @@ test("opens the private dashboard, recovers from failed refreshes and discards a
   await expect(page).toHaveURL(/\/sign-in\?next=%2Fcommunities%2Fdashboard$/);
   const owner = "dashboard-owner-browser@example.test";
   await signUp(page, owner, dashboardPath);
-  await expect(page.getByRole("heading", { name: "Communities Dashboard", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Your Week", exact: true })).toBeVisible();
   await expect(page.getByRole("heading", { name: "No communities yet", exact: true })).toBeVisible();
 
   await page.getByRole("link", { name: "Back to Your Communities", exact: true }).click();
   const communityName = "Dashboard Garden";
   await createCommunity(page, communityName, "Garden owner");
   await goToYourCommunities(page);
-  const dashboard = page.getByRole("link", { name: "Open dashboard", exact: true });
+  const dashboard = page.getByRole("link", { name: "Open Your Week", exact: true });
   // Your Communities reads the dashboard for its preview, so record only once that page is up.
   await expect(dashboard).toBeVisible();
   const opened = recordDashboardRequests(page);
   await dashboard.press("Enter");
-  await expect(page).toHaveTitle("Communities Dashboard · Folkstead");
+  await expect(page).toHaveTitle("Your Week · Folkstead");
   await backLink(page, "Back to Your Communities");
   const week = page.getByRole("region", { name: "Your Week", exact: true });
   await expect(week.getByRole("heading", { name: "No upcoming meetups", exact: true })).toBeVisible();
@@ -215,7 +215,7 @@ test("retries the whole dashboard once, resumes each feed, and removes links aft
     await member.route(dashboardApi, unavailable);
     await member.goto(dashboardPath);
     // One request for the whole page, one error, one way to try again, and no section.
-    await expect(member.getByRole("alert")).toHaveText("We couldn’t load your dashboard.");
+    await expect(member.getByRole("alert")).toHaveText("We couldn’t load Your Week.");
     await expect(member.getByRole("alert")).toHaveCount(1);
     const retry = member.getByRole("button", { name: "Try again", exact: true });
     await expect(retry).toHaveCount(1);
@@ -315,7 +315,7 @@ test("keeps the time gutter aligned and nothing sideways with long names, filter
     const unread = member.getByRole("region", { name: "Unread", exact: true });
     const rows = week.getByRole("link");
     await expect(rows).toHaveCount(2);
-    const phrases = ["1 reply needed", "1 meetup coming up", "unread in 1 community"];
+    const phrases = ["1 proposal needs your reply", "1 meetup coming up", "unread in 1 community"];
     await expectSummaryLayout(member, member.locator(".week-summary .summary-phrases"), phrases);
     await member.goto("/communities");
     await expectSummaryLayout(member, member.locator(".week-summary .summary-phrases"), phrases);
@@ -337,7 +337,7 @@ test("keeps the time gutter aligned and nothing sideways with long names, filter
     }
 
     const show = member.getByRole("group", { name: "Show", exact: true });
-    await show.getByRole("button", { name: "Needs reply 1 meetup", exact: true }).click();
+    await show.getByRole("button", { name: "Needs reply 1 proposal", exact: true }).click();
     await expect(rows).toHaveCount(1);
     await expect(rows.locator(".chip")).toHaveText("Reply");
     await expect(rows).toContainText("Supper");
