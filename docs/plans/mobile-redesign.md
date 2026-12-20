@@ -439,35 +439,23 @@ Rules:
 
 ### Slice 13: Reply from a Meetup shared in Chat
 
-- **Status:** in progress
+- **Status:** merged in #424
 - **Depends on:** Slice 5, Slice 11
 - **Parity:** C12, M1
-- **Merge:** after testing
+- **Merge:** on green
 
-Picked for a build from merged Plan PR https://github.com/folkstead/folkstead/pull/385 (0c0b346cedaedfb279a6e3b25c0bb537fc4b6956) on
-Dec 19, 2026.
+Community Chat shows a calendar tile, local near time, and the viewer's reply on a shared Meetup. Members can answer, change, or clear their reply from
+the card. Hybrid joining and optional No reasons open in sheets. Every copy of the card follows the same reply.
 
-Mockup: [Reply from a Meetup shared in Chat](mockups/mobile-redesign/13.html)
+Rules:
 
-**Outcome** A Meetup shared in Chat shows your answer, and you can reply there.
-
-**Changes for members** The shared card has a date tile, your reply, and Yes, Maybe, and No.
-
-It puts Slice 5's reply control in Slice 11's bubbles. The slice covers:
-
-- The shared Meetup gains optional viewer fields: own answer, whether they can reply or organize it, reply version, proposal revision, and how many
-  are going. Meetups supplies them through its existing shareable interface, so Chat holds no reply rules.
-- The card: tile, status, title, near time, then "You’re going · with 7 others" with Change, or Yes, Maybe, and No. Once replies are closed, only an
-  answer already given shows. The control loads when needed in reserved space, so Chat's first download does not grow.
-- It is Slice 5's whole control, with the hybrid sheet, No reasons, Clear my reply, and, just after a Yes or Maybe, the name line. Change first reads
-  the Meetup's detail response, so how the member joins, their reason, and whether their name shows stay out of the message.
-- A reply updates every copy on screen. Pressing an answer never starts press and hold. A reply made elsewhere reaches an open card when Chat next
-  reads that message, and tapping before then is a conflict the control already handles.
-- Documents: Shared Content Previews. Supersede the card in [Community Chat](community-chat.md) Slice 2.
-
-**Verify** Test the fields for two members, the organizer, a closed Meetup, and a switched-off feature, and that one member's answer never reaches
-another. Update `chat` and `meetups-switch`. At 320px, reply Yes in the card, then Change to No and give a reason: the messages around it do not move,
-and the Meetup page agrees.
+- Meetups projects each reader's own answer through the shareable interface. Store only the scoped Meetup reference and send only a change signal.
+  Joining mode, decline reason, and name visibility stay in the member's Meetup detail read.
+- Reserve the reply slot and load `ReplyControl` when an eligible card needs it. Longer steps open in sheets, keeping the surrounding messages in place.
+- Keep one control per card and serialize requests for the same Meetup. Keep the card mounted when a series date gets a saved ID. Change reads the
+  current Meetup before offering edits.
+- When replies close, keep the member's saved answer and move focus to the Meetup link if the reply control had it. A card whose source is unavailable
+  keeps its type and an unavailable sentence.
 
 ### Slice 14: Members, profiles, Discussions, and About
 

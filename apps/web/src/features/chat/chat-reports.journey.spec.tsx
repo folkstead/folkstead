@@ -1,4 +1,5 @@
 import { expect, it, vi } from "vitest";
+import { act } from "react";
 import { container, visit, interact, element, write, button, first, type Handler, mockApi, visitAnother, mockStaff, remountRoot } from "../../journey-harness";
 
 const reportsBase = "/api/communities/" + first.id + "/chat/reports";
@@ -185,6 +186,7 @@ it("lists the member's own reports with status, dates, and a link to the message
     { id: "1e6ff0c8-7e5b-4f6a-9d6c-1f6a1b0c2a11", feed: "announcements", messageId: "0922a235-86a7-4b9f-8b69-bbd81dc6b17d", submittedAt: "2026-12-01T10:00:00.000Z", expiresAt: "2026-12-31T10:00:00.000Z", status: "resolved" },
   ] }) : Response.json({}), member);
   await visit("/c/sunday-table/chat/reports/mine");
+  await act(() => vi.dynamicImportSettled());
   expect(container.querySelector("h1")?.textContent).toBe("My Reports");
   expect(container.querySelector(".eyebrow")?.textContent).toBe("Sunday Table");
   expect(container.querySelector("main a.back-link")?.textContent).toBe("Back to Chat");

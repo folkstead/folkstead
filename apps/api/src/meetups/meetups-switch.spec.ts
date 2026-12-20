@@ -11,6 +11,7 @@ import { meetupBallotDetailSchema, meetupBallotListSchema, meetupBallotWriteResu
 import { storedFeatureSwitches } from "#platform/api";
 import { community } from "#platform/api/schema";
 import { chatMessage, meetup, meetupFeedback, meetupRsvp } from "../db/schema.js";
+import { addMember, createPerson } from "../testing/community-world.js";
 import { openDirectFixture } from "../testing/direct-messages.js";
 import type { DirectFixture, DirectName } from "../testing/direct-messages.js";
 
@@ -248,6 +249,55 @@ it.each(both)("refuses to share a Meetup into Chat while Meetups is %s, and show
   });
   expect((await chatPage(a)).find(({ id }) => id === shared.id)?.meetup).toMatchObject({ available: true, id: meetupId, title: "Shared card " + _name });
   expect((await call("bob", { path: chatOf(a) + "/messages", json: { meetupId } })).status).toBe(201);
+});
+
+it("projects each reader's own reply on shared cards and catches up without exposing reply details", async () => {
+  const meetupId = await plan(a, "alice", { title: "Shared reply privacy" });
+  const shared = chatMessageSchema.parse(await (await call("bob", { path: chatOf(a) + "/messages", json: { meetupId } })).json());
+  const cardFor = async (name: DirectName) => (await chatPage(a, name)).find(({ id }) => id === shared.id)?.meetup;
+  const { changeCursor } = chatPageSchema.parse(await (await call("bob", { path: chatOf(a) + "/messages" })).json());
+  expect(await cardFor("alice")).toMatchObject({ viewerReply: { canRsvp: false, viewerIsOrganizer: true, ownAnswer: null } });
+  expect(await cardFor("bob")).toMatchObject({ viewerReply: { canRsvp: true, ownAnswer: null, replyVersion: 0 } });
+  const pending = await detailOf(a, meetupId, "bob");
+  const rsvp = `${meetupsOf(a)}/${meetupId}/rsvp`;
+  expect((await call("bob", { path: rsvp, method: "PUT", json: {
+    answer: "no", participationMode: null, declineReason: "time", proposalRevision: pending.proposalRevision, expectedRsvpVersion: 0,
+  } })).status).toBe(200);
+  expect(await cardFor("bob")).toMatchObject({ viewerReply: { ownAnswer: "no", replyVersion: 1 } });
+  expect(await cardFor("carol")).toMatchObject({ viewerReply: { ownAnswer: null, replyVersion: 0 } });
+  expect(await cardFor("alice")).toMatchObject({ viewerReply: { ownAnswer: null, replyVersion: 0 } });
+  for (const name of ["bob", "carol", "alice"] as const) {
+    const response = await call(name, { path: chatOf(a) + "/changes?after=" + changeCursor });
+    const payload = await response.text();
+    const live = chatChangesSchema.parse(JSON.parse(payload)).changes.find(({ message }) => message.id === shared.id)?.message.meetup;
+    expect(live).toEqual(await cardFor(name));
+    const around = await call(name, { path: chatOf(a) + `/messages?around=${shared.id}` });
+    expect(around.headers.get("cache-control")).toBe("no-store");
+    const raw = await around.text();
+    for (const field of ["participationMode", "declineReason", "ownAttendanceShown"]) {
+      expect(payload).not.toContain(field);
+      expect(raw).not.toContain(field);
+    }
+  }
+  const d = await detailOf(a, meetupId, "alice");
+  expect((await call("alice", { path: `${meetupsOf(a)}/${meetupId}/cancel`, json: { expectedVersion: d.version } })).status).toBe(200);
+  expect(await cardFor("bob")).toMatchObject({ status: "cancelled", viewerReply: { canRsvp: false, ownAnswer: "no" } });
+  const block = `/api/communities/${a}/members/${f.member("alice", a).id}/block`;
+  expect((await call("carol", { path: block, method: "PUT" })).status).toBe(200);
+  try {
+    expect(await cardFor("carol")).toEqual({ available: false });
+  } finally {
+    expect((await call("carol", { path: block, method: "DELETE" })).status).toBe(200);
+  }
+  const former = await createPerson(f.app, "chat-card-former-member@example.test");
+  const memberId = addMember(f.app, a, former, "Former reader");
+  const read = (suffix: string) => f.app.request(chatOf(a) + suffix, { cookie: former.cookie });
+  expect((await read("/messages")).status).toBe(200);
+  expect((await call("owner", { path: `/api/communities/${a}/members/${memberId}`, method: "DELETE", json: {
+    reason: "member-request", expectedAccessVersion: 0,
+  } })).status).toBe(204);
+  expect((await read("/messages")).status).toBe(404);
+  expect((await read("/changes?after=" + changeCursor)).status).toBe(404);
 });
 
 it("skips a community with Meetups off on the Communities Dashboard and on Home", async () => {

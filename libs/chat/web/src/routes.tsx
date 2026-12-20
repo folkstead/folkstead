@@ -6,6 +6,7 @@ import type { CommunityParent, OwnRouter } from "#platform/web";
 
 /** Chat's pages, downloaded when a member first opens Chat. A community with Chat off never downloads them. */
 export const chatPages = onDemand(() => import("./chat-pages"));
+const myReportsPage = onDemand(() => import("./my-reports-page"));
 
 /** A page of a feature that is off answers like a missing page, before any request or download. */
 function requireFeature(community: { features: readonly string[] }, id: FeatureId) {
@@ -124,9 +125,9 @@ export function chatRoutes(community: CommunityParent) {
     getParentRoute: () => community,
     path: "/chat/reports/mine",
     loader: async ({ context, abortController }) =>
-      (await areaPages(context.community, "chat", chatPages)).loadMyReports(context.community.id, abortController.signal),
+      (await areaPages(context.community, "chat", myReportsPage)).loadMyReports(context.community.id, abortController.signal),
     component: function MyChatReports() {
-      const { MyReportsPage } = chatPages.loaded();
+      const { MyReportsPage } = myReportsPage.loaded();
       const appRouter = useRouter<OwnRouter<typeof myReports>>();
       return <MyReportsPage community={myReports.useRouteContext<OwnRouter<typeof myReports>>().community} initial={myReports.useLoaderData<OwnRouter<typeof myReports>>()} navigate={(url) => appRouter.history.push(url)} />;
     },

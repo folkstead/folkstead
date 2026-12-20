@@ -4,6 +4,14 @@
 .chat-card > a { display: inline-flex; align-items: center; width: fit-content; max-width: 100%; min-height: 44px; text-decoration-line: none; }
 .chat-card > a:hover, .chat-card > a:focus-visible { text-decoration-line: underline; }
 .chat-card p { margin: 0; }
+.chat-meetup-head { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: var(--space-3); }
+.chat-meetup-facts { display: grid; gap: var(--space-1); }
+.chat-meetup-facts > a { display: flex; align-items: center; min-height: 44px; width: fit-content; max-width: 100%; text-decoration: none; }
+.chat-meetup-facts > a:is(:hover, :focus-visible) { text-decoration: underline; }
+.chat-meetup-reply, .chat-meetup-closed { border-top: 1px solid var(--border); padding-top: var(--space-2); }
+/* The reply occupies the same space while it loads and after saving. Longer choices open over Chat. */
+.chat-meetup-reply { display: grid; align-content: center; min-block-size: calc(4.75rem + 30px); }
+.chat-meetup-reply-skeleton { display: block; inline-size: 100%; block-size: 44px; }
 .chat-celebration-member { display: flex; align-items: center; gap: var(--space-2); margin: 0; }
 .chat-gone { margin: 0; }
 .chat-composer .chat-card { border-color: transparent; background: var(--muted); }

@@ -3,9 +3,10 @@ import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ChatMessage, ChatPage } from "@folkstead/contracts/chat";
 import type { Community } from "@folkstead/contracts/community";
-import type { SharedMeetup } from "@folkstead/contracts/meetup";
+import type { MeetupDetail, SharedMeetup } from "@folkstead/contracts/meetup";
 import { NoticeContext } from "#platform/web";
 import { ChatPageView } from "./chat";
+import { ChatMessageMeetup } from "./chat-meetup-card";
 import { groupsWithPrevious, mergeMessages } from "./thread-messages";
 import { clearChatDrafts, stageChatMeetup, stageChatThread } from "#messaging/web";
 
@@ -285,6 +286,14 @@ it("lets the newer copy of a message decide whether its Meetup card is available
   expect(mergeMessages([off], [older])[0]?.meetup).toEqual({ available: false });
   const back: ChatMessage = { ...firstMessage, version: 3, meetup: { ...meetupCard, version: 1 } };
   expect(mergeMessages([off], [back])[0]?.meetup).toEqual(back.meetup);
+});
+
+it("keeps a newer personal reply when a message with the same Meetup revision arrives out of order", () => {
+  const viewerReply = { ownAnswer: "yes" as const, replyVersion: 1, proposalRevision: 1, canRsvp: true, viewerIsOrganizer: false, going: 1 };
+  const answered = { ...firstMessage, meetup: { ...meetupCard, viewerReply } };
+  const older = { ...firstMessage, meetup: { ...meetupCard, viewerReply: { ...viewerReply, ownAnswer: null, replyVersion: 0, going: 0 } } };
+  expect(mergeMessages([answered], [older])[0]?.meetup).toEqual(answered.meetup);
+  expect(mergeMessages([older], [answered])[0]?.meetup).toEqual(answered.meetup);
 });
 
 it("lets an announcement reader retry the same reaction request", async () => {
@@ -872,9 +881,60 @@ it("shows a plain no-longer-available line for a Meetup that is off, and the car
   await renderChat([gone, live]);
   const rows = [...container.querySelectorAll(".chat-message")];
   expect(rows[0]?.querySelector(".chat-gone")?.textContent).toBe("This meetup is no longer available.");
-  expect(rows[0]?.querySelector(".chat-card-kind, a")).toBeNull();
+  expect(rows[0]?.querySelector(".chat-card-kind")?.textContent).toBe("Meetup");
+  expect(rows[0]?.querySelector(".chat-card a")).toBeNull();
   expect(rows[1]?.querySelector(".chat-gone")).toBeNull();
   expect(rows[1]?.querySelector(".chat-card a")?.getAttribute("href")).toBe("/c/sunday-table/meetups/" + meetup.id);
+});
+
+describe("replying in a shared Meetup card", () => {
+  const no = { answer: "no", version: 1, declineReason: "time", participationMode: null } as const;
+  const yes = { answer: "yes", version: 1, declineReason: null, participationMode: "online" } as const;
+  const projection = (answer: "yes" | "no") => ({
+    ...meetupCard, mode: "hybrid" as const,
+    viewerReply: { ownAnswer: answer, replyVersion: 1, proposalRevision: 1, canRsvp: true, viewerIsOrganizer: false, going: 1 },
+  });
+  const detail = (ownRsvp: MeetupDetail["ownRsvp"], canRsvp = true): MeetupDetail => ({
+    ...meetup, mode: "hybrid", organizerDisplayName: "River", description: "", location: "Garden", meetingUrl: "https://meet.example.test/room", arrivalNote: "",
+    proposalRevision: 1, ownRsvp, ownAttendanceShown: true, counts: { yes: 1, maybe: 0, no: 0 }, attendees: [], declineReasons: null,
+    awaitingReplyCount: null, canEdit: false, canReschedule: false, canConfirm: false, canCancel: false, canRsvp, canJoin: false, feedback: null,
+  });
+
+  async function openChange() {
+    await vi.waitFor(() => expect(button("Change")).toBeDefined());
+    await interact(() => { button("Change").focus(); button("Change").click(); });
+  }
+
+  it.each(["no", null] as const)("closes the slot and focuses the link when Change reads a closed Meetup with answer %s", async (answer) => {
+    let caughtUp = 0;
+    vi.stubGlobal("fetch", withPins(vi.fn((path: string) => {
+      if (path.endsWith(`/meetups/${meetup.id}`)) return Promise.resolve(Response.json(detail({ ...no, answer, declineReason: answer ? "time" : null }, false)));
+      if (path.includes("/changes?")) caughtUp++;
+      return Promise.resolve(Response.json({ changes: [], nextCursor: 7, capturedCursor: 7, hasMore: false, feedHead: 4, resetRequired: false }));
+    })));
+    await renderChat([{ ...firstMessage, meetup: projection("no") }]);
+    await openChange();
+    await vi.waitFor(() => expect(caughtUp).toBeGreaterThan(0));
+    expect(container.querySelector(".chat-meetup-reply")).toBeNull();
+    expect(container.querySelector(".chat-meetup-closed")?.textContent ?? null).toBe(answer ? "Can’t go" : null);
+    expect(document.activeElement).toBe(container.querySelector(".chat-meetup-facts a"));
+  });
+
+  it.each([no, yes])("keeps private input for $answer when only the Meetup version changes", async (reply) => {
+    vi.stubGlobal("fetch", vi.fn(() => Promise.resolve(Response.json(detail(reply)))));
+    const render = (version: number) => interact(() => root.render(
+      <ChatMessageMeetup meetup={{ ...projection(reply.answer), version }} community={community} navigate={undefined} onRefresh={() => undefined} />,
+    ));
+    await render(1);
+    await openChange();
+    expect(container.querySelector("dialog[open]")).not.toBeNull();
+    await render(2);
+    if (reply.answer === "no") expect(button("The time doesn’t work").getAttribute("aria-pressed")).toBe("true");
+    else {
+      await interact(() => button("Yes").click());
+      expect(container.querySelector<HTMLInputElement>('dialog[open] input[value="online"]')?.checked).toBe(true);
+    }
+  });
 });
 
 it("leaves Share a Meetup out of Chat actions while Meetups is off, and keeps Share a Discussion", async () => {

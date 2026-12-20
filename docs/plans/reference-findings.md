@@ -346,6 +346,23 @@ Verify with the `community-switcher` and `isolation` journeys. At 390px, open
 Your Communities, then the switcher and the dashboard, and compare the replies
 needed.
 
+## Meetup Replies in Chat
+
+Virtue Crew's Meetup card shows a linked title, local time, status, and reply
+controls in the feed. Folkstead carries those decisions into Community Chat and
+uses a calendar tile, near time, and the viewer's answer in words. Change opens
+the current reply and allows clearing it. Hybrid participation and optional No
+reasons use the Meetup's own reply control in sheets, leaving adjacent messages
+in place. The shared card projects the current viewer's answer and an aggregate
+count. Joining mode, decline reason, and name visibility are read privately
+from the Meetup detail endpoint.
+[Virtue Crew Meetup card](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/client/src/chat.tsx#L1828-L1871)
+
+At phone width, share a Meetup into Community Chat, open it as a second member,
+reply Yes, then use Change to answer No and give a reason. Check that the card
+and adjacent messages stay put, that the Meetup page shows the same answer,
+and that the organizer's card has no reply from the second member.
+
 ## Announcements, Conversation Rows, and Message Actions
 
 Checked Virtue Crew's

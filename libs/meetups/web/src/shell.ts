@@ -7,11 +7,12 @@ export { meetupRoutes, meetupsPages } from "./routes";
 export { MeetupsAccountWork } from "./calendar-sync-work";
 export { HomeReplyVisitContext } from "./home-reply-visit";
 export type { HomeReplyMemory } from "./home-reply-visit";
-// A Meetup's time and status, which a card in Community Chat shows too. They are small and need nothing else of Meetups,
-// so Chat takes them from here and downloads none of the Meetups pages.
+// Community Chat shares status and replies here without downloading Meetup pages or their schedule formatting.
 export { QuickInviteInterest } from "./quick-invite-interest";
 export { quickInviteLocation, quickInvitePath, useInviteTime } from "./quick-invite-resource";
-export { MeetupStatus, MeetupTime } from "./meetup-time";
+export { MeetupStatusChip, useSharedMeetupReplyOpen } from "./meetup-status";
+export const sharedMeetupReply = onDemand(() => import("./shared-meetup-reply").then(({ SharedMeetupReply }) => SharedMeetupReply));
+export type { SharedMeetupReplyClosure } from "./shared-meetup-reply";
 
 /** Meetups' cards on Home. */
 export const meetupsHome = onDemand(() => import("./meetups-home").then(({ home }) => home));

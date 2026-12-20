@@ -17,6 +17,8 @@ export interface MeetupChat {
   quickInviteChanged(tx: Transaction, communityId: string, inviteId: string): boolean;
   /** The Meetup's details changed: its shared cards and attendance notices follow. True when any of them did. */
   meetupChanged(tx: Transaction, communityId: string, meetupId: string, now: Date): boolean;
+  /** Refresh shared cards from each reader's own view. No reply or member data is recorded. */
+  meetupRepliesChanged(tx: Transaction, communityId: string, meetupId: string): boolean;
   /** A proposal or an Activity Idea was added or withdrawn. True when it changed a live roundup. */
   roundupChanged(tx: Transaction, communityId: string, now: Date): boolean;
   meetupPhotoChanged(tx: Transaction, communityId: string, photoId: string): boolean;

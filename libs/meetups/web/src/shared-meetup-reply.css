@@ -1,0 +1,10 @@
+.chat-meetup-reply .reply-row { gap: var(--space-1); }
+.chat-meetup-reply .reply-row:has(> .reply-mark) { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+.chat-meetup-reply .reply-mark { display: none; }
+.chat-meetup-reply .reply-row:has(> .reply-mark) > .reply-said { display: contents; }
+.chat-meetup-reply .reply-said > .meta { grid-column: 1 / -1; grid-row: 2; }
+.chat-meetup-reply .reply-row:has(> .reply-mark) > .button { grid-column: 2; grid-row: 1; }
+.chat-meetup-reply .reply-answers > .button { min-width: 44px; font-size: var(--type-label-size); }
+.chat-meetup-reply .reply-answers svg { display: none; }
+.chat-meetup-reply .reply-said a::after { inset-inline: -2px; }
+.chat-meetup-reply-sheet { padding: var(--space-2); }

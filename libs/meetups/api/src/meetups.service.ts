@@ -32,6 +32,7 @@ import { MEETUP_CHAT } from "./meetup-chat.js";
 import type { MeetupChat } from "./meetup-chat.js";
 import { ActivityIdeasService } from "./activity-ideas.service.js";
 import { MEETUP_ALERTS } from "./meetup-alerts.js";
+import { canReplyToMeetup } from "./meetup-reply-eligibility.js";
 import type { MeetupAlerts } from "./meetup-alerts.js";
 
 const pageSize = 20;
@@ -174,7 +175,7 @@ function permissions(row: DateRow, actor: MeetupMember, now: Date) {
     canConfirm: organizer && row.status === "proposed" && upcoming,
     canCancel: manager && open && beforeEnd,
     ...(manager && open && upcoming && row.seriesId !== null ? { canCancelFollowing: true as const } : {}),
-    canRsvp: (!organizer || row.seriesId !== null) && open && upcoming,
+    canRsvp: canReplyToMeetup(row, actor.id, now),
     canJoin: row.status === "confirmed" && row.mode !== "in-person" && beforeEnd,
   };
 }
@@ -685,7 +686,9 @@ export class MeetupsService {
           communityId, meetupId: id, memberId: actor.id, proposalRevision: change.input.proposalRevision,
           previousAnswer: previous?.answer ?? null, answer: change.input.answer,
         }, now);
-        this.alert(tx, { communityId, id, actorId: actor.id, now, kind: "reply", answerChanged: (previous?.answer ?? null) !== change.input.answer });
+        const answerChanged = (previous?.answer ?? null) !== change.input.answer;
+        if (answerChanged && this.chat.meetupRepliesChanged(tx, communityId, id)) notice.changed = true;
+        this.alert(tx, { communityId, id, actorId: actor.id, now, kind: "reply", answerChanged });
       } else {
         if (row.version !== (change.action === "series-edit" ? change.input.edit.expectedVersion : change.input.expectedVersion)) throw stale();
         const rowScope = and(eq(meetup.communityId, communityId), eq(meetup.id, id));

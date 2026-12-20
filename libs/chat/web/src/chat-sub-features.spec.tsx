@@ -11,7 +11,7 @@ import { useChatNavUnread } from "./chat-nav-unread";
 import { useLiveDirectInbox } from "./direct-inbox";
 import { MessageMemberAction } from "./direct-messages";
 import { UnreadFeeds } from "./unread-feeds";
-import { MyReportsPage } from "./chat-reports";
+import { MyReportsPage } from "./my-reports-page";
 import { clearChatDrafts } from "#messaging/web";
 
 const subFeatures = ["announcements", "direct-messages", "direct-message-photos", "chat-photos", "join-notices", "attendance-notices", "celebrations"];
