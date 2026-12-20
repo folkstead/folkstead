@@ -16,13 +16,41 @@ export function formatMeetupStart(startAt: string): string {
   return new Intl.DateTimeFormat(undefined, { ...startOptions, timeZone: localZone() }).format(new Date(startAt));
 }
 
-export function timeRange(meetup: Pick<MeetupSummary, "startAt" | "durationMinutes">, timeZone: string) {
-  const options: Intl.DateTimeFormatOptions = { ...startOptions, timeZone };
+type Times = Pick<MeetupSummary, "startAt" | "durationMinutes">;
+
+function bounds(meetup: Times) {
   const start = new Date(meetup.startAt);
-  const end = new Date(start.getTime() + meetup.durationMinutes * 60_000);
+  return { start, end: new Date(start.getTime() + meetup.durationMinutes * 60_000) };
+}
+
+function crossesClockChange(start: Date, end: Date, timeZone: string) {
   const offset = new Intl.DateTimeFormat("en", { timeZone, timeZoneName: "longOffset" });
   const offsetAt = (date: Date) => offset.formatToParts(date).find((part) => part.type === "timeZoneName")?.value;
-  if (offsetAt(start) === offsetAt(end)) return new Intl.DateTimeFormat(undefined, options).formatRange(start, end);
+  return offsetAt(start) !== offsetAt(end);
+}
+
+/** When a Meetup is, for its own page: the whole day, then the hours. The year shows only when it is not this one. */
+export function meetupDayAndHours(meetup: Times, timeZone: string, now: number) {
+  const { start, end } = bounds(meetup);
+  const year = (date: Date | number) => new Intl.DateTimeFormat("en", { timeZone, year: "numeric" }).format(date);
+  const day = new Intl.DateTimeFormat(undefined, {
+    timeZone, weekday: "long", month: "long", day: "numeric", ...(year(start) !== year(now) && { year: "numeric" }),
+  }).format(start);
+  const clock: Intl.DateTimeFormatOptions = { timeZone, hour: "numeric", minute: "2-digit" };
+  const date = new Intl.DateTimeFormat("en", { timeZone, dateStyle: "short" });
+  const sameDay = date.format(start) === date.format(end);
+  const zones = crossesClockChange(start, end, timeZone);
+  if (sameDay && !zones) return { day, hours: new Intl.DateTimeFormat(undefined, clock).formatRange(start, end) };
+  // Each endpoint names its zone across a clock change, and the end names its day after midnight.
+  const named: Intl.DateTimeFormatOptions = { ...clock, ...(zones && { timeZoneName: "short" }) };
+  const ending: Intl.DateTimeFormatOptions = { ...named, ...(!sameDay && { weekday: "short", month: "short", day: "numeric" }) };
+  return { day, hours: new Intl.DateTimeFormat(undefined, named).format(start) + " – " + new Intl.DateTimeFormat(undefined, ending).format(end) };
+}
+
+export function timeRange(meetup: Times, timeZone: string) {
+  const options: Intl.DateTimeFormatOptions = { ...startOptions, timeZone };
+  const { start, end } = bounds(meetup);
+  if (!crossesClockChange(start, end, timeZone)) return new Intl.DateTimeFormat(undefined, options).formatRange(start, end);
   // A range across a clock change names each endpoint's zone so the two times stay unambiguous.
   const labelled = new Intl.DateTimeFormat(undefined, { ...options, timeZoneName: "short" });
   return labelled.format(start) + " – " + labelled.format(end);
@@ -42,16 +70,14 @@ export function plannedTime(startAt: string, durationMinutes: number | undefined
   const clock: Intl.DateTimeFormatOptions = { hour: "numeric", minute: "2-digit" };
   if (!durationMinutes) return { day, time: format(clock).format(start) };
   const end = new Date(start.getTime() + durationMinutes * 60_000);
-  const zone = format({ timeZoneName: "longOffset" });
-  const offsetAt = (date: Date) => zone.formatToParts(date).find((part) => part.type === "timeZoneName")?.value;
-  const named: Intl.DateTimeFormatOptions = offsetAt(start) === offsetAt(end) ? clock : { ...clock, timeZoneName: "short" };
+  const named: Intl.DateTimeFormatOptions = crossesClockChange(start, end, timeZone) ? { ...clock, timeZoneName: "short" } : clock;
   const date = format({ dateStyle: "short" });
   const sameDay = date.format(start) === date.format(end);
   if (sameDay && named === clock) return { day, time: format(clock).formatRange(start, end) };
   return { day, time: format(named).format(start) + " – " + format(sameDay ? named : { weekday: "short", ...named }).format(end) };
 }
 
-export function MeetupTime({ meetup }: { meetup: Pick<MeetupSummary, "startAt" | "durationMinutes"> }) {
+export function MeetupTime({ meetup }: { meetup: Times }) {
   return <p><time dateTime={meetup.startAt}>{timeRange(meetup, localZone())}</time></p>;
 }
 
@@ -78,10 +104,21 @@ export function nextMeetupTime(source: NextMeetupSource, now = Date.now()) {
   return future ? { localStart, planningZone } : undefined;
 }
 
-export function MeetupStatus({ meetup }: { meetup: Pick<MeetupSummary, "startAt" | "durationMinutes" | "status" | "mode"> }) {
+type StatusSource = Times & Pick<MeetupSummary, "status" | "mode">;
+
+function MeetupStatusChip({ meetup }: { meetup: StatusSource }) {
   const status = meetup.status === "cancelled" ? "Cancelled"
     : meetup.status === "confirmed" ? meetupCompleted(meetup) ? "Completed" : "Confirmed"
     : Date.parse(meetup.startAt) <= Date.now() ? "Unconfirmed" : "Proposed";
   const tone = status === "Confirmed" ? "success" : status === "Cancelled" ? "danger" : undefined;
-  return <div className="row"><Chip tone={tone}>{status}</Chip><span className="meta">{modeLabels[meetup.mode]}</span></div>;
+  return <Chip tone={tone}>{status}</Chip>;
+}
+
+export function MeetupStatus({ meetup }: { meetup: StatusSource }) {
+  return <div className="row"><MeetupStatusChip meetup={meetup} /><span className="meta">{modeLabels[meetup.mode]}</span></div>;
+}
+
+/** The status and the mode as two chips, above the title on a Meetup's own page. */
+export function MeetupStatusChips({ meetup }: { meetup: StatusSource }) {
+  return <div className="row"><MeetupStatusChip meetup={meetup} /><Chip>{modeLabels[meetup.mode]}</Chip></div>;
 }

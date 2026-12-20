@@ -140,9 +140,8 @@ test("Home shows a reschedule only to members who replied, and dismissal agrees 
     await eligible.goto(home);
     await updates.getByRole("link", { name: /^RSVP again/ }).press("Enter");
     await expect(eligible.getByRole("heading", { name: walkTitle, exact: true })).toBeVisible();
-    await eligible.getByRole("group", { name: "Can you make it?", exact: true }).getByText("Yes", { exact: true }).click();
-    await eligible.getByRole("button", { name: "Save RSVP", exact: true }).click();
-    await expect(eligible.getByRole("button", { name: "Clear RSVP", exact: true })).toBeVisible();
+    await eligible.getByRole("button", { name: "Yes", exact: true }).click();
+    await expect(eligible.getByText("You’re going", { exact: true })).toBeVisible();
     await eligible.goto(home);
     await expect(updates.getByText("No new RSVP is needed.", { exact: true })).toBeVisible();
     await expect(updates.getByRole("link", { name: /^RSVP again/ })).toHaveCount(0);
@@ -230,7 +229,7 @@ test("a Yes that fits the member's usual times stands when the meetup moves with
       }
     }
     await fits.goto(`/c/${garden.slug}/meetups/${walk}`);
-    await expect(fits.getByText("Your reply: Yes · In person", { exact: true })).toBeVisible();
+    await expect(fits.getByText("You’re going", { exact: true })).toBeVisible();
   } finally {
     await Promise.all(contexts.map((context) => context.close()));
   }
@@ -282,7 +281,7 @@ test("a cancellation stays discoverable on Home after the meetup leaves Next Mee
     await link.press("Enter");
     await expect(member.getByRole("heading", { name: "Meadow picnic", exact: true })).toBeVisible();
     await expect(member.getByText("Cancelled", { exact: true })).toBeVisible();
-    await expect(member.getByRole("button", { name: "Save RSVP", exact: true })).toHaveCount(0);
+    await expect(member.getByRole("region", { name: "Your reply", exact: true })).toHaveCount(0);
     await member.goto(home);
 
     await member.route("**/change-notice/dismiss", (route) => route.fulfill({ status: 500 }), { times: 1 });
@@ -344,7 +343,7 @@ test("Meetups screens hold their layout at desktop and phone widths", async ({ p
     expect(await noOverflow(page), path).toBe(true);
   }
   await page.goto(detailPath);
-  await expect(page.getByRole("button", { name: "Cancel meetup", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "More actions", exact: true })).toBeVisible();
   await waitForRouteToSettle(page);
   await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
   const last = await page.locator("main .panel").last().boundingBox();

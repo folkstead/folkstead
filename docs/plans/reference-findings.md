@@ -244,6 +244,27 @@ Verify with the `mobile-nav`, `community-switcher`, and `profile-dates` journeys
 At 390px, open More and close it, then move a field in Admin > Profile Fields and
 scroll to the end of the page.
 
+## Meetup Page and One-Tap Reply
+
+Checked Virtue Crew's
+[RSVP controls](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/client/src/meetups.tsx#L1509-L1597)
+at `129cfe1` for the [mobile redesign](mobile-redesign.md), Slice 5.
+
+- **Carried forward:** three answers in one row that save when tapped, an icon
+  with each word, and every answer unavailable while one is on its way.
+- **Different on purpose:** the answers give way to the saved reply and a Change
+  button, so a second tap cannot alter it. A hybrid Meetup asks how the member
+  will join before it saves. Each reply belongs to one version of the proposal,
+  so a Meetup that changed first asks again, and a reply with an unknown result
+  says so and offers Try again. No offers reasons that only the organizer and
+  owners see as totals.
+- **No equivalent found** in those lines for a decision that floats above the
+  phone's bar, or for the line that says whether other members see your name.
+
+Verify with the `meetups`, `meetup-decline-reasons`, and `attendance-privacy`
+journeys. At 390px, open a proposed Meetup, tap Yes, and check that the tray
+becomes one row with Change and that your own row leads Who's Coming.
+
 ## Propose and Edit Forms
 
 Checked Virtue Crew's

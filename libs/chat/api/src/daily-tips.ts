@@ -19,7 +19,7 @@ const defaultTips = [
   "Belong to more than one community? Choose the name at the top to switch. Check it before you post.",
   "You can use a different photo in each community. Open **Profile** in the one you want to update.",
   "A **Yes** helps the organizer plan. Look for **Confirmed** before you count on the time.",
-  "Plans changed? While replies are open, choose a new answer and select **Save RSVP**.",
+  "Plans changed? While replies are open, choose **Change** on the meetup and pick a new answer.",
   "A rough idea of your week helps organizers. In **Usual Times**, mark the parts of the day that work for you across your communities.",
   "Want someone to notice a group message? Type **@** and choose their name. Everyone in the conversation can still read it.",
   "Before you share a photo, check who’s in it and who can see the conversation.",

@@ -124,9 +124,8 @@ for (const { name, viewport, narrow } of sizes) {
       await member.goto(meetupUrl);
       await expect(member.getByRole("heading", { name: "Chat switch meetup " + tag, level: 1 })).toBeVisible();
       await expect(member.getByRole("button", { name: "Share in Community Chat", exact: true })).toHaveCount(0);
-      await member.getByRole("radio", { name: "Yes", exact: true }).check();
-      await member.getByRole("button", { name: "Save RSVP", exact: true }).click();
-      await expect(member.getByText("RSVP saved.", { exact: true })).toBeVisible();
+      await member.getByRole("button", { name: "Yes", exact: true }).click();
+      await expect(member.getByText("Reply saved.", { exact: true })).toBeVisible();
       await owner.goto(meetupUrl);
       await expect(owner.getByRole("heading", { name: "Chat switch meetup " + tag, level: 1 })).toBeVisible();
       await expect(owner.getByRole("button", { name: "Share in Community Chat", exact: true })).toHaveCount(0);

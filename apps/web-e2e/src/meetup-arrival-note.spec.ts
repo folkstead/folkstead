@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
 import { communitiesSchema } from "../../../libs/contracts/src/community.js";
 import { meetupDetailSchema } from "../../../libs/contracts/src/meetup.js";
-import { chooseZone, createCommunity, fillStart, invite, join, signUp } from "./fixtures.js";
+import { chooseZone, createCommunity, fillStart, invite, join, pickAction, signUp } from "./fixtures.js";
 
 test.use({ viewport: { width: 390, height: 844 } });
 
@@ -43,12 +43,11 @@ test("an organizer adds an arrival note that members read and are told about whe
     await member.goto(detailPath);
     await expect(member.getByText("Arrival note", { exact: true })).toBeVisible();
     await expect(arrival(member)).toHaveText("We are at the long table by the window.");
-    await member.getByRole("group", { name: "Can you make it?", exact: true }).getByText("Yes", { exact: true }).click();
-    await member.getByRole("button", { name: "Save RSVP", exact: true }).click();
-    await expect(member.getByText("RSVP saved.", { exact: true })).toBeVisible();
-    await expect(member.getByRole("link", { name: "Edit meetup", exact: true })).toHaveCount(0);
+    await member.getByRole("button", { name: "Yes", exact: true }).click();
+    await expect(member.getByText("Reply saved.", { exact: true })).toBeVisible();
+    await expect(member.getByRole("button", { name: "More actions", exact: true })).toHaveCount(0);
 
-    await page.getByRole("link", { name: "Edit meetup", exact: true }).click();
+    await pickAction(page, "Edit meetup");
     await page.getByLabel("Arrival note (optional)", { exact: true }).fill("Look for the green flag.");
     await expect(page.getByText("Members who replied will see that the arrival note changed. Their replies are kept.", { exact: true })).toBeVisible();
     await page.getByRole("button", { name: "Save changes", exact: true }).click();
@@ -61,7 +60,7 @@ test("an organizer adds an arrival note that members read and are told about whe
     await expect(notice).toContainText("No new RSVP is needed.");
     await notice.getByRole("link", { name: "Seed swap", exact: true }).click();
     await expect(arrival(member)).toHaveText("Look for the green flag.");
-    await expect(member.getByRole("radio", { name: "Yes", exact: true })).toBeChecked();
+    await expect(member.getByText("You’re going", { exact: true })).toBeVisible();
 
     const communities = communitiesSchema.parse(await (await page.request.get("/api/me/communities")).json());
     const community = communities.find((entry) => entry.name === "Arrival Garden");

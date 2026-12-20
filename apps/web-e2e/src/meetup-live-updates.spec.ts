@@ -51,36 +51,36 @@ test("two phones with Meetups open see each other's changes without reloading, a
     await page.goto(`${list}/${id}`);
     await expect(page.getByRole("heading", { name: "Seed swap" })).toBeVisible();
     await mark(page);
-    const attendance = (current: Page) => current.getByRole("region", { name: "Attendance and RSVP" });
-    await attendance(mae).getByRole("radio", { name: "Yes" }).check();
-    await attendance(mae).getByRole("button", { name: "Save RSVP" }).click();
-    await expect(mae.getByText("RSVP saved.")).toBeVisible();
-    await expect(attendance(page)).toContainText("Mae");
+    const reply = mae.getByRole("region", { name: "Your reply" });
+    await reply.getByRole("button", { name: "Yes", exact: true }).click();
+    await expect(mae.getByText("Reply saved.")).toBeVisible();
+    await expect(page.getByRole("region", { name: "Who’s coming" })).toContainText("Mae");
 
-    // Mae starts changing the reply; the organizer confirms and then renames the Meetup meanwhile.
-    const maybe = attendance(mae).getByRole("radio", { name: "Maybe" });
-    await maybe.check();
-    const before = await maybe.boundingBox();
+    // Mae's next reply may not have arrived; the organizer confirms and then renames the Meetup meanwhile.
+    await reply.getByRole("button", { name: "Change", exact: true }).click();
+    await mae.route("**/rsvp", (route) => route.abort("connectionreset"), { times: 1 });
+    await reply.getByRole("button", { name: "Maybe", exact: true }).click();
+    const again = reply.getByRole("button", { name: "Try again", exact: true });
+    await expect(again).toBeVisible();
+    const before = await again.boundingBox();
     await page.getByRole("button", { name: "Confirm meetup" }).click();
     const update = mae.locator(".live-update");
     await expect(update).toContainText("This meetup was updated.");
     expect((await page.request.patch(`${api}/${id}`, { headers: headers(), data: { ...plan, title: "Seed and plant swap", expectedVersion: 2 } })).status()).toBe(200);
     await expect(page.getByRole("heading", { name: "Seed and plant swap" })).toBeVisible();
-    await expect(maybe).toBeChecked();
-    expect(await maybe.boundingBox()).toEqual(before);
+    expect(await again.boundingBox()).toEqual(before);
     await expect(mae.getByRole("heading", { name: "Seed swap" })).toBeVisible();
-    // Clear of the phone bar, with a full-size button.
+    // Clear of the tray and the phone bar, with a full-size button.
     const refresh = update.getByRole("button", { name: "Refresh to see the update" });
-    const [notice, bar] = await Promise.all([update.locator(".notice").boundingBox(), mae.locator(".community-mobile-nav").boundingBox()]);
-    if (!notice || !bar) throw new Error("Expected the notice and the phone bar");
-    expect(notice.y + notice.height).toBeLessThanOrEqual(bar.y);
+    const [notice, tray] = await Promise.all([update.locator(".notice").boundingBox(), reply.boundingBox()]);
+    if (!notice || !tray) throw new Error("Expected the notice and the reply");
+    expect(notice.y + notice.height <= tray.y || notice.y >= tray.y + tray.height).toBe(true);
     expect((await refresh.boundingBox())?.height).toBeGreaterThanOrEqual(44);
     await refresh.click();
     await expect(mae.getByRole("heading", { name: "Seed and plant swap" })).toBeVisible();
     await expect(update).toBeEmpty();
-    await expect(maybe).toBeChecked();
-    await attendance(mae).getByRole("button", { name: "Save RSVP" }).click();
-    await expect(mae.getByText("RSVP saved.")).toBeVisible();
+    await again.click();
+    await expect(reply.getByText("You said maybe", { exact: true })).toBeVisible();
 
     // With the edit form open, a change made elsewhere is offered and the form keeps what was typed.
     await page.goto(`${list}/${id}/edit`);

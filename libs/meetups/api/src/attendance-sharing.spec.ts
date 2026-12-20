@@ -101,6 +101,27 @@ it("applies to replies already saved, in both directions, and leaves the counts 
   }
 });
 
+it("marks only the viewer's own row, for every viewer, and lists nobody who was not listed", async () => {
+  const bystander = app.register("sharing-bystander@example.test");
+  app.db.insert(membership).values({
+    id: randomUUID(), communityId: firstId, accountId: bystander, displayName: "Bystander in first", role: "member", createdAt: new Date(),
+  }).run();
+  const bystanderCookie = app.signIn("sharing-bystander@example.test");
+  const url = await reply(firstId);
+  const row = { displayName: "Guest in first", answer: "yes", participationMode: "in-person" };
+  expect((await detail(url, guest)).attendees).toEqual([{ ...row, isViewer: true }]);
+  // The organizer, who owns the community, and a member who has not replied get the row with no mark.
+  expect((await detail(url)).attendees).toEqual([row]);
+  expect((await detail(url, bystanderCookie)).attendees).toEqual([row]);
+  try {
+    await setShown(firstId, false);
+    // A hidden name has no row, even for the member who hid it.
+    for (const cookie of [guest, owner, bystanderCookie]) expect((await detail(url, cookie)).attendees).toEqual([]);
+  } finally {
+    app.db.delete(meetupAttendanceSharing).where(eq(meetupAttendanceSharing.memberId, guestFirstMemberId)).run();
+  }
+});
+
 it("is separate in each community", async () => {
   const first = await reply(firstId);
   const second = await reply(secondId);

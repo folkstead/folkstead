@@ -58,7 +58,8 @@ it("puts Search Messages between the community and the account on Chat, and take
 });
 
 it("shows only the way back and the page's action on a deeper page", async () => {
-  const fetcher = communities((path) => path === meetupApi ? Response.json(meetupFixture) : Response.json([]));
+  // A member who can neither edit nor cancel the Meetup has only Refresh.
+  const fetcher = communities((path) => Response.json(path === meetupApi ? { ...meetupFixture, canEdit: false, canCancel: false } : []));
   await visit("/c/sunday-table/meetups/" + meetupId);
   expect(bar().dataset.bar).toBe("detail");
   expect(back()?.textContent).toBe("Meetups");

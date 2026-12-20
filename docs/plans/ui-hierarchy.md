@@ -197,7 +197,9 @@ Rules:
 - Use tabular digits for times on ordinary cards, in details, in ballots
   and in schedule comparisons.
 - Show the saved reply in foreground body text before organizer metadata.
-  Keep it distinct from an unsaved selection and the event status chip.
+  Keep it distinct from the event status chip. On the Meetup page a reply saves
+  when tapped, so there is no unsaved selection
+  ([mobile redesign](mobile-redesign.md) Slice 5).
 - Keep account-wide scope and privacy guidance together above Usual Times.
   Give day and time buttons the same visible control edge as individual slots.
 

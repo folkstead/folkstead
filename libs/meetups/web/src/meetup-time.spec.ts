@@ -1,5 +1,5 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
-import { formatMeetupStart, nextMeetupTime, plannedTime } from "./meetup-time";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { formatMeetupStart, meetupDayAndHours, nextMeetupTime, plannedTime } from "./meetup-time";
 
 const instant = "2026-03-14T18:05:00.000Z";
 const zoneName = /\b(?:EDT|EST|GMT|UTC|ET)\b|America|New_York|[+-]\d{1,2}:?\d{2}\b/;
@@ -28,6 +28,26 @@ describe("formatMeetupStart", () => {
     const formatted = formatMeetupStart(instant);
     expect(spaced(formatted)).toBe("Sat, Mar 14, 2026, 2:05 PM");
     expect(formatted).not.toMatch(zoneName);
+  });
+});
+
+describe("meetupDayAndHours", () => {
+  const now = Date.parse("2026-03-01T12:00:00.000Z");
+  const when = (startAt: string, durationMinutes: number) => {
+    const { day, hours } = meetupDayAndHours({ startAt, durationMinutes }, "America/New_York", now);
+    // ICU builds also differ on the spaces around the dash in a range.
+    return [day, spaced(hours).replace(/\u2009/g, " ")];
+  };
+  beforeEach(pinDefaults);
+
+  it("gives the whole day, then the hours, with the year only when it is another one", () => {
+    expect(when("2026-03-14T18:00:00.000Z", 120)).toEqual(["Saturday, March 14", "2:00 – 4:00 PM"]);
+    expect(when("2027-03-13T16:00:00.000Z", 120)).toEqual(["Saturday, March 13, 2027", "11:00 AM – 1:00 PM"]);
+  });
+
+  it("names the day it ends on after midnight, and both zones across a clock change", () => {
+    expect(when("2026-03-15T03:00:00.000Z", 120)).toEqual(["Saturday, March 14", "11:00 PM – Sun, Mar 15, 1:00 AM"]);
+    expect(when("2026-03-08T06:30:00.000Z", 60)).toEqual(["Sunday, March 8", "1:30 AM EST – 3:30 AM EDT"]);
   });
 });
 

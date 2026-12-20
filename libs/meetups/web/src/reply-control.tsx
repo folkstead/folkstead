@@ -1,0 +1,353 @@
+import { Link } from "@tanstack/react-router";
+import { useContext, useEffect, useId, useRef, useState } from "react";
+import type { FormEvent } from "react";
+import type { Community } from "@folkstead/contracts/community";
+import { meetupAnswerSchema, meetupDeclineReasonSchema, meetupDetailSchema, meetupRsvpSchema } from "@folkstead/contracts/meetup";
+import type { MeetupDetail, MeetupRsvp } from "@folkstead/contracts/meetup";
+import { Button, InlineError } from "@folkstead/ui/controls";
+import { Icon } from "@folkstead/ui/icons";
+import type { IconName } from "@folkstead/ui/icons";
+import { Sheet } from "@folkstead/ui/sheet";
+import { accessDenied, api, NoticeContext, useAction, useUnsaved } from "#platform/web";
+import { answerLabels, declineReasonLabels, modeLabels } from "./meetup-time";
+import { meetupPath, useMeetupWrite } from "./resource";
+
+type Answer = NonNullable<MeetupRsvp["answer"]>;
+type Joining = Exclude<Answer, "no">;
+type Reply = Pick<MeetupRsvp, "answer" | "participationMode" | "declineReason">;
+
+/** What a reply needs to know about its Meetup. */
+export type ReplyMeetup = Pick<MeetupDetail, "id" | "mode" | "proposalRevision" | "ownRsvp" | "canRsvp" | "ownAttendanceShown">;
+
+const answerIcons: Record<Answer, IconName> = { yes: "check", maybe: "help", no: "x" };
+const savedWords: Record<Answer, string> = { yes: "You’re going", maybe: "You said maybe", no: "You can’t go" };
+const changedWords = "This meetup changed. Check the details, then reply.";
+const settleMs = 500;
+
+/** True for half a second after `view` changes, so the second tap of a double tap never presses what has just appeared. */
+function useSettling(view: string, start = view) {
+  const [settled, setSettled] = useState(start);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setSettled(view), settleMs);
+    return () => window.clearTimeout(timer);
+  }, [view]);
+  return settled !== view;
+}
+
+function sameReply(one: Reply, other: Reply) {
+  return one.answer === other.answer && one.participationMode === other.participationMode && one.declineReason === other.declineReason;
+}
+
+/**
+ * A member's reply to one Meetup: the question, the saved reply, and everything between them. It sends each reply and reads the
+ * Meetup back, and brings no layout, so a page puts it in its own tray or card. Give back what `onRead` hands over as `meetup`:
+ * the next reply is sent against it. It keeps state for one Meetup, so each card in a list needs its own instance, keyed by its
+ * Meetup. A series date's change of id is still the same Meetup and must not remount it.
+ */
+export function ReplyControl({ meetup, community, namesOn, held = false, onBusy, onRead, onDenied, onClosed, onAnswered }: {
+  meetup: ReplyMeetup;
+  community: Pick<Community, "id" | "slug">;
+  /** Whether Attendee Names is on; off, nothing is said about the member's name. */
+  namesOn: boolean;
+  /** Something else is changing this Meetup, or its page is moving to another address, so no reply can be sent yet. */
+  held?: boolean | undefined;
+  /** Whether a reply is on its way or being read back, so nothing else changes this Meetup meanwhile. */
+  onBusy?: ((busy: boolean) => void) | undefined;
+  /** The Meetup as it is after a reply. A reply can give a series date its own id. */
+  onRead: (detail: MeetupDetail) => void;
+  onDenied: () => Promise<void>;
+  /** The Meetup turned out to take no more replies. The control then renders nothing. */
+  onClosed?: (() => void) | undefined;
+  /** Called after an answer is saved, not after a reason alone or a cleared reply. */
+  onAnswered?: (() => void) | undefined;
+}) {
+  const [changing, setChanging] = useState(false);
+  const [offering, setOffering] = useState(false);
+  const [joining, setJoining] = useState<{ answer: Joining; proposalRevision: number; version: number }>();
+  const [message, setMessage] = useState("");
+  // Saved, but not read back yet.
+  const [unread, setUnread] = useState<{ id: string; input: MeetupRsvp }>();
+  const [sending, setSending] = useState("");
+  const [retrying, setRetrying] = useState(false);
+  // Counts the presses of Try again, so each one that fails is announced.
+  const [retries, setRetries] = useState(0);
+  const sent = useRef<{ control: string; input: MeetupRsvp }>();
+  // Two taps can arrive before the first one's render.
+  const inFlight = useRef(false);
+  // Why the server's refusal left the reply unsaved, when reading the Meetup again does not show it.
+  const refusal = useRef<string>();
+  const action = useMeetupWrite(onDenied, refused);
+  const reading = useAction();
+  const notice = useContext(NoticeContext);
+  const questionId = useId();
+  const reasonsId = useId();
+  const hintId = useId();
+  const root = useRef<HTMLDivElement>(null);
+  const outcome = useRef<HTMLElement | null>(null);
+  const changeButton = useRef<HTMLButtonElement>(null);
+  const opener = useRef<HTMLButtonElement | null>(null);
+  const focusNext = useRef<"outcome" | "change">();
+  const mounted = useRef(false);
+  useEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; };
+  }, []);
+
+  // A Meetup read some other way since the save says what the reply is now.
+  const behind = unread && unread.input.proposalRevision === meetup.proposalRevision && meetup.ownRsvp.version <= unread.input.expectedRsvpVersion
+    ? unread : undefined;
+  const reply: Reply = behind?.input ?? meetup.ownRsvp;
+  const working = action.pending || reading.pending;
+  const busy = working || held;
+  const uncertain = action.uncertain || (action.pending && retrying);
+  const asking = !behind && (reply.answer === null || changing);
+  const reasonsOpen = !behind && reply.answer === "no" && (changing || offering);
+  const settling = useSettling(uncertain ? "uncertain" : behind ? "unread" : asking ? changing ? "change" : "ask" : reasonsOpen ? "reasons" : "saved");
+  useUnsaved(joining !== undefined || uncertain, working);
+  useEffect(() => {
+    onBusy?.(working);
+  }, [onBusy, working]);
+
+  useEffect(() => {
+    if (action.uncertain) focusNext.current = "outcome";
+  }, [action.uncertain]);
+  useEffect(() => {
+    const target = focusNext.current === "change" ? changeButton.current : outcome.current;
+    if (!focusNext.current || !target) return;
+    focusNext.current = undefined;
+    // The member may have gone on to something else while the reply was on its way.
+    const focused = document.activeElement;
+    if (focused === null || focused === document.body || root.current?.contains(focused)) target.focus({ preventScroll: true });
+  });
+
+  function send(control: string, next: Reply, against = { proposalRevision: meetup.proposalRevision, version: meetup.ownRsvp.version }) {
+    if (busy || inFlight.current) return;
+    const input = meetupRsvpSchema.parse({ ...next, proposalRevision: against.proposalRevision, expectedRsvpVersion: against.version });
+    sent.current = { control, input };
+    setSending(control);
+    setRetrying(false);
+    setUnread(undefined);
+    setMessage("");
+    // An earlier reply's toast would read as if this one was saved.
+    notice("");
+    track(action.write(meetupPath(community.id, meetup.id) + "/rsvp", "PUT", input, (id) => readBack(id, input), refused));
+  }
+
+  function track(request: Promise<void> | undefined) {
+    inFlight.current = true;
+    refusal.current = undefined;
+    void request?.finally(() => {
+      inFlight.current = false;
+      if (mounted.current && refusal.current !== undefined) action.setStatus({ message: refusal.current, fields: {} });
+    });
+  }
+
+  /** `told` says the member already knows this reply was saved, because only reading it back failed. */
+  async function readBack(id: string, input: MeetupRsvp, told = false) {
+    let detail: MeetupDetail;
+    try {
+      detail = await api(meetupPath(community.id, id), meetupDetailSchema);
+    } catch (error) {
+      if (!mounted.current) return;
+      if (accessDenied(error)) return onDenied();
+      // Focus stays on Try again.
+      if (told) return;
+      confirm(input);
+      setUnread({ id, input });
+      close();
+      return;
+    }
+    if (!mounted.current) return;
+    setUnread(undefined);
+    onRead(detail);
+    close();
+    if (!detail.canRsvp) {
+      onClosed?.();
+    } else if (detail.proposalRevision !== input.proposalRevision) {
+      setMessage(changedWords);
+      return;
+    } else if (!sameReply(detail.ownRsvp, input)) {
+      setMessage("Your reply changed somewhere else.");
+      return;
+    }
+    setOffering(sent.current?.control === "no");
+    if (!told) confirm(input);
+  }
+
+  function confirm(input: MeetupRsvp) {
+    notice(input.answer === null ? "Reply cleared." : "Reply saved.");
+    if (input.answer !== null && !sent.current?.control.startsWith("reason")) onAnswered?.();
+  }
+
+  function close() {
+    setChanging(false);
+    setOffering(false);
+    focusNext.current = "outcome";
+  }
+
+  /** The server turned a reply down because something changed first. It is never sent again for the member. */
+  async function refused() {
+    action.acknowledge();
+    refusal.current = "";
+    const input = sent.current?.input;
+    let detail: MeetupDetail;
+    try {
+      detail = await api(meetupPath(community.id, meetup.id), meetupDetailSchema);
+    } catch (error) {
+      if (!mounted.current) return;
+      if (accessDenied(error)) return onDenied();
+      refusal.current = "Your reply wasn’t saved. Try again.";
+      return;
+    }
+    if (!mounted.current) return;
+    onRead(detail);
+    close();
+    if (!detail.canRsvp) onClosed?.();
+    else setMessage(detail.proposalRevision === input?.proposalRevision ? "Your reply changed somewhere else." : changedWords);
+  }
+
+  function choose(answer: Answer, button: HTMLButtonElement) {
+    if (busy) return;
+    if (answer !== "no" && meetup.mode === "hybrid") {
+      opener.current = button;
+      setJoining({ answer, proposalRevision: meetup.proposalRevision, version: meetup.ownRsvp.version });
+    } else if (changing && answer === reply.answer) {
+      keep();
+    } else {
+      send(answer, { answer, participationMode: answer === "no" || meetup.mode === "hybrid" ? null : meetup.mode, declineReason: null });
+    }
+  }
+
+  function keep() {
+    setChanging(false);
+    setOffering(false);
+    focusNext.current = "change";
+  }
+
+  if (!meetup.canRsvp) return null;
+  const going = reply.answer === "yes" || reply.answer === "maybe";
+  // An online Meetup has no place to change.
+  const reasons = meetupDeclineReasonSchema.options.filter((reason) => reason !== "place" || meetup.mode !== "online");
+  const error = Object.values(action.status.fields)[0]?.[0] ?? action.status.message;
+  return <div ref={root} className="reply" aria-busy={working} data-settling={settling ? "" : undefined} data-release-editing={working || uncertain || undefined}>
+    {message && <p className="reply-message" tabIndex={-1} ref={(node) => { if (node) outcome.current = node; }}>{message}</p>}
+    {uncertain ? <div className="reply-row">
+      <InlineError key={retrying && action.pending ? retries - 1 : retries} className="reply-said">Your reply may not have been saved.</InlineError>
+      <Button type="button" variant="secondary" pending={action.pending} aria-disabled={busy || undefined}
+        ref={(node) => { if (node) outcome.current = node; }} onClick={() => {
+          if (busy || inFlight.current) return;
+          setRetrying(true);
+          setRetries((count) => count + 1);
+          track(action.retry());
+        }}>Try again</Button>
+    </div> : <>
+      {asking ? <>
+        <div className="reply-question">
+          <p id={questionId} tabIndex={-1} ref={(node) => { if (node && !message) outcome.current = node; }}>Can you make it?</p>
+          <span className="meta">{reply.answer === null ? "Awaiting your reply" : "Your reply: " + answerLabels[reply.answer]}</span>
+          {changing && <button type="button" className="icon-button" aria-label="Keep my reply" title="Keep my reply" disabled={busy} onClick={keep}><Icon name="x" /></button>}
+        </div>
+        <div className="reply-answers" role="group" aria-labelledby={questionId}>
+          {meetupAnswerSchema.options.map((answer) => (
+            <Button key={answer} type="button" variant={answer === (reply.answer ?? "yes") ? "primary" : "secondary"} data-answer={answer}
+              aria-pressed={changing ? answer === reply.answer : undefined} pending={action.pending && sending === answer} aria-disabled={busy || undefined}
+              ref={(node) => { if (node && changing && answer === reply.answer && !message) outcome.current = node; }}
+              onClick={(event) => choose(answer, event.currentTarget)}><Icon name={answerIcons[answer]} size={18} />{answerLabels[answer]}</Button>
+          ))}
+        </div>
+      </> : reply.answer === null ? <p className="reply-said" tabIndex={-1} ref={(node) => { if (node) outcome.current = node; }}>Your reply is cleared.</p>
+        : <div className="reply-row">
+          <span className="reply-mark" data-answer={reply.answer} aria-hidden="true"><Icon name={answerIcons[reply.answer]} size={17} /></span>
+          <div className="reply-said">
+            <p className="item-title" tabIndex={-1} ref={(node) => { if (node && !message) outcome.current = node; }}>{savedWords[reply.answer]}</p>
+            <p className="meta">
+              {going && meetup.mode === "hybrid" && reply.participationMode && <span>{modeLabels[reply.participationMode]}</span>}
+              {going && namesOn && <span>
+                {meetup.ownAttendanceShown ? "Your name is on the attendee list" : "Your name is hidden from the attendee list"}.{" "}
+                <Link to="/c/$slug/profile" params={{ slug: community.slug }} hash="privacy">Privacy settings</Link>
+              </span>}
+              {reply.declineReason && <span>{declineReasonLabels[reply.declineReason]}</span>}
+            </p>
+          </div>
+          {!behind && <Button type="button" variant="quiet" ref={changeButton} aria-disabled={busy || undefined} onClick={() => {
+            if (busy) return;
+            setMessage("");
+            setChanging(true);
+            focusNext.current = "outcome";
+          }}>Change</Button>}
+        </div>}
+      {behind && <div className="reply-row">
+        <InlineError key={reading.pending ? retries - 1 : retries} className="reply-said">We couldn’t load the latest details.</InlineError>
+        <Button type="button" variant="secondary" pending={reading.pending} aria-disabled={busy || undefined} onClick={() => {
+          if (busy) return;
+          setRetries((count) => count + 1);
+          void reading.run(() => readBack(behind.id, behind.input, true));
+        }}>Try again</Button>
+      </div>}
+      {reasonsOpen && <div className="reply-reasons" role="group" aria-labelledby={reasonsId} aria-describedby={hintId}>
+        <div className="reply-question">
+          <p id={reasonsId}>What’s in the way? <span className="meta">(optional)</span></p>
+          {!changing && <Button type="button" variant="quiet" aria-disabled={busy || undefined} onClick={() => { if (!busy) keep(); }}>Skip</Button>}
+        </div>
+        <div className="reply-chips">
+          {reasons.map((reason) => {
+            const pressed = reply.declineReason === reason;
+            return <Button key={reason} type="button" variant="secondary" aria-pressed={pressed} pending={action.pending && sending === "reason:" + reason}
+              aria-disabled={busy || undefined} onClick={() => send("reason:" + reason, { answer: "no", participationMode: null, declineReason: pressed ? null : reason })}>
+              {pressed && <Icon name="check" size={16} />}{declineReasonLabels[reason]}
+            </Button>;
+          })}
+        </div>
+        <p className="hint" id={hintId}>The organizer sees how many chose each reason, never who.</p>
+      </div>}
+      {changing && <Button type="button" variant="quiet" className="reply-clear" pending={action.pending && sending === "clear"} aria-disabled={busy || undefined}
+        onClick={() => send("clear", { answer: null, participationMode: null, declineReason: null })}>Clear my reply</Button>}
+      <InlineError>{error}</InlineError>
+    </>}
+    {joining && <JoinSheet answer={joining.answer} saved={meetup.ownRsvp.participationMode} opener={opener}
+      changed={joining.proposalRevision !== meetup.proposalRevision || joining.version !== meetup.ownRsvp.version || meetup.mode !== "hybrid"}
+      onClose={() => setJoining(undefined)} onSave={(participationMode) => {
+        setJoining(undefined);
+        send(joining.answer, { answer: joining.answer, participationMode, declineReason: null }, joining);
+      }} />}
+  </div>;
+}
+
+const joinModes = ["in-person", "online"] as const;
+
+/** Asks how a member will join a hybrid Meetup. Closing it saves nothing. */
+function JoinSheet({ answer, saved, changed, opener, onClose, onSave }: {
+  answer: Joining;
+  saved: MeetupRsvp["participationMode"];
+  /** The Meetup or the reply changed since the sheet opened. */
+  changed: boolean;
+  opener: { readonly current: HTMLButtonElement | null };
+  onClose: () => void;
+  onSave: (mode: (typeof joinModes)[number]) => void;
+}) {
+  const [mode, setMode] = useState(saved);
+  const [missing, setMissing] = useState(false);
+  const settling = useSettling("open", "");
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (changed) return;
+    if (mode) onSave(mode);
+    else setMissing(true);
+  }
+  return <Sheet title="How will you join?" opener={opener} onClose={() => { if (!settling) onClose(); }}>
+    <form className="reply-join" onSubmit={submit} noValidate data-settling={settling ? "" : undefined}>
+      <p className="hint">Your reply: {answerLabels[answer]}</p>
+      <fieldset>
+        <legend className="sr-only">How will you join?</legend>
+        {joinModes.map((option) => <label key={option}>
+          <input type="radio" name="participationMode" value={option} checked={mode === option} disabled={changed} onChange={() => {
+            setMode(option);
+            setMissing(false);
+          }} />{modeLabels[option]}
+        </label>)}
+      </fieldset>
+      <InlineError>{changed ? changedWords : missing && "Choose how you’ll join."}</InlineError>
+      <div className="dialog-actions"><Button type="submit" disabled={changed}>Save</Button></div>
+    </form>
+  </Sheet>;
+}

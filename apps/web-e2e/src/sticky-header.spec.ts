@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
 import { meetupWriteResultSchema } from "../../../libs/contracts/src/meetup.js";
-import { createCommunity, createCommunityWithApi, openCommunitySwitcher, signUp, waitForRouteToSettle } from "./fixtures.js";
+import { createCommunity, createCommunityWithApi, inviteWithApi, joinWithApi, openCommunitySwitcher, signUp, waitForRouteToSettle } from "./fixtures.js";
 
 /** Makes the page tall enough to scroll, whatever the community holds. */
 async function makeTall(page: Page) {
@@ -481,57 +481,81 @@ test("a chat page keeps today's header: it scrolls away and hands nothing over",
   await expect(header.getByRole("button", { name: "Sticky Chat, switch community", exact: true })).toBeVisible();
 });
 
-test("on a phone Meetup, Tab goes from the skip link to the way back, the actions, and the page, and moves nothing", async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 700 });
-  await signUp(page, "sticky-focus@example.test");
-  const community = await createCommunityWithApi(page, "Sticky Focus", "Focus owner");
-  const created = await page.request.post(`/api/communities/${community.id}/meetups`, {
-    headers: { origin: new URL(page.url()).origin, "idempotency-key": randomUUID() },
+test("on a phone Meetup, Tab goes from the skip link to the way back, the actions, and the page, and moves nothing", async ({ browser, page: organizer }) => {
+  await organizer.setViewportSize({ width: 390, height: 700 });
+  await signUp(organizer, "sticky-focus@example.test");
+  const community = await createCommunityWithApi(organizer, "Sticky Focus", "Focus owner");
+  const invitation = await inviteWithApi(organizer, community.id, "sticky-focus-member@example.test");
+  const created = await organizer.request.post(`/api/communities/${community.id}/meetups`, {
+    headers: { origin: new URL(organizer.url()).origin, "idempotency-key": randomUUID() },
     data: { title: "Garden walk", localStart: "2040-01-15T15:00", planningZone: "America/New_York", utcOffsetMinutes: -300, durationMinutes: 60, mode: "in-person", location: "Garden gate" },
   });
   const { id } = meetupWriteResultSchema.parse(await created.json());
-  await page.goto(`/c/${community.slug}/meetups/${id}`);
-  await expect(page.getByRole("heading", { name: "Garden walk", exact: true })).toBeVisible();
-  await makeTall(page);
-  await waitForRouteToSettle(page);
-  const header = page.getByRole("banner");
-  const back = header.getByRole("link", { name: "Back to Meetups", exact: true });
-  const refresh = header.getByRole("button", { name: "Refresh", exact: true });
-  await page.keyboard.press("Tab");
-  await expect(page.getByRole("link", { name: "Skip to content", exact: true })).toBeFocused();
-  await page.keyboard.press("Tab");
-  await expect(back).toBeFocused();
-  await page.keyboard.press("Tab");
-  await expect(refresh).toBeFocused();
-  await page.keyboard.press("Tab");
-  await expect(page.getByRole("main").locator(":focus")).toHaveCount(1);
 
-  // A slow refresh keeps its icon until the spinner is due, after the shared delay.
-  const answer = Promise.withResolvers<void>();
-  await page.route(`**/api/communities/${community.id}/meetups/${id}`, async (route) => {
-    await answer.promise;
-    await route.continue();
-  }, { times: 1 });
-  await refresh.click();
-  await expect(refresh).toHaveAttribute("aria-busy", "true");
-  const reveal = (selector: string) => refresh.locator(selector).evaluate((element) => {
-    const { animationName, animationDelay } = getComputedStyle(element);
-    return { animationName, animationDelay };
-  });
-  expect(await reveal("xpath=./*[name()='svg']")).toEqual({ animationName: "loading-hide", animationDelay: "0.2s" });
-  expect(await reveal(".button-spinner")).toEqual({ animationName: "loading-reveal", animationDelay: "0.2s" });
-  answer.resolve();
-  await expect(refresh).not.toHaveAttribute("aria-busy");
+  const context = await browser.newContext({ viewport: { width: 390, height: 700 } });
+  try {
+    const member = await context.newPage();
+    await signUp(member, "sticky-focus-member@example.test");
+    await joinWithApi(member, invitation, "Focus member");
 
-  // The bar is always in view, so focus on it scrolls nothing.
-  await scrollTo(page, 600);
-  for (const control of [back, refresh]) {
-    await control.focus();
-    await expect(control).toBeFocused();
-    expect(await page.evaluate(() => window.scrollY)).toBe(600);
+    // A member's one action stands in the bar. The organizer's several are its menu.
+    for (const [page, name] of [[member, "Refresh"], [organizer, "More actions"]] as const) {
+      await page.goto(`/c/${community.slug}/meetups/${id}`);
+      await expect(page.getByRole("heading", { name: "Garden walk", exact: true })).toBeVisible();
+      await makeTall(page);
+      await waitForRouteToSettle(page);
+      const header = page.getByRole("banner");
+      const back = header.getByRole("link", { name: "Back to Meetups", exact: true });
+      const action = header.getByRole("button", { name, exact: true });
+      await page.keyboard.press("Tab");
+      await expect(page.getByRole("link", { name: "Skip to content", exact: true })).toBeFocused();
+      await page.keyboard.press("Tab");
+      await expect(back).toBeFocused();
+      await page.keyboard.press("Tab");
+      await expect(action).toBeFocused();
+      await page.keyboard.press("Tab");
+      await expect(page.getByRole("main").locator(":focus")).toHaveCount(1);
+
+      // A slow refresh keeps its icon until the spinner is due, after the shared delay.
+      const answer = Promise.withResolvers<void>();
+      // Every read waits, because the page also refreshes when its window gets the focus.
+      const reading = `**/api/communities/${community.id}/meetups/${id}`;
+      await page.route(reading, async (route) => {
+        await answer.promise;
+        await route.continue();
+      });
+      await action.click();
+      if (name === "More actions") {
+        await header.getByRole("button", { name: "Refresh", exact: true }).click();
+        // The menu closes, and its button takes the focus and shows the wait.
+        await expect(header.getByRole("button", { name: "Refresh", exact: true })).toHaveCount(0);
+        await expect(action).toBeFocused();
+      }
+      await expect(action).toHaveAttribute("aria-busy", "true");
+      const reveal = (selector: string) => action.locator(selector).evaluate((element) => {
+        const { animationName, animationDelay } = getComputedStyle(element);
+        return { animationName, animationDelay };
+      });
+      expect(await reveal("xpath=./*[name()='svg']")).toEqual({ animationName: "loading-hide", animationDelay: "0.2s" });
+      expect(await reveal(".button-spinner")).toEqual({ animationName: "loading-reveal", animationDelay: "0.2s" });
+      answer.resolve();
+      await expect(action).not.toHaveAttribute("aria-busy");
+      await page.unroute(reading);
+      if (name === "More actions") await expect(action).toBeFocused();
+
+      // The bar is always in view, so focus on it scrolls nothing.
+      await scrollTo(page, 600);
+      for (const control of [back, action]) {
+        await control.focus();
+        await expect(control).toBeFocused();
+        expect(await page.evaluate(() => window.scrollY)).toBe(600);
+      }
+      await back.press("Enter");
+      await expect(page).toHaveURL(new RegExp(`/c/${community.slug}/meetups`));
+    }
+  } finally {
+    await context.close();
   }
-  await back.press("Enter");
-  await expect(page).toHaveURL(new RegExp(`/c/${community.slug}/meetups`));
 });
 
 test("on a desktop, keyboard focus on the bar and the docked tabs keeps the page where it is", async ({ page }) => {

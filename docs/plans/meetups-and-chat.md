@@ -93,8 +93,9 @@ keep Conversations. Show Chat navigation only when Chat is implemented.
 
 Use the current compact shell, theme tokens, shared fields/buttons/notices and
 inline failures. Compose `MeetupList`, `MeetupCard`, `MeetupDetails`, `MeetupForm`,
-and `RsvpControls` within the feature. Mobile uses one column; RSVP controls remain
-visible, labeled and keyboard accessible. The R1 mockup is illustrative, not a
+and `ReplyControl` within the feature. Mobile uses one column; RSVP controls remain
+visible, labeled and keyboard accessible. A reply saves when tapped, without a
+separate save ([mobile redesign](mobile-redesign.md) Slice 5). The R1 mockup is illustrative, not a
 running application or approval of future Chat functionality.
 
 ## Data, boundaries, and failure behavior

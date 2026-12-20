@@ -255,61 +255,26 @@ Rules:
 
 ### Slice 5: Meetup page and one-tap reply
 
-- **Status:** in progress
+- **Status:** merged in #418
 - **Depends on:** Slice 2, Slice 4
 - **Parity:** M1, M6, M7
-- **Merge:** after testing
+- **Merge:** on green
 
-Picked for a build from merged Plan PR https://github.com/folkstead/folkstead/pull/385 (0c0b346cedaedfb279a6e3b25c0bb537fc4b6956) on
-Dec 19, 2026.
+A Meetup's page shows what, when, and where, then one reply that saves when tapped and shrinks to the saved answer. A hybrid Meetup first asks how the
+member will join, and No offers reasons that also save in one tap. Who's Coming leads with the member's own row.
 
-Mockup: [Meetup page and one-tap reply](mockups/mobile-redesign/5.html)
+Rules:
 
-**Outcome** A member reads what, when, and where, and answers with one tap that they can change.
-
-**Changes for members** Yes, Maybe, and No save as soon as you tap them, except on a hybrid Meetup, which first asks how you'll join. There is no Save
-RSVP button.
-
-It needs Slice 4's tray and sheet and Slice 2's countdown. The slice covers:
-
-- Page order from decision 13. Facts show the date, time, place, meeting link, arrival note, and organizer. Share in Community Chat, View series
-  dates, Meet again, and the calendar actions are pills under today's conditions, so calendar actions still need a confirmed, upcoming Meetup.
-  Refresh, Edit meetup, and Cancel meetup go in the bar's menu.
-- A reply control that owns the write and no layout, so Home and Chat can reuse it. A tap disables all three answers, marks one pending, and sends the
-  proposal revision, reply version, and one operation key. A second tap does nothing. The write returns only an id, so after a save or a refused reply
-  the control reads that Meetup's existing detail response. It gives the reply version that Change and a No reason send next, and tells a changed
-  proposal from a reply changed elsewhere or closed replies. If that read fails after a save, the reply still shows as saved and Change waits for Try
-  again.
-- Hybrid: Yes or Maybe opens a sheet with In person, Online, and Save. Closing it saves nothing.
-- No saves, then offers the reasons as chips that save in one tap, with "The organizer sees how many chose each reason, never who."
-- **Saved:** the tray shows default 7's line, Change (default 8), and, after Yes or Maybe while Attendee Names is on, how your name appears with the
-  Privacy link. It ignores taps for half a second after it swaps, so a double tap cannot reach Change. The toast says "Reply saved." and focus moves
-  to the tray's status line.
-- **Uncertain or offline:** the tray says the reply may not have been saved and offers Try again with the same key. It does not show the answer as
-  saved.
-- **Stale:** the page refreshes and the tray asks again: "This meetup changed. Check the details, then reply." It never resends for the member. If
-  only their reply changed elsewhere, it shows that reply. An open hybrid sheet stops accepting Save.
-- **Closed:** a cancelled, past, or lost-access Meetup has no tray, and the page says why where it does today. A series organizer replies in the tray
-  and finds Confirm in the pills.
-- **Confirm and Cancel** keep today's wording, stale acknowledgement, and retry. Confirm's messages show where its button is: in the tray, or under
-  the pills for a series organizer. Choosing Cancel meetup opens the review inline below the masthead, scrolled clear of the bar, with focus on its
-  first control. Its errors and retry stay inside it, Confirm stays disabled while it is open, and Keep meetup returns focus to More actions. After
-  either change, focus moves to the `h1`.
-- The unsaved-changes guard no longer covers replies. A pending or uncertain write, or an open sheet, still holds back live updates and release
-  reloads.
-- Who's coming counts going, maybe, and can't. "Haven't replied" appears only when the API sends it, to the organizer. Attendees gain an optional
-  `isViewer`, so your own row leads, tinted, as "You". Who is listed does not change: a member who hides their name has no row, even for themselves,
-  and nobody has one while Attendee Names is off. Others have initials, because the response carries no member id or photo. Mode shows only on hybrid.
-  Decline totals stay in a second card for those who see them now.
-- The usual-times reminder sits under the facts after a reply. Above 620px the reply opens the second column.
-- Documents: Saving Changes. Supersede the explicit save in [Meetup follow-ups](meetup-follow-ups.md) (RSVP and attendance rules, section 16),
-  [Meetups and Chat](meetups-and-chat.md), [Community Dashboard](community-dashboard.md) Slice 3, and [UI hierarchy](ui-hierarchy.md) Slice 4.
-
-**Verify** Update the `meetup-details`, `decline-reasons`, `meetup-live`, and `attendance-privacy` specs for a double tap, uncertain then retry, a
-stale proposal, a reply changed in another tab, closing the hybrid sheet, a hidden name, a series date, and a stale and an uncertain confirm and
-cancel. Replace Save RSVP in the ten journeys that use it, `meetups` and `meetup-decline-reasons` first. At 320px reply Yes: the tray becomes one row
-and your row leads the list. Reply No: the chips wrap. Go offline and tap: Try again appears. A screen reader reads the question after the facts and
-the result once.
+- Use `ReplyControl` for a reply anywhere. It owns the write and no layout. Give back what `onRead` hands over as `meetup`, because the next reply is
+  sent against it.
+- Show only a saved reply as saved. An uncertain one says so, and Try again repeats the same operation. A reply refused because something changed is
+  never sent again for the member.
+- When a tap swaps what is under the finger, the new controls ignore presses for half a second, with `data-settling`.
+- A Meetup takes one change at a time. A reply waits while Confirm or Cancel is on its way, they wait for a reply, and all wait while a series date
+  moves to its own address. Give each Meetup in a list its own `ReplyControl`, and do not remount it when a series date's id changes.
+- Who is listed depends only on the API. `isViewer` marks the viewer's own row and adds nobody.
+- A pending or uncertain reply, or an open sheet, holds back live updates and release reloads. An answer that is only open for a change does not.
+- The organizer confirms in the tray. In a series, where the organizer also replies, Confirm is in the pills.
 
 ### Slice 6: Community Home
 

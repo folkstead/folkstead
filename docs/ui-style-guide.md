@@ -443,6 +443,16 @@ need the same thing.
   will be created or saved, or what is still missing. Keep the submit enabled:
   pressing it with problems shows all of them and focuses the first. Its
   errors, conflicts, and review buttons go in the tray too.
+- A single choice that is easy to change back, such as a reply to a Meetup,
+  saves as soon as it is tapped and has no save button. Mark the tapped choice
+  as pending and ignore further taps until it finishes. Then show the saved
+  choice with a way to change it, and confirm with the toast. If a choice
+  needs one more answer first, ask in a sheet with its own Save, and save
+  nothing when the sheet closes.
+- When the result of a save is unknown, say that it may not have been saved
+  and offer Try again, which repeats the same request. Never show the choice
+  as saved. When something else changed first, show the latest version and ask
+  again instead of sending the old choice.
 
 ## Visual Hierarchy and Layout
 

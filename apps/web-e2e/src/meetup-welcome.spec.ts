@@ -67,8 +67,8 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1280, height: 900 
       await page.goto(detail);
       await expect(page.getByRole("heading", { name: "Seed swap" })).toBeVisible();
       await expect(panel(page)).toHaveCount(0);
-      await expect(page.getByRole("region", { name: "Attendance and RSVP" })).not.toContainText("Mae");
-      await expect(page.getByRole("region", { name: "Attendance and RSVP" })).not.toContainText("Tess");
+      await expect(page.getByRole("region", { name: "Who’s coming" })).not.toContainText("Mae");
+      await expect(page.getByRole("region", { name: "Who’s coming" })).not.toContainText("Tess");
       await mae.getByRole("button", { name: "Refresh", exact: true }).click();
       await expect(panel(mae)).toContainText("Tess asked for a greeting");
       if (viewport.width === 1280) {

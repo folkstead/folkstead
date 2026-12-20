@@ -19,32 +19,97 @@
 .meetup-comparison dd { margin: 0; }
 .meetup-notice-rsvp { display: inline-flex; align-items: center; gap: 6px; width: fit-content; min-height: 44px; font-size: .875rem; font-weight: 600; }
 .meetup-info, .meetup-review { min-width: 0; overflow-wrap: anywhere; }
-.meetup-hero-meta { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-1) var(--space-3); margin-top: var(--space-1); }
-.meetup-hero-meta time { font-size: var(--type-body-size); line-height: var(--type-body-line); font-weight: var(--type-body-weight); font-variant-numeric: tabular-nums; }
-.meetup-description { padding: var(--space-3) var(--space-4); border-inline-start: 3px solid var(--primary); border-radius: 0 var(--radius-md) var(--radius-md) 0; background: var(--muted); }
-.meetup-facts { display: grid; gap: var(--space-3); }
-.meetup-facts > div { display: grid; gap: var(--space-1); }
-.meetup-facts dt { display: flex; align-items: center; gap: var(--space-2); }
-.meetup-fact-icon { display: flex; align-items: flex-start; gap: 6px; }
-.meetup-fact-icon > div { min-width: 0; }
-.meetup-fact-icon > svg { flex: none; margin-top: 4px; color: var(--muted-foreground); }
-.meetup-facts dd { margin: 0; padding-inline-start: calc(32px + var(--space-2)); }
-.meetup-facts .button { margin-top: var(--space-2); }
-.meetup-section { border-top: 1px solid var(--border); padding-top: var(--space-4); }
-.meetup-rsvp-form + .meetup-attendance-block, .meetup-rsvp-form + * + .meetup-attendance-block { border-top: 1px solid var(--border); padding-top: var(--space-4); }
-.meetup-ratio-bar { display: flex; gap: 2px; height: 7px; overflow: hidden; margin-bottom: var(--space-2); border-radius: var(--radius-full); background: var(--muted); }
+/*
+ * A Meetup's own page. The chips cross the masthead above the tile and the title, and the community's name sits under the title,
+ * because the phone bar no longer shows it. The eyebrow still names the browser tab.
+ */
+.meetup-masthead .masthead-main { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0 14px; }
+.meetup-masthead .intro { display: contents; }
+.meetup-masthead .masthead-status { grid-column: 1 / -1; grid-row: 1; margin-bottom: var(--space-3); }
+.meetup-masthead .masthead-status .chip:not([data-tone]) { background: var(--card); }
+.meetup-masthead .calendar-tile { grid-row: 2 / span 2; }
+.meetup-masthead .eyebrow { display: none; }
+.meetup-masthead .display { grid-column: 2; min-width: 0; overflow-wrap: anywhere; }
+.meetup-masthead .meetup-community { grid-column: 2; display: flex; align-items: center; gap: 6px; min-width: 0; margin-top: var(--space-2); overflow-wrap: anywhere; }
+.meetup-community > span:last-child { min-width: 0; }
+.meetup-community .mark { width: 22px; height: 22px; margin: 0; border-radius: 7px; font-size: 12px; }
+.meetup-cancel-review { margin-bottom: var(--space-4); scroll-margin-top: var(--space-2); }
+/* Facts, then the reply column beside them, then the rest under the facts. Phones show the same three in one column. */
+.meetup-detail-layout { grid-template-rows: auto 1fr; }
+.meetup-aside { grid-column: 2; grid-row: 1 / span 2; min-width: 0; align-content: start; gap: var(--space-5); }
+.meetup-more { grid-column: 1; grid-row: 2; min-width: 0; align-content: start; gap: var(--space-5); overflow-wrap: anywhere; }
+.meetup-detail-layout > .meetup-info:not(:first-child) { grid-column: 1 / -1; }
+.panel:has(> .meetup-facts), .panel.meetup-coming { padding: 0; }
+.meetup-facts > .meetup-fact { position: relative; display: flex; flex-direction: column; padding: 12px 14px 12px 46px; }
+.meetup-fact + .meetup-fact { border-top: 1px solid var(--border); }
+.meetup-fact > dt { order: 1; }
+.meetup-fact > dt > svg { position: absolute; top: 13px; inset-inline-start: 14px; color: var(--primary); }
+.meetup-fact > dd { margin: 0; }
+.meetup-fact time > .item-title { display: block; }
+.meetup-fact time, .meetup-fact time > .meta { font-variant-numeric: tabular-nums; }
+.meetup-join { margin-block: var(--space-2) var(--space-1); }
+.meetup-pills .button { border-radius: var(--radius-full); padding-inline: 14px; font-size: var(--type-label-size); }
+.meetup-pills .button:has(> svg) { padding-inline-start: 12px; }
+.meetup-pills .button--secondary { border-color: var(--border); box-shadow: var(--elevation-1); }
+.meetup-pills .button--secondary svg { color: var(--primary); }
+.meetup-audience { text-align: center; }
+
+/* Who's coming: one bar, one sentence, then a row for each member whose name shows. */
+.meetup-tally { padding: 14px; }
+.meetup-counts strong { color: var(--foreground); font-weight: 600; font-variant-numeric: tabular-nums; }
+.meetup-attendees { margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--border); }
+.meetup-attendees > li { display: flex; align-items: center; gap: var(--space-3); min-height: 56px; padding: 10px 14px; }
+.meetup-attendees > li + li { border-top: 1px solid var(--border); }
+.meetup-attendees > li:last-child { border-radius: 0 0 var(--radius-lg) var(--radius-lg); }
+.meetup-attendees > li[data-viewer] { background: var(--secondary); }
+.meetup-attendees > li[data-viewer] .avatar { background: var(--foreground); color: var(--background); }
+.meetup-attendees .chip { display: inline-flex; flex: none; align-items: center; gap: var(--space-1); white-space: nowrap; }
+.meetup-attendee { display: grid; flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.meetup-ratio-bar { display: flex; gap: 2px; height: 6px; overflow: hidden; margin-bottom: var(--space-2); border-radius: var(--radius-full); background: var(--muted); }
 .meetup-ratio-yes { background: var(--success); }
 .meetup-ratio-maybe { background: var(--warning); }
 .meetup-ratio-no { background: var(--destructive); }
-.meetup-rsvp-choices input:checked + .theme-option[data-answer="yes"] { background: var(--success-surface); border-color: var(--success); color: var(--success); box-shadow: inset 0 0 0 1px var(--success); }
-.meetup-rsvp-choices input:checked + .theme-option[data-answer="yes"] .theme-option-check { background: var(--success); color: var(--card); }
-.meetup-rsvp-choices input:checked + .theme-option[data-answer="maybe"] { background: var(--warning-surface); border-color: var(--warning); color: var(--foreground); box-shadow: inset 0 0 0 1px var(--warning); }
-.meetup-rsvp-choices input:checked + .theme-option[data-answer="maybe"] .theme-option-check { background: var(--warning); color: var(--card); }
-.meetup-rsvp-choices input:checked + .theme-option[data-answer="no"] { background: var(--destructive-surface); border-color: var(--destructive); color: var(--destructive); box-shadow: inset 0 0 0 1px var(--destructive); }
-.meetup-rsvp-choices input:checked + .theme-option[data-answer="no"] .theme-option-check { background: var(--destructive); color: var(--card); }
-@media (max-width: 620px) {
-  .meetup-rsvp-panel { order: -1; }
-  }
+
+/* A reply to a Meetup. It has no edges or place of its own: the tray or card around it has them. */
+.reply { display: grid; gap: var(--space-2); overflow-wrap: anywhere; }
+/* For half a second after a swap the tray itself takes a tap, so the second one of a double tap presses nothing. */
+[data-settling] :is(button, a, label) { pointer-events: none; }
+.reply .button[aria-disabled="true"] { opacity: .5; cursor: default; box-shadow: none; }
+.reply-question { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--space-2); padding-inline: 2px; }
+.reply-question > p { flex: 1 1 auto; font-size: var(--type-label-size); line-height: var(--type-label-line); font-weight: var(--type-label-weight); }
+.reply-question > :is(.icon-button, .button) { margin-block: -8px; margin-inline-start: auto; }
+.reply-answers { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+/* The widths let three answers share a 320px screen, and wrap once the text is enlarged. */
+.reply-answers > .button { flex: 1 1 26%; padding-inline: 4px; overflow-wrap: normal; }
+.reply-answers > .button[data-answer="yes"] { flex-grow: 1.25; }
+.reply-answers .button-label { gap: 6px; }
+.reply-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) 10px; }
+.reply-row > .button { flex: none; }
+.reply-row > .button--quiet { padding-inline: 10px; }
+/* Wide enough to read, so with enlarged text the button goes under the words instead of squeezing them. */
+.reply-said { flex: 1 1 8rem; min-width: 0; }
+.reply-said > .meta > span { display: block; }
+.reply-said a { position: relative; }
+/* The link is one line of small text, so it answers to a press around it. */
+.reply-said a::after { content: ""; position: absolute; inset: -12px -8px; }
+.reply-mark { display: grid; place-items: center; flex: none; width: 32px; height: 32px; border-radius: 50%; background: var(--success); color: var(--card); }
+.reply-mark[data-answer="maybe"] { background: var(--warning); }
+.reply-mark[data-answer="no"] { background: var(--muted); color: var(--foreground); }
+.reply-message { font-size: var(--type-label-size); line-height: var(--type-label-line); font-weight: var(--type-label-weight); }
+.reply-reasons { display: grid; gap: var(--space-2); padding-top: var(--space-2); border-top: 1px solid var(--border); }
+.reply-chips { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.reply-chips > .button { border-radius: var(--radius-full); padding-inline: 14px; font-size: var(--type-label-size); }
+.reply-chips > .button[aria-pressed="true"] { border-color: var(--primary); background: var(--secondary); box-shadow: inset 0 0 0 1px var(--primary); }
+.reply-clear { justify-self: start; padding-inline: 2px; }
+.reply-join { display: grid; gap: var(--space-2); padding-inline: var(--space-2); }
+.reply-join fieldset { display: grid; gap: var(--space-2); min-width: 0; }
+.reply-join label { display: flex; align-items: center; gap: var(--space-3); min-height: 52px; padding: var(--space-2) var(--space-3); border: 1px solid var(--border-strong); border-radius: var(--radius-control); font-weight: 600; cursor: pointer; }
+.reply-join label:has(:checked) { border-color: var(--primary); background: var(--secondary); }
+.reply-join label:has(:focus-visible) { outline: 3px solid var(--ring); outline-offset: 2px; }
+.reply-join input { flex: none; width: 20px; height: 20px; }
+.reply-join input:focus-visible { outline: none; }
+.reply-join .button { width: 100%; }
+.meetup-section { border-top: 1px solid var(--border); padding-top: var(--space-4); }
 .meetup-welcome { grid-column: 1 / -1; }
 .meetup-welcome-picker { min-width: 0; }
 .meetup-welcome-picker legend { font-weight: 600; margin-bottom: var(--space-2); }
@@ -56,14 +121,6 @@
 .meetup-welcome-requests > li { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--space-2); padding-block: var(--space-2); }
 .meetup-welcome-requests > li + li { border-top: 1px solid var(--border); }
 @media (max-width: 620px) { .meetup-welcome-choices { grid-template-columns: minmax(0, 1fr); } }
-.meetup-counts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2); }
-.meetup-counts > div { display: grid; gap: 2px; padding: var(--space-2) var(--space-3); border-radius: var(--radius-md); background: var(--muted); }
-.meetup-counts dt { color: var(--muted-foreground); font-size: .8125rem; }
-.meetup-counts dd { margin: 0; font-size: 1.25rem; font-weight: 700; line-height: 1.2; font-variant-numeric: tabular-nums; }
-.meetup-attendees { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-2); list-style: none; padding: 0; }
-.meetup-attendees > li { padding: 4px 10px; border: 1px solid var(--border); border-radius: var(--radius-full); background: var(--background); font-size: var(--type-support-size); line-height: 1.35; }
-.meetup-rsvp-status { margin-top: var(--space-2); }
-.meetup-rsvp-status strong, .meetup-saved-reply strong { font-weight: var(--type-label-weight); }
 .meetup-review, .meetup-page-error { margin-bottom: var(--space-4); }
 .meetup-edit-impact { list-style: none; padding: 0; }
 .meetup-edit-impact > li { border-block-start: 1px solid var(--border); padding-block-start: var(--space-3); }
@@ -74,6 +131,10 @@
 }
 .meetup-proposal-dates .hint { flex-basis: 100%; }
 .meetup-proposal-expand { justify-self: start; }
+@media (max-width: 620px) {
+  .meetup-detail-layout { grid-template-rows: none; }
+  .meetup-aside, .meetup-more { grid-column: 1; grid-row: auto; }
+}
 @media (max-width: 440px) {
   .meetup-proposal-dates > li { display: grid; }
 }
@@ -106,7 +167,7 @@
 .meetup-tray-summary { display: grid; flex: 1 1 6rem; min-width: 0; margin: 0; padding-inline-start: var(--space-1); overflow-wrap: anywhere; }
 .meetup-tray-summary > strong { font-weight: 600; line-height: 1.3; }
 .meetup-fieldset { min-width: 0; }
-.meetup-fieldset > legend, .decline-reasons > legend, .meetup-facts dt, .meetup-comparison dt {
+.meetup-fieldset > legend, .meetup-comparison dt {
   font-size: var(--type-label-size);
   line-height: var(--type-label-line);
   font-weight: var(--type-label-weight);
@@ -120,18 +181,7 @@
 .ballot-options label input { margin-top: 2px; }
 .ballot-rows .chip { justify-self: start; }
 .meetup-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-4); align-items: start; }
-.decline-reasons { display: grid; gap: var(--space-2); min-width: 0; }
-.decline-reasons legend { margin-bottom: var(--field-gap); }
-.decline-reasons .optional { color: var(--muted-foreground); font-weight: 400; }
-.decline-reason-options { display: grid; gap: var(--space-2); }
-.decline-reason { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 9px 14px; border: 1px solid var(--border-strong); border-radius: var(--radius-md); background: var(--field); color: var(--foreground); font: 600 .9375rem/1.2 var(--font-sans); text-align: start; cursor: pointer; overflow-wrap: anywhere; }
-.decline-reason:not([aria-pressed="true"]):not(:disabled):hover { background: var(--muted); }
-.decline-reason[aria-pressed="true"] { background: var(--secondary); border-color: var(--primary); box-shadow: inset 0 0 0 1px var(--primary); }
-.decline-reason:focus-visible { outline: 3px solid var(--ring); outline-offset: 2px; }
-.decline-reason:disabled { opacity: .55; cursor: default; }
-.decline-reason-check { display: grid; place-items: center; flex: none; width: 20px; height: 20px; border: 1px solid var(--border-strong); border-radius: 50%; color: transparent; }
-.decline-reason[aria-pressed="true"] .decline-reason-check { border-color: var(--primary); background: var(--primary); color: var(--primary-foreground); }
-.decline-totals { display: grid; gap: var(--space-2); margin-top: var(--space-3); padding: var(--space-3); border-radius: var(--radius-md); background: var(--muted); }
+.decline-totals { display: grid; gap: var(--space-2); }
 .decline-totals h3 { font-size: .9375rem; }
 .decline-total-rows > div { display: flex; justify-content: space-between; gap: var(--space-3); padding-block: var(--space-2); }
 .decline-total-rows > div + div { border-top: 1px solid var(--border); }

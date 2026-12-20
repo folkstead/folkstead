@@ -7,8 +7,8 @@ import { api, apiAction, NoticeContext, useAction } from "#platform/web";
 import { usualTimesPath } from "./use-usual-times-save";
 
 /**
- * A quiet line under the RSVP form that asks a member to set or confirm their usual times. `check` counts answered
- * RSVPs; nothing is fetched until the first one, and the server decides whether a reminder is due.
+ * A quiet card near a Meetup's reply that asks a member to set or confirm their usual times. `check` counts saved
+ * answers; nothing is fetched until the first one, and the server decides whether a reminder is due.
  */
 export function UsualTimesReminderLine({ check }: { check: number }) {
   const [reminder, setReminder] = useState<UsualTimesReminder | null>(null);
@@ -34,7 +34,7 @@ export function UsualTimesReminderLine({ check }: { check: number }) {
     }, "We couldn’t save that. Try again.");
   }
   return (
-    <div className="stack-tight meetup-section" role="group" aria-label="Usual times" aria-busy={action.pending}>
+    <div className="panel stack-tight" role="group" aria-label="Usual times" aria-busy={action.pending}>
       <p className="hint">{reminder === "setup" ? "Tell organizers when you’re usually free." : "Are your usual times still right?"}</p>
       <InlineError>{action.status.message}</InlineError>
       <div className="row">

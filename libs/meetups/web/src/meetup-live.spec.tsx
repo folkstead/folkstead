@@ -36,6 +36,7 @@ let stream: ((event: Event) => boolean) | undefined;
 let server: MeetupDetail;
 let reads: number;
 let saving: Promise<void> | undefined;
+let lost: boolean;
 
 beforeEach(() => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
@@ -47,9 +48,11 @@ beforeEach(() => {
   server = meetup;
   reads = 0;
   saving = undefined;
+  lost = false;
   vi.stubGlobal("fetch", vi.fn<typeof fetch>(async (input, init) => {
     if (init?.method === "PUT") {
       await saving;
+      if (lost) throw new TypeError("Failed to fetch");
       return Response.json({ id: meetup.id });
     }
     if (input === "/api/session") return Response.json({ id: "account-a", email: "a@x.com" });
@@ -91,7 +94,6 @@ async function change(overrides: Partial<MeetupDetail>) {
 }
 
 const text = () => container.textContent ?? "";
-const radio = (value: string) => container.querySelector<HTMLInputElement>(`.meetup-rsvp-form input[value="${value}"]`);
 const button = (label: string) => [...container.querySelectorAll("button")].find((item) => (item.getAttribute("aria-label") ?? item.textContent) === label);
 async function press(control: HTMLElement | null | undefined) {
   if (!control) throw new Error("Missing control");
@@ -121,18 +123,34 @@ describe("Meetup details", () => {
     expect(button("Refresh")?.getAttribute("aria-busy")).not.toBe("true");
   });
 
-  it("keeps an RSVP draft and what it was made against, and shows the update when asked", async () => {
+  it("holds an update back while a reply is uncertain, and shows it when asked", async () => {
+    lost = true;
     await showDetails();
-    await press(radio("maybe"));
+    await press(button("Maybe"));
     await change({ title: "Recipe swap", version: 2 });
-    expect(radio("maybe")?.checked).toBe(true);
+    expect(text()).toContain("Your reply may not have been saved.");
     expect(text()).toContain("Recipe exchange");
     expect(text()).toContain(message);
     await press(button("Refresh to see the update"));
     expect(text()).toContain("Recipe swap");
     expect(text()).not.toContain(message);
-    expect(radio("maybe")?.checked).toBe(true);
+    expect(text()).toContain("Your reply may not have been saved.");
     expect(document.activeElement).toBe(button("Refresh"));
+  });
+
+  it("drops a read that began before a reply, so it cannot bring the old answer back", async () => {
+    await showDetails();
+    const older = Promise.withResolvers<Response>();
+    vi.mocked(fetch).mockReturnValueOnce(older.promise);
+    act(() => { window.dispatchEvent(new Event("focus")); });
+    const answered = { ...server, ownRsvp: { ...meetup.ownRsvp, answer: "yes" as const, participationMode: "in-person" as const, version: 1 } };
+    server = answered;
+    await press(button("Yes"));
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 20)); });
+    expect(text()).toContain("You’re going");
+    await act(async () => { older.resolve(Response.json(meetup)); await new Promise((resolve) => setTimeout(resolve, 20)); });
+    expect(text()).toContain("You’re going");
+    expect(button("Refresh")?.getAttribute("aria-busy")).not.toBe("true");
   });
 
   it("keeps a feedback draft, and stops offering the update once the Meetup is back as shown", async () => {
@@ -151,15 +169,14 @@ describe("Meetup details", () => {
     let finish = () => undefined as void;
     saving = new Promise((resolve) => { finish = resolve; });
     await showDetails();
-    await press(radio("yes"));
-    await press(button("Save RSVP"));
+    await press(button("Yes"));
     const before = reads;
     await change({ ownRsvp: { ...meetup.ownRsvp, answer: "yes", participationMode: "in-person", version: 1 }, counts: { yes: 1, maybe: 0, no: 0 } });
     expect(reads).toBe(before);
     await act(async () => { finish(); await new Promise((resolve) => setTimeout(resolve, 20)); });
     expect(reads).toBeGreaterThan(before);
     expect(text()).not.toContain(message);
-    expect(radio("yes")?.checked).toBe(true);
+    expect(text()).toContain("You’re going");
   });
 
   it("keeps the page as it is when the update cannot be read", async () => {

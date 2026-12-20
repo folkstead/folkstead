@@ -490,12 +490,12 @@ export class MeetupsService {
       const counts = { yes: 0, maybe: 0, no: 0 };
       const attendees: MeetupDetail["attendees"] = [];
       const reasons = { time: 0, place: 0, notThisTime: 0, none: 0 };
-      for (const { answer, shown, displayName, participationMode, declineReason } of responses) {
+      for (const { memberId, answer, shown, displayName, participationMode, declineReason } of responses) {
         if (answer) counts[answer]++;
         if (answer === "no") reasons[declineReason === "not-this-time" ? "notThisTime" : declineReason ?? "none"]++;
         // A missing setting row means the member shows their name.
         if (namesShown && (shown ?? true) && participationMode && (answer === "yes" || answer === "maybe")) {
-          attendees.push({ displayName, answer, participationMode });
+          attendees.push({ displayName, answer, participationMode, ...(memberId === actor.id ? { isViewer: true } : {}) });
         }
       }
       const eligible = viewerIsOrganizer

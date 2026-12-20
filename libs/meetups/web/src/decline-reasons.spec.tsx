@@ -32,7 +32,6 @@ const notice = vi.fn<(message: string) => void>();
 
 const container = document.createElement("div");
 let root: ReturnType<typeof createRoot>;
-let fetcher: ReturnType<typeof vi.fn<typeof fetch>>;
 
 beforeEach(() => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
@@ -40,10 +39,9 @@ beforeEach(() => {
   document.body.append(container);
   root = createRoot(container);
   server.detail = meetup;
-  fetcher = vi.fn<typeof fetch>((input) => Promise.resolve(
+  vi.stubGlobal("fetch", vi.fn<typeof fetch>((input) => Promise.resolve(
     input === "/api/session" ? Response.json({ id: "account-a", email: "a@x.com" }) : Response.json(server.detail),
-  ));
-  vi.stubGlobal("fetch", fetcher);
+  )));
 });
 
 afterEach(() => {
@@ -54,121 +52,18 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-async function show(detail: Partial<MeetupDetail> = {}, shown: Community = community) {
+async function show(detail: Partial<MeetupDetail> = {}) {
   const initial = { ...meetup, ...detail };
   server.detail = initial;
   const route = createRootRoute();
   const page = createRoute({
     getParentRoute: () => route, path: "/c/$slug/meetups/$meetupId",
-    component: () => <NoticeContext.Provider value={notice}><MeetupDetails community={shown} initial={initial} account="a@x.com" /></NoticeContext.Provider>,
+    component: () => <NoticeContext.Provider value={notice}><MeetupDetails community={community} initial={initial} account="a@x.com" /></NoticeContext.Provider>,
   });
   const edit = createRoute({ getParentRoute: () => route, path: "/c/$slug/meetups/$meetupId/edit", component: () => <p>Edit form</p> });
-  const profile = createRoute({ getParentRoute: () => route, path: "/c/$slug/profile", component: () => <p>Profile</p> });
-  const router = createRouter({ routeTree: route.addChildren([page, edit, profile]), history: createMemoryHistory({ initialEntries: ["/c/sunday-table/meetups/" + initial.id] }) });
+  const router = createRouter({ routeTree: route.addChildren([page, edit]), history: createMemoryHistory({ initialEntries: ["/c/sunday-table/meetups/" + initial.id] }) });
   await act(async () => { root.render(<RouterProvider router={router} />); await Promise.resolve(); });
 }
-
-const text = () => container.textContent ?? "";
-const button = (label: string) => [...container.querySelectorAll("button")].find((item) => item.textContent === label);
-const reasons = () => [...container.querySelectorAll<HTMLButtonElement>(".decline-reason")];
-const pressed = () => reasons().filter((item) => item.getAttribute("aria-pressed") === "true").map((item) => item.textContent);
-async function tap(label: string) {
-  const control = button(label);
-  if (!control) throw new Error("Missing button: " + label);
-  await act(async () => { control.click(); await Promise.resolve(); });
-}
-async function answer(value: "yes" | "maybe" | "no") {
-  const radio = container.querySelector<HTMLInputElement>(`input[name=answer][value=${value}]`);
-  if (!radio) throw new Error("Missing answer: " + value);
-  await act(async () => { radio.click(); await Promise.resolve(); });
-}
-function putBody() {
-  const call = fetcher.mock.calls.find(([, init]) => init?.method === "PUT");
-  const body = call?.[1]?.body;
-  return typeof body === "string" ? JSON.parse(body) as unknown : undefined;
-}
-
-describe("choosing a reason", () => {
-  it("shows the reasons only while the answer is No", async () => {
-    await show();
-    expect(container.querySelector(".decline-reasons")).toBeNull();
-    await answer("yes");
-    expect(container.querySelector(".decline-reasons")).toBeNull();
-    await answer("no");
-    const group = container.querySelector(".decline-reasons");
-    expect(group?.tagName).toBe("FIELDSET");
-    expect(group?.querySelector("legend")?.textContent).toBe("What’s in the way? (optional)");
-    expect(text()).toContain("The organizer sees how many chose each reason, never who.");
-    expect(reasons().map((item) => item.textContent)).toEqual(Object.values(labels));
-    expect(reasons().every((item) => item.type === "button" && item.getAttribute("aria-pressed") === "false")).toBe(true);
-    expect(reasons().every((item) => item.querySelector("svg[aria-hidden=true], [aria-hidden=true]"))).toBe(true);
-    await answer("maybe");
-    expect(container.querySelector(".decline-reasons")).toBeNull();
-  });
-
-  it("chooses one reason, replaces it, and clears it by pressing it again", async () => {
-    await show();
-    await answer("no");
-    await tap(labels.time);
-    expect(pressed()).toEqual([labels.time]);
-    await tap(labels["not-this-time"]);
-    expect(pressed()).toEqual([labels["not-this-time"]]);
-    await tap(labels["not-this-time"]);
-    expect(pressed()).toEqual([]);
-  });
-
-  it("hides the place reason for an online Meetup", async () => {
-    await show({ mode: "online", location: "", meetingUrl: "https://meet.example.test/room" });
-    await answer("no");
-    expect(reasons().map((item) => item.textContent)).toEqual([labels.time, labels["not-this-time"]]);
-  });
-
-  it("sends the reason with the answer", async () => {
-    await show();
-    await answer("no");
-    await tap(labels.place);
-    await tap("Save RSVP");
-    expect(putBody()).toEqual({
-      answer: "no", participationMode: null, declineReason: "place", proposalRevision: 1, expectedRsvpVersion: 0,
-    });
-  });
-
-  it("sends No without a reason when none was chosen or it was cleared", async () => {
-    await show();
-    await answer("no");
-    await tap(labels.time);
-    await tap(labels.time);
-    await tap("Save RSVP");
-    expect(putBody()).toMatchObject({ answer: "no", declineReason: null });
-  });
-
-  it("drops the reason when the answer changes away from No", async () => {
-    await show();
-    await answer("no");
-    await tap(labels.time);
-    await answer("yes");
-    await tap("Save RSVP");
-    expect(putBody()).toMatchObject({ answer: "yes", declineReason: null });
-  });
-
-  it("starts from the member's saved reason", async () => {
-    await show({ ownRsvp: { ...meetup.ownRsvp, answer: "no", declineReason: "time", version: 1 } });
-    expect(pressed()).toEqual([labels.time]);
-  });
-
-  it("shows a server message for the reason beside the choices", async () => {
-    await show({ mode: "hybrid", meetingUrl: "https://meet.example.test/room" });
-    await answer("no");
-    await tap(labels.place);
-    fetcher.mockImplementation((input, init) => Promise.resolve(
-      input === "/api/session" ? Response.json({ id: "account-a", email: "a@x.com" })
-        : init?.method === "PUT" ? Response.json({ code: "INVALID_INPUT", fieldErrors: { declineReason: ["Online meetups have no place to change."] } }, { status: 400 })
-          : Response.json(server.detail),
-    ));
-    await tap("Save RSVP");
-    expect(container.querySelector(".decline-reasons")?.textContent).toContain("Online meetups have no place to change.");
-  });
-});
 
 describe("totals for the organizer", () => {
   const totals = { time: 3, place: 1, notThisTime: 0, none: 2 };
@@ -224,52 +119,5 @@ describe("totals for the organizer", () => {
     await show({ ...organizer, counts: { yes: 0, maybe: 0, no: 4 }, declineReasons });
     expect(container.querySelector(".decline-totals")).not.toBeNull();
     expect(container.querySelector(".decline-prompt")).toBeNull();
-  });
-});
-
-describe("attendee list line", () => {
-  const visible = "Your name will appear on the attendee list.";
-  const hidden = "Your name is hidden from the attendee list.";
-  const privacy = () => container.querySelector("a[href='/c/sunday-table/profile#privacy']");
-
-  it("has no sharing checkbox on the reply form", async () => {
-    await show();
-    await answer("yes");
-    expect(container.querySelector("input[type=checkbox]")).toBeNull();
-    expect(putBody()).toBeUndefined();
-  });
-
-  it("says the name appears for Yes and Maybe when the setting is on, with a link to Privacy settings", async () => {
-    await show();
-    expect(text()).not.toContain(visible);
-    for (const value of ["yes", "maybe"] as const) {
-      await answer(value);
-      expect(text()).toContain(visible);
-      expect(privacy()?.textContent).toBe("Change in Privacy settings");
-    }
-  });
-
-  it("says the name is hidden when the setting is off", async () => {
-    await show({ ownAttendanceShown: false });
-    await answer("yes");
-    expect(text()).toContain(hidden);
-    expect(text()).not.toContain(visible);
-    expect(privacy()).not.toBeNull();
-  });
-
-  it("leaves out the line, and its link to Privacy settings, while Attendee Names is off", async () => {
-    await show({}, { ...community, features: ["members-directory", "meetups", "chat"] });
-    await answer("yes");
-    expect(text()).not.toContain(visible);
-    expect(text()).not.toContain(hidden);
-    expect(privacy()).toBeNull();
-  });
-
-  it("shows neither line for No", async () => {
-    await show();
-    await answer("no");
-    expect(text()).not.toContain(visible);
-    expect(text()).not.toContain(hidden);
-    expect(privacy()).toBeNull();
   });
 });

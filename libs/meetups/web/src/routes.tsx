@@ -175,7 +175,11 @@ export function meetupRoutes(community: CommunityParent, messageAction?: OnDeman
       const { MeetupDetails } = meetupsPages.loaded();
       const initial = meetup.useLoaderData<OwnRouter<typeof meetup>>();
       const { community: current, session } = meetup.useRouteContext<OwnRouter<typeof meetup>>();
-      return <MeetupDetails key={initial.id} community={current} initial={initial} account={accountStorageKey(session)} messageAction={messageAction} />;
+      // A reply or a change gives a series date its own address. The open page moves there as it is, with its focus and answer.
+      const moved = useRef<{ key: string; to: string }>();
+      const key = moved.current?.to === initial.id ? moved.current.key : initial.id;
+      return <MeetupDetails key={key} community={current} initial={initial} account={accountStorageKey(session)} messageAction={messageAction}
+        onMoved={(to) => { moved.current = { key, to }; }} />;
     },
   });
 

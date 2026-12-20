@@ -1,6 +1,7 @@
 import { act } from "react";
-import { expect, it, vi } from "vitest";
-import type { MeetupDetail } from "@folkstead/contracts/meetup";
+import { describe, expect, it, vi } from "vitest";
+import { meetupRsvpSchema } from "@folkstead/contracts/meetup";
+import type { MeetupDetail, MeetupRsvp } from "@folkstead/contracts/meetup";
 import { signOutRequest, container, visit, interact, element, write, submit, button, first, second, mockApi, meetupId, meetupsBase, meetupApi, viewerZone, meetupFixture, select, listItem, emptyPage, ballotsBase, writeStart, startValue, chooseZone } from "../../journey-harness";
 
 it("reports every Meetup problem on the first submit", async () => {
@@ -157,60 +158,143 @@ it("retries a lost meetup response with its original key and ignores success aft
   expect(container.textContent).not.toContain("Meetup proposed.");
 });
 
-it("keeps a draft reply on refresh and requires fresh consent on a new proposal", async () => {
-  let detail = { ...meetupFixture, canRsvp: true, canEdit: false, canReschedule: false, awaitingReplyCount: null };
+function replyApi(detail: MeetupDetail, saved: (body: RequestInit["body"] | undefined) => MeetupDetail, savedId = detail.id) {
+  let current = detail;
+  const keys: (string | null)[] = [];
+  const bodies: unknown[] = [];
   const fetcher = mockApi((url, options) => {
     if (url === "/api/communities/" + first.slug) return Response.json(first);
-    if (url === meetupApi) return Response.json(detail);
-    if (url === meetupApi + "/rsvp" && options?.method === "PUT") return Response.json({ id: meetupId });
-    return new Response(null, { status: 404 });
+    if (options?.method === "PUT" && url.endsWith("/rsvp")) {
+      keys.push(new Headers(options.headers).get("idempotency-key"));
+      bodies.push(typeof options.body === "string" ? JSON.parse(options.body) as unknown : undefined);
+      current = saved(options.body);
+      return Response.json({ id: savedId });
+    }
+    return url.startsWith(meetupsBase + "/") ? Response.json(current) : new Response(null, { status: 404 });
   });
+  return { fetcher, keys, bodies, change: (next: MeetupDetail) => { current = next; } };
+}
+
+const replying: MeetupDetail = { ...meetupFixture, canRsvp: true, canEdit: false, canReschedule: false, canConfirm: false, canCancel: false, awaitingReplyCount: null };
+
+it("never sends a hybrid reply for a proposal that changed while the member was choosing", async () => {
+  const { bodies, change } = replyApi(replying, () => ({ ...replying, proposalRevision: 2, ownRsvp: { answer: "yes", participationMode: "in-person", declineReason: null, version: 1 } }));
   await visit(meetupUrl);
-  const yes = element("[name=answer][value=yes]", HTMLInputElement);
-  yes.focus();
-  expect(document.activeElement).toBe(yes);
-  await interact(() => yes.click());
-  await interact(() => select("participationMode", "online"));
-  detail = { ...detail, version: 2, proposalRevision: 2, startAt: "2030-06-22T17:00:00.000Z" };
-  await interact(() => button("Refresh")?.click());
-  expect(button("Save RSVP")?.disabled).toBe(true);
-  await interact(() => button("Use latest meetup for my reply")?.click());
-  expect(yes.checked).toBe(true);
-  expect(element("[name=participationMode]", HTMLSelectElement).value).toBe("");
-  await interact(() => select("participationMode", "in-person"));
-  await interact(submit);
-  expect(fetcher.mock.calls.find(([url]) => url === meetupApi + "/rsvp")?.[1]?.body).toBe(JSON.stringify({
-    answer: "yes", participationMode: "in-person", declineReason: null, proposalRevision: 2, expectedRsvpVersion: 0,
-  }));
+  await interact(() => button("Yes")?.click());
+  await interact(() => element('dialog input[value="online"]', HTMLInputElement).click());
+  change({ ...replying, version: 2, proposalRevision: 2, startAt: "2030-06-22T17:00:00.000Z" });
+  await interact(() => window.dispatchEvent(new Event("focus")));
+  expect(element("dialog", HTMLDialogElement).textContent).toContain("This meetup changed. Check the details, then reply.");
+  expect(button("Save")?.disabled).toBe(true);
+  expect(bodies).toEqual([]);
 });
 
-it("retries a lost clear-RSVP response after refresh shows the reply was cleared", async () => {
-  const replied: MeetupDetail["ownRsvp"] = { answer: "yes", participationMode: "online", declineReason: null, version: 1 };
-  let detail = { ...meetupFixture, ownRsvp: replied, canRsvp: true, canEdit: false, canReschedule: false };
-  const fetcher = mockApi((url, options) => {
-    if (url === "/api/communities/" + first.slug) return Response.json(first);
-    if (url === meetupApi) return Response.json(detail);
-    if (url === meetupApi + "/rsvp" && options?.method === "PUT") {
-      const calls = fetcher.mock.calls.filter(([path]) => path === url);
-      if (calls.length === 1) throw new TypeError("Response lost");
-      return Response.json({ id: meetupId });
-    }
-    return new Response(null, { status: 404 });
+it("keeps the page, its focus and the offered reasons when a reply gives a series date its own address", async () => {
+  const projected: MeetupDetail = { ...replying, id: ["series", meetupId, 2, Date.parse(meetupFixture.startAt), meetupFixture.durationMinutes].join(":"), mode: "in-person", meetingUrl: "", seriesId: meetupId };
+  const saved: MeetupDetail = { ...projected, id: meetupId, ownRsvp: { answer: "no", participationMode: null, declineReason: null, version: 1 } };
+  const { bodies } = replyApi(projected, () => saved, meetupId);
+  const app = await visit("/c/" + first.slug + "/meetups/" + encodeURIComponent(projected.id));
+  const title = container.querySelector("h1");
+  await interact(() => {
+    button("No")?.focus();
+    button("No")?.click();
   });
-  await visit(meetupUrl);
-  await interact(() => button("Clear RSVP")?.click());
-  detail = { ...detail, ownRsvp: { ...meetupFixture.ownRsvp, version: 2 } };
-  await interact(() => button("Refresh")?.click());
-  expect(button("Clear RSVP")).toBeUndefined();
-  const retry = button("Retry RSVP");
-  expect(retry?.disabled).toBe(false);
-  await interact(() => retry?.click());
-  const requests = fetcher.mock.calls.filter(([url]) => url === meetupApi + "/rsvp").map(([, init]) => init);
-  expect(requests).toHaveLength(2);
-  expect(requests[0]?.body).toBe('{"answer":null,"participationMode":null,"declineReason":null,"proposalRevision":1,"expectedRsvpVersion":1}');
-  expect(requests[1]?.body).toBe(requests[0]?.body);
-  expect(new Headers(requests[1]?.headers).get("idempotency-key")).toBe(new Headers(requests[0]?.headers).get("idempotency-key"));
-  expect(container.textContent).toContain("RSVP cleared.");
+  await act(async () => { await new Promise((resolve) => setTimeout(resolve, 20)); });
+  expect(app.state.location.pathname).toBe(meetupUrl);
+  expect(container.querySelector("h1")).toBe(title);
+  expect(document.activeElement?.textContent).toBe("You can’t go");
+  expect(button("The time doesn’t work")).toBeDefined();
+  await interact(() => button("The time doesn’t work")?.click());
+  expect(bodies).toEqual([
+    { answer: "no", participationMode: null, declineReason: null, proposalRevision: 1, expectedRsvpVersion: 0 },
+    { answer: "no", participationMode: null, declineReason: "time", proposalRevision: 1, expectedRsvpVersion: 1 },
+  ]);
+});
+
+describe("a series date that gets its own address", () => {
+  const projected: MeetupDetail = { ...replying, id: ["series", meetupId, 2, Date.parse(meetupFixture.startAt), meetupFixture.durationMinutes].join(":"), mode: "in-person", meetingUrl: "", seriesId: meetupId, canConfirm: true };
+  const address = "/c/" + first.slug + "/meetups/" + encodeURIComponent(projected.id);
+  const blocked = (name: string) => button(name)?.disabled === true || button(name)?.getAttribute("aria-disabled") === "true";
+  const rest = () => act(async () => { await new Promise((resolve) => setTimeout(resolve, 20)); });
+
+  it("takes the next choice only once it has moved, so an older read never replaces it", async () => {
+    const opening = Promise.withResolvers<undefined>();
+    const bodies: MeetupRsvp[] = [];
+    let current = projected;
+    let reads = 0;
+    mockApi(async (url, options) => {
+      if (url === "/api/communities/" + first.slug) return Response.json(first);
+      if (options?.method === "PUT") {
+        const body = meetupRsvpSchema.parse(JSON.parse(typeof options.body === "string" ? options.body : "null"));
+        bodies.push(body);
+        current = { ...current, id: meetupId, ownRsvp: { answer: body.answer, participationMode: body.participationMode, declineReason: body.declineReason, version: current.ownRsvp.version + 1 } };
+        return Response.json({ id: meetupId });
+      }
+      const answer = Response.json(current);
+      // The reply reads the Meetup back first, then the page at the new address reads it.
+      if (url.endsWith("/" + meetupId) && ++reads === 2) await opening.promise;
+      return answer;
+    });
+    const app = await visit(address);
+    await interact(() => button("No")?.click());
+    await rest();
+    expect(container.textContent).toContain("You can’t go");
+    expect(container.textContent).toContain("Reply saved.");
+    await interact(() => button("The time doesn’t work")?.click());
+    await rest();
+    expect(bodies).toHaveLength(1);
+    expect(blocked("The time doesn’t work")).toBe(true);
+    expect(blocked("Confirm meetup")).toBe(true);
+    await interact(() => opening.resolve(undefined));
+    await rest();
+    expect(app.state.location.pathname).toBe(meetupUrl);
+    expect(blocked("Confirm meetup")).toBe(false);
+    await interact(() => button("The time doesn’t work")?.click());
+    await rest();
+    expect(bodies[1]).toMatchObject({ answer: "no", declineReason: "time", expectedRsvpVersion: 1 });
+    expect(container.querySelector(".tray")?.textContent).toContain("The time doesn’t work");
+    expect(button("The time doesn’t work")).toBeUndefined();
+  });
+
+  it("takes replies again when the new address turns it away", async () => {
+    let current = projected;
+    let reads = 0;
+    mockApi((url, options) => {
+      if (url === "/api/communities/" + first.slug) return Response.json(first);
+      if (options?.method === "PUT") {
+        current = { ...current, ownRsvp: { answer: "no", participationMode: null, declineReason: null, version: 1 } };
+        return Response.json({ id: meetupId });
+      }
+      // The reply's own read names the new address, and the page that opens there is sent back to the old one.
+      return Response.json(url.endsWith("/" + meetupId) && ++reads === 1 ? { ...current, id: meetupId } : current);
+    });
+    const app = await visit(address);
+    await interact(() => button("No")?.click());
+    await rest();
+    expect(reads).toBeGreaterThan(1);
+    expect(decodeURIComponent(app.state.location.pathname)).toBe(decodeURIComponent(address));
+    expect(container.textContent).toContain("You can’t go");
+    expect(blocked("Change")).toBe(false);
+    expect(blocked("Confirm meetup")).toBe(false);
+  });
+
+  it.each([["Yes", "Confirm meetup", "Your reply may not have been saved."], ["Confirm meetup", "Yes", "The change may have gone through."]] as const)("holds the other change while %s is on its way, so the move loses neither outcome", async (tapped, other, unsure) => {
+    const answer = Promise.withResolvers<undefined>();
+    mockApi(async (url, options) => {
+      if (url === "/api/communities/" + first.slug) return Response.json(first);
+      if (options?.method === "PUT" || options?.method === "POST") {
+        await answer.promise;
+        throw new TypeError("Failed to fetch");
+      }
+      return Response.json(projected);
+    });
+    await visit(address);
+    await interact(() => button(tapped)?.click());
+    expect(blocked(other)).toBe(true);
+    await interact(() => answer.resolve(undefined));
+    await rest();
+    expect(container.textContent).toContain(unsure);
+  });
 });
 
 it("displays both endpoints with their zone abbreviations when a meetup crosses a clock change", async () => {
@@ -305,6 +389,7 @@ it("asks before cancelling with a danger action", async () => {
     if (url === "/api/communities/" + first.slug) return Response.json(first);
     return url === meetupApi ? Response.json(meetupFixture) : new Response(null, { status: 404 });
   });
+  Element.prototype.scrollIntoView = vi.fn();
   await visit(meetupUrl);
   expect(container.querySelector(".notice")).toBeNull();
   expect(container.querySelector('a[href$="/edit"]')?.textContent).toBe("Edit meetup");
@@ -831,82 +916,4 @@ it("loads Meetups again after leaving the page, changing community, or signing o
   await interact(() => void app.navigate({ to: "/c/$slug/meetups", params: { slug: first.slug } }));
   expect(container.textContent).toContain("Soon supper");
   expect(listCalls(fetcher, "upcoming")).toBe(3);
-});
-
-const answerStatus = () => container.querySelector(".meetup-rsvp-status")?.textContent;
-const checkedBadges = () => Array.from(container.querySelectorAll(".theme-option-check"), (badge) => badge.closest("label")?.querySelector("input")?.value);
-
-function mockRsvpDetail(over: Partial<MeetupDetail> = {}) {
-  let detail: MeetupDetail = { ...meetupFixture, canRsvp: true, canEdit: false, canReschedule: false, awaitingReplyCount: null, ...over };
-  mockApi((url, options) => {
-    if (url === "/api/communities/" + first.slug) return Response.json(first);
-    if (url === meetupApi) return Response.json(detail);
-    if (url === meetupApi + "/rsvp" && options?.method === "PUT") return Response.json({ id: meetupId });
-    return new Response(null, { status: 404 });
-  });
-  return (next: MeetupDetail) => { detail = next; };
-}
-
-it("renders Yes, Maybe, and No as one native radio group with exact accessible names", async () => {
-  mockRsvpDetail();
-  await visit(meetupUrl);
-  const group = element("fieldset", HTMLFieldSetElement);
-  const radios = Array.from(group.querySelectorAll("input[type=radio]"), (radio) => radio instanceof HTMLInputElement ? radio : undefined);
-  expect(radios.map((radio) => radio?.name)).toEqual(["answer", "answer", "answer"]);
-  expect(radios.map((radio) => radio?.value)).toEqual(["yes", "maybe", "no"]);
-  expect(radios.map((radio) => radio?.closest("label")?.textContent)).toEqual(["Yes", "Maybe", "No"]);
-  expect(group.querySelectorAll(".theme-list--prominent label svg[aria-hidden=true]")).toHaveLength(3);
-  radios[2]?.focus();
-  expect(document.activeElement).toBe(radios[2]);
-});
-
-it("marks only the selected answer with a check badge", async () => {
-  mockRsvpDetail();
-  await visit(meetupUrl);
-  expect(checkedBadges()).toEqual([]);
-  await interact(() => element("[name=answer][value=maybe]", HTMLInputElement).click());
-  expect(element("[name=answer][value=maybe]", HTMLInputElement).checked).toBe(true);
-  expect(checkedBadges()).toEqual(["maybe"]);
-  await interact(() => element("[name=answer][value=no]", HTMLInputElement).click());
-  expect(checkedBadges()).toEqual(["no"]);
-});
-
-it("describes the saved reply, never the draft", async () => {
-  const setDetail = mockRsvpDetail();
-  await visit(meetupUrl);
-  expect(answerStatus()).toBe("Awaiting your reply");
-  expect(element("fieldset", HTMLFieldSetElement).getAttribute("aria-describedby")).toBe(container.querySelector(".meetup-rsvp-status")?.id);
-  await interact(() => element("[name=answer][value=yes]", HTMLInputElement).click());
-  await interact(() => select("participationMode", "in-person"));
-  expect(answerStatus()).toBe("Awaiting your reply");
-  setDetail({ ...meetupFixture, canRsvp: true, canEdit: false, canReschedule: false, awaitingReplyCount: null,
-    ownRsvp: { answer: "yes", participationMode: "in-person", declineReason: null, version: 1 } });
-  await interact(submit);
-  expect(answerStatus()).toBe("Your reply: Yes · In person");
-  await interact(() => element("[name=answer][value=maybe]", HTMLInputElement).click());
-  expect(element("[name=answer][value=maybe]", HTMLInputElement).checked).toBe(true);
-  expect(answerStatus()).toBe("Your reply: Yes · In person");
-});
-
-it("shows the saved answer alone when it carries no participation mode", async () => {
-  mockRsvpDetail({ ownRsvp: { answer: "no", participationMode: null, declineReason: null, version: 1 } });
-  await visit(meetupUrl);
-  expect(answerStatus()).toBe("Your reply: No");
-  expect(element("[name=answer][value=no]", HTMLInputElement).checked).toBe(true);
-});
-
-it("disables every answer while a reply is saving", async () => {
-  const save = Promise.withResolvers<Response>();
-  mockApi((url, options) => {
-    if (url === "/api/communities/" + first.slug) return Response.json(first);
-    if (url === meetupApi) return Response.json({ ...meetupFixture, mode: "online", canRsvp: true, canEdit: false, canReschedule: false });
-    if (url === meetupApi + "/rsvp" && options?.method === "PUT") return save.promise;
-    return new Response(null, { status: 404 });
-  });
-  await visit(meetupUrl);
-  await interact(() => element("[name=answer][value=yes]", HTMLInputElement).click());
-  await interact(submit);
-  const radios = Array.from(container.querySelectorAll("[name=answer]"), (radio) => radio.matches(":disabled"));
-  expect(radios).toEqual([true, true, true]);
-  await interact(() => save.resolve(Response.json({ id: meetupId })));
 });
