@@ -494,25 +494,20 @@ Rules:
 
 ### Slice 17: Retire the old patterns
 
-- **Status:** in progress
+- **Status:** merged in #427
 - **Depends on:** Slice 5, Slice 6, Slice 7, Slice 8, Slice 9, Slice 10, Slice 11, Slice 12, Slice 13, Slice 14, Slice 15, Slice 16
 - **Parity:** X1
-- **Merge:** after testing
+- **Merge:** on green
 
-Picked for a build from merged Plan PR https://github.com/folkstead/folkstead/pull/385 (0c0b346cedaedfb279a6e3b25c0bb537fc4b6956) on
-Dec 19, 2026.
+The current shell and controls are documented in the UI style guide. This slice supersedes Slice 10's temporary rule for older tabs by removing the
+unread-only endpoint. The communities overview remains. The shared agenda styles load with the app. The phone route journey checks one heading, at
+most one feature surface and tray, room above the bottom bar, and 44px action targets.
 
-**Outcome** One visual language in the code and the guide, checked on every screen.
+Rules:
 
-It waits for the others because it deletes what their pages used until they changed. The slice covers:
-
-- Remove what has no caller left, with its styles and props: the old featured classes, the compact phone bar, `barAction`, `.page-toolbar`, the More
-  popover, the radio RSVP styles, the dashboard panels, Chat's tile grid, and the unread-only communities route.
-- Read the style guide from start to end and remove rules that no longer hold. Confirm each plan named in these slices points here.
-- Walk every row of Cross-Screen Review at 320px, 390px, and 1280px in both modes and fix small differences.
-
-**Verify** A search finds none of the removed names. Add one journey that opens each top-level and drawn page at 320px and checks for one `h1`, at
-most one feature surface and one tray, no sideways scroll, and 44px targets in the bars and tray.
+- Use the communities overview for cross-community unread counts. It preserves the shared counting rules and returns a row per active membership.
+- Load shared agenda CSS from the app stylesheet so every agenda has its styles on a direct visit.
+- Add new routed layouts to the 320px journey, and check that a keyboard or the bottom bar leaves the page's action reachable.
 
 ## Considered and set aside
 

@@ -250,12 +250,12 @@ describe("Home", () => {
     expect(container.textContent).not.toContain("Invite someone");
   });
 
-  it("asks for personal reminders and omits the grouped panel when no enabled area has data to show", async () => {
+  it("requests Home data and omits feature sections when their areas are off", async () => {
     const fetcher = mockHome([]);
     await visitAreas(without("meetups", "chat"), "/c/sunday-table/home");
     expect(homeRequests(fetcher)).toHaveLength(1);
     expect(container.querySelector("h1")?.textContent).toBe("Home");
-    expect(container.querySelector(".stack > .panel-groups")).toBeNull();
+    expect([...cards.meetups, ...cards.chat].some(present)).toBe(false);
     expect(container.textContent).not.toContain("Go to Discussions");
     expect(container.querySelector('[role="alert"]')).toBeNull();
   });

@@ -5,9 +5,9 @@ import { chatMessageSchema } from "../../../../libs/contracts/src/chat.js";
 import { meetupDetailSchema, meetupWriteResultSchema } from "../../../../libs/contracts/src/meetup.js";
 import { mentionSuggestionsSchema } from "../../../../libs/contracts/src/mention.js";
 import { chatReportListSchema, chatReportReceiptSchema, chatUnreadSummarySchema, staffChatReportListSchema } from "#chat/contracts";
-import { communitiesDashboardSchema, communityUnreadTotalsSchema } from "#communities/contracts";
+import { communitiesDashboardSchema, communitiesOverviewSchema } from "#communities/contracts";
 import { invitationPreviewSchema } from "#invitations/contracts";
-import { community, membership, user } from "#platform/api/schema";
+import { membership, user } from "#platform/api/schema";
 import { chatMessage, chatReadPosition, meetupRsvp } from "../db/schema.js";
 import { openDirectFixture } from "../testing/direct-messages.js";
 import type { DirectFixture, DirectName } from "../testing/direct-messages.js";
@@ -310,11 +310,10 @@ it("keeps one community's Chat switch out of another's unread totals, dashboard,
   await post("owner", a, "News in A", "announcements");
   await post("bob", b, "Unread in B");
   await post("other", b, "News in B", "announcements");
-  const slugOf = (id: string) => f.app.db.select({ slug: community.slug }).from(community).where(eq(community.id, id)).get()?.slug ?? "";
   const totals = async () => {
-    const response = await call("alice", "/api/me/communities/unread");
+    const response = await call("alice", "/api/me/communities/overview");
     expect(response.status).toBe(200);
-    return new Map(communityUnreadTotalsSchema.parse(await response.json()).map(({ communitySlug, unread }) => [communitySlug, unread]));
+    return new Map(communitiesOverviewSchema.parse(await response.json()).map(({ communityId, unread }) => [communityId, unread]));
   };
   const dashboard = async (feed: "chat" | "announcements") => {
     const response = await call("alice", "/api/me/communities/dashboard");
@@ -334,8 +333,8 @@ it("keeps one community's Chat switch out of another's unread totals, dashboard,
   try {
     const off = await totals();
     // A keeps only what its other areas count; B is unchanged.
-    expect(off.get(slugOf(a)) ?? 0).toBe((before.get(slugOf(a)) ?? 0) - inA);
-    expect(off.get(slugOf(b))).toBe(before.get(slugOf(b)));
+    expect(off.get(a) ?? 0).toBe((before.get(a) ?? 0) - inA);
+    expect(off.get(b)).toBe(before.get(b));
     for (const feed of ["chat", "announcements"] as const) {
       const listed = await dashboard(feed);
       expect(listed).not.toContain(a);

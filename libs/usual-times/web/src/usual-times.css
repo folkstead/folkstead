@@ -15,12 +15,8 @@
   .usual-header:not(.usual-day) { font-size: var(--type-caption-size); line-height: var(--type-caption-line); }
 }
 
-/* Suggested times: a quiet list above the date fields. Label and count stack and wrap; the button stays on the right. */
+/* Suggested times above the date fields. */
 .suggested-times { display: grid; gap: var(--space-2); padding: var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--muted); }
-.suggested-list { display: grid; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
-.suggested-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: var(--space-3); }
-.suggested-what { min-width: 0; overflow-wrap: anywhere; }
-.suggested-label { font-size: var(--type-label-size); line-height: var(--type-label-line); font-weight: var(--type-label-weight); }
 
 /* In a form with one time the suggestions are cards, in a strip on phones that scrolls to the edge of the screen. */
 .suggested-times--cards { min-width: 0; padding: 0; border: 0; border-radius: 0; background: none; }

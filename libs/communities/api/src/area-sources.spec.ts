@@ -5,7 +5,7 @@ import { Module } from "@nestjs/common";
 import type { DynamicModule } from "@nestjs/common";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, expect, it } from "vitest";
-import { communitiesDashboardSchema, communitiesOverviewSchema, communityActivityWindowMs, communityHomeSchema, communityUnreadTotalsSchema } from "#communities/contracts";
+import { communitiesDashboardSchema, communitiesOverviewSchema, communityActivityWindowMs, communityHomeSchema } from "#communities/contracts";
 import type { CommunityActivityItem, OverviewContribution } from "#communities/contracts";
 import { communitiesWithArea } from "#platform/api";
 import { community as communityTable, membership } from "#platform/api/schema";
@@ -81,7 +81,9 @@ let bobOnly = { id: "", slug: "", membership: "" };
 
 const logos = () => join(tmpdir(), "folkstead-logos-" + randomUUID());
 const get = (path: string, cookie = alice) => app.request(path, { cookie });
-const totals = async (cookie = alice) => communityUnreadTotalsSchema.parse(await (await get("/api/me/communities/unread", cookie)).json());
+const overview = async (cookie = alice) => communitiesOverviewSchema.parse(await (await get("/api/me/communities/overview", cookie)).json());
+const totals = async (cookie = alice) => (await overview(cookie))
+  .filter(({ unread }) => unread > 0).map(({ communityId, unread }) => ({ communityId, unread }));
 const home = async (id: string, cookie = alice) => communityHomeSchema.parse(await (await get(`/api/communities/${id}/home`, cookie)).json());
 
 function community(name: string, owner: string, member: string, displayName: string) {
@@ -129,17 +131,17 @@ it("counts an area only in communities where it is on, and an always-on area eve
   memberUnread.set(directoryOff.membership, 5);
   alwaysUnread.set(directoryOn.membership, 1);
   alwaysUnread.set(directoryOff.membership, 4);
-  expect(await totals()).toEqual([{ communitySlug: directoryOff.slug, unread: 4 }, { communitySlug: directoryOn.slug, unread: 3 }]);
+  expect(await totals()).toEqual([{ communityId: directoryOff.id, unread: 4 }, { communityId: directoryOn.id, unread: 3 }]);
   const unread = calls.filter(({ kind }) => kind === "unread");
   expect(unread).toHaveLength(1);
   expect(unread[0]?.memberIds).toEqual([directoryOn.membership]);
 });
 
-it("keeps totals to the account's own communities, omits zero, and orders by name", async () => {
+it("keeps unread counts to the account's own active communities", async () => {
   memberUnread.set(bobOnly.membership, 7);
   alwaysUnread.set(directoryOn.membership, 1);
-  expect(await totals(alice)).toEqual([{ communitySlug: directoryOn.slug, unread: 1 }]);
-  expect(await totals(bob)).toEqual([{ communitySlug: bobOnly.slug, unread: 7 }]);
+  expect(await totals(alice)).toEqual([{ communityId: directoryOn.id, unread: 1 }]);
+  expect(await totals(bob)).toEqual([{ communityId: bobOnly.id, unread: 7 }]);
   expect(await totals(outsider)).toEqual([]);
   alwaysUnread.clear();
   memberUnread.clear();
@@ -147,7 +149,6 @@ it("keeps totals to the account's own communities, omits zero, and orders by nam
 });
 
 it("gives one overview row for each active community, from the areas that are on there and nothing else", async () => {
-  const overview = async (cookie = alice) => communitiesOverviewSchema.parse(await (await get("/api/me/communities/overview", cookie)).json());
   memberUnread.set(directoryOn.membership, 2);
   memberUnread.set(directoryOff.membership, 5);
   alwaysUnread.set(directoryOn.membership, 1);
@@ -236,7 +237,7 @@ it("passes no suspended or former membership to any area", async () => {
 
 it("answers 401 to signed-out reads", async () => {
   expect((await app.request("/api/me/communities/dashboard")).status).toBe(401);
-  expect((await app.request("/api/me/communities/unread")).status).toBe(401);
+  expect((await app.request("/api/me/communities/overview")).status).toBe(401);
   expect((await app.request(`/api/communities/${directoryOn.id}/home`)).status).toBe(401);
 });
 
@@ -275,12 +276,12 @@ it("answers 404 to a non-member of the community, like the other member routes",
   expect(calls).toEqual([]);
 });
 
-it("gives empty Home and totals when no source is registered", async () => {
+it("gives empty Home and a zero unread count when no source is registered", async () => {
   const ownerId = quietApp.register("areas-quiet@example.test");
   const id = quietApp.createCommunity(ownerId, "Quiet", "Owner");
   const cookie = quietApp.signIn("areas-quiet@example.test");
   expect(await (await quietApp.request(`/api/communities/${id}/home`, { cookie })).json()).toEqual({ areas: [], recentActivity: [] });
-  expect(await (await quietApp.request("/api/me/communities/unread", { cookie })).json()).toEqual([]);
+  expect(await (await quietApp.request("/api/me/communities/overview", { cookie })).json()).toEqual([{ communityId: id, unread: 0, needsReply: 0, nextStartAt: null }]);
 });
 
 it("finds the communities where an area is on, among active memberships only", () => {
@@ -310,13 +311,13 @@ it("treats an area that staff locked like one its owner turned off, and restores
   });
   try {
     expect(await present()).toEqual({
-      totals: [{ communitySlug: directoryOn.slug, unread: 2 }, { communitySlug: locked.slug, unread: 7 }],
+      totals: [{ communityId: directoryOn.id, unread: 2 }, { communityId: locked.id, unread: 7 }],
       members: true, found: true,
     });
     calls.length = 0;
     setAvailability('{"members-directory":"unavailable"}');
     const state = await present();
-    expect(state.totals).toEqual([{ communitySlug: directoryOn.slug, unread: 2 }, { communitySlug: locked.slug, unread: 1 }]);
+    expect(state.totals).toEqual([{ communityId: directoryOn.id, unread: 2 }, { communityId: locked.id, unread: 1 }]);
     expect(state.members).toBe(false);
     expect(state.found).toBe(false);
     expect(calls.filter(({ kind }) => kind === "home")).toEqual([]);
@@ -325,7 +326,7 @@ it("treats an area that staff locked like one its owner turned off, and restores
     setAvailability('{"members-directory":"available"}');
     expect((await present()).members).toBe(true);
     expect((await present()).found).toBe(true);
-    expect((await totals()).find(({ communitySlug }) => communitySlug === locked.slug)?.unread).toBe(7);
+    expect((await totals()).find(({ communityId }) => communityId === locked.id)?.unread).toBe(7);
   } finally {
     setAvailability("{}");
   }

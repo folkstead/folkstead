@@ -545,7 +545,8 @@ it("keeps celebrations out of unread counts, the dashboard, search, pins, report
       expect(await unread(communityId, person)).toEqual({ announcements: 0, community: 0 });
       expect(await page(communityId, person)).toMatchObject({ unreadCount: 0, firstUnreadSequence: null, readSequence: 0 });
       expect(communitiesDashboardSchema.parse(await (await app.request("/api/me/communities/dashboard", { cookie: cookie(person) })).json()).unreadCommunityChat).toEqual([]);
-      expect(await (await app.request("/api/me/communities/unread", { cookie: cookie(person) })).json()).toEqual([]);
+      expect(await (await app.request("/api/me/communities/overview", { cookie: cookie(person) })).json())
+        .toEqual([expect.objectContaining({ communityId, unread: 0 })]);
     }
     for (const q of ["Celebrating", "Dana", "Sober"]) {
       expect(chatSearchPageSchema.parse(await (await app.request(`/api/communities/${communityId}/chat/search?q=${q}`, { cookie: cookie("bob") })).json()).items).toEqual([]);

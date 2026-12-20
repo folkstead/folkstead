@@ -43,11 +43,6 @@ export const communitiesDashboardSchema = z.strictObject({
   unreadCommunityChat: z.array(dashboardCommunitySchema),
 });
 
-export const communityUnreadTotalsSchema = z.array(z.strictObject({
-  communitySlug: z.string(),
-  unread: z.number().int().positive(),
-}));
-
 /** What waits for the member in each of their active communities, by name: a row on Your Communities and in the switcher. It carries no names or titles. */
 export const communitiesOverviewSchema = z.array(z.strictObject({
   communityId: z.uuid(),
@@ -92,7 +87,6 @@ export const communityHomeSchema = z.strictObject({
 
 export type CommunityActivityItem = z.infer<typeof communityActivityItemSchema>;
 export type CommunityHome = z.infer<typeof communityHomeSchema>;
-export type CommunityUnreadTotals = z.infer<typeof communityUnreadTotalsSchema>;
 export type CommunitiesOverview = z.infer<typeof communitiesOverviewSchema>;
 /** What one area contributes to a community's row in the overview, beside the unread count it gives on its own. */
 export type OverviewContribution = Partial<Pick<CommunitiesOverview[number], "needsReply" | "nextStartAt">>;
