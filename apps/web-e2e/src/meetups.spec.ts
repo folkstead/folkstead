@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import { expect, test, type Page } from "@playwright/test";
 import { communitiesSchema } from "../../../libs/contracts/src/community.js";
 import { meetupDetailSchema, meetupPageSchema, meetupWriteResultSchema } from "../../../libs/contracts/src/meetup.js";
-import { breadcrumbLink, chooseZone, createCommunity, expectStart, fillStart, goToYourCommunities, invite, join, signUp } from "./fixtures.js";
+import { breadcrumbLink, chooseZone, createCommunity, expectStart, fillStart, goToYourCommunities, invite, join, joinMeetup, pickAction, signUp, waitForAnimations } from "./fixtures.js";
 
 const calendarLabel = "Download calendar file";
 
@@ -54,7 +54,7 @@ test("members propose, reply, confirm, revise and cancel a scoped hybrid meetup"
     if (!meetupId) throw new Error("Expected a persisted meetup ID");
     await expect(member.getByText("Proposed", { exact: true })).toBeVisible();
     await expect(member.getByRole("button", { name: calendarLabel, exact: true })).toHaveCount(0);
-    await expect(member.getByRole("radio", { name: "Yes", exact: true })).toHaveCount(0);
+    await expect(member.getByRole("region", { name: "Your reply", exact: true })).toHaveCount(0);
     await member.setViewportSize({ width: 320, height: 720 });
     await expect(member.getByText(meetupLocation, { exact: true })).toBeVisible();
     expect(await member.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
@@ -86,37 +86,34 @@ test("members propose, reply, confirm, revise and cancel a scoped hybrid meetup"
     await expect(page).toHaveURL(new RegExp(detailPath + "$"));
     await expect(page.getByRole("button", { name: "Confirm meetup", exact: true })).toHaveCount(0);
     await expect(page.getByText("Awaiting your reply", { exact: true })).toBeVisible();
-    await page.getByRole("radio", { name: "Yes", exact: true }).check();
-    await page.getByLabel("How will you join?", { exact: true }).selectOption("online");
-    await page.getByRole("button", { name: "Save RSVP", exact: true }).click();
-    await expect(page.getByText("RSVP saved.", { exact: true })).toBeVisible();
-    await expect(page.getByText("Your reply: Yes · Online", { exact: true })).toHaveCSS("font-size", "16px");
-    await expect(page.getByRole("radio", { name: "Yes", exact: true })).toBeChecked();
-    for (const name of ["Maybe", "No"]) {
-      await page.getByRole("radio", { name, exact: true }).check();
-      await expect(page.getByRole("radio", { name: "Yes", exact: true })).not.toBeChecked();
-      await expect(page.getByText("Your reply: Yes · Online", { exact: true })).toBeVisible();
-    }
-    await page.getByRole("radio", { name: "Yes", exact: true }).check();
+    const reply = page.getByRole("region", { name: "Your reply", exact: true });
+    const joinSheet = page.getByRole("dialog", { name: "How will you join?", exact: true });
+    const answer = (name: string) => reply.getByRole("button", { name, exact: true });
+    // Closing the question about joining saves nothing.
+    await answer("Yes").click();
+    await waitForAnimations(joinSheet);
+    // For half a second it takes no presses, so the second tap of a double tap does not close it.
+    await expect(joinSheet.locator("[data-settling]")).toHaveCount(0);
+    await joinSheet.getByRole("button", { name: "Close", exact: true }).click();
+    await expect(joinSheet).toHaveCount(0);
+    await expect(answer("Yes")).toBeFocused();
+    await expect(reply.getByText("Awaiting your reply", { exact: true })).toBeVisible();
+    await answer("Yes").click();
+    await joinMeetup(page, "Online");
+    const saved = reply.getByText("You’re going", { exact: true });
+    await expect(saved).toBeVisible();
+    await expect(saved).toBeFocused();
+    await expect(reply.getByText("Online", { exact: true })).toBeVisible();
+    await answer("Change").click();
+    await expect(answer("Yes")).toHaveAttribute("aria-pressed", "true");
 
-    const answers = ["Yes", "Maybe", "No"].map((name) => page.getByRole("radio", { name, exact: true }).locator("xpath=following-sibling::span[1]"));
     async function expectOneRowOfAnswers() {
-      const boxes = await Promise.all(answers.map((answer) => answer.boundingBox()));
+      const boxes = await Promise.all(["Yes", "Maybe", "No"].map((name) => answer(name).boundingBox()));
       const [yes, maybe, no] = boxes;
-      if (!yes || !maybe || !no) throw new Error("An RSVP answer tile is not visible.");
+      if (!yes || !maybe || !no) throw new Error("An answer is not visible.");
       expect(maybe.y).toBe(yes.y);
       expect(no.y).toBe(yes.y);
-      expect(maybe.width).toBeCloseTo(yes.width, 0);
-      expect(no.width).toBeCloseTo(yes.width, 0);
-      expect(yes.height).toBeGreaterThanOrEqual(64);
-      const oneLine = await Promise.all(answers.map((answer) => answer.evaluate((tile) => {
-        const range = document.createRange();
-        const label = Array.from(tile.childNodes).find((node) => node.nodeType === Node.TEXT_NODE);
-        if (!label) return false;
-        range.selectNodeContents(label);
-        return range.getClientRects().length === 1;
-      })));
-      expect(oneLine).toEqual([true, true, true]);
+      expect(yes.height).toBeGreaterThanOrEqual(44);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     }
     await page.setViewportSize({ width: 320, height: 720 });
@@ -130,21 +127,20 @@ test("members propose, reply, confirm, revise and cancel a scoped hybrid meetup"
     await expect(page.getByRole("heading", { name: "Needs Your Reply", exact: true })).toHaveCount(0);
     await expect(page.getByText("Your reply: Yes", { exact: true })).toHaveCSS("font-size", "16px");
     await page.getByRole("link", { name: "Hybrid garden planning", exact: true }).click();
-    await page.getByRole("button", { name: "Clear RSVP", exact: true }).click();
-    await expect(page.getByText("RSVP cleared.", { exact: true })).toBeVisible();
+    await answer("Change").click();
+    await answer("Clear my reply").click();
+    await expect(page.getByText("Reply cleared.", { exact: true })).toBeVisible();
     await page.getByRole("link", { name: "Home", exact: true }).click();
     await expect(homeReplies.getByRole("link", { name: /^Hybrid garden planning/ })).toBeVisible();
     await page.getByRole("link", { name: "Meetups", exact: true }).click();
     await expect(page.getByRole("region", { name: "Needs Your Reply", exact: true }).getByRole("link", { name: "Hybrid garden planning", exact: true })).toBeVisible();
     await expect(page.getByText("Your reply: Yes", { exact: true })).toHaveCount(0);
     await page.getByRole("link", { name: "Hybrid garden planning", exact: true }).click();
-    await page.getByRole("radio", { name: "Yes", exact: true }).check();
-    await page.getByLabel("How will you join?", { exact: true }).selectOption("online");
-    await page.getByRole("button", { name: "Save RSVP", exact: true }).click();
-    await expect(page.getByText("RSVP saved.", { exact: true })).toBeVisible();
+    await answer("Yes").click();
+    await joinMeetup(page, "Online");
 
     await member.reload();
-    await expect(member.getByRole("listitem").filter({ hasText: "Garden owner · Yes · Online" })).toBeVisible();
+    await expect(member.getByRole("listitem").filter({ hasText: /Garden owner.*Online.*Going/ })).toBeVisible();
     await member.getByRole("button", { name: "Confirm meetup", exact: true }).click();
     await expect(member.getByText("Confirmed", { exact: true })).toBeVisible();
     await expect(member.getByRole("link", { name: "Join online", exact: true })).toHaveAttribute("href", "https://example.test/garden-call");
@@ -171,39 +167,41 @@ test("members propose, reply, confirm, revise and cancel a scoped hybrid meetup"
       await route.fulfill({ status: 500 });
     }, { times: 1 });
     const calendar = member.getByRole("button", { name: calendarLabel, exact: true });
-    const refresh = member.getByRole("button", { name: "Refresh", exact: true });
     try {
-      await refresh.click();
+      await pickAction(member, "Refresh");
       await expect(calendar).toBeDisabled();
     } finally {
       failedRefresh.resolve();
     }
     await expect(member.getByRole("alert")).toContainText("We couldn’t refresh the meetup information.");
     await expect(calendar).toBeDisabled();
-    await refresh.click();
+    await pickAction(member, "Refresh");
     await expect(calendar).toBeEnabled();
 
     await page.reload();
-    await expect(page.getByRole("radio", { name: "Yes", exact: true })).toBeChecked();
+    await expect(saved).toBeVisible();
     await page.getByRole("link", { name: "Meetups", exact: true }).click();
     await expect(page.getByRole("region", { name: "Next Confirmed Meetup", exact: true }).getByRole("link", { name: "Hybrid garden planning", exact: true })).toBeVisible();
     await expect(page.getByRole("link", { name: "Hybrid garden planning", exact: true })).toHaveCount(1);
     await page.getByRole("link", { name: "Hybrid garden planning", exact: true }).click();
     await expect(page.getByRole("button", { name: calendarLabel, exact: true })).toBeEnabled();
-    await page.getByRole("group", { name: "Can you make it?", exact: true }).getByText("Maybe", { exact: true }).click();
-    await page.getByLabel("How will you join?", { exact: true }).selectOption("in-person");
+    // The owner is still choosing how to join when the organizer moves the Meetup.
+    await answer("Change").click();
+    await answer("Maybe").click();
+    await waitForAnimations(joinSheet);
+    await joinSheet.getByRole("radio", { name: "In person", exact: true }).check();
 
-    await member.getByRole("link", { name: "Edit meetup", exact: true }).click();
+    await pickAction(member, "Edit meetup");
     await fillStart(member, "2030-06-16T10:00");
     await member.getByRole("button", { name: "1½ hr", exact: true }).click();
     await member.getByRole("button", { name: "Save changes", exact: true }).click();
     await expect(member.getByText("Proposed", { exact: true })).toBeVisible();
     await expect(member.getByRole("button", { name: calendarLabel, exact: true })).toHaveCount(0);
-    await page.getByRole("button", { name: "Save RSVP", exact: true }).click();
-    await expect(page.getByRole("alert")).toContainText(/this meetup (has )?changed/i);
+    await joinSheet.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(reply.getByText("This meetup changed. Check the details, then reply.", { exact: true })).toBeVisible();
+    await expect(joinSheet).toHaveCount(0);
     await expect(page.getByRole("button", { name: calendarLabel, exact: true })).toHaveCount(0);
-    await expect(page.getByRole("radio", { name: "Maybe", exact: true })).toBeChecked();
-    await expect(page.getByLabel("How will you join?", { exact: true })).toHaveValue("in-person");
+    await expect(reply.getByText("Awaiting your reply", { exact: true })).toBeVisible();
     await expect(page).toHaveTitle(/^Hybrid garden planning · .+ · Folkstead$/);
     await (await breadcrumbLink(page, "Back to Meetups")).click();
     await page.getByRole("button", { name: "Refresh", exact: true }).click();
@@ -232,11 +230,9 @@ test("members propose, reply, confirm, revise and cancel a scoped hybrid meetup"
     await expect(changes).toHaveCount(0);
     await page.getByRole("link", { name: "Upcoming", exact: true }).click();
     await changes.getByRole("link", { name: "RSVP again", exact: true }).click();
-    await expect(page.getByRole("radio", { name: "Yes", exact: true })).not.toBeChecked();
-    await page.getByRole("group", { name: "Can you make it?", exact: true }).getByText("Maybe", { exact: true }).click();
-    await page.getByLabel("How will you join?", { exact: true }).selectOption("in-person");
-    await page.getByRole("button", { name: "Save RSVP", exact: true }).click();
-    await expect(page.getByText("RSVP saved.", { exact: true })).toBeVisible();
+    await expect(reply.getByText("Awaiting your reply", { exact: true })).toBeVisible();
+    await answer("Maybe").click();
+    await joinMeetup(page, "In person");
     await (await breadcrumbLink(page, "Back to Meetups")).click();
     await expect(changes.getByText("Schedule updated", { exact: true })).toBeVisible();
     await expect(changes.getByText("No new RSVP is needed.", { exact: true })).toBeVisible();
@@ -247,14 +243,14 @@ test("members propose, reply, confirm, revise and cancel a scoped hybrid meetup"
     const revisedCalendar = await downloadCalendar(member);
     expect(revisedCalendar.match(/^UID:.+$/m)?.[0]).toBe(uid);
     expect(revisedCalendar).toContain("\r\nDTSTART:20300616T170000Z\r\nDTEND:20300616T183000Z\r\n");
-    await member.getByRole("button", { name: "Cancel meetup", exact: true }).click();
+    await pickAction(member, "Cancel meetup");
     await member.getByRole("button", { name: "Yes, cancel meetup", exact: true }).click();
     await expect(member.getByText("Cancelled", { exact: true })).toBeVisible();
     await expect(member.getByRole("button", { name: calendarLabel, exact: true })).toHaveCount(0);
     await page.reload();
     await expect(page.getByRole("heading", { name: "Hybrid garden planning", exact: true })).toBeVisible();
     await expect(page.getByText("Cancelled", { exact: true })).toBeVisible();
-    await expect(page.getByRole("button", { name: "Save RSVP", exact: true })).toHaveCount(0);
+    await expect(reply).toHaveCount(0);
     await expect(page.getByRole("link", { name: "Join online", exact: true })).toHaveCount(0);
     await page.getByRole("link", { name: "Meetups", exact: true }).click();
     await expect(changes.getByText("Cancelled", { exact: true })).toBeVisible();
@@ -436,17 +432,15 @@ test("Meet again suggests next week's time only to the organizer", async ({ page
     await expect(page.getByRole("heading", { name: "Seed swap", exact: true })).toBeVisible();
     await expect(page).not.toHaveURL(new RegExp(`${id}$`));
     await expect(page.getByText("Proposed", { exact: true })).toBeVisible();
-    await expect(page.getByText("Organized by Again owner", { exact: true })).toBeVisible();
+    await expect(page.getByRole("region", { name: "Meetup details" }).getByText("Again owner", { exact: true })).toBeVisible();
     await expect(page.getByText("Greenhouse", { exact: true })).toBeVisible();
     await expect(page.getByRole("link", { name: "Meet again", exact: true })).toHaveCount(0);
-    for (const answer of ["Yes", "Maybe", "No"]) {
-      await expect(page.locator(".meetup-counts > div").filter({ hasText: answer }).locator("dd")).toHaveText("0");
-    }
+    await expect(page.locator(".meetup-counts")).toContainText("0 going · 0 maybe · 0 can’t");
 
     await page.goto(sourcePath);
     await expect(page.getByText("Completed", { exact: true })).toBeVisible();
     await expect(page.getByText("Garden shed", { exact: true })).toBeVisible();
-    await expect(page.locator(".meetup-counts > div").filter({ hasText: "Yes" }).locator("dd")).toHaveText("1");
+    await expect(page.locator(".meetup-counts")).toContainText("1 going");
 
     // Another community cannot use this meetup as a source.
     await goToYourCommunities(page);

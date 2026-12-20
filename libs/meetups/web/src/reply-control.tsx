@@ -246,7 +246,7 @@ export function ReplyControl({ meetup, community, namesOn, onRead, onDenied, onC
             <p className="meta">
               {going && meetup.mode === "hybrid" && reply.participationMode && <span>{modeLabels[reply.participationMode]}</span>}
               {going && namesOn && <span>
-                {meetup.ownAttendanceShown ? "Your name is on the attendee list" : "Your name is hidden from the attendee list"}{" · "}
+                {meetup.ownAttendanceShown ? "Your name is on the attendee list" : "Your name is hidden from the attendee list"}.{" "}
                 <Link to="/c/$slug/profile" params={{ slug: community.slug }} hash="privacy">Privacy settings</Link>
               </span>}
               {reply.declineReason && <span>{declineReasonLabels[reply.declineReason]}</span>}

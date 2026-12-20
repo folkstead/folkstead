@@ -375,6 +375,25 @@ export async function waitForAnimations(locator: Locator) {
   });
 }
 
+/** Chooses one of a page's own actions, which a phone keeps in the bar's menu when there are several. */
+export async function pickAction(page: Page, name: string) {
+  const menu = page.getByRole("button", { name: "More actions", exact: true });
+  const action = page.getByRole("button", { name, exact: true }).or(page.getByRole("link", { name, exact: true }));
+  await expect(menu.or(action).first()).toBeVisible();
+  if (await menu.isVisible()) await menu.click();
+  await action.click();
+}
+
+/** Answers the question a hybrid Meetup asks after Yes or Maybe, and waits for the reply to be saved. */
+export async function joinMeetup(page: Page, mode: "In person" | "Online") {
+  const sheet = page.getByRole("dialog", { name: "How will you join?", exact: true });
+  await waitForAnimations(sheet);
+  await sheet.getByRole("radio", { name: mode, exact: true }).check();
+  await sheet.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(sheet).toHaveCount(0);
+  await expect(page.getByText("Reply saved.", { exact: true })).toBeVisible();
+}
+
 /** Opens More in the phone's tab bar and returns its sheet, at rest. */
 export async function openMore(page: Page) {
   const nav = page.getByRole("navigation", { name: "Community mobile", exact: true });

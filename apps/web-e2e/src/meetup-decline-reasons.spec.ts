@@ -37,28 +37,30 @@ for (const [name, viewport] of [["320px", { width: 320, height: 700 }], ["deskto
       await join(member, "Decline Garden " + name, "Garden member");
       await member.goto(detailPath);
       await expect(member.getByRole("group", { name: "What’s in the way? (optional)" })).toHaveCount(0);
-      await member.getByRole("group", { name: "Can you make it?", exact: true }).getByText("No", { exact: true }).click();
+      const reply = member.getByRole("region", { name: "Your reply", exact: true });
+      await reply.getByRole("button", { name: "No", exact: true }).click();
+      await expect(reply.getByText("You can’t go", { exact: true })).toBeVisible();
       const group = member.getByRole("group", { name: "What’s in the way? (optional)" });
       await expect(group).toBeVisible();
       await expect(member.getByText("The organizer sees how many chose each reason, never who.", { exact: true })).toBeVisible();
-      const reasons = group.getByRole("button");
+      const reasons = reply.locator(".reply-chips").getByRole("button");
       await expect(reasons).toHaveCount(3);
       for (const reason of await reasons.all()) {
         const box = await reason.boundingBox();
         expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
         await expect(reason).toHaveAttribute("aria-pressed", "false");
       }
-      const time = group.getByRole("button", { name: reasonLabel, exact: true });
-      await time.click();
-      await expect(time).toHaveAttribute("aria-pressed", "true");
-      await group.getByRole("button", { name: "Not for me this time", exact: true }).click();
-      await expect(time).toHaveAttribute("aria-pressed", "false");
-      await time.click();
-      await expect(time).toHaveAttribute("aria-pressed", "true");
       expect(await overflows(member)).toBe(false);
-      await member.getByRole("button", { name: "Save RSVP", exact: true }).click();
-      await expect(member.getByText("RSVP saved.", { exact: true })).toBeVisible();
-      await expect(time).toHaveAttribute("aria-pressed", "true");
+      // A reason saves as soon as it is tapped, and Change brings the reasons back to pick another.
+      await group.getByRole("button", { name: "Not for me this time", exact: true }).click();
+      await expect(group).toHaveCount(0);
+      await expect(reply.getByText("Not for me this time", { exact: true })).toBeVisible();
+      await reply.getByRole("button", { name: "Change", exact: true }).click();
+      await expect(group.getByRole("button", { name: "Not for me this time", exact: true })).toHaveAttribute("aria-pressed", "true");
+      expect(await overflows(member)).toBe(false);
+      await group.getByRole("button", { name: reasonLabel, exact: true }).click();
+      await expect(group).toHaveCount(0);
+      await expect(reply.getByText(reasonLabel, { exact: true })).toBeVisible();
       await expect(member.getByText("Why people said No", { exact: true })).toHaveCount(0);
 
       await page.reload();
@@ -74,9 +76,9 @@ for (const [name, viewport] of [["320px", { width: 320, height: 700 }], ["deskto
       expect(await overflows(page)).toBe(false);
 
       // Changing the answer away from No drops the reason and its total.
-      await member.getByRole("group", { name: "Can you make it?", exact: true }).getByText("Maybe", { exact: true }).click();
-      await member.getByRole("button", { name: "Save RSVP", exact: true }).click();
-      await expect(member.getByText("RSVP saved.", { exact: true })).toBeVisible();
+      await reply.getByRole("button", { name: "Change", exact: true }).click();
+      await reply.getByRole("button", { name: "Maybe", exact: true }).click();
+      await expect(reply.getByText("You said maybe", { exact: true })).toBeVisible();
       await page.goto(detailPath);
       await expect(page.getByText("Why people said No", { exact: true })).toHaveCount(0);
       expect(errors).toEqual([]);

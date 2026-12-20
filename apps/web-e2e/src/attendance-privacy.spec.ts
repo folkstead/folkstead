@@ -69,17 +69,15 @@ for (const size of sizes) {
     expect(created.status()).toBeLessThan(300);
     const { id } = meetupWriteResultSchema.parse(await created.json());
     const meetupPath = `/c/${community.slug}/meetups/${id}`;
-    const attendee = page.getByRole("listitem").filter({ hasText: "Garden member · Yes" });
+    const attendee = page.getByRole("listitem").filter({ hasText: /You.*Going/ });
 
     await page.goto(meetupPath);
-    await page.getByRole("radio", { name: "Yes", exact: true }).check();
-    await expect(page.getByText("Your name will appear on the attendee list.", { exact: false })).toBeVisible();
-    await expect(page.getByRole("checkbox")).toHaveCount(0);
-    await page.getByRole("button", { name: "Save RSVP", exact: true }).click();
-    await expect(page.getByText("RSVP saved.", { exact: true })).toBeVisible();
+    await page.getByRole("button", { name: "Yes", exact: true }).click();
+    await expect(page.getByText("Reply saved.", { exact: true })).toBeVisible();
+    await expect(page.getByText("Your name is on the attendee list.", { exact: false })).toBeVisible();
     await expect(attendee).toBeVisible();
 
-    await page.getByRole("link", { name: "Change in Privacy settings", exact: true }).click();
+    await page.getByRole("link", { name: "Privacy settings", exact: true }).click();
     await expect(page).toHaveURL(new RegExp(`/c/${community.slug}/profile#privacy$`));
     const privacy = page.locator("section#privacy");
     await expect(privacy.getByRole("heading", { name: "Privacy", exact: true })).toBeInViewport();

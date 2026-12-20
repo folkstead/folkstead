@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import { communitiesSchema } from "../../../libs/contracts/src/community.js";
-import { breadcrumbLink, createCommunity, invite, join, setFeature, signUp } from "./fixtures.js";
+import { breadcrumbLink, createCommunity, invite, join, joinMeetup, setFeature, signUp } from "./fixtures.js";
 
 async function noHorizontalOverflow(page: Page) {
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
@@ -126,9 +126,7 @@ test("a member finds a time with a ballot, members choose, and the organizer pro
     await expect(organizer).not.toHaveURL(new RegExp(ballotId));
     await expect(organizer.getByText("Proposed", { exact: true })).toBeVisible();
     await expect(organizer.getByText("Community garden gate", { exact: true })).toBeVisible();
-    for (const answer of ["Yes", "Maybe", "No"]) {
-      await expect(organizer.locator(".meetup-counts > div").filter({ hasText: answer }).locator("dd")).toHaveText("0");
-    }
+    await expect(organizer.locator(".meetup-counts")).toContainText("0 going · 0 maybe · 0 can’t");
     const meetupPath = new URL(organizer.url()).pathname;
 
     // The voter opens the old ballot link, follows it to the Meetup, and replies fresh.
@@ -139,13 +137,11 @@ test("a member finds a time with a ballot, members choose, and the organizer pro
     await noHorizontalOverflow(voter);
     await voter.getByRole("link", { name: "View meetup", exact: true }).click();
     await expect(voter).toHaveURL(new RegExp(meetupPath + "$"));
-    await expect(voter.getByRole("radio", { name: "Yes", exact: true })).not.toBeChecked();
-    await voter.getByRole("group", { name: "Can you make it?", exact: true }).getByText("Yes", { exact: true }).click();
-    await voter.getByLabel("How will you join?", { exact: true }).selectOption("online");
-    await voter.getByRole("button", { name: "Save RSVP", exact: true }).click();
-    await expect(voter.getByText("RSVP saved.", { exact: true })).toBeVisible();
+    await expect(voter.getByText("Awaiting your reply", { exact: true })).toBeVisible();
+    await voter.getByRole("button", { name: "Yes", exact: true }).click();
+    await joinMeetup(voter, "Online");
     await organizer.reload();
-    await expect(organizer.locator(".meetup-counts > div").filter({ hasText: "Yes" }).locator("dd")).toHaveText("1");
+    await expect(organizer.locator(".meetup-counts")).toContainText("1 going");
     await organizer.getByRole("button", { name: "Confirm meetup", exact: true }).click();
     await expect(organizer.getByText("Confirmed", { exact: true })).toBeVisible();
     await voter.reload();

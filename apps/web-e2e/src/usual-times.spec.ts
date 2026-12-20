@@ -71,10 +71,9 @@ test.afterAll(async () => {
 });
 
 async function rsvp(page: Page, answer: "Yes" | "Maybe") {
-  await page.getByRole("group", { name: "Can you make it?", exact: true }).getByText(answer, { exact: true }).click();
   const checked = page.waitForResponse((response) => response.request().method() === "GET" && response.url().endsWith("/api/account/usual-times"));
-  await page.getByRole("button", { name: "Save RSVP", exact: true }).click();
-  await expect(page.getByText("RSVP saved.", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: answer, exact: true }).click();
+  await expect(page.getByText("Reply saved.", { exact: true })).toBeVisible();
   await checked;
 }
 
@@ -146,6 +145,7 @@ test("a first RSVP offers a reminder line, and times saved on the account page p
   await openFromMenu(alice);
   await expect(pressed(alice)).toHaveCount(8);
   await alice.goto(firstMeetup);
+  await alice.getByRole("button", { name: "Change", exact: true }).click();
   await rsvp(alice, "Maybe");
   await expect(alice.getByRole("group", { name: "Usual times", exact: true })).toHaveCount(0);
 });
@@ -156,6 +156,7 @@ test("Not now answers the reminder and leaves an empty grid", async () => {
   await expect(bob.getByText(line, { exact: true })).toBeVisible();
   await bob.getByRole("button", { name: "Not now", exact: true }).click();
   await expect(bob.getByText(line, { exact: true })).toHaveCount(0);
+  await bob.getByRole("button", { name: "Change", exact: true }).click();
   await rsvp(bob, "Maybe");
   await expect(bob.getByText(line, { exact: true })).toHaveCount(0);
   await openFromMenu(bob);

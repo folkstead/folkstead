@@ -45,7 +45,7 @@
 .meetup-fact > dt { order: 1; }
 .meetup-fact > dt > svg { position: absolute; top: 13px; inset-inline-start: 14px; color: var(--primary); }
 .meetup-fact > dd { margin: 0; }
-.meetup-fact time > span { display: block; }
+.meetup-fact time > .item-title { display: block; }
 .meetup-fact time, .meetup-fact time > .meta { font-variant-numeric: tabular-nums; }
 .meetup-join { margin-block: var(--space-2) var(--space-1); }
 .meetup-pills .button { border-radius: var(--radius-full); padding-inline: 14px 16px; }
@@ -62,7 +62,7 @@
 .meetup-attendees > li:last-child { border-radius: 0 0 var(--radius-lg) var(--radius-lg); }
 .meetup-attendees > li[data-viewer] { background: var(--secondary); }
 .meetup-attendees > li[data-viewer] .avatar { background: var(--foreground); color: var(--background); }
-.meetup-attendees .chip { flex: none; }
+.meetup-attendees .chip { display: inline-flex; flex: none; align-items: center; gap: var(--space-1); white-space: nowrap; }
 .meetup-attendee { display: grid; flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .meetup-ratio-bar { display: flex; gap: 2px; height: 6px; overflow: hidden; margin-bottom: var(--space-2); border-radius: var(--radius-full); background: var(--muted); }
 .meetup-ratio-yes { background: var(--success); }
