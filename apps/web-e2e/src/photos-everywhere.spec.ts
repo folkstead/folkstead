@@ -89,6 +89,7 @@ for (const { name, viewport } of widths) {
     await viewFullSize(member, member.getByRole("button", { name: "Photo from Garden owner. Open full size" }), "Garden owner", "");
 
     // Discussion: the owner starts a topic and the member replies with a photo and a caption.
+    await page.setViewportSize(viewport);
     await page.goto(`/c/${slug}/conversations`);
     const startTopic = page.getByRole("button", { name: "Start a discussion", exact: true });
     if (viewport.width < 600) await startTopic.click();
