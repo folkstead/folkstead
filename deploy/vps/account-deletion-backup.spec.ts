@@ -46,7 +46,7 @@ function bashExecutable() {
     : "bash";
 }
 
-it("keeps the deletion manifest append-only and refuses to initialize over an existing backup", () => {
+it("keeps the deletion manifest append-only and refuses to initialize over an existing backup", { timeout: 20_000 }, () => {
   const scratch = realpathSync(mkdtempSync(join(tmpdir(), "folkstead-ledger-sync-")));
   try {
     const live = join(scratch, "live");

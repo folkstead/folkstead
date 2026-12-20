@@ -160,9 +160,11 @@ test("Chat navigation and search fit phone and desktop viewports", async ({ page
   const pinSummary = page.locator(".chat-pins summary");
   const newMessage = page.getByRole("link", { name: "New message", exact: true });
   const searchLink = page.getByRole("link", { name: "Search Messages", exact: true });
+  const desktopSearch = page.locator(".chat-panel").getByRole("link", { name: "Search Messages", exact: true });
+  await expect(desktopSearch).toBeVisible();
   const [heading, desktopStrip, search] = await Promise.all([
     page.getByRole("heading", { name: "Community Chat", exact: true }).boundingBox(),
-    pinSummary.boundingBox(), searchLink.boundingBox(),
+    pinSummary.boundingBox(), desktopSearch.boundingBox(),
   ]);
   if (!heading || !desktopStrip || !search) throw new Error("Expected desktop header geometry");
   const middle = (box: { y: number; height: number }) => box.y + box.height / 2;
@@ -172,10 +174,10 @@ test("Chat navigation and search fit phone and desktop viewports", async ({ page
   await pinSummary.press("Tab");
   await expectUnclippedFocusRing(newMessage, ".chat-panel");
   await page.keyboard.press("Tab");
-  await expectUnclippedFocusRing(searchLink, ".chat-panel");
+  await expectUnclippedFocusRing(desktopSearch, ".chat-panel");
   await pinSummary.click();
   const [content, desktopPanel, openSearch] = await Promise.all([
-    page.locator(".chat-pins-content").boundingBox(), page.locator(".chat-panel").boundingBox(), searchLink.boundingBox(),
+    page.locator(".chat-pins-content").boundingBox(), page.locator(".chat-panel").boundingBox(), desktopSearch.boundingBox(),
   ]);
   if (!content || !desktopPanel || !openSearch) throw new Error("Expected open pins geometry");
   expect(content.y).toBeGreaterThanOrEqual(openSearch.y + openSearch.height - 1);

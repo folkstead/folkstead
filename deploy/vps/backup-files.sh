@@ -37,16 +37,16 @@ case ${1:-} in
     test -s /var/lib/folkstead/folkstead.sqlite
     [[ -d /var/lib/folkstead/account-deletions && ! -L /var/lib/folkstead/account-deletions ]] || deletion_error
     [[ -f /var/lib/folkstead/account-deletions/.ledger-v1 && ! -L /var/lib/folkstead/account-deletions/.ledger-v1 ]] || deletion_error
-    cmp -s /var/lib/folkstead/account-deletions/.ledger-v1 <(printf '%s\n' "$manifest_version") || deletion_error
+    printf '%s\n' "$manifest_version" > "$manifest"
+    cmp -s /var/lib/folkstead/account-deletions/.ledger-v1 "$manifest" || deletion_error
     (
       cd /var/lib/folkstead
-      printf '%s\n' "$manifest_version"
       shopt -s nullglob
       for receipt in account-deletions/*.json; do
         [[ $receipt =~ ^account-deletions/[0-9a-f]{64}\.json$ && -f $receipt && ! -L $receipt ]] || deletion_error
         sha256sum --text -- "$receipt"
       done
-    ) > "$manifest"
+    ) >> "$manifest"
     remote=$(remote_deletions) || deletion_error
     if grep -Fxq 'account-deletions.sha256' <<< "$remote"; then
       "${rclone[@]}" copyto "$bucket/account-deletions.sha256" "$manifest.previous" || deletion_error

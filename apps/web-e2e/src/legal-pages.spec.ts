@@ -14,6 +14,7 @@ test("reads all three public documents signed out on a phone", async ({ page }) 
     await page.goto(path);
     await expect(page.getByRole("heading", { level: 1, name: title })).toBeVisible();
     await expect(page.getByRole("heading", { level: 2, name: section })).toBeVisible();
+    await expect(page.getByRole("banner").getByRole("link", { name: "folkstead", exact: true })).toHaveAttribute("href", "/communities");
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
   }
   await expect(page.getByRole("link", { name: "privacy@folkstead.app" }).first()).toHaveAttribute("href", "mailto:privacy@folkstead.app");

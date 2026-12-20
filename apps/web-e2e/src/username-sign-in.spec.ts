@@ -392,7 +392,8 @@ test("reviews account deletion on a phone, retries an incorrect password and end
     await expect(dialog.getByText(/profiles, photos, settings, and sign-in details/)).toBeVisible();
     await expect(dialog.getByText(/Deleted member.*Direct messages/)).toBeVisible();
     const bounds = await dialog.boundingBox();
-    expect(bounds && bounds.x >= 0 && bounds.x + bounds.width <= 320).toBe(true);
+    expect(bounds).toMatchObject({ x: 0, width: 320 });
+    expect((bounds?.y ?? 0) + (bounds?.height ?? 0)).toBeCloseTo(640);
     await dialog.getByRole("button", { name: "Cancel" }).click();
     await expect(page.getByRole("button", { name: "Account menu" })).toBeFocused();
     await openAccountMenu(page);

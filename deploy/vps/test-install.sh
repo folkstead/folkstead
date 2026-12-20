@@ -23,6 +23,7 @@ cleanup() {
 }
 trap cleanup EXIT
 mkdir -p "$root"/{dev,etc/alternatives,etc/default,etc/sysctl.d,etc/systemd/system,opt,run/lock,usr,var/lib,src/gce,src/vps,stubs,tmp}
+chmod 1777 "$root/tmp"
 mount --bind /usr "$root/usr"
 mount -o remount,bind,ro "$root/usr"
 for dir in bin sbin lib lib64; do ln -s "usr/$dir" "$root/$dir"; done
