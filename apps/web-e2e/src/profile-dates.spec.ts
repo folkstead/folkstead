@@ -251,17 +251,19 @@ test("owners arrange profile dates and members share them independently within e
     const soberForm = member.getByRole("form", { name: "Sober Date", exact: true });
     const soberDate = soberForm.getByLabel("Sober Date", { exact: true });
     const birthdayForm = member.getByRole("form", { name: "Birthday", exact: true });
-    const birthdaySharing = birthdayForm.getByLabel("Who can see Birthday?", { exact: true });
-    const soberSharing = soberForm.getByLabel("Who can see Sober Date?", { exact: true });
+    const birthdaySharing = birthdayForm.getByRole("radio", { name: "Only me" });
+    const soberSharing = soberForm.getByRole("radio", { name: "Community members" });
+    await birthdayForm.getByRole("button", { expanded: false }).first().click();
+    await soberForm.getByRole("button", { expanded: false }).first().click();
     await birthdayMonth.selectOption("02");
     await birthdayDay.selectOption("29");
-    await expect(birthdaySharing).toHaveValue("only-me");
-    await birthdaySharing.selectOption({ label: "Community Members" });
-    await member.getByRole("button", { name: "Save Birthday", exact: true }).click();
+    await expect(birthdaySharing).toBeChecked();
+    await birthdayForm.getByRole("radio", { name: "Community members" }).check();
+    await birthdayForm.getByRole("button", { name: "Save and share", exact: true }).click();
     await expect(member.getByText("Birthday saved.", { exact: true })).toBeVisible();
     await soberDate.fill("2020-03-06");
-    await expect(soberSharing).toHaveValue("only-me");
-    await member.getByRole("button", { name: "Save Sober Date", exact: true }).click();
+    await expect(soberSharing).not.toBeChecked();
+    await soberForm.getByRole("button", { name: "Save privately", exact: true }).click();
     await expect(member.getByText("Sober Date saved.", { exact: true })).toBeVisible();
     await member.getByRole("button", { name: "Copy profile link", exact: true }).click();
     await expect(member.getByText("Profile link copied.", { exact: true })).toBeVisible();
@@ -273,8 +275,9 @@ test("owners arrange profile dates and members share them independently within e
     await expect(page.getByText("February 29", { exact: true })).toBeVisible();
     await expect(page.getByText("Sober Date", { exact: true })).toHaveCount(0);
     await expect(page.getByRole("heading", { name: "Recovery", exact: true })).toHaveCount(0);
-    await soberSharing.selectOption({ label: "Community Members" });
-    await soberForm.getByRole("button", { name: "Save Sober Date", exact: true }).click();
+    await soberForm.getByRole("button", { expanded: false }).first().click();
+    await soberSharing.check();
+    await soberForm.getByRole("button", { name: "Save and share", exact: true }).click();
     await expect(member.getByText("Sober Date saved.", { exact: true })).toBeVisible();
     await page.reload();
     await expect(page.getByText("Sober Date", { exact: true })).toBeVisible();
@@ -296,10 +299,10 @@ test("owners arrange profile dates and members share them independently within e
     await expect(editBirthday).toContainText("Month and day · Only Me");
     await expect(page.getByRole("button", { name: "Edit Sober Date", exact: true })).toContainText("Full date · Only Me, Selected Members, or Community Members");
     await inSampleView(page, async (preview) => {
-      await expect(preview.getByRole("form", { name: "Birthday", exact: true })).toContainText("Who can see Birthday?Only Me");
-      const sharing = preview.getByLabel("Who can see Sober Date?", { exact: true });
-      await expect(sharing).toBeDisabled();
-      await expect(sharing.getByRole("option")).toHaveText(["Only Me", "Selected Members", "Community Members"]);
+      await expect(preview.getByRole("form", { name: "Birthday", exact: true })).toContainText("The owner keeps this field private.");
+      const sharing = preview.getByRole("form", { name: "Sober Date" }).getByRole("radio");
+      await expect(sharing).toHaveCount(3);
+      for (const option of await sharing.all()) await expect(option).toBeDisabled();
     }, "form");
     // The tray floats above the tab bar with both buttons in view, and hides nothing the page can scroll or focus.
     await page.getByRole("button", { name: "Move Milestones up", exact: true }).click();
@@ -378,12 +381,14 @@ test("owners arrange profile dates and members share them independently within e
     await expect(page.getByText("Sober Date", { exact: true })).toBeVisible();
     await expect(page.getByText("February 29", { exact: true })).toHaveCount(0);
     await member.reload();
+    await birthdayForm.getByRole("button", { expanded: false }).first().click();
+    await soberForm.getByRole("button", { expanded: false }).first().click();
     await expect(birthdayDay).toHaveValue("29");
     await expect(birthdaySharing).toHaveCount(0);
-    await expect(birthdayForm.getByText("Only Me", { exact: true })).toBeVisible();
-    await expect(soberSharing).toHaveValue("community");
+    await expect(birthdayForm.getByText("Only me", { exact: true })).toBeVisible();
+    await expect(soberSharing).toBeChecked();
     await birthdayDay.selectOption("28");
-    await birthdayForm.getByRole("button", { name: "Save Birthday", exact: true }).click();
+    await birthdayForm.getByRole("button", { name: /^Save / }).click();
     await expect(member.getByText("Birthday saved.", { exact: true })).toBeVisible();
 
     await page.goto(settingsPath);
@@ -391,15 +396,17 @@ test("owners arrange profile dates and members share them independently within e
     await sharingOptions.selectOption({ label: "Only Me or Community Members" });
     await saveInspector(page);
     await member.reload();
+    await birthdayForm.getByRole("button", { expanded: false }).first().click();
+    await soberForm.getByRole("button", { expanded: false }).first().click();
     await expect(birthdayMonth).toHaveValue("02");
     await expect(birthdayDay).toHaveValue("28");
-    await expect(birthdaySharing).toHaveValue("only-me");
+    await expect(birthdaySharing).toBeChecked();
     await expect(soberDate).toHaveValue("2020-03-06");
     await page.goto(sharedLink.pathname);
     await expect(page.getByText("Sober Date", { exact: true })).toBeVisible();
     await expect(page.getByText("February 28", { exact: true })).toHaveCount(0);
-    await birthdaySharing.selectOption({ label: "Community Members" });
-    await birthdayForm.getByRole("button", { name: "Save Birthday", exact: true }).click();
+    await birthdayForm.getByRole("radio", { name: "Community members" }).check();
+    await birthdayForm.getByRole("button", { name: /^Save / }).click();
     await expect(member.getByText("Birthday saved.", { exact: true })).toBeVisible();
     await page.reload();
     await expect(page.getByText("February 28", { exact: true })).toBeVisible();
@@ -418,6 +425,8 @@ test("owners arrange profile dates and members share them independently within e
     await expect(member).toHaveURL("/c/south-dates/profile/view");
     await member.getByRole("link", { name: "Edit Profile", exact: true }).click();
     await expect(member).toHaveURL("/c/south-dates/profile");
+    await birthdayForm.getByRole("button", { expanded: false }).first().click();
+    await member.getByRole("form", { name: "About Me" }).getByRole("button", { expanded: false }).click();
     await expect(member.getByRole("textbox", { name: "About Me", exact: true })).toBeVisible();
     await expect(birthdayMonth).toHaveValue("");
     const southEditor = new URL(member.url());
@@ -442,6 +451,7 @@ test("owners arrange profile dates and members share them independently within e
     await page.getByRole("button", { name: "Restore Birthday", exact: true }).click();
     await saveSettings(page);
     await member.reload();
+    await birthdayForm.getByRole("button", { expanded: false }).first().click();
     await expect(birthdayMonth).toHaveValue("");
     await expect(birthdayDay).toHaveValue("");
 

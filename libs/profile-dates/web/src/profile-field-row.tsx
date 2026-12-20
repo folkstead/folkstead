@@ -24,6 +24,7 @@ function savedValue(field: Field) {
 export interface RowState {
   expanded: boolean;
   busy: boolean;
+  refreshing: boolean;
   pending: "PUT" | "DELETE" | undefined;
   stale: boolean;
   policyChanged: boolean;
@@ -51,7 +52,8 @@ export function ProfileFieldRow({ field, row, dirty, complete, audience, recipie
   invalid?: boolean;
 }) {
   const id = useId();
-  const [clearing, setClearing] = useState(false);
+  const [clearVersion, setClearVersion] = useState<number>();
+  const clearing = clearVersion === field.version && !row.stale;
   const clearButton = useRef<HTMLButtonElement>(null);
   const saved = savedValue(field);
   const savedRecipients = "recipients" in field ? field.recipients : [];
@@ -75,16 +77,16 @@ export function ProfileFieldRow({ field, row, dirty, complete, audience, recipie
   </label>;
 
   return <form aria-label={field.name} className="profile-field" noValidate data-release-editing={dirty || row.pending || undefined}
-    onChange={() => setClearing(false)}
+    onChange={() => setClearVersion(undefined)}
     onSubmit={(event) => {
       event.preventDefault();
       if (canSave && !clearing) onSave();
     }}>
     <button className="profile-toggle" type="button" id={"toggle-" + field.id} aria-expanded={row.expanded} aria-controls={id}
-      onClick={() => { setClearing(false); row.onToggle(); }}>
+      onClick={() => { setClearVersion(undefined); row.onToggle(); }}>
       <span className="row">{field.name}{field.required && <Chip>Required</Chip>}</span>
       {!row.expanded && <span className="profile-preview">{saved || "Not added"}</span>}
-      <span className="profile-audience" id={id + "-saved"}>
+      <span className="profile-audience">
         <Icon name={shared ? "users" : "shield"} size={16} />
         {saved ? "Saved · " + savedLabel : "Only me by default"}{chat !== undefined && (chat ? " · Chat on" : " · Chat off")}
       </span>
@@ -99,7 +101,8 @@ export function ProfileFieldRow({ field, row, dirty, complete, audience, recipie
           : selected ? "The owner allows sharing only with selected members." : "The owner allows only private or community sharing."}</p>}
         {row.stale ? <div className="stack-tight">
           <InlineError>{row.policyChanged ? "The owner changed the profile settings." : "This field changed on another device."}
-            {" "}{saved ? "Review the latest saved value above." : "There is no saved value."} Keep your edits and choose the audience again, or discard them.</InlineError>
+            {" "}{saved ? "Review the latest saved value above." : "There is no saved value."}
+            {" "}{!selected && !community ? "Keep your edits to save privately, or discard them." : "Keep your edits and choose the audience again, or discard them."}</InlineError>
           <Button type="button" variant="secondary" disabled={row.busy} onClick={onKeep}>Use latest version with my draft</Button>
         </div> : <>
           {selected || community ? <fieldset className="profile-visibility">
@@ -114,7 +117,7 @@ export function ProfileFieldRow({ field, row, dirty, complete, audience, recipie
           </div>}
         </>}
         <InlineError>{row.error}</InlineError>
-        {row.onRefresh && <Button type="button" variant="secondary" disabled={!!row.pending} onClick={row.onRefresh}>Refresh</Button>}
+        {row.onRefresh && <Button type="button" variant="secondary" pending={row.refreshing} disabled={!!row.pending} onClick={row.onRefresh}>Refresh</Button>}
         {chat && <div className="profile-note" id={id + "-warning"}><strong>Chat celebrations are on.</strong><p>{warn}</p></div>}
         {clearing && saved && !row.stale ? <div className="stack-tight">
           <strong>Clear {field.name}?</strong>
@@ -123,7 +126,7 @@ export function ProfileFieldRow({ field, row, dirty, complete, audience, recipie
           <div className="row">
             <Button type="button" variant="danger" autoFocus disabled={blocked} pending={row.pending === "DELETE"} onClick={row.onClear}>Clear value</Button>
             <Button type="button" variant="quiet" disabled={!!row.pending} onClick={() => {
-              setClearing(false);
+              setClearVersion(undefined);
               requestAnimationFrame(() => clearButton.current?.focus());
             }}>Cancel</Button>
           </div>
@@ -131,7 +134,7 @@ export function ProfileFieldRow({ field, row, dirty, complete, audience, recipie
           <Button type="submit" disabled={!canSave} pending={row.pending === "PUT"}
             aria-describedby={chat ? id + "-warning" : undefined}>{saveLabel}</Button>
           {(dirty || row.stale) && <Button type="button" variant="quiet" disabled={row.busy} onClick={row.onDiscard}>Discard</Button>}
-          {saved && <Button type="button" ref={clearButton} variant="quiet" disabled={blocked} onClick={() => setClearing(true)}>Clear</Button>}
+          {saved && <Button type="button" ref={clearButton} variant="quiet" disabled={blocked} onClick={() => setClearVersion(field.version)}>Clear</Button>}
         </div>}
       </div>
     </div>

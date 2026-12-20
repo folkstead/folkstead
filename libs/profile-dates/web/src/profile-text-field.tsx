@@ -2,7 +2,6 @@ import { useId } from "react";
 import { normalizeProfileLink, normalizeProfileText, profileLinkLimit, profileLinkSchema, profileTextLimits, profileTextValueSchema } from "#profile-dates/contracts";
 import type { SelfProfileDates } from "#profile-dates/contracts";
 import { InlineError, Input, Textarea } from "@folkstead/ui/controls";
-
 import { ProfileFieldRow } from "./profile-field-row";
 import type { RowState } from "./profile-field-row";
 

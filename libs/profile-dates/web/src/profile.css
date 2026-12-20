@@ -47,6 +47,14 @@
 .photo-slider > input { width: 100%; min-height: 44px; accent-color: var(--primary); }
 
 /* Edit Profile */
+.profile-heading { display: flex; align-items: start; }
+.profile-heading > .masthead { flex: 1; min-width: 0; }
+.profile-heading > .button { min-width: 44px; padding-inline: var(--space-2); }
+@media (max-width: 620px) {
+  .profile-photo > .stack-tight { max-width: 45%; }
+  .profile-photo .row { justify-content: end; }
+  .profile-photo .button { padding-inline: var(--space-2); }
+}
 .profile-label, .profile-section .profile-facts dt, .profile-field .theme-field > legend, .photo-slider { font-size: var(--type-label-size); line-height: var(--type-label-line); font-weight: var(--type-label-weight); }
 .profile-group, .profile-field, .profile-celebration { min-width: 0; max-width: 36rem; overflow-wrap: anywhere; }
 .profile-group .profile-rows { padding: 0; }

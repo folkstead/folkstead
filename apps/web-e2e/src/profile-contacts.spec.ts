@@ -16,7 +16,7 @@ async function addWidget(page: Page, kind: "phone" | "email", name: string) {
 }
 
 async function save(page: Page, name: string) {
-  await page.getByRole("button", { name: "Save " + name, exact: true }).click();
+  await page.getByRole("form", { name, exact: true }).getByRole("button", { name: /^Save / }).click();
   await expect(page.getByText(name + " saved.", { exact: true })).toBeVisible();
 }
 
@@ -52,25 +52,23 @@ test("members share a phone number and email address only with the audiences the
 
     await a.goto("/c/contact-circle/profile");
     const phoneForm = a.getByRole("form", { name: phone, exact: true });
+    await phoneForm.getByRole("button", { expanded: false }).first().click();
     await expect(phoneForm.getByLabel(phone + " country", { exact: true })).toHaveValue("US");
     await phoneForm.getByLabel(phone, { exact: true }).fill("555");
-    await phoneForm.getByRole("button", { name: "Save " + phone, exact: true }).click();
+    await phoneForm.getByRole("button", { name: "Save privately", exact: true }).click();
     await expect(phoneForm.getByText("Enter a valid phone number.", { exact: true })).toBeVisible();
     await expect(phoneForm.getByLabel(phone, { exact: true })).toHaveAccessibleDescription(/Enter a valid phone number\./);
     await phoneForm.getByLabel(phone, { exact: true }).fill("(415) 555-0106");
-    const phoneVisibility = phoneForm.getByLabel("Who can see " + phone + "?", { exact: true });
-    await phoneVisibility.selectOption({ label: "Community Members" });
-    const visibilityExplanation = "Every signed-in, active member of Contact Circle can see this phone number.";
-    await expect(phoneVisibility).toHaveAccessibleDescription(visibilityExplanation);
-    const control = await phoneVisibility.boundingBox();
-    const explanation = await phoneForm.getByText(visibilityExplanation, { exact: true }).boundingBox();
-    if (!control || !explanation) throw new Error("The visibility control and its explanation must be visible.");
-    expect(explanation.y - control.y - control.height).toBeCloseTo(6, 0);
+    const phoneVisibility = phoneForm.getByRole("radio", { name: "Community members" });
+    await phoneVisibility.check();
+    await expect(phoneForm.getByText("Unsaved → Community members")).toBeVisible();
+    await expect(phoneForm.getByRole("button", { name: "Save and share" })).toBeEnabled();
     await save(a, phone);
 
     const emailForm = a.getByRole("form", { name: email, exact: true });
+    await emailForm.getByRole("button", { expanded: false }).first().click();
     await emailForm.getByLabel(email, { exact: true }).fill("Ana@Example.COM");
-    await emailForm.getByLabel("Who can see " + email + "?", { exact: true }).selectOption({ label: "Selected Members" });
+    await emailForm.getByRole("radio", { name: "Selected members", exact: true }).check();
     await emailForm.getByRole("button", { name: "Choose members", exact: true }).click();
     await emailForm.getByRole("checkbox", { name: "Cat Chosen" }).check();
     await emailForm.getByRole("button", { name: "Done", exact: true }).click();
@@ -95,6 +93,7 @@ test("members share a phone number and email address only with the audiences the
     expect(await c.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 
     await a.reload();
+    await phoneForm.getByRole("button", { expanded: false }).first().click();
     await expect(a.getByRole("form", { name: phone, exact: true }).getByLabel(phone, { exact: true })).toHaveValue("(415) 555-0106");
   } finally {
     await Promise.all(contexts.map((context) => context.close()));

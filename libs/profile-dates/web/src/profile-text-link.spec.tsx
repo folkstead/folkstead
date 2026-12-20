@@ -72,6 +72,11 @@ const form = (name: string) => {
   return found;
 };
 const button = (label: string) => {
+  if (label.startsWith("Save ")) {
+    const submit = container.querySelector<HTMLButtonElement>(`form[aria-label="${label.slice(5)}"] button[type=submit]`);
+    if (!submit) throw new Error("Missing save for " + label);
+    return submit;
+  }
   const found = Array.from(container.querySelectorAll("button")).find((item) => item.textContent === label);
   if (!found) throw new Error("Missing button " + label);
   return found;
@@ -82,7 +87,7 @@ const textbox = (name: string) => {
   return found;
 };
 const confirmation = (name: string) => {
-  const found = form(name).querySelector("input[type=checkbox]");
+  const found = form(name).querySelector('input[value="community"]');
   if (!(found instanceof HTMLInputElement)) throw new Error("Missing confirmation " + name);
   return found;
 };
@@ -104,25 +109,25 @@ it("labels a short Text field's audience before the input, limits it to 100 char
   expect(input.maxLength).toBe(100);
   expect(form("Home town").querySelector("label")?.textContent).toBe("Home town");
   expect(form("Home town").textContent).toContain("Where you grew up.");
-  const audience = form("Home town").querySelector(".hint");
-  expect(audience?.textContent).toBe("Community Visible Community Members can see this text once you confirm below.");
+  const audience = form("Home town").querySelector(".profile-audience");
+  expect(audience?.textContent).toBe("Only me by default");
   expect(audience?.compareDocumentPosition(input)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
   expect(describedBy(input)).toContain("0 / 100");
   expect(confirmation("Home town").disabled).toBe(true);
   expect(button("Save Home town").disabled).toBe(true);
-  expect(container.textContent).not.toContain("Clear Home town");
+  expect(container.textContent).not.toContain("Clear");
 
   type(input, "  Springfield ");
   expect(describedBy(input)).toContain("11 / 100");
   expect(confirmation("Home town").disabled).toBe(false);
   expect(confirmation("Home town").checked).toBe(false);
-  expect(form("Home town").textContent).toContain("Leave this unchecked to save a draft only you can see.");
+  expect(form("Home town").textContent).toContain("Unsaved → Only me");
   stored = profile([textField({ value: "Springfield", version: 1 })]);
   await press("Save Home town");
   expect(writes).toEqual([{ method: "PUT", body: { expectedRevision: 1, expectedVersion: 0, value: "Springfield", shared: false } }]);
   expect(notices).toEqual(["Home town saved as a draft."]);
-  expect(form("Home town").textContent).toContain("Saved as a draft. Not shown on your profile yet.");
-  expect(button("Clear Home town")).toBeTruthy();
+  expect(form("Home town").textContent).toContain("Saved · Only me");
+  expect(button("Clear")).toBeTruthy();
 });
 
 it("uses a textarea for multiline text with a 1,000 character limit and keeps its line breaks", async () => {
@@ -135,12 +140,12 @@ it("uses a textarea for multiline text with a 1,000 character limit and keeps it
   expect(describedBy(area)).toContain("0 / 1,000");
   type(area, "One\r\nTwo\n\nThree");
   act(() => confirmation("About me").click());
-  expect(form("About me").textContent).toContain("Members of The Grove will see this text.");
+  expect(form("About me").textContent).toContain("Unsaved → Community members");
   stored = profile([bioField({ value: "One\nTwo\n\nThree", shared: true, version: 1 })]);
   await press("Save About me");
   expect(writes).toEqual([{ method: "PUT", body: { expectedRevision: 1, expectedVersion: 0, value: "One\nTwo\n\nThree", shared: true } }]);
   expect(notices).toEqual(["About me saved and shown on your profile."]);
-  expect(form("About me").textContent).toContain("Shown on your profile");
+  expect(form("About me").textContent).toContain("Saved · Community members");
   expect(textbox("About me").value).toBe("One\nTwo\n\nThree");
 });
 
@@ -148,13 +153,13 @@ it("clears the confirmation when the text changes and compares normalized values
   render(profile([textField({ value: "Springfield", shared: true, version: 2 })]));
   const input = textbox("Home town");
   expect(confirmation("Home town").checked).toBe(true);
-  expect(form("Home town").textContent).toContain("Shown on your profile");
+  expect(form("Home town").textContent).toContain("Saved · Community members");
   type(input, " Springfield\n");
   expect(confirmation("Home town").checked).toBe(true);
   expect(button("Save Home town").disabled).toBe(true);
   type(input, "Shelbyville");
   expect(confirmation("Home town").checked).toBe(false);
-  expect(form("Home town").textContent).toContain("Your text changed. Check this again to keep showing it.");
+  expect(form("Home town").textContent).toContain("Choose an audience again to share the edit.");
   expect(button("Save Home town").disabled).toBe(false);
   act(() => confirmation("Home town").click());
   type(input, "Shelbyville ");
@@ -169,7 +174,9 @@ it("clears a saved text value and reports it", async () => {
   const writes = serve(() => stored);
   render(stored);
   stored = profile([textField({ version: 3 })]);
-  await press("Clear Home town");
+  await press("Clear");
+  expect(writes).toHaveLength(0);
+  await press("Clear value");
   expect(writes).toEqual([{ method: "DELETE", body: { expectedRevision: 1, expectedVersion: 2 } }]);
   expect(notices).toEqual(["Home town cleared."]);
   expect(textbox("Home town").value).toBe("");
@@ -202,7 +209,7 @@ it("keeps a text draft after a conflict and offers the latest version", async ()
   expect(container.querySelector('[role="alert"]')?.textContent).toMatch(/Refresh/);
   expect(button("Save Home town").disabled).toBe(true);
   await press("Refresh");
-  expect(form("Home town").textContent).toContain("Latest saved text · Capital City · Shown on your profile");
+  expect(form("Home town").textContent).toContain("Saved valueCapital City");
   expect(textbox("Home town").value).toBe("Shelbyville");
   act(() => button("Use latest version with my draft").click());
   expect(textbox("Home town").value).toBe("Shelbyville");
@@ -224,16 +231,16 @@ it("accepts a link without a scheme and sends its normalized https form", async 
   expect(input.autocomplete).toBe("url");
   expect(input.maxLength).toBe(2000);
   expect(form("Website").noValidate).toBe(true);
-  expect(form("Website").textContent).toContain("Community Members can see this link once you confirm below.");
+  expect(form("Website").textContent).toContain("Only me by default");
   type(input, " Example.com/me ");
   act(() => confirmation("Website").click());
-  expect(form("Website").textContent).toContain("Members of The Grove will see this link.");
+  expect(form("Website").textContent).toContain("Unsaved → Community members");
   stored = profile([linkField({ value: "https://example.com/me", shared: true, version: 1 })]);
   await press("Save Website");
   expect(writes).toEqual([{ method: "PUT", body: { expectedRevision: 1, expectedVersion: 0, value: "https://example.com/me", shared: true } }]);
   expect(notices).toEqual(["Website saved and shown on your profile."]);
   expect(textbox("Website").value).toBe("https://example.com/me");
-  expect(form("Website").textContent).toContain("Shown on your profile");
+  expect(form("Website").textContent).toContain("Saved · Community members");
 });
 
 it("rejects other link schemes inline without sending a request", async () => {
@@ -262,12 +269,12 @@ it("clears the link confirmation when the link changes", () => {
   expect(button("Save Website").disabled).toBe(true);
   type(textbox("Website"), "example.org");
   expect(confirmation("Website").checked).toBe(false);
-  expect(form("Website").textContent).toContain("Your link changed. Check this again to keep showing it.");
+  expect(form("Website").textContent).toContain("Choose an audience again to share the edit.");
 });
 
-it("explains Community Visible when only text and link fields exist", () => {
+it("explains sharing once for a group of text and link fields", () => {
   render(profile([textField(), linkField()]));
-  expect(container.querySelector(".profile-help")?.textContent).toContain("Community Visible");
+  expect(container.textContent?.match(/Save a private draft or share with active members/g)).toHaveLength(1);
 });
 
 it("lists saved text and link values from archived fields and deletes them", async () => {
@@ -286,4 +293,51 @@ it("lists saved text and link values from archived fields and deletes them", asy
   stored = { ...inactive, inactiveEntries: [] };
   await press("Delete Website");
   expect(writes).toEqual([{ method: "DELETE", body: { expectedRevision: 2, expectedVersion: 4 } }]);
+});
+
+it("saves one field without publishing another, then discards only the local edit", async () => {
+  const town = textField({ value: "Willow", version: 1, shared: true });
+  const initial = profile([town, bioField()]);
+  const writes = serve(() => profile([town, bioField({ value: "Hello", version: 1 })]));
+  render(initial);
+  for (const row of container.querySelectorAll<HTMLButtonElement>(".profile-toggle")) act(() => row.click());
+  type(textbox("Home town"), "Birch");
+  type(textbox("About me"), "Hello");
+  await press("Save About me");
+  expect(writes).toEqual([{ method: "PUT", body: { expectedRevision: 1, expectedVersion: 0, value: "Hello", shared: false } }]);
+  expect(textbox("Home town").value).toBe("Birch");
+  expect(form("Home town").textContent).toContain("Saved · Community members");
+  expect(form("Home town").textContent).toContain("Unsaved → Only me");
+  await press("Discard");
+  expect(textbox("Home town").value).toBe("Willow");
+  expect(textbox("About me").value).toBe("Hello");
+  expect(writes).toHaveLength(1);
+});
+
+it("requires a read after an uncertain result but permits retry after definite rejection", async () => {
+  const initial = profile([textField()]);
+  render(initial);
+  type(textbox("Home town"), "Willow");
+  const writes = serve(() => initial, 503);
+  await press("Save Home town");
+  expect(form("Home town").textContent).toContain("couldn’t confirm");
+  expect(button("Save Home town").disabled).toBe(true);
+  await press("Refresh");
+  expect(writes).toHaveLength(1);
+  expect(textbox("Home town").value).toBe("Willow");
+  serve(() => initial, 422);
+  await press("Save Home town");
+  expect(form("Home town").textContent).toContain("Nothing was saved");
+  expect(button("Save Home town").disabled).toBe(false);
+  expect(textbox("Home town").value).toBe("Willow");
+});
+
+it("resets edits and open rows when the membership changes within the same community", () => {
+  const initial = profile([textField()]);
+  render(initial);
+  act(() => container.querySelector<HTMLButtonElement>(".profile-toggle")?.click());
+  type(textbox("Home town"), "Private draft");
+  render({ ...initial, membershipId: "10000000-0000-4000-8000-000000000099" });
+  expect(textbox("Home town").value).toBe("");
+  expect(container.querySelector(".profile-toggle")?.getAttribute("aria-expanded")).toBe("false");
 });

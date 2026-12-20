@@ -9,6 +9,10 @@ import {
 import type { SelfProfileDates } from "#profile-dates/contracts";
 import { Button, Field, InlineError, PageHeader, SectionHeading } from "@folkstead/ui/controls";
 import { accessDenied, api, apiAction, ApiError, communityPath, jsonPost, NoticeContext, PageUnavailable, urls, useAction } from "#platform/web";
+import { Icon } from "@folkstead/ui/icons";
+import { usePhone } from "@folkstead/ui/media-query";
+import { Sheet } from "@folkstead/ui/sheet";
+import { PageSampleContext } from "@folkstead/ui/page-title";
 import { ProfilePhotoEditor } from "./profile-photo-editor";
 import { ProfileDateLayout, ProfileDateValue } from "./member-profile-layout";
 import { ProfileChoiceField, sameChoices, savedChoice } from "./profile-choice-field";
@@ -64,6 +68,10 @@ export function ProfileDateEditor(props: ProfileDateEditorProps) {
 }
 
 function MemberDateEditor({ community, initial, onAccessDenied, onPhotoChanged, settings }: ProfileDateEditorProps) {
+  const sample = useContext(PageSampleContext);
+  const phone = usePhone();
+  const [actionsOpen, setActionsOpen] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
   const path = communityPath(community.id) + "/profile-dates/me";
   const [snapshot, setSnapshot] = useState<{ base: SelfProfileDates; data: SelfProfileDates }>();
   const profile = snapshot?.base === initial ? snapshot.data : initial;
@@ -79,6 +87,7 @@ function MemberDateEditor({ community, initial, onAccessDenied, onPhotoChanged, 
   const { directory, load: loadDirectory } = useMemberDirectory(community.id, initial.membershipId);
   const [open, setOpen] = useState<string[]>([]);
   const [savingConsent, setSavingConsent] = useState(false);
+  const [checkConsent, setCheckConsent] = useState(false);
   const action = useAction();
   const notice = useContext(NoticeContext);
   const fields = new Map(profile.fields.map((field) => [field.id, field]));
@@ -126,6 +135,7 @@ function MemberDateEditor({ community, initial, onAccessDenied, onPhotoChanged, 
       }
       setSnapshot({ base: initial, data });
       setNeedsRefresh(false);
+      setCheckConsent(false);
       if (committed) {
         removeDraft(committed.id);
         expand(committed.id, false, true);
@@ -202,7 +212,8 @@ function MemberDateEditor({ community, initial, onAccessDenied, onPhotoChanged, 
   function refreshProfile() {
     if (action.pending || savingConsent) return;
     if (directory.status !== "idle") void loadDirectory();
-    void action.run((isCurrent) => refresh(isCurrent));
+    setRefreshing(true);
+    void action.run((isCurrent) => refresh(isCurrent)).finally(() => setRefreshing(false));
   }
 
   function rowState(field: SelfProfileDates["fields"][number], draft: { version: number; revision: number }): RowState {
@@ -210,11 +221,11 @@ function MemberDateEditor({ community, initial, onAccessDenied, onPhotoChanged, 
     const policyChanged = draft.revision !== profile.revision;
     const busy = needsRefresh || action.pending || savingConsent;
     return {
-      expanded: open.includes(field.id), busy, policyChanged, stale: policyChanged || draft.version !== field.version,
-      pending: current && action.pending ? mutation.method : undefined,
-      error: needsRefresh && !current ? "Refresh your profile before saving. Your edits will stay."
+      expanded: sample || open.includes(field.id), busy, policyChanged, stale: policyChanged || draft.version !== field.version,
+      pending: current && action.pending && !refreshing ? mutation.method : undefined,
+      error: needsRefresh && !current && !checkConsent ? "Refresh your profile before saving. Your edits will stay."
         : current ? action.status.fields.optionIds?.[0] ?? (action.status.message || undefined) : undefined,
-      onRefresh: needsRefresh && !action.pending ? refreshProfile : undefined,
+      refreshing, onRefresh: needsRefresh && !checkConsent ? refreshProfile : undefined,
       onToggle: () => expand(field.id, !open.includes(field.id)),
       onDiscard: () => {
         removeDraft(field.id);
@@ -396,6 +407,8 @@ function MemberDateEditor({ community, initial, onAccessDenied, onPhotoChanged, 
       {celebration && milestone && milestone.type === "date" && <CelebrationConsent key={celebration.fieldId}
         communityId={community.id} celebration={celebration} hasDate={!!milestone.value}
         disabled={action.pending || needsRefresh} onPending={setSavingConsent}
+        onUnconfirmed={() => { setNeedsRefresh(true); setCheckConsent(true); setMutation(undefined); }}
+        onRefresh={checkConsent ? refreshProfile : undefined}
         onSaved={(consent) => setSnapshot({ base: initial, data: { ...profile, celebration: { ...celebration, consent } } })}
         onAccessDenied={handleAccessDenied} />}
     </div>;
@@ -403,15 +416,27 @@ function MemberDateEditor({ community, initial, onAccessDenied, onPhotoChanged, 
 
   if (unavailable) return <PageUnavailable />;
   return <>
-    <PageHeader eyebrow={community.name} title="Edit Profile" plain actions={[
-      { label: "Copy profile link", icon: "link", onSelect: () => void copyLink() },
-      {
-        label: "Refresh", icon: "refresh", variant: "quiet", disabled: action.pending || savingConsent,
-        pending: action.pending && !mutation, onSelect: refreshProfile,
-      },
-    ]} />
+    <div className="profile-heading">
+      <PageHeader eyebrow={community.name} title="Edit Profile" plain actions={phone ? undefined : [
+        { label: "Copy profile link", icon: "link", onSelect: () => void copyLink() },
+        {
+          label: "Refresh", icon: "refresh", variant: "quiet", disabled: action.pending || savingConsent,
+          pending: refreshing, onSelect: refreshProfile,
+        },
+      ]} />
+      {phone && <Button type="button" variant="quiet" aria-label="More actions" aria-haspopup="dialog"
+        onClick={() => setActionsOpen(true)}><Icon name="more" /></Button>}
+    </div>
+    {phone && actionsOpen && <Sheet title="Profile Actions" onClose={() => setActionsOpen(false)}>
+      <p className="hint">Active members of {community.name} can open your link. Each sees only what you share with them.</p>
+      <div className="sheet-rows">
+        <Button type="button" variant="quiet" onClick={() => { setActionsOpen(false); void copyLink(); }}>Copy profile link</Button>
+        <Button type="button" variant="quiet" pending={refreshing} disabled={action.pending || savingConsent}
+          onClick={() => { setActionsOpen(false); refreshProfile(); }}>Refresh</Button>
+      </div>
+    </Sheet>}
     <div className="stack">
-      <ProfilePhotoEditor slug={community.slug} communityId={community.id} membershipId={profile.membershipId} displayName={profile.displayName}
+      <ProfilePhotoEditor slug={sample ? "" : community.slug} communityId={community.id} membershipId={profile.membershipId} displayName={profile.displayName}
         photoVersion={profile.photoVersion} onChanged={onPhotoChanged} onAccessDenied={() => void loseAccess()} />
       <RequiredPrompt names={required.map(({ name }) => name)}>
         <p>You can keep these details private.</p>
