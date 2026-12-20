@@ -238,11 +238,14 @@ test("owners arrange profile dates and members share them independently within e
     await (await breadcrumbLink(member, "Back to Members")).click();
     await expect(member.getByRole("heading", { name: "Members", level: 1 })).toBeVisible();
     await member.getByRole("link", { name: "Profile", exact: true }).click();
+    await expect(member).toHaveURL("/c/north-dates/profile/view");
+    await member.getByRole("link", { name: "Edit Profile", exact: true }).click();
+    await expect(member).toHaveURL("/c/north-dates/profile");
     await expect(member.getByRole("heading", { name: "Milestones", level: 2 })).toBeVisible();
     await expect(member.locator(".profile-section-heading", { has: member.getByRole("heading", { name: "Milestones", level: 2 }) }).locator(".icon-tile"))
       .toHaveAttribute("data-icon", "trophy");
     await expect(member.getByRole("heading", { name: "Recovery", level: 3 })).toBeVisible();
-    const northProfile = new URL(member.url()).pathname;
+    const northEditor = new URL(member.url()).pathname;
     const birthdayMonth = member.getByLabel("Birthday month", { exact: true });
     const birthdayDay = member.getByLabel("Birthday day", { exact: true });
     const soberForm = member.getByRole("form", { name: "Sober Date", exact: true });
@@ -412,13 +415,18 @@ test("owners arrange profile dates and members share them independently within e
     await expect(member.getByRole("link", { name: "South owner Owner", exact: true })).toBeVisible();
     await expect(member.getByRole("link", { name: "North member (You)", exact: true })).toHaveCount(0);
     await member.getByRole("link", { name: "Profile", exact: true }).click();
+    await expect(member).toHaveURL("/c/south-dates/profile/view");
+    await member.getByRole("link", { name: "Edit Profile", exact: true }).click();
+    await expect(member).toHaveURL("/c/south-dates/profile");
     await expect(member.getByRole("textbox", { name: "About Me", exact: true })).toBeVisible();
     await expect(birthdayMonth).toHaveValue("");
+    const southEditor = new URL(member.url());
     const sharedMembership = sharedLink.pathname.split("/").at(-1);
-    const wrongCommunityProfile = new URL(member.url()).pathname.replace(/\/profile$/, "/members/" + sharedMembership);
+    if (!sharedMembership) throw new Error("Expected the North member's profile link to contain a membership ID");
+    const wrongCommunityProfile = new URL("members/" + sharedMembership, southEditor).pathname;
     await member.goto(wrongCommunityProfile);
     await expect(member.getByRole("heading", { name: "This page is unavailable.", exact: true })).toBeVisible();
-    await member.goto(northProfile);
+    await member.goto(northEditor);
     await expect(birthdayMonth).toHaveValue("02");
 
     await page.goto(settingsPath);
