@@ -68,15 +68,41 @@ test("the featured Next Meetup keeps its countdown as prominent as its start", a
   const enlarged = await member.addStyleTag({ content: ":root { font-size: 200%; }" });
   try {
     const divider = summary.locator(".summary-phrase").filter({ has: member.getByText("in 4 days") }).locator(".summary-divider");
-    // At doubled text, platform fonts can wrap the countdown even in the desktop card.
-    // Leave room beyond the intrinsic widths, and keep the temporary baseline markers with their text.
-    const singleLine = await member.addStyleTag({ content: ".community-home-next .summary-phrases { inline-size: max-content; min-inline-size: 28rem; white-space: nowrap; }" });
+    // Isolate the same-line baseline check from actual wrapping, which is checked below at 320px.
+    const singleLine = await member.addStyleTag({ content: `
+      .community-home-next .summary-phrases { flex-wrap: nowrap; inline-size: max-content; white-space: nowrap; }
+      .community-home-next .summary-phrase { flex-shrink: 0; }
+    ` });
     try {
-      const enlargedTime = await summary.locator("time").evaluate(readText);
-      const enlargedCountdown = await countdown.evaluate(readText);
-      const dividerText = await divider.evaluate(readText);
-      expect(Math.abs(enlargedCountdown.baseline - enlargedTime.baseline)).toBeLessThan(1);
-      expect(Math.abs(dividerText.baseline - enlargedCountdown.baseline)).toBeLessThan(1);
+      const gaps = await summary.evaluate(async (element) => {
+        await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+        await document.fonts.ready;
+        const time = element.querySelector("time");
+        const countdown = element.querySelector(".meetup-start-countdown");
+        const divider = countdown?.closest(".summary-phrase")?.querySelector(".summary-divider");
+        if (!time || !countdown || !divider) throw new Error("Expected the featured meetup's timing summary");
+        function mark(part: Element) {
+          const marker = document.createElement("span");
+          marker.style.display = "inline-block";
+          part.append(marker);
+          return marker;
+        }
+        const start = mark(time);
+        const remaining = mark(countdown);
+        const dot = mark(divider);
+        try {
+          // Read all three baselines from the same layout after inserting every marker.
+          const countdownBaseline = remaining.getBoundingClientRect().bottom;
+          return {
+            countdown: Math.abs(countdownBaseline - start.getBoundingClientRect().bottom),
+            divider: Math.abs(dot.getBoundingClientRect().bottom - countdownBaseline),
+          };
+        } finally {
+          for (const marker of [start, remaining, dot]) marker.remove();
+        }
+      });
+      expect(gaps.countdown, "the countdown shares the start baseline").toBeLessThan(1);
+      expect(gaps.divider, "the divider shares the countdown baseline").toBeLessThan(1);
     } finally {
       await singleLine.evaluate((element) => element.parentNode?.removeChild(element));
     }
