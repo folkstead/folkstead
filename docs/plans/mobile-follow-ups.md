@@ -261,55 +261,21 @@ Rules:
 
 ### Slice 10: Reply from Your Week
 
-- **Status:** in progress
+- **Status:** merged in #444
 - **Merge:** on green
 - **Parity:** M1
 
-Picked for a build from merged Plan PR https://github.com/folkstead/folkstead/pull/431 (8ed25d3d7a550e73805b2a0b8f9de2cd78a77cc7) on 2026-12-20.
+Members can answer proposals across communities in Needs reply, then
+change or clear a saved answer during the visit. Only unanswered proposals
+count toward the total and the next 20 shown.
 
-**Outcome** Add inline answers only to [Needs reply](../assets/mobile-critique/your-week-needs-reply.png).
-Keep each title and community in one detail link. Put the controls beside
-that link in the document, outside its hit area. The ordinary agenda and
-preview stay links.
+Rules:
 
-**Changes for members** Answer several proposals across communities without
-opening each page. Keep the saved answer and Change reachable for the visit
-while eligible. Keep answered rows distinct from outstanding totals.
-
-The dashboard summary lacks the proposal and reply versions needed to write.
-Have Meetups supply mode, eligibility, both versions and the community’s
-Attendee Names switch through its dashboard contribution. For saved Yes
-or Maybe, pair that switch with the viewer’s `ownAttendanceShown` from the
-fresh detail read. Omit the visibility hint when the feature is off or the
-setting is unknown. Let the app supply the lazy Meetups control to the
-core page. Keep private reply details out of
-summaries and show the link alone if reply data or the control is unavailable.
-Use one `ReplyControl` per community and stable occurrence, feed back its
-latest read and protect pending work, open sheets and uncertain retries
-during ordinary refresh.
-
-Preserve the [hidden-tab privacy rule](react-reuse-cleanup.md). On hide,
-clear all dashboard rows, including kept answers, close sheets, suppress
-late results and leave unsent choices unsent. Keep only identifiers for
-answered rows and the minimum state needed to reconcile pending or uncertain
-writes, in memory for this session, community and occurrence. On return, recheck the
-session, active membership, feature and dashboard eligibility including
-blocks before restoring anything. Read back the current reply even when
-the proposal has left Needs reply. Restore a kept answer only from fresh,
-authorized data. Never auto-resend. Offer retry of the same operation only
-if still valid. Clear retained state on sign-out, account change or access
-loss. On a failed recheck keep rows hidden and offer inline recovery.
-
-**Verify** Extend communities-dashboard, community-switcher and meetup-reply
-with two communities, hybrid joining, No reasons, Change, Clear, double tap,
-interrupted writes, conflict, feature off, block, suspension and sign-out.
-Verify the right membership and proposal, one write per tap and no replay
-over an edit. Refresh totals and refill the limited list after saving. Check
-more than 20 proposals, focus after removal and consistency on revisiting.
-In the dashboard journey hide mid-write, during uncertain retry, after saving
-and with the hybrid sheet open. Return as the same member, another account
-and after suspension. Check no stale content flashes, no duplicate write,
-correct name visibility and no reopened sheet.
+- Keep reply controls outside the detail link. Leave the ordinary agenda
+  and Your Communities preview as links.
+- When the dashboard hides, discard content and unsent choices. Keep only
+  scoped identifiers and unresolved operations in memory. Recheck access
+  and read current replies before restoring rows. Never resend automatically.
 
 ### Slice 11: Give Discussions one place to write
 
