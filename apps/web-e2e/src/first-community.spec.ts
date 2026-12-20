@@ -85,7 +85,7 @@ test("a verified owner invites a member who joins and persists a conversation", 
     await goToYourCommunities(page);
     const platform = page.getByRole("main");
     await expect(platform.getByRole("link", { name: "Create a community", exact: true })).toBeVisible();
-    await expect(platform.getByRole("link", { name: "Open dashboard", exact: true })).toHaveAttribute("href", "/communities/dashboard");
+    await expect(platform.getByRole("link", { name: "Open Your Week", exact: true })).toHaveAttribute("href", "/communities/dashboard");
     const ownerCard = page.locator(".community-rows > li").filter({ hasText: community });
     // The whole row is the target: its centre is not the title.
     await ownerCard.getByRole("link", { name: community, exact: true }).focus();
@@ -142,7 +142,7 @@ test("a verified owner invites a member who joins and persists a conversation", 
     const menu = member.locator("#account-menu");
     await expect(menu).toContainText(memberEmail);
     await expect(menu.getByRole("link", { name: "Your Communities", exact: true })).toHaveCount(0);
-    await expect(menu.getByRole("link", { name: "Communities Dashboard", exact: true })).toHaveCount(0);
+    await expect(menu.getByRole("link", { name: "Your Week", exact: true })).toHaveCount(0);
     await expect(menu.getByRole("button", { name: "Sign out", exact: true })).toBeVisible();
     expect(await member.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     await member.keyboard.press("Escape");
@@ -152,7 +152,7 @@ test("a verified owner invites a member who joins and persists a conversation", 
     await member.getByRole("main").click({ position: { x: 4, y: 4 } });
     await expect(menu).toHaveCount(0);
     const switcher = await openCommunitySwitcher(member);
-    await switcher.getByRole("link", { name: "Communities Dashboard", exact: true }).click();
+    await switcher.getByRole("link", { name: "Your Week", exact: true }).click();
     await expect(member).toHaveURL(/\/communities\/dashboard$/);
     await expect(switcher).toHaveCount(0);
     await member.goBack();
@@ -174,7 +174,7 @@ test("a verified owner invites a member who joins and persists a conversation", 
     await expect(communitySwitcherButton(page)).toBeVisible();
     await desktopHeader.getByRole("button", { name: "Account menu", exact: true }).click();
     await expect(page.locator("#account-menu").getByRole("link", { name: "Your Communities", exact: true })).toHaveCount(0);
-    await expect(page.locator("#account-menu").getByRole("link", { name: "Communities Dashboard", exact: true })).toHaveCount(0);
+    await expect(page.locator("#account-menu").getByRole("link", { name: "Your Week", exact: true })).toHaveCount(0);
     // The debug links live in the account menu while signed in.
     await expect(page.locator("#account-menu").getByRole("link", { name: "Local Test Inbox", exact: true })).toBeVisible();
     await page.keyboard.press("Escape");

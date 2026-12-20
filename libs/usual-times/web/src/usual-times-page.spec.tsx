@@ -48,7 +48,7 @@ const text = () => container.textContent;
 describe("UsualTimesPage", () => {
   it("shows the heading, scope and privacy lines, and saved cells", async () => {
     await show({ slots: [{ day: "fri", part: "evening" }], reminder: null });
-    expect(container.querySelector("h1")?.textContent).toBe("When Are You Usually Free?");
+    expect(container.querySelector("h1")?.textContent).toBe("Usual Times");
     expect(text()).toContain("Organizers see how many members a time suits, never who.");
     expect(text()).toContain("These times apply in all your communities.");
     expect(text()).toContain("Your Yes stays if a meetup moves to a usual time that same day. Others may guess you’re free then.");

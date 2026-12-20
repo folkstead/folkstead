@@ -544,7 +544,7 @@ need the same thing.
   - Show "Your name here is…" on every row when the member's names differ
     between communities, and on none when they match.
   - When those details cannot be loaded, keep the rows and their links.
-- On the Communities Dashboard, group Upcoming and Needs Reply within one
+- On Your Week, group Upcoming and Needs Reply within one
   agenda and give Unread one row per community. On phones Unread has its own
   view. On wider screens it sits beside the agenda.
 - Keep content and control positions stable during background refreshes.
@@ -609,7 +609,7 @@ states inside those routes.
 | Screens | What to compare |
 | --- | --- |
 | Sign-in, signup, password recovery and reset, invitations, community creation, Notifications | Keep instructions with the field, consequences before consent and progress inside the action. At 320px with the keyboard open, the password and sign-in error fit together. Check Notifications and both invitation forms with enlarged text. |
-| Your Communities, Communities Dashboard, Home | Keep the community identifiable on each cross-community row. Compare the switcher, dashboard and Home while loading, after failure and during retry. |
+| Your Communities, Your Week, Home | Keep the community identifiable on each cross-community row. Compare the switcher, Your Week and Home while loading, after failure and during retry. |
 | Meetups, proposal and edit forms, details, Usual Times | Compare the first reply card on Home and Meetups. With no reply card, check that Home emphasizes Next Meetup and Meetups puts the event in the agenda. Keep times easy to compare and saved replies distinct from edits. |
 | Quick Invites, Find a Time, ballots, Activity Ideas, and series dates and reviews | At 320px, check the list’s create action and the form’s submit tray. Choose two full-date ballot rows, save, and reload to see both still selected. Check each series date’s own reply and compare both full dates in a schedule review. |
 | Chat, Announcements, direct message list, picker and thread, Search Messages, My Reports | Tab through the header and conversation list. A long recipient name must leave the search field and its focus ring fully visible. At 320px the feed tabs and their counts stay on one line. |
@@ -621,7 +621,7 @@ states inside those routes.
 | Account and community Help, changelog and update dialogs | Open a linked answer at 320px with enlarged text. The question receives focus and the page fits without horizontal scrolling. Use a simulated newer release to exercise the update dialog. |
 
 Walk from an invitation through Home, a meetup, Chat and a profile. Then
-start at the dashboard and open an owned community’s Admin → Appearance.
+start at Your Week and open an owned community’s Admin → Appearance.
 Repeat in both modes and switch communities. Check redirects at their
 destinations. The launch route and old Welcome, Invitations, Profile Dates
 settings and Automatic Posts links have no separate layout.
@@ -658,7 +658,7 @@ The switcher shows the community's mark and name, and reads Communities on
 platform pages. Beside the brand it is a pill; in the place bar it has no
 border, and a long name truncates. It opens a menu under the header, or a
 bottom sheet on phones, that lists the member's communities with unread counts,
-then Communities Dashboard, Your Communities, and Create a community, each
+then Your Week, Your Communities, and Create a community, each
 with a bare muted line icon and no tile.
 
 The account button shows the member's initials inside a community and a person

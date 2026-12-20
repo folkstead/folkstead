@@ -3,11 +3,11 @@ import { expect, test } from "@playwright/test";
 import type { Browser, BrowserContext, Page } from "@playwright/test";
 import { communitiesSchema } from "../../../libs/contracts/src/community.js";
 import { meetupWriteResultSchema } from "../../../libs/contracts/src/meetup.js";
-import { createCommunity, goToYourCommunities, invite, join, openAccountMenu, signUp } from "./fixtures.js";
+import { backLink, createCommunity, goToYourCommunities, invite, join, openAccountMenu, signUp } from "./fixtures.js";
 
 const first = { name: "Usual Times Garden", slug: "usual-times-garden" };
 const second = { name: "Second Times Garden", slug: "second-times-garden" };
-const title = "When Are You Usually Free?";
+const title = "Usual Times";
 const line = "Tell organizers when you\u2019re usually free.";
 const saved = "Usual times saved.";
 const phone = { width: 390, height: 844 };
@@ -100,6 +100,55 @@ async function openFromMenu(page: Page) {
   await expect(page).toHaveURL(/\/account\/usual-times$/);
   await expect(page.getByRole("heading", { name: title, level: 1 })).toBeVisible();
 }
+
+test("returns from account settings to either community on a phone, and guards unsaved times", async () => {
+  for (const [path, pageTitle] of [[`/c/${first.slug}/home`, "Home"], [`/c/${second.slug}/meetups`, "Meetups"]] as const) {
+    for (const settings of ["Notifications", "Usual Times"]) {
+      await alice.goto(path);
+      await (await openAccountMenu(alice)).getByRole("link", { name: settings, exact: true }).press("Enter");
+      const heading = alice.getByRole("heading", { name: settings, level: 1, exact: true });
+      await expect(heading).toBeVisible();
+      await expect.poll(async () => await heading.evaluate((element) => document.activeElement === element)
+        || await alice.locator(".shell > [role=status]").textContent() === settings).toBe(true);
+      const back = await backLink(alice, "Back to " + pageTitle);
+      await expect(back).toHaveAttribute("href", path);
+      if (settings === "Usual Times") {
+        const slot = grid(alice).getByRole("button", { name: "Monday morning", exact: true });
+        await slot.click();
+        await back.click();
+        const keep = alice.getByRole("button", { name: "Keep editing", exact: true });
+        await expect(keep).toBeFocused();
+        await keep.click();
+        await expect(slot).toHaveAttribute("aria-pressed", "true");
+        await back.click();
+        await alice.getByRole("button", { name: "Discard changes", exact: true }).click();
+      } else await back.click();
+      await expect(alice).toHaveURL(path);
+    }
+  }
+
+  for (const [settings, path] of [["Notifications", "/account/notifications"], ["Usual Times", "/account/usual-times"]] as const) {
+    await alice.goto("/communities");
+    await (await openAccountMenu(alice)).getByRole("link", { name: settings, exact: true }).click();
+    await expect(await backLink(alice, "Back to Your Communities")).toHaveAttribute("href", "/communities");
+    await alice.goto(path + "?returnTo=https%3A%2F%2Fexample.test");
+    await expect(await backLink(alice, "Back to Your Communities")).toHaveAttribute("href", "/communities");
+  }
+});
+
+test("falls back when access to the origin is lost after opening settings", async () => {
+  await alice.goto(`/c/${second.slug}/home`);
+  await openFromMenu(alice);
+  const back = await backLink(alice, "Back to Home");
+  const origin = "**/api/communities/" + second.slug;
+  await alice.route(origin, (route) => route.fulfill({ status: 403, json: {} }));
+  try {
+    await back.click();
+    await expect(alice).toHaveURL("/communities");
+  } finally {
+    await alice.unroute(origin);
+  }
+});
 
 test("a first RSVP offers a reminder line, and times saved on the account page persist", async () => {
   test.setTimeout(120_000);

@@ -24,7 +24,7 @@ export const helpTopics: readonly HelpTopic[] = [
         id: "how-do-i-switch-communities",
         question: "How do I switch communities?",
         answer: <>
-          <p>Open the community name at the top of the page, or <strong>Communities</strong> if you’re outside a community. Choose the community you want. <strong>Communities Dashboard</strong> brings your plans and updates together.</p>
+          <p>Open the community name at the top of the page, or <strong>Communities</strong> if you’re outside a community. Choose the community you want. <strong>Your Week</strong> brings your plans and updates together.</p>
         </>,
       },
       {

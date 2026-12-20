@@ -1,8 +1,7 @@
-import { Link } from "@tanstack/react-router";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { notificationPromptSchema } from "@folkstead/contracts/notifications";
 import { Button, Notice } from "@folkstead/ui/controls";
-import { api, communityPath } from "#platform/web";
+import { AccountSettingsLink, api, communityPath } from "#platform/web";
 import { browserPushAvailability } from "./browser-push";
 import { dismissInstallPrompt, installPromptMode, promptToInstall, subscribeToInstallPrompt } from "./install-prompt";
 
@@ -73,7 +72,7 @@ export function HomeNotificationPrompts({ communityId, restoreFocus, onInitialCh
   if (show) return <Notice label="Notifications" role="group" aria-label="Turn on notifications" className="stack-tight">
     <p>Turn on notifications to keep up with this community when Folkstead is closed.</p>
     <div className="row">
-      <Button asChild variant="secondary"><Link to="/account/notifications">Choose notifications</Link></Button>
+      <Button asChild variant="secondary"><AccountSettingsLink to="/account/notifications">Choose notifications</AccountSettingsLink></Button>
       <Button variant="quiet" onClick={() => { setShow(false); restoreFocus(); }}>Not now</Button>
     </div>
   </Notice>;

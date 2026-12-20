@@ -1,9 +1,8 @@
-import { Link } from "@tanstack/react-router";
 import { useContext, useEffect, useState } from "react";
 import { selfUsualTimesSchema } from "#usual-times/contracts";
 import type { UsualTimesReminder } from "#usual-times/contracts";
 import { Button, InlineError } from "@folkstead/ui/controls";
-import { api, apiAction, NoticeContext, useAction } from "#platform/web";
+import { AccountSettingsLink, api, apiAction, NoticeContext, useAction } from "#platform/web";
 import { usualTimesPath } from "./use-usual-times-save";
 
 /**
@@ -39,11 +38,11 @@ export function UsualTimesReminderLine({ check }: { check: number }) {
       <InlineError>{action.status.message}</InlineError>
       <div className="row">
         {reminder === "setup" ? <>
-          <Button asChild variant="quiet"><Link to="/account/usual-times">Set usual times</Link></Button>
+          <Button asChild variant="quiet"><AccountSettingsLink to="/account/usual-times">Set usual times</AccountSettingsLink></Button>
           <Button type="button" variant="quiet" disabled={action.pending} onClick={() => answer("dismiss")}>Not now</Button>
         </> : <>
           <Button type="button" variant="quiet" disabled={action.pending} onClick={() => answer("confirm")}>Yes</Button>
-          <Button asChild variant="quiet"><Link to="/account/usual-times" aria-label="Update usual times">Update</Link></Button>
+          <Button asChild variant="quiet"><AccountSettingsLink to="/account/usual-times" aria-label="Update usual times">Update</AccountSettingsLink></Button>
         </>}
       </div>
     </div>
