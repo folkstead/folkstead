@@ -70,9 +70,7 @@ export function plannedTime(startAt: string, durationMinutes: number | undefined
   const clock: Intl.DateTimeFormatOptions = { hour: "numeric", minute: "2-digit" };
   if (!durationMinutes) return { day, time: format(clock).format(start) };
   const end = new Date(start.getTime() + durationMinutes * 60_000);
-  const zone = format({ timeZoneName: "longOffset" });
-  const offsetAt = (date: Date) => zone.formatToParts(date).find((part) => part.type === "timeZoneName")?.value;
-  const named: Intl.DateTimeFormatOptions = offsetAt(start) === offsetAt(end) ? clock : { ...clock, timeZoneName: "short" };
+  const named: Intl.DateTimeFormatOptions = crossesClockChange(start, end, timeZone) ? { ...clock, timeZoneName: "short" } : clock;
   const date = format({ dateStyle: "short" });
   const sameDay = date.format(start) === date.format(end);
   if (sameDay && named === clock) return { day, time: format(clock).formatRange(start, end) };
