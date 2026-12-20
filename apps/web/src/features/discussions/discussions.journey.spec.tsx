@@ -21,6 +21,8 @@ it("presents the topic list as Discussions with community context and clear brow
   expect(links("Start a discussion")).toHaveLength(1);
   expect(links("Browse discussions")).toHaveLength(1);
   expect(links("Start a discussion")[0]?.closest(".page-header-actions")).not.toBeNull();
+  expect(container.querySelector(".tray")).toBeNull();
+  expect(container.querySelector<HTMLTimeElement>(".discussion-row time")?.dateTime).toBe("2026-12-12T00:00:00Z");
   expect(container.querySelector(".discussion-form-heading")?.contains(links("Browse discussions")[0] ?? null)).toBe(true);
   expect(container.textContent).not.toContain("Welcome, North at the table.");
 });
@@ -205,6 +207,16 @@ describe("discussion activity", () => {
     items = [alpha];
     await interact(() => button("Refresh")?.click());
     expect(document.activeElement).toBe(element("#recent-discussions", HTMLElement));
+  });
+
+  it("moves focus to the form when the refreshed list becomes empty", async () => {
+    let items = [alpha];
+    serve(() => Response.json({ items, nextCursor: null, photosEnabled: false }));
+    await visit("/c/sunday-table/conversations");
+    element("article h3 a", HTMLElement).focus();
+    items = [];
+    await interact(() => button("Refresh")?.click());
+    expect(document.activeElement).toBe(element("#start-discussion", HTMLElement));
   });
 
   it("refreshes when the window regains focus, keeping older pages when nothing changed", async () => {

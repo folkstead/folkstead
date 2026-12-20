@@ -37,13 +37,13 @@ export function communityAboutRoutes(community: CommunityParent) {
         <PageHeader eyebrow={current.name} title="About" ancestors={[
           { label: "Home", link: <Link to="/c/$slug/home" params={{ slug: current.slug }} /> },
         ]} />
-        <div className="layout">
-          <div className="panel stack panel-groups"><CommunityBasics community={current} /></div>
-          <section className="panel">
+        <div className="stack max-w-2xl">
+          <CommunityBasics community={current} />
+          <section>
             <SectionHeading><h2>Community Pages</h2></SectionHeading>
             {pages.length === 0 ? <p className="hint">No community pages yet.</p> : <>
               <p className="hint">Only members of {current.name} can read these pages.</p>
-              <div className="settings-list">
+              <div className="panel settings-list">
                 <ul className="item-rows" aria-label="Community pages">
                   {pages.map(({ id, title }) => <li key={id}>
                     <Link to="/c/$slug/about/$pageId" params={{ slug: current.slug, pageId: id }}>
@@ -76,7 +76,7 @@ export function communityAboutRoutes(community: CommunityParent) {
         <PageHeader eyebrow={current.name} title={title} ancestors={[
           { label: "About", link: <Link to="/c/$slug/about" params={{ slug: current.slug }} /> },
         ]} />
-        <article className="panel max-w-2xl"><p className="reading-text">{body}</p></article>
+        <article className="max-w-2xl"><p className="reading-text">{body}</p></article>
       </>;
     },
   });

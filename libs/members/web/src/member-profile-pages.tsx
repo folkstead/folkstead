@@ -65,9 +65,9 @@ export function MemberProfilePage({ community, membershipId, profile, withMessag
   // Without the directory there is no Members page to go back to.
   const back = ancestors ? undefined : { label: "Home", link: <Link to="/c/$slug/home" params={{ slug: community.slug }} /> };
   const blockAction: PageAction = blockedByMe
-    ? { label: "Unblock", icon: "block", pending, onSelect: () => applyBlock(false) }
+    ? { label: "Unblock", icon: "block", inMenu: true, pending, onSelect: () => applyBlock(false) }
     : {
-      label: "Block", icon: "block", variant: "quiet", disabled: pending, expanded: confirmingBlock, controlRef: blockTrigger,
+      label: "Block", icon: "block", variant: "quiet", inMenu: true, disabled: pending, expanded: confirmingBlock, controlRef: blockTrigger,
       onSelect: () => {
         setConfirmingBlock((open) => !open);
         setStatus({ message: "", fields: {} });
@@ -77,7 +77,7 @@ export function MemberProfilePage({ community, membershipId, profile, withMessag
 
   const page = (message?: PageAction, messageError?: string) => <PageAncestorsContext.Provider value={ancestors}>
     <SharedProfile profile={profile} communityId={community.id} membershipId={membershipId} communityName={community.name} back={back}
-      actions={profile.isViewer ? [editAction] : message ? [message, blockAction] : [blockAction]}>
+      profileAction={profile.isViewer ? editAction : message} actions={profile.isViewer ? undefined : [blockAction]}>
       <div className="stack profile-notices">
         <OwnProfileRequiredPrompt community={community} isViewer={profile.isViewer} />
         {!profile.isViewer && blockedByMe && <Notice label="Blocked">

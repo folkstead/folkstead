@@ -28,25 +28,27 @@ export function ProfileFieldValue({ field }: { field: SharedMemberProfile["field
 
 const monthYear = new Intl.DateTimeFormat("en-US", { month: "long", year: "numeric", timeZone: "UTC" });
 
-export function SharedProfile({ profile, communityId, membershipId, communityName, back, actions, children }: {
+export function SharedProfile({ profile, communityId, membershipId, communityName, back, actions, profileAction, children }: {
   profile: SharedMemberProfile;
   communityId: string;
   membershipId: string;
   communityName?: string;
   back?: PageBack | undefined;
   actions?: readonly PageAction[] | undefined;
+  profileAction?: PageAction | undefined;
   /** Notices about this member, under their name. */
   children?: ReactNode;
 }) {
   const dates = new Map(profile.fields.map((field) => [field.id, field]));
   const hasContent = profile.fields.length > 0 || !!profile.memberSince;
+  const ownEmptyProfile = profile.isViewer && !hasContent;
   const preview = profile.isViewer && hasContent
     ? "This is what other members see." + (profile.fields.length ? " Dates you share with Selected Members appear only for the people you chose." : "")
     : undefined;
   const selective = profile.fields.some(({ audience }) => audience === "selected-members");
   return <>
-    <PageHeader eyebrow={communityName} title={profile.displayName} back={back} actions={hasContent || !profile.isViewer ? actions : undefined}
-      lead={<Avatar name={profile.displayName} size="lg" photo={memberPhoto(communityId, membershipId, profile.photoVersion)} />}
+    <PageHeader eyebrow={communityName} title={profile.displayName} back={back} actions={actions}
+      lead={<span className="profile-portrait"><Avatar name={profile.displayName} size="lg" photo={memberPhoto(communityId, membershipId, profile.photoVersion)} /></span>}
       details={(profile.owner || profile.admin || profile.badges.length > 0) && <div className="row profile-badges">
         {(profile.owner || profile.admin) && <Chip tone="accent">{profile.owner ? "Owner" : "Admin"}</Chip>}
         <MemberBadges badges={profile.badges} />
@@ -56,22 +58,25 @@ export function SharedProfile({ profile, communityId, membershipId, communityNam
         {preview}
       </> : preview}
     </PageHeader>
+    {profileAction && !ownEmptyProfile && <div className="profile-actions row"><PageActionButton action={profileAction} /></div>}
     {children}
-    {profile.fields.length > 0 ? <div className="stack">
-      <ProfileDateLayout layout={profile.layout} renderFields={(ids) => ids.length > 0 && (
-        <dl className="profile-facts">
-          {ids.map((id) => {
-            const field = dates.get(id);
-            return field && <div key={id}>
-              <dt>{field.name}</dt>
-              <dd><ProfileFieldValue field={field} /></dd>
-            </div>;
-          })}
-        </dl>
-      )} />
+    {profile.fields.length > 0 ? <div className="profile-details stack">
+      <div className="panel stack">
+        <ProfileDateLayout layout={profile.layout} renderFields={(ids) => ids.length > 0 && (
+          <dl className="profile-facts">
+            {ids.map((id) => {
+              const field = dates.get(id);
+              return field && <div key={id}>
+                <dt>{field.name}</dt>
+                <dd><ProfileFieldValue field={field} /></dd>
+              </div>;
+            })}
+          </dl>
+        )} />
+      </div>
       {selective && <p className="hint">{profile.displayName} chose who can see dates marked “Shared with selected members.”</p>}
     </div> : hasContent ? null : profile.isViewer
-      ? <EmptyState title="Nothing shared with the community yet" action={actions?.map((action) => <PageActionButton key={action.label} action={action} />)}>
+      ? <EmptyState title="Nothing shared with the community yet" action={profileAction && <PageActionButton action={profileAction} />}>
         Details you share with Community Members appear here. Dates you share with Selected Members appear only for the people you chose.
       </EmptyState>
       : <EmptyState title="Nothing shared with you yet">{profile.displayName} hasn’t shared any profile details with you.</EmptyState>}

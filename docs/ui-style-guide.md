@@ -279,8 +279,11 @@ need the same thing.
   link's accessible name is the title and the description is its accessible
   description.
 - **People rows.** Start with the avatar and name, then one supporting line.
-  Put the status chip and then the action at the end. A destructive action
-  uses `danger` and confirms in an inset under its own row.
+  In a linked directory, allow role and availability chips to wrap under the
+  name and put the chevron last. On profiles, keep the portrait and badges in
+  the masthead and put Edit Profile or Message in a pill below it. Put Block
+  and Unblock in the phone bar's More actions menu. A destructive action uses
+  `danger` and confirms in an inset under its own row.
 - **Previews.** A preview is a labelled sample, not a working control. Keep
   sample controls out of the tab order and hidden from assistive technology,
   and give the sample a one-sentence text alternative. A preview never
@@ -546,7 +549,9 @@ see. Developer tools are outside this review.
 | Your Communities, Communities Dashboard, Home | Keep the community identifiable on each cross-community row. Compare the switcher, dashboard and Home while loading, after failure and during retry. |
 | Meetups, proposal and edit forms, details, Find a Time, ballots, Usual Times | Match the featured event and time on Home and Meetups. Keep times easy to compare and saved replies distinct from edits. |
 | Chat, Announcements, direct message list, picker and thread, Search Messages, My Reports | Tab through the header and conversation list. A long recipient name must leave the search field and its focus ring fully visible. At 320px the feed tabs and their counts stay on one line. |
-| Discussions and topics, Members, shared profiles and Edit Profile | Keep the entire row clickable and limit excerpts only in previews. After switching communities, check that the previous name and private drafts are absent. |
+| Discussions and topics | Open the topic from anywhere in its row. Start a discussion from the phone tray or the desktop masthead. Check that the tray clears the keyboard, posts and outcomes are readable, and the reply form stays in the page. |
+| Members, shared profiles, Edit Profile, and Profile Fields | At 320px, check a long name with two badges, then open the profile and check the facts card. Keep date values out of the masthead and preserve consent in the editor. After switching communities, check that the previous name and private drafts are absent. |
+| About and community pages | Read the purpose and guidelines, then follow a page row. Check wrapping and visible focus at phone width. |
 | Admin, Community Details, Appearance, Features and feature details, Navigation, Privacy & Access, Celebrations, Members & Invitations, Profile Fields | Keep the save action with its fields, ahead of any sample. Check that the preview leaves the viewer’s mode alone. |
 | Community and Staff report lists and details, Staff Communities and community details | Check restricted views with authorized test fixtures. An ordinary member should see no privileged content, even while access is checked. |
 | Account and community Help, changelog and update dialogs | Keep topics addressable and release headings distinct from body text. Use a simulated newer release to exercise the update dialog. |

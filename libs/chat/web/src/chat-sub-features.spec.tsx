@@ -145,6 +145,25 @@ describe("what Direct Messages off never requests", () => {
     expect(container.querySelector("button")).toBeNull();
     expect(fetcher).not.toHaveBeenCalled();
   });
+
+  it("keeps the profile Message action in place while the inbox loads", async () => {
+    const waiting = Promise.withResolvers<Response>();
+    vi.stubGlobal("fetch", vi.fn<typeof fetch>((input) => urlOf(input).endsWith("/summary")
+      ? Promise.resolve(Response.json({ unread: 0 })) : waiting.promise));
+    await act(() => Promise.resolve(root.render(<MessageMemberAction community={all}
+      membershipId="405a1877-a1bd-4c1d-8fe4-08e00a97219f" navigate={() => undefined}>
+      {(action) => action && <button type="button" disabled={!action.link && action.disabled}>{action.label}</button>}
+    </MessageMemberAction>)));
+    const message = container.querySelector("button");
+    expect(message?.disabled).toBe(true);
+    await act(async () => {
+      waiting.resolve(Response.json(directList));
+      await waiting.promise;
+    });
+    await settle();
+    expect(container.querySelector("button")).toBe(message);
+    expect(message?.disabled).toBe(false);
+  });
 });
 
 describe("Announcements off", () => {

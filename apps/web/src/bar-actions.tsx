@@ -8,11 +8,11 @@ import { useDisclosure } from "./menu";
 
 const menuId = "page-actions-menu";
 
-/** A page's actions in the phone bar: one is an icon button, several are the More actions menu. */
+/** A page's actions in the phone bar, in a menu when there are several or an action asks for it. */
 export function BarActions({ actions }: { actions: readonly PageAction[] }) {
   const [first] = actions;
   if (first === undefined) return null;
-  return actions.length === 1 ? <BarAction action={first} /> : <MoreActions actions={actions} />;
+  return actions.length === 1 && !first.inMenu ? <BarAction action={first} /> : <MoreActions actions={actions} />;
 }
 
 /** The icon, and while the action runs a spinner that takes its place after the loading delay. */

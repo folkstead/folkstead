@@ -122,8 +122,31 @@ test("mobile community navigation stays reachable and reserves content space", a
   await page.getByRole("link", { name: "Browse discussions", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Recent Discussions", exact: true })).toBeFocused();
   await page.getByRole("link", { name: "Start a discussion", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Start a Discussion", exact: true })).toBeFocused();
-  await expect(page.getByLabel("Topic", { exact: true })).toHaveValue("Keep my draft");
+  const start = page.getByRole("heading", { name: "Start a Discussion", exact: true });
+  await expect(start).toBeFocused();
+  const topic = page.getByLabel("Topic", { exact: true });
+  await expect(topic).toHaveValue("Keep my draft");
+  const tray = page.getByRole("region", { name: "Start a Discussion", includeHidden: true });
+  const formTop = () => start.evaluate((heading) => heading.getBoundingClientRect().top + window.scrollY);
+  await topic.focus();
+  const beforeKeyboard = await formTop();
+  await page.evaluate(() => {
+    const viewport = window.visualViewport;
+    if (!viewport) throw new Error("Expected a visual viewport.");
+    Object.defineProperty(viewport, "height", { configurable: true, value: viewport.height - 250 });
+    viewport.dispatchEvent(new Event("resize"));
+  });
+  await expect(tray).toBeHidden();
+  expect(await formTop()).toBeCloseTo(beforeKeyboard, 0);
+  await expect(topic).toBeFocused();
+  await expect(topic).toHaveValue("Keep my draft");
+  await page.evaluate(() => {
+    const viewport = window.visualViewport;
+    if (!viewport) throw new Error("Expected a visual viewport.");
+    Reflect.deleteProperty(viewport, "height");
+    viewport.dispatchEvent(new Event("resize"));
+  });
+  await expect(tray).toBeVisible();
   await more.click();
   await expect(nav.getByRole("link", { name: "Discussions", exact: true })).toHaveAttribute("aria-current", "page");
   await page.keyboard.press("Escape");
@@ -131,21 +154,23 @@ test("mobile community navigation stays reachable and reserves content space", a
   await waitForRouteToSettle(page);
   await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
   const barBox = await nav.boundingBox();
+  const trayBox = await page.getByRole("region", { name: "Start a Discussion" }).boundingBox();
   const submitBox = await page.getByRole("button", { name: "Post discussion" }).boundingBox();
-  if (!barBox || !submitBox) throw new Error("Expected the navigation and post button to be visible.");
+  if (!barBox || !trayBox || !submitBox) throw new Error("Expected the navigation, tray, and post button to be visible.");
   expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
   expect(barBox.y + barBox.height).toBe(geometry.viewport);
-  expect(submitBox.y + submitBox.height).toBeLessThanOrEqual(barBox.y);
+  expect(trayBox.y + trayBox.height).toBeLessThanOrEqual(barBox.y);
+  expect(submitBox.y + submitBox.height).toBeLessThanOrEqual(trayBox.y);
 
   // The bottom bar follows the page, so Tab goes through the page before it.
   await home.focus();
   await page.keyboard.press("Shift+Tab");
   await expect(page.getByRole("main").locator(":focus")).toHaveCount(1);
-  await page.getByRole("link", { name: "Start a discussion", exact: true }).focus();
-  await page.keyboard.press("Tab");
-  await expect(page.getByRole("region", { name: "Recent Discussions" }).getByRole("button", { name: "Refresh", exact: true })).toBeFocused();
+  await page.getByRole("region", { name: "Recent Discussions" }).getByRole("button", { name: "Refresh", exact: true }).focus();
   await page.keyboard.press("Tab");
   await expect(page.getByRole("link", { name: "Existing Discussion", exact: true })).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(tray.getByRole("link", { name: "Start a discussion", exact: true })).toBeFocused();
 
   await page.setViewportSize({ width: 320, height: 250 });
   await openMore(page);
@@ -260,15 +285,13 @@ test("an open sheet goes with its page: going back, a wider screen, another comm
   const first = await createCommunityWithApi(page, "Sheet First", "Sheet owner");
   const second = await createCommunityWithApi(page, "Sheet Second", "Sheet owner");
   const nav = page.getByRole("navigation", { name: "Community mobile", exact: true });
-  const more = nav.getByRole("button", { name: "More", exact: true });
   const sheet = page.getByRole("dialog");
   await page.goto(`/c/${first.slug}/home`);
   await nav.getByRole("link", { name: "Meetups", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Meetups", exact: true })).toBeVisible();
 
   // The browser's own Back.
-  await more.click();
-  await expect(sheet).toBeVisible();
+  await openMore(page);
   await page.goBack();
   await expect(page).toHaveURL(`/c/${first.slug}/home`);
   await expectUsablePage(page);
@@ -277,7 +300,7 @@ test("an open sheet goes with its page: going back, a wider screen, another comm
   await expectUsablePage(page);
 
   // Across the width where phones end, with each sheet, and back.
-  for (const open of [() => more.click(), async () => { await openCommunitySwitcher(page); }]) {
+  for (const open of [() => openMore(page), () => openCommunitySwitcher(page)]) {
     await open();
     await expect(sheet).toBeVisible();
     await page.setViewportSize({ width: 640, height: 700 });
@@ -295,8 +318,7 @@ test("an open sheet goes with its page: going back, a wider screen, another comm
 
   // Signed out in another tab while More is open here. Coming back to this one refreshes the page, which finds the session gone.
   // Nothing is pressed in the sheet, because a refresh of the page's own can close it first.
-  await more.click();
-  await expect(sheet).toBeVisible();
+  await openMore(page);
   await page.context().clearCookies();
   await page.evaluate(() => window.dispatchEvent(new Event("focus")));
   await expect(page).toHaveURL(/\/sign-in/);
