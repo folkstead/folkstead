@@ -58,6 +58,8 @@ export function ConversationsPage({ community, initial }: {
   const [posted, setPosted] = useState(false);
   const [startOpen, setStartOpen] = useState(false);
   const phone = usePhone();
+  // Widening hands the draft to the inline form. Narrowing again starts with the sheet closed.
+  if (!phone && startOpen) setStartOpen(false);
   const sheetOpen = phone && startOpen;
   const sheetId = useId();
   const opener = useRef<HTMLButtonElement>(null);
@@ -202,6 +204,7 @@ export function ConversationsPage({ community, initial }: {
           <EmptyState title="No discussions yet" action={!phone && <PageActionButton action={start} />} />
         )}
         {phone && <Tray label="Start a Discussion" className="discussion-start-tray">
+          {!sheetOpen && <InlineError>{status.message || photo.error}</InlineError>}
           <Button ref={opener} type="button" aria-haspopup="dialog" aria-controls={sheetOpen ? sheetId : undefined} onClick={() => setStartOpen(true)}><Icon name="plus" />Start a discussion</Button>
         </Tray>}
         {sheetOpen && <Sheet title="Start a Discussion" id={sheetId} opener={opener} onClose={() => setStartOpen(false)}>{form}</Sheet>}

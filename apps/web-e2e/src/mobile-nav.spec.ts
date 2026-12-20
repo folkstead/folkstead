@@ -130,11 +130,25 @@ test("mobile community navigation stays reachable and reserves content space", a
   await topic.fill("Existing Discussion");
   await sheet.getByLabel("Your message", { exact: true }).fill("This topic is already here.");
   await expect(page.getByRole("button", { name: "Post discussion" })).toHaveCount(1);
+  const failure = Promise.withResolvers<void>();
+  let failNextPost = true;
   await page.route("**/api/communities/*/threads", async (route) => {
-    if (route.request().method() === "POST") await route.fulfill({ status: 503 });
-    else await route.fallback();
-  }, { times: 1 });
-  await post.click();
+    if (route.request().method() !== "POST" || !failNextPost) return route.fallback();
+    failNextPost = false;
+    await failure.promise;
+    await route.fulfill({ status: 503 });
+  });
+  try {
+    await post.click();
+    await expect(post).toBeDisabled();
+    await sheet.getByRole("button", { name: "Close" }).click();
+    await expect(start).toBeFocused();
+  } finally {
+    failure.resolve();
+  }
+  await expect(tray.getByText("Please try again.", { exact: false })).toBeVisible();
+  await expect(start).toBeFocused();
+  await start.click();
   await expect(sheet.getByText("Please try again.", { exact: false })).toBeVisible();
   await expect(topic).toHaveValue("Existing Discussion");
   await post.click();
@@ -164,8 +178,18 @@ test("mobile community navigation stays reachable and reserves content space", a
     Reflect.deleteProperty(viewport, "height");
     viewport.dispatchEvent(new Event("resize"));
   });
+  await page.setViewportSize({ width: 700, height: 500 });
+  const inlineTopic = page.getByLabel("Topic", { exact: true });
+  await expect(sheet).toHaveCount(0);
+  await expect(inlineTopic).toHaveValue("Keep my draft");
+  await page.getByRole("heading", { name: "Discussions", exact: true }).focus();
+  await page.setViewportSize({ width: 320, height: 500 });
+  await expect(start).toBeVisible();
+  await expect(sheet).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Discussions", exact: true })).toBeFocused();
+  await start.click();
+  await expect(topic).toHaveValue("Keep my draft");
   await sheet.getByRole("button", { name: "Close" }).click();
-  await expect(start).toBeFocused();
   const badge = chat.locator(".unread-count");
   await expect(chat).toHaveAccessibleDescription("123 unread in Chat");
   await expect(badge).toHaveText("99+");

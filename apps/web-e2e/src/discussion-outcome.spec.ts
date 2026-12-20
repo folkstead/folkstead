@@ -92,9 +92,12 @@ test("the topic author marks, replaces, and clears an outcome that members can f
     await expect(composer).toHaveAttribute("data-in-page", "");
     await expect(replyField).toBeFocused();
     await expect(replyField).toHaveValue("Count me in.");
+    let failNextPost = true;
     await member.route("**/api/communities/*/threads/*/replies", async (route) => {
+      if (route.request().method() !== "POST" || !failNextPost) return route.fallback();
+      failNextPost = false;
       await route.fulfill({ status: 503 });
-    }, { times: 1 });
+    });
     await replyButton.click();
     await expect(composer.getByText("Please try again.", { exact: false })).toBeVisible();
     await expect(replyField).toHaveValue("Count me in.");
