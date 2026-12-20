@@ -256,6 +256,28 @@ describe("a series date that gets its own address", () => {
     expect(button("The time doesn’t work")).toBeUndefined();
   });
 
+  it("takes replies again when the new address turns it away", async () => {
+    let current = projected;
+    let reads = 0;
+    mockApi((url, options) => {
+      if (url === "/api/communities/" + first.slug) return Response.json(first);
+      if (options?.method === "PUT") {
+        current = { ...current, ownRsvp: { answer: "no", participationMode: null, declineReason: null, version: 1 } };
+        return Response.json({ id: meetupId });
+      }
+      // The reply's own read names the new address, and the page that opens there is sent back to the old one.
+      return Response.json(url.endsWith("/" + meetupId) && ++reads === 1 ? { ...current, id: meetupId } : current);
+    });
+    const app = await visit(address);
+    await interact(() => button("No")?.click());
+    await rest();
+    expect(reads).toBeGreaterThan(1);
+    expect(decodeURIComponent(app.state.location.pathname)).toBe(decodeURIComponent(address));
+    expect(container.textContent).toContain("You can’t go");
+    expect(blocked("Change")).toBe(false);
+    expect(blocked("Confirm meetup")).toBe(false);
+  });
+
   it.each([["Yes", "Confirm meetup", "Your reply may not have been saved."], ["Confirm meetup", "Yes", "The change may have gone through."]] as const)("holds the other change while %s is on its way, so the move loses neither outcome", async (tapped, other, unsure) => {
     const answer = Promise.withResolvers<undefined>();
     mockApi(async (url, options) => {

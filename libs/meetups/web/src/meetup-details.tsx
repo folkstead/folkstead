@@ -96,15 +96,15 @@ export function MeetupDetails({ community, initial, account, messageAction, onMo
   const inPills = meetup.canConfirm ? meetup.canRsvp : attempt?.inPills === true;
   const confirmTray = !meetup.canRsvp && (meetup.canConfirm || (unresolved && !inPills));
 
-  const move = (id: string) => {
+  const move = async (id: string) => {
     setMoving(true);
     onMoved?.(id);
-    return router.navigate({ to: "/c/$slug/meetups/$meetupId", params: { slug: community.slug, meetupId: id }, replace: true });
+    // It settles once the page it led to is shown, even when that is this address again.
+    await router.navigate({ to: "/c/$slug/meetups/$meetupId", params: { slug: community.slug, meetupId: id }, replace: true });
+    setMoving(false);
   };
   const latestMove = useRef(move);
   useEffect(() => { latestMove.current = move; });
-
-  useEffect(() => { setMoving(false); }, [initial.id]);
 
   useEffect(() => {
     // A write in flight or a draft keeps the address it began at, and moves on itself once it is saved.

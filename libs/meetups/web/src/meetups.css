@@ -48,7 +48,8 @@
 .meetup-fact time > .item-title { display: block; }
 .meetup-fact time, .meetup-fact time > .meta { font-variant-numeric: tabular-nums; }
 .meetup-join { margin-block: var(--space-2) var(--space-1); }
-.meetup-pills .button { border-radius: var(--radius-full); padding-inline: 14px 16px; }
+.meetup-pills .button { border-radius: var(--radius-full); padding-inline: 14px; font-size: var(--type-label-size); }
+.meetup-pills .button:has(> svg) { padding-inline-start: 12px; }
 .meetup-pills .button--secondary { border-color: var(--border); box-shadow: var(--elevation-1); }
 .meetup-pills .button--secondary svg { color: var(--primary); }
 .meetup-audience { text-align: center; }
