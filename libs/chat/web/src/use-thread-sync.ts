@@ -12,7 +12,6 @@ import { mergeMessages, newerMessage } from "./thread-messages";
 export type ThreadSyncLinks = {
   /** Remembers the reader's place; called just before every change to the messages. */
   captureAnchor: () => void;
-  following: () => boolean;
   followLatest: (value: boolean) => void;
   timeline: () => HTMLElement | null;
   /** Raises the read position to a sequence the server reported. */
@@ -145,14 +144,8 @@ export function useThreadSync({ source, initial, contextMessageId, links }: {
         const changes = page.changes;
         if (changes.some((change) => change.kind === "pin-updated" || change.kind === "edited" || change.kind === "removed")) refreshPins();
         remember(changes.map((change) => change.message));
-        const currentMessages = messagesRef.current;
-        const loaded = new Set(currentMessages.map((message) => message.id));
-        const unseen = changes.some((change) => change.kind === "created" && !loaded.has(change.message.id) && change.message.sequence > (currentMessages.at(-1)?.sequence ?? 0));
+        // Arrivals join the window when it reaches the newest message. Short of that they stay out until the rest loads.
         const hadGap = hasNewerRef.current;
-        if (unseen && (!(links.current?.following() ?? true) || hadGap)) {
-          hasNewerRef.current = true;
-          setHasNewer(true);
-        }
         updateMessages((current) => {
           const allowed = new Set(current.map((message) => message.id));
           for (const change of changes) if (

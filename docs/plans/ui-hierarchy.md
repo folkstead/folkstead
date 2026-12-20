@@ -210,6 +210,8 @@ Rules:
 Chat now distinguishes senders, messages, quotes, shared items and timestamps
 while keeping its compact header and composer. The whole discussion row opens
 the topic, with activity just below the title and a two-line excerpt.
+[Mobile redesign Slice 11](mobile-redesign.md#slice-11-chat-band-bubbles-and-composer)
+supersedes the type roles for Chat senders, quotes, and times.
 
 Rules:
 

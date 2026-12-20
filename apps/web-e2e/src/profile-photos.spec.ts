@@ -92,17 +92,18 @@ for (const viewport of viewports) {
       await expect(a.getByRole("heading", { name: "Ana Author", level: 1 })).toBeVisible();
       await expectPhoto(a.locator(".masthead .avatar"));
 
-      // Chat: beside their own message, and beside it for another member, including on the sender card.
+      // Chat: beside the message for another member and on the sender card. Their own messages show no avatar.
       await openChat(a);
       await a.getByLabel("Message", { exact: true }).fill("Hello with a face");
       await a.getByRole("button", { name: "Send", exact: true }).click();
       const mine = a.getByRole("article").filter({ hasText: "Hello with a face" });
-      await expectPhoto(mine.locator(".avatar"));
+      await expect(mine).toBeVisible();
+      await expect(mine.locator(".avatar")).toHaveCount(0);
 
       await openChat(b);
       const theirs = b.getByRole("article").filter({ hasText: "Hello with a face" });
       const trigger = theirs.getByRole("button", { name: "View profile for Ana Author", exact: true });
-      await expectPhoto(trigger.locator(".avatar"));
+      await expectPhoto(theirs.locator(".avatar"));
       await trigger.click();
       const card = b.getByRole("dialog", { name: "Ana Author", exact: true });
       await expect(card).toBeVisible();
@@ -120,7 +121,7 @@ for (const viewport of viewports) {
       await b.reload();
       await expect(b.getByRole("heading", { name: "Community Chat", exact: true })).toBeVisible();
       const reloaded = b.getByRole("article").filter({ hasText: "Hello with a face" });
-      await expectInitial(reloaded.getByRole("button", { name: "View profile for Ana Author", exact: true }).locator(".avatar"), "AA");
+      await expectInitial(reloaded.locator(".avatar"), "AA");
     } finally {
       await Promise.all(contexts.map((context) => context.close()));
     }

@@ -92,13 +92,12 @@ function SenderCardDialog({ community, membershipId, name, slug, navigate, close
   </dialog>;
 }
 
-/** The sender's avatar and name as one button that opens a short profile summary over Chat. */
-export function SenderCard({ community, slug, membershipId, name, photoVersion, navigate }: {
+/** The sender's name as a button that opens a short profile summary over Chat. */
+export function SenderCard({ community, slug, membershipId, name, navigate }: {
   community: string;
   slug: string;
   membershipId: string;
   name: string;
-  photoVersion?: string | null | undefined;
   navigate: ((url: string) => void) | undefined;
 }) {
   const [open, setOpen] = useState(false);
@@ -119,7 +118,6 @@ export function SenderCard({ community, slug, membershipId, name, photoVersion, 
         pressedAt.current = undefined;
         if (!held) setOpen(true);
       }}>
-      <Avatar name={name} photo={memberPhoto(community, membershipId, photoVersion)} />
       <span className="author">{name}</span>
     </button>
     {open && createPortal(<SenderCardDialog community={community} membershipId={membershipId} name={name} slug={slug} navigate={navigate}

@@ -1,4 +1,3 @@
-import { useEffect, useState } from "react";
 import { chatMeetupQuote, chatPhotoQuote, chatThreadQuote } from "#chat/contracts";
 import { celebrationMilestoneLabel, chatQuoteExcerptLength } from "@folkstead/contracts/chat";
 import type { ChatMessage } from "@folkstead/contracts/chat";
@@ -19,30 +18,12 @@ function sameDay(left: Date, right: Date) {
   return left.toDateString() === right.toDateString();
 }
 
-/** The date divider that opens a message's local day, or an empty string when it continues the previous day. */
-export function dayDivider(previous: ChatMessage | undefined, message: ChatMessage, now: Date) {
-  const day = new Date(message.createdAt);
-  if (previous && sameDay(new Date(previous.createdAt), day)) return "";
-  if (sameDay(day, now)) return "Today";
-  const yesterday = new Date(now);
-  yesterday.setDate(now.getDate() - 1);
-  if (sameDay(day, yesterday)) return "Yesterday";
-  return new Intl.DateTimeFormat(undefined, { dateStyle: "long" }).format(day);
+/** True when a message is the first of its local day, so a day chip goes above it. */
+export function startsDay(previous: ChatMessage | undefined, message: ChatMessage) {
+  return !previous || !sameDay(new Date(previous.createdAt), new Date(message.createdAt));
 }
 
-/** The current day, refreshed at the next local midnight so Today and Yesterday never go stale. */
-export function useToday() {
-  const [today, setToday] = useState(() => new Date());
-  useEffect(() => {
-    const next = new Date(today);
-    next.setHours(24, 0, 0, 0);
-    const timer = setTimeout(() => setToday(new Date()), Math.max(next.getTime() - Date.now(), 0) + 50);
-    return () => clearTimeout(timer);
-  }, [today]);
-  return today;
-}
-
-/** True when a message continues the previous author's run: no divider, no repeated header. */
+/** True when a message continues the previous one's group: the same sender within five minutes, with nothing between them. */
 export function groupsWithPrevious(previous: ChatMessage | undefined, message: ChatMessage, unreadStart: number | null) {
   if (!previous || previous.removed || message.removed || previous.notice || message.notice || previous.quickInvite || message.quickInvite) return false;
   if (!previous.author || previous.author.id !== message.author?.id) return false;

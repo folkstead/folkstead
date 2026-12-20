@@ -181,3 +181,26 @@ for the [mobile redesign](mobile-redesign.md), Slice 9.
 
 Verify with the `communities-dashboard` journey and at 390px: open the dashboard, choose
 Needs reply, and check that only Reply rows remain and the count matches.
+
+## Chat Band and Bubbles
+
+Checked Virtue Crew's
+[bubble styles](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/client/src/styles.css#L457-L800)
+and [jump button](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/client/src/chat.tsx#L1791)
+at `129cfe1` for the [mobile redesign](mobile-redesign.md), Slice 11.
+
+- **Carried forward:** bubbles with the member's own on the right in a tint, a
+  tight corner that points at the sender, a line above the first unread message,
+  a reader who keeps their place when they scroll up, and a button that says how
+  many messages are new.
+- **Different on purpose:** messages sent close together share one name, time,
+  and avatar, with the avatar beside the last bubble. Polls and shared items are
+  cards outside the bubble. Days are small pills in near time, so only the unread
+  line crosses the timeline. The button is a round arrow with a count, and its
+  words are for assistive technology. The feeds are short tabs in the place bar's
+  band instead of a strip of conversations with previews.
+- **No equivalent found** in Virtue Crew's `chat.tsx` for grouped messages or
+  pins.
+
+Verify with the `chat-conversation` journey and at 390px: scroll up in Community
+Chat, receive a message from a second account, then use the round button.

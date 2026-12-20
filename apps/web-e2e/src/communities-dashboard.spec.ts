@@ -239,7 +239,7 @@ test("retries the whole dashboard once, resumes each feed, and removes links aft
 
     await announcementLink.press("Enter");
     await expect(member).toHaveURL(new RegExp(`/c/${slug}/chat/announcements$`));
-    await expect(member.getByText("New messages", { exact: true })).toBeVisible();
+    await expect(member.getByRole("separator", { name: "New messages", exact: true })).toBeVisible();
     await expect(member.getByText("The focus community has an update.", { exact: true })).toBeVisible();
     await expect.poll(async () => chatReadPositionSchema.parse(await (await member.request.get(announcementFeedPath + "/read")).json()).sequence)
       .toBe(announcement.sequence);
@@ -248,7 +248,7 @@ test("retries the whole dashboard once, resumes each feed, and removes links aft
     await expect(unread.getByRole("link")).toHaveCount(1);
     await chatLink.press("Enter");
     await expect(member).toHaveURL(new RegExp(`/c/${slug}/chat$`));
-    await expect(member.getByText("New messages", { exact: true })).toBeVisible();
+    await expect(member.getByRole("separator", { name: "New messages", exact: true })).toBeVisible();
     await expect(member.getByText("The focus community chat has an update.", { exact: true })).toBeVisible();
     await expect.poll(async () => chatReadPositionSchema.parse(await (await member.request.get(chatFeedPath + "/read")).json()).sequence)
       .toBe(chatMessage.sequence);

@@ -71,6 +71,8 @@ export interface PageTitleHandoff {
   ancestors?: readonly PageAncestor[];
   /** The actions the phone bar shows in the header's place. */
   actions?: readonly PageAction[];
+  /** The actions the place bar shows, for a page whose masthead is not on screen. */
+  placeActions?: readonly PageAction[];
 }
 
 export type PageTitleReporter = (handoff: PageTitleHandoff | undefined) => void;
@@ -95,7 +97,7 @@ export function createPageTitleStore() {
     },
     report: (next: PageTitleHandoff | undefined) => {
       if (current?.title === next?.title && current?.hidden === next?.hidden && current?.plain === next?.plain
-        && current?.back === next?.back && current?.actions === next?.actions && current?.ancestors === next?.ancestors) return;
+        && current?.back === next?.back && current?.actions === next?.actions && current?.placeActions === next?.placeActions && current?.ancestors === next?.ancestors) return;
       current = next;
       for (const listener of listeners) listener();
     },

@@ -499,39 +499,24 @@ sheet scroll and long names truncate.
 
 ### Slice 11: Chat band, bubbles, and composer
 
-- **Status:** in progress
+- **Status:** merged in #403
 - **Depends on:** Slice 2, Slice 3
 - **Parity:** C1, C7
-- **Merge:** after testing
+- **Merge:** on green
 
-Picked for a build from merged Plan PR https://github.com/folkstead/folkstead/pull/385 (0c0b346cedaedfb279a6e3b25c0bb537fc4b6956) on
-Dec 19, 2026.
+Chat opens with one tinted band of place bar and feed tabs, and messages sent close together share one name, time, and avatar. The composer is a pill with a
+round send button, and the round jump button counts every message that arrives while the reader is further up. The
+[UI style guide](../ui-style-guide.md#spacing-and-layout) documents the sizes.
 
-Mockup: [Chat band, bubbles, and composer](mockups/mobile-redesign/11.html)
+Rules:
 
-**Outcome** Chat reads as a conversation, with one compact band above it.
-
-**Changes for members** Each group of messages has one name and one avatar, yours sit on the right, and the feed tabs join the header.
-
-It extends Slice 3's place bar and uses Slice 2's days. The slice covers:
-
-- One band with the place bar, Search Messages as an icon, and the tabs Community, Announcements, and Messages, which keep their full accessible names
-  and appear only for features that are on. Pins stay in a strip under them. The page keeps its hidden `h1`.
-- Bubbles up to 88% wide: others in `card`, yours in `secondary` at the right. The existing five-minute grouping now also puts the avatar on the last
-  bubble and the name and time above the first. Every message keeps its sender and time for assistive technology, and the name still opens the
-  sender's card.
-- Reactions overlap the bubble's lower edge with a full target. Polls, photos, quotes, notices, and Quick Invite cards keep their behavior and take
-  the new card shape.
-- Day chips in near time, and an unread line that reads New, named "New messages".
-- A round jump button, still named "Jump to bottom". A pill composer with add inside it and a round send button that fills when there is something to
-  send. Drafts, replies, attachments, mentions, failed sends, and Enter work as now.
-- Loading older messages, resuming at the first unread, and live updates never shift the reader. Above 620px the feed list stays.
-- Documents: the Chat rules in Cross-Screen Review and Spacing and Layout. Supersede the header and composer in [Community Chat](community-chat.md)
-  Slice 3a, the width, author line, and dividers in its Slice 6, and the type roles in [UI hierarchy](ui-hierarchy.md) Slice 5.
-
-**Verify** Extend `chat.spec.tsx` for grouping across senders, five minutes, midnight, the unread line, removed messages, and notices. Run every
-`chat` journey, `direct-messages`, and `discussion-share`. At 320px a long unbroken word wraps. Scroll up and receive a message from a second account:
-the view holds while the jump count rises.
+- A main page that hides its masthead gives the place bar its icon actions with `PageHeader`'s `placeActions`. A page with a way back uses `actions`.
+- `groupsWithPrevious` alone decides groups. A row takes `grouped` and `last` from it, and every row gives its sender and time to assistive technology.
+- Words, quotes, and photos are `MessageBubble`'s children. Anything with its own controls goes in `cards`, under the bubble, as a `.chat-card` or
+  `.chat-poll`.
+- The reader's place is held on `.chat-message-body`. Whatever comes and goes above the words stays outside it.
+- Arrivals join the timeline whenever it reaches the newest message, also while the reader is further up. Only a window that stops short leaves them out.
+- The feed tabs read their counts from `useFeedUnread`, which shares the navigation badge's request.
 
 ### Slice 12: Announcements, Messages, and message actions
 

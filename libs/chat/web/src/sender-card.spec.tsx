@@ -95,21 +95,21 @@ it("opens a card with the first three shared fields in layout order, the Owner l
   expect(card()).toBeNull();
 });
 
-it("shows the sender's photo on the trigger and the card when they have one, and the initial otherwise", async () => {
+it("shows the sender's photo beside the message and on the card when they have one, and the initial otherwise", async () => {
   const src = "/api/communities/" + community.id + "/members/" + riverId + "/photo?v=0123456789abcdef";
   stubFetch(() => Response.json({ ...profile, photoVersion: "0123456789abcdef" }));
   await render([{ ...message, author: { id: riverId, displayName: "River", photoVersion: "0123456789abcdef" } }]);
-  expect(trigger()?.querySelector(".avatar img")?.getAttribute("src")).toBe(src);
+  expect(container.querySelector(".chat-message-avatar img")?.getAttribute("src")).toBe(src);
   await open();
   expect(card()?.querySelector(".avatar--lg img")?.getAttribute("src")).toBe(src);
   expect(card()?.querySelector(".avatar--lg")?.textContent).toBe("");
 });
 
-it("shows the initial on the trigger and the card without a photo", async () => {
+it("shows the initial beside the message and on the card without a photo", async () => {
   stubFetch(() => Response.json(profile));
   await render([message]);
-  expect(trigger()?.querySelector(".avatar img")).toBeNull();
-  expect(trigger()?.querySelector(".avatar")?.textContent).toBe("R");
+  expect(container.querySelector(".chat-message-avatar img")).toBeNull();
+  expect(container.querySelector(".chat-message-avatar")?.textContent).toBe("R");
   await open();
   expect(card()?.querySelector(".avatar--lg img")).toBeNull();
 });

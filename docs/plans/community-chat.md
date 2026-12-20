@@ -267,7 +267,9 @@ per-feed pin list so the timeline and composer stay available on phones.
 - **Status:** merged in #59
 
 This supersedes the Slice 1 composer labeling and the Slice 3 always-visible pin
-row where they differ.
+row where they differ. [Mobile redesign Slice 11](mobile-redesign.md#slice-11-chat-band-bubbles-and-composer)
+supersedes the phone header, the place of Search Messages on phones, and the
+composer's shape here.
 
 The chat page spent about a third of a phone screen above the first message.
 The timeline and composer now get that space on phones and desktop.
@@ -549,7 +551,9 @@ abuse limits, backup and restore behavior, and support access with the
 - **Status:** merged in #91
 
 This supersedes the Slice 1 inline **Actions** disclosure and the flat, divided
-message rows.
+message rows. [Mobile redesign Slice 11](mobile-redesign.md#slice-11-chat-band-bubbles-and-composer)
+supersedes the bubble width and colors, the author line and time, the dividers,
+and the look of the jump button here.
 
 Virtue Crew was re-inspected at `129cfe19776d396367aba4bea42b42416d7152ee`:
 [timeline dividers and notices](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/client/src/chat.tsx#L1720-L1760)

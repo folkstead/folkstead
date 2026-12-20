@@ -6,19 +6,22 @@ import type { ChatChanges, ChatFeed, ChatMessage, ChatPage } from "@folkstead/co
 import type { CreateChatPoll } from "@folkstead/contracts/chat-poll";
 import { hasAdminPermission } from "@folkstead/contracts/community";
 import type { Community } from "@folkstead/contracts/community";
-import { Avatar, Button, EmptyState, InlineError, PageHeader, Spinner } from "@folkstead/ui/controls";
-import { api, ApiError, communityPath, NoticeContext, openEventStream } from "#platform/web";
+import { Button, ChevronIcon, EmptyState, InlineError, PageHeader, Spinner, UnreadCount } from "@folkstead/ui/controls";
+import { Icon } from "@folkstead/ui/icons";
+import { usePhone } from "@folkstead/ui/media-query";
+import type { PageAction } from "@folkstead/ui/page-title";
+import { api, ApiError, communityPath, formatFullTime, formatNearDay, localZone, NoticeContext, openEventStream, useNow } from "#platform/web";
 import { ChatActionsHint } from "./chat-message";
 import { clientLink, feedUrl } from "./chat-links";
 import { ChatCommunityScope, chatAttachment, chatOutbound, chatReply, chatScopeGeneration, isActiveChatCommunity, MessageText, photoRefusal, releaseAttachment, saveChatAttachment, saveChatDraft, saveChatOutbound, subscribeChatAttempt } from "#messaging/web";
-import { ChatRail, NewMessageLink } from "./chat-rail";
+import { ChatRail, NewMessageLink, shownCount } from "./chat-rail";
 import type { RailSelection } from "./chat-rail";
 import { useChatScroll } from "./chat-scroll";
 import type { ChatDraftPhoto, ChatSendAttempt } from "#messaging/web";
 import { ChatAttachmentCard, ChatMessageRow, ChatNotice } from "./chat-message-row";
 import { PinnedMessages } from "./chat-pins";
 import { ChatComposer, useComposerDraft } from "./chat-composer";
-import { dayDivider, groupsWithPrevious, useToday } from "./thread-messages";
+import { groupsWithPrevious, startsDay } from "./thread-messages";
 import { useThreadSync } from "./use-thread-sync";
 import type { ThreadSyncLinks } from "./use-thread-sync";
 import { useReadPosition } from "./use-read-position";
@@ -58,6 +61,8 @@ export type ThreadSource = {
   placeholder: string;
   /** Takes the composer's place while the member cannot send. */
   composerNotice?: ReactNode;
+  /** Icon actions in the phone's place bar, above the feed tabs. */
+  placeActions?: readonly PageAction[] | undefined;
   /** Everything inside the panel header, including its heading. */
   header: (context: { pinRefresh: number }) => ReactNode;
   /** Opens the live-update subscription and returns a function that closes it. */
@@ -66,6 +71,13 @@ export type ThreadSource = {
   onSendRefused?: (code: string) => void;
 };
 
+/** A day above its first message, in near time, with the whole date as its title. */
+function DayChip({ at }: { at: string }) {
+  const now = useNow();
+  const zone = localZone();
+  const day = formatNearDay(at, zone, now);
+  return <div className="chat-day" role="separator" aria-label={day} title={formatFullTime(at, zone)}>{day}</div>;
+}
 
 type ChatThreadProps = {
   community: Community;
@@ -85,7 +97,6 @@ function ScopedChatThread({ community, source, initial, contextMessageId, naviga
   const key = community.id + ":" + initial.viewerMembershipId + ":" + source.scope;
   const base = source.base;
   const [outbound, setOutboundState] = useState(() => chatOutbound(key));
-  const today = useToday();
   const unreadStart = useRef(initial.firstUnreadSequence);
   const sending = useRef(false);
   const setNotice = useContext(NoticeContext);
@@ -96,7 +107,7 @@ function ScopedChatThread({ community, source, initial, contextMessageId, naviga
   });
   const sync = useThreadSync({ source, initial, contextMessageId, links });
   const { messages, hasOlder, hasNewer, olderPending, cursor, catchupError, pinRefresh, mounted, known } = sync;
-  const { timeline, content, following, follow, followLatest, captureAnchor, jumpToBottom, handlers: scrollHandlers } = useChatScroll({
+  const { timeline, content, following, followLatest, captureAnchor, jumpToBottom, handlers: scrollHandlers } = useChatScroll({
     messages, pending: outbound, contextMessageId, firstUnreadSequence: initial.firstUnreadSequence,
     hasNewer: sync.hasNewerNow, loadNewer: () => sync.loadNewer(),
   });
@@ -104,7 +115,7 @@ function ScopedChatThread({ community, source, initial, contextMessageId, naviga
     base, initial, contextMessageId, messages, currentMessages: sync.currentMessages, timeline, mounted, reads: sync.reads,
   });
   links.current = {
-    captureAnchor, following: () => follow.current, followLatest, timeline: () => timeline.current,
+    captureAnchor, followLatest, timeline: () => timeline.current,
     raiseRead: read.raiseRead, refreshRead: read.refreshRead, advanceRead: read.advanceRead,
   };
   function setOutbound(value: ReturnType<typeof chatOutbound>) {
@@ -243,7 +254,7 @@ function ScopedChatThread({ community, source, initial, contextMessageId, naviga
   const shown = messages.filter((message) => !message.notice || (source.active === "community" && !message.removed));
   const unreadBelow = shown.filter((message) => !message.isOwn && !message.removed && !message.notice && message.sequence > read.readSequence).length;
   return <section className="chat-page" data-change-cursor={cursor} data-thread={source.kind}>
-    <PageHeader eyebrow={community.name} title="Chat" plain />
+    <PageHeader eyebrow={community.name} title="Chat" placeActions={source.placeActions} />
     <div className="chat-workspace">
       <ChatRail community={community} active={source.active} navigate={navigate} />
       <div className="chat-panel panel">
@@ -259,12 +270,14 @@ function ScopedChatThread({ community, source, initial, contextMessageId, naviga
           <div className="chat-messages" ref={content}>
           {hasOlder && <Button variant="quiet" disabled={olderPending} onClick={() => void sync.loadOlder()}>Load earlier messages</Button>}
           {shown.length ? shown.map((message, index) => {
-            const label = dayDivider(shown[index - 1], message, today);
+            const previous = shown[index - 1];
+            const next = shown[index + 1];
+            const unreadAt = contextMessageId ? null : unreadStart.current;
             return <Fragment key={message.id}>
-              {label && <div className="caption chat-date-divider" role="separator" aria-label={label}>{label}</div>}
-              {!contextMessageId && message.sequence === unreadStart.current && <div className="caption chat-unread-divider" role="separator" aria-label="New messages">New messages</div>}
+              {startsDay(previous, message) && <DayChip at={message.createdAt} />}
+              {message.sequence === unreadAt && <div className="chat-unread-divider" role="separator" aria-label="New messages">New</div>}
               {message.notice && message.notice.kind !== "celebration" ? <ChatNotice message={message} slug={community.slug} navigate={navigate} /> : <ChatMessageRow message={message} community={community} source={source} navigate={navigate}
-                highlighted={message.id === contextMessageId} grouped={groupsWithPrevious(shown[index - 1], message, contextMessageId ? null : unreadStart.current)} onReply={() => { composer.setReply(message); document.getElementById(composer.composerId)?.focus({ preventScroll: true }); }}
+                highlighted={message.id === contextMessageId} grouped={groupsWithPrevious(previous, message, unreadAt)} last={!next || !groupsWithPrevious(message, next, unreadAt)} onReply={() => { composer.setReply(message); document.getElementById(composer.composerId)?.focus({ preventScroll: true }); }}
                 onChanged={(changed) => { if (!mounted.current) return; const prior = known.current.get(changed.id); if (!prior || prior.pinRevision !== changed.pinRevision || prior.version !== changed.version || prior.removed !== changed.removed) sync.refreshPins(); sync.updateMessages((current) => {
                   const includesChanged = current.some(({ id }) => id === changed.id);
                   return sync.safeMerge(current, [changed]).filter(({ id }) => includesChanged || id !== changed.id);
@@ -272,16 +285,22 @@ function ScopedChatThread({ community, source, initial, contextMessageId, naviga
             </Fragment>;
           })
             : <EmptyState title="No messages yet" headingLevel={3}>Start the conversation when you’re ready.</EmptyState>}
-          {outbound && <article className="chat-message own-message chat-outbound" aria-busy={outbound.status === "sending"}>
-            <p className="chat-message-meta"><Avatar name={community.membership.displayName} /><span className="author">{community.membership.displayName}</span></p>{outbound.body && <MessageText body={outbound.body} />}
-            {outbound.attachment && <ChatAttachmentCard attachment={outbound.attachment} slug={community.slug} navigate={navigate} />}
+          {outbound && <article className="chat-message own-message chat-outbound" data-last aria-busy={outbound.status === "sending"}>
+            <span className="sr-only">{community.membership.displayName}</span>
+            <div className="chat-message-body">
+              {(outbound.body || outbound.attachment?.kind === "photo") && <div className="chat-bubble">
+                {outbound.attachment?.kind === "photo" && <ChatAttachmentCard attachment={outbound.attachment} slug={community.slug} navigate={navigate} />}
+                {outbound.body && <MessageText body={outbound.body} />}
+              </div>}
+              {outbound.attachment && outbound.attachment.kind !== "photo" && <ChatAttachmentCard attachment={outbound.attachment} slug={community.slug} navigate={navigate} />}
+            </div>
             {outbound.status === "failed" && <div className="row"><InlineError>Failed to send</InlineError><Button variant="secondary" onClick={() => void sendRequest(outbound)}>Retry</Button><Button variant="quiet" onClick={() => { releaseAttachment(outbound.attachment); setOutbound(undefined); }}>Discard</Button></div>}
           </article>}
           </div>
         </div>
         {(!following || hasNewer) && <Button variant="secondary" className="chat-jump" data-testid="chat-jump" aria-label="Jump to bottom"
           aria-description={unreadBelow ? `${unreadBelow} new ${unreadBelow === 1 ? "message" : "messages"}` : undefined} onClick={() => void jumpToBottom()}>
-          Jump to bottom{unreadBelow > 0 && <span className="caption chat-unread-badge" aria-hidden="true">{unreadBelow} new</span>}
+          <ChevronIcon />{unreadBelow > 0 && <UnreadCount>{shownCount(unreadBelow)}</UnreadCount>}
         </Button>}
         </div>
         <ChatActionsHint messages={shown.some((message) => !message.notice)} />
@@ -304,6 +323,8 @@ export function ChatPageView({ community, feed, initial, contextMessageId, navig
 }) {
   const base = chatPath(community.id, feed);
   const title = feed === "community" ? "Community Chat" : "Announcements";
+  const searchUrl = `/c/${encodeURIComponent(community.slug)}/chat/search`;
+  const phone = usePhone();
   const source: ThreadSource = {
     kind: "feed",
     base,
@@ -319,13 +340,12 @@ export function ChatPageView({ community, feed, initial, contextMessageId, navig
     photos: true,
     moderation: true,
     placeholder: "Message as " + community.membership.displayName,
+    placeActions: phone ? [{ label: "Search Messages", icon: "search", link: <a href={searchUrl} onClick={clientLink(navigate)} /> }] : undefined,
     header: ({ pinRefresh }) => <>
       <h2>{title}</h2>
       <PinnedMessages community={community} feed={feed} feedBase={base} navigate={navigate} refresh={pinRefresh} />
       <NewMessageLink community={community} navigate={navigate} />
-      <a className="chat-search-link" href={`/c/${encodeURIComponent(community.slug)}/chat/search`} onClick={clientLink(navigate)} aria-label="Search Messages" title="Search Messages">
-        <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><circle cx="11" cy="11" r="7" /><path d="m20 20-4-4" /></svg>
-      </a>
+      {!phone && <a className="chat-search-link" href={searchUrl} onClick={clientLink(navigate)} aria-label="Search Messages" title="Search Messages"><Icon name="search" /></a>}
     </>,
     connect: ({ wake, opened, failed }) => {
       const events = openEventStream(base + "/events");
