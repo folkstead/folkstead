@@ -79,7 +79,7 @@ export function PrivacyAndAccessPage({ community, chatHistory }: { community: Co
   const { slug } = community;
   return <>
     <PageHeader plain eyebrow={community.name} title="Privacy & Access" />
-    <div className="stack">
+    <div className="stack privacy-access">
       {community.membership.role === "owner" && <NotificationLimit key={community.id} communityId={community.id} name={community.name} />}
       {community.membership.role === "owner" && <DailyCheckInSettings key={`check-ins-${community.id}`} communityId={community.id} />}
       <section className="panel admin-prose">

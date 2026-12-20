@@ -2,7 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { canAdminister } from "@folkstead/contracts/community";
 import type { Community } from "@folkstead/contracts/community";
 import type { MemberDirectory } from "#members/contracts";
-import { Avatar, Chip, PageHeader } from "@folkstead/ui/controls";
+import { Avatar, ChevronIcon, Chip, PageHeader } from "@folkstead/ui/controls";
 import { MemberBadges, memberPhoto } from "#platform/web";
 
 export function MembersPage({ community, directory }: { community: Community; directory: MemberDirectory }) {
@@ -11,15 +11,19 @@ export function MembersPage({ community, directory }: { community: Community; di
     <PageHeader eyebrow={community.name} title="Members">
       {count} {count === 1 ? "member" : "members"}. Shared profile details are visible only when a member chooses to share them.
     </PageHeader>
-    <section className="panel">
-      <ul className="member-list" aria-label="Members">
+    <section className="stack">
+      <ul className="panel member-list" aria-label="Members">
         {directory.members.map((member) => <li key={member.membershipId}>
           <Link to="/c/$slug/members/$membershipId" params={{ slug: community.slug, membershipId: member.membershipId }}>
             <Avatar name={member.displayName} photo={memberPhoto(community.id, member.membershipId, member.photoVersion)} />
             <span className="member-name">{member.displayName}{member.membershipId === directory.viewerMembershipId
-              ? <span className="hint"> (You)</span> : null}<MemberBadges badges={member.badges} /></span>
-            {(member.owner || member.admin) && <Chip tone="accent">{member.owner ? "Owner" : "Admin"}</Chip>}
-            <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m6 3 5 5-5 5" /></svg>
+              ? <span className="hint"> (You)</span> : null}
+              {(member.owner || member.admin || member.badges.length > 0) && <span className="member-row-badges">
+                {(member.owner || member.admin) && <Chip tone="accent">{member.owner ? "Owner" : "Admin"}</Chip>}
+                <MemberBadges badges={member.badges} />
+              </span>}
+            </span>
+            <ChevronIcon />
           </Link>
         </li>)}
       </ul>

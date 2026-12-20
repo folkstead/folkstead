@@ -45,6 +45,9 @@ for its action. Keep existing
 `/c/:slug/conversations` page and thread URLs and `/threads` API paths so
 bookmarks, sign-in returns, and existing data continue to work.
 
+The page-header action placement is superseded by the tray in
+[Mobile Redesign Slice 14](mobile-redesign.md#slice-14-members-profiles-discussions-and-about).
+
 **Verify** — On desktop and at phone width, open Discussions from navigation
 and Welcome, open an existing topic, start a new one, and reply. Check that
 More shows the current destination and the fixed bar clears the content and

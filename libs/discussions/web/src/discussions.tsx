@@ -14,7 +14,8 @@ import {
   threadSchema,
 } from "#discussions/contracts";
 import type { Reply } from "#discussions/contracts";
-import { Avatar, Button, Chip, EmptyState, Field, InlineError, PageHeader, SectionHeading } from "@folkstead/ui/controls";
+import { Avatar, Button, Chip, EmptyState, Field, InlineError, PageActionButton, PageHeader, SectionHeading } from "@folkstead/ui/controls";
+import { Tray } from "@folkstead/ui/tray";
 import { chatPhotoQuote } from "@folkstead/contracts/chat";
 import { messagePlainText } from "@folkstead/contracts/message-markdown";
 import { api, formatNearPosted, formatNearPostedInline, NearTime, NoticeContext, UpdateNotice, useAction, useCreateOperation, useLivePage, useOlderPages, useRefreshedRead, useRefreshedResource, useUnsaved } from "#platform/web";
@@ -131,8 +132,10 @@ export function ConversationsPage({ community, initial }: {
   const excerpt = (thread: Reply) => messagePlainText(thread.body) || thread.body || (thread.photo ? chatPhotoQuote : "");
   return (
     <>
-      <PageHeader eyebrow={community.name} title="Discussions" actions={hasTopics
-        ? [{ label: "Start a discussion", icon: "plus", link: <a href="#start-discussion" /> }] : undefined}>Ask a question, share an idea, or decide something together.</PageHeader>
+      <PageHeader eyebrow={community.name} title="Discussions">Ask a question, share an idea, or decide something together.</PageHeader>
+      {hasTopics && <Tray label="Start a Discussion" className="discussion-start-tray">
+        <PageActionButton action={{ label: "Start a discussion", icon: "plus", variant: "primary", link: <a href="#start-discussion" /> }} />
+      </Tray>}
       <div className="layout">
         {hasTopics ? <section className="panel discussion-list" aria-labelledby="recent-discussions" aria-busy={more.pending || refreshing}>
           <div className="discussion-list-heading">
@@ -354,14 +357,14 @@ export function ThreadPage({ community, initial }: { community: Community; initi
         <InlineError>{jumping.status.message}</InlineError>
         {saveError("clear")}
       </section>}
-      <section className="panel form-stack" aria-busy={pending || more.pending || jumping.pending}>
+      <section className="form-stack" aria-busy={pending || more.pending || jumping.pending}>
         <SectionHeading><h2 id={repliesHeadingId} tabIndex={-1} ref={repliesHeading}>Replies</h2></SectionHeading>
         {page.items.length ? <ul className="reply-list">
           {page.items.map((reply) => {
             const isOutcome = outcome?.id === reply.id;
             const nameId = "reply-author-" + reply.id;
             return (
-              <li className="post" key={reply.id} id={replyElementId(reply.id)} tabIndex={-1} data-mentions-you={reply.mentionsYou || undefined} data-highlighted={highlighted === replyElementId(reply.id) || undefined}>
+              <li className="panel post" key={reply.id} id={replyElementId(reply.id)} tabIndex={-1} data-mentions-you={reply.mentionsYou || undefined} data-highlighted={highlighted === replyElementId(reply.id) || undefined}>
                 <div className="reply-head">
                   <Author post={reply} nameId={nameId} />
                   {isOutcome && <Chip>Outcome</Chip>}

@@ -131,11 +131,13 @@ test("mobile community navigation stays reachable and reserves content space", a
   await waitForRouteToSettle(page);
   await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
   const barBox = await nav.boundingBox();
+  const trayBox = await page.getByRole("region", { name: "Start a Discussion" }).boundingBox();
   const submitBox = await page.getByRole("button", { name: "Post discussion" }).boundingBox();
-  if (!barBox || !submitBox) throw new Error("Expected the navigation and post button to be visible.");
+  if (!barBox || !trayBox || !submitBox) throw new Error("Expected the navigation, tray, and post button to be visible.");
   expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
   expect(barBox.y + barBox.height).toBe(geometry.viewport);
-  expect(submitBox.y + submitBox.height).toBeLessThanOrEqual(barBox.y);
+  expect(trayBox.y + trayBox.height).toBeLessThanOrEqual(barBox.y);
+  expect(submitBox.y + submitBox.height).toBeLessThanOrEqual(trayBox.y);
 
   // The bottom bar follows the page, so Tab goes through the page before it.
   await home.focus();

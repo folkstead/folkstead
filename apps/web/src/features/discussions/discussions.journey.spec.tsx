@@ -20,7 +20,8 @@ it("presents the topic list as Discussions with community context and clear brow
   const links = (name: string) => Array.from(container.querySelectorAll("a")).filter((link) => link.textContent === name);
   expect(links("Start a discussion")).toHaveLength(1);
   expect(links("Browse discussions")).toHaveLength(1);
-  expect(links("Start a discussion")[0]?.closest(".page-header-actions")).not.toBeNull();
+  expect(links("Start a discussion")[0]?.closest(".tray")).not.toBeNull();
+  expect(container.querySelector<HTMLTimeElement>(".discussion-row time")?.dateTime).toBe("2026-12-12T00:00:00Z");
   expect(container.querySelector(".discussion-form-heading")?.contains(links("Browse discussions")[0] ?? null)).toBe(true);
   expect(container.textContent).not.toContain("Welcome, North at the table.");
 });

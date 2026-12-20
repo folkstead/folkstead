@@ -1,5 +1,11 @@
 /* Imported from styles.css at this block's place in the cascade; see the comment there. */
 /* Shared profile */
+.profile-portrait { flex: none; }
+.profile-portrait > .avatar { width: clamp(56px, 20vw, 88px); height: clamp(56px, 20vw, 88px); font-size: 1.5rem; }
+.profile-actions { margin-block-end: var(--space-4); }
+.profile-actions > .button { border-radius: var(--radius-full); }
+.profile-section { min-width: 0; overflow-wrap: anywhere; }
+.profile-section + .profile-section { border-block-start: 1px solid var(--border); padding-block-start: var(--space-4); }
 .profile-notices { margin-bottom: var(--space-4); }
 .profile-notices:empty { display: none; }
 .profile-badges .chip, .profile-section .profile-facts .chip { max-width: 100%; border-radius: var(--space-3); }

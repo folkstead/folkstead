@@ -209,6 +209,8 @@ it("marks dates shared with selected members and explains the choice once", () =
   expect(container.textContent).toContain("Rae chose who can see dates marked “Shared with selected members.”");
   expect(container.querySelector(".eyebrow")?.textContent).toBe("The Grove");
   expect(container.querySelector(".avatar--lg")?.textContent).toBe("R");
+  expect(container.querySelector(".masthead time")).toBeNull();
+  expect(container.querySelector<HTMLTimeElement>(".profile-details > .panel time")?.dateTime).toBe(birthday.value);
 
   act(() => root.render(<SharedProfile communityId={community.id} membershipId={membershipId} profile={{
     displayName: "Rae", photoVersion: null, isViewer: false, owner: false, badges: [], layout: groupedLayout,

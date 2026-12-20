@@ -218,6 +218,10 @@ test("opts in on one browser, preserves community choices, and turns off device 
   }
   await page.goto("/c/sunday-table-and-the-neighbors-who-bring-their-friends/admin/privacy-and-access");
   const owner = page.getByRole("region", { name: "Notification Detail" });
+  await page.setViewportSize({ width: 320, height: 840 });
+  await page.addStyleTag({ content: "html { font-size: 200%; } body { font-family: Verdana, sans-serif; }" });
+  await expect(owner.getByRole("radio", { name: "Names Community and sender only." })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
   await owner.getByRole("radio", { name: "Names Community and sender only." }).click();
   await expect(owner.getByText("New message from Sam", { exact: true })).toBeVisible();
   await page.goto("/account/notifications");

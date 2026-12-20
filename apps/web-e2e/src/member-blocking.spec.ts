@@ -77,6 +77,8 @@ test("blocking from a member profile works even when Direct Messages is off and 
     await expect(bob.getByRole("link", { name: "(415) 555-0199", exact: true })).toBeVisible();
     await expect(bob.getByRole("link", { name: "alice@example.test", exact: true })).toBeVisible();
 
+    const moreActions = bob.getByRole("button", { name: "More actions", exact: true });
+    await moreActions.click();
     await bob.getByRole("button", { name: "Block", exact: true }).click();
     await expect(bob.getByRole("heading", { name: "Block Alice in Cedar Hall?" })).toBeVisible();
     expect(await bob.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
@@ -84,19 +86,22 @@ test("blocking from a member profile works even when Direct Messages is off and 
     await expect(bob.getByText("Blocked Alice.", { exact: true })).toBeVisible();
     await expect(bob.getByRole("link", { name: "(415) 555-0199", exact: true })).toHaveCount(0);
     await expect(bob.getByRole("link", { name: "alice@example.test", exact: true })).toHaveCount(0);
+    await moreActions.click();
     await expect(bob.getByRole("button", { name: "Unblock", exact: true })).toBeVisible();
 
     // Maple Hall is completely unaffected by the Cedar Hall block.
     await bob.goto(`/c/${maple.slug}/members`);
     await bob.getByRole("link", { name: "Alice Maple" }).click();
     await expect(bob.getByRole("link", { name: "(415) 555-0188", exact: true })).toBeVisible();
-    // Direct Messages is on here, so the phone bar holds Message and Block in its menu.
-    await bob.getByRole("button", { name: "More actions", exact: true }).click();
+    // Message stays with the profile, and Block stays in the phone bar's menu.
+    await expect(bob.locator(".profile-actions").getByRole("button", { name: "Message", exact: true })).toBeVisible();
+    await moreActions.click();
     await expect(bob.getByRole("button", { name: "Block", exact: true })).toBeVisible();
 
     // Back in Cedar Hall: unblocking restores community-wide phone, while Selected Members email stays permanently revoked.
     await bob.goto(`/c/${cedar.slug}/members`);
     await bob.getByRole("link", { name: "Alice" }).click();
+    await moreActions.click();
     await bob.getByRole("button", { name: "Unblock", exact: true }).click();
     await expect(bob.getByText("Unblocked Alice.", { exact: true })).toBeVisible();
     await expect(bob.getByRole("link", { name: "(415) 555-0199", exact: true })).toBeVisible();

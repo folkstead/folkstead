@@ -77,3 +77,4 @@
   .activity-search .field { grid-row: span 3; grid-template-rows: subgrid; row-gap: var(--field-gap); }
   .activity-search > div:last-child { grid-row: 2; }
 }
+.privacy-access { grid-template-columns: minmax(0, 1fr); overflow-wrap: anywhere; }

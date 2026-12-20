@@ -34,6 +34,8 @@ export type PageAction = {
   icon: IconName;
   /** How the button looks in the header. `secondary` unless given. */
   variant?: "primary" | "secondary" | "quiet" | "danger";
+  /** Put this action in the phone's More actions menu even when it is the only action. */
+  inMenu?: boolean;
 } & (
   | { link: BareLink; onSelect?: never }
   | {
