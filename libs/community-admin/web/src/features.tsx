@@ -158,7 +158,7 @@ function FeatureForm({ community, record, mode, ancestorOff, ancestorLocked, nee
   }, [confirming]);
   return <>
     <PageHeader plain eyebrow={community.name} title={record.title}>{record.summary}</PageHeader>
-    <form ref={form} className="panel form-stack" aria-busy={action.pending} data-release-editing={changed || action.pending || undefined} onSubmit={(event) => {
+    <form ref={form} className="form-stack max-w-xl" aria-busy={action.pending} data-release-editing={changed || action.pending || undefined} onSubmit={(event) => {
       event.preventDefault();
       if (!draft || !changed) return;
       if (draft.value === "off" && asksFirst) setConfirming(true);
@@ -187,7 +187,7 @@ function FeatureForm({ community, record, mode, ancestorOff, ancestorLocked, nee
           <Button type="button" variant="danger" pending={action.pending} onClick={() => save(draft)}>Turn off {record.title}</Button>
           <Button type="button" variant="quiet" disabled={action.pending} onClick={() => { returnFocus.current = true; setConfirming(false); }}>Cancel</Button>
         </div>
-      </Notice> : <SettingsSave {...action} changed={changed} />}
+      </Notice> : <SettingsSave {...action} tray changed={changed} />}
     </form>
   </>;
 }

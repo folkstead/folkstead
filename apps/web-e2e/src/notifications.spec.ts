@@ -56,6 +56,10 @@ test("saves owner wording and keeps daily check-ins separate on each device at p
   await expect(panel.getByLabel("Second check-in")).toHaveValue("19:45");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
 
+  const enlarged = await page.addStyleTag({ content: "html { font-size: 200%; --font-sans: Verdana, sans-serif; }" });
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+  await enlarged.evaluate((style) => { if (style instanceof Element) style.remove(); });
+
   const second = await browser.newContext();
   try {
     const desktop = await second.newPage();

@@ -15,6 +15,8 @@ test("owners manage community settings without publishing drafts or changing com
   const admin = community + "/admin";
   await page.getByRole("link", { name: "Admin", exact: true }).click();
   const main = page.getByRole("main");
+  await expect(main.getByRole("heading", { name: "Community Settings", level: 2 })).toBeVisible();
+  await expect(main.getByRole("heading", { name: "People and Moderation", level: 2 })).toBeVisible();
   for (const section of ["Community Details", "Appearance", "Privacy & Access", "Members & Invitations", "Profile Fields"]) {
     await expect(main.getByRole("link", { name: section, exact: true })).toBeVisible();
   }
@@ -22,6 +24,7 @@ test("owners manage community settings without publishing drafts or changing com
   await main.getByRole("link", { name: "Appearance", exact: true }).click();
   const frame = page.locator(".community-view");
   const preview = main.getByRole("complementary");
+  await expect(main.getByRole("region", { name: "Save changes" })).toHaveCount(1);
   await expect(frame).toHaveAttribute("data-theme", "clay");
   await expect(preview).toHaveAttribute("data-mode", "light");
   await page.getByRole("radio", { name: "Grove", exact: true }).check();

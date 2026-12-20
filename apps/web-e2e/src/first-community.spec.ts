@@ -37,6 +37,25 @@ test("the sign-in preview groups its detail and recovery keeps its pending actio
   await expect(submit).toBeEnabled();
 });
 
+test("sign-in keeps the password and error visible in a short phone viewport", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 700 });
+  await page.goto("/sign-in");
+  const identifier = page.getByLabel("Email address or username");
+  const password = page.getByLabel("Password", { exact: true });
+  await expect(identifier).toHaveAttribute("autocomplete", "username");
+  await expect(password).toHaveAttribute("autocomplete", "current-password");
+  await identifier.fill("missing-account@example.test");
+  await identifier.press("Tab");
+  await expect(password).toBeFocused();
+  await password.fill("local-e2e-strong-password");
+  await page.setViewportSize({ width: 320, height: 360 });
+  await password.press("Enter");
+  const error = page.getByRole("alert");
+  await expect(error).toBeVisible();
+  await expect(password).toBeInViewport();
+  await expect(error).toBeInViewport();
+});
+
 test("a verified owner invites a member who joins and persists a conversation", async ({ page, browser }) => {
   // A two-session journey through sign-up, joining, Discussions, and sign-in, like the other long journeys.
   test.setTimeout(120_000);

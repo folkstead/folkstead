@@ -2,6 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import type { SelfUsualTimes } from "#usual-times/contracts";
 import { Button, InlineError, PageHeader } from "@folkstead/ui/controls";
+import { Tray } from "@folkstead/ui/tray";
 import { sameUsualTimes, UsualTimesGrid } from "./usual-times-grid";
 import { usualTimesCopy, useSaveUsualTimes } from "./use-usual-times-save";
 
@@ -13,7 +14,7 @@ export function UsualTimesPage({ initial, onSignedOut }: { initial: SelfUsualTim
   return (
     <>
       <PageHeader plain title={usualTimesCopy.title} back={{ label: "Your Communities", link: <Link to="/communities" /> }}>{usualTimesCopy.summary}</PageHeader>
-      <form className="panel form-stack" aria-busy={writes.pending} data-release-editing={changed || writes.pending || undefined} noValidate
+      <form className="form-stack" aria-busy={writes.pending} data-release-editing={changed || writes.pending || undefined} noValidate
         onSubmit={(event) => {
           event.preventDefault();
           if (writes.pending) return;
@@ -27,7 +28,7 @@ export function UsualTimesPage({ initial, onSignedOut }: { initial: SelfUsualTim
         </div>
         <UsualTimesGrid value={draft} onChange={setDraft} disabled={writes.pending} />
         <InlineError>{writes.error}</InlineError>
-        <div className="row"><Button type="submit" disabled={writes.pending}>Save times</Button></div>
+        <Tray label="Save times" className="save-bar"><div className="row justify-end"><Button type="submit" disabled={writes.pending}>Save times</Button></div></Tray>
       </form>
     </>
   );

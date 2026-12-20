@@ -165,6 +165,11 @@ test("owners preview each theme in Light and Dark without changing the page or t
       await expect(preview).toHaveCSS("background-color", colors.background ?? "");
       await expect(preview).toHaveCSS("color", colors.foreground ?? "");
       await expect(preview).toHaveCSS("border-top-color", colors.primary ?? "");
+      await expect(preview.locator(".masthead")).toBeVisible();
+      const month = preview.locator(".calendar-tile-month");
+      await expect(month).toHaveCSS("background-color", colors.primary ?? "");
+      await expect(month).toHaveCSS("color", colors["primary-foreground"] ?? "");
+      await expect(preview.locator(".calendar-tile-day")).toHaveCSS("color", colors.foreground ?? "");
       const filled = preview.locator(".button--primary");
       await expect(filled).toHaveCSS("background-color", colors.primary ?? "");
       await expect(filled).toHaveCSS("color", colors["primary-foreground"] ?? "");

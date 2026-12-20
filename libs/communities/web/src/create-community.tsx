@@ -115,7 +115,7 @@ export function CreateCommunityPage({ onCreated }: { onCreated: () => void }) {
       </div>
       <div className="layout">
         {recovery && file ? (
-          <section className="panel form-stack" aria-busy={pending}>
+          <section className="form-stack min-w-0 wrap-anywhere" aria-busy={pending}>
             <InlineError>{status.message}</InlineError>
             <div className="row spread">
               <Button variant="secondary" disabled={pending} pending={pending && logoAction === "continue"} onClick={() => void run(async () => {
@@ -130,7 +130,7 @@ export function CreateCommunityPage({ onCreated }: { onCreated: () => void }) {
             </div>
           </section>
         ) : stage === 1 ? (
-          <form key="details" className="panel form-stack" data-release-editing={editing || undefined} onSubmit={submitDetails}>
+          <form key="details" className="form-stack min-w-0 wrap-anywhere" data-release-editing={editing || undefined} onSubmit={submitDetails}>
             <Field label="Community name" error={fieldError("name")} controlProps={{ id: "create-name", name: "name", value: data.name.get(), onChange: (event) => data.name.set(event.target.value), required: true, maxLength: 70 }} />
             <Field as="textarea" label="What brings you together?" error={fieldError("purpose")} controlProps={{ name: "purpose", value: data.purpose.get(), onChange: (event) => data.purpose.set(event.target.value), required: true, maxLength: 300 }} />
             <Field label="Your name in this community" hint="This name belongs to this community. Your other profiles stay separate."
@@ -141,7 +141,7 @@ export function CreateCommunityPage({ onCreated }: { onCreated: () => void }) {
             </div>
           </form>
         ) : (
-          <form key="customize" className="panel form-stack" aria-busy={pending} data-release-editing={editing || pending || undefined} onSubmit={create}>
+          <form key="customize" className="form-stack min-w-0 wrap-anywhere" aria-busy={pending} data-release-editing={editing || pending || undefined} onSubmit={create}>
             <Field label="Community logo (optional)" hint={logoHint} error={logoError}
               controlProps={{ type: "file", accept: logoTypes.join(","), disabled: pending, onChange: (event) => {
                 const image = event.target.files?.[0];

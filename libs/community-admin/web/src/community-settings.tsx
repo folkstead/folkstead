@@ -8,6 +8,7 @@ import type { ChatHistoryAccess, Community, CommunityDetails } from "@folkstead/
 import { celebrationSettingsSchema } from "#profile-dates/contracts";
 import type { CelebrationSettings } from "#profile-dates/contracts";
 import { Button, Field, InlineError, PageHeader, SectionHeading } from "@folkstead/ui/controls";
+import { Tray } from "@folkstead/ui/tray";
 import { api, ApiError, communityLogo, CommunityMark, communityPath, jsonPost, NoticeContext, timeZoneChoices, useAction, usableTimeZone } from "#platform/web";
 import { AppearancePreview } from "./appearance-preview";
 import { invalidLogo, logoHint, logoTypes, ThemePicker, uploadCommunityLogo, validLogo } from "#communities/web";
@@ -64,10 +65,15 @@ export function SettingsSaveFeedback({ pending, conflict, reload, status, reload
   </>;
 }
 
-export function SettingsSave({ changed, label = "Save changes", ...action }: ReturnType<typeof useSettingsSave> & { changed: boolean; label?: string }) {
+export function SettingsSave({ changed, label = "Save changes", tray = false, ...action }: ReturnType<typeof useSettingsSave> & {
+  changed: boolean;
+  label?: string;
+  tray?: boolean;
+}) {
+  const submit = <Button type="submit" pending={action.pending} disabled={action.conflict || !changed}>{label}</Button>;
   return <>
     <SettingsSaveFeedback {...action} />
-    <div><Button type="submit" pending={action.pending} disabled={action.conflict || !changed}>{label}</Button></div>
+    {tray ? <Tray label={label} className="save-bar"><div className="row justify-end">{submit}</div></Tray> : <div>{submit}</div>}
   </>;
 }
 
@@ -78,7 +84,7 @@ export function AppearancePage({ community }: { community: Community }) {
   return <>
     <PageHeader plain eyebrow={community.name} title="Appearance">Choose your community’s theme.</PageHeader>
     <div className="layout">
-      <form className="panel form-stack appearance-settings" aria-busy={action.pending} data-release-editing={(!!draft && draft.theme !== draft.expectedTheme) || action.pending || undefined} onSubmit={(event) => {
+      <form className="form-stack appearance-settings" aria-busy={action.pending} data-release-editing={(!!draft && draft.theme !== draft.expectedTheme) || action.pending || undefined} onSubmit={(event) => {
         event.preventDefault();
         if (draft) action.save(draft);
       }}>
@@ -86,7 +92,7 @@ export function AppearancePage({ community }: { community: Community }) {
           setDraft({ expectedTheme: draft?.expectedTheme ?? community.theme, theme: selected });
         }} />
         <p className="hint">Each theme has a light and a dark version. Members see the one that matches their own display mode.</p>
-        <SettingsSave {...action} changed={!!draft && draft.theme !== draft.expectedTheme} />
+        <SettingsSave {...action} tray changed={!!draft && draft.theme !== draft.expectedTheme} />
       </form>
       <AppearancePreview community={community} theme={theme} />
     </div>
@@ -161,7 +167,7 @@ export function MilestoneCelebrationsForm({ community, settings }: { community: 
   const action = useSettingsSave(communityPath(community.id) + "/profile-dates/celebrations", "Milestone celebrations saved.", () => setDraft(undefined), celebrationSettingsSchema, "PUT");
   const changed = !!draft && draft.value !== draft.expected;
   const noFields = settings.fields.length === 0;
-  return <form className="panel form-stack" aria-label="Milestone Celebrations" aria-busy={action.pending} data-release-editing={changed || action.pending || undefined} onSubmit={(event) => {
+  return <form className="form-stack max-w-xl" aria-label="Milestone Celebrations" aria-busy={action.pending} data-release-editing={changed || action.pending || undefined} onSubmit={(event) => {
     event.preventDefault();
     if (draft && changed) action.save({ fieldId: draft.value, expected: { fieldId: draft.expected } });
   }}>
@@ -178,7 +184,7 @@ export function MilestoneCelebrationsForm({ community, settings }: { community: 
     }} />
     {noFields && <p className="hint">Add a full date under Profile Fields to celebrate it.</p>}
     <p>Changing the date clears members’ choices for the old one.</p>
-    <SettingsSave {...action} changed={changed} />
+    <SettingsSave {...action} tray changed={changed} />
   </form>;
 }
 

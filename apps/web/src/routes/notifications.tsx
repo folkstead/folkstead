@@ -11,7 +11,7 @@ const options = [{ value: true, label: "On" }, { value: false, label: "Off" }] a
 
 export function NotificationsPage() {
   const settings = useLoad((signal) => api("/api/notifications", notificationSettingsSchema, { signal }), { key: "account-notifications" });
-  return <div className="account-page">
+  return <div className="account-page notification-page wrap-anywhere">
     <PageHeader plain title="Notifications" back={{ label: "Your Communities", link: <Link to="/communities" /> }}>Choose which alerts reach this device and what they show.</PageHeader>
     <div className="stack">
       {settings.data && <>
@@ -67,7 +67,7 @@ function ChatSounds() {
   }
 
   return (
-    <form className="panel form-stack notification-settings" aria-labelledby="chat-sounds-heading" onSubmit={(event) => event.preventDefault()}>
+    <form className="form-stack notification-settings border-t border-border pt-4" aria-labelledby="chat-sounds-heading" onSubmit={(event) => event.preventDefault()}>
       <SectionHeading><h2 id="chat-sounds-heading">Chat Sounds</h2></SectionHeading>
       <fieldset className="theme-field" aria-describedby={saveError ? `${hintId} ${saveErrorId}` : hintId}>
         <legend>Chat sounds</legend>

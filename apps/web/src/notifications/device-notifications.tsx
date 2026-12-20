@@ -77,7 +77,7 @@ export function DeviceNotifications({ mode, hasCheckIns }: { mode: "available" |
 
   const enabled = current && (current.checkInTimes !== null || Object.values(current.categories).some(Boolean));
 
-  return <section className="panel form-stack" aria-labelledby="notification-device-heading" aria-busy={busy || undefined}>
+  return <section className="form-stack" aria-labelledby="notification-device-heading" aria-busy={busy || undefined}>
     <div className="notification-pair">
       <SectionHeading><h2 id="notification-device-heading">This Device</h2></SectionHeading>
       <div className="notification-status">

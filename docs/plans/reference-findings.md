@@ -184,6 +184,26 @@ for the [mobile redesign](mobile-redesign.md), Slice 9.
 Verify with the `communities-dashboard` journey and at 390px: open the dashboard, choose
 Needs reply, and check that only Reply rows remain and the count matches.
 
+## Admin, account, sign-in, and Help
+
+Compared the Folkstead preview with the flows at `129cfe1` for [Mobile redesign, Slice 16](mobile-redesign.md#slice-16-admin-account-sign-in-and-help).
+
+- [Admin](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/client/src/admin.tsx#L45-L76)
+  groups invitation, member, activity, and report work behind an admin access check. Folkstead groups these in full-row links
+  and keeps community admin and platform staff routes distinct because authority is scoped separately.
+- [Sign-in and invitation enrollment](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/client/src/auth.tsx#L92-L110)
+  put the account identifier before the password and use native autocomplete. Folkstead keeps its email-or-username field,
+  passkey and reset paths, and separate community consent because an account can join several communities.
+- [Help](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/client/src/help.tsx#L45-L71)
+  uses topics, expandable answers, and stable answer links. Folkstead keeps account and community Help routes,
+  with authorized community questions first and direct links that open and focus the answer.
+- The reference admin and account flows have no equivalent of the two-mode community palette sample.
+  Folkstead shows its masthead, calendar tile, and titles in the draft palette within the sample.
+
+At 320px, open Admin, then Appearance, and change the preview palette and mode. The sample changes while the page retains
+its saved palette and mode. Open account Help and community Help with enlarged text and follow an answer link. The answer
+opens and receives focus within the viewport. The browser journeys also exercise staff access and the sign-in and invitation paths.
+
 ## Chat Band and Bubbles
 
 Checked Virtue Crew's

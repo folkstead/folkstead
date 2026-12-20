@@ -144,10 +144,10 @@ export function JoinPage({ token, preview, onJoined, enrollment = false }: {
   const consentError = status.fields.guidelinesAccepted?.[0];
   const ageError = status.fields.ageConfirmed?.[0];
   return (
-    <div className="account-page">
+    <div className="account-page wrap-anywhere">
       <PageHeader plain eyebrow="You’re invited" title={"A seat at " + current.name + "."}>{current.purpose}</PageHeader>
       <div className="layout">
-        <form className="panel form-stack" onSubmit={join} aria-busy={pending} data-release-editing={displayName !== (preview.proposedDisplayName ?? "") || Boolean(username || consent) || pending || undefined}>
+        <form className="form-stack min-w-0" onSubmit={join} aria-busy={pending} data-release-editing={displayName !== (preview.proposedDisplayName ?? "") || Boolean(username || consent) || pending || undefined}>
           {enrollment && <>
             <p>Already have a Folkstead account? <Link to="/sign-in" search={{ next: destination }}>Sign in to join</Link>.</p>
             <Field label="Username" hint="Your sign-in name is private. Use 3–32 letters, numbers, dashes, or underscores." error={status.fields.username?.[0]}

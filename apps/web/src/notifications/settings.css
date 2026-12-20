@@ -1,5 +1,7 @@
-.notification-pair { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
-.notification-status { display: grid; justify-items: end; min-width: 5rem; }
+.notification-pair { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); }
+.notification-status { display: grid; justify-items: end; min-width: 0; max-width: 100%; }
+.notification-page :is(.form-stack, fieldset) { min-width: 0; }
+.notification-page .button { max-width: 100%; }
 .notification-inset, .notification-sample-message { padding: var(--space-3); background: var(--muted); border-radius: var(--radius-md); }
 .notification-community { position: relative; border-top: 1px solid var(--border); padding-block: var(--space-4); }
 .notification-community-name { display: flex; min-width: 0; align-items: center; gap: var(--space-2); overflow-wrap: anywhere; }
