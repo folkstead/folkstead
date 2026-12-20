@@ -383,7 +383,7 @@ then save across communities. Keep individual schedules private.
 
 Members can choose **New message** in an empty Messages inbox. It opens the
 same recipient picker as the pencil. Cancel returns focus to the labelled
-action.
+action once. The pencil stays available for starting another conversation.
 
 Rules:
 

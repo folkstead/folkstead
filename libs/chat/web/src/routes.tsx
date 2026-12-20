@@ -65,7 +65,14 @@ export function chatRoutes(community: CommunityParent) {
       const appRouter = useRouter<OwnRouter<typeof directMessages>>();
       const current = directMessages.useRouteContext<OwnRouter<typeof directMessages>>().community;
       return <DirectMessagesPage community={current} navigate={(url) => appRouter.history.push(url)}
-        startFromEmpty={(url) => appRouter.history.push(url, { emptyMessagesCommunity: current.id })} />;
+        startFromEmpty={(url) => appRouter.history.push(url, { emptyMessagesOrigin: { communityId: current.id, stage: "picker" } })}
+        clearReturnFocus={() => {
+          const { href, state } = appRouter.history.location;
+          if (state.emptyMessagesOrigin?.stage !== "return" || state.emptyMessagesOrigin.communityId !== current.id) return;
+          const nextState = { ...state };
+          delete nextState.emptyMessagesOrigin;
+          appRouter.history.replace(href, nextState);
+        }} />;
     },
   });
 
@@ -81,7 +88,8 @@ export function chatRoutes(community: CommunityParent) {
       const appRouter = useRouter<OwnRouter<typeof newDirectMessage>>();
       const current = newDirectMessage.useRouteContext<OwnRouter<typeof newDirectMessage>>().community;
       return <NewMessagePage community={current} directory={newDirectMessage.useLoaderData<OwnRouter<typeof newDirectMessage>>()}
-        navigate={(url) => appRouter.history.push(url)} cancelFromEmpty={(url) => appRouter.history.replace(url, { emptyMessagesCommunity: current.id })} />;
+        navigate={(url) => appRouter.history.push(url)}
+        cancelFromEmpty={(url) => appRouter.history.replace(url, { emptyMessagesOrigin: { communityId: current.id, stage: "return" } })} />;
     },
   });
 
