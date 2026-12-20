@@ -247,6 +247,8 @@ export function QuickInviteForm({ community, latest, refresh, refreshError = "" 
   const now = useInviteTime(latest ? [latest] : []);
   const params = { slug: community.slug };
   const { online } = draft;
+  const start = new Date(joinStart(draft));
+  const selectedStart = Number.isFinite(start.getTime()) ? start.toISOString() : undefined;
   const isClosed = latest && (!latest.isOrganizer || latest.status !== "active" || Date.parse(latest.startAt) <= now);
   const edited = !sameDraft(draft, base.draft);
   useUnsaved(edited || action.uncertain, action.pending);
@@ -263,7 +265,6 @@ export function QuickInviteForm({ community, latest, refresh, refreshError = "" 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (action.pending || action.uncertain) return;
-    const start = new Date(joinStart(draft));
     if (!quickInviteTimeAllowed(start.getTime(), Date.now())) {
       setStartError("Choose a start time in the next 24 hours.");
       form.current?.querySelector<HTMLElement>('[name="time"]')?.focus();
@@ -318,7 +319,12 @@ export function QuickInviteForm({ community, latest, refresh, refreshError = "" 
         <InlineError>{action.status.message}</InlineError>
         <InlineError>{refreshError}</InlineError>
         <div className="meetup-tray-row">
-          <p className="meetup-tray-summary">{online ? "Online" : "In person"}</p>
+          <p className="meetup-tray-summary">
+            {selectedStart
+              ? <strong><time dateTime={selectedStart}>{formatMeetupStart(selectedStart)}</time></strong>
+              : <strong>Choose a start time</strong>}
+            <span className="meta">{online ? "Online" : "In person"}</span>
+          </p>
           {action.uncertain
             ? <Button type="button" disabled={action.pending} pending={action.pending} onClick={() => void action.retry()}>Retry save</Button>
             : <Button type="submit" disabled={action.pending} pending={action.pending}>{latest ? "Save changes" : "Post invite"}</Button>}

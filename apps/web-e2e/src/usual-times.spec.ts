@@ -111,16 +111,18 @@ test("a first RSVP offers a reminder line, and times saved on the account page p
   await reminder.getByRole("link", { name: "Set usual times", exact: true }).click();
   await expect(alice).toHaveURL(/\/account\/usual-times$/);
   await expect(alice.getByRole("heading", { name: title, level: 1 })).toBeVisible();
-  await expect(alice.getByText("These times apply in every community you belong to.", { exact: true })).toBeVisible();
-  await expect(alice.getByText("Organizers see how many members a time suits, never who.", { exact: true })).toBeVisible();
+  await expect(alice.getByText("These times apply in all your communities. Organizers see how many members a time suits, never who.", { exact: true })).toBeVisible();
 
-  await expect(alice.getByText("If an organizer moves a meetup to another time on the same day, your Yes stays when these times cover it. Others may guess you’re free then.", { exact: true })).toBeVisible();
+  await expect(alice.getByText("Your Yes stays if a meetup moves to a usual time that same day. Others may guess you’re free then.", { exact: true })).toBeVisible();
 
   const monday = grid(alice).getByRole("button", { name: "Monday, all day", exact: true });
+  const discard = alice.getByRole("button", { name: "Discard", exact: true });
+  await expect(discard).toHaveCount(0);
   await monday.click();
   await expect(pressed(alice)).toHaveCount(3);
-  await monday.click();
+  await discard.click();
   await expect(pressed(alice)).toHaveCount(0);
+  await expect(discard).toHaveCount(0);
   await grid(alice).getByRole("button", { name: "Evening after 5", exact: true }).click();
   await expect(pressed(alice)).toHaveCount(7);
   await grid(alice).getByRole("button", { name: "Monday morning", exact: true }).click();
@@ -130,8 +132,7 @@ test("a first RSVP offers a reminder line, and times saved on the account page p
   await expectUsable(alice);
   await alice.setViewportSize({ width: 320, height: 700 });
   await expectUsable(alice);
-  await expect(alice.getByText("These times apply in every community you belong to.", { exact: true })).toHaveCSS("font-size", "16px");
-  await expect(alice.getByText("Organizers see how many members a time suits, never who.", { exact: true })).toHaveCSS("font-size", "16px");
+  await expect(alice.getByText("These times apply in all your communities. Organizers see how many members a time suits, never who.", { exact: true })).toHaveCSS("font-size", "16px");
   await expect(monday).toHaveCSS("font-size", "14px");
   await alice.setViewportSize(phone);
 

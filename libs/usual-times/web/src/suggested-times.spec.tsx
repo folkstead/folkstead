@@ -79,7 +79,7 @@ describe("SuggestedTimes", () => {
     const group = container.querySelector("[role=group]");
     expect(group?.getAttribute("aria-label")).toBe("Suggested times");
     expect(group?.querySelector("h3")?.textContent).toBe("Suggested times");
-    expect(group?.textContent).toContain("From the usual times 2 of 3 members have shared.");
+    expect(group?.textContent).toContain("2 of 3 members shared their usual times.");
     const rows = [...container.querySelectorAll("li")].map((row) => row.textContent);
     expect(rows).toEqual(["Thursday evening Suits 2 of 2", "Monday morning Suits 1 of 2"]);
     expect(button("Add Thursday evening").classList.contains("suggested-card")).toBe(true);

@@ -13,7 +13,7 @@ export function WhosComing({ meetup, namesOn }: { meetup: MeetupDetail; namesOn:
     <SectionHeading><h2>Who’s Coming</h2></SectionHeading>
     <div className="panel meetup-coming">
       <div className="meetup-tally">
-        {total > 0 && <div className="meetup-ratio-bar" aria-hidden="true">
+        {total > 0 && (awaiting !== null || total > 1) && <div className="meetup-ratio-bar" aria-hidden="true">
           {(["yes", "maybe", "no"] as const).map((answer) => counts[answer] > 0
             && <span key={answer} className={"meetup-ratio-" + answer} style={{ width: `${(counts[answer] / total) * 100}%` }} />)}
         </div>}
@@ -21,6 +21,7 @@ export function WhosComing({ meetup, namesOn }: { meetup: MeetupDetail; namesOn:
           <strong>{counts.yes}</strong> going · <strong>{counts.maybe}</strong> maybe · <strong>{counts.no}</strong> can’t
           {awaiting !== null && <> · {awaiting} {awaiting === 1 ? "hasn’t" : "haven’t"} replied</>}
         </p>
+        {namesOn && people.length < counts.yes + counts.maybe && <p className="hint">The counts include replies from people whose names aren’t shown.</p>}
       </div>
       {people.length > 0 && <ul className="meetup-attendees">{people.map((person, index) => (
         <li key={index} data-viewer={person.isViewer}>

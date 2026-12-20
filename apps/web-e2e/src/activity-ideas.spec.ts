@@ -92,7 +92,7 @@ test("a phone member organizes an activity idea and the desktop author sees the 
     await expect(page.getByRole("region", { name: "Needs Your Reply" }).getByRole("link", { name: new RegExp(title) })).toBeVisible();
     await page.goto(meetupUrl);
     await expect(page.getByRole("link", { name: title, exact: true })).toHaveAttribute("href", ideaUrl);
-    await expect(page.getByRole("region", { name: "Your reply", exact: true })).toContainText("Awaiting your reply");
+    await expect(page.getByRole("region", { name: "Your reply", exact: true })).toContainText("Can you make it?");
 
     await phone.setViewportSize({ width: 320, height: 750 });
     await phone.goto(ideaUrl);
