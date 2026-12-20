@@ -146,10 +146,14 @@ it("delivers the latest material update to private RSVP recipients and dismisses
   expect((await send("PATCH", url, { ...second, expectedVersion: 3 })).status).toBe(200);
   const secondNotice = {
     meetupId: id, title: corrected.title, version: 4, needsReply: true,
-    change: { kind: "updated", fields: ["planning-zone", "duration", "participation", "location"], previousTime: { startAt: "2040-01-15T21:00:00.000Z", planningZone: "America/New_York" } },
+    change: { kind: "updated", fields: ["planning-zone", "duration", "participation", "location"], previousTime: { startAt: "2040-01-15T21:00:00.000Z", planningZone: "America/New_York" }, previousDurationMinutes: 60 },
     currentTime: { startAt: "2040-01-15T21:00:00.000Z", planningZone: "UTC" },
+    currentDurationMinutes: 90,
   };
   expect(await read()).toMatchObject({ changeNotices: [secondNotice] });
+  expect(await read(participant, url)).toHaveProperty("ownChangeNotice", {
+    change: secondNotice.change, currentTime: secondNotice.currentTime, currentDurationMinutes: secondNotice.currentDurationMinutes, needsReply: true,
+  });
   expect((await dismiss(2)).status).toBe(204);
   expect((await first()).status).toBe(200);
   expect((await send("PATCH", url, { ...rescheduled, expectedVersion: 1 })).status).toBe(409);

@@ -245,7 +245,8 @@ test("members propose, reply, confirm, revise and cancel a scoped hybrid meetup"
     await expect(member.getByRole("button", { name: calendarLabel, exact: true })).toHaveCount(0);
     await page.reload();
     await expect(page.getByRole("heading", { name: /Hybrid garden planning/ })).toBeVisible();
-    await expect(page.getByText("Cancelled", { exact: true })).toBeVisible();
+    await expect(page.locator(".masthead").getByText("Cancelled", { exact: true })).toBeVisible();
+    await expect(page.getByRole("region", { name: "Change to this meetup" })).toContainText("This meetup no longer takes replies.");
     await expect(reply).toHaveCount(0);
     await expect(page.getByRole("link", { name: "Join online", exact: true })).toHaveCount(0);
     await page.getByRole("link", { name: "Meetups", exact: true }).click();
