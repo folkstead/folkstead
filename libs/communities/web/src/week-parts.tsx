@@ -1,5 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { Fragment } from "react";
+import { SummaryPhrases } from "@folkstead/ui/summary-phrases";
 import type { CommunitiesDashboard } from "#communities/contracts";
 import { ReplyChip } from "#platform/web";
 import type { AgendaRow, ReplyState } from "#platform/web";
@@ -15,7 +16,7 @@ export function weekCounts(data: CommunitiesDashboard): WeekCounts {
   return { ...weekTotals(data), unread: mergeUnread(data).length };
 }
 
-/** A number and its noun, which stand out and stay on one line. */
+/** A number and its noun, which stand out and stay together when they fit. */
 function Count({ value, one, many }: { value: number; one: string; many: string }) {
   return <b>{value}{"\u00a0"}{value === 1 ? one : many}</b>;
 }
@@ -28,7 +29,7 @@ export function WeekSummary({ counts: { needsReply, upcoming = 0, unread } }: { 
     unread > 0 && <Fragment key="unread">{needsReply + upcoming > 0 ? "unread" : "Unread"} in <Count value={unread} one="community" many="communities" /></Fragment>,
   ].filter((part) => part !== false);
   if (parts.length === 0) return <>You’re all caught up.</>;
-  return <>{parts.map((part, index) => <Fragment key={index}>{index > 0 && " · "}{part}</Fragment>)}</>;
+  return <SummaryPhrases parts={parts} />;
 }
 
 /** One Meetup of Your Week as an agenda row, with its community and the member's reply. */

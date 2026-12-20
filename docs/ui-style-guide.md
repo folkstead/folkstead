@@ -613,7 +613,7 @@ states inside those routes.
 | Meetups, proposal and edit forms, details, Usual Times | Compare the first reply card on Home and Meetups. With no reply card, check that Home emphasizes Next Meetup and Meetups puts the event in the agenda. Keep times easy to compare and saved replies distinct from edits. |
 | Quick Invites, Find a Time, ballots, Activity Ideas, and series dates and reviews | At 320px, check the list’s create action and the form’s submit tray. Choose two full-date ballot rows, save, and reload to see both still selected. Check each series date’s own reply and compare both full dates in a schedule review. |
 | Chat, Announcements, direct message list, picker and thread, Search Messages, My Reports | Tab through the header and conversation list. A long recipient name must leave the search field and its focus ring fully visible. At 320px the feed tabs and their counts stay on one line. |
-| Discussions and topics | Open the topic from anywhere in its row. Start a discussion from the phone tray or the desktop masthead. Check that the tray clears the keyboard, posts and outcomes are readable, and the reply form stays in the page. |
+| Discussions and topics | Open the topic from anywhere in its row. On a phone, open the create sheet from the tray, dismiss it, and check focus and draft recovery. On desktop, use the masthead or empty-state link to the inline form. Check that replies and outcomes are readable and that the composer sits above the phone bar or scrolls in the page while the keyboard is open. |
 | Members, shared profiles, Edit Profile, and Profile Fields | At 320px, check a long name with two badges, then open the profile and check the facts card. Keep date values out of the masthead and preserve consent in the editor. After switching communities, check that the previous name and private drafts are absent. |
 | About and community pages | Read the purpose and guidelines, then follow a page row. Check wrapping and visible focus at phone width. |
 | Admin, Community Details, Appearance, Features and feature details, Navigation, Privacy & Access, Celebrations, Members & Invitations, Profile Fields | Group settings with section labels. Check that a single settings form uses one save tray and that pages with several forms keep each save beside its fields. Toggle both modes in the Appearance sample and verify the surrounding page stays the same. |
@@ -663,7 +663,8 @@ with a bare muted line icon and no tile.
 
 The account button shows the member's initials inside a community and a person
 icon elsewhere, and is always named "Account menu". The menu shows who is
-signed in, Usual Times, Notifications, Sign-in Methods, Help, the staff pages
+signed in, then Profile as the first link inside a community. It also offers
+Usual Times, Notifications, Sign-in Methods, Help, the staff pages
 for staff, Light and Dark, the Debug links in development builds and the hosted
 demo (Local Demo, Local Test Inbox), Sign out, and the version, which is a
 button that opens the changelog at every width. Signed-out pages show the
@@ -697,6 +698,11 @@ their labels to wrap while preserving readable text and usable touch targets.
 
 Mark the current destination with the accent color and an indicator that does
 not change the label's width.
+
+Profile opens the shared profile for the active community membership, including
+when Members Directory is off. Edit Profile, setup, and required-field links
+open the editor directly. Mark the Profile destination current on the shared
+self view.
 
 ## Capitalization
 

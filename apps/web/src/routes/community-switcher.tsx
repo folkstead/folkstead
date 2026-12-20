@@ -22,7 +22,9 @@ const headingId = "community-switcher-heading";
  */
 export function switchDestination(pathname: string, target: Pick<Community, "slug" | "membership" | "features">): { to: TabRoute; params: { slug: string } } {
   const params = { slug: target.slug };
-  const area = areaForPath(/^\/c\/[^/]+\/([^/]+)/.exec(pathname)?.[1] ?? "");
+  const [, , , section = "", ...subpath] = pathname.startsWith("/c/") ? pathname.split("/") : [];
+  const page = [section, ...subpath].join("/");
+  const area = areaForPath(page === "profile" ? "profile/view" : page) ?? areaForPath(section);
   const same = area && enabledAreas(target).some(({ id }) => id === area.id);
   return { to: area && same ? areaWeb[area.id].tab.to : "/c/$slug/home", params };
 }

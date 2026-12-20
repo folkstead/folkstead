@@ -90,21 +90,18 @@ Rules:
 
 ### Slice 2: Wrap short summaries at natural breaks
 
-- **Status:** in progress
+- **Status:** merged in #438
 - **Merge:** on green
 
-Picked for a build from merged Plan PR https://github.com/folkstead/folkstead/pull/431 (8ed25d3d7a550e73805b2a0b8f9de2cd78a77cc7) on 2026-12-20.
+Short summaries on Home, Meetups, Your Communities and Your Week wrap between
+phrases. The browser journeys check the layout at 320px, 390px and desktop
+widths with standard and enlarged text.
 
-**Outcome** Let Home, Meetups and the shared `WeekSummary` break between
-phrases. Keep a count with its noun, “next” with its day and separators off
-line ends. Shorten a phrase or let it reflow before it can cause overflow.
+Rules:
 
-**Changes for members** The [community summary](../assets/mobile-critique/your-communities.png)
-and the next Meetup read cleanly across lines.
-
-**Verify** Exercise zero, one, several and large totals, long weekdays and
-missing sections on Home, Meetups, Your Communities and Your Week. Compare
-rendered lines at both phone widths and enlarged text. Counts stay identical.
+- Keep counts with their nouns and the next Meetup label with its date when the
+  phrase fits. Omit empty phrases and show dividers only between phrases on
+  the same line. Let a phrase reflow when it is wider than its container.
 
 ### Slice 3: Keep create actions clear of the list
 
@@ -147,36 +144,22 @@ Rules:
 
 ### Slice 5: Open my community profile before editing
 
-- **Status:** in progress
+- **Status:** merged in #441
 - **Merge:** on green
 - **Parity:** D1
 
-Picked for a build from merged Plan PR https://github.com/folkstead/folkstead/pull/431 (8ed25d3d7a550e73805b2a0b8f9de2cd78a77cc7) on 2026-12-20.
+Profile in community navigation and the account menu opens the member’s
+shared view, with an Edit Profile action. It works with the directory off.
 
-**Outcome** Apply decision 3 to Profile in the community navigation and add
-it first among the avatar menu links inside a community. Use a slug-only
-`/c/$slug/profile/view` destination in the tab, menu and sign-in return
-paths. Keep Edit Profile, setup, required field prompts and privacy deep
-links going straight to the editor at `/c/$slug/profile`.
+Rules:
 
-The shell lacks a membership ID. Add `GET /api/communities/:id/profile-view`
-to the guarded profile controller. Resolve the signed-in account’s active
-membership in that community on the server and return its ID with the
-existing `ProfileDatesService.shared` projection for that same member.
-Validate the response and reuse the member page. No directory lookup,
-private editor fetch or client-supplied subject is needed.
-
-**Changes for members** Profile opens the shared view with Edit Profile,
-including when the directory is off. The account menu outside a community
-offers no profile from a guessed membership.
-
-**Verify** Extend member-profile and required-profile unit tests and the
-profile-required, selected-members and community-switcher journeys. Check
-two memberships, directory on and off, a direct editor link and a signed-out
-return. Test the API with a suspended member and an unrelated community.
-Compare the self view with another member’s permitted view. Never expose drafts or
-promise everyone sees a value shared with selected people. Check tab state,
-Back, sign-out and lost access.
+- Use the slug-only `/c/$slug/profile/view` for self-view navigation and
+  sign-in return. Keep Profile current on that view.
+- Resolve the signed-in account’s active community membership on the server
+  and render its existing shared projection. Selected audiences keep their
+  own visibility, and private drafts stay in the editor.
+- Keep Edit Profile, setup, required-field prompts and privacy deep links
+  going directly to the editor at `/c/$slug/profile`.
 
 ### Slice 6: Keep account navigation in context
 
@@ -305,25 +288,23 @@ correct name visibility and no reopened sheet.
 
 ### Slice 11: Give Discussions one place to write
 
-- **Status:** in progress
+- **Status:** merged in #440
 - **Merge:** on green
 
-Picked for a build from merged Plan PR https://github.com/folkstead/folkstead/pull/431 (8ed25d3d7a550e73805b2a0b8f9de2cd78a77cc7) on 2026-12-20.
+The phone Discussions list opens its existing create form in a sheet.
+Threads have one reply composer, lighter divided replies and a distinct
+outcome. Share in Community Chat is a quieter action.
 
-**Outcome** Under decision 1, the phone [list](../assets/mobile-critique/discussions.png)
-opens its existing form in a sheet. Keep the desktop entry and an obvious
-empty-list action. In a [thread](../assets/mobile-critique/discussion.png),
-keep one reply composer within reach above the phone bar. Use lighter divided
-replies, keep outcomes distinct and make Share secondary where Chat is on.
+Rules:
 
-**Changes for members** Starting a topic shows one submit button. Members
-can reply without scrolling past every post.
-
-**Verify** Cover empty and populated lists, dismissal and focus return,
-draft recovery, photos, mentions, upload failure, retry and live arrivals.
-Use discussion-outcome and discussion-share to check deep links, paging,
-marking and replacing outcomes, and Chat off. With the keyboard open, keep
-the last reply, errors and submit reachable. Clear drafts on loss of access.
+- Keep one create form and one submit button. On desktop, link to the inline
+  form from the page heading or empty state. On a phone, use a full-width
+  tray button, restore focus on dismissal and preserve the draft.
+- Keep the reply composer above the measured phone bar and let it enter page
+  flow while the keyboard is open. Keep photos, mentions and inline retry
+  with the draft.
+- Show the share action only when Community Chat is available. Preserve
+  outcome paging, marking and replacement.
 
 ### Slice 12: Make scheduling forms easier to check
 

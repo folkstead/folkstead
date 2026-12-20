@@ -3,12 +3,27 @@ import { hasFeature } from "@folkstead/contracts/features";
 import type { Community } from "@folkstead/contracts/community";
 import type { MeetupDetail, MeetupReplyPriority } from "@folkstead/contracts/meetup";
 import { SectionHeading } from "@folkstead/ui/controls";
-import { formatCountdown, formatNearStart, localZone, NearTime } from "#platform/web";
+import { SummaryPhrases } from "@folkstead/ui/summary-phrases";
+import { formatCountdown, formatNearStart, localZone, NearTime, useNow } from "#platform/web";
 import { newTimeLabel } from "./meetup-time";
 import { ReplyControl } from "./reply-control";
 import type { ReplyMeetup } from "./reply-control";
 
-export const startWithCountdown = (...at: Parameters<typeof formatNearStart>) => [formatNearStart(...at), formatCountdown(...at)].filter(Boolean).join(" · ");
+export function MeetupStartSummary({ at, durationMinutes, modeLabel, location }: {
+  at: string;
+  durationMinutes?: number | undefined;
+  modeLabel?: string | undefined;
+  location?: string | null | undefined;
+}) {
+  const countdown = formatCountdown(at, localZone(), useNow());
+  return <SummaryPhrases parts={[
+    <NearTime at={at} format={formatNearStart} />,
+    countdown && <span className="meetup-start-countdown">{countdown}</span>,
+    durationMinutes !== undefined && `${durationMinutes} min`,
+    modeLabel,
+    location,
+  ]} />;
+}
 
 function replyTarget(entry: MeetupReplyPriority): ReplyMeetup | undefined {
   const { id, mode, proposalRevision, ownRsvp, ownAttendanceShown } = entry;
@@ -50,9 +65,8 @@ export function NeedsReplyFeature({ community, entry, saved, headingId, count, h
       <div className="stack-tight">
         <SectionHeading count={count ? { value: count, label: `${count} ${count === 1 ? "proposal" : "proposals"}` } : undefined}><h2 id={headingId}>Needs Your Reply</h2></SectionHeading>
         <h3 className="featured-title"><Link to="/c/$slug/meetups/$meetupId" params={{ slug: community.slug, meetupId: id }}>{title}</Link></h3>
-        <p className="hint"><NearTime at={startAt} format={startWithCountdown} />
-          {durationMinutes !== undefined && ` · ${durationMinutes} min`}
-          {modeLabel && ` · ${modeLabel}`}{location && ` · ${location}`}
+        <p className="hint">
+          <MeetupStartSummary at={startAt} durationMinutes={durationMinutes} modeLabel={modeLabel} location={location} />
         </p>
         {organizerDisplayName && <p className="hint">Organized by {organizerDisplayName}</p>}
         {(newTime || needsReplyAgain) && <p className="hint">{[newTime && newTimeLabel, needsReplyAgain && "Reply again"].filter(Boolean).join(" · ")}</p>}

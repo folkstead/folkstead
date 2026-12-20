@@ -35,7 +35,14 @@ const moreTabs = () => texts("#community-more a");
 const withHelp = (tabs: string[]) => [...tabs, "Help"];
 
 function mockCommunity(unread?: Handler, extra: Handler = () => Response.json({})) {
-  return mockApi((path, options) => path === "/api/communities/" + first.slug ? Response.json(first) : extra(path, options), unread);
+  return mockApi((path, options) => {
+    if (path === "/api/communities/" + first.slug) return Response.json(first);
+    if (path === "/api/communities/" + first.id + "/profile-view") return Response.json({
+      membershipId: "10000000-0000-4000-8000-000000000002",
+      profile: { displayName: first.membership.displayName, isViewer: true, photoVersion: null, owner: true, badges: [], fields: [], layout: { sections: [] } },
+    });
+    return extra(path, options);
+  }, unread);
 }
 
 describe("the tab bars", () => {
@@ -113,7 +120,7 @@ describe("the tab bars", () => {
 
   it("open More as a sheet that marks the page, closes on navigation and Escape, and gives focus back", async () => {
     mockCommunity();
-    const app = await visitAreas(communityAreas, "/c/sunday-table/profile");
+    const app = await visitAreas(communityAreas, "/c/sunday-table/profile/view");
     const sheet = () => container.querySelector<HTMLDialogElement>("dialog#community-more");
     const openMore = () => interact(() => button("More")?.click());
     await openMore();
@@ -138,15 +145,18 @@ describe("the tab bars", () => {
     expect(sheet()).toBeNull();
   });
 
-  it("mark Home only on its own page, and More for a page under it", async () => {
+  it("mark Home and Profile on their own pages, and More when Profile is in the sheet", async () => {
     mockCommunity();
     const app = await visitAreas(communityAreas, "/c/sunday-table/home");
     const marked = (selector: string) => texts(selector + '[data-status="active"]');
     expect(marked('nav[aria-label="Community"] a')).toEqual(["Home"]);
     expect(button("More")?.getAttribute("data-status")).toBeNull();
-    await interact(() => app.history.push("/c/sunday-table/profile"));
+    await interact(() => app.history.push("/c/sunday-table/profile/view"));
     expect(marked('nav[aria-label="Community"] a')).toEqual(["Profile"]);
     expect(button("More")?.getAttribute("data-status")).toBe("active");
+    await interact(() => app.history.push("/c/sunday-table/profile"));
+    expect(marked('nav[aria-label="Community"] a')).toEqual([]);
+    expect(button("More")?.getAttribute("data-status")).toBeNull();
     await interact(() => app.history.push("/c/sunday-table/meetups"));
     expect(button("More")?.getAttribute("data-status")).toBeNull();
   });

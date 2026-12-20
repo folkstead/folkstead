@@ -13,7 +13,7 @@ const tabs = [
   { label: "Meetups", path: "meetups" },
   { label: "Chat", path: "chat" },
   { label: "Discussions", path: "conversations" },
-  { label: "Profile", path: "profile" },
+  { label: "Profile", path: "profile/view" },
   { label: "Help", path: "help" },
 ] as const;
 

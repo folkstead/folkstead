@@ -9,7 +9,7 @@ import { createCommunityWithApi, inviteWithApi, joinWithApi, signUp, waitForAnim
 
 /** The pages with nothing above them. Every other page must name its parent, so one added later without a parent fails here. */
 const placePages = [
-  "/c/$slug/home", "/c/$slug/meetups", "/c/$slug/conversations", "/c/$slug/members", "/c/$slug/profile", "/c/$slug/admin",
+  "/c/$slug/home", "/c/$slug/meetups", "/c/$slug/conversations", "/c/$slug/members", "/c/$slug/profile", "/c/$slug/profile/view", "/c/$slug/admin",
   // Chat's feeds share the place bar above Chat's own header.
   "/c/$slug/chat", "/c/$slug/chat/announcements", "/c/$slug/chat/messages",
 ];

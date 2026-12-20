@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { expectSummaryLayout } from "./summary-layout.js";
 import { expect, test, type Locator, type Page, type Route } from "@playwright/test";
 import { chatMessageSchema, chatReadPositionSchema } from "../../../libs/contracts/src/chat.js";
 import { communitiesSchema } from "../../../libs/contracts/src/community.js";
@@ -314,7 +315,13 @@ test("keeps the time gutter aligned and nothing sideways with long names, filter
     const unread = member.getByRole("region", { name: "Unread", exact: true });
     const rows = week.getByRole("link");
     await expect(rows).toHaveCount(2);
-    await expect(member.getByText("1 proposal needs your reply · 1 meetup coming up · unread in 1 community", { exact: true })).toBeVisible();
+    const phrases = ["1 proposal needs your reply", "1 meetup coming up", "unread in 1 community"];
+    await expectSummaryLayout(member, member.locator(".week-summary .summary-phrases"), phrases);
+    await member.goto("/communities");
+    await expectSummaryLayout(member, member.locator(".week-summary .summary-phrases"), phrases);
+    await member.setViewportSize({ width: 320, height: 700 });
+    await member.goto(dashboardPath);
+    await expect(rows).toHaveCount(2);
     const fits = () => member.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
     const gutters = async () => new Set(await rows.locator(".item-title").evaluateAll((titles) => titles.map((title) => title.getBoundingClientRect().x)));
     expect(await gutters()).toHaveProperty("size", 1);
