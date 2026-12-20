@@ -56,7 +56,7 @@ export function TopBar({ session, current, titles }: BarProps & { titles: PageTi
 
 function Account({ session, current }: { session: AccountSession; current: Community | undefined }) {
   return <nav className="topbar-actions account-nav" aria-label="Account">
-    <AccountMenu key={session.id} email={session.email} accountId={session.id} name={current?.membership.displayName} />
+    <AccountMenu key={session.id} email={session.email} accountId={session.id} name={current?.membership.displayName} slug={current?.slug} />
   </nav>;
 }
 

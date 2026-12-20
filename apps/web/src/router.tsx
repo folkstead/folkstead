@@ -11,7 +11,7 @@ import { invitationPreviewSchema } from "#invitations/contracts";
 import { staffSessionSchema } from "@folkstead/contracts/chat-reports";
 import { Toast } from "@folkstead/ui/controls";
 import { PageReturnContext, PageTitleContext, StickyHeightContext, createPageTitleStore } from "@folkstead/ui/page-title";
-import { accessDenied, accountStorageKey, api, ApiError, communityPath, forgetAccount, launchSlug, onDemand, rememberedCommunityId, rememberLastCommunity, PageUnavailable, RouteFailure, NoticeContext, sessionSchema, useNotice, idSearch, routeResourceError } from "#platform/web";
+import { accessDenied, AccountSettingsOriginContext, accountStorageKey, api, ApiError, communityPath, forgetAccount, launchSlug, onDemand, rememberedCommunityId, rememberLastCommunity, PageUnavailable, RouteFailure, NoticeContext, sessionSchema, useNotice, idSearch, routeResourceError } from "#platform/web";
 import type { AccountSession } from "#platform/web";
 import { communityAdminRoute, communityAdminRoutes, legacyCommunityAdminRoutes } from "#community-admin/web/shell";
 import { attendancePrivacy, dashboardReply, meetupRoutes } from "#meetups/web/shell";
@@ -31,6 +31,7 @@ import { AuthPage, PasswordResetNotice } from "./routes/auth";
 import { loadSignInSettings, SignInSettings, verifyEmailFragment } from "./routes/sign-in-settings";
 import { CommunityFrame } from "./routes/community-frame";
 import { useSetupReturn } from "./setup/setup-return";
+import { useAccountSettingsReturn } from "./routes/account-settings-return";
 import { useCommunityActivity } from "./routes/community-activity";
 import { discussionRoutes } from "#discussions/web/shell";
 import { DevDemoPage } from "./routes/dev-demo";
@@ -80,7 +81,8 @@ function Shell() {
   }, [accountId]);
   const scrolled = useScrolled();
   const titleStore = useMemo(createPageTitleStore, [pathname, session?.id, currentCommunity?.id]);
-  const setupReturn = useSetupReturn();
+  const accountSettings = useAccountSettingsReturn(accountId, currentCommunity, titleStore);
+  const setupReturn = useSetupReturn(accountSettings.settings);
   useEffect(() => {
     if (!signedIn && pathname === "/sign-in") clearChatDrafts();
     // A tab that opens Sign in or Sign up while signed out acts as whoever signs in next.
@@ -98,7 +100,11 @@ function Shell() {
     document.addEventListener("pointerdown", markInteracted, true);
     document.addEventListener("keydown", markInteracted, true);
     const unsubscribe = router.subscribe("onRendered", ({ pathChanged }) => {
-      if (!pathChanged || !interacted) return;
+      if (!pathChanged) return;
+      // A title can include a private community display name. Clear it even when focus announces the next page.
+      window.clearTimeout(announceTimer);
+      setAnnouncement("");
+      if (!interacted) return;
       const title = mainRef.current?.querySelector("h1");
       if (!title) return;
       if (document.activeElement === document.body) {
@@ -106,9 +112,7 @@ function Shell() {
         title.focus({ preventScroll: true });
         return;
       }
-      // Clear first so a repeated title is announced again.
       const text = title.textContent ?? "";
-      setAnnouncement("");
       announceTimer = window.setTimeout(() => setAnnouncement(text), 50);
     });
     return () => {
@@ -126,27 +130,29 @@ function Shell() {
   return (
     <NoticeContext.Provider value={setNotice}>
       <PageTitleContext.Provider value={titleStore.report}>
-        <div className="shell" ref={shellRef} data-scrolled={scrolled ? "" : undefined}>
-          {accountWork.map(({ id, Work }) => <Work key={id} account={session && accountStorageKey(session)} />)}
-          <a className="skip-link" href="#main" onClick={(event) => {
-            event.preventDefault();
-            // The page title, not <main>, so the next Tab reaches the page content and skips the community tabs.
-            (mainRef.current?.querySelector("h1") ?? mainRef.current)?.focus();
-          }}>Skip to content</a>
-          <TopBar session={session} current={currentCommunity} titles={titleStore} />
-          <RouteProgress />
-          <main id="main" tabIndex={-1} ref={mainRef} aria-busy={pending || undefined}>
-            {session?.passwordResetNotice && <PasswordResetNotice key={session.passwordResetNotice} noticeId={session.passwordResetNotice} />}
-            <CommunityTabsRefContext.Provider value={tabsRef}>
-              <StickyHeightContext.Provider value={stickyHeight}>
-                <PageReturnContext.Provider value={setupReturn}><Outlet /></PageReturnContext.Provider>
-              </StickyHeightContext.Provider>
-            </CommunityTabsRefContext.Provider>
-          </main>
-          <p className="sr-only" role="status">{announcement}</p>
-          <Toast>{notice}</Toast>
-          <ReleaseUpdate version={import.meta.env.VITE_FOLKSTEAD_APP_VERSION} />
-        </div>
+        <AccountSettingsOriginContext.Provider value={accountSettings.launch}>
+          <div className="shell" ref={shellRef} data-scrolled={scrolled ? "" : undefined}>
+            {accountWork.map(({ id, Work }) => <Work key={id} account={session && accountStorageKey(session)} />)}
+            <a className="skip-link" href="#main" onClick={(event) => {
+              event.preventDefault();
+              // The page title, not <main>, so the next Tab reaches the page content and skips the community tabs.
+              (mainRef.current?.querySelector("h1") ?? mainRef.current)?.focus();
+            }}>Skip to content</a>
+            <TopBar session={session} current={currentCommunity} titles={titleStore} />
+            <RouteProgress />
+            <main id="main" tabIndex={-1} ref={mainRef} aria-busy={pending || undefined}>
+              {session?.passwordResetNotice && <PasswordResetNotice key={session.passwordResetNotice} noticeId={session.passwordResetNotice} />}
+              <CommunityTabsRefContext.Provider value={tabsRef}>
+                <StickyHeightContext.Provider value={stickyHeight}>
+                  <PageReturnContext.Provider value={accountSettings.back ?? setupReturn}><Outlet /></PageReturnContext.Provider>
+                </StickyHeightContext.Provider>
+              </CommunityTabsRefContext.Provider>
+            </main>
+            <p className="sr-only" role="status">{announcement}</p>
+            <Toast>{notice}</Toast>
+            <ReleaseUpdate version={import.meta.env.VITE_FOLKSTEAD_APP_VERSION} />
+          </div>
+        </AccountSettingsOriginContext.Provider>
       </PageTitleContext.Provider>
     </NoticeContext.Provider>
   );
@@ -343,9 +349,13 @@ const community = createRoute({
   path: "/c/$slug",
   context: () => ({ verifiedCommunity: verifiedPage<CommunityView>() }),
   beforeLoad: async ({ params, location, abortController, context, preload }) => {
-    const reused = context.verifiedCommunity.reuse(location, preload);
+    const returning = location.state.returningToCommunity === true;
+    const reused = returning ? undefined : context.verifiedCommunity.reuse(location, preload);
     if (reused) return { community: reused };
-    const current = await api(communityPath(params.slug), communityViewSchema, { signal: abortController.signal, cache: "no-store" }).catch(routeResourceError);
+    const current = await api(communityPath(params.slug), communityViewSchema, { signal: abortController.signal, cache: "no-store" }).catch((error: unknown) => {
+      if (returning && accessDenied(error)) redirect({ to: "/communities", replace: true, throw: true });
+      return routeResourceError(error);
+    });
     context.verifiedCommunity.remember(location, preload, current);
     // The frame's and Home's parts for the enabled areas start downloading while the page loads.
     startAreaParts(current);

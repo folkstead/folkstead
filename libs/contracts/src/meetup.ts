@@ -185,6 +185,22 @@ export const meetupSummarySchema = z.object({
   seriesId: z.uuid().optional(),
 });
 
+const noticeTimeSchema = z.strictObject({ startAt: z.iso.datetime(), planningZone: planningZoneSchema });
+const meetupChangeFieldSchema = z.enum(["start", "planning-zone", "duration", "participation", "location", "meeting-link", "arrival-note"]);
+export const meetupNoticeChangeSchema = z.discriminatedUnion("kind", [
+  z.strictObject({ kind: z.literal("cancelled") }),
+  z.strictObject({
+    kind: z.literal("updated"), fields: z.array(meetupChangeFieldSchema).min(1), previousTime: noticeTimeSchema.nullable(),
+    previousDurationMinutes: durationSchema.optional(),
+    /** The recipient's own Yes carried over to the new time. Only the recipient ever receives it. */
+    replyCarried: z.literal(true).optional(),
+  }),
+]);
+const ownMeetupChangeNoticeSchema = z.strictObject({
+  change: meetupNoticeChangeSchema, currentTime: noticeTimeSchema.nullable(),
+  currentDurationMinutes: durationSchema.optional(), needsReply: z.boolean(),
+});
+
 export const meetupDetailSchema = meetupSummarySchema.extend({
   id: meetupActionTargetSchema,
   canCancelFollowing: z.literal(true).optional(),
@@ -209,6 +225,8 @@ export const meetupDetailSchema = meetupSummarySchema.extend({
     time: z.int().nonnegative(), place: z.int().nonnegative(), notThisTime: z.int().nonnegative(), none: z.int().nonnegative(),
   }).nullable(),
   ownRsvp: rsvpFields.extend({ version: rsvpVersionSchema }),
+  /** Present only for this viewer's active, undismissed change notice. */
+  ownChangeNotice: ownMeetupChangeNoticeSchema.optional(),
   /** The viewer's own "Show my name on Meetups I'm attending" setting, so the reply form can say whether their name appears. */
   ownAttendanceShown: z.boolean(),
   canEdit: z.boolean(),
@@ -280,20 +298,8 @@ export const meetupReplyPrioritySchema = meetupPrioritySchema.extend({
   ownAttendanceShown: z.boolean().optional(),
 });
 export type MeetupReplyPriority = z.infer<typeof meetupReplyPrioritySchema>;
-const noticeTimeSchema = z.strictObject({ startAt: z.iso.datetime(), planningZone: planningZoneSchema });
-const meetupChangeFieldSchema = z.enum(["start", "planning-zone", "duration", "participation", "location", "meeting-link", "arrival-note"]);
-export const meetupNoticeChangeSchema = z.discriminatedUnion("kind", [
-  z.strictObject({ kind: z.literal("cancelled") }),
-  z.strictObject({
-    kind: z.literal("updated"), fields: z.array(meetupChangeFieldSchema).min(1), previousTime: noticeTimeSchema.nullable(),
-    previousDurationMinutes: durationSchema.optional(),
-    /** The recipient's own Yes carried over to the new time. Only the recipient ever receives it. */
-    replyCarried: z.literal(true).optional(),
-  }),
-]);
-export const meetupChangeNoticeSchema = z.strictObject({
-  meetupId: z.uuid(), title: z.string(), version: versionSchema, change: meetupNoticeChangeSchema,
-  currentTime: noticeTimeSchema.nullable(), currentDurationMinutes: durationSchema.optional(), needsReply: z.boolean(),
+export const meetupChangeNoticeSchema = ownMeetupChangeNoticeSchema.extend({
+  meetupId: z.uuid(), title: z.string(), version: versionSchema,
 });
 export const meetupPrioritiesSchema = z.strictObject({
   quickInvites: z.array(quickInvitePreviewSchema).optional(),

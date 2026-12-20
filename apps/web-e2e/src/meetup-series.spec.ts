@@ -123,9 +123,21 @@ test("reviews and proposes a standing schedule at phone width and confirms its d
   await expect(summary.getByText("Confirmed", { exact: true })).toBeVisible();
   const [secondCalendar] = await Promise.all([page.waitForEvent("download"), calendar.click()]);
   expect((await readFile(await secondCalendar.path(), "utf8")).replace(/\r\n[ \t]/g, "")).toContain(secondUrl);
+
+  // This occurrence was projected until the organizer replied.
+  await pickAction(page, "Edit meetup");
+  await page.getByLabel("Location", { exact: true }).fill("North lookout");
+  await page.getByRole("button", { name: "Review changes" }).click();
+  await page.getByRole("button", { name: "Apply changes" }).click();
+  await expect(page).toHaveURL(secondUrl);
+  const notice = page.getByRole("region", { name: "Change to this meetup", exact: true });
+  await expect(notice.getByText("Changed location.", { exact: true })).toBeVisible();
+  await expect(notice.getByText("Reply again for the updated meetup.", { exact: true })).toBeVisible();
+  await expect(notice.getByText("New time", { exact: true })).toHaveCount(0);
   await page.goto(firstUrl);
   await expect(summary.getByText("Confirmed", { exact: true })).toBeVisible();
   await expect(page.getByText("Can you make it?", { exact: true })).toBeVisible();
+  await expect(notice).toHaveCount(0);
 });
 
 function seedSeries(communityId: string) {
@@ -319,9 +331,15 @@ test("organizers review one date and following edits with replies and cancellati
     await expect(page).toHaveURL(new RegExp("/" + firstId + "$"));
     await member.goto(kept);
     await expect(member.locator(".masthead").getByText("Proposed", { exact: true })).toBeVisible();
+    const notice = member.getByRole("region", { name: "Change to this meetup", exact: true });
+    await expect(notice.getByText("Reply again for the updated meetup.", { exact: true })).toBeVisible();
     await expect(member.getByText(/^Your reply:/)).toHaveCount(0);
     await member.goto(cancelled);
     await expect(member.locator(".masthead").getByText("Cancelled", { exact: true })).toBeVisible();
+    await expect(notice).toHaveCount(0);
+    await member.goto(first);
+    await expect(member.getByRole("heading", { name: "Book club with a guest speaker" })).toBeVisible();
+    await expect(notice).toHaveCount(0);
   } finally {
     await memberContext.close();
   }

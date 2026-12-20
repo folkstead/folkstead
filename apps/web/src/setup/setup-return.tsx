@@ -4,10 +4,10 @@ import type { PageBack } from "@folkstead/ui/page-title";
 import "./setup-state";
 
 /**
- * The way back to the setup checklist that opened this page, in place of the page's own parent. It lives in the history entry,
- * so it survives a reload and never reaches the URL.
+ * The guided checklist's return link lives in history. Community launches into account settings instead use the
+ * membership-checked return held in memory, so those pages fall back to Your Communities on reload.
  */
-export function useSetupReturn(): PageBack | undefined {
+export function useSetupReturn(accountSettings: boolean): PageBack | undefined {
   // The address changes before its page shows. Until then, keep what belongs to the page on screen, so nothing moves. An
   // address with no page of its own never matches, so the end of the navigation settles it too.
   const arrived = useRouterState({
@@ -20,8 +20,9 @@ export function useSetupReturn(): PageBack | undefined {
   const slug = shown.current?.slug ?? null;
   return useMemo(() => {
     if (!opened) return undefined;
+    if (accountSettings && slug !== null) return undefined;
     return slug === null
       ? { label: "Account Setup", link: <Link to="/account/setup" /> }
       : { label: "Community Setup", link: <Link to="/c/$slug/setup" params={{ slug }} /> };
-  }, [opened, slug]);
+  }, [accountSettings, opened, slug]);
 }

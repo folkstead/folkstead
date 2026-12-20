@@ -299,13 +299,14 @@ export class MeetupsService {
     }, { behavior: "immediate" });
   }
 
-  private listNotices(tx: Transaction, actor: MeetupMember, now: Date): MeetupChangeNotice[] {
+  private listNotices(tx: Transaction, actor: MeetupMember, now: Date, meetupId?: string): MeetupChangeNotice[] {
     const notices = tx.select({
       row: meetup, changeData: meetupChangeNotice.change, version: meetupChangeNotice.version, ownAnswer: meetupRsvp.answer,
     }).from(meetupChangeNotice).innerJoin(meetup, and(
       eq(meetup.communityId, meetupChangeNotice.communityId), eq(meetup.id, meetupChangeNotice.meetupId),
     )).leftJoin(meetupRsvp, currentReply(actor.id)).where(and(
       eq(meetupChangeNotice.communityId, actor.communityId), eq(meetupChangeNotice.memberId, actor.id), unseenNotice(now),
+      meetupId === undefined ? undefined : eq(meetupChangeNotice.meetupId, meetupId),
     )).orderBy(desc(meetupChangeNotice.changedAt), asc(meetupChangeNotice.meetupId)).all();
     return notices.map(({ row, changeData, version, ownAnswer }) => {
       const change = meetupNoticeChangeSchema.parse(changeData);
@@ -569,6 +570,7 @@ export class MeetupsService {
           .where(and(eq(membership.communityId, communityId), eligibleToReply, activeCommunityMember())).get()?.total
         : undefined;
       const own = responses.find(({ memberId }) => memberId === actor.id);
+      const notice = saved && this.listNotices(tx, actor, now, saved.id)[0];
       const sourceIdea = saved && this.ideas.source(tx, actor, saved.id);
       const allowed = permissions(row, actor, now);
       const series = allowed.canEdit && row.startAt > now && row.seriesId !== null && row.seriesOrdinal !== null
@@ -596,6 +598,10 @@ export class MeetupsService {
           declineReason: own?.declineReason ?? null,
           version: own?.version ?? 0,
         },
+        ...(notice ? { ownChangeNotice: {
+          change: notice.change, currentTime: notice.currentTime, needsReply: notice.needsReply,
+          ...(notice.currentDurationMinutes !== undefined ? { currentDurationMinutes: notice.currentDurationMinutes } : {}),
+        } } : {}),
         ownAttendanceShown: attendanceShown(tx, communityId, actor.id),
         ...allowed,
         ...(series && rule && ordinal !== null ? { seriesEdit: {

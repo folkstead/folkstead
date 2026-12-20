@@ -516,8 +516,17 @@ export class ProfileDatesService {
   }
 
   shared(accountId: string, communityId: string, membershipId: string): SharedMemberProfile {
+    return this.readShared(accountId, communityId, membershipId).profile;
+  }
+
+  ownProfileView(accountId: string, communityId: string) {
+    return this.readShared(accountId, communityId);
+  }
+
+  private readShared(accountId: string, communityId: string, subjectId?: string): { membershipId: string; profile: SharedMemberProfile } {
     return this.db.transaction((tx) => {
       const { community: viewerCommunity, membership: viewer } = this.memberships.require(accountId, communityId);
+      const membershipId = subjectId ?? viewer.id;
       const subject = tx.select({
         displayName: membership.displayName, role: membership.role, storageKey: memberPhoto.storageKey,
         createdAt: membership.createdAt, showMemberSince: membership.showMemberSince,
@@ -586,7 +595,7 @@ export class ProfileDatesService {
             unreachable(field);
         }
       }
-      return {
+      const profile: SharedMemberProfile = {
         displayName: subject.displayName, photoVersion: subject.storageKey === null ? null : photoVersion(subject.storageKey), owner: subject.role === "owner", ...(subject.role === "admin" ? { admin: true } : {}), isViewer, ...(blockedByMe ? { blockedByMe: true as const } : {}), fields,
         ...(subject.showMemberSince ? { memberSince: new Intl.DateTimeFormat("en-CA", {
           timeZone: viewerCommunity.timeZone, month: "2-digit", year: "numeric",
@@ -594,6 +603,7 @@ export class ProfileDatesService {
         badges: this.memberBadges.for(tx, viewerCommunity, { viewerId: viewer.id, subjectIds: [membershipId], now: new Date() }).get(membershipId) ?? [],
         layout: visibleLayout(layout, new Set(fields.map(({ id }) => id))),
       };
+      return { membershipId, profile };
     });
   }
 

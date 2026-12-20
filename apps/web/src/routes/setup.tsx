@@ -4,7 +4,7 @@ import type { Community } from "@folkstead/contracts/community";
 import { accountSetupSchema, accountSetupSteps, communitySetupSchema } from "@folkstead/contracts/setup";
 import type { AccountSetup, AccountSetupStep, CommunitySetup, SetupStepId, SetupStepStatus } from "@folkstead/contracts/setup";
 import { Button, Chip, InlineError, PageHeader } from "@folkstead/ui/controls";
-import { accessDenied, api, jsonPost, NoticeContext, routeResourceError, useAction } from "#platform/web";
+import { AccountSettingsLink, accessDenied, api, jsonPost, NoticeContext, routeResourceError, useAction } from "#platform/web";
 import { accountSetupPath, communitySetupPath, loadCommunitySetup } from "../setup/setup-state";
 
 /*
@@ -113,8 +113,8 @@ export function SetupPage({ community = null, initial }: { community?: Community
       },
       children: copy[id].action,
     };
-    if (id === "usual-times") return <Link to="/account/usual-times" {...shared} />;
-    if (id === "notifications") return <Link to="/account/notifications" {...shared} />;
+    if (id === "usual-times") return <AccountSettingsLink to="/account/usual-times" {...shared} />;
+    if (id === "notifications") return <AccountSettingsLink to="/account/notifications" {...shared} />;
     if (id === "recovery" || slug === null) return <Link to="/account/sign-in" {...shared} />;
     return <Link to="/c/$slug/profile" params={{ slug }} {...shared} />;
   }

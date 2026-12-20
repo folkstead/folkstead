@@ -10,7 +10,6 @@
 .discussion-row > .avatar { grid-row: 1 / span 3; margin-top: 4px; }
 .discussion-row > :not(.avatar) { grid-column: 2; margin: 0; }
 .discussion-start-tray > .button { width: 100%; }
-.discussion-start-tray[data-in-page] { display: none; }
 @media (hover: hover) and (pointer: fine) { .discussion-row.linked-card:hover { box-shadow: none; } }
 .discussion-excerpt { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 .discussion-excerpt, .post > .message-text { color: var(--foreground); font-size: var(--type-body-size); line-height: var(--type-body-line); font-weight: var(--type-body-weight); }
@@ -21,12 +20,23 @@
 .discussion-thread { max-width: 44rem; }
 .post { display: grid; gap: var(--space-3); overflow-wrap: anywhere; }
 .post-actions { padding-top: var(--space-1); }
-.reply-list { display: grid; gap: var(--space-4); }
+.reply-list > .post { padding: var(--space-3); border-block-start: 1px solid var(--border); }
+.discussion-outcome { border-inline-start: 3px solid var(--primary); }
 .reply-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-3); }
 .outcome-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .reply-list > li[data-highlighted] { background: var(--secondary); }
 .reply-list > li:focus-visible { outline-offset: 2px; }
 /* A post that mentions the viewer: the same primary bar as a Chat message, on the inline-start edge. */
 .panel.post[data-mentions-you] { box-shadow: inset 3px 0 0 var(--primary), var(--elevation-1); }
+.reply-list > .post[data-mentions-you] { box-shadow: inset 3px 0 0 var(--primary); }
 @media (prefers-reduced-motion: no-preference) { .reply-list > li { transition: background-color var(--duration-base) var(--ease-standard), box-shadow var(--duration-base) var(--ease-standard); } }
-.reply-form { border-top: 1px solid var(--border); padding-top: var(--space-4); }
+.discussion-reply-tray { padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
+.reply-form { padding-top: var(--space-3); border-top: 1px solid var(--border); }
+.sheet .discussion-create-form { padding-block-start: var(--space-2); }
+@media (max-width: 620px) {
+  .discussion-reply-tray:not([data-in-page]) { padding: var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-xl); background: var(--popover); }
+  .discussion-reply-tray:not([data-in-page]) .reply-form { padding-top: 0; border: 0; }
+  .reply-form { gap: var(--space-2); }
+  .reply-form textarea { min-height: 44px; }
+  .reply-form .mention-list, .sheet .discussion-create-form .mention-list { position: static; min-width: 0; }
+}

@@ -3,6 +3,7 @@
 // sign-out, the community a device last opened, how posting times and nearby dates read, the greeting, the agenda, the parent routes features attach to, the parts
 // of the app that download on demand, the community's live stream and how an open page follows it, and what an area draws in the community frame and on Home.
 export { accountChange, accountHeaders, forgetAccount, reloadOnAccountChange, rememberAccount, withAccountQuery } from "./account";
+export { AccountSettingsLink, AccountSettingsOriginContext } from "./account-settings-link";
 export { accountStorageKey, ApiError, api, apiAction, communityPath, jsonPost, sessionSchema } from "./api";
 export type { AccountSession } from "./api";
 export { auth, authFetchOptions, browserPasskeys } from "./auth-client";

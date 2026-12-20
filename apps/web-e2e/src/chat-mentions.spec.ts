@@ -114,6 +114,10 @@ test("members mention each other and the owner mentions everyone in Community Ch
     await expect(post.locator(".message-mention")).toHaveText("@Ben Reader");
     await expect(post).toHaveAttribute("data-mentions-you", "true");
     await expect(post).toContainText("Mentions you");
+    const reply = b.getByLabel("Reply to this discussion");
+    await reply.fill("Thanks, @ana");
+    await b.getByRole("option", { name: "Ana Author", exact: true }).click();
+    await expect(reply).toHaveValue("Thanks, @Ana Author ");
 
     // The owner cannot mention everyone in a Discussion: the draft stays with the reason beside it.
     await page.getByRole("link", { name: "Discussions", exact: true }).click();

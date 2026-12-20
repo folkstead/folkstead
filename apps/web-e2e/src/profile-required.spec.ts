@@ -72,11 +72,12 @@ test("members are nudged to complete required fields without being blocked", asy
     await expect(a.getByText("Profile link copied.", { exact: true })).toBeVisible();
     const link = new URL(await a.evaluate(() => navigator.clipboard.readText())).pathname;
 
-    // Her own profile page shows the prompt with a link back, even though the Home card was dismissed.
-    await a.goto(link);
-    await expect(a.getByRole("group", { name: "Required profile fields", exact: true }).getByRole("link", { name: "Edit Profile", exact: true })).toBeVisible();
-
-    await a.goto("/c/" + slug + "/profile");
+    // The self view prompts even after the Home card was dismissed, and opens the editor directly.
+    const view = "/c/" + slug + "/profile/view";
+    await a.goto(view);
+    await expect(a.getByRole("heading", { name: "Ana Required", level: 1 })).toBeVisible();
+    await prompt.getByRole("link", { name: "Edit Profile", exact: true }).click();
+    await expect(a).toHaveURL(new RegExp("/c/" + slug + "/profile$"));
     const phoneForm = a.getByRole("form", { name: phone, exact: true });
     await phoneForm.getByLabel(phone, { exact: true }).fill("(415) 555-0106");
     await phoneForm.getByRole("button", { name: "Save " + phone, exact: true }).click();
@@ -90,8 +91,10 @@ test("members are nudged to complete required fields without being blocked", asy
     await expect(a.getByText(town + " saved and shown on your profile.", { exact: true })).toBeVisible();
     await expect(prompt).toHaveCount(0);
 
-    await a.goto(link);
+    await a.goto(view);
     await expect(a.getByRole("group", { name: "Required profile fields", exact: true })).toHaveCount(0);
+    await expect(a.getByText("Springfield", { exact: true })).toBeVisible();
+    await expect(a.getByText("555-0106")).toHaveCount(0);
 
     // Another member sees only what each field's sharing allows: the phone stayed Only Me.
     await b.goto(link);

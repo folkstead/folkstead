@@ -98,6 +98,8 @@ the separate Upcoming change block below. The Meetups list shows the change on
 the affected item when it is shown. Upcoming keeps one active date per series,
 so a cancelled occurrence can be found on its series dates or from Home.
 Home keeps the comparison and dismissal.
+[Mobile follow-ups, Slice 8](mobile-follow-ups.md#slice-8-explain-when-a-changed-meetup-needs-another-reply)
+shows the viewer's current notice on the Meetup page as well, including on direct visits.
 
 Home also shows these notices as
 [Updates to Your Meetups](community-dashboard.md#slice-3--updates-to-your-meetups).

@@ -22,7 +22,9 @@ const headingId = "community-switcher-heading";
  */
 export function switchDestination(pathname: string, target: Pick<Community, "slug" | "membership" | "features">): { to: TabRoute; params: { slug: string } } {
   const params = { slug: target.slug };
-  const area = areaForPath(/^\/c\/[^/]+\/([^/]+)/.exec(pathname)?.[1] ?? "");
+  const [, , , section = "", ...subpath] = pathname.startsWith("/c/") ? pathname.split("/") : [];
+  const page = [section, ...subpath].join("/");
+  const area = areaForPath(page === "profile" ? "profile/view" : page) ?? areaForPath(section);
   const same = area && enabledAreas(target).some(({ id }) => id === area.id);
   return { to: area && same ? areaWeb[area.id].tab.to : "/c/$slug/home", params };
 }
@@ -129,10 +131,10 @@ function Switcher({ current }: { current: Community | undefined }) {
     </div>}
     <hr />
     <div className={"community-switcher-links" + rows}>
-      <Link to="/communities/dashboard" onClick={close} aria-label="Communities Dashboard" aria-describedby={replies > 0 ? repliesId : undefined}>
+      <Link to="/communities/dashboard" onClick={close} aria-label="Your Week" aria-describedby={replies > 0 ? repliesId : undefined}>
         <Icon name="dashboard" />
         <span className="community-switcher-row-text">
-          <span>Communities Dashboard</span>
+          <span>Your Week</span>
           {replies > 0 && <span className="meta" id={repliesId}>{repliesNeeded(replies)} across communities</span>}
         </span>
       </Link>

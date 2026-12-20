@@ -362,5 +362,10 @@ export type CelebrationConsent = z.infer<typeof celebrationConsentSchema>;
 export type SelfProfileDates = z.infer<typeof selfProfileDatesSchema>;
 export type ProfileField = z.infer<typeof profileFieldSchema>;
 export type SharedMemberProfile = z.infer<typeof sharedMemberProfileSchema>;
+
+export const ownProfileViewSchema = z.strictObject({
+  membershipId: stableIdSchema,
+  profile: sharedMemberProfileSchema.extend({ isViewer: z.literal(true) }),
+});
 export type RequiredProfile = z.infer<typeof requiredProfileSchema>;
 export type RequiredProfileCounts = z.infer<typeof requiredProfileCountsSchema>;

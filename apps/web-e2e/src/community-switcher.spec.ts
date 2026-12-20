@@ -3,10 +3,81 @@ import { expect, test } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
 import { communitiesSchema } from "../../../libs/contracts/src/community.js";
 import { communitiesOverviewSchema } from "#communities/contracts";
-import { communitySwitcherButton, createCommunity, createCommunityWithApi, expectUnclippedFocusRing, goToYourCommunities, invite, inviteWithApi, join, joinWithApi, openAccountMenu, openCommunitySwitcher, signUp } from "./fixtures.js";
+import { communitySwitcherButton, createCommunity, createCommunityWithApi, expectUnclippedFocusRing, goToYourCommunities, invite, inviteWithApi, join, joinWithApi, openAccountMenu, openCommunitySwitcher, openMore, signIn, signUp } from "./fixtures.js";
 
 const north = "Switch North";
 const south = "Extraordinarily Long Neighborhood Gardening And Potluck Society";
+
+test("Profile follows the open membership through the switcher and sign-in", async ({ page, browser }) => {
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  try {
+    const member = await context.newPage();
+    const email = "switch-profile-member@example.test";
+    await signUp(page, "switch-profile-owner@example.test");
+    await signUp(member, email);
+    const first = await createCommunityWithApi(page, "Profile North", "North owner");
+    const second = await createCommunityWithApi(page, "Profile South", "South owner");
+    await joinWithApi(member, await inviteWithApi(page, first.id, email), "North member");
+    await joinWithApi(member, await inviteWithApi(page, second.id, email), "South member");
+    const origin = new URL(page.url()).origin;
+    const secondFeature = `/api/communities/${second.id}/features/members-directory`;
+    expect((await page.request.patch(secondFeature, { headers: { origin }, data: { mode: "off", expectedMode: "on" } })).ok()).toBe(true);
+
+    await member.goto("/communities");
+    await expect((await openAccountMenu(member)).getByRole("link", { name: "Profile", exact: true })).toHaveCount(0);
+    await member.goto(`/c/${first.slug}/home`);
+    const links = (await openAccountMenu(member)).getByRole("link");
+    await expect(links.first()).toHaveText("Profile");
+    await links.first().click();
+    await expect(member.getByRole("heading", { level: 1, name: "North member" })).toBeVisible();
+    await expect(member.locator("#account-menu")).toHaveCount(0);
+
+    const more = member.getByRole("button", { name: "More", exact: true });
+    await expect(more).toHaveAttribute("data-status", "active");
+    const moreProfile = (await openMore(member)).getByRole("link", { name: "Profile", exact: true });
+    await expect(moreProfile).toHaveAttribute("aria-current", "page");
+    await member.keyboard.press("Escape");
+    await member.getByRole("link", { name: "Edit Profile", exact: true }).click();
+    await expect(member.getByRole("heading", { level: 1, name: "Edit Profile" })).toBeVisible();
+    await expect(more).not.toHaveAttribute("data-status", "active");
+    await member.goBack();
+    await expect(member.getByRole("heading", { level: 1, name: "North member" })).toBeVisible();
+
+    const reads: string[] = [];
+    member.on("request", (request) => {
+      if (request.method() === "GET") reads.push(new URL(request.url()).pathname);
+    });
+    await (await openCommunitySwitcher(member)).getByRole("link", { name: second.name, exact: true }).click();
+    const secondView = `/c/${second.slug}/profile/view`;
+    await expect(member).toHaveURL(new RegExp(secondView + "$"));
+    await expect(member.getByRole("heading", { level: 1, name: "South member" })).toBeVisible();
+    await expect(member.getByText("North member", { exact: true })).toHaveCount(0);
+    expect(reads).toContain(`/api/communities/${second.id}/profile-view`);
+    expect(reads).not.toContain(`/api/communities/${second.id}/members`);
+    expect(reads).not.toContain(`/api/communities/${second.id}/profile-dates/me`);
+
+    await (await openAccountMenu(member)).getByRole("button", { name: "Sign out", exact: true }).click();
+    await expect(member.getByRole("button", { name: "Sign in", exact: true })).toBeVisible();
+    await expect(member.getByText("South member", { exact: true })).toHaveCount(0);
+    await member.goto(secondView);
+    await signIn(member, email);
+    await expect(member).toHaveURL(new RegExp(secondView + "$"));
+    await expect(member.getByRole("heading", { level: 1, name: "South member" })).toBeVisible();
+
+    await page.goto(`/c/${second.slug}/admin/members-and-invitations`);
+    await page.getByRole("button", { name: "Manage South member", exact: true }).click();
+    await page.getByRole("button", { name: "Suspend access", exact: true }).click();
+    await page.getByRole("button", { name: "Confirm suspension", exact: true }).click();
+    await expect(page.getByText("South member’s access suspended.", { exact: true })).toBeVisible();
+    await member.reload();
+    await expect(member.getByRole("heading", { name: "This page is unavailable.", exact: true })).toBeVisible();
+    await expect(member.getByText("South member", { exact: true })).toHaveCount(0);
+    await member.goto(`/c/${first.slug}/profile/view`);
+    await expect(member.getByRole("heading", { level: 1, name: "North member" })).toBeVisible();
+  } finally {
+    await context.close();
+  }
+});
 
 async function fitsHorizontally(page: Page) {
   return page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
@@ -129,7 +200,7 @@ test("a member of two communities switches between them from the header on deskt
     expect(Math.abs((menuBox?.x ?? -100) - (triggerBox?.x ?? 0))).toBeLessThanOrEqual(1);
     expect(menuBox?.y ?? 0).toBeGreaterThanOrEqual((triggerBox?.y ?? 0) + (triggerBox?.height ?? 0));
     expectAligned(await linkAlignment(menu));
-    await expect(menu.getByRole("link", { name: "Communities Dashboard", exact: true })).toHaveAttribute("href", "/communities/dashboard");
+    await expect(menu.getByRole("link", { name: "Your Week", exact: true })).toHaveAttribute("href", "/communities/dashboard");
     await expect(menu.getByRole("link", { name: "Your Communities", exact: true })).toHaveAttribute("href", "/communities");
     await expect(menu.getByRole("link", { name: "Create a community", exact: true })).toHaveAttribute("href", "/communities/new");
     await expectCommunityRowFocus(member, menu);
@@ -161,7 +232,7 @@ test("a member of two communities switches between them from the header on deskt
     const accountMenu = await openAccountMenu(member);
     await expect(accountMenu).toContainText(memberEmail);
     await expect(accountMenu.getByRole("link", { name: "Your Communities", exact: true })).toHaveCount(0);
-    await expect(accountMenu.getByRole("link", { name: "Communities Dashboard", exact: true })).toHaveCount(0);
+    await expect(accountMenu.getByRole("link", { name: "Your Week", exact: true })).toHaveCount(0);
     await expect(accountMenu.getByRole("button", { name: "Sign out", exact: true })).toBeVisible();
     await member.keyboard.press("Escape");
 
@@ -295,26 +366,26 @@ test("replies needed agree on Your Communities, in the switcher, and on the dash
     }
 
     await member.goto("/communities");
-    await expect(member.getByText("22 replies needed", { exact: true })).toBeVisible();
+    await expect(member.getByText("22 proposals need your reply", { exact: true })).toBeVisible();
     const rows = member.getByRole("region", { name: "Your Communities", exact: true });
-    await expect(rows.getByRole("link", { name: "Replies Busy", exact: true })).toHaveAccessibleDescription("21 replies needed");
-    await expect(rows.getByRole("link", { name: "Replies Calm", exact: true })).toHaveAccessibleDescription("1 reply needed");
-    await expect(rows.getByRole("link", { name: "Replies Quiet", exact: true })).not.toHaveAccessibleDescription(/needed/);
+    await expect(rows.getByRole("link", { name: "Replies Busy", exact: true })).toHaveAccessibleDescription("21 proposals need your reply");
+    await expect(rows.getByRole("link", { name: "Replies Calm", exact: true })).toHaveAccessibleDescription("1 proposal needs your reply");
+    await expect(rows.getByRole("link", { name: "Replies Quiet", exact: true })).not.toHaveAccessibleDescription(/proposals? needs? your reply/);
     await expect(member.getByRole("region", { name: "Your Week", exact: true }).getByRole("listitem")).toHaveCount(2);
-    await member.getByRole("link", { name: "Open dashboard", exact: true }).click();
+    await member.getByRole("link", { name: "Open Your Week", exact: true }).click();
     await expect(member.getByRole("button", { name: /^Needs reply/ })).toContainText("22");
 
     await member.goto("/c/replies-calm/home");
     const sheet = await openCommunitySwitcher(member);
-    await expect(sheet.getByRole("link", { name: "Communities Dashboard", exact: true })).toHaveAccessibleDescription("22 replies needed across communities");
-    await expect(sheet.getByRole("link", { name: "Replies Busy", exact: true })).toHaveAccessibleDescription("21 replies needed");
-    await expect(sheet.getByRole("link", { name: "Replies Calm", exact: true })).toHaveAccessibleDescription("Current community \u00b7 1 reply needed");
+    await expect(sheet.getByRole("link", { name: "Your Week", exact: true })).toHaveAccessibleDescription("22 proposals need your reply across communities");
+    await expect(sheet.getByRole("link", { name: "Replies Busy", exact: true })).toHaveAccessibleDescription("21 proposals need your reply");
+    await expect(sheet.getByRole("link", { name: "Replies Calm", exact: true })).toHaveAccessibleDescription("Current community \u00b7 1 proposal needs your reply");
 
     // Nine communities with long names, which the browser is told of here, fit a small phone on both surfaces.
     const listed = communitiesSchema.parse(await (await member.request.get("/api/me/communities")).json());
     const calm = listed.find(({ name }) => name === "Replies Calm");
     if (!calm) throw new Error("Expected the community");
-    await sheet.getByRole("link", { name: "Communities Dashboard", exact: true }).click();
+    await sheet.getByRole("link", { name: "Your Week", exact: true }).click();
     const needs = member.getByRole("button", { name: /^Needs reply/ });
     await needs.click();
     const week = member.getByRole("region", { name: "Your Week", exact: true });
@@ -333,7 +404,7 @@ test("replies needed agree on Your Communities, in the switcher, and on the dash
     await expect(week.getByRole("button", { name: "Change" })).toHaveCount(0);
     await member.goto("/c/replies-calm/home");
     const after = await openCommunitySwitcher(member);
-    await expect(after.getByRole("link", { name: "Communities Dashboard", exact: true })).toHaveAccessibleDescription(/^21 /);
+    await expect(after.getByRole("link", { name: "Your Week", exact: true })).toHaveAccessibleDescription(/^21 /);
     await expect(after.getByRole("link", { name: "Replies Busy", exact: true })).toHaveAccessibleDescription(/^20 /);
 
     const nine = [calm, ...Array.from({ length: 8 }, (_, n) => ({

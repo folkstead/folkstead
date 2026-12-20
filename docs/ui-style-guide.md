@@ -489,6 +489,10 @@ need the same thing.
   or the member’s change notice on Home to find a cancelled occurrence that
   made way for the next date. In Past, mark an unconfirmed proposal even if
   the member had replied.
+- Count unanswered future proposals in Needs Reply totals. A change to a
+  confirmed meetup can ask someone to reply again in its own notice.
+  On the Meetup page, show the member’s undismissed change and whether
+  a reply is needed or still current. Use “New time” only when the start changes.
 - Name the page for its destination. Put the community name in the eyebrow.
   Use the description for what the member can do on the page, not for
   content shown elsewhere. Make the item title easy to find and give the next
@@ -540,7 +544,7 @@ need the same thing.
   - Show "Your name here is…" on every row when the member's names differ
     between communities, and on none when they match.
   - When those details cannot be loaded, keep the rows and their links.
-- On the Communities Dashboard, group Upcoming and Needs Reply within one
+- On Your Week, group Upcoming and Needs Reply within one
   agenda and give Unread one row per community. On phones Unread has its own
   view. On wider screens it sits beside the agenda.
 - Keep content and control positions stable during background refreshes.
@@ -605,11 +609,11 @@ states inside those routes.
 | Screens | What to compare |
 | --- | --- |
 | Sign-in, signup, password recovery and reset, invitations, community creation, Notifications | Keep instructions with the field, consequences before consent and progress inside the action. At 320px with the keyboard open, the password and sign-in error fit together. Check Notifications and both invitation forms with enlarged text. |
-| Your Communities, Communities Dashboard, Home | Keep the community identifiable on each cross-community row. Compare the switcher, dashboard and Home while loading, after failure and during retry. |
+| Your Communities, Your Week, Home | Keep the community identifiable on each cross-community row. Compare the switcher, Your Week and Home while loading, after failure and during retry. |
 | Meetups, proposal and edit forms, details, Usual Times | Compare the first reply card on Home and Meetups. With no reply card, check that Home emphasizes Next Meetup and Meetups puts the event in the agenda. Keep times easy to compare and saved replies distinct from edits. |
 | Quick Invites, Find a Time, ballots, Activity Ideas, and series dates and reviews | At 320px, check the list’s create action and the form’s submit tray. Choose two full-date ballot rows, save, and reload to see both still selected. Check each series date’s own reply and compare both full dates in a schedule review. |
 | Chat, Announcements, direct message list, picker and thread, Search Messages, My Reports | Tab through the header and conversation list. A long recipient name must leave the search field and its focus ring fully visible. At 320px the feed tabs and their counts stay on one line. |
-| Discussions and topics | Open the topic from anywhere in its row. Start a discussion from the phone tray or the desktop masthead. Check that the tray clears the keyboard, posts and outcomes are readable, and the reply form stays in the page. |
+| Discussions and topics | Open the topic from anywhere in its row. On a phone, open the create sheet from the tray, dismiss it, and check focus and draft recovery. On desktop, use the masthead or empty-state link to the inline form. Check that replies and outcomes are readable and that the composer sits above the phone bar or scrolls in the page while the keyboard is open. |
 | Members, shared profiles, Edit Profile, and Profile Fields | At 320px, check a long name with two badges, then open the profile and check the facts card. Keep date values out of the masthead and preserve consent in the editor. After switching communities, check that the previous name and private drafts are absent. |
 | About and community pages | Read the purpose and guidelines, then follow a page row. Check wrapping and visible focus at phone width. |
 | Admin, Community Details, Appearance, Features and feature details, Navigation, Privacy & Access, Celebrations, Members & Invitations, Profile Fields | Group settings with section labels. Check that a single settings form uses one save tray and that pages with several forms keep each save beside its fields. Toggle both modes in the Appearance sample and verify the surrounding page stays the same. |
@@ -617,7 +621,7 @@ states inside those routes.
 | Account and community Help, changelog and update dialogs | Open a linked answer at 320px with enlarged text. The question receives focus and the page fits without horizontal scrolling. Use a simulated newer release to exercise the update dialog. |
 
 Walk from an invitation through Home, a meetup, Chat and a profile. Then
-start at the dashboard and open an owned community’s Admin → Appearance.
+start at Your Week and open an owned community’s Admin → Appearance.
 Repeat in both modes and switch communities. Check redirects at their
 destinations. The launch route and old Welcome, Invitations, Profile Dates
 settings and Automatic Posts links have no separate layout.
@@ -654,12 +658,13 @@ The switcher shows the community's mark and name, and reads Communities on
 platform pages. Beside the brand it is a pill; in the place bar it has no
 border, and a long name truncates. It opens a menu under the header, or a
 bottom sheet on phones, that lists the member's communities with unread counts,
-then Communities Dashboard, Your Communities, and Create a community, each
+then Your Week, Your Communities, and Create a community, each
 with a bare muted line icon and no tile.
 
 The account button shows the member's initials inside a community and a person
 icon elsewhere, and is always named "Account menu". The menu shows who is
-signed in, Usual Times, Notifications, Sign-in Methods, Help, the staff pages
+signed in, then Profile as the first link inside a community. It also offers
+Usual Times, Notifications, Sign-in Methods, Help, the staff pages
 for staff, Light and Dark, the Debug links in development builds and the hosted
 demo (Local Demo, Local Test Inbox), Sign out, and the version, which is a
 button that opens the changelog at every width. Signed-out pages show the
@@ -693,6 +698,11 @@ their labels to wrap while preserving readable text and usable touch targets.
 
 Mark the current destination with the accent color and an indicator that does
 not change the label's width.
+
+Profile opens the shared profile for the active community membership, including
+when Members Directory is off. Edit Profile, setup, and required-field links
+open the editor directly. Mark the Profile destination current on the shared
+self view.
 
 ## Capitalization
 

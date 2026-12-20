@@ -3,8 +3,8 @@ import type { CommunitiesDashboard, DashboardMeetup, DashboardUnreadCommunities 
 /** One Meetup of Your Week, and whether it waits for the member's answer. */
 export interface WeekMeetup { meetup: DashboardMeetup; needsReply: boolean }
 
-/** "1 reply needed", the same words wherever a community or a total has any. */
-export const repliesNeeded = (count: number) => `${count} ${count === 1 ? "reply" : "replies"} needed`;
+/** Only unanswered proposals contribute to this count. */
+export const repliesNeeded = (count: number) => `${count} ${count === 1 ? "proposal needs" : "proposals need"} your reply`;
 
 export const byStart = (a: DashboardMeetup, b: DashboardMeetup) => Date.parse(a.startAt) - Date.parse(b.startAt) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 

@@ -126,7 +126,7 @@ it("closes the community switcher when a link is chosen and moves focus to the n
     dashboard.click();
   });
   expect(container.querySelector("#community-switcher-menu")).toBeNull();
-  expect(container.querySelector("h1")?.textContent).toBe("Communities Dashboard");
+  expect(container.querySelector("h1")?.textContent).toBe("Your Week");
   expect(document.activeElement).toBe(container.querySelector("h1"));
   await interact(() => trigger.click());
   await interact(() => element('#community-switcher-menu a[href="/communities/dashboard"]', HTMLAnchorElement).click());
@@ -177,7 +177,7 @@ it("shows the change comparison on Home and the reply needed on one Upcoming row
   });
   await visit("/c/sunday-table/home");
   const onHome = element(updatesSection + " article", HTMLElement);
-  expect(onHome.textContent).toContain("New time");
+  expect(onHome.textContent).toContain("New\u00a0time");
   expect(onHome.textContent).toContain("Reply again");
   expect(onHome.querySelector("dl")?.textContent).toContain("Previously");
   await interact(() => root.render(null));

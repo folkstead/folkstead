@@ -3,6 +3,7 @@ import { useId } from "react";
 import type { Community } from "@folkstead/contracts/community";
 import { Button, ChevronIcon, EmptyState, InlineError, PageHeader, SectionHeading, UnreadCount } from "@folkstead/ui/controls";
 import { Icon } from "@folkstead/ui/icons";
+import { SummaryPhrases } from "@folkstead/ui/summary-phrases";
 import { AgendaPreview, CommunityMark, communityLogo, formatNearStart, greeting, localZone, NearTime, useNow, useRefreshedRead } from "#platform/web";
 import type { CommunitiesOverview } from "#communities/contracts";
 import { readCommunities } from "./communities-data";
@@ -31,7 +32,7 @@ function YourWeek({ week, retrying, onRetry }: { week: CommunitiesData["week"]; 
   const next = week && mergeWeek(week).meetups.slice(0, previewLength);
   return (
     <section className="featured-surface your-week" aria-labelledby={id}>
-      <SectionHeading link={<Link to="/communities/dashboard">Open dashboard</Link>}><h2 id={id}>Your Week</h2></SectionHeading>
+      <SectionHeading link={<Link to="/communities/dashboard">Open Your Week</Link>}><h2 id={id}>Your Week</h2></SectionHeading>
       {next?.length ? <AgendaPreview label="Next meetups" rows={next.map(agendaRow)} />
         : next ? <p className="hint">No upcoming meetups in your communities.</p>
           : <div className="row">
@@ -60,9 +61,11 @@ function CommunityRow({ community, waiting, named }: {
         <span className="community-mark"><CommunityMark name={community.name} logo={communityLogo(community)} /></span>
         <span className="community-row-body">
           <span className="item-title">{community.name}</span>
-          {needsReply > 0 || nextStartAt !== null ? <span className="meta community-waiting" id={id + "-line"}>
-            {needsReply > 0 && <b>{repliesNeeded(needsReply)}</b>}
-            {nextStartAt !== null && <span>{needsReply > 0 && <span className="community-dot"> · </span>}Next: <NearTime at={nextStartAt} format={formatNearStart} /></span>}
+          {needsReply > 0 || nextStartAt !== null ? <span className="meta" id={id + "-line"}>
+            <SummaryPhrases parts={[
+              needsReply > 0 && <b>{repliesNeeded(needsReply)}</b>,
+              nextStartAt !== null && <>Next: <NearTime at={nextStartAt} format={formatNearStart} /></>,
+            ]} />
           </span> : <span className="meta clamp-2" id={id + "-line"}>{community.purpose}</span>}
           {named && <span className="meta" id={id + "-name"}>Your name here is {community.membership.displayName}.</span>}
         </span>
