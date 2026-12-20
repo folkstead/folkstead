@@ -1,6 +1,9 @@
 import { currentTimeZoneName, renamedTimeZones } from "@folkstead/contracts/community";
 import { localZone } from "./time-zone";
 
+const oldNames = new Map<string, string[]>();
+for (const [old, current] of renamedTimeZones) oldNames.set(current, [...oldNames.get(current) ?? [], old]);
+
 function offsetAt(timeZone: string, now: number) {
   try {
     return new Intl.DateTimeFormat("en", { timeZone, timeZoneName: "longOffset" }).formatToParts(now)
@@ -11,16 +14,23 @@ function offsetAt(timeZone: string, now: number) {
   }
 }
 
-/** The zone's current IANA name, or the spelling given when this browser only understands that one. */
-function usableName(timeZone: string) {
-  const name = currentTimeZoneName(timeZone);
-  return name === timeZone || offsetAt(name, 0) !== undefined ? name : timeZone;
+/** Whether this browser can tell the time in the zone under this spelling. */
+export function knowsTimeZone(timeZone: string) {
+  return offsetAt(timeZone, 0) !== undefined;
 }
 
-/** Every IANA zone the browser knows, plus UTC and the saved value when the list lacks them, each once under its current name. */
-export function timeZoneChoices(current: string) {
+/** The zone's current IANA name, or the older one when this browser only understands that. Every spelling of a zone gives the same name. */
+export function usableTimeZone(timeZone: string) {
+  const name = currentTimeZoneName(timeZone);
+  const older = oldNames.get(name);
+  if (!older || knowsTimeZone(name)) return name;
+  return older.find(knowsTimeZone) ?? name;
+}
+
+/** Every IANA zone the browser knows, plus UTC and the given ones when the list lacks them, each once under the name it accepts. */
+export function timeZoneChoices(...included: string[]) {
   const known = typeof Intl.supportedValuesOf === "function" ? Intl.supportedValuesOf("timeZone") : [];
-  return [...new Set([...known, "UTC", current].map(usableName))].sort((left, right) => left.localeCompare(right));
+  return [...new Set([...known, "UTC", ...included].map(usableTimeZone))].sort((left, right) => left.localeCompare(right));
 }
 
 /** Whether two spellings name the same zone, such as Asia/Calcutta and Asia/Kolkata. */
@@ -54,9 +64,6 @@ export function timeZoneOffset(timeZone: string, now: number) {
 
 const plain = (text: string) => text.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase().replace(/[\s_/,]+/g, " ").trim();
 
-const oldNames = new Map<string, string[]>();
-for (const [old, current] of renamedTimeZones) oldNames.set(current, [...oldNames.get(current) ?? [], old]);
-
 export interface TimeZonePlace {
   zone: string;
   city: string;
@@ -65,11 +72,11 @@ export interface TimeZonePlace {
   words: string;
 }
 
-/** The zones to choose from as places, in order of their city. */
-export function timeZonePlaces(current: string): TimeZonePlace[] {
-  return timeZoneChoices(current).map((zone) => {
+/** The zones to choose from as places, in order of their city, with the given ones among them. */
+export function timeZonePlaces(...included: string[]): TimeZonePlace[] {
+  return timeZoneChoices(...included).map((zone) => {
     const place = placeOf(zone);
-    return { zone, ...place, words: plain([place.city, place.region, zone, ...oldNames.get(zone) ?? []].join(" ")) };
+    return { zone, ...place, words: plain([place.city, place.region, zone, ...oldNames.get(currentTimeZoneName(zone)) ?? []].join(" ")) };
   }).sort((left, right) => left.city.localeCompare(right.city) || left.region.localeCompare(right.region));
 }
 

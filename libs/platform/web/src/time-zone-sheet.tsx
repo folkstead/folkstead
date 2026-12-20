@@ -7,15 +7,17 @@ import { findTimeZones, sameTimeZone, timeZoneNote, timeZoneOffset, timeZonePlac
 import type { TimeZonePlace } from "./time-zones";
 
 /**
- * Chooses a time zone by its city. The community's zone, this device's, and the one in use come first, and the rest follow by
- * city. Render it outside any form, so Enter in its search does not submit one, and only while it is open.
+ * Chooses a time zone by its city. The community's zone, this device's, the saved one, and the one in use come first, and the
+ * rest follow by city. Render it outside any form, so Enter in its search does not submit one, and only while it is open.
  */
-export function TimeZoneSheet({ value, communityZone, id, opener, onChoose, onClose }: {
+export function TimeZoneSheet({ value, communityZone, savedZone = value, id, opener, onChoose, onClose }: {
   value: string;
   communityZone: string;
+  /** The zone the form started with, so a member can go back to it. */
+  savedZone?: string | undefined;
   id?: string | undefined;
   opener?: RefObject<HTMLElement> | undefined;
-  /** Called with the zone's current IANA name. Close the sheet in response. */
+  /** Called with the zone's current IANA name, or an older one when the browser only knows that. Close the sheet in response. */
   onChoose: (timeZone: string) => void;
   onClose: () => void;
 }) {
@@ -23,10 +25,10 @@ export function TimeZoneSheet({ value, communityZone, id, opener, onChoose, onCl
   // The offsets hold for as long as the sheet is open. Reading several hundred zones again on each letter would lag.
   const places = useMemo(() => {
     const now = Date.now();
-    return timeZonePlaces(value).map((place) => ({ ...place, offset: timeZoneOffset(place.zone, now) }));
-  }, [value]);
-  const likely = useMemo(() => [...new Set([communityZone, localZone(), value].map((zone) =>
-    places.find((place) => sameTimeZone(place.zone, zone))))].filter((place) => place !== undefined), [places, communityZone, value]);
+    return timeZonePlaces(value, communityZone, savedZone, localZone()).map((place) => ({ ...place, offset: timeZoneOffset(place.zone, now) }));
+  }, [value, communityZone, savedZone]);
+  const likely = useMemo(() => [...new Set([communityZone, localZone(), savedZone, value].map((zone) =>
+    places.find((place) => sameTimeZone(place.zone, zone))))].filter((place) => place !== undefined), [places, communityZone, savedZone, value]);
   const searching = search.trim() !== "";
   const matches = new Set(searching ? findTimeZones(places, search).map(({ zone }) => zone) : []);
   const found = places.filter(({ zone }) => matches.has(zone));

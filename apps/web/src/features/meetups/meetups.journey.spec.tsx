@@ -113,6 +113,7 @@ it("preserves a stale edit and reapplies only changed fields after review", asyn
   expect(button("Save changes")?.disabled).toBe(true);
   expect(element("[name=title]", HTMLInputElement).value).toBe("My title change");
   expect(container.querySelector('[aria-label="Latest meetup details"]')?.textContent).toContain("New library entrance");
+  expect(button("Use latest version with my changes")?.closest(".tray")).not.toBeNull();
   await interact(() => button("Use latest version with my changes")?.click());
   expect(element("[name=location]", HTMLInputElement).value).toBe("New library entrance");
   expect(button("1½ hr")?.getAttribute("aria-pressed")).toBe("true");
@@ -622,6 +623,50 @@ it("shows a renamed zone by its current city, and choosing it again changes noth
   expect(container.textContent).not.toContain("New replies needed");
   await interact(submit);
   expect(bodies).toEqual([expect.objectContaining({ planningZone: "Asia/Calcutta", utcOffsetMinutes: 330 })]);
+});
+
+function browserKnowsOnlyKiev() {
+  const original = Intl.DateTimeFormat;
+  vi.spyOn(Intl, "supportedValuesOf").mockReturnValue(["Europe/Kiev", "Europe/Paris"]);
+  vi.spyOn(Intl, "DateTimeFormat").mockImplementation(function format(locale, options) {
+    if (options?.timeZone === "Europe/Kyiv") throw new RangeError("Invalid time zone");
+    return new original(locale, options);
+  });
+}
+
+it("lists a zone once when the browser knows only its older name, and choosing it replaces the name it cannot use", async () => {
+  browserKnowsOnlyKiev();
+  const bodies = formApi(undefined, { ...first, timeZone: "Europe/Kyiv" });
+  await visit("/c/sunday-table/meetups/new");
+  await interact(() => {
+    write("[name=title]", "Seed swap");
+    writeStart("2031-01-11T14:00");
+    write("[name=location]", "Library");
+  });
+  await interact(submit);
+  expect(container.textContent).toContain("Choose another time zone.");
+  const row = Array.from(container.querySelectorAll("button")).find((item) => item.textContent?.startsWith("Time zone"));
+  await interact(() => row?.click());
+  const kyiv = Array.from(container.querySelectorAll<HTMLButtonElement>("dialog .sheet-rows button")).filter((item) => item.textContent?.startsWith("Kyiv"));
+  expect(kyiv).toHaveLength(1);
+  await interact(() => kyiv[0]?.click());
+  await interact(submit);
+  expect(bodies).toEqual([expect.objectContaining({ planningZone: "Europe/Kiev", utcOffsetMinutes: 120 })]);
+});
+
+it("keeps the community's and the saved zone within reach when the browser lists neither", async () => {
+  vi.spyOn(Intl, "supportedValuesOf").mockReturnValue(["Europe/Paris", "Pacific/Auckland"]);
+  const bodies = formApi({ ...meetupFixture, planningZone: "US/Eastern" }, { ...first, timeZone: "Etc/GMT-3" });
+  await visit(meetupUrl + "/edit");
+  await chooseZone("Auckland");
+  await interact(() => Array.from(container.querySelectorAll("button")).find((item) => item.textContent?.startsWith("Time zone"))?.click());
+  const likely = Array.from(container.querySelectorAll('dialog [aria-label="Likely time zones"] button'), (item) => item.textContent);
+  expect(likely).toEqual(expect.arrayContaining([expect.stringMatching(/^GMT-3 The community’s zone/), expect.stringMatching(/^Eastern US/)]));
+  await interact(() => write("dialog input[type=search]", "eastern"));
+  await interact(() => container.querySelector<HTMLButtonElement>("dialog .sheet-rows button")?.click());
+  expect(container.textContent).not.toContain("New replies needed");
+  await interact(submit);
+  expect(bodies).toEqual([expect.objectContaining({ planningZone: "US/Eastern" })]);
 });
 
 it("searches the zone sheet without submitting the form, and returns focus to its row", async () => {

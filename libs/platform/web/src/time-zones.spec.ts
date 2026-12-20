@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { findTimeZones, sameTimeZone, timeZoneChoices, timeZoneCity, timeZoneNote, timeZoneOffset, timeZonePlaces } from "./time-zones";
+import { findTimeZones, sameTimeZone, timeZoneChoices, timeZoneCity, timeZoneNote, timeZoneOffset, timeZonePlaces, usableTimeZone } from "./time-zones";
 import * as device from "./time-zone";
 
 afterEach(() => { vi.restoreAllMocks(); });
@@ -29,6 +29,7 @@ it("lists the saved zone once, under its current name", () => {
   vi.spyOn(Intl, "supportedValuesOf").mockReturnValue(["Asia/Calcutta", "Europe/Paris"]);
   expect(timeZoneChoices("Asia/Calcutta")).toEqual(["Asia/Kolkata", "Europe/Paris", "UTC"]);
   expect(timeZoneChoices("Etc/Unlisted")).toContain("Etc/Unlisted");
+  expect(timeZoneChoices("UTC", "US/Eastern", "Etc/UTC")).toEqual(["Asia/Kolkata", "Etc/UTC", "Europe/Paris", "US/Eastern", "UTC"]);
   expect(timeZonePlaces("Asia/Kolkata").map(({ city }) => city)).toEqual(["Kolkata", "Paris", "UTC"]);
 });
 
@@ -41,6 +42,10 @@ it("keeps an old spelling when the browser does not know the current one", () =>
   });
   expect(timeZoneChoices("UTC")).toEqual(["Europe/Kiev", "UTC"]);
   expect(timeZoneCity("Europe/Kiev")).toBe("Kyiv");
+  // A zone saved under the name this browser rejects is still one zone, under the name it accepts.
+  expect(timeZoneChoices("Europe/Kyiv")).toEqual(["Europe/Kiev", "UTC"]);
+  expect([usableTimeZone("Europe/Kyiv"), usableTimeZone("Europe/Kiev")]).toEqual(["Europe/Kiev", "Europe/Kiev"]);
+  expect(found("kyiv", "Europe/Kyiv")).toEqual(["Europe/Kiev"]);
 });
 
 it("shows the difference from UTC at that moment", () => {

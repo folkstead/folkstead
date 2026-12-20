@@ -17,7 +17,7 @@ import { Sheet } from "@folkstead/ui/sheet";
 import { Tray } from "@folkstead/ui/tray";
 import { meetupAncestors } from "./meetup-ancestors";
 import {
-  accessDenied, api, ApiError, jsonPost, NoticeContext, PageUnavailable, sameTimeZone, timeZoneCity, timeZoneNote, TimeZoneSheet, UnsavedContext,
+  accessDenied, api, ApiError, jsonPost, knowsTimeZone, NoticeContext, PageUnavailable, sameTimeZone, timeZoneCity, timeZoneNote, TimeZoneSheet, UnsavedContext,
   UpdateNotice, useAction, useLivePage, useNow, useUnsaved,
 } from "#platform/web";
 import { SuggestedTimeCards } from "#usual-times/web";
@@ -338,8 +338,6 @@ export function MeetupForm({ community, latest, source, idea, refresh, refreshin
         <p className="hint">{stale
           ? "Review the latest details before applying your changes. Your draft is still below."
           : "Refresh to check for changes before trying again."}</p>
-        {(stale || series && action.conflict) && canEdit && !action.uncertain && <div><Button variant="secondary" disabled={refreshing || pending}
-          onClick={() => review(latest)}>{stale ? "Use latest version with my changes" : "Review changes again"}</Button></div>}
       </section>}
       <form ref={form} className="form-stack meetup-form meetup-form--open" onSubmit={submit} aria-busy={pending} data-release-editing={unsaved || undefined} noValidate>
         {idea && <Notice label="From Activity Ideas" className="stack-tight">
@@ -445,6 +443,8 @@ export function MeetupForm({ community, latest, source, idea, refresh, refreshin
             <div className="row">
               {idea && !saved && <Button asChild variant="quiet"><Link to="/c/$slug/meetups/ideas/$ideaId" params={{ ...params, ideaId: idea.id }}>Cancel</Link></Button>}
               {saved && <Link to="/c/$slug/meetups/$meetupId" params={{ ...params, meetupId: saved }}>View meetup</Link>}
+              {latest && (stale || series && action.conflict) && canEdit && !action.uncertain && <Button type="button" variant="secondary"
+                disabled={refreshing || pending} onClick={() => review(latest)}>{stale ? "Use latest version with my changes" : "Review changes again"}</Button>}
               {(reviewed || proposalReview) && !action.uncertain && <Button type="button" variant="secondary" disabled={pending} onClick={keepEditing}>Keep editing</Button>}
               <Button type="submit" aria-describedby={summaryId} pending={pending} disabled={refreshing || !!refreshError || (!action.uncertain
                 && (disabled || stale || action.conflict || !!reviewed && !reviewed.impact.dates.length && !reviewed.impact.ruleChanged))}>
@@ -465,10 +465,11 @@ export function MeetupForm({ community, latest, source, idea, refresh, refreshin
           }}>{repeatLabels[frequency]}</button>
         </li>)}</ul>
       </Sheet>}
-      {sheet === "zone" && <TimeZoneSheet value={draft.planningZone} communityZone={community.timeZone} id={zoneSheetId} opener={zoneRow}
+      {sheet === "zone" && <TimeZoneSheet value={draft.planningZone} communityZone={community.timeZone} savedZone={base.draft.planningZone} id={zoneSheetId} opener={zoneRow}
         onClose={() => setSheet(undefined)} onChoose={(chosen) => {
-          // The saved zone may have an older name. Choosing the same zone is no change, so nobody has to reply again.
-          const planningZone = [draft.planningZone, base.draft.planningZone].find((zone) => sameTimeZone(zone, chosen)) ?? chosen;
+          // The saved zone may have an older name. Choosing the same zone is no change, so nobody has to reply again,
+          // unless this browser cannot use that name.
+          const planningZone = [draft.planningZone, base.draft.planningZone].find((zone) => sameTimeZone(zone, chosen) && knowsTimeZone(zone)) ?? chosen;
           if (planningZone !== draft.planningZone) changeStart({ planningZone });
           setSheet(undefined);
         }} />}

@@ -404,8 +404,9 @@ not change. The [UI style guide](../ui-style-guide.md#components) documents the 
 Rules:
 
 - `DurationField`, `SheetRow`, `splitStart`, and `joinStart` in `libs/meetups/web/src/form-parts.tsx` are for any form that plans a time.
-- Use `TimeZoneSheet` from `#platform/web` to choose a time zone, rendered outside the form. It returns the zone's current name, so compare with
+- Use `TimeZoneSheet` from `#platform/web` to choose a time zone, rendered outside the form. It returns the name this browser accepts, so compare with
   `sameTimeZone` before treating a choice as a change: a new zone asks members to reply again.
+- List zones with `timeZoneChoices` and show a saved one with `usableTimeZone`, because some browsers know only a zone's older name.
 - Name a zone with `timeZoneCity`. The stored value stays the full zone name.
 - A form that is the page's one job keeps its submit enabled in the tray. Every press with problems shows all of them and focuses the first.
 - Only the choice in the form says Both. The stored value and every other page say Hybrid.

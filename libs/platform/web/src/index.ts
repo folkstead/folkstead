@@ -40,5 +40,5 @@ export { areaPages, onDemand, useOnDemand } from "./on-demand";
 export type { OnDemand } from "./on-demand";
 export { PageUnavailable, RouteFailure, WayOutContext } from "./route-failure";
 export { localZone } from "./time-zone";
-export { sameTimeZone, timeZoneChoices, timeZoneCity, timeZoneNote } from "./time-zones";
+export { knowsTimeZone, sameTimeZone, timeZoneChoices, timeZoneCity, timeZoneNote, usableTimeZone } from "./time-zones";
 export { TimeZoneSheet } from "./time-zone-sheet";

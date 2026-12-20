@@ -131,6 +131,25 @@ describe("the Time Zone panel on Community Details", () => {
     expect(container.querySelector<HTMLButtonElement>(form + " button[type=submit]")?.disabled).toBe(true);
   });
 
+  it.each(["Europe/Kiev", "Europe/Kyiv"])("shows %s under the older name when the browser knows only that one", async (saved) => {
+    const original = Intl.DateTimeFormat;
+    browserZones(["Europe/Kiev", "Europe/Paris"]);
+    vi.spyOn(Intl, "DateTimeFormat").mockImplementation(function format(locale, options) {
+      if (options?.timeZone === "Europe/Kyiv") throw new RangeError("Invalid time zone");
+      return new original(locale, options);
+    });
+    const calls = mockApi({ "GET /api/communities/sunday-table": { ...owner, timeZone: saved }, ["PATCH " + settings + "time-zone"]: { ...owner, timeZone: "Europe/Paris" } });
+    await visit("/c/sunday-table/admin/community-details");
+    expect(optionValues()).toEqual(["Europe/Kiev", "Europe/Paris", "UTC"]);
+    expect(select()?.value).toBe("Europe/Kiev");
+    await interact(() => choose(select(), "Europe/Paris"));
+    await interact(() => choose(select(), "Europe/Kiev"));
+    expect(container.querySelector<HTMLButtonElement>(form + " button[type=submit]")?.disabled).toBe(true);
+    await interact(() => choose(select(), "Europe/Paris"));
+    await interact(() => submit(form));
+    expect(calls.find((call) => call.method === "PATCH")?.body).toEqual({ timeZone: "Europe/Paris", expectedTimeZone: saved });
+  });
+
   it("saves the current name against the stored spelling, and returning to the shown zone is no change", async () => {
     browserZones(["Asia/Calcutta", "Europe/Paris"]);
     const calls = mockApi({ ...calcuttaSaved, ["PATCH " + settings + "time-zone"]: { ...owner, timeZone: "Europe/Paris" } });

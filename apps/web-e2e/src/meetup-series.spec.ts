@@ -288,7 +288,7 @@ test("organizers review one date and following edits with replies and cancellati
     await expect(member.getByText("Your reply: Yes · In person", { exact: true })).toBeVisible();
     await page.getByRole("button", { name: "Apply changes" }).click();
     await expect(page.getByText("This meetup has changed. Review the latest details before trying again.")).toBeVisible();
-    await page.getByRole("button", { name: "Review changes again" }).click();
+    await page.getByRole("region", { name: "Save this meetup", exact: true }).getByRole("button", { name: "Review changes again" }).click();
     await page.getByRole("button", { name: "Review changes" }).click();
     await expect(review.getByText("1 saved meetup will be cancelled.", { exact: true })).toBeVisible();
     await page.getByRole("button", { name: "Apply changes" }).click();
