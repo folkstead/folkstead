@@ -323,25 +323,23 @@ correct name visibility and no reopened sheet.
 
 ### Slice 11: Give Discussions one place to write
 
-- **Status:** in progress
+- **Status:** merged in #440
 - **Merge:** on green
 
-Picked for a build from merged Plan PR https://github.com/folkstead/folkstead/pull/431 (8ed25d3d7a550e73805b2a0b8f9de2cd78a77cc7) on 2026-12-20.
+The phone Discussions list opens its existing create form in a sheet.
+Threads have one reply composer, lighter divided replies and a distinct
+outcome. Share in Community Chat is a quieter action.
 
-**Outcome** Under decision 1, the phone [list](../assets/mobile-critique/discussions.png)
-opens its existing form in a sheet. Keep the desktop entry and an obvious
-empty-list action. In a [thread](../assets/mobile-critique/discussion.png),
-keep one reply composer within reach above the phone bar. Use lighter divided
-replies, keep outcomes distinct and make Share secondary where Chat is on.
+Rules:
 
-**Changes for members** Starting a topic shows one submit button. Members
-can reply without scrolling past every post.
-
-**Verify** Cover empty and populated lists, dismissal and focus return,
-draft recovery, photos, mentions, upload failure, retry and live arrivals.
-Use discussion-outcome and discussion-share to check deep links, paging,
-marking and replacing outcomes, and Chat off. With the keyboard open, keep
-the last reply, errors and submit reachable. Clear drafts on loss of access.
+- Keep one create form and one submit button. On desktop, link to the inline
+  form from the page heading or empty state. On a phone, use a full-width
+  tray button, restore focus on dismissal and preserve the draft.
+- Keep the reply composer above the measured phone bar and let it enter page
+  flow while the keyboard is open. Keep photos, mentions and inline retry
+  with the draft.
+- Show the share action only when Community Chat is available. Preserve
+  outcome paging, marking and replacement.
 
 ### Slice 12: Make scheduling forms easier to check
 
