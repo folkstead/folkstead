@@ -22,12 +22,16 @@ test("a phone member organizes an activity idea and the desktop author sees the 
     await page.getByRole("link", { name: "Meetups", exact: true }).click();
     await page.getByRole("link", { name: "Activity Ideas", exact: true }).click();
     await expect(page.getByRole("heading", { name: "No open ideas" })).toBeVisible();
-    await page.getByRole("link", { name: "Suggest an activity" }).click();
-    await page.getByRole("button", { name: "Post idea" }).click();
+    await page.getByRole("region", { name: "Create an activity idea" }).getByRole("link", { name: "Suggest an activity" }).click();
+    const tray = page.getByRole("region", { name: "Post this idea" });
+    const submit = tray.getByRole("button", { name: "Post idea" });
+    await expect(tray.getByText("Add a title to post", { exact: true })).toBeVisible();
+    await submit.click();
     await expect(page.getByText("Enter a title.")).toBeVisible();
     await page.getByLabel("Title", { exact: true }).fill(title);
+    await expect(tray.getByText(title, { exact: true })).toBeVisible();
     await page.getByLabel("Description (optional)").fill(description);
-    await page.getByRole("button", { name: "Post idea" }).click();
+    await submit.click();
     await expect(page.getByRole("heading", { name: title, exact: true })).toBeVisible();
     const ideaUrl = new URL(page.url()).pathname;
 

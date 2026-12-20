@@ -513,29 +513,18 @@ Rules:
 
 ### Slice 15: Quick Invites, Find a Time, Activity Ideas, and series
 
-- **Status:** in progress
+- **Status:** merged in #423
 - **Depends on:** Slice 5, Slice 8, Slice 9
 - **Parity:** H5, H6, M9
-- **Merge:** after testing
+- **Merge:** on green
 
-Picked for a build from merged Plan PR https://github.com/folkstead/folkstead/pull/385 (0c0b346cedaedfb279a6e3b25c0bb537fc4b6956) on
-Dec 19, 2026.
+Quick Invites and Activity Ideas have row lists and create trays, with shared form controls and save trays. Find a Time uses full-date choices and saves multiple votes together. Series dates use an agenda with each occurrence’s reply, and reviews retain complete dates.
 
-Mockup: [Nearest approved frames](mockups/mobile-redesign/15.html); these pages themselves were not drawn.
+Rules:
 
-**Outcome** The smaller Meetup pages match the main ones.
-
-**Changes for members** These pages use the same rows, pickers, and floating action as Meetups.
-
-It needs Slice 5's page parts, Slice 8's form controls, and Slice 9's agenda rows, and applies the rules only (default 15). The slice covers:
-
-- Lists with one create action in the tray, details in the Meetup page's shape, and forms with Slice 8's controls.
-- A ballot's times are selectable rows with full dates. A member can choose several, so it keeps its explicit save, in the tray.
-- Series dates are an agenda with each date's answer. Reviews keep full dates.
-- Documents: the affected rows in Cross-Screen Review.
-
-**Verify** Update `quick-invites`, `meetup-ballots`, `activity-ideas`, `meetup-series`, and the series review spec. At 320px, vote for two of three
-times and save from the tray; reload and both are kept.
+- Use one create tray after the list. The create or edit form has its own submit tray.
+- For a ballot, keep save, clear, conflicts, and retries with the vote tray. Keep the full date visible on each selectable row and preserve the existing vote visibility rules.
+- Use the shared agenda for series dates, with full dates in headings and link names. Show each reply on its own date. Cancelled takes priority in the chip, and a confirmed date without a reply gives its status in the supporting line. Keep complete dates in every series review.
 
 ### Slice 16: Admin, account, sign-in, and Help
 

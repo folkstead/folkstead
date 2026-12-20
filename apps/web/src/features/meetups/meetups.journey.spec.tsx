@@ -21,6 +21,30 @@ it("reports every Meetup problem on the first submit", async () => {
   expect(document.activeElement).toBe(element("[name=title]", HTMLInputElement));
 });
 
+it("shows a cancelled series date as cancelled even when it retains a Yes reply", async () => {
+  const title = "Weekly recipe exchange";
+  const confirmedId = "00000000-0000-4000-8000-000000000011";
+  const cancelledId = "00000000-0000-4000-8000-000000000012";
+  const dates = [
+    listItem(confirmedId, title, { status: "confirmed", startAt: "2040-06-15T17:00:00.000Z" }),
+    listItem(cancelledId, title, { status: "cancelled", startAt: "2040-06-22T17:00:00.000Z", ownAnswer: "yes" }),
+  ];
+  mockApi((url) => {
+    if (url === "/api/communities/" + first.slug) return Response.json(first);
+    if (url === meetupsBase + "/series/" + meetupId) return Response.json({ title, dates });
+    return new Response(null, { status: 404 });
+  });
+  const path = "/c/" + first.slug + "/meetups";
+  await visit(path + "/series/" + meetupId);
+  const confirmed = element(`a[href="${path}/${confirmedId}"]`, HTMLAnchorElement);
+  const cancelled = element(`a[href="${path}/${cancelledId}"]`, HTMLAnchorElement);
+  expect(confirmed.getAttribute("aria-label")).toMatch(/Weekly recipe exchange, .*Jun 15, 2040.*Confirmed/);
+  expect(confirmed.querySelector(".chip")).toBeNull();
+  expect(cancelled.getAttribute("aria-label")).toMatch(/Weekly recipe exchange, .*Jun 22, 2040.*Cancelled/);
+  expect(cancelled.querySelector('.chip[data-tone="danger"]')?.textContent).toBe("Cancelled");
+  expect(cancelled.textContent).not.toContain("Going");
+});
+
 it("loads meetup views from the URL", async () => {
   const base = "/api/communities/" + first.id + "/meetups";
   const fetcher = mockApi((url) => {

@@ -144,7 +144,8 @@ export function meetupRoutes(community: CommunityParent, messageAction?: OnDeman
     },
     component: function FindATime() {
       const { BallotForm } = pollPages.loaded();
-      return <BallotForm community={findATime.useRouteContext<OwnRouter<typeof findATime>>().community} />;
+      const { community: current } = findATime.useRouteContext<OwnRouter<typeof findATime>>();
+      return <BallotForm key={current.id} community={current} />;
     },
   });
 

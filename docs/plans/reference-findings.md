@@ -165,6 +165,12 @@ at `129cfe1` for the [mobile redesign](mobile-redesign.md), Slice 3.
 Verify with the `sticky-header` journey and at 390px: open Meetups, then a
 Meetup, scroll it, and go back.
 
+## Quick Invites, Find a Time, Activity Ideas, and Series Dates
+
+- [Virtue Crew’s Quick Invites](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/client/src/spontaneous.tsx#L136-L267) groups active invites and keeps the start separate from the location. Folkstead uses its dedicated Active and History views and puts creation in the tray. Post an invite, register interest as another member, then cancel it and open it from History.
+- [Virtue Crew’s Activity Ideas](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/client/src/activity-ideas.tsx#L47-L120) separates open and closed ideas and puts the suggestion on a dedicated form. Folkstead uses its community masthead, one create tray, and an inline interest count. Suggest an idea, mark interest, and close it from the author’s view.
+- [Virtue Crew’s Meetups and series](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/client/src/meetups.tsx#L222-L353) links each series date separately. Folkstead groups its dates under agenda day headings and shows the viewer’s reply on the corresponding row. Review before and after times with full dates. The Meetups list, series pages, and [Help](https://github.com/octadecimal/virtue-crew/blob/129cfe19776d396367aba4bea42b42416d7152ee/client/src/help-content.tsx#L67-L95) have no equivalent to Folkstead’s time ballot. Compare full dates in the ballot, choose multiple rows, and save them together.
+
 ## Agenda Across Communities
 
 Checked Virtue Crew's

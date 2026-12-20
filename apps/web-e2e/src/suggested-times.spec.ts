@@ -78,15 +78,17 @@ test("Find a Time offers suggestions, fills the first empty times, and shares th
   await owner.setViewportSize(phone);
 
   await group.getByRole("button", { name: "Add Thursday evening", exact: true }).click();
-  await expect(owner.getByLabel("First time", { exact: true })).toHaveValue(/T18:30$/);
+  await expect(owner.getByRole("group", { name: "First time", exact: true }).getByLabel("Starts")).toHaveValue("18:30");
   await expect(group.getByRole("status")).toHaveText("Thursday evening added as the first time.");
   await expect(group.getByRole("button", { name: "Add Thursday evening", exact: true })).toBeDisabled();
   await group.getByRole("button", { name: "Add Saturday afternoon", exact: true }).click();
-  await expect(owner.getByLabel("Second time", { exact: true })).toHaveValue(/T14:00$/);
-  await expect(owner.getByLabel("Third time", { exact: true })).toHaveCount(0);
+  const secondTime = owner.getByRole("group", { name: "Second time", exact: true });
+  await expect(secondTime.getByLabel("Starts")).toHaveValue("14:00");
+  await expect(owner.getByRole("group", { name: "Third time", exact: true })).toHaveCount(0);
 
-  await owner.getByLabel("Second time", { exact: true }).fill("2040-06-15T15:30");
-  await expect(owner.getByLabel("Second time", { exact: true })).toHaveValue("2040-06-15T15:30");
+  await secondTime.getByLabel("Date").fill("2040-06-15");
+  await secondTime.getByLabel("Starts").fill("15:30");
+  await expect(secondTime.getByLabel("Starts")).toHaveValue("15:30");
   await owner.getByLabel("Title", { exact: true }).fill("Thursday supper");
   await owner.getByRole("button", { name: "Share times", exact: true }).click();
   await expect(owner.getByRole("heading", { name: "Thursday supper", level: 1 })).toBeVisible();
@@ -135,7 +137,7 @@ test("each community counts only its own members, and a community where no one s
   await createCommunity(owner, quiet.name, "Quiet owner");
   await owner.goto(findATime(quiet.slug));
   await expect(owner.getByRole("heading", { name: "Find a Time", level: 1 })).toBeVisible();
-  await expect(owner.getByLabel("First time", { exact: true })).toBeVisible();
+  await expect(owner.getByRole("group", { name: "First time", exact: true })).toBeVisible();
   await expect(suggestions(owner)).toHaveCount(0);
   await owner.goto(proposal(quiet.slug));
   await expect(owner.getByLabel("Date", { exact: true })).toBeVisible();

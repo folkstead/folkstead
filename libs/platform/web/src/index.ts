@@ -16,7 +16,7 @@ export { greeting } from "./greeting";
 export { useNow } from "./use-now";
 export { groupByDay } from "./day-groups";
 export type { DayGroup } from "./day-groups";
-export { Agenda, AgendaPreview, AgendaSkeleton, ReplyChip } from "./agenda";
+export { Agenda, AgendaPreview, AgendaSkeleton, ReplyChip, replyStateLabel } from "./agenda";
 export type { AgendaRow, ReplyState } from "./agenda";
 export { SignOut, useSignOut } from "./sign-out";
 export { clearListMemory, rememberCount, skeletonCount } from "./list-memory";

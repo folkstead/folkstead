@@ -22,7 +22,7 @@ test("opens saved imported occurrences by ordinary Meetup links and browses thei
   await expect(summary.getByText("Completed", { exact: true })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Synthetic Sunday Series", exact: true })).toBeVisible();
   await page.getByRole("link", { name: "View series dates" }).click();
-  const dates = page.getByRole("list", { name: "Series dates" }).getByRole("link");
+  const dates = page.getByRole("region", { name: "Series dates" }).getByRole("link");
   await expect(dates).toHaveCount(3);
   await expect(dates.nth(0)).toHaveAttribute("href", `${path}/${adjusted}`);
   await expect(dates.nth(1)).toHaveAttribute("href", `${path}/${first}`);
@@ -109,7 +109,7 @@ test("reviews and proposes a standing schedule at phone width and confirms its d
   expect(firstFile.replace(/\r\n[ \t]/g, "")).toContain(firstUrl);
 
   await page.getByRole("link", { name: "View series dates" }).click();
-  const seriesLinks = page.getByRole("list", { name: "Series dates" }).getByRole("link", { name: new RegExp(title) });
+  const seriesLinks = page.getByRole("region", { name: "Series dates" }).getByRole("link", { name: new RegExp(title) });
   await expect(seriesLinks).toHaveCount(4);
   await seriesLinks.nth(1).click();
   await expect(summary.getByText("Proposed", { exact: true })).toBeVisible();
@@ -185,17 +185,27 @@ test("members browse series dates and organizers and admins cancel at phone widt
     await member.goto(path);
     await member.getByRole("link", { name: "View series dates" }).click();
     await expect(member.getByRole("heading", { name: `${title} dates` })).toBeVisible();
-    const links = member.getByRole("list", { name: "Series dates" }).getByRole("link", { name: new RegExp(title) });
+    const agenda = member.getByRole("region", { name: "Series dates" });
+    const links = agenda.getByRole("link", { name: new RegExp(title) });
+    await expect(agenda.getByRole("heading", { level: 3 }).first()).toContainText(/\b20\d{2}\b/);
     await expect(links.nth(0)).toHaveAttribute("href", path + "/" + pastId);
     await expect(links.nth(1)).toHaveAttribute("href", path + "/" + firstId);
+    await expect(links.nth(0)).toHaveAccessibleName(/Standing book club.*\b20\d{2}\b.*Completed/);
+    await expect(links.nth(1)).toHaveAccessibleName(/Standing book club.*\b20\d{2}\b.*Confirmed/);
+    expect(await links.nth(1).getAttribute("aria-label")).not.toBe(await links.nth(2).getAttribute("aria-label"));
+    await expect(links.nth(1).locator(".chip")).toHaveCount(0);
     await links.nth(2).click();
     // Only Refresh, so there is no menu to hold Cancel meetup.
     await expect(member.getByRole("button", { name: "More actions", exact: true })).toHaveCount(0);
-    await member.getByRole("button", { name: "No", exact: true }).click();
+    await member.getByRole("button", { name: "Yes", exact: true }).click();
     await expect(member).toHaveURL(/\/meetups\/[0-9a-f-]{36}$/);
     const repliedUrl = member.url();
-    await expect(member.getByText("You can’t go", { exact: true })).toBeVisible();
+    await expect(member.getByText("You’re going", { exact: true })).toBeVisible();
     expect(await member.locator("body").evaluate((body) => body.scrollWidth)).toBeLessThanOrEqual(viewport.width);
+    await member.goto(path + "/series/" + seriesId);
+    await expect(links.nth(2).locator(".chip")).toHaveText("Going");
+    await expect(links.nth(2)).toHaveAccessibleName(/Standing book club.*\b20\d{2}\b.*Going/);
+    await expect(links.nth(1).locator(".chip")).toHaveCount(0);
 
     await page.goto(path + "/" + firstId);
     await expect(page.getByRole("button", { name: "Download calendar file" })).toBeVisible();
@@ -215,6 +225,8 @@ test("members browse series dates and organizers and admins cancel at phone widt
     await expect(admin.locator(".masthead").getByText("Cancelled", { exact: true })).toBeVisible();
     await member.goto(path + "/series/" + seriesId);
     await expect(links).toHaveCount(3);
+    await expect(links.nth(2).locator('.chip[data-tone="danger"]')).toHaveText("Cancelled");
+    await expect(links.nth(2).getByText("Going", { exact: true })).toHaveCount(0);
     await links.nth(2).click();
     await expect(member).toHaveURL(repliedUrl);
     await expect(member.locator(".masthead").getByText("Cancelled", { exact: true })).toBeVisible();
@@ -251,7 +263,7 @@ test("organizers review one date and following edits with replies and cancellati
 
     const saveReply = async (index: number) => {
       await member.goto(dates);
-      await member.getByRole("list", { name: "Series dates" }).getByRole("link", { name: new RegExp(title) }).nth(index).click();
+      await member.getByRole("region", { name: "Series dates" }).getByRole("link", { name: new RegExp(title) }).nth(index).click();
       await member.getByRole("button", { name: "No", exact: true }).click();
       await expect(member.getByText("You can’t go", { exact: true })).toBeVisible();
       return member.url();

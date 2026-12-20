@@ -9,6 +9,7 @@ import {
 } from "#meetups/contracts";
 import type { MeetupBallotDetail, MeetupBallotState } from "#meetups/contracts";
 import { Button, Chip, Field, InlineError, Notice, PageHeader, SectionHeading } from "@folkstead/ui/controls";
+import { Tray } from "@folkstead/ui/tray";
 import { meetupAncestors } from "./meetup-ancestors";
 import { localZone, NoticeContext, PageUnavailable } from "#platform/web";
 import { modeLabels, timeRange } from "./meetup-time";
@@ -57,13 +58,14 @@ function VoteForm({ ballot, path, refreshing, refresh, refreshError, denyAccess 
   const id = useId();
   const saved = ballot.ownResponse.optionIds;
   const selected = draft ?? saved;
+  // A saved choice that passed stays checked for context and is excluded from the next write.
+  const votableSelection = ballot.options.filter((option) => option.votable && selected.includes(option.id)).map((option) => option.id);
   const disabled = !ballot.canVote || action.pending || action.uncertain;
   const blocked = disabled || refreshing || !!refreshError || action.conflict;
 
   function save(clear = false) {
     if (blocked) return;
-    // Only times that can still be chosen are sent; a time that has passed cannot be selected or kept.
-    const optionIds = clear ? [] : ballot.options.filter((option) => option.votable && selected.includes(option.id)).map((option) => option.id);
+    const optionIds = clear ? [] : votableSelection;
     const body = meetupBallotVoteSchema.parse({ optionIds, expectedVersion: ballot.ownResponse.version });
     void action.write(path + "/response", "PUT", body, async () => {
       notice(clear ? "Times cleared." : "Times saved.");
@@ -101,16 +103,19 @@ function VoteForm({ ballot, path, refreshing, refresh, refreshError, denyAccess 
         <p role="status">{saved.length ? `You chose ${saved.length === 1 ? "1 time" : `${saved.length} times`}.` : "You have not chosen any times yet."}</p>
         <p>The organizer sees how many members can make each time, not who chose it.</p>
       </div>
-      <InlineError>{action.status.message}</InlineError>
-      {action.uncertain && <div className="stack-tight">
-        <p className="hint">Your times may have been saved. Retry the same request to check.</p>
-        <div><Button type="button" variant="secondary" disabled={action.pending || refreshing || !!refreshError}
-          onClick={() => void action.retry()}>Retry saving times</Button></div>
-      </div>}
-      <div className="row">
-        <Button type="submit" pending={action.pending} disabled={blocked || !draft}>Save my times</Button>
-        {saved.length > 0 && <Button type="button" variant="secondary" disabled={blocked} onClick={() => save(true)}>Clear my times</Button>}
-      </div>
+      <Tray label="Save your times" className="meetup-tray">
+        <InlineError>{refreshError}</InlineError>
+        <InlineError>{action.status.message}</InlineError>
+        {action.uncertain && <p className="hint">Your times may have been saved. Retry the same request to check.</p>}
+        <div className="meetup-tray-row">
+          <p className="meetup-tray-summary">{votableSelection.length === 1 ? "1 time selected" : `${votableSelection.length} times selected`}</p>
+          {action.uncertain
+            ? <Button type="button" variant="secondary" pending={action.pending} disabled={action.pending || refreshing || !!refreshError}
+              onClick={() => void action.retry()}>Retry saving times</Button>
+            : <Button type="submit" pending={action.pending} disabled={blocked || !draft}>Save my times</Button>}
+          {saved.length > 0 && <Button type="button" variant="secondary" disabled={blocked} onClick={() => save(true)}>Clear my times</Button>}
+        </div>
+      </Tray>
     </form>
   );
 }
@@ -223,15 +228,15 @@ export function BallotDetails({ community, initial }: { community: Community; in
   return (
     <>
       <PageHeader eyebrow={community.name} title={ballot.title} ancestors={meetupAncestors(community.slug)}
+        status={<div className="row"><Chip tone={stateTones[ballot.state]}>{stateLabels[ballot.state]}</Chip><Chip>{modeLabels[ballot.mode]}</Chip></div>}
         actions={[{ label: "Refresh", icon: "refresh", variant: "quiet", pending: refreshing, onSelect: () => void refresh() }]} />
-      <InlineError className="meetup-page-error">{refreshError}</InlineError>
+      {!ballot.canVote && <InlineError className="meetup-page-error">{refreshError}</InlineError>}
       <div className="layout">
-        <section className="panel stack meetup-info" aria-label="Ballot details">
-          <div className="row"><Chip tone={stateTones[ballot.state]}>{stateLabels[ballot.state]}</Chip><span className="meta">{modeLabels[ballot.mode]}</span></div>
-          <div className="stack-tight">
+        <div className="stack meetup-side-detail">
+          <section className="panel stack-tight meetup-info" aria-label="Ballot details">
             <p className="meetup-time">{ballot.durationMinutes} minutes</p>
             <p className="meta">{ballot.organizerDisplayName ? "Organized by " + ballot.organizerDisplayName : "Organizer unavailable"}</p>
-          </div>
+          </section>
           {ballot.description && <p className="reading-text">{ballot.description}</p>}
           {ballot.state !== "open" && <div className="stack-tight">
             <p>{closedText[ballot.state]}</p>
@@ -256,8 +261,8 @@ export function BallotDetails({ community, initial }: { community: Community; in
                 onClick={() => void action.retry()}>Retry cancellation</Button></div>
             </div>}
           </div>}
-        </section>
-        <section className="panel stack meetup-info" aria-label="Times" data-testid="ballot-times">
+        </div>
+        <section className="stack meetup-info" aria-label="Times" data-testid="ballot-times">
           <SectionHeading><h2>Times</h2></SectionHeading>
           {ballot.canVote
             ? <VoteForm ballot={ballot} path={path} refreshing={refreshing} refresh={refresh} refreshError={refreshError} denyAccess={denyAccess} />
