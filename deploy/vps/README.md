@@ -566,7 +566,10 @@ account deletion in SQLite. The file job copies these receipts to the separate,
 append-only `account-deletions/` R2 prefix. Keep the latest receipts with every
 restore, including a point-in-time database restore. Keep that prefix outside
 the backup expiry rules while any retained database snapshot could contain an
-affected account. The recovery command also copies locally committed receipts
+affected account. The file job publishes `account-deletions.sha256` after the
+receipts named in it reach R2. Recovery verifies that manifest and each receipt
+it names before using the staged data. A header-only manifest represents an
+empty ledger. The recovery command also copies locally committed receipts
 from a stopped app on an existing host. In a total host loss, R2 contains
 receipts through the last successful receipt copy.
 
@@ -625,5 +628,6 @@ receipts through the last successful receipt copy.
 After upgrading to the release that introduces account deletion, reinstall
 the backup scripts with `sudo bash deploy/vps/install-backup.sh` from the
 matching checkout. With the new release running, start
-`folkstead-file-backup.service` and `folkstead-restore-check.service`, then
-confirm both jobs succeeded before enabling public deletion.
+`folkstead-file-backup.service` to publish the first manifest. Once it succeeds,
+start `folkstead-restore-check.service` and confirm the drill passed before
+enabling public deletion.

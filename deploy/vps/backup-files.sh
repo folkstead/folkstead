@@ -13,28 +13,48 @@ export RCLONE_CONFIG_FOLKSTEAD_ENV_AUTH=true RCLONE_CONFIG_FOLKSTEAD_ENDPOINT="$
 export RCLONE_CONFIG_FOLKSTEAD_REGION=auto RCLONE_CONFIG_FOLKSTEAD_NO_CHECK_BUCKET=true
 
 rclone=(/opt/folkstead/backup/rclone --config /dev/null --checkers 2 --transfers 2
-  --s3-upload-concurrency 1 --max-buffer-memory 32M
-  --include '/logos/**' --include '/chat-photos/**' --include '/profile-photos/**')
-remote=folkstead:folkstead-backups/files
+  --s3-upload-concurrency 1 --max-buffer-memory 32M)
+photos=(--include '/logos/**' --include '/chat-photos/**' --include '/profile-photos/**')
 bucket=folkstead:folkstead-backups
-receipts=(/opt/folkstead/backup/rclone --config /dev/null --checkers 2 --transfers 2
-  --immutable)
+manifest_version='Folkstead account deletions v1'
+manifest=$(mktemp)
+trap 'rm -f -- "$manifest" "$manifest.entries"' EXIT
+
+deletion_error() { echo 'Account deletion backup is missing or invalid' >&2; exit 1; }
 
 case ${1:-} in
   sync)
     # An absent data volume must fail before sync can remove any remote files.
     test -s /var/lib/folkstead/folkstead.sqlite
-    # Receipts are append-only and use the latest copy even when recovering older data.
-    if [[ -d /var/lib/folkstead/account-deletions ]]; then
-      "${receipts[@]}" copy /var/lib/folkstead/account-deletions "$bucket/account-deletions" --include '/[0-9a-f]*.json'
-    fi
-    exec "${rclone[@]}" sync /var/lib/folkstead "$remote" --delete-after \
-      --backup-dir "folkstead:folkstead-backups/deleted/$(date -u +%Y-%m-%d/%H%M%S)"
+    [[ -d /var/lib/folkstead/account-deletions ]] || deletion_error
+    (
+      cd /var/lib/folkstead
+      printf '%s\n' "$manifest_version"
+      shopt -s nullglob
+      for receipt in account-deletions/*.json; do
+        [[ $receipt =~ ^account-deletions/[0-9a-f]{64}\.json$ && -f $receipt && ! -L $receipt ]] || deletion_error
+        sha256sum -- "$receipt"
+      done
+    ) > "$manifest"
+    # Publish the manifest only when all receipts it names are already in R2.
+    "${rclone[@]}" copy /var/lib/folkstead/account-deletions "$bucket/account-deletions" --immutable --include '/[0-9a-f]*.json'
+    "${rclone[@]}" copyto "$manifest" "$bucket/account-deletions.sha256"
+    "${rclone[@]}" sync /var/lib/folkstead "$bucket/files" "${photos[@]}" --delete-after \
+      --backup-dir "$bucket/deleted/$(date -u +%Y-%m-%d/%H%M%S)"
     ;;
   restore)
-    # Start from the bucket so an empty ledger also restores before the first deletion.
-    "${receipts[@]}" copy "$bucket" "$2" --include '/account-deletions/[0-9a-f]*.json'
-    exec "${rclone[@]}" copy "$remote" "$2"
+    "${rclone[@]}" copyto "$bucket/account-deletions.sha256" "$manifest" || deletion_error
+    IFS= read -r version < "$manifest" || deletion_error
+    [[ $version == "$manifest_version" ]] || deletion_error
+    "${rclone[@]}" copy "$bucket" "$2" --immutable --include '/account-deletions/[0-9a-f]*.json'
+    tail -n +2 "$manifest" > "$manifest.entries"
+    if [[ -s $manifest.entries ]]; then
+      if LC_ALL=C grep -qEv '^[0-9a-f]{64}  account-deletions/[0-9a-f]{64}\.json$' "$manifest.entries" ||
+        ! (cd "$2" && sha256sum --check --strict --status "$manifest.entries"); then
+        deletion_error
+      fi
+    fi
+    "${rclone[@]}" copy "$bucket/files" "$2" "${photos[@]}"
     ;;
   *) exit 2 ;;
 esac

@@ -128,7 +128,7 @@ test("reviews and proposes a standing schedule at phone width and confirms its d
   await expect(page.getByText("Awaiting your reply", { exact: true })).toBeVisible();
 });
 
-function seedSeries(communityId: string) {
+function seedSeries(communityId: string, startAt?: number) {
   const directory = process.env.FOLKSTEAD_E2E_DATA_DIR;
   if (!directory) throw new Error("Expected the browser suite's disposable database directory");
   const db = new Sqlite(join(directory, "folkstead.sqlite"), { fileMustExist: true });
@@ -136,7 +136,7 @@ function seedSeries(communityId: string) {
   const firstId = randomUUID();
   const pastId = randomUUID();
   const now = Date.now();
-  const start = Math.floor(now / 60_000) * 60_000 + 86_400_000;
+  const start = startAt ?? Math.floor(now / 60_000) * 60_000 + 86_400_000;
   const title = "Standing book club";
   try {
     db.transaction(() => {
@@ -234,7 +234,9 @@ test("organizers review one date and following edits with replies and cancellati
     const invitation = await inviteWithApi(page, community.id, "book-edit-reader@example.test");
     await signUp(member, "book-edit-reader@example.test");
     await joinWithApi(member, invitation, "Book reader");
-    const { firstId, seriesId, title } = seedSeries(community.id);
+    const tomorrow = new Date();
+    tomorrow.setUTCDate(tomorrow.getUTCDate() + 1);
+    const { firstId, seriesId, title } = seedSeries(community.id, tomorrow.setUTCHours(23, 55, 0, 0));
     const path = `/c/${community.slug}/meetups`;
     const first = path + "/" + firstId;
     const dates = path + "/series/" + seriesId;
