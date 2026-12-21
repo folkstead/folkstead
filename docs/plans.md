@@ -31,6 +31,7 @@ Upshot's [plan format](https://github.com/octadecimal/upshot/blob/main/reference
 | [UI hierarchy and consistency](plans/ui-hierarchy.md) | Distinguishing headings, content, actions and supporting text across screens |
 | [Mobile redesign](plans/mobile-redesign.md) | Changing a phone layout, the masthead, top bars, sheets, the floating tray, near-time dates, or one-tap replies |
 | [Mobile follow-ups](plans/mobile-follow-ups.md) | Planning the phone fixes after the redesign, including the fifth tab, create trays, replies across communities, Profile, and Notifications |
+| [Phone playtest follow-ups](plans/phone-playtest-follow-ups.md) | Working on phone community switching, texting invitations, joining, guided setup, creation, Meetup replies and scheduling, Chat taps, or private account profile defaults |
 | [Mobile critique findings](plans/mobile-critique-findings.md) | Planning phone follow-ups after the redesign, or checking a known problem on Profile, Notifications, the dashboard, Meetups, or Discussions |
 | [Native app and phone calendar](plans/native-app-and-calendar.md) | Working on the Capacitor app, native origins, or putting Meetups in a phone calendar |
 | [iOS App Store readiness](plans/ios-app-store.md) | Preparing the iOS Capacitor app for Apple App Review, APNs push, native polish, Sign in with Apple, or store submission |
