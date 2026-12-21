@@ -97,34 +97,22 @@ checks below cover both the carried behavior and each difference.
 
 ### Slice 1 · Make switching visible and reachable (N1, N2)
 
-- **Status:** in progress
+- **Status:** merged in #468
 - **Parity:** X1
 - **Merge:** after testing
 
-Picked for a build by the user on 2026-12-20.
+The phone place bar uses a bordered switcher with an accessible unread dot.
+More opens the same switcher from every community page, including details.
+The account menu links directly to Your Communities.
 
-Mockup: [Community switcher and More at 390px and 320px](mockups/phone-playtest-follow-ups/1.html)
+Rules:
 
-The user approved this study on Dec 20, 2026.
-
-**Outcome** One switcher works from the place bar and More (Decision 1).
-
-**Changes for members** A bordered pill at least 44px tall shows the mark,
-name and up/down chevron. A dot with an accessible description means unread
-items in another community. More starts with the current community and
-**Switch Community**. The account menu gains **Your Communities** to open
-the list, intentionally reversing its single-entry policy.
-
-Share the account-keyed choices and sheet in `community-switcher.tsx` between
-`top-bar.tsx` and `community-frame.tsx`. Detail bars lack a trigger. Close More
-before opening the sheet, restore focus to a live opener and retain destination
-fallbacks, refresh, retry and role filtering. Use fresh overview totals and omit
-the dot on failure. Revise the style guide’s header and navigation rules.
-
-**Verify** Switch from Home, a detail page and the account menu without the
-brand. Try one membership, then two with long names and unread items. Check
-dot and chevron together at 320px, Help last, unchanged tabs and no stale
-content. Extend `community-switcher`, `mobile-nav` and `page-bars`.
+- The place bar and More share account-scoped choices. More closes first
+  and its bottom-bar button receives focus when the switcher is dismissed.
+- Use fresh account overview totals for unread items in other communities.
+  Include no dot if that read fails. Membership-list failure has its own retry.
+- Switch to the matching section when available and to Home otherwise.
+  Preserve the four eligible tabs, role filtering, and Help as the last row.
 
 ### Slice 2 · Tell the destinations apart (N3)
 
