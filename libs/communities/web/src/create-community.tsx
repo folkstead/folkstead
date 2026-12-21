@@ -224,11 +224,11 @@ export function CreateCommunityPage({ onCreated }: { onCreated: () => void }) {
                 }}>Start from suggested guidelines</Button>
               </div>
             </>}
-            <Tray label="Community creation actions" className="create-community-actions form-stack">
+            <Tray label="Community creation actions" className="form-stack">
               <InlineError>{status.message}</InlineError>
               <div className="row spread">
                 <p className="hint m-0" role="status">{errorCount === 1 ? "1 field needs attention" : errorCount > 1 ? `${errorCount} fields need attention` : ""}</p>
-                <div className="row">
+                <div className="row ms-auto justify-end">
                   {step !== "details" && <Button type="button" variant="secondary" disabled={pending} onClick={() => goTo(step === "guidelines" ? "appearance" : "details")}>Back</Button>}
                   <Button type="submit" pending={pending}>{step === "guidelines" ? "Create community" : "Continue"}</Button>
                 </div>
