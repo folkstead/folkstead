@@ -156,6 +156,13 @@ test("a member of two communities switches between them from the header on deskt
     const southInvitation = await invite(page, memberEmail);
     await signUp(member, memberEmail, new URL(northInvitation).pathname);
     await join(member, north, "North member");
+    await member.setViewportSize({ width: 320, height: 740 });
+    const one = await openCommunitySwitcher(member);
+    await expect(one.getByRole("list").getByRole("link")).toHaveCount(1);
+    await expect(one.getByRole("link", { name: north, exact: true })).toHaveAttribute("aria-current", "true");
+    await expect(communitySwitcherButton(member)).not.toHaveAttribute("aria-describedby");
+    await member.keyboard.press("Escape");
+    await member.setViewportSize({ width: 1280, height: 800 });
     await member.goto(southInvitation);
     await join(member, south, "South member");
 
@@ -178,6 +185,26 @@ test("a member of two communities switches between them from the header on deskt
     expect(posted.status()).toBe(201);
 
     const trigger = communitySwitcherButton(member);
+    for (const width of [320, 390]) {
+      await member.setViewportSize({ width, height: 844 });
+      await expect(trigger).toHaveAccessibleDescription("Unread items in another community");
+      await expect(trigger.locator(".community-switcher-unread")).toBeVisible();
+      await expect(trigger.locator(".chevron")).toBeVisible();
+      const inside = await trigger.evaluate((button) => {
+        const box = button.getBoundingClientRect();
+        return [".community-switcher-unread", ".chevron"].every((selector) => {
+          const indicator = button.querySelector(selector)?.getBoundingClientRect();
+          return indicator !== undefined && indicator.width > 0 && indicator.left >= box.left && indicator.right <= box.right;
+        });
+      });
+      expect(inside, `both indicators fit at ${width}px`).toBe(true);
+      expect(await fitsHorizontally(member)).toBe(true);
+      await openCommunitySwitcher(member);
+      await expect(trigger).toHaveAttribute("aria-expanded", "true");
+      await member.keyboard.press("Escape");
+      await expect(trigger).toBeFocused();
+    }
+    await member.setViewportSize({ width: 1280, height: 800 });
     await expect(trigger).toHaveAccessibleName(`${south}, switch community`);
     expect((await trigger.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
     const menu = await openCommunitySwitcher(member);
@@ -228,13 +255,17 @@ test("a member of two communities switches between them from the header on deskt
     await expect(member).toHaveURL(new RegExp(`/c/${southSlug}/chat$`));
     await expect(composer).toHaveValue("");
 
-    // The account menu keeps identity and sign out; communities moved to the switcher.
+    // The account menu opens the list directly, including when the brand is hidden on a phone.
+    await member.setViewportSize({ width: 390, height: 844 });
     const accountMenu = await openAccountMenu(member);
     await expect(accountMenu).toContainText(memberEmail);
-    await expect(accountMenu.getByRole("link", { name: "Your Communities", exact: true })).toHaveCount(0);
     await expect(accountMenu.getByRole("link", { name: "Your Week", exact: true })).toHaveCount(0);
     await expect(accountMenu.getByRole("button", { name: "Sign out", exact: true })).toBeVisible();
-    await member.keyboard.press("Escape");
+    await accountMenu.getByRole("link", { name: "Your Communities", exact: true }).click();
+    await expect(member).toHaveURL(/\/communities$/);
+    await expect(accountMenu).toHaveCount(0);
+    await member.goBack();
+    await expect(member).toHaveURL(new RegExp(`/c/${southSlug}/chat$`));
 
     // Just above the phone breakpoint the pill gives way before the header overflows.
     for (const width of [621, 700, 800]) {

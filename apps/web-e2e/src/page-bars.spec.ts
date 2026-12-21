@@ -5,7 +5,7 @@ import { z } from "zod";
 import { chatMessageSchema } from "../../../libs/contracts/src/chat.js";
 import { meetupSeriesProposalPreviewSchema, meetupWriteResultSchema } from "../../../libs/contracts/src/meetup.js";
 import { memberAccessListSchema } from "#members/contracts";
-import { createCommunityWithApi, inviteWithApi, joinWithApi, signUp, waitForAnimations, waitForRouteToSettle } from "./fixtures.js";
+import { createCommunityWithApi, inviteWithApi, joinWithApi, openMore, signUp, waitForAnimations, waitForRouteToSettle } from "./fixtures.js";
 
 /** The pages with nothing above them. Every other page must name its parent, so one added later without a parent fails here. */
 const placePages = [
@@ -195,6 +195,17 @@ test("at 320px every page fits with one title, one way out, and room for its act
       const reply = alder.getByRole("region", { name: "Your reply", exact: true });
       for (const name of ["Yes", "Maybe", "No"]) await expect(reply.getByRole("button", { name, exact: true })).toBeVisible();
       expect(await inspect(alder)).toEqual(sound("back"));
+      const more = await openMore(alder);
+      await more.getByRole("button", { name: "Switch Community", exact: true }).click();
+      const switcher = alder.getByRole("dialog", { name: "Your Communities", exact: true });
+      await expect(more).toHaveCount(0);
+      const currentCommunity = switcher.getByRole("link", { name: community.name });
+      await expect(currentCommunity).toHaveAttribute("aria-current", "true");
+      await expect(currentCommunity).toHaveAttribute("href", `/c/${community.slug}/meetups`);
+      await alder.keyboard.press("Escape");
+      await expect(alder.getByRole("button", { name: "More", exact: true })).toBeFocused();
+      await expect(reply).toBeVisible();
+      await expect(alder.getByRole("link", { name: "Back to Meetups", exact: true })).toBeVisible();
     });
     await test.step("a member's ballot save tray", async () => {
       await alder.goto(`/c/${community.slug}/meetups/ballots/${ids.$ballotId}`);

@@ -320,7 +320,7 @@ Source: `client/src/main.tsx`, `client/src/native.ts`, `client/android/`.
 
 | ID | Virtue Crew capability | Folkstead today | State | Gap or next step |
 | --- | --- | --- | --- | --- |
-| X1 | Responsive shell, phone bottom bar, skip link, and save confirmation | Same | Done | [Reference findings](reference-findings.md) |
+| X1 | Responsive shell, phone bottom bar, skip link, and save confirmation | Same, with community switching from the phone place bar and More | Done | [Reference findings](reference-findings.md), [phone community switching](phone-playtest-follow-ups.md#slice-1--make-switching-visible-and-reachable-n1-n2) |
 | X2 | Installable web app | Manifest, notification service worker, browser install action, and iPhone and iPad Home Screen guidance | Done | [Notifications](notifications.md#slice-5--prompts-and-owner-tools) |
 | X3 | Android app with Google sign-in, push, app links, and the back button | Android foundation and phone calendar | Partial | [Native app](native-app-and-calendar.md) |
 | X4 | The crew's own app name and icon | Folkstead's | Different by design | A community inside Folkstead (decision 8) |

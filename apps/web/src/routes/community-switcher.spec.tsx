@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { communityAreas } from "@folkstead/contracts/areas";
 import type { Community } from "@folkstead/contracts/community";
 import { router } from "../router";
-import { CommunitySwitcher, switchDestination } from "./community-switcher";
+import { CommunitySwitcher, CommunitySwitcherProvider, switchDestination } from "./community-switcher";
 
 vi.mock("virtual:folkstead-changelog", () => ({ default: [] }));
 vi.mock("better-auth/client", () => ({ createAuthClient: () => ({ signOut: vi.fn() }) }));
@@ -484,6 +484,42 @@ describe("community switcher", () => {
     });
     const sheet = () => container.querySelector<HTMLDialogElement>("dialog#community-switcher-menu");
 
+    it("keeps the other-community unread cue through a list failure and clears it when overview refresh fails", async () => {
+      let overviewReads = 0;
+      mockApi((path) => {
+        if (path === listPath) return new Response(null, { status: 500 });
+        if (path === overviewPath && ++overviewReads > 2) return new Response(null, { status: 500 });
+        return standard([waiting(grove, { unread: 3 })])(path);
+      });
+      await visit("/c/sunday-table/members");
+      const description = () => document.getElementById(trigger().getAttribute("aria-describedby") ?? "")?.textContent;
+      expect(description()).toBe("Unread items in another community");
+      await open();
+      expect(description()).toBe("Unread items in another community");
+      const tryAgain = Array.from(sheet()?.querySelectorAll("button") ?? []).find((button) => button.textContent === "Try again");
+      expect(tryAgain).toBeDefined();
+      await interact(() => tryAgain?.click());
+      expect(description()).toBeUndefined();
+    });
+
+    it("hands off from More to the same choices and restores focus to More", async () => {
+      const fetcher = mockApi(standard());
+      await visit("/c/sunday-table/members");
+      const more = element(".community-mobile-nav > button", HTMLButtonElement);
+      await interact(() => more.click());
+      const switchButton = Array.from(container.querySelectorAll("#community-more button"))
+        .find((button) => button.textContent?.includes("Switch Community"));
+      expect(switchButton).toBeInstanceOf(HTMLButtonElement);
+      await interact(() => { if (switchButton instanceof HTMLButtonElement) switchButton.click(); });
+      expect(container.querySelector("#community-more")).toBeNull();
+      expect(rows()).toHaveLength(3);
+      expect(requests(fetcher, listPath)).toHaveLength(2);
+      expect(more.getAttribute("aria-expanded")).toBe("false");
+      await interact(() => { sheet()?.dispatchEvent(new Event("cancel", { cancelable: true })); });
+      expect(sheet()).toBeNull();
+      expect(document.activeElement).toBe(more);
+    });
+
     it("is a sheet in the platform's palette, with the same choices", async () => {
       mockApi(standard([waiting(grove, { unread: 3 })]));
       await visit("/c/sunday-table/members");
@@ -575,7 +611,7 @@ describe("community switcher", () => {
     function Harness() {
       const [email, setEmail] = useState("first@example.test");
       signIn = setEmail;
-      return <CommunitySwitcher accountId={email} current={undefined} />;
+      return <CommunitySwitcherProvider accountId={email} current={undefined}><CommunitySwitcher current={undefined} /></CommunitySwitcherProvider>;
     }
     const base = createRootRoute({ component: Harness });
     const app = createRouter({ routeTree: base, history: createMemoryHistory({ initialEntries: ["/"] }) });

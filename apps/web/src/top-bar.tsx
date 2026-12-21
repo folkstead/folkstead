@@ -34,14 +34,14 @@ export function TopBar({ session, current, titles }: BarProps & { titles: PageTi
         data-theme={bar === "wide" ? undefined : current?.theme}>
         {bar === "detail" && handoff && back && <DetailBar handoff={handoff} back={back} signedIn={session !== undefined} />}
         {bar === "place" && session && <>
-          <div className="header-brand"><CommunitySwitcher accountId={session.id} current={current} /></div>
+          <div className="header-brand"><CommunitySwitcher current={current} /></div>
           {handoff?.placeActions && <BarActions actions={handoff.placeActions} />}
           <Account session={session} current={current} />
         </>}
         {(bar === "brand" || bar === "wide") && <>
           <div className="header-brand">
             <Brand />
-            {bar === "wide" && session && <CommunitySwitcher accountId={session.id} current={current} />}
+            {bar === "wide" && session && <CommunitySwitcher current={current} />}
             {breadcrumb && handoff && <Breadcrumb handoff={handoff} />}
           </div>
           {session ? <Account session={session} current={current} /> : <div className="topbar-actions">

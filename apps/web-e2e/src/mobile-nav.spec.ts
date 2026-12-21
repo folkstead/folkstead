@@ -317,6 +317,9 @@ test("a small phone's More sheet scrolls to its last row, clear of the home indi
 
   const sheet = await openMore(page);
   // An owner with every area on has the most rows there are.
+  const switchAction = sheet.getByRole("button", { name: "Switch Community", exact: true });
+  await expect(switchAction).toHaveAccessibleDescription(community.name);
+  await expect(sheet.locator(".sheet-rows > li").first().getByRole("button", { name: "Switch Community" })).toBeVisible();
   await expect(sheet.getByRole("link")).toHaveText(["Members", "Profile", "Admin", "Help"]);
   expect(Math.round(await bottomOf(sheet))).toBe(height);
   expect((await sheet.boundingBox())?.height ?? height).toBeLessThanOrEqual(height * 0.78 + 1);

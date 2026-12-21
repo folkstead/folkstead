@@ -30,6 +30,7 @@ import { usePushFocus } from "./notifications/push-focus";
 import { AuthPage, PasswordResetNotice } from "./routes/auth";
 import { loadSignInSettings, SignInSettings, verifyEmailFragment } from "./routes/sign-in-settings";
 import { CommunityFrame } from "./routes/community-frame";
+import { CommunitySwitcherProvider } from "./routes/community-switcher";
 import { useSetupReturn } from "./setup/setup-return";
 import { useAccountSettingsReturn } from "./routes/account-settings-return";
 import { useCommunityActivity } from "./routes/community-activity";
@@ -138,16 +139,18 @@ function Shell() {
               // The page title, not <main>, so the next Tab reaches the page content and skips the community tabs.
               (mainRef.current?.querySelector("h1") ?? mainRef.current)?.focus();
             }}>Skip to content</a>
-            <TopBar session={session} current={currentCommunity} titles={titleStore} />
-            <RouteProgress />
-            <main id="main" tabIndex={-1} ref={mainRef} aria-busy={pending || undefined}>
-              {session?.passwordResetNotice && <PasswordResetNotice key={session.passwordResetNotice} noticeId={session.passwordResetNotice} />}
-              <CommunityTabsRefContext.Provider value={tabsRef}>
-                <StickyHeightContext.Provider value={stickyHeight}>
-                  <PageReturnContext.Provider value={accountSettings.back ?? setupReturn}><Outlet /></PageReturnContext.Provider>
-                </StickyHeightContext.Provider>
-              </CommunityTabsRefContext.Provider>
-            </main>
+            <CommunitySwitcherProvider accountId={session?.id} current={currentCommunity}>
+              <TopBar session={session} current={currentCommunity} titles={titleStore} />
+              <RouteProgress />
+              <main id="main" tabIndex={-1} ref={mainRef} aria-busy={pending || undefined}>
+                {session?.passwordResetNotice && <PasswordResetNotice key={session.passwordResetNotice} noticeId={session.passwordResetNotice} />}
+                <CommunityTabsRefContext.Provider value={tabsRef}>
+                  <StickyHeightContext.Provider value={stickyHeight}>
+                    <PageReturnContext.Provider value={accountSettings.back ?? setupReturn}><Outlet /></PageReturnContext.Provider>
+                  </StickyHeightContext.Provider>
+                </CommunityTabsRefContext.Provider>
+              </main>
+            </CommunitySwitcherProvider>
             <p className="sr-only" role="status">{announcement}</p>
             <Toast>{notice}</Toast>
             <ReleaseUpdate version={import.meta.env.VITE_FOLKSTEAD_APP_VERSION} />
