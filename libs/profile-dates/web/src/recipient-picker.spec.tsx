@@ -64,6 +64,11 @@ function stub(handlers: { me?: () => Response; members?: () => Response; put?: (
 }
 
 function button(label: string) {
+  if (label.startsWith("Save ")) {
+    const submit = container.querySelector<HTMLButtonElement>(`form[aria-label="${label.slice(5)}"] button[type=submit]`);
+    if (!submit) throw new Error("Missing save for " + label);
+    return submit;
+  }
   const control = [...container.querySelectorAll("button")].find((element) => element.textContent === label);
   if (!control) throw new Error("Missing button " + label);
   return control;
@@ -78,8 +83,8 @@ function selectAt(index: number) {
   if (!control) throw new Error("Missing select " + index);
   return control;
 }
-function audience() {
-  const control = [...container.querySelectorAll("select")].find((element) => element.labels?.[0]?.textContent === "Who can see Birthday?");
+function audience(value?: string) {
+  const control = container.querySelector<HTMLInputElement>(value ? `input[value="${value}"]` : "input[type=radio]:checked");
   if (!control) throw new Error("Missing audience");
   return control;
 }
@@ -95,8 +100,9 @@ async function flush() {
 async function click(element: HTMLElement) {
   await act(async () => { element.click(); await Promise.resolve(); });
 }
-function render(initial: SelfProfileDates) {
+function render(initial: SelfProfileDates, expand = true) {
   act(() => root.render(<ProfileDateEditor community={community} initial={initial} />));
+  if (expand) act(() => container.querySelector<HTMLButtonElement>('.profile-toggle[aria-expanded="false"]')?.click());
 }
 const rowName = (label: Element) => label.lastElementChild?.textContent;
 function checkbox(name: string) {
@@ -111,11 +117,6 @@ function type(input: HTMLInputElement, value: string) {
     input.dispatchEvent(new Event("input", { bubbles: true }));
   });
 }
-function summary() {
-  const id = audience().getAttribute("aria-describedby");
-  return id ? document.getElementById(id)?.textContent : undefined;
-}
-
 function recipientPicker() {
   const id = button("Choose members").getAttribute("aria-controls");
   const picker = id ? document.getElementById(id) : null;
@@ -131,11 +132,11 @@ it("offers only the audiences the policy allows", () => {
     ["member-chooses", ["only-me", "community"]],
   ] as const) {
     render({ ...base, fields: [{ ...emptyField, sharing }] });
-    expect([...audience().options].map((option) => option.value)).toEqual(options);
+    expect([...container.querySelectorAll<HTMLInputElement>("input[type=radio]")].map((option) => option.value)).toEqual(options);
   }
   render({ ...base, fields: [{ ...emptyField, sharing: "only-me" as const }] });
-  expect(container.querySelector("select[aria-describedby]")).toBeNull();
-  expect(container.textContent).toContain("Only Me");
+  expect(container.querySelector("input[type=radio]")).toBeNull();
+  expect(container.textContent).toContain("Only me");
 });
 
 it("saves the people chosen in the picker with the date", async () => {
@@ -143,8 +144,8 @@ it("saves the people chosen in the picker with the date", async () => {
   render(base);
   setSelect(selectAt(0), "01");
   setSelect(selectAt(1), "02");
-  setSelect(audience(), "selected");
-  expect(summary()).toBe("Only you can see this date until you choose someone.");
+  await click(audience("selected"));
+  expect(container.textContent).toContain("Choose at least one member");
   await click(button("Choose members"));
   expect(membersCalls()).toBe(1);
   expect(document.activeElement).toBe(recipientPicker());
@@ -152,18 +153,21 @@ it("saves the people chosen in the picker with the date", async () => {
   expect([...container.querySelectorAll("label.member-option")].map(rowName)).not.toContain("Rae");
   await click(checkbox("Ana"));
   await click(checkbox("Ben"));
-  expect(summary()).toBe("Visible to Ana and Ben.");
+  expect(container.textContent).toContain("Unsaved → Ana and Ben");
   expect(container.querySelectorAll(".recipient-pill")).toHaveLength(2);
   await click(button("Save Birthday"));
   expect(puts).toEqual([{ expectedRevision: 1, expectedVersion: 0, value: "01-02", shared: false, recipientIds: [id(1), id(2)] }]);
 });
 
-it("saves Only Me when Selected Members has nobody chosen", async () => {
+it("requires a recipient or an explicit switch back to Only me", async () => {
   const { puts } = stub();
   render(base);
   setSelect(selectAt(0), "01");
   setSelect(selectAt(1), "02");
-  setSelect(audience(), "selected");
+  await click(audience("selected"));
+  await click(button("Save Birthday"));
+  expect(puts).toEqual([]);
+  await click(audience("only-me"));
   await click(button("Save Birthday"));
   expect(puts).toEqual([{ expectedRevision: 1, expectedVersion: 0, value: "01-02", shared: false, recipientIds: [] }]);
 });
@@ -173,7 +177,7 @@ it("applies removals on save and resets the audience when the date changes", asy
   render(saved);
   expect(audience().value).toBe("selected");
   await click(byLabel("Remove Ana"));
-  expect(container.textContent).toContain("Save Birthday to apply this change.");
+  expect(container.textContent).toContain("Unsaved → Ben");
   expect(puts).toEqual([]);
   expect(document.activeElement).toBe(byLabel("Remove Ben"));
   await click(button("Save Birthday"));
@@ -217,7 +221,7 @@ it("tells apart members who share a name", async () => {
   render(saved);
   await click(button("Choose members"));
   await flush();
-  const links = [...container.querySelectorAll("a")].filter((link) => link.textContent === "View profile");
+  const links = [...container.querySelectorAll(".member-picker a")].filter((link) => link.textContent === "View profile");
   expect(links.map((link) => link.getAttribute("aria-label"))).toEqual([
     "View profile for Jo (opens in a new tab)", "View profile for Jo (opens in a new tab)",
   ]);
@@ -274,7 +278,8 @@ it("keeps only people present in both the draft and the latest version", async (
   await click(button("Save Birthday"));
   await click(button("Refresh"));
   await click(button("Use latest version with my draft"));
-  expect([...container.querySelectorAll(".recipient-pill")].map((pill) => pill.textContent)).toEqual([]);
+  await click(audience("selected"));
+  expect(container.querySelectorAll(".recipient-pill")).toHaveLength(0);
 });
 
 it("reloads the member list when Refresh is used after the picker has loaded it", async () => {
@@ -286,4 +291,61 @@ it("reloads the member list when Refresh is used after the picker has loaded it"
   await click(button("Refresh"));
   await flush();
   expect(membersCalls()).toBe(2);
+});
+
+it("distinguishes saved recipients from edits and never restores a removed grant on recovery", async () => {
+  const latest = { ...saved, fields: [{ ...savedField, version: 2, recipients: savedField.recipients.slice(1) }] };
+  stub({ me: () => Response.json(latest) });
+  render(saved, false);
+  const row = container.querySelector<HTMLButtonElement>("button[aria-expanded=false]");
+  expect(row?.textContent).toContain("Saved · Ana and Ben");
+  act(() => row?.click());
+  setSelect(selectAt(1), "03");
+  expect(container.textContent).toContain("Unsaved → Only me");
+  await click(button("Refresh"));
+  await click(button("Use latest version with my draft"));
+  expect(selectAt(1).value).toBe("03");
+  expect(container.querySelector<HTMLInputElement>('input[value="only-me"]')?.checked).toBe(true);
+  act(() => container.querySelector<HTMLInputElement>('input[value="selected"]')?.click());
+  expect(container.querySelectorAll(".recipient-pill")).toHaveLength(1);
+  expect(container.querySelector(".recipient-pill")?.textContent).toBe("Ben×");
+});
+
+it("explains an owner restriction and preserves the new date without recipients", async () => {
+  const { puts } = stub({
+    me: () => Response.json({ ...saved, revision: 2, fields: [{ ...savedField, sharing: "only-me", recipients: [] }] }),
+  });
+  render(saved);
+  setSelect(selectAt(1), "03");
+  await click(audience("selected"));
+  await click(button("Refresh"));
+  expect(container.textContent).toContain("The owner keeps this field private");
+  expect(button("Save Birthday").disabled).toBe(true);
+  await click(button("Use latest version with my draft"));
+  expect(container.querySelector("input[type=radio]")).toBeNull();
+  await click(button("Save Birthday"));
+  expect(puts).toEqual([{ expectedRevision: 2, expectedVersion: 1, value: "01-03", shared: false, recipientIds: [] }]);
+});
+
+it.each([true, false])("checks the exact recipient set after a lost save response (match %s)", async (matches) => {
+  const recipients = matches ? [...savedField.recipients].reverse() : savedField.recipients.slice(0, 1);
+  const { puts } = stub({
+    put: () => new Response(null, { status: 503 }),
+    me: () => Response.json({ ...saved, fields: [{ ...savedField, value: "02-02", version: 2, recipients }] }),
+  });
+  render(saved);
+  await flush();
+  setSelect(selectAt(0), "02");
+  await click(audience("selected"));
+  await click(button("Save Birthday"));
+  await click(button("Refresh"));
+  expect(puts).toHaveLength(1);
+  expect(container.textContent).not.toContain("another device");
+  expect(container.querySelector(".profile-toggle")?.getAttribute("aria-expanded")).toBe(matches ? "false" : "true");
+  if (!matches) {
+    await click(button("Use latest version with my draft"));
+    expect(audience().value).toBe("only-me");
+    await click(audience("selected"));
+    expect(Array.from(container.querySelectorAll(".recipient-pill"), (pill) => pill.textContent)).toEqual(["Ana×"]);
+  }
 });

@@ -14,14 +14,14 @@ const searchThreshold = 8;
 const listFormat = new Intl.ListFormat("en-US", { style: "long", type: "conjunction" });
 
 export function describeRecipients(recipients: Recipient[]) {
-  if (recipients.length === 0) return "Only you can see this date until you choose someone.";
+  if (recipients.length === 0) return "Choose members";
   const names = recipients.map(({ displayName }) => displayName);
-  if (names.length <= 3) return "Visible to " + listFormat.format(names) + ".";
-  return "Visible to " + listFormat.format([...names.slice(0, 3), (names.length - 3) + " more"]) + ".";
+  if (names.length <= 3) return listFormat.format(names);
+  return listFormat.format([...names.slice(0, 3), (names.length - 3) + " more"]);
 }
 
 /** Loads the member directory once per editor, on first use, and again on request. */
-export function useMemberDirectory(communityId: string) {
+export function useMemberDirectory(communityId: string, membershipId: string) {
   const [directory, setDirectory] = useState<DirectoryState>({ status: "idle", members: [] });
   const latest = useRef(0);
 
@@ -30,9 +30,10 @@ export function useMemberDirectory(communityId: string) {
     setDirectory((current) => ({ status: "loading", members: current.members }));
     try {
       const data = await api(communityPath(communityId) + "/members/choices", memberDirectorySchema);
+      if (data.viewerMembershipId !== membershipId) throw new Error("Membership changed");
       const members = data.members.filter(({ membershipId }) => membershipId !== data.viewerMembershipId);
       if (request === latest.current) {
-        rememberCount("member-picker", communityId, members.length);
+        rememberCount("member-picker", communityId + "/" + membershipId, members.length);
         setDirectory({ status: "ready", members });
       }
       return members;
@@ -100,7 +101,7 @@ export function RecipientPicker({ fieldName, communitySlug, selected, directory,
 
   const empty = directory.status === "ready" && directory.members.length === 0;
   return <div className="stack-tight">
-    {selected.length > 0 && <ul className="recipient-pills" aria-label={"Members who can see " + fieldName}>
+    {selected.length > 0 && <ul className="recipient-pills" aria-label={"Selected members for " + fieldName}>
       {selected.map((member, index) => <li className="recipient-pill" key={member.membershipId}>
         <span>{member.displayName}</span>
         <button type="button" aria-label={"Remove " + member.displayName} disabled={disabled}

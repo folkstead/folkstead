@@ -79,15 +79,17 @@ test("members are nudged to complete required fields without being blocked", asy
     await prompt.getByRole("link", { name: "Edit Profile", exact: true }).click();
     await expect(a).toHaveURL(new RegExp("/c/" + slug + "/profile$"));
     const phoneForm = a.getByRole("form", { name: phone, exact: true });
+    await prompt.getByRole("button", { name: "Add " + phone, exact: true }).click();
     await phoneForm.getByLabel(phone, { exact: true }).fill("(415) 555-0106");
-    await phoneForm.getByRole("button", { name: "Save " + phone, exact: true }).click();
+    await phoneForm.getByRole("button", { name: "Save privately", exact: true }).click();
     await expect(a.getByText(phone + " saved.", { exact: true })).toBeVisible();
     await expect(prompt).toContainText(town);
     await expect(prompt).not.toContainText(phone);
     const townForm = a.getByRole("form", { name: town, exact: true });
+    await prompt.getByRole("button", { name: "Add " + town, exact: true }).click();
     await townForm.getByRole("textbox", { name: town, exact: true }).fill("Springfield");
-    await townForm.getByRole("checkbox", { name: "Show this text on my profile for members of " + community }).check();
-    await townForm.getByRole("button", { name: "Save " + town, exact: true }).click();
+    await townForm.getByRole("radio", { name: "Community members" }).check();
+    await townForm.getByRole("button", { name: "Save and share", exact: true }).click();
     await expect(a.getByText(town + " saved and shown on your profile.", { exact: true })).toBeVisible();
     await expect(prompt).toHaveCount(0);
 

@@ -3,13 +3,13 @@ import type { Page } from "@playwright/test";
 import { createCommunity, hideJoinMonth, fillChoice, fillDate, invite, join, saveInspector, saveSettings, signUp } from "./fixtures.js";
 
 const field = "Volunteer interests";
-const confirmation = "Show these choices on my profile for members of Volunteer Circle";
+const confirmation = "Community members";
 const settingsPath = "/c/volunteer-circle/admin/profile-fields";
 const noScroll = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
 const shownChoices = (page: Page) => page.locator(".profile-facts .choice-list li");
 
 async function saveChoice(page: Page, message: string) {
-  await page.getByRole("button", { name: "Save " + field, exact: true }).click();
+  await page.getByRole("form", { name: field }).getByRole("button", { name: /^Save / }).click();
   await expect(page.getByText(message, { exact: true })).toBeVisible();
 }
 
@@ -63,19 +63,19 @@ test("owners add a Choice field and members publish their choices only after con
     await member.goto("/c/volunteer-circle/profile");
     await hideJoinMonth(member);
     const form = member.getByRole("form", { name: field, exact: true });
+    await form.getByRole("button", { expanded: false }).first().click();
     const group = form.getByRole("group", { name: field, exact: true });
-    await expect(group).toHaveAccessibleDescription(/Community Members can see these choices once you confirm below\./);
-    const audienceBox = await form.getByText("Community Members can see these choices once you confirm below.").boundingBox();
+    await expect(group).toHaveAccessibleDescription(/Only me by default/);
+    const audienceBox = await form.getByText("Only me by default").boundingBox();
     const firstOptionBox = await form.getByRole("checkbox", { name: "Can host", exact: true }).boundingBox();
     expect((audienceBox?.y ?? Number.POSITIVE_INFINITY)).toBeLessThan(firstOptionBox?.y ?? 0);
-    await expect(form.getByRole("checkbox", { name: confirmation, exact: true })).toBeDisabled();
+    await expect(form.getByRole("radio", { name: confirmation, exact: true })).toBeDisabled();
     await form.getByRole("checkbox", { name: "Can host", exact: true }).check();
     await form.getByRole("checkbox", { name: "Can set up", exact: true }).check();
-    await expect(form.getByRole("checkbox", { name: confirmation, exact: true })).not.toBeChecked();
-    await expect(form.getByText("Leave this unchecked to save a draft only you can see.", { exact: true })).toBeVisible();
+    await expect(form.getByRole("radio", { name: confirmation, exact: true })).not.toBeChecked();
+    await expect(form.getByText("Unsaved → Only me", { exact: true })).toBeVisible();
     await saveChoice(member, field + " saved as a draft.");
-    await expect(form.getByText("Draft", { exact: true })).toBeVisible();
-    await expect(form.getByText("Saved as a draft. Not shown on your profile yet.", { exact: true })).toBeVisible();
+    await expect(form.getByText("Saved · Only me", { exact: true })).toBeVisible();
 
     await member.getByRole("button", { name: "Copy profile link", exact: true }).click();
     await expect(member.getByText("Profile link copied.", { exact: true })).toBeVisible();
@@ -88,26 +88,29 @@ test("owners add a Choice field and members publish their choices only after con
 
     // 3. A reopened draft stays unconfirmed until the member confirms it.
     await member.goto("/c/volunteer-circle/profile");
+    await form.getByRole("button", { expanded: false }).first().click();
     await expect(form.getByRole("checkbox", { name: "Can host", exact: true })).toBeChecked();
     await expect(form.getByRole("checkbox", { name: "Can set up", exact: true })).toBeChecked();
-    await expect(form.getByRole("checkbox", { name: confirmation, exact: true })).not.toBeChecked();
-    await form.getByRole("checkbox", { name: confirmation, exact: true }).check();
-    await expect(form.getByText("Members of Volunteer Circle will see: Can host and Can set up.", { exact: true })).toBeVisible();
+    await expect(form.getByRole("radio", { name: confirmation, exact: true })).not.toBeChecked();
+    await form.getByRole("radio", { name: confirmation, exact: true }).check();
+    await expect(form.getByText("Unsaved → Community members", { exact: true })).toBeVisible();
     await saveChoice(member, field + " saved and shown on your profile.");
-    await expect(form.getByText("Shown on your profile", { exact: true })).toBeVisible();
+    await expect(form.getByText("Saved · Community members", { exact: true })).toBeVisible();
     for (const reader of [viewer, page]) {
       await reader.reload();
       await expect(shownChoices(reader)).toHaveText(["Can host", "Can set up"]);
     }
 
     // 4. Changing the choices resets the confirmation, and saving without it hides the value.
+    await form.getByRole("button", { expanded: false }).first().click();
     await form.getByRole("checkbox", { name: "Can drive", exact: true }).check();
-    await expect(form.getByRole("checkbox", { name: confirmation, exact: true })).not.toBeChecked();
-    await expect(form.getByText("Your choices changed. Check this again to keep showing them.", { exact: true })).toBeVisible();
+    await expect(form.getByRole("radio", { name: confirmation, exact: true })).not.toBeChecked();
+    await expect(form.getByText("Saving privately hides the old value from Community members. Choose an audience again to share the edit.", { exact: true })).toBeVisible();
     await saveChoice(member, field + " saved as a draft.");
     await viewer.reload();
     await expect(viewer.getByRole("heading", { name: "Nothing shared with you yet", exact: true })).toBeVisible();
-    await form.getByRole("checkbox", { name: confirmation, exact: true }).check();
+    await form.getByRole("button", { expanded: false }).first().click();
+    await form.getByRole("radio", { name: confirmation, exact: true }).check();
     await saveChoice(member, field + " saved and shown on your profile.");
     await viewer.reload();
     await expect(shownChoices(viewer)).toHaveText(["Can host", "Can drive", "Can set up"]);
@@ -134,8 +137,9 @@ test("owners add a Choice field and members publish their choices only after con
     await page.getByRole("button", { name: "Restore " + field, exact: true }).click();
     await saveSettings(page);
     await member.reload();
-    await expect(member.getByRole("form", { name: field, exact: true }).getByText("Draft", { exact: true })).toBeVisible();
-    await expect(member.getByRole("form", { name: field, exact: true }).getByRole("checkbox", { name: confirmation, exact: true })).not.toBeChecked();
+    await expect(member.getByRole("form", { name: field, exact: true }).getByText("Saved · Only me", { exact: true })).toBeVisible();
+    await form.getByRole("button", { expanded: false }).first().click();
+    await expect(member.getByRole("form", { name: field, exact: true }).getByRole("radio", { name: confirmation, exact: true })).not.toBeChecked();
     await viewer.reload();
     await expect(viewer.getByRole("heading", { name: "Nothing shared with you yet", exact: true })).toBeVisible();
 
@@ -147,13 +151,14 @@ test("owners add a Choice field and members publish their choices only after con
     await member.setViewportSize({ width: 390, height: 844 });
     await member.goto("/c/volunteer-circle/profile");
     const phoneForm = member.getByRole("form", { name: field, exact: true });
+    await form.getByRole("button", { expanded: false }).first().click();
     await expect(phoneForm).toBeVisible();
     expect(await noScroll(member)).toBe(true);
     for (const name of ["Can host", "Can help set up", confirmation]) {
-      const row = phoneForm.getByRole("checkbox", { name, exact: true }).locator("xpath=ancestor::label");
+      const row = phoneForm.getByRole(name === confirmation ? "radio" : "checkbox", { name, exact: true }).locator("xpath=ancestor::label");
       expect((await row.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
     }
-    const save = phoneForm.getByRole("button", { name: "Save " + field, exact: true });
+    const save = phoneForm.getByRole("button", { name: /^Save / });
     await save.scrollIntoViewIfNeeded();
     const bar = await member.locator(".community-mobile-nav").boundingBox();
     const saveBox = await save.boundingBox();

@@ -67,8 +67,17 @@ const checkbox = (label: string) => {
   if (!(found instanceof HTMLInputElement)) throw new Error("Missing checkbox " + label);
   return found;
 };
-const confirmation = () => checkbox("Show these choices on my profile");
+function confirmation(value = "community") {
+  const radio = container.querySelector<HTMLInputElement>(`input[value="${value}"]`);
+  if (!radio) throw new Error("Missing audience");
+  return radio;
+}
 const button = (label: string) => {
+  if (label.startsWith("Save ")) {
+    const submit = container.querySelector<HTMLButtonElement>(`form[aria-label="${label.slice(5)}"] button[type=submit]`);
+    if (!submit) throw new Error("Missing save for " + label);
+    return submit;
+  }
   const found = Array.from(container.querySelectorAll("button")).find((item) => item.textContent === label);
   if (!found) throw new Error("Missing button " + label);
   return found;
@@ -88,28 +97,27 @@ it("labels the audience before the options and saves unconfirmed choices as a dr
   const fieldset = form().querySelector("fieldset");
   expect(fieldset?.querySelector("legend")?.textContent).toBe("Volunteer interests");
   const audience = document.getElementById(fieldset?.getAttribute("aria-describedby") ?? "");
-  expect(audience?.textContent).toBe("Community Visible Community Members can see these choices once you confirm below.");
+  expect(audience?.textContent).toContain("Only me by default");
   expect(audience?.compareDocumentPosition(checkbox("Can host"))).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
   expect(form().textContent).toContain("Tick what you like.");
   expect(Array.from(form().querySelectorAll("label"), (item) => item.textContent).slice(0, 3)).toEqual(["Can host", "Can drive", "Can set up"]);
   expect(confirmation().disabled).toBe(true);
   expect(button("Save Volunteer interests").disabled).toBe(true);
-  expect(form().textContent).not.toContain("Clear Volunteer interests");
+  expect(form().textContent).not.toContain("Clear");
 
   toggle(checkbox("Can set up"));
   toggle(checkbox("Can host"));
   expect(confirmation().disabled).toBe(false);
   expect(confirmation().checked).toBe(false);
-  expect(form().textContent).toContain("Leave this unchecked to save a draft only you can see.");
+  expect(form().textContent).toContain("Unsaved → Only me");
   expect(button("Save Volunteer interests").disabled).toBe(false);
 
   stored = profile(choiceField({ selectedOptionIds: [host.id, setup.id], version: 1 }), 1);
   await press("Save Volunteer interests");
   expect(writes).toEqual([{ method: "PUT", body: { expectedRevision: 1, expectedVersion: 0, optionIds: [host.id, setup.id], shared: false } }]);
   expect(notices).toEqual(["Volunteer interests saved as a draft."]);
-  expect(form().textContent).toContain("Draft");
-  expect(form().textContent).toContain("Saved as a draft. Not shown on your profile yet.");
-  expect(button("Clear Volunteer interests")).toBeTruthy();
+  expect(form().textContent).toContain("Saved · Only me");
+  expect(button("Clear")).toBeTruthy();
 });
 
 it("reopens a draft unconfirmed and publishes only after the member confirms", async () => {
@@ -122,22 +130,23 @@ it("reopens a draft unconfirmed and publishes only after the member confirms", a
   expect(button("Save Volunteer interests").disabled).toBe(true);
 
   toggle(confirmation());
-  expect(form().textContent).toContain("Members of The Grove will see: Can host and Can drive.");
+  expect(form().textContent).toContain("Unsaved → Community members");
   expect(button("Save Volunteer interests").disabled).toBe(false);
   stored = profile(choiceField({ selectedOptionIds: [host.id, drive.id], shared: true, version: 2 }));
   await press("Save Volunteer interests");
   expect(writes).toEqual([{ method: "PUT", body: { expectedRevision: 1, expectedVersion: 1, optionIds: [host.id, drive.id], shared: true } }]);
   expect(notices).toEqual(["Volunteer interests saved and shown on your profile."]);
-  expect(form().textContent).toContain("Shown on your profile");
+  expect(form().textContent).toContain("Saved · Community members");
   expect(confirmation().checked).toBe(true);
 
-  toggle(confirmation());
+  toggle(confirmation("only-me"));
   stored = profile(choiceField({ selectedOptionIds: [host.id, drive.id], shared: false, version: 3 }));
   await press("Save Volunteer interests");
   expect(writes[1]).toEqual({ method: "PUT", body: { expectedRevision: 1, expectedVersion: 2, optionIds: [host.id, drive.id], shared: false } });
   expect(notices.at(-1)).toBe("Volunteer interests saved as a draft.");
   stored = profile(choiceField(), 1);
-  await press("Clear Volunteer interests");
+  await press("Clear");
+  await press("Clear value");
   expect(writes[2]).toEqual({ method: "DELETE", body: { expectedRevision: 1, expectedVersion: 3 } });
   expect(notices.at(-1)).toBe("Volunteer interests cleared.");
 });
@@ -145,10 +154,10 @@ it("reopens a draft unconfirmed and publishes only after the member confirms", a
 it("resets confirmation when the choices change", () => {
   render(profile(choiceField({ selectedOptionIds: [host.id], shared: true, version: 2 })));
   expect(confirmation().checked).toBe(true);
-  expect(form().textContent).toContain("Shown on your profile");
+  expect(form().textContent).toContain("Saved · Community members");
   toggle(checkbox("Can drive"));
   expect(confirmation().checked).toBe(false);
-  expect(form().textContent).toContain("Your choices changed. Check this again to keep showing them.");
+  expect(form().textContent).toContain("Choose an audience again to share the edit.");
   toggle(checkbox("Can drive"));
   expect(confirmation().checked).toBe(false);
   toggle(checkbox("Can host"));
@@ -170,7 +179,7 @@ it("keeps the draft after a conflict and asks for confirmation again", async () 
   expect(button("Save Volunteer interests").disabled).toBe(true);
   expect(checkbox("Can set up").checked).toBe(true);
   await press("Refresh");
-  expect(form().textContent).toContain("Latest saved choices · Can drive · Shown on your profile");
+  expect(form().textContent).toContain("Saved valueCan drive");
   expect(checkbox("Can set up").checked).toBe(true);
   act(() => button("Use latest version with my draft").click());
   expect(checkbox("Can host").checked).toBe(true);
@@ -209,22 +218,35 @@ it("renders a single-select Choice as radio buttons that replace the pick and se
     if (!found) throw new Error("Missing form");
     return found;
   };
-  const radios = () => Array.from(form().querySelectorAll<HTMLInputElement>("input[type=radio]"));
-  expect(form().querySelectorAll("input[type=checkbox]")).toHaveLength(1);
+  const radios = () => Array.from(form().querySelectorAll<HTMLInputElement>(".choice-list input[type=radio]"));
+  expect(form().querySelectorAll("input[type=checkbox]")).toHaveLength(0);
   expect(radios().map((radio) => radio.closest("label")?.textContent)).toEqual(["Can host", "Can drive", "Can set up"]);
   expect(new Set(radios().map((radio) => radio.name)).size).toBe(1);
   expect(radios()[0]?.name).not.toBe("");
-  expect(form().textContent).toContain("Community Members can see this choice once you confirm below.");
-  expect(form().textContent).toContain("Show this choice on my profile for members of The Grove");
+  expect(form().textContent).toContain("Only me by default");
+  expect(form().textContent).toContain("Who can see this after saving?");
   act(() => radios()[0]?.click());
   act(() => radios()[2]?.click());
   expect(radios().map((radio) => radio.checked)).toEqual([false, false, true]);
-  const confirm = Array.from(form().querySelectorAll<HTMLInputElement>("input[type=checkbox]"))[0];
+  const confirm = confirmation();
   if (!confirm) throw new Error("Missing confirmation");
   act(() => confirm.click());
-  expect(form().textContent).toContain("Members of The Grove will see: Can set up.");
+  expect(form().textContent).toContain("Unsaved → Community members");
   stored = profile(choiceField({ name: "Preferred contact", selection: "single", selectedOptionIds: [setup.id], shared: true, version: 1 }));
-  await act(() => { Array.from(container.querySelectorAll("button")).find((item) => item.textContent === "Save Preferred contact")?.click(); return Promise.resolve(); });
+  await press("Save Preferred contact");
   expect(writes).toEqual([{ method: "PUT", body: { expectedRevision: 1, expectedVersion: 0, optionIds: [setup.id], shared: true } }]);
   expect(notices).toEqual(["Preferred contact saved and shown on your profile."]);
+});
+
+it.each([true, false])("confirms a lost choice save only with the intended audience (match %s)", async (shared) => {
+  const writes = serve(() => profile(choiceField({ selectedOptionIds: [drive.id, host.id], version: 1, shared })), 503);
+  render(profile(choiceField()));
+  toggle(checkbox("Can host"));
+  toggle(checkbox("Can drive"));
+  toggle(confirmation());
+  await press("Save Volunteer interests");
+  await press("Refresh");
+  expect(writes).toHaveLength(1);
+  expect(notices).toEqual(shared ? ["Volunteer interests saved and shown on your profile."] : []);
+  expect(form().textContent?.includes("Use latest version")).toBe(!shared);
 });

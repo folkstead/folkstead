@@ -48,23 +48,48 @@ test("the featured Next Meetup keeps its countdown as prominent as its start", a
   await expect(summary.locator("time")).toHaveText("Sunday, 10:00 AM");
   const countdown = summary.getByText("in 4 days");
   await expect(countdown).toBeVisible();
-  await member.evaluate(async () => { await document.fonts.ready; });
-  const readText = (element: Element) => {
-    const { color, fontSize } = getComputedStyle(element);
-    const baselineMarker = document.createElement("span");
-    baselineMarker.style.display = "inline-block";
-    element.append(baselineMarker);
-    const baseline = baselineMarker.getBoundingClientRect().bottom;
-    baselineMarker.remove();
-    return { color, fontSize, baseline };
-  };
-  const startText = await summary.locator("time").evaluate(readText);
-  expect(await countdown.evaluate(readText)).toEqual(startText);
+  // Header resizing after a text-size change can move the whole card between Playwright calls.
+  // Install all markers first, then compare positions from the same layout.
+  const readTiming = () => summary.evaluate(async (element) => {
+    await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+    await document.fonts.ready;
+    const time = element.querySelector("time");
+    const countdown = element.querySelector(".meetup-start-countdown");
+    const phrase = countdown?.closest(".summary-phrase");
+    const divider = phrase?.querySelector(".summary-divider");
+    const duration = phrase?.nextElementSibling;
+    if (!time || !countdown || !divider || !duration) throw new Error("Expected the featured meetup's timing summary");
+    function mark(part: Element) {
+      const marker = document.createElement("span");
+      marker.style.display = "inline-block";
+      part.append(marker);
+      return marker;
+    }
+    const start = mark(time);
+    const remaining = mark(countdown);
+    const dot = mark(divider);
+    const length = mark(duration);
+    function readText(part: Element, marker: Element) {
+      const { color, fontSize } = getComputedStyle(part);
+      return { color, fontSize, baseline: marker.getBoundingClientRect().bottom };
+    }
+    try {
+      return {
+        time: readText(time, start),
+        countdown: readText(countdown, remaining),
+        duration: readText(duration, length),
+        divider: dot.getBoundingClientRect().bottom,
+      };
+    } finally {
+      for (const marker of [start, remaining, dot, length]) marker.remove();
+    }
+  });
+  const mobile = await readTiming();
+  expect(mobile.countdown).toEqual(mobile.time);
   await expectSummaryLayout(member, summary, ["Sunday, 10:00 AM", "in 4 days", "60 min"]);
-  const desktopTime = await summary.locator("time").evaluate(readText);
-  const duration = await summary.getByText("60 min").evaluate(readText);
-  expect(duration.baseline).toBe(desktopTime.baseline);
-  expect(parseFloat(duration.fontSize)).toBeLessThan(parseFloat(desktopTime.fontSize));
+  const desktop = await readTiming();
+  expect(desktop.duration.baseline).toBe(desktop.time.baseline);
+  expect(parseFloat(desktop.duration.fontSize)).toBeLessThan(parseFloat(desktop.time.fontSize));
   const enlarged = await member.addStyleTag({ content: ":root { font-size: 200%; }" });
   try {
     const divider = summary.locator(".summary-phrase").filter({ has: member.getByText("in 4 days") }).locator(".summary-divider");
@@ -74,35 +99,9 @@ test("the featured Next Meetup keeps its countdown as prominent as its start", a
       .community-home-next .summary-phrase { flex-shrink: 0; }
     ` });
     try {
-      const gaps = await summary.evaluate(async (element) => {
-        await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
-        await document.fonts.ready;
-        const time = element.querySelector("time");
-        const countdown = element.querySelector(".meetup-start-countdown");
-        const divider = countdown?.closest(".summary-phrase")?.querySelector(".summary-divider");
-        if (!time || !countdown || !divider) throw new Error("Expected the featured meetup's timing summary");
-        function mark(part: Element) {
-          const marker = document.createElement("span");
-          marker.style.display = "inline-block";
-          part.append(marker);
-          return marker;
-        }
-        const start = mark(time);
-        const remaining = mark(countdown);
-        const dot = mark(divider);
-        try {
-          // Read all three baselines from the same layout after inserting every marker.
-          const countdownBaseline = remaining.getBoundingClientRect().bottom;
-          return {
-            countdown: Math.abs(countdownBaseline - start.getBoundingClientRect().bottom),
-            divider: Math.abs(dot.getBoundingClientRect().bottom - countdownBaseline),
-          };
-        } finally {
-          for (const marker of [start, remaining, dot]) marker.remove();
-        }
-      });
-      expect(gaps.countdown, "the countdown shares the start baseline").toBeLessThan(1);
-      expect(gaps.divider, "the divider shares the countdown baseline").toBeLessThan(1);
+      const large = await readTiming();
+      expect(Math.abs(large.countdown.baseline - large.time.baseline), "the countdown shares the start baseline").toBeLessThan(1);
+      expect(Math.abs(large.divider - large.countdown.baseline), "the divider shares the countdown baseline").toBeLessThan(1);
     } finally {
       await singleLine.evaluate((element) => element.parentNode?.removeChild(element));
     }
