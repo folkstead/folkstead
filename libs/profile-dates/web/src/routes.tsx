@@ -32,7 +32,7 @@ export function profileRoutes(community: CommunityParent, { settings, privacy }:
       const reload = () => router.invalidate();
       const renderPanels = (items: typeof panels) => items.map(({ id, panel }) =>
         <Fragment key={id}>{panel({ onAccessDenied: reload })}</Fragment>);
-      return <ProfileDateEditor community={current} initial={initial} onAccessDenied={reload} onPhotoChanged={reload}
+      return <ProfileDateEditor community={current} initial={initial} onAccessDenied={reload} onIdentityChanged={reload}
         navigation={(dirty) => <>
           <UnsavedChangesGuard when={dirty} />
           <Link to="/c/$slug/profile/view" params={{ slug: current.slug }}>View profile</Link>

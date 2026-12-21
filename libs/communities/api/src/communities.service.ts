@@ -13,6 +13,8 @@ import { communityLogoVersion } from "./logo.service.js";
 import { communityActivityClaim, communityFeatureAccess, communityFeatures, DATABASE, findActivePlatformAccount, MembershipGuard, missingCommunity, recordCommunityActivity, ScheduledPosts, storedAdminPermissions, storedFeatureSwitches, storedTabOrder } from "#platform/api";
 import { community, membership } from "#platform/api/schema";
 import type { CommunityEmailPolicy } from "#platform/api/schema";
+import type { UpdateDisplayName } from "#contracts/community";
+import { assertDisplayNameAvailable } from "./display-names.js";
 
 function project(row: { community: typeof community.$inferSelect; membership: typeof membership.$inferSelect; logo?: { storageKey: string } | null }): Community {
   const { id, slug, name, purpose, guidelines, theme, timeZone, emailPolicy } = row.community;
@@ -119,6 +121,20 @@ export class CommunitiesService {
 
   list(accountId: string): Community[] {
     return this.memberships.list(accountId).map(project);
+  }
+
+  updateDisplayName(accountId: string, communityId: string, { displayName, expectedDisplayName }: UpdateDisplayName) {
+    return this.db.transaction((tx) => {
+      const { community: current, membership: member } = this.memberships.require(accountId, communityId);
+      if (member.displayName === displayName) return { displayName };
+      if (member.displayName !== expectedDisplayName) {
+        throw new ConflictException({ code: "DISPLAY_NAME_CHANGED" });
+      }
+      assertDisplayNameAvailable(tx, communityId, displayName, { membershipId: member.id, displayName: member.displayName });
+      if (member.createOperationKey && !member.createRequestFingerprint) preserveLegacyCreateRequest(tx, current);
+      tx.update(membership).set({ displayName }).where(eq(membership.id, member.id)).run();
+      return { displayName };
+    }, { behavior: "immediate" });
   }
 
   summary(accountId: string, slug: string): Community {
