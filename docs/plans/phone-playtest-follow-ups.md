@@ -122,24 +122,19 @@ content. Extend `community-switcher`, `mobile-nav` and `page-bars`.
 
 ### Slice 2 · Tell the destinations apart (N3)
 
-- **Status:** in progress
+- **Status:** merged in #457
 - **Merge:** after testing
 
-Picked for a build from merged Plan PR https://github.com/folkstead/folkstead/pull/452 (8e71ee25700ca61934ab89ef47e9a7ca6ee45f87) on 2026-12-21.
+Your Communities has a visible title, a short explanation and “Open
+{community}” rows. Your Week links to the list and can return to the last
+community. Home identifies the current community and links separately to About.
 
-**Outcome** Members can tell which community or list they are opening.
+Rules:
 
-**Changes for members** Show **Your Communities** as a visible heading above
-one line explaining the list. Label each whole-row action “Open {community}”.
-**Your Week** keeps its list back link and offers a return to the last active
-community. **Home** belongs to one community, with its name in the place bar
-and a distinct **About** link for community information. Keep “dashboard”
-out of visible copy. This covers both plausible sources of confusion.
-
-**Verify** In `communities-dashboard`, `community-home` and `last-community`,
-open a row, read About, then return via Your Week. Resolve the remembered ID
-against this account’s active list as launch does. Omit the link if missing,
-stale or inaccessible. Keep unread summaries and launch behavior.
+- Resolve the remembered community through the launch resolver and a fresh
+  active membership list for the current account. Omit the return link if
+  the membership cannot be confirmed.
+- Keep the whole row clickable and retain its unread and activity summaries.
 
 ### Slice 3 · Explain switching once (N4)
 
