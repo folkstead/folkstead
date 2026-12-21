@@ -76,8 +76,8 @@ test("a newer release waits for unsaved input and other dialogs, then refreshes 
   await expect(update).toBeHidden();
   await check();
   await expect(update).toBeHidden();
-  // Back on the form, whose own address the refresh below must keep.
-  await page.goBack();
+  // The refresh below must keep the current form address.
+  await expect(page).toHaveURL(/\/communities\/new$/);
   await expect(name).toBeVisible();
   served = [release("1.12.0", "Release notes 00"), ...served];
   await check();
