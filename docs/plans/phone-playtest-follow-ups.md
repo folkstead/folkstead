@@ -35,7 +35,8 @@ bubble does nothing. A member joining another community starts from scratch.
 3. **Dec 20, 2026, Meetup request.** Support the third Thursday of each month.
 4. **Dec 20, 2026, account profile request.** Keep account defaults private.
    Let members inherit values and privacy preferences when starting a profile
-   and override each independently per community. Later edits remain open.
+   and override each independently per community. Later account edits leave
+   existing community profiles unchanged (G2).
 
 ## Delivery and boundaries
 
@@ -51,9 +52,9 @@ in the PR that changes behavior.
 A gate holds only its slice and true dependents. Review the indicated phone
 mockups at 390px and 320px before implementation. Record approval, link the
 approved study in each affected slice and remove that gate in a reviewed PR.
-G1–G3 require separate product decisions.
-Until then keep No replies unnamed, copy profiles once and keep the recipient
-email requirement. A decision to keep a default retires its alternative.
+G1 remains open, so No replies stay unnamed. G2 keeps community profiles
+independent after the initial copy. G3 keeps recipient email required in
+communities that require verified email.
 Feature PRs require hands-on testing and explicit merge approval.
 
 Keep route composition and account transitions in `apps/web`, authentication,
@@ -565,7 +566,11 @@ sheet and no bubble action on a photo tap or double tap.
 ### Slice 18 · Keep private account details (P1)
 
 - **Status:** proposed
-- **Gates:** User approves the P phone mockup covering private details, copy review and local overrides.
+
+Mockup: [Private details and community profiles at 390px and 320px](mockups/phone-playtest-follow-ups/18.html)
+
+The user approved this shared study on Dec 20, 2026. Slices 18–21 share
+it. Each drops its own link when it ships. The last one deletes the file.
 
 **Outcome** One private account draft supplies future profile defaults
 (Decision 4), independent of existing memberships.
@@ -589,8 +594,9 @@ and deletion. No community or membership response changes.
 
 - **Status:** proposed
 - **Depends on:** Slice 18
-- **Gates:** User approves photo selection and visibility in the same P phone mockup.
 - **Parity:** D2
+
+Mockup: [Private details and community profiles at 390px and 320px](mockups/phone-playtest-follow-ups/18.html)
 
 **Outcome** A photo can belong solely to the account.
 
@@ -609,8 +615,9 @@ photo never changes.
 
 - **Status:** proposed
 - **Depends on:** Slice 19
-- **Gates:** User approves the same P phone mockup showing matching, audiences and consent at join and creation.
 - **Parity:** D2, D5
+
+Mockup: [Private details and community profiles at 390px and 320px](mockups/phone-playtest-follow-ups/18.html)
 
 **Outcome** A new membership can start with an independent, confirmed copy
 including Slice 19’s privately stored photo (Decision 4).
@@ -654,8 +661,9 @@ photos after replacing the original. Recheck both setup paths.
 ### Slice 21 · Override a community profile (P3)
 
 - **Status:** proposed
-- **Gates:** User approves the local overrides in the same P phone mockup.
 - **Parity:** J6, D2, D5
+
+Mockup: [Private details and community profiles at 390px and 320px](mockups/phone-playtest-follow-ups/18.html)
 
 **Outcome** Members can change a community value, its audience or both.
 
@@ -701,9 +709,10 @@ changed and cleared replies, opt-outs, switches and stale clients.
 
 ### Slice 23 · Decide what later account edits do (P4, G2)
 
-- **Status:** proposed
-- **Depends on:** Slice 20
-- **Gates:** G2 requires the user to choose later updates over copy once and approve the P phone mockup for that choice.
+- **Status:** not kept
+
+On Dec 20, 2026, the user chose to keep existing community profiles
+independent when someone edits Your Details.
 
 **Outcome** By default editing Your Details leaves every existing copy alone.
 
