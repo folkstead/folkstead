@@ -125,6 +125,13 @@ export function CommunitiesDashboardPage({ accountId, storageKey, reply }: { acc
   const [load, setLoad] = useState<DashboardLoad>({ status: "loading" });
   const [hasReturnSlot, setHasReturnSlot] = useState(false);
   const [lastCommunity, setLastCommunity] = useState<Community>();
+  const returnLink = useRef<HTMLAnchorElement>(null);
+  const clearReturn = useCallback(() => {
+    if (returnLink.current && document.activeElement === returnLink.current) {
+      document.querySelector<HTMLElement>("main h1")?.focus({ preventScroll: true });
+    }
+    setLastCommunity(undefined);
+  }, []);
   const restoreViewFocus = useRef(false);
   useLayoutEffect(() => {
     if (!restoreViewFocus.current || load.status !== "ready") return;
@@ -143,10 +150,10 @@ export function CommunitiesDashboardPage({ accountId, storageKey, reply }: { acc
     const isCurrent = () => !controller.signal.aborted && request.current === controller && router.latestLocation.pathname === pathname;
     // A refresh keeps what is on screen; with nothing to show it falls back to a skeleton.
     setLoad(scope === "retry" ? { status: "retrying" } : keepData);
-    setLastCommunity(undefined);
 
     async function invalidateSession() {
       controller.abort();
+      clearReturn();
       hide(true);
       setLoad({ status: "error" });
       await router.invalidate();
@@ -169,8 +176,14 @@ export function CommunitiesDashboardPage({ accountId, storageKey, reply }: { acc
         void api("/api/me/communities", communitiesSchema, options).then((active) => {
           if (!isCurrent()) return;
           const slug = launchSlug(storageKey, active);
-          setLastCommunity(active.find((entry) => entry.slug === slug));
-        }, () => undefined);
+          const entry = active.find((community) => community.slug === slug);
+          if (entry) setLastCommunity(entry);
+          else clearReturn();
+        }, () => {
+          if (isCurrent()) clearReturn();
+        });
+      } else {
+        clearReturn();
       }
       const data = await api(dashboardPath, communitiesDashboardSchema, options);
       if (!isCurrent()) return;
@@ -186,6 +199,7 @@ export function CommunitiesDashboardPage({ accountId, storageKey, reply }: { acc
       if (!isCurrent()) return;
       if (error instanceof ApiError && error.code === accountChangedCode) {
         // The account guard is already reloading this tab.
+        clearReturn();
         hide(true);
         setLoad({ status: "loading" });
       } else if (error instanceof ApiError && error.status === 401) {
@@ -198,7 +212,7 @@ export function CommunitiesDashboardPage({ accountId, storageKey, reply }: { acc
         setLoad((previous) => "data" in previous ? { ...previous, status: "outdated" } : { status: "error" });
       }
     }
-  }, [accountId, storageKey, router, hide, recheck]);
+  }, [accountId, storageKey, router, hide, recheck, clearReturn]);
 
   useEffect(() => {
     let focused = document.hasFocus() && document.visibilityState === "visible";
@@ -255,8 +269,8 @@ export function CommunitiesDashboardPage({ accountId, storageKey, reply }: { acc
           {data?.hasCommunities ? <WeekSummary counts={weekCounts(data)} /> : holding ? <Skeleton shape="inline" width="16em" /> : "What’s coming up and what’s new across your communities."}
         </p>
         {hasReturnSlot && <div className="dashboard-return">
-          {load.status === "ready" && lastCommunity && <Button asChild variant="quiet">
-            <Link to="/c/$slug/home" params={{ slug: lastCommunity.slug }} state={{ returningToCommunity: true }}>
+          {lastCommunity && <Button asChild variant="quiet">
+            <Link ref={returnLink} to="/c/$slug/home" params={{ slug: lastCommunity.slug }} state={{ returningToCommunity: true }}>
               <span>Back to {lastCommunity.name}</span>
             </Link>
           </Button>}

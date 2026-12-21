@@ -113,14 +113,20 @@ test("keeps Your Week in place while checking the remembered community", async (
       expect(await positions()).toEqual(sizes.get(width));
     }
     failing = true;
+    await link.focus();
     const request = page.waitForRequest((item) => new URL(item.url()).pathname === "/api/me/communities");
-    await page.getByRole("button", { name: "Refresh", exact: true }).click();
+    await page.evaluate(() => {
+      window.dispatchEvent(new Event("blur"));
+      window.dispatchEvent(new Event("focus"));
+    });
     await request;
+    await expect(link).toBeFocused();
     expect(await positions()).toEqual(sizes.get(390));
     const failed = page.waitForResponse((response) => new URL(response.url()).pathname === "/api/me/communities" && response.status() === 503);
     failList.resolve();
     await failed;
     await expect(link).toHaveCount(0);
+    await expect(page.getByRole("heading", { name: "Your Week", level: 1 })).toBeFocused();
     expect(await positions()).toEqual(sizes.get(390));
   } finally {
     releaseList.resolve();
