@@ -283,8 +283,9 @@ main { --main-start: 16px; padding-top: var(--main-start); }
   .brand { gap: 8px; padding-inline-start: 6px; }
   .community-switcher { width: auto; max-width: 100%; }
   .community-switcher-trigger { font-size: 1rem; }
-  .community-switcher-trigger .chevron { flex: none; color: var(--primary); }
-  .community-switcher-unread { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--primary); }
+  .community-switcher-chevron { flex: none; color: var(--primary); }
+  .community-switcher-unread-slot { flex: 0 0 8px; }
+  .community-switcher-unread { display: block; width: 8px; height: 8px; border-radius: 50%; background: var(--primary); }
   .topbar-back:hover, .bar-button:is(:hover, [aria-expanded="true"]), .topbar .account-trigger:is(:hover, [aria-expanded="true"]) { background: color-mix(in srgb, var(--foreground) 8%, transparent); }
   .community-switcher-trigger .community-mark .mark { width: 30px; height: 30px; border-radius: 9px; font-size: 15px; }
   .community-switcher-more { padding-bottom: 6px; margin-bottom: 4px; border-bottom: 1px solid var(--border); }

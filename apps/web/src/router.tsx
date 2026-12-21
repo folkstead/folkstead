@@ -66,8 +66,7 @@ function Shell() {
   const session = useMatch({ from: secure.id, shouldThrow: false, select: (match) => match.status === "success" ? match.context.session : undefined });
   const pending = useRouterState({ select: (state) => state.status === "pending" });
   const pathname = useRouterState({ select: (state) => state.location.pathname });
-  const shellRef = useRef<HTMLDivElement>(null);
-  const { stickyHeight, tabsRef } = useStickyHeight(shellRef);
+  const { stickyHeight, barRef, tabsRef } = useStickyHeight();
   const mainRef = useRef<HTMLElement>(null);
   const [announcement, setAnnouncement] = useState("");
   const currentCommunity = useMatch({ from: community.id, shouldThrow: false, select: (match) => match.status === "success" ? match.context.community : undefined });
@@ -132,7 +131,7 @@ function Shell() {
     <NoticeContext.Provider value={setNotice}>
       <PageTitleContext.Provider value={titleStore.report}>
         <AccountSettingsOriginContext.Provider value={accountSettings.launch}>
-          <div className="shell" ref={shellRef} data-scrolled={scrolled ? "" : undefined}>
+          <div className="shell" data-scrolled={scrolled ? "" : undefined}>
             {accountWork.map(({ id, Work }) => <Work key={id} account={session && accountStorageKey(session)} />)}
             <a className="skip-link" href="#main" onClick={(event) => {
               event.preventDefault();
@@ -140,7 +139,7 @@ function Shell() {
               (mainRef.current?.querySelector("h1") ?? mainRef.current)?.focus();
             }}>Skip to content</a>
             <CommunitySwitcherProvider accountId={session?.id} current={currentCommunity}>
-              <TopBar session={session} current={currentCommunity} titles={titleStore} />
+              <TopBar session={session} current={currentCommunity} titles={titleStore} barRef={barRef} />
               <RouteProgress />
               <main id="main" tabIndex={-1} ref={mainRef} aria-busy={pending || undefined}>
                 {session?.passwordResetNotice && <PasswordResetNotice key={session.passwordResetNotice} noticeId={session.passwordResetNotice} />}

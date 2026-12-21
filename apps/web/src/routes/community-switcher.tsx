@@ -132,7 +132,7 @@ function Switcher({ accountId, current, children }: SwitcherProps) {
   };
   const communities = list.data;
   const rowsWaiting = overview.state.status === "ready" ? overview.state.data : [];
-  const hasOtherUnread = showUnreadCue && !overview.reloading
+  const hasOtherUnread = showUnreadCue
     && rowsWaiting.some(({ communityId, unread }) => communityId !== current.id && unread > 0);
   const waiting = new Map(rowsWaiting.map((row) => [row.communityId, row]));
   const replies = rowsWaiting.reduce((sum, { needsReply }) => sum + needsReply, 0);
@@ -222,8 +222,12 @@ export function CommunitySwitcher({ current }: { current: Community | undefined 
           <CommunityMark name={current.name} logo={communityLogo(current)} />
         </span>}
         <span className="community-switcher-name">{current ? current.name : "Communities"}</span>
-        {hasOtherUnread && <span className="community-switcher-unread" aria-hidden="true" />}
-        <ChevronIcon />
+        {phone ? <>
+          <span className="community-switcher-unread-slot" aria-hidden="true">
+            {hasOtherUnread && <span className="community-switcher-unread" />}
+          </span>
+          <Icon name="switch" size={19} className="community-switcher-chevron" />
+        </> : <ChevronIcon />}
       </button>
       {hasOtherUnread && <span className="sr-only" id={unreadId}>Unread items in another community</span>}
       {open && !phone && <div className="menu-popover community-switcher-menu" id={menuId}>

@@ -76,6 +76,12 @@ test("a verified owner invites a member who joins and persists a conversation", 
     await expect(page.getByRole("heading", { name: "Account Setup", exact: true })).toBeVisible();
     await page.getByRole("button", { name: "Skip remaining steps", exact: true }).click();
     await expect(page.getByRole("heading", { name: "No communities yet" })).toBeVisible();
+    const enlargedHeader = await page.addStyleTag({ content: ".topbar { min-height: 96px !important; }" });
+    await expect.poll(() => page.getByRole("banner").evaluate((header) => ({
+      clearance: document.documentElement.style.getPropertyValue("--sticky-clearance"),
+      expected: `${(header instanceof HTMLElement ? header.offsetHeight : 0) + 8}px`,
+    }))).toMatchObject({ clearance: "104px", expected: "104px" });
+    await enlargedHeader.evaluate((style) => { if (style instanceof Element) style.remove(); });
     const createLink = page.getByRole("link", { name: "Create a community", exact: true });
     expect(await createLink.evaluate((element) => getComputedStyle(element).textDecorationLine), "buttons rendered as links are not underlined").toBe("none");
     await createCommunity(page, community, "Alex", { logo: true, retryCreation: true });

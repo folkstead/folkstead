@@ -1,4 +1,5 @@
 import { Link, useRouterState } from "@tanstack/react-router";
+import type { RefCallback } from "react";
 import type { Community } from "@folkstead/contracts/community";
 import { ChevronIcon } from "@folkstead/ui/controls";
 import { usePhone } from "@folkstead/ui/media-query";
@@ -22,7 +23,7 @@ interface BarProps {
  * the detail bar (the way back and the page's actions) on every page with a parent, and otherwise the brand. Wider screens
  * have one bar, in a slot that keeps its full height, so it can shrink on scroll without moving the page.
  */
-export function TopBar({ session, current, titles }: BarProps & { titles: PageTitleStore }) {
+export function TopBar({ session, current, titles, barRef }: BarProps & { titles: PageTitleStore; barRef: RefCallback<HTMLElement> }) {
   const handoff = usePageTitleHandoff(titles);
   const back = handoff?.back ?? handoff?.ancestors?.at(-1);
   const bar = !usePhone() ? "wide" : handoff && back ? "detail" : session && current ? "place" : "brand";
@@ -30,7 +31,7 @@ export function TopBar({ session, current, titles }: BarProps & { titles: PageTi
   return (
     <div className="topbar-slot">
       {/* A phone's bar wears the community's palette, like the masthead under it. */}
-      <header className="topbar" data-bar={bar} data-plain={handoff?.plain || undefined} data-breadcrumb={breadcrumb ? "" : undefined}
+      <header ref={barRef} className="topbar" data-bar={bar} data-plain={handoff?.plain || undefined} data-breadcrumb={breadcrumb ? "" : undefined}
         data-theme={bar === "wide" ? undefined : current?.theme}>
         {bar === "detail" && handoff && back && <DetailBar handoff={handoff} back={back} signedIn={session !== undefined} />}
         {bar === "place" && session && <>

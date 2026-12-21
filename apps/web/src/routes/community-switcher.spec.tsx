@@ -486,9 +486,13 @@ describe("community switcher", () => {
 
     it("keeps the other-community unread cue through a list failure and clears it when overview refresh fails", async () => {
       let overviewReads = 0;
+      const refresh = Promise.withResolvers<Response>();
       mockApi((path) => {
         if (path === listPath) return new Response(null, { status: 500 });
-        if (path === overviewPath && ++overviewReads > 2) return new Response(null, { status: 500 });
+        if (path === overviewPath) {
+          if (++overviewReads === 2) return refresh.promise;
+          if (overviewReads > 2) return new Response(null, { status: 500 });
+        }
         return standard([waiting(grove, { unread: 3 })])(path);
       });
       await visit("/c/sunday-table/members");
@@ -496,6 +500,7 @@ describe("community switcher", () => {
       expect(description()).toBe("Unread items in another community");
       await open();
       expect(description()).toBe("Unread items in another community");
+      await interact(() => refresh.resolve(Response.json([waiting(grove, { unread: 3 })])));
       const tryAgain = Array.from(sheet()?.querySelectorAll("button") ?? []).find((button) => button.textContent === "Try again");
       expect(tryAgain).toBeDefined();
       await interact(() => tryAgain?.click());

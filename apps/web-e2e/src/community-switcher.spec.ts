@@ -87,7 +87,7 @@ async function fitsHorizontally(page: Page) {
 async function switcherRoom(page: Page) {
   return page.evaluate(() => {
     const button = document.querySelector(".community-switcher-trigger");
-    const chevron = document.querySelector(".community-switcher-trigger .chevron");
+    const chevron = document.querySelector(".community-switcher-trigger :is(.chevron, .community-switcher-chevron)");
     const actions = document.querySelector(".topbar > .bar-button") ?? document.querySelector(".topbar-actions");
     if (!button || !chevron || !actions) throw new Error("Expected the switcher and the header actions");
     const box = button.getBoundingClientRect();
@@ -189,10 +189,10 @@ test("a member of two communities switches between them from the header on deskt
       await member.setViewportSize({ width, height: 844 });
       await expect(trigger).toHaveAccessibleDescription("Unread items in another community");
       await expect(trigger.locator(".community-switcher-unread")).toBeVisible();
-      await expect(trigger.locator(".chevron")).toBeVisible();
+      await expect(trigger.locator(".community-switcher-chevron")).toBeVisible();
       const inside = await trigger.evaluate((button) => {
         const box = button.getBoundingClientRect();
-        return [".community-switcher-unread", ".chevron"].every((selector) => {
+        return [".community-switcher-unread", ".community-switcher-chevron"].every((selector) => {
           const indicator = button.querySelector(selector)?.getBoundingClientRect();
           return indicator !== undefined && indicator.width > 0 && indicator.left >= box.left && indicator.right <= box.right;
         });
@@ -349,6 +349,29 @@ test("a member of two communities switches between them from the header on deskt
     expect(room.gap).toBeGreaterThanOrEqual(0);
     expect(room.chevronInset, `at 390px the chevron is not at the trigger's right end (${JSON.stringify(room)})`).toBeLessThanOrEqual(12);
     expect(await fitsHorizontally(member)).toBe(true);
+
+    const southPost = await page.request.post(`/api/communities/${southCommunity.id}/chat/community/messages`, {
+      headers: { origin, "idempotency-key": randomUUID() },
+      data: { body: "Fresh news from the south." },
+    });
+    expect(southPost.status()).toBe(201);
+    const overview = "**/api/me/communities/overview";
+    for (const width of [320, 390]) {
+      await member.setViewportSize({ width, height: 844 });
+      await member.evaluate(() => window.dispatchEvent(new Event("focus")));
+      await expect(trigger).toHaveAccessibleDescription("Unread items in another community");
+      const measure = () => trigger.evaluate((button) => ({
+        pill: button.getBoundingClientRect().width,
+        chevron: button.querySelector(".community-switcher-chevron")?.getBoundingClientRect().left,
+      }));
+      const before = await measure();
+      await member.route(overview, (route) => route.fulfill({ status: 500 }));
+      await member.evaluate(() => window.dispatchEvent(new Event("focus")));
+      await expect(trigger.locator(".community-switcher-unread")).toHaveCount(0);
+      await expect(trigger).not.toHaveAttribute("aria-describedby");
+      expect(await measure()).toEqual(before);
+      await member.unroute(overview);
+    }
 
     // Another account sees none of these communities, and no counts for them.
     await signUp(outsider, "switcher-outsider@example.test");

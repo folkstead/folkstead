@@ -657,10 +657,12 @@ loaded, or else to Your Communities, and names nothing that was there.
 
 The switcher shows the community's mark and name, and reads Communities on
 platform pages. Use a bordered pill at least 44px tall. Truncate a long name
-before the chevron, which points down when closed and up when expanded.
-In the phone place bar, keep room for the dot that signals unread items in
-another community, and describe it to assistive technology. Use fresh
-overview totals and omit the dot when they are unavailable.
+before the chevron. The desktop chevron points down when closed and up when
+expanded. Use stacked up and down chevrons in the phone place bar and on
+More’s Switch Community row. Reserve room in the pill for the dot that
+signals unread items in another community, and describe it to assistive
+technology. Keep the last successful overview during refresh and omit the
+dot when the refresh fails or no totals are available.
 The pill opens a menu under the header or a bottom sheet on phones. Both
 list the member's communities with unread counts,
 then Your Week, Your Communities, and Create a community, each
