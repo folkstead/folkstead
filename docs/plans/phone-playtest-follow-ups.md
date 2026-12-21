@@ -170,56 +170,25 @@ and sign-out. No stale name, repeated toast or hint on a detail bar.
 
 ### Slice 4 · Choose delivery and text an invitation (I1, I2)
 
-- **Status:** in progress
+- **Status:** merged in #464
 - **Parity:** J1
 - **Merge:** after testing
 
-Picked for a build by the user on 2026-12-20.
+Inviters choose **Text or copy it myself** to create a link for their own
+message, or **Email it for me** to request delivery. On a phone, **Text
+invitation** opens sharing or a Messages draft on a separate tap. Desktop
+and phone have **Copy invitation** with a full-message selection fallback.
 
-Mockup: [Invitation delivery at 390px and 320px](mockups/phone-playtest-follow-ups/4.html)
+Rules:
 
-The user approved this study on Dec 20, 2026.
-
-**Outcome** An inviter can generate once, then send the complete invitation
-from their own phone (Decision 2).
-
-**Changes for members** Ask for “Their email address” with “The person
-you’re inviting, not you.” Reject the inviter’s own normalized address on
-both paths with “That’s your email. Enter theirs.” Explain the choice before
-submission. **Text or copy it myself** creates a link without delivery.
-**Email it for me** asks Folkstead to email it.
-
-In `libs/invitations`, preserve admin permissions, delivery retries, recipient
-binding, expiry, revocation and existing no-email and direct-member rules.
-Reuse `invitationMessage` and `shareInvitationUrl` for every generated result.
-Never place admin-only labels in the message.
-
-- Show a non-selectable preview block with “Not sent yet. Text it to them
-  yourself.” and primary **Text invitation** where available. For Copy alone
-  explain how to paste the invitation. Keep **Link generated** with
-  “Folkstead didn’t send this one.” in the list. Never claim delivery after
-  handoff. The member chooses Messages, contact and Send.
-- Offer Text in the phone layout (`usePhone`) and native phone shell.
-  On a **fresh tap** after creation call `navigator.share({ text })` with
-  the join URL inside the text. Silently handle `AbortError`. Never open
-  another app after cancellation. Without Web Share use `sms:&body=` on iOS
-  and `sms:?body=` on Android, appending `encodeURIComponent(text)`.
-- In the Android Capacitor shell (`apps/native`) verify the SMS draft opens
-  outside the WebView. If needed, use a narrowly scoped native draft intent.
-  Preserve origin restrictions, handle a missing handler and never send.
-- On desktop offer **Copy invitation** even when Web Share exists. Keep
-  Copy as the phone fallback, alone if neither handoff is available. Offer
-  inline retry on failure. If clipboard access fails, offer
-  **Select full message** to focus and select the message in a temporary
-  read-only field for system Copy. Keep the preview non-selectable. Never
-  regenerate on retry or offer a known expired, accepted or revoked link.
-
-**Verify** Extend `copyable-invitations`. Stub Web Share to resolve, reject
-with AbortError and fail. Check self-address, both paths, exact SMS forms with
-Unicode, newlines and URL punctuation, Copy alone on desktop with and without
-Web Share, full selection after clipboard denial, and revocation. On a phone
-and in the Android app inspect the full message and working public join URL,
-cancel and return without error or another invite.
+- Both email-addressed options reject the inviter’s own normalized address.
+  Verified-email communities still require the recipient’s address.
+- The complete message carries the join URL, recipient restriction and
+  expiry. Private admin labels stay out of the message. Existing no-email
+  and direct-member permissions apply.
+- Sharing cancellation is silent. A failed handoff can be retried with the same
+  link. Folkstead sends email only on the email path. Drafts leave contact
+  selection and sending to the inviter.
 
 ### Slice 5 · Start at account creation from a link (J1)
 
