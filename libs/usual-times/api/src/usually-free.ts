@@ -41,14 +41,28 @@ export function usuallyFreeMembers(
   const rows = db.select({ id: membership.id, slots: accountUsualTimes.slots, timeZone: accountUsualTimes.timeZone }).from(membership)
     .innerJoin(accountUsualTimes, eq(accountUsualTimes.accountId, membership.accountId))
     .where(and(eq(membership.communityId, communityId), inArray(membership.id, [...membershipIds]), isNotNull(accountUsualTimes.timeZone))).all();
+  return matchUsualWindow(rows, window).free;
+}
+
+/** Both reply carry-over and anonymous counts use the same test for a complete match. */
+export function matchUsualWindow(
+  rows: readonly { id: string; slots: string | null; timeZone: string | null }[], window: UsualTimesWindow,
+) {
+  let membersShared = 0;
+  let membersKnown = 0;
   const cellsByZone = new Map<string, ReadonlySet<string>>();
   const free = new Set<string>();
   for (const { id, slots, timeZone } of rows) {
+    if (slots === null) continue;
+    const saved = new Set(usualTimeSlotsSchema.parse(JSON.parse(slots)).map(cell));
+    if (!saved.size) continue;
+    membersShared += 1;
     if (timeZone === null) continue;
     const touched = cellsByZone.get(timeZone) ?? usualCellsIn(window, timeZone);
     cellsByZone.set(timeZone, touched);
-    const saved = new Set(usualTimeSlotsSchema.parse(JSON.parse(slots)).map(cell));
-    if (touched.size > 0 && [...touched].every((part) => saved.has(part))) free.add(id);
+    if (!touched.size) continue;
+    membersKnown += 1;
+    if ([...touched].every((part) => saved.has(part))) free.add(id);
   }
-  return free;
+  return { free, membersShared, membersKnown };
 }

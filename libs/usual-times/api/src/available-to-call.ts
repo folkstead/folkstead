@@ -1,6 +1,6 @@
 import { and, eq, inArray } from "drizzle-orm";
-import { usualTimeSlotsSchema } from "#usual-times/contracts";
-import type { UsualDay, UsualPart, UsualTimeSlot } from "#usual-times/contracts";
+import { usualPartAt, usualTimeSlotsSchema } from "#usual-times/contracts";
+import type { UsualDay, UsualTimeSlot } from "#usual-times/contracts";
 import type { MemberBadgeSource, MemberLifecycleSource } from "#platform/api";
 import { membership } from "#platform/api/schema";
 import { accountUsualTimes, availableToCall } from "./schema.js";
@@ -18,8 +18,7 @@ export function usualSlotAt(now: Date, timeZone: string): UsualTimeSlot | null {
   const day = weekdays[parts.find(({ type }) => type === "weekday")?.value ?? ""];
   const hour = Number(parts.find(({ type }) => type === "hour")?.value);
   if (day === undefined || !Number.isInteger(hour)) return null;
-  const part: UsualPart = hour < 12 ? "morning" : hour < 17 ? "afternoon" : "evening";
-  return { day, part };
+  return { day, part: usualPartAt(hour) };
 }
 
 /**

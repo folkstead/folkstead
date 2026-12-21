@@ -1,7 +1,7 @@
-import { useEffect, useState } from "react";
-import { suggestedTimesSchema, usualDays, usualPartDefaultStart } from "#usual-times/contracts";
-import type { SuggestedTimes as SuggestedTimesData, UsualDay, UsualPart } from "#usual-times/contracts";
-import { api, communityPath } from "#platform/web";
+import { useId, useState } from "react";
+import { suggestedTimesSchema, usualDays, usualPartAt, usualPartDefaultStart } from "#usual-times/contracts";
+import type { UsualDay, UsualPart } from "#usual-times/contracts";
+import { api, communityPath, useLoad } from "#platform/web";
 
 const dayNames: Record<UsualDay, string> = {
   mon: "Monday", tue: "Tuesday", wed: "Wednesday", thu: "Thursday", fri: "Friday", sat: "Saturday", sun: "Sunday",
@@ -35,17 +35,9 @@ export function suggestedLocalStart(day: UsualDay, part: UsualPart, planningZone
   return new Date(base + ahead * 86_400_000).toISOString().slice(0, 10) + "T" + usualPartDefaultStart[part];
 }
 
-/** The community's totals. Undefined while loading, on failure, and when nobody has shared, so they never block a form. */
 function useSuggestedTimes(communityId: string) {
-  const [data, setData] = useState<SuggestedTimesData>();
-  useEffect(() => {
-    let current = true;
-    api(communityPath(communityId) + "/suggested-times", suggestedTimesSchema, { cache: "no-store" }).then((result) => {
-      if (current) setData(result);
-    }, () => undefined);
-    return () => { current = false; };
-  }, [communityId]);
-  return data && data.suggestions.length > 0 ? data : undefined;
+  const path = communityPath(communityId) + "/suggested-times";
+  return useLoad((signal) => api(path, suggestedTimesSchema, { cache: "no-store", signal }), { key: path }).data;
 }
 
 /**
@@ -65,7 +57,7 @@ export function SuggestedTimes({ communityId, planningZone, disabled, actionLabe
   const data = useSuggestedTimes(communityId);
   const [announcement, setAnnouncement] = useState("");
 
-  if (!data) return null;
+  if (!data?.suggestions.length) return null;
   const zone = planningZone.trim();
   return (
     <div className="suggested-times suggested-times--cards" role="group" aria-label="Suggested times">
@@ -95,10 +87,20 @@ export function SuggestedTimes({ communityId, planningZone, disabled, actionLabe
   );
 }
 
-/**
- * The same suggestions as cards, for a form with one time. Choosing a card fills the time, and the card stays marked for as long
- * as `start` is the time it fills.
- */
+const refinements = {
+  morning: ["09:00", "10:00", "11:00", "11:30"],
+  afternoon: ["13:00", "14:00", "15:30", "16:30"],
+  evening: ["17:30", "18:30", "19:00", "20:00"],
+};
+
+const clock = new Intl.DateTimeFormat(undefined, { timeZone: "UTC", hour: "numeric", minute: "2-digit" });
+const calendar = new Intl.DateTimeFormat(undefined, { timeZone: "UTC", weekday: "short", month: "short", day: "numeric", year: "numeric" });
+
+/** Format the draft wall time without shifting it into the device's zone. */
+function clockLabel(time: string) {
+  return clock.format(new Date("2000-01-01T" + time + "Z"));
+}
+
 export function SuggestedTimeCards({ communityId, planningZone, disabled, start, onChoose }: {
   communityId: string;
   planningZone: string;
@@ -108,30 +110,45 @@ export function SuggestedTimeCards({ communityId, planningZone, disabled, start,
   onChoose: (localStart: string) => void;
 }) {
   const data = useSuggestedTimes(communityId);
-  const [announcement, setAnnouncement] = useState("");
-
+  const name = useId();
   if (!data) return null;
-  return (
-    <div className="suggested-times suggested-times--cards" role="group" aria-label="Suggested times">
-      <h3>Suggested times</h3>
-      <ul className="suggested-cards">
-        {data.suggestions.map(({ day, part, suits }) => {
-          const label = suggestedLabel(day, part);
-          const suggested = suggestedLocalStart(day, part, planningZone);
-          return <li key={day + part}>
-            <button type="button" className="suggested-card" aria-pressed={suggested === start} disabled={disabled} onClick={() => {
-              onChoose(suggested);
-              setAnnouncement(label + " filled in. You can change the time.");
-            }}>
-              <span className="suggested-card-label">{label}</span>{" "}
-              <span className="meta">Suits {suits} of {data.membersShared}</span>
-              <span className="suggested-share" aria-hidden="true"><span style={{ width: `${100 * suits / data.membersShared}%` }} /></span>
-            </button>
-          </li>;
-        })}
-      </ul>
-      <p className="hint">{data.membersShared} of {data.membersTotal} members shared their usual times.</p>
-      <p className="sr-only" role="status">{announcement}</p>
+  if (!data.suggestions.length) return <p className="hint">Pick a time. Nobody has shared usual times yet.</p>;
+
+  const date = start.slice(0, 10);
+  const time = start.slice(11);
+  const cards = data.suggestions.map(({ day, part, suits }) => ({
+    day, part, suits, label: suggestedLabel(day, part), suggested: suggestedLocalStart(day, part, planningZone),
+  }));
+  const selected = cards.find(({ suggested, part }) =>
+    suggested.slice(0, 10) === date && part === usualPartAt(Number(time.slice(0, 2))));
+
+  return <div className="stack-tight">
+    <p>Pick a time. Suggestions come from the usual times {data.membersShared} of {data.membersTotal} members shared.</p>
+    <div className="stack-tight" role="group" aria-label="Suggested times">
+      <h3 className="suggested-heading">Suggested Times</h3>
+      {cards.map((card) => {
+        const checked = selected === card;
+        const shown = checked ? start : card.suggested;
+        const value = card.day + "-" + card.part;
+        return <label className="suggested-choice" key={value}>
+          <input type="radio" name={name} value={value} checked={checked} disabled={disabled} onChange={() => onChoose(card.suggested)} />
+          <span className="suggested-details">
+            <strong>{card.label}</strong>
+            <span className="hint">{calendar.format(new Date(shown + "Z"))} · {clockLabel(shown.slice(11))}</span>
+            <span className="suggested-count hint">Suits {card.suits} of {data.membersShared}
+              <strong>{checked ? "Selected" : "Use this time"}</strong>
+            </span>
+          </span>
+        </label>;
+      })}
     </div>
-  );
+    {selected && <div className="stack-tight" role="group" aria-labelledby={name}>
+      <strong className="suggested-heading" id={name}>Start on {selected.label}</strong>
+      <div className="suggested-refinements">
+        {refinements[selected.part].map((value) =>
+          <button key={value} type="button" disabled={disabled} aria-pressed={time === value}
+            onClick={() => onChoose(date + "T" + value)}>{clockLabel(value)}</button>)}
+      </div>
+    </div>}
+  </div>;
 }
