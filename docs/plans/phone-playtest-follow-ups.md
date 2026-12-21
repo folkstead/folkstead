@@ -530,25 +530,19 @@ prefill without saving. Retest carry-over of eligible Yes replies.
 
 ### Slice 17 · Tap a Chat bubble for actions (H1)
 
-- **Status:** in progress
+- **Status:** merged in #459
 - **Merge:** after testing
 
-Picked for a build from merged Plan PR https://github.com/folkstead/folkstead/pull/452 (8e71ee25700ca61934ab89ef47e9a7ca6ee45f87) on 2026-12-21.
+Touch taps on Chat bubble content and 500 ms holds open one Message Actions
+sheet. Removed the one-time gesture hint.
 
-**Outcome** Touch users can discover Message actions without a tutorial.
+Rules:
 
-**Changes for members** Tap ordinary bubble content or hold for 500ms to
-open the sheet once. Remove the one-time hint. Keep links, cards, buttons,
-reactions, photos, selection, keyboard access and mouse controls independent.
-
-In `libs/chat/web/src/chat-message.tsx` distinguish a tap from scrolling,
-movement, cancellation, another finger and the click after a hold. This
-extends [Community Chat](community-chat.md). Reserve photo gestures for the
-[separate double-tap heart](chat-follow-ups.md).
-
-**Verify** In `chat-conversation`, `chat` and `chat-photos`, tap, hold, scroll
-and follow a link. Check focus return, unchanged reading position, no repeat
-sheet and no bubble action on a photo tap or double tap.
+- Cancel a bubble gesture on scrolling, movement, pointer cancellation, or a
+  second finger. Keep the reading position and return focus on close.
+- Give embedded links, cards, buttons, reactions, and photos their own tap
+  targets. Preserve selection and mouse and keyboard actions.
+- Reserve the photo double tap for the [separate Chat follow-up](chat-follow-ups.md#slice-8--three-more-reactions).
 
 ### Slice 18 · Keep private account details (P1)
 
