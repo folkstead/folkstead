@@ -74,6 +74,48 @@ it("shows only the way back and the page's action on a deeper page", async () =>
   expect(container.querySelector("header .topbar-title")?.getAttribute("aria-hidden")).toBe("true");
 });
 
+it("waits for a visible place bar and keeps the switching hint after a refetch", async () => {
+  const visibility = vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
+  let pending = true;
+  const claim = Promise.withResolvers<Response>();
+  const path = `/api/me/communities/${first.id}/switching-prompt`;
+  const fetcher = mockApi((url) => {
+    if (url === path) {
+      pending = false;
+      return claim.promise;
+    }
+    if (url === "/api/communities/" + first.slug) return Response.json({ ...first, switchingPromptPending: pending || undefined });
+    if (url === meetupApi) return Response.json(meetupFixture);
+    return Response.json(home());
+  });
+  const claims = () => fetcher.mock.calls.filter(([url]) => url === path).length;
+  const app = await visit("/c/sunday-table/meetups/" + meetupId);
+  expect(bar().dataset.bar).toBe("detail");
+  visibility.mockReturnValue("visible");
+  await interact(() => document.dispatchEvent(new Event("visibilitychange")));
+  expect(claims()).toBe(0);
+
+  visibility.mockReturnValue("hidden");
+  await interact(() => { void app.navigate({ to: "/c/$slug/home", params: { slug: first.slug } }); });
+  await vi.waitFor(() => expect(bar().dataset.bar).toBe("place"));
+  expect(bar().dataset.bar).toBe("place");
+  await act(async () => { await new Promise((resolve) => window.setTimeout(resolve, 0)); });
+  expect(claims()).toBe(0);
+
+  visibility.mockReturnValue("visible");
+  await interact(() => document.dispatchEvent(new Event("visibilitychange")));
+  await vi.waitFor(() => expect(claims()).toBe(1));
+  const views = () => fetcher.mock.calls.filter(([url]) => url === "/api/communities/" + first.slug).length;
+  const before = views();
+  await interact(() => { void app.invalidate(); });
+  await vi.waitFor(() => expect(views()).toBeGreaterThan(before));
+  await interact(() => claim.resolve(Response.json({ show: true })));
+  expect(container.querySelector(".toast")?.textContent).toContain("You’re now in Sunday Table.");
+  await interact(() => { void app.invalidate(); });
+  expect(container.querySelector(".toast")?.textContent).toContain("You’re now in Sunday Table.");
+  expect(claims()).toBe(1);
+});
+
 it("shows the brand and a person, never initials, outside a community", async () => {
   mockApi(() => Response.json([first]));
   await visit("/communities");

@@ -154,8 +154,11 @@ Rules:
 
 - Record the target privately in the membership activation transaction for
   invitations, creation, and restored access.
-- Recheck active membership when claiming the hint. Only one tab can claim
-  it, and removing the target retires it for the account.
+- Retire the hint at upgrade for active accounts already in two or more
+  active memberships.
+- Recheck active membership when claiming the hint. Only a visible tab can
+  attempt the claim, only one tab can win it, and removing the target
+  retires it for the account.
 - Use the current community name and clear the hint when its account or
   community changes.
 
