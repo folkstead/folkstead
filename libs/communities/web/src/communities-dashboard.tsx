@@ -18,7 +18,7 @@ import { agendaRow, weekCounts, WeekSummary } from "./week-parts";
  * `outdated` is a failed refresh: the data stays on screen, with a way to try again.
  */
 type DashboardLoad = { status: "loading" | "error" | "retrying" }
-  | { status: "ready" | "refreshing" | "outdated"; data: CommunitiesDashboard; lastCommunity: Community | undefined };
+  | { status: "ready" | "refreshing" | "outdated"; data: CommunitiesDashboard };
 
 function loadedData(load: DashboardLoad): CommunitiesDashboard | undefined {
   return "data" in load ? load.data : undefined;
@@ -123,6 +123,8 @@ export function CommunitiesDashboardPage({ accountId, storageKey, reply }: { acc
   const phone = usePhone();
   const [chosenView, setView] = useState<View>("agenda");
   const [load, setLoad] = useState<DashboardLoad>({ status: "loading" });
+  const [hasReturnSlot, setHasReturnSlot] = useState(false);
+  const [lastCommunity, setLastCommunity] = useState<Community>();
   const restoreViewFocus = useRef(false);
   useLayoutEffect(() => {
     if (!restoreViewFocus.current || load.status !== "ready") return;
@@ -141,6 +143,7 @@ export function CommunitiesDashboardPage({ accountId, storageKey, reply }: { acc
     const isCurrent = () => !controller.signal.aborted && request.current === controller && router.latestLocation.pathname === pathname;
     // A refresh keeps what is on screen; with nothing to show it falls back to a skeleton.
     setLoad(scope === "retry" ? { status: "retrying" } : keepData);
+    setLastCommunity(undefined);
 
     async function invalidateSession() {
       controller.abort();
@@ -160,11 +163,16 @@ export function CommunitiesDashboardPage({ accountId, storageKey, reply }: { acc
         }
       }
       const options = { signal: controller.signal, cache: "no-store" } as const;
-      const [data, active] = await Promise.all([
-        api(dashboardPath, communitiesDashboardSchema, options),
-        rememberedCommunityId(storageKey) === undefined ? undefined
-          : api("/api/me/communities", communitiesSchema, options).catch(() => undefined),
-      ]);
+      if (rememberedCommunityId(storageKey) !== undefined) {
+        setHasReturnSlot(true);
+        // The optional return link has its own read so it can't hold up the agenda.
+        void api("/api/me/communities", communitiesSchema, options).then((active) => {
+          if (!isCurrent()) return;
+          const slug = launchSlug(storageKey, active);
+          setLastCommunity(active.find((entry) => entry.slug === slug));
+        }, () => undefined);
+      }
+      const data = await api(dashboardPath, communitiesDashboardSchema, options);
       if (!isCurrent()) return;
       checkingReplies = true;
       const reconcile = await recheck(controller.signal);
@@ -173,8 +181,7 @@ export function CommunitiesDashboardPage({ accountId, storageKey, reply }: { acc
       restoreViewFocus.current ||= !!document.activeElement?.closest(".agenda-rows > li");
       rememberCount("your-week", undefined, mergeWeek(data).meetups.length);
       rememberCount("dashboard-unread", undefined, mergeUnread(data).length);
-      const slug = active && launchSlug(storageKey, active);
-      setLoad({ status: "ready", data, lastCommunity: active?.find((entry) => entry.slug === slug) });
+      setLoad({ status: "ready", data });
     } catch (error) {
       if (!isCurrent()) return;
       if (error instanceof ApiError && error.code === accountChangedCode) {
@@ -188,7 +195,7 @@ export function CommunitiesDashboardPage({ accountId, storageKey, reply }: { acc
         hide();
         setLoad({ status: "error" });
       } else {
-        setLoad((previous) => "data" in previous ? { ...previous, status: "outdated", lastCommunity: undefined } : { status: "error" });
+        setLoad((previous) => "data" in previous ? { ...previous, status: "outdated" } : { status: "error" });
       }
     }
   }, [accountId, storageKey, router, hide, recheck]);
@@ -229,7 +236,6 @@ export function CommunitiesDashboardPage({ accountId, storageKey, reply }: { acc
   const holding = load.status === "loading";
   const data = loadedData(load);
   const refreshing = load.status === "refreshing";
-  const lastCommunity = load.status === "ready" || load.status === "refreshing" ? load.lastCommunity : undefined;
   const view = chosenView === "unread" && !phone ? "agenda" : chosenView;
   const Control = useOnDemand(view === "needs-reply" && data ? reply : undefined, data);
   const agenda = data && view === "needs-reply"
@@ -248,8 +254,13 @@ export function CommunitiesDashboardPage({ accountId, storageKey, reply }: { acc
         details={<><p className="week-summary dashboard-summary">
           {data?.hasCommunities ? <WeekSummary counts={weekCounts(data)} /> : holding ? <Skeleton shape="inline" width="16em" /> : "What’s coming up and what’s new across your communities."}
         </p>
-        {lastCommunity && <p className="reading-text"><Link to="/c/$slug/home" params={{ slug: lastCommunity.slug }}
-          state={{ returningToCommunity: true }}>Back to {lastCommunity.name}</Link></p>}</>} />
+        {hasReturnSlot && <div className="dashboard-return">
+          {load.status === "ready" && lastCommunity && <Button asChild variant="quiet">
+            <Link to="/c/$slug/home" params={{ slug: lastCommunity.slug }} state={{ returningToCommunity: true }}>
+              <span>Back to {lastCommunity.name}</span>
+            </Link>
+          </Button>}
+        </div>}</>} />
       {holding && <SkeletonRegion label="Loading Your Week" />}
       {(load.status === "error" || load.status === "retrying") && <div className="panel">
         <div className="row">

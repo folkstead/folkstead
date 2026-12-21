@@ -134,6 +134,8 @@ Rules:
 - Resolve the remembered community through the launch resolver and a fresh
   active membership list for the current account. Omit the return link if
   the membership cannot be confirmed.
+- Reserve room for the return link during membership checks so Your Week
+  stays in place.
 - Keep the whole row clickable and retain its unread and activity summaries.
 
 ### Slice 3 · Explain switching once (N4)

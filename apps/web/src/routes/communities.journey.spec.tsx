@@ -154,7 +154,7 @@ it("explains the first-run state with the one Create a community action beside i
   expect(container.querySelector(".page-header-actions")).toBeNull();
   expect(container.querySelector(".settings-list")).toBeNull();
   expect(container.querySelector(".your-week")).toBeNull();
-  expect(container.querySelector(".intro .reading-text")?.textContent).toBe("Choose a community to open.");
+  expect(container.querySelector(".intro .reading-text")).toBeNull();
   expect(container.querySelector(".empty h2")?.textContent).toBe("No communities yet");
   const links = Array.from(container.querySelectorAll("main a")).filter((link) => link.textContent === "Create a community");
   expect(links).toHaveLength(1);

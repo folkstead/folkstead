@@ -103,7 +103,7 @@ export function CommunitiesPage({ initial }: { initial: CommunitiesData }) {
   return (
     <>
       <PageHeader title="Your Communities" details={communities.length > 0 && counts ? <p className="week-summary"><WeekSummary counts={counts} /></p> : undefined}>
-        Choose a community to open.
+        {communities.length > 0 ? "Choose a community to open." : undefined}
       </PageHeader>
       <div className="stack">
         {setup}
