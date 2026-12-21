@@ -211,36 +211,24 @@ cancel and return without error or another invite.
 
 ### Slice 5 · Start at account creation from a link (J1)
 
-- **Status:** in progress
+- **Status:** merged in #461
 - **Merge:** after testing
 
-Picked for a build from merged Plan PR https://github.com/folkstead/folkstead/pull/452 (8e71ee25700ca61934ab89ef47e9a7ca6ee45f87) on 2026-12-21.
+Signed-out invitation recipients land on account creation when the enrollment
+preview is unavailable. The page explains which email to use and offers
+existing members a direct Sign in link.
 
-**Outcome** A signed-out person knows why Folkstead is asking for an account.
+Rules:
 
-**Changes for members** Lead with “You’re invited to a community on Folkstead.”
-and the create-account form, then “Already have an account? Sign in”.
-Omit the community creation pitch in this context.
-
-In `router.tsx` use `/sign-up` with a validated invitation `next` only for
-the initial signed-out redirect when enrollment preview is unavailable.
-In `routes/auth.tsx` preserve `/sign-in` for explicit sign-in, changing
-accounts, Join session expiry and verification callbacks. Each keeps the
-same safe return destination. Preserve age checks, permitted signed-out
-enrollment and separate Join confirmation with current guidelines.
-
-At entry and recovery, say “If the invitation message names an email
-address, use that address. If it came by email, use the address that
-received it.” Keep the same generic
-unavailable response for a mismatch, expiry, use or revocation. In
-`InvitationUnavailable` offer verification, switching accounts or requesting
-a fresh link without displaying an expected address, community or membership.
-
-**Verify** Extend `auth.journey.spec.tsx`, `first-community` and
-`username-sign-in`. Try a first visit, explicit sign-in, verification return,
-Join 401, unbound enrollment, a hostile return URL and ordinary sign-in.
-Compare unavailable cases. Open both texted and emailed invitations with
-the wrong account, switch to the right account and reach Join.
+- Preserve a validated invitation return throughout account creation,
+  explicit sign-in, account switching, Join session expiry and verification.
+  Explicit sign-in, account switching, Join session expiry and verification
+  callbacks go through Sign in.
+- Keep the age requirement, eligible signed-out username enrollment and the
+  separate Join confirmation with current community guidelines.
+- Use the same unavailable page for mismatched, expired, used and revoked
+  invitations. Offer verification, switching accounts and requesting a new
+  link without disclosing the recipient, community or membership.
 
 ### Slice 6 · Make the inbox step clear (J2)
 
