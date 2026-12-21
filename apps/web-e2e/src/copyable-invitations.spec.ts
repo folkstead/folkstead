@@ -52,9 +52,13 @@ test("owner generates, recovers, rotates and copies a scoped invitation", async 
       Object.defineProperty(navigator, "share", { configurable: true, value: (data: ShareData) => {
         document.body.dataset.sharedInvitation = data.text;
         document.body.dataset.shareAttempts = String(++attempts);
-        if (attempts === 1) return Promise.reject(new DOMException("Cancelled", "AbortError"));
+        if (attempts === 1) return new Promise<void>((_, reject) => {
+          window.addEventListener("cancel-invitation-share", () => reject(new DOMException("Cancelled", "AbortError")), { once: true });
+        });
         if (attempts === 2) return Promise.reject(new DOMException("Unavailable", "NotAllowedError"));
-        return Promise.resolve();
+        return new Promise<void>((resolve) => {
+          window.addEventListener("complete-invitation-share", () => resolve(), { once: true });
+        });
       } });
     });
     await page.getByLabel(/Their email address/).fill(memberEmail);
@@ -66,14 +70,26 @@ test("owner generates, recovers, rotates and copies a scoped invitation", async 
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
     const text = page.getByRole("button", { name: "Text invitation", exact: true });
     await expect(page.locator("body")).not.toHaveAttribute("data-share-attempts");
-    await text.click();
+    await text.press("Enter");
     await expect(page.locator("body")).toHaveAttribute("data-shared-invitation", message);
+    await expect(text).toBeFocused();
+    await expect(text).toHaveAttribute("aria-disabled", "true");
+    await page.keyboard.press("Enter");
+    await expect(page.locator("body")).toHaveAttribute("data-share-attempts", "1");
+    await page.evaluate(() => window.dispatchEvent(new Event("cancel-invitation-share")));
+    await expect(text).toBeEnabled();
+    await expect(text).toBeFocused();
     await expect(page.getByRole("alert")).toHaveCount(0);
-    await text.click();
+    await text.press("Enter");
     await expect(page.getByRole("alert")).toContainText("We couldn’t open sharing.");
-    await page.getByRole("button", { name: "Try again", exact: true }).click();
+    const retry = page.getByRole("button", { name: "Try again", exact: true });
+    await retry.press("Enter");
     await expect(page.locator("body")).toHaveAttribute("data-share-attempts", "3");
+    await expect(retry).toBeFocused();
+    await expect(retry).toHaveAttribute("aria-disabled", "true");
+    await page.evaluate(() => window.dispatchEvent(new Event("complete-invitation-share")));
     await expect(page.getByRole("alert")).toHaveCount(0);
+    await expect(text).toBeFocused();
     await expect(page.getByRole("button", { name: "Revoke invitation for " + memberEmail, exact: true })).toHaveCount(1);
     await page.setViewportSize({ width: 390, height: 844 });
     await expect(text).toBeVisible();

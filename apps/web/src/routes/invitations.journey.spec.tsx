@@ -1,5 +1,13 @@
 import { expect, it, vi } from "vitest";
+import type * as Platform from "#platform/web";
 import { container, root, visit, interact, element, write, submit, button, first, second, mockApi } from "../journey-harness";
+
+const native = vi.hoisted(() => ({ active: false, openDraft: vi.fn<(message: string) => Promise<void>>() }));
+
+vi.mock("#platform/web", async (importOriginal) => {
+  const original = await importOriginal<typeof Platform>();
+  return { ...original, get isNative() { return native.active; }, openNativeSmsDraft: native.openDraft };
+});
 
 it("offers the same generic invitation help for unavailable links, without community or recipient data", async () => {
   mockApi(() => Response.json({ name: "Private community", email: "private@example.test" }, { status: 404 }));
@@ -241,6 +249,47 @@ it("fills in the suggested name, which the person can change before joining", as
   await interact(() => element("[name=guidelinesAccepted]", HTMLInputElement).click());
   await interact(submit);
   expect(accepted).toMatchObject({ displayName: "Willow Two" });
+});
+
+it("keeps the generated link when the Android SMS app is unavailable and can retry the complete draft", async () => {
+  const path = "/api/communities/" + first.id + "/invitations";
+  const row = {
+    id: "80e00c4e-ecd4-4cca-9348-debd9889221a", email: "recipient@example.test",
+    status: "pending", deliveryStatus: "not_requested",
+    expiresAt: new Date(Date.now() + 86_400_000).toISOString(),
+  };
+  const fetcher = mockApi((requested) => {
+    if (requested === "/api/communities/" + first.slug) return Response.json(first);
+    if (requested === path + "/generate") return Response.json({
+      invitation: row, url: "https://folkstead.example.test/invitations/android-draft",
+    });
+    return Response.json([row]);
+  });
+  native.active = true;
+  native.openDraft.mockRejectedValueOnce(new Error("No messaging app could open the draft.")).mockResolvedValueOnce(undefined);
+  try {
+    await visit("/c/sunday-table/invitations");
+    await interact(() => write("[name=email]", row.email));
+    await interact(() => button("Create invitation link")?.click());
+    expect(native.openDraft).not.toHaveBeenCalled();
+    const text = button("Text invitation");
+    await interact(() => text?.click());
+    const result = element('section[aria-label="Invitation message"]', HTMLElement);
+    expect(result.querySelector("[role=alert]")?.textContent).toContain("We couldn’t open sharing.");
+    expect(button("Copy invitation")).toBeDefined();
+    const retry = Array.from(result.querySelectorAll("button")).find((item) => item.textContent === "Try again");
+    expect(retry).toBeDefined();
+    retry?.focus();
+    await interact(() => retry?.click());
+    expect(result.querySelector("[role=alert]")).toBeNull();
+    expect(document.activeElement).toBe(text);
+    expect(native.openDraft).toHaveBeenCalledTimes(2);
+    expect(native.openDraft).toHaveBeenNthCalledWith(1, expect.stringContaining("/invitations/android-draft"));
+    expect(native.openDraft).toHaveBeenNthCalledWith(2, native.openDraft.mock.calls[0]?.[0]);
+    expect(fetcher.mock.calls.filter(([requested]) => requested === path + "/generate")).toHaveLength(1);
+  } finally {
+    native.active = false;
+  }
 });
 
 it("uses invitation history to recover when generation and the first refresh both fail", async () => {
