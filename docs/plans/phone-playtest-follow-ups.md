@@ -35,7 +35,8 @@ bubble does nothing. A member joining another community starts from scratch.
 3. **Dec 20, 2026, Meetup request.** Support the third Thursday of each month.
 4. **Dec 20, 2026, account profile request.** Keep account defaults private.
    Let members inherit values and privacy preferences when starting a profile
-   and override each independently per community. Later edits remain open.
+   and override each independently per community. Later account edits leave
+   existing community profiles unchanged (G2).
 
 ## Delivery and boundaries
 
@@ -568,7 +569,8 @@ sheet and no bubble action on a photo tap or double tap.
 
 Mockup: [Private details and community profiles at 390px and 320px](mockups/phone-playtest-follow-ups/18.html)
 
-The user approved this shared study on Dec 20, 2026.
+The user approved this shared study on Dec 20, 2026. Slices 18–21 share
+it. Each drops its own link when it ships. The last one deletes the file.
 
 **Outcome** One private account draft supplies future profile defaults
 (Decision 4), independent of existing memberships.
