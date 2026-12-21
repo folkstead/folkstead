@@ -155,9 +155,10 @@ function WalkThrough({ progressKey, community, initial }: { progressKey: string;
   const leave = (label: string) => community
     ? <Link to="/c/$slug/home" params={{ slug: community.slug }}>{label}</Link>
     : <Link to="/communities">{label}</Link>;
+  const parent = community ? "Home" : "Your Communities";
 
   return <div className="account-page setup-walk-through" ref={page}>
-    <PageHeader plain eyebrow={group} title={title} />
+    <PageHeader plain eyebrow={group} title={title} back={{ label: parent, link: leave(parent) }} />
     {step ? <>
       <div className="setup-progress stack-tight">
         <p className="hint">Step {progress.order.indexOf(step) + 1} of {progress.order.length}
