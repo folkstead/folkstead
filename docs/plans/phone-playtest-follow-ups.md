@@ -565,7 +565,10 @@ sheet and no bubble action on a photo tap or double tap.
 
 ### Slice 18 · Keep private account details (P1)
 
-- **Status:** proposed
+- **Status:** in progress
+- **Merge:** after testing
+
+Picked for a build by the user on 2026-12-20.
 
 Mockup: [Private details and community profiles at 390px and 320px](mockups/phone-playtest-follow-ups/18.html)
 
@@ -592,9 +595,12 @@ and deletion. No community or membership response changes.
 
 ### Slice 19 · Add a private account photo (P1)
 
-- **Status:** proposed
+- **Status:** in progress
 - **Depends on:** Slice 18
 - **Parity:** D2
+- **Merge:** after testing
+
+Picked for a build by the user on 2026-12-20.
 
 Mockup: [Private details and community profiles at 390px and 320px](mockups/phone-playtest-follow-ups/18.html)
 
@@ -613,9 +619,12 @@ photo never changes.
 
 ### Slice 20 · Review a copy at join or creation (P2)
 
-- **Status:** proposed
+- **Status:** in progress
 - **Depends on:** Slice 19
 - **Parity:** D2, D5
+- **Merge:** after testing
+
+Picked for a build by the user on 2026-12-20.
 
 Mockup: [Private details and community profiles at 390px and 320px](mockups/phone-playtest-follow-ups/18.html)
 
@@ -660,8 +669,11 @@ photos after replacing the original. Recheck both setup paths.
 
 ### Slice 21 · Override a community profile (P3)
 
-- **Status:** proposed
+- **Status:** in progress
 - **Parity:** J6, D2, D5
+- **Merge:** after testing
+
+Picked for a build by the user on 2026-12-20.
 
 Mockup: [Private details and community profiles at 390px and 320px](mockups/phone-playtest-follow-ups/18.html)
 
