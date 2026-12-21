@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { switchingPromptClaimSchema } from "@folkstead/contracts/community";
 import type { CommunityView } from "@folkstead/contracts/community";
 import { Toast } from "@folkstead/ui/controls";
@@ -25,6 +25,7 @@ export function CommunityNotice({ accountId, current, titles, notice, inSetup }:
 
 function SwitchingNotice({ id, name, fallback }: { id: string; name: string; fallback: string }) {
   const { notice, setNotice } = useNotice();
+  const [arrivalNotice] = useState(fallback);
   useEffect(() => {
     const controller = new AbortController();
     // Let React settle effects before sending a claim that can only succeed once.
@@ -44,5 +45,6 @@ function SwitchingNotice({ id, name, fallback }: { id: string; name: string; fal
       controller.abort();
     };
   }, [id, name, setNotice]);
-  return <Toast>{notice || fallback}</Toast>;
+  // The hint can replace setup completion. Feedback for a subsequent action takes priority.
+  return <Toast>{fallback && fallback !== arrivalNotice ? fallback : notice || fallback}</Toast>;
 }
