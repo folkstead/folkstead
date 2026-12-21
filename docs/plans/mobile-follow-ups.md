@@ -1,6 +1,6 @@
 # Mobile follow-ups
 
-**Status:** active
+**Status:** complete
 
 Proposed Dec 20, 2026, after the [phone critique](mobile-critique-findings.md).
 The [mobile redesign](mobile-redesign.md) shipped Slices 1–17. Its proposals
@@ -50,6 +50,12 @@ One answer changed during capture, so compare equivalent states.
    choices. Restore saved replies only after fresh authorization. Never
    automatically resend an interrupted operation.
    [PR #444](https://github.com/folkstead/folkstead/pull/444)
+
+10. During stale sharing recovery, never restore a recipient removed on
+    another device. [PR #450](https://github.com/folkstead/folkstead/pull/450)
+11. Keep per-device notification delivery settings separate from community
+    and feed mutes that apply on all devices.
+    [PR #449](https://github.com/folkstead/folkstead/pull/449)
 
 Keep the Dec 19 [reply wording and undo rules](mobile-redesign.md#proposed-defaults),
 including Reply, Going, Maybe, Can’t go and Organizing on chips and “You’re going”,
