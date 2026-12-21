@@ -307,41 +307,25 @@ and changed guidelines. Recheck the full Slice 4–7 path together.
 
 ### Slice 8 · Walk through setup (S1)
 
-- **Status:** in progress
+- **Status:** merged in #475
 - **Parity:** J3
 - **Merge:** after testing
 
-Picked for a build by the user on 2026-12-20.
+Setup walks members through the existing editors one step at a time and keeps
+the original progress count through a save, pause, or refresh. Members can
+skip a step, resume from Home or Your Communities, and finish without Back.
 
-Mockup: [Member and owner setup at 390px and 320px](mockups/phone-playtest-follow-ups/8.html)
+Rules:
 
-The user approved this shared study on Dec 20, 2026. Slices 8 and 11
-share it. Each drops its own link when it ships. Slice 11 deletes the file.
-
-**Outcome** Members finish Community Setup without navigating Back (Decision 1).
-
-**Changes for members** Show one step at a time, “Step 2 of 5” with actual
-progress, and a tray with **Save and continue** and **Skip**. **Do this later**
-leaves setup resumable at every step. End with **Go to Home**.
-
-Let `routes/setup.tsx` and `setup/setup-return.tsx` coordinate the existing
-editors. Merge account and membership steps once, respecting optional features,
-device notification availability, recovery and admin requests to repeat.
-Keep the ordered step IDs for this account and membership through saves,
-refresh and resume. Reconcile progress with the server. Saving Usual Times
-can remove the step and finishing account setup can remove a whole group
-from `mergedSteps`. Count completed steps in the original total, skip
-unavailable steps and start a fresh sequence for a repeat request.
-Use a validated setup return only while in the walk-through. Advance after a
-confirmed save or explicit skip, reload `SetupService` state and retry partial
-progress safely. Do not infer consent or mark an unfinished step done.
-Account-only setup returns to Your Communities.
-
-**Verify** Extend `guided-setup`, `usual-times` and `setup.journey.spec.tsx`.
-Save a profile and times, skip, pause, refresh, resume and finish without
-Back. Check stable numbering as Usual Times and the last account step finish.
-Test a failed save, denied notifications, repeat and switching communities.
-Standalone editors keep their existing destinations.
+- Keep the order scoped to the account and membership and start a fresh
+  sequence for each repeat request.
+- Advance only when the server confirms the step is settled or the member
+  explicitly skips it. Keep photo, profile, account recovery, Usual Times,
+  and notification writes in their existing scopes.
+- Finish community setup into Home and account setup into Your Communities.
+- Reuse the [Virtue Crew setup][setup] pattern for advancing after a confirmed
+  write and the [shared availability editor][times] pattern for separate
+  settings, with independent Folkstead account and membership checklists.
 
 ### Slice 9 · Explain Usual Times (S2)
 

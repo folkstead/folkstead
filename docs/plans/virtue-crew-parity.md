@@ -164,7 +164,7 @@ Source: `server/src/members.ts`, `client/src/setup.tsx`, `client/src/crew-inform
 | --- | --- | --- | --- | --- |
 | J1 | Single-use invitation links that expire after seven days, with the recipient's name kept for admins | Email-bound invitations and unbound links with seven-day expiry and an optional admin-only label | Done | [Slice 7](community-email-policy.md#slice-7--unbound-invitation-links) adds the internal path. [Slice 1](community-email-policy.md#slice-1--username-and-password-without-an-email) exposes unbound creation with the owner control. |
 | J2 | An admin creates a member without an invitation | An owner or delegated admin enters a display name and shares a single-use 7-day link; the person chooses their own username and password. Only where no email is required | Done | [Add a Member Directly](community-admin.md#slice-12--add-a-member-directly) (decisions 22 and 53) |
-| J3 | Guided setup for name, profile, free time, and notifications; an admin can ask a member to repeat it | Resumable account and community setup checklists that read saved data, one Home card while setup is open, and an admin request for one member to repeat it in one community | Done | [Guided setup](accounts-and-owner-access.md#slice-4--guided-setup-wizard-and-admin-re-prompt) (decision 54) |
+| J3 | Guided setup for name, profile, free time, and notifications; an admin can ask a member to repeat it | Resumable account and membership walk-through with one step at a time, progress based on saved data, and repeat requests scoped to one member and community | Done | [Guided setup](accounts-and-owner-access.md#slice-4--guided-setup-wizard-and-admin-re-prompt) (decision 54), [Walk through setup](phone-playtest-follow-ups.md#slice-8--walk-through-setup-s1) ([#475](https://github.com/folkstead/folkstead/pull/475)) |
 | J4 | About pages: welcome, Crew Code, and commitment | Purpose and guidelines alongside titled, ordered members-only pages in About | Done | [Community pages](help-and-community-pages.md#slice-3--community-pages) |
 | J5 | A notice in Crew Chat when someone joins | Join notices in Community Chat (PR #91), with the owner's switch (decision 7) | Done | [Chat follow-ups](chat-follow-ups.md#slice-9--community-time-zone-and-notice-switches) Slice 9, PR #131 |
 | J6 | Display names unique across case and Unicode spelling | Unique names | Done | [Members directory](members-directory.md) |
@@ -360,10 +360,12 @@ about production data handling as part of readiness for a real-data rehearsal.
   specify a recipient label or a verified equivalent alongside unbound links.
   Check what an admin can see on outstanding links and that the information
   stays in that community.
-- **J3, guided setup.** Built in [Accounts Slice 4](accounts-and-owner-access.md#slice-4--guided-setup-wizard-and-admin-re-prompt)
-  as resumable checklists for the account and for each community (decision 54).
-  An admin's request to repeat setup reaches only the selected member in that
-  community.
+- **J3, guided setup.** [Accounts Slice 4](accounts-and-owner-access.md#slice-4--guided-setup-wizard-and-admin-re-prompt)
+  added resumable account and membership setup (decision 54).
+  [Phone playtest Slice 8](phone-playtest-follow-ups.md#slice-8--walk-through-setup-s1)
+  sequences the editors and preserves the step count when saved steps disappear.
+  Check saving, skipping, and refreshing during setup and verify that an admin's
+  request starts a fresh sequence only for the selected member in that community.
 - **D4 and X5, community configuration.** Set up Virtue Crew's Meetup areas
   using a Choice field and apply its logo and theme. Verify that imported
   values appear on the intended member profiles and that the configuration
