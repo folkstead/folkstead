@@ -441,40 +441,21 @@ read after save. Check that private names stay hidden.
 
 ### Slice 13 · Pick and refine a time (M3)
 
-- **Status:** in progress
+- **Status:** merged in #477
 - **Parity:** M7
 - **Merge:** after testing
 
-Picked for a build by the user on 2026-12-20.
+Organizers can pick a day part, refine its start or type a time. Whole
+Meetup checks the entire window and explains whose availability is unknown.
 
-Mockup: [Choose and refine a Meetup time at 390px and 320px](mockups/phone-playtest-follow-ups/13.html)
+Rules:
 
-The user approved this study on Dec 20, 2026.
-
-**Outcome** Organizers see the fit of the whole proposed window.
-
-**Changes for members** In **When**, say “Pick a time. Suggestions come from
-the usual times {x} of {y} members shared.” Give each card a radio-style
-selection and **Use this time**. Offer start chips within that day part.
-Keep the [day-part cards](meeting-slot-discovery.md) counting all x sharers
-among y active members. After a valid date, start and duration, picked or
-typed, show “Suits {n} of {z} members” for that window. Explain that z
-counts only sharers with a usable saved time zone. Others have unknown
-availability. Omit the window count when nobody qualifies.
-
-In `libs/usual-times` add a community-scoped, count-only endpoint over
-`usuallyFreeMembers`. Derive the active cohort on the server. Accept only
-a validated instant and duration, never member filters. Count the whole
-window in each member’s saved zone. Day parts mean nearby times may tie.
-`meetup-form.tsx` resolves clock ambiguities, refreshes on every relevant
-change and discards superseded counts. Leave manual entry usable on failure
-or no data. Keep Find a Time’s separate ballot controls.
-
-**Verify** Extend `suggested-times` and API tests. Pick, refine and type the
-same time, then cross noon or a zone boundary and vary duration. Check no
-sharers, late responses, no identifiers and identical counts for equivalent
-windows. A legacy grid missing a zone counts only on the broad cards. Retain
-Partial parity for finer-grained schedules.
+- Day-part counts include every sharer in the active community. Whole-meetup
+  counts include only sharers with a usable saved zone, evaluated in that zone.
+- The server accepts a resolved instant and duration only and returns totals.
+  Discard superseded results and keep manual entry available without a count.
+- Keep Find a Time’s ballot separate. Usual times use day parts, so nearby
+  starts may tie.
 
 ### Slice 14 · Project monthly dates safely (M4)
 
