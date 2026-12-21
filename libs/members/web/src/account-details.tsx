@@ -133,7 +133,7 @@ function DetailEditor({ field, saved, onClose, onSaved }: {
   }
 
   function change(next: string) {
-    setValue(next);
+    setValue(birthday && next === "-" ? "" : next);
     setInvalid(undefined);
   }
 

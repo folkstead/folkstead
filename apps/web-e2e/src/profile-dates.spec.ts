@@ -2,6 +2,24 @@ import { expect, test } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
 import { breadcrumbLink, createCommunity, createCommunityWithApi, fillDate, goToYourCommunities, inSampleView, invite, join, saveInspector, saveSettings, signIn, signOut, signUp, waitForAnimations } from "./fixtures.js";
 
+test("Your Details guards a partial Birthday but closes without prompting after both choices are reset", async ({ page }) => {
+  await signUp(page, "birthday-draft@example.test", "/account/details");
+  const birthday = page.getByRole("button", { name: /^Birthday/ });
+  await birthday.click();
+  const sheet = page.getByRole("dialog", { name: "Birthday", exact: true });
+  const month = sheet.getByLabel("Month");
+  await month.selectOption("02");
+  await page.keyboard.press("Escape");
+  const keep = page.getByRole("button", { name: "Keep editing" });
+  await expect(keep).toBeFocused();
+  await keep.click();
+  await expect(month).toHaveValue("02");
+  await month.selectOption("");
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(birthday).toBeFocused();
+});
+
 test("Your Details keeps Birthday private, detects stale edits and clears the saved date", async ({ page }) => {
   await signUp(page, "birthday-details@example.test");
   await page.setViewportSize({ width: 320, height: 680 });
