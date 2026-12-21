@@ -1,5 +1,4 @@
-import { act } from "react";
-import { expect, it } from "vitest";
+import { beforeEach, expect, it } from "vitest";
 import type { AccountSetup, CommunitySetup } from "@folkstead/contracts/setup";
 import { button, container, element, first, home, homePath, interact, mockApi, priorities, rescheduled, updatesSection, visit } from "../journey-harness";
 
@@ -28,74 +27,97 @@ function mockSetup(account: AccountSetup, community: CommunitySetup, reply: (pat
   return { fetcher, posts: () => fetcher.mock.calls.filter(([, options]) => options?.method === "POST").map(([path, options]) => [path, options?.body]) };
 }
 
-const titles = () => Array.from(container.querySelectorAll(".setup-steps h2"), (heading) => heading.textContent);
-const row = (title: string) => {
-  const found = Array.from(container.querySelectorAll(".setup-steps > li")).find((item) => item.querySelector("h2")?.textContent === title);
-  if (!found) throw new Error("Missing step " + title);
-  return found;
-};
-const skipButton = (title: string) => row(title).querySelector("button");
+beforeEach(() => sessionStorage.clear());
 
-it("lists a new member's account steps once beside the community's and skips a shared step in both", async () => {
-  const account = accountSetup();
-  const community = communitySetup();
+const heading = () => container.querySelector("h1")?.textContent;
+const timesPath = "/api/account/usual-times";
+const emptyTimes = { slots: [], reminder: null };
+
+it("opens Usual Times in account setup and advances only after a confirmed save", async () => {
+  const account = accountSetup({ steps: [{ id: "usual-times", status: "open" }, { id: "recovery", status: "open" }] });
+  let reject = true;
+  mockSetup(account, communitySetup(), (path, options) => {
+    if (path !== timesPath) return undefined;
+    if (options?.method !== "PUT") return Response.json(emptyTimes);
+    if (reject) return new Response(null, { status: 503 });
+    account.steps = [{ id: "usual-times", status: "done" }, { id: "recovery", status: "open" }];
+    return Response.json({ slots: [{ day: "mon", part: "evening" }], reminder: null });
+  });
+  await visit("/account/setup");
+  expect(heading()).toBe("Usual Times");
+  expect(container.textContent).toContain("Step 1 of 2");
+  await interact(() => button("Save and continue")?.click());
+  expect(container.textContent).toContain("Choose at least one time");
+  await interact(() => element('button[aria-label="Monday evening"]', HTMLButtonElement).click());
+  await interact(() => button("Save and continue")?.click());
+  expect(heading()).toBe("Usual Times");
+  expect(container.textContent).toContain("We couldn’t save your usual times");
+  reject = false;
+  await interact(() => button("Save and continue")?.click());
+  expect(heading()).toBe("Account Recovery");
+  expect(container.textContent).toContain("Step 2 of 2");
+});
+
+it("retries only the unfinished half of a shared skip and keeps its place when setup resumes", async () => {
+  const account = accountSetup({ steps: [{ id: "usual-times", status: "open" }, { id: "recovery", status: "open" }] });
+  const community = communitySetup({ steps: [{ id: "profile-basics", status: "done" }, { id: "usual-times", status: "open" }] });
+  let reject = true;
   const { posts } = mockSetup(account, community, (path) => {
-    if (path === accountPath + "/skip") return Response.json(accountSetup({ steps: [{ id: "usual-times", status: "skipped" }, ...account.steps.slice(1)] }));
-    if (path === communityPath + "/skip") return Response.json(communitySetup({ steps: [{ id: "profile-basics", status: "open" }, { id: "usual-times", status: "skipped" }, { id: "notifications", status: "done" }] }));
+    if (path === timesPath) return Response.json(emptyTimes);
+    if (path === communityPath + "/skip") {
+      community.steps = [{ id: "profile-basics", status: "done" }, { id: "usual-times", status: "skipped" }];
+      community.complete = true;
+      return Response.json(community);
+    }
+    if (path === accountPath + "/skip") {
+      if (reject) return new Response(null, { status: 503 });
+      account.steps = [{ id: "usual-times", status: "skipped" }, { id: "recovery", status: "open" }];
+      return Response.json(account);
+    }
     return undefined;
   });
-  await visit("/c/sunday-table/setup");
-  expect(container.querySelector("h1")?.textContent).toBe("Community Setup");
-  expect(container.querySelector(".intro .eyebrow")?.textContent).toBe(first.name);
-  expect(titles()).toEqual(["Profile Photo", "Usual Times", "Notifications", "Account Recovery"]);
-  expect(row("Notifications").textContent).toContain("Done");
-  expect(skipButton("Notifications")).toBeNull();
-  // One filled action: the next open step.
-  expect(Array.from(container.querySelectorAll("main .button--primary"), (item) => item.textContent)).toEqual(["Add a photo"]);
-
-  const skip = skipButton("Usual Times");
-  expect(skip?.getAttribute("aria-label")).toBe("Skip Usual Times");
-  act(() => skip?.focus());
-  await interact(() => skip?.click());
-  expect(posts()).toEqual([[accountPath + "/skip", JSON.stringify({ step: "usual-times" })], [communityPath + "/skip", JSON.stringify({ step: "usual-times" })]]);
-  expect(row("Usual Times").textContent).toContain("Skipped");
-  expect(document.activeElement?.textContent).toBe("Set usual times");
-});
-
-it("shows only the community's steps once account setup is finished, and finishes into Home", async () => {
-  const { posts } = mockSetup(accountSetup({ complete: true }), communitySetup(), (path) =>
-    path === communityPath + "/complete" ? Response.json(communitySetup({ complete: true })) : undefined);
   const app = await visit("/c/sunday-table/setup");
-  expect(titles()).toEqual(["Profile Photo", "Usual Times", "Notifications"]);
-  await interact(() => button("Skip remaining steps")?.click());
-  expect(posts()).toEqual([[communityPath + "/complete", undefined]]);
+  expect(container.textContent).toContain("Step 2 of 3");
+  await interact(() => button("Skip")?.click());
+  expect(container.textContent).toContain("We couldn’t confirm your progress");
+  expect(heading()).toBe("Usual Times");
+  reject = false;
+  await interact(() => button("Skip")?.click());
+  expect(posts().map(([path]) => path)).toEqual([communityPath + "/skip", accountPath + "/skip", accountPath + "/skip"]);
+  expect(heading()).toBe("Account Recovery");
+  await interact(() => element('.setup-actions a[href="/c/sunday-table/home"]', HTMLAnchorElement).click());
   expect(app.state.location.pathname).toBe("/c/sunday-table/home");
+  expect(container.querySelector("#community-home-setup")?.textContent).toBe("Finish Setup");
+  await interact(() => element('section[aria-labelledby="community-home-setup"] a', HTMLAnchorElement).click());
+  expect(heading()).toBe("Account Recovery");
+  expect(container.textContent).toContain("Step 3 of 3");
 });
 
-it("keeps the steps and offers a retry when a skip cannot be saved", async () => {
-  mockSetup(accountSetup(), communitySetup(), (path) => path === accountPath + "/skip" ? new Response(null, { status: 503 }) : undefined);
-  await visit("/account/setup");
-  expect(container.querySelector("h1")?.textContent).toBe("Account Setup");
-  expect(titles()).toEqual(["Usual Times", "Notifications", "Account Recovery"]);
-  await interact(() => skipButton("Account Recovery")?.click());
-  expect(container.querySelector('[role="alert"]')?.textContent).toContain("We couldn’t save that. Try again.");
-  expect(skipButton("Account Recovery")?.disabled).toBe(false);
+it("keeps completed account steps in the count after the community's Usual Times step disappears", async () => {
+  const account = accountSetup({ steps: [{ id: "usual-times", status: "open" }, { id: "recovery", status: "done" }] });
+  const community = communitySetup({ steps: [{ id: "profile-basics", status: "done" }, { id: "usual-times", status: "open" }, { id: "notifications", status: "open" }] });
+  mockSetup(account, community, (path, options) => {
+    if (path !== timesPath) return undefined;
+    if (options?.method !== "PUT") return Response.json(emptyTimes);
+    account.steps = [{ id: "usual-times", status: "done" }, { id: "recovery", status: "done" }];
+    account.complete = true;
+    community.steps = [{ id: "profile-basics", status: "done" }, { id: "notifications", status: "open" }];
+    return Response.json({ slots: [{ day: "mon", part: "evening" }], reminder: null });
+  });
+  await visit("/c/sunday-table/setup");
+  expect(container.textContent).toContain("Step 2 of 4");
+  await interact(() => element('button[aria-label="Monday evening"]', HTMLButtonElement).click());
+  await interact(() => button("Save and continue")?.click());
+  expect(heading()).toBe("Notifications");
+  expect(container.textContent).toContain("Step 3 of 4");
 });
 
-it("opens a step with a way back to the checklist, and to the page’s own parent when it is opened directly", async () => {
-  mockSetup(accountSetup(), communitySetup());
-  const usualTimes = Promise.withResolvers<Response>();
-  mockSetup(accountSetup(), communitySetup(), (path) => path === "/api/account/usual-times" ? usualTimes.promise : undefined);
-  const app = await visit("/c/sunday-table/setup");
-  await interact(() => element('a[href="/account/usual-times"]', HTMLAnchorElement).click());
-  // The checklist stays on screen while the next page loads, and must not link back to itself.
-  expect(container.querySelector("h1")?.textContent).toBe("Community Setup");
-  expect(container.querySelector(".back-link")?.textContent).toBe("Back to Home");
-  await interact(() => usualTimes.resolve(Response.json({ slots: [], reminder: null })));
-  expect(container.querySelector("h1")?.textContent).toBe("Usual Times");
-  expect(container.querySelector(".back-link")?.textContent).toBe("Back to Community Setup");
-  expect(element(".back-link", HTMLAnchorElement).getAttribute("href")).toBe("/c/sunday-table/setup");
-  await interact(() => { void app.navigate({ to: "/account/sign-in" }); });
+it("keeps a standalone editor’s normal return even with an unrelated setup state", async () => {
+  mockSetup(accountSetup(), communitySetup(), (path) =>
+    path === timesPath ? Response.json(emptyTimes) : undefined);
+  const app = await visit("/account/usual-times");
+  expect(container.querySelector(".back-link")?.textContent).toBe("Back to Your Communities");
+  await interact(() => { void app.navigate({ to: "/account/usual-times", state: { setupReturn: { slug: first.slug } } }); });
   expect(container.querySelector(".back-link")?.textContent).toBe("Back to Your Communities");
 });
 

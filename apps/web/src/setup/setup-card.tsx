@@ -2,7 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { communitySetupSchema } from "@folkstead/contracts/setup";
 import type { CommunitySetup } from "@folkstead/contracts/setup";
 import { Button, InlineError, SectionHeading } from "@folkstead/ui/controls";
-import { accessDenied, api, useAction } from "#platform/web";
+import { accessDenied, api, jsonPost, useAction } from "#platform/web";
 import { communitySetupPath } from "./setup-state";
 
 /** Home's one prompt while setup is open, or while an admin has asked for it again. Dismissing it finishes setup. */
@@ -17,7 +17,8 @@ export function SetupCard({ communityId, slug, setup, onFinished, onDenied }: {
   function dismiss() {
     void action.run(async (isCurrent) => {
       try {
-        const finished = await api(communitySetupPath(communityId) + "/complete", communitySetupSchema, { method: "POST" });
+        const finished = await api(communitySetupPath(communityId) + "/complete", communitySetupSchema,
+          setup.sequence ? jsonPost({ sequence: setup.sequence }) : { method: "POST" });
         if (isCurrent()) onFinished(finished);
       } catch (error) {
         if (isCurrent() && accessDenied(error)) onDenied();

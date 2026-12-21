@@ -4,15 +4,23 @@ import type { PageBack } from "@folkstead/ui/page-title";
 import "./setup-state";
 
 /**
- * The guided checklist's return link lives in history. Community launches into account settings instead use the
- * membership-checked return held in memory, so those pages fall back to Your Communities on reload.
+ * An older editor tab may still carry a setup return. Only honor it on the editor that can belong to that scope.
+ * Community launches into account settings use the shell's membership-checked return held in memory.
  */
 export function useSetupReturn(accountSettings: boolean): PageBack | undefined {
   // The address changes before its page shows. Until then, keep what belongs to the page on screen, so nothing moves. An
   // address with no page of its own never matches, so the end of the navigation settles it too.
   const arrived = useRouterState({
-    select: ({ location, matches, status }) => status === "idle" || matches.at(-1)?.pathname.replace(/\/$/, "") === location.pathname
-      ? location.state.setupReturn ?? null : undefined,
+    select: ({ location, matches, status }) => {
+      if (status !== "idle" && matches.at(-1)?.pathname.replace(/\/$/, "") !== location.pathname) return undefined;
+      const origin = location.state.setupReturn;
+      if (!origin) return null;
+      if (origin.slug === null) {
+        return ["/account/usual-times", "/account/notifications", "/account/sign-in"].includes(location.pathname) ? origin : null;
+      }
+      return typeof origin.slug === "string" && location.pathname === "/c/" + encodeURIComponent(origin.slug) + "/profile"
+        ? origin : null;
+    },
   });
   const shown = useRef<typeof arrived>();
   if (arrived !== undefined) shown.current = arrived;

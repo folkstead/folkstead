@@ -9,23 +9,34 @@ import { CommunityNotifications } from "../notifications/community-notifications
 import { DeviceNotifications, useNotificationDevice } from "../notifications/device-notifications";
 
 export function NotificationsPage() {
-  const settings = useLoad((signal) => api("/api/notifications", notificationSettingsSchema, { signal }), { key: "account-notifications" });
   return <div className="account-page notification-page wrap-anywhere">
     <PageHeader plain title="Notifications" back={{ label: "Your Communities", link: <Link to="/communities" /> }} />
-    <div className="stack">
-      {settings.data && <AlertSettings communities={settings.data.communities} mode={settings.data.deviceAlerts} />}
-      {settings.state.status === "loading" && <div className="panel notification-loading"><Spinner label="Loading notification settings" /></div>}
-      {settings.state.status === "error" && <div className="panel form-stack">
-        <InlineError>We couldn’t load your notification settings.</InlineError>
-        <div><Button variant="secondary" pending={settings.reloading} onClick={settings.reload}>Try again</Button></div>
-      </div>}
-      <ChatSounds />
-    </div>
+    <NotificationSettings />
   </div>;
 }
 
-function AlertSettings({ communities, mode }: { communities: NotificationCommunity[]; mode: "available" | "hosted-demo" | "unavailable" }) {
-  const [expanded, setExpanded] = useState(false);
+/** Within setup, show device settings and only the current community's choices. */
+export function NotificationSettings({ setup }: { setup?: { communityId: string | undefined } }) {
+  const settings = useLoad((signal) => api("/api/notifications", notificationSettingsSchema, { signal }), { key: "account-notifications" });
+  return <div className="stack">
+    {settings.data && <AlertSettings communities={setup
+      ? settings.data.communities.filter(({ id }) => id === setup.communityId)
+      : settings.data.communities} mode={settings.data.deviceAlerts} inSetup={!!setup} />}
+    {settings.state.status === "loading" && <div className="panel notification-loading"><Spinner label="Loading notification settings" /></div>}
+    {settings.state.status === "error" && <div className="panel form-stack">
+      <InlineError>We couldn’t load your notification settings.</InlineError>
+      <div><Button variant="secondary" pending={settings.reloading} onClick={settings.reload}>Try again</Button></div>
+    </div>}
+    {!setup && <ChatSounds />}
+  </div>;
+}
+
+function AlertSettings({ communities, mode, inSetup }: {
+  communities: NotificationCommunity[];
+  mode: "available" | "hosted-demo" | "unavailable";
+  inSetup: boolean;
+}) {
+  const [expanded, setExpanded] = useState(inSetup);
   const disclosure = useRef<HTMLButtonElement>(null);
   const info = useNotificationDevice(mode);
 
@@ -37,7 +48,7 @@ function AlertSettings({ communities, mode }: { communities: NotificationCommuni
   return <>
     <DeviceNotifications info={info} expanded={expanded} setExpanded={setExpanded} disclosure={disclosure}
       hasCheckIns={communities.some(({ dailyCheckIns }) => dailyCheckIns)} />
-    <CommunityNotifications communities={communities} delivery={info.delivery} reviewDevice={reviewDevice} />
+    {(!inSetup || communities.length > 0) && <CommunityNotifications communities={communities} delivery={info.delivery} reviewDevice={reviewDevice} />}
   </>;
 }
 

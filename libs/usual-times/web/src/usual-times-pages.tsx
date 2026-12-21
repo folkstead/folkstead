@@ -6,7 +6,7 @@ import { api } from "#platform/web";
  * `routes.tsx` stays in the app's first download and reaches these only through `usualTimesPages`.
  */
 
-export { UsualTimesPage } from "./usual-times-page";
+export { UsualTimesEditor, UsualTimesPage } from "./usual-times-page";
 
 export function loadUsualTimes(signal: AbortSignal) {
   return api("/api/account/usual-times", selfUsualTimesSchema, { signal, cache: "no-store" });

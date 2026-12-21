@@ -19,7 +19,8 @@ import { requiredProfileCard } from "#profile-dates/web/shell";
 import { areaWeb, homeDownloads, homeParts } from "../areas";
 import { HomeNotificationPrompts } from "../notifications/home-notification-prompts";
 import { SetupCard } from "../setup/setup-card";
-import { loadCommunitySetup } from "../setup/setup-state";
+import { loadHomeSetup } from "../setup/setup-state";
+import { readProgress, saveProgress, setupProgressKey } from "../setup/setup-progress";
 import { MemberReminders } from "./member-reminders";
 import { RecentActivity } from "./recent-activity";
 
@@ -158,7 +159,7 @@ export function CommunityHomePage({ community, accountId, areas = communityAreas
         setLoad({ status: "loading" });
       }
       // Setup is the member's own, so a change in the community never alters it.
-      const settingUp = live ? undefined : loadCommunitySetup(id, signal).then((current) => {
+      const settingUp = live ? undefined : loadHomeSetup(accountId, id, signal).then((current) => {
         if (isCurrent()) setSetup(current);
       }, () => {
         if (isCurrent()) setSetup((current) => current ?? "failed");
@@ -332,6 +333,8 @@ export function CommunityHomePage({ community, accountId, areas = communityAreas
             if (node) node.inert = !!finishingSetup;
           }}>
             <SetupCard communityId={id} slug={slug} setup={visibleSetup} onDenied={() => setRetry({ recheckAccess: true })} onFinished={(finished) => {
+              const key = setupProgressKey(accountId, id, visibleSetup);
+              saveProgress(key, { ...readProgress(key), active: false });
               setPreviousSetup(openSetup);
               setSetup(finished);
               focusTitle();

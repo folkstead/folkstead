@@ -73,8 +73,11 @@ test("a verified owner invites a member who joins and persists a conversation", 
     const community = "The Sunday Table";
     const memberEmail = "member-journey@example.test";
     await signUpWithForm(page, "owner-journey@example.test");
-    await expect(page.getByRole("heading", { name: "Account Setup", exact: true })).toBeVisible();
-    await page.getByRole("button", { name: "Skip remaining steps", exact: true }).click();
+    await expect(page.getByRole("heading", { name: "Usual Times", level: 1 })).toBeVisible();
+    await page.getByRole("button", { name: "Skip", exact: true }).click();
+    await expect(page.getByRole("heading", { name: "Notifications", level: 1 })).toBeVisible();
+    await page.getByRole("button", { name: "Skip", exact: true }).click();
+    await page.getByRole("link", { name: "Go to Your Communities", exact: true }).click();
     await expect(page.getByRole("heading", { name: "No communities yet" })).toBeVisible();
     const createLink = page.getByRole("link", { name: "Create a community", exact: true });
     expect(await createLink.evaluate((element) => getComputedStyle(element).textDecorationLine), "buttons rendered as links are not underlined").toBe("none");

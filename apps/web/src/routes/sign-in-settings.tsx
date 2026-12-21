@@ -31,9 +31,10 @@ function settingsFailure(error: unknown) {
   return error.message;
 }
 
-export function SignInSettings({ current, token }: {
+export function SignInSettings({ current, token, inSetup = false }: {
   current: Awaited<ReturnType<typeof loadSignInSettings>>;
   token?: string | undefined;
+  inSetup?: boolean;
 }) {
   const router = useRouter();
   const notice = useContext(NoticeContext);
@@ -124,7 +125,7 @@ export function SignInSettings({ current, token }: {
   const pending = (name: string) => action.pending && operation === name;
   const error = (name: string) => operation === name ? action.status.message : "";
   return <div className="account-page wrap-anywhere">
-    <PageHeader plain title="Sign-in Methods" back={{ label: "Your Communities", link: <Link to="/communities" /> }}>Manage how you sign in to Folkstead. Your communities don’t see these details.</PageHeader>
+    {!inSetup && <PageHeader plain title="Sign-in Methods" back={{ label: "Your Communities", link: <Link to="/communities" /> }}>Manage how you sign in to Folkstead. Your communities don’t see these details.</PageHeader>}
     <div className="stack">
       {token && !current.email && <section className="form-stack border-b border-border pb-4 last:border-b-0">
         <SectionHeading><h2>Verify Your Email</h2></SectionHeading>
@@ -132,7 +133,7 @@ export function SignInSettings({ current, token }: {
         <InlineError>{error("verify")}</InlineError>
         <div><Button type="button" disabled={action.pending} pending={pending("verify")} onClick={verifyEmail}>Verify email</Button></div>
       </section>}
-      <section className="form-stack border-b border-border pb-4 last:border-b-0">
+      {!inSetup && <section className="form-stack border-b border-border pb-4 last:border-b-0">
         <SectionHeading><h2>Username</h2></SectionHeading>
         {current.username ? <p>{current.username}</p> : <form className="form-stack" onSubmit={(event) => change("username", event)}>
           <Field label="Username" hint="Use 3–32 letters, numbers, dashes, or underscores."
@@ -141,7 +142,7 @@ export function SignInSettings({ current, token }: {
           <InlineError>{error("username")}</InlineError>
           <div><Button type="submit" disabled={action.pending} pending={pending("username")}>Add username</Button></div>
         </form>}
-      </section>
+      </section>}
       <section className="form-stack border-b border-border pb-4 last:border-b-0">
         <SectionHeading><h2>Email Address</h2></SectionHeading>
         {current.email ? <p>{current.email}</p> : <form className="form-stack" onSubmit={(event) => change("email", event)}>
@@ -174,12 +175,12 @@ export function SignInSettings({ current, token }: {
           <InlineError>{error("add") || error("remove")}</InlineError>
         </> : <p>Open Folkstead in a browser that supports passkeys to manage them.</p>}
       </section>
-      <section className="form-stack border-b border-border pb-4 last:border-b-0">
+      {!inSetup && <section className="form-stack border-b border-border pb-4 last:border-b-0">
         <SectionHeading><h2>Other Sessions</h2></SectionHeading>
         <p>Sign out everywhere else if you lose a device or security key.</p>
         <InlineError>{error("sessions")}</InlineError>
         <div><Button type="button" variant="secondary" disabled={action.pending} pending={pending("sessions")} onClick={endOtherSessions}>End other sessions</Button></div>
-      </section>
+      </section>}
     </div>
   </div>;
 }

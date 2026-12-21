@@ -1,4 +1,4 @@
-import { Inject, Injectable } from "@nestjs/common";
+import { ConflictException, Inject, Injectable } from "@nestjs/common";
 import { and, eq, isNull } from "drizzle-orm";
 import { z } from "zod";
 import type { AccountSetup, AccountSetupStep, CommunitySetup, CommunitySetupStep, SetupStepStatus } from "#contracts/setup";
@@ -53,23 +53,25 @@ export class SetupService {
     return this.db.transaction((tx) => this.readCommunity(tx, accountId, communityId));
   }
 
-  skipCommunity(accountId: string, communityId: string, step: CommunitySetupStep): CommunitySetup {
+  skipCommunity(accountId: string, communityId: string, step: CommunitySetupStep, sequence?: CommunitySetup["sequence"]): CommunitySetup {
     return this.db.transaction((tx) => {
       const { membership: member } = this.memberships.require(accountId, communityId);
+      this.checkSequence(tx, communityId, member.id, sequence);
       const skipped = skippedSteps(member.setupSkippedSteps).add(step);
       tx.update(membership).set({ setupSkippedSteps: JSON.stringify([...skipped]) })
         .where(and(eq(membership.communityId, communityId), eq(membership.id, member.id))).run();
       const setup = this.readCommunity(tx, accountId, communityId);
-      if (setup.complete || !settled(setup.steps)) return setup;
+      if (sequence || setup.complete || !settled(setup.steps)) return setup;
       // Skipping the last open step also finishes a setup an admin asked the member to repeat.
       this.finishCommunity(tx, communityId, member.id);
       return this.readCommunity(tx, accountId, communityId);
     }, { behavior: "immediate" });
   }
 
-  completeCommunity(accountId: string, communityId: string): CommunitySetup {
+  completeCommunity(accountId: string, communityId: string, sequence?: CommunitySetup["sequence"]): CommunitySetup {
     return this.db.transaction((tx) => {
       const { membership: member } = this.memberships.require(accountId, communityId);
+      this.checkSequence(tx, communityId, member.id, sequence, true);
       this.finishCommunity(tx, communityId, member.id);
       return this.readCommunity(tx, accountId, communityId);
     }, { behavior: "immediate" });
@@ -107,12 +109,25 @@ export class SetupService {
     if (fields !== null) add("profile-fields", fields);
     if (!hasUsualTimes(tx, accountId)) add("usual-times", false);
     add("notifications", this.notifications.configured(tx, current, member.id));
-    const repeat = tx.select({ id: memberReminder.id }).from(memberReminder).where(this.pendingRepeat(communityId, member.id)).get() !== undefined;
+    const repeatId = this.repeatId(tx, communityId, member.id);
+    const repeat = repeatId !== null;
     // A request to repeat setup stays open until the member finishes or dismisses it, whatever they had already done.
     const complete = !repeat && (member.setupCompletedAt !== null || settled(steps));
     // Completion is kept once reached, so a field that becomes required later does not reopen setup.
     if (complete && member.setupCompletedAt === null) this.finishCommunity(tx, communityId, member.id);
-    return { complete, repeat, steps };
+    return { complete, repeat, steps, sequence: { membershipId: member.id, repeatId } };
+  }
+
+  private repeatId(tx: Transaction, communityId: string, membershipId: string) {
+    return tx.select({ id: memberReminder.id }).from(memberReminder).where(this.pendingRepeat(communityId, membershipId)).get()?.id ?? null;
+  }
+
+  private checkSequence(tx: Transaction, communityId: string, membershipId: string, sequence: CommunitySetup["sequence"], finishing = false) {
+    if (!sequence) return;
+    const repeatId = this.repeatId(tx, communityId, membershipId);
+    if (sequence.membershipId !== membershipId || (sequence.repeatId !== repeatId && !(finishing && repeatId === null))) {
+      throw new ConflictException("Setup has changed. Open setup again to continue.");
+    }
   }
 
   private finishAccount(tx: Transaction, accountId: string) {

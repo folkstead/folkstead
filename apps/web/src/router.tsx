@@ -334,7 +334,7 @@ const accountSetup = createRoute({
   loader: async ({ abortController }) => (await setupPages.load()).loadAccountSetup(abortController.signal),
   component: function AccountSetup() {
     const { SetupPage } = setupPages.loaded();
-    return <SetupPage key={accountSetup.useRouteContext().session.id} initial={accountSetup.useLoaderData()} />;
+    return <SetupPage accountId={accountSetup.useRouteContext().session.id} initial={accountSetup.useLoaderData()} />;
   },
 });
 
@@ -407,7 +407,7 @@ const communitySetup = createRoute({
   component: function CommunitySetup() {
     const { SetupPage } = setupPages.loaded();
     const { community: current, session } = communitySetup.useRouteContext();
-    return <SetupPage key={session.id + "/" + current.id} community={current} initial={communitySetup.useLoaderData()} />;
+    return <SetupPage accountId={session.id} community={current} initial={communitySetup.useLoaderData()} />;
   },
 });
 
