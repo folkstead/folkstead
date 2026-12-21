@@ -51,7 +51,7 @@ in the PR that changes behavior.
 A gate holds only its slice and true dependents. Review the indicated phone
 mockups at 390px and 320px before implementation. Record approval, link the
 approved study in each affected slice and remove that gate in a reviewed PR.
-There are no approved studies yet. G1–G3 require separate product decisions.
+G1–G3 require separate product decisions.
 Until then keep No replies unnamed, copy profiles once and keep the recipient
 email requirement. A decision to keep a default retires its alternative.
 Feature PRs require hands-on testing and explicit merge approval.
@@ -98,8 +98,11 @@ checks below cover both the carried behavior and each difference.
 ### Slice 1 · Make switching visible and reachable (N1, N2)
 
 - **Status:** proposed
-- **Gates:** User approves one phone mockup covering N1 and N2.
 - **Parity:** X1
+
+Mockup: [Community switcher and More at 390px and 320px](mockups/phone-playtest-follow-ups/1.html)
+
+The user approved this study on Dec 20, 2026.
 
 **Outcome** One switcher works from the place bar and More (Decision 1).
 
