@@ -305,8 +305,12 @@ and changed guidelines. Recheck the full Slice 4–7 path together.
 ### Slice 8 · Walk through setup (S1)
 
 - **Status:** proposed
-- **Gates:** User approves the S1 phone mockup including member and owner steps.
 - **Parity:** J3
+
+Mockup: [Member and owner setup at 390px and 320px](mockups/phone-playtest-follow-ups/8.html)
+
+The user approved this shared study on Dec 20, 2026. Slices 8 and 11
+share it. Each drops its own link when it ships. Slice 11 deletes the file.
 
 **Outcome** Members finish Community Setup without navigating Back (Decision 1).
 
@@ -381,7 +385,8 @@ guidelines, correct them and retry a failed logo. Only one community exists.
 
 - **Status:** proposed
 - **Depends on:** Slice 8
-- **Gates:** User approves the owner path in the same S1 phone mockup as Slice 8.
+
+Mockup: [Member and owner setup at 390px and 320px](mockups/phone-playtest-follow-ups/8.html)
 
 **Outcome** The new owner can get from successful creation to a first meetup.
 
@@ -428,8 +433,11 @@ read after save. Check that private names stay hidden.
 ### Slice 13 · Pick and refine a time (M3)
 
 - **Status:** proposed
-- **Gates:** User approves the M3 phone mockup of suggested and typed times.
 - **Parity:** M7
+
+Mockup: [Choose and refine a Meetup time at 390px and 320px](mockups/phone-playtest-follow-ups/13.html)
+
+The user approved this study on Dec 20, 2026.
 
 **Outcome** Organizers see the fit of the whole proposed window.
 
@@ -508,8 +516,11 @@ to saved dates, reject stale reviews and recheck daily and weekly creation.
 
 - **Status:** proposed
 - **Depends on:** Slice 13
-- **Gates:** User approves the M5 phone mockup including named disclosure, small-group warning and organizer view.
 - **Parity:** M7, M8
+
+Mockup: [Suggest another Meetup time at 390px and 320px](mockups/phone-playtest-follow-ups/16.html)
+
+The user approved this study on Dec 20, 2026.
 
 **Outcome** A member can volunteer a named alternative without linking
 it to an answer. The organizer reviews its fit before changing the time.
