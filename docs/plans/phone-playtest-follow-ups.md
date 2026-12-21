@@ -98,8 +98,11 @@ checks below cover both the carried behavior and each difference.
 ### Slice 1 · Make switching visible and reachable (N1, N2)
 
 - **Status:** proposed
-- **Gates:** User approves one phone mockup covering N1 and N2.
 - **Parity:** X1
+
+Mockup: [Community switcher and More at 390px and 320px](mockups/phone-playtest-follow-ups/1.html)
+
+The user approved this study on Dec 20, 2026.
 
 **Outcome** One switcher works from the place bar and More (Decision 1).
 
