@@ -72,7 +72,8 @@ test("a verified owner invites a member who joins and persists a conversation", 
     }
     const community = "The Sunday Table";
     const memberEmail = "member-journey@example.test";
-    await signUpWithForm(page, "owner-journey@example.test");
+    const ownerEmail = "owner-journey@example.test";
+    await signUpWithForm(page, ownerEmail);
     await expect(page.getByRole("heading", { name: "Account Setup", exact: true })).toBeVisible();
     await page.getByRole("button", { name: "Skip remaining steps", exact: true }).click();
     await expect(page.getByRole("heading", { name: "No communities yet" })).toBeVisible();
@@ -97,7 +98,22 @@ test("a verified owner invites a member who joins and persists a conversation", 
     await page.getByRole("link", { name: "Discussions", exact: true }).click();
     await page.getByLabel("Topic", { exact: true }).fill("Keep this draft on refresh");
     await member.goto(invitation);
-    await expect(member.getByRole("heading", { name: "Your people are here." })).toBeVisible();
+    await expect(member).toHaveURL((url) => url.pathname === "/sign-up"
+      && url.searchParams.get("next") === new URL(invitation).pathname);
+    await expect(member.getByRole("heading", { name: "You’re invited to a community on Folkstead." })).toBeVisible();
+    await member.getByRole("link", { name: "Sign in", exact: true }).click();
+    await expect(member).toHaveURL((url) => url.pathname === "/sign-in"
+      && url.searchParams.get("next") === new URL(invitation).pathname);
+    await expect(member.getByRole("heading", { name: "A Community of Your Own" })).toHaveCount(0);
+    await signIn(member, ownerEmail);
+    const unavailable = member.getByRole("main");
+    await expect(unavailable.getByRole("heading", { name: "This invitation is unavailable." })).toBeVisible();
+    await expect(unavailable).not.toContainText(community);
+    await expect(unavailable).not.toContainText(memberEmail);
+    const unavailableText = await unavailable.innerText();
+    await unavailable.getByRole("button", { name: "Sign in with a different account" }).click();
+    await expect(member).toHaveURL((url) => url.pathname === "/sign-in"
+      && url.searchParams.get("next") === new URL(invitation).pathname);
     await signUpWithForm(member, memberEmail, new URL(invitation).pathname);
     await expect(member.getByRole("heading", { name: "A seat at " + community + "." })).toBeVisible();
     await expect(member.getByText(guidelines, { exact: true })).toBeVisible();
@@ -213,6 +229,7 @@ test("a verified owner invites a member who joins and persists a conversation", 
 
     await member.goto(invitation);
     await expect(member.getByRole("heading", { name: "This invitation is unavailable." })).toBeVisible();
+    await expect(member.getByRole("main")).toHaveText(unavailableText, { useInnerText: true });
     await member.getByRole("main").getByRole("link", { name: "Your Communities", exact: true }).click();
     await signOut(member);
     await expect(member.getByRole("heading", { name: "Your people are here." })).toBeVisible();
