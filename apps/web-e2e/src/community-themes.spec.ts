@@ -12,8 +12,10 @@ const darkGrove = "rgb(159, 204, 163)";
 const themeNames = ["Grove", "Clay", "Ink", "Tide", "Plum", "Berry", "Ochre", "Amber", "Olive", "Slate"];
 
 test("creation keeps the current action visible and accepts the default theme", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 680 });
   await signUp(page, "creation-default-theme@example.test");
   await page.getByRole("link", { name: "Create a community", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Create a Community", exact: true })).toBeVisible({ timeout: 15_000 });
   const next = page.getByRole("button", { name: "Continue", exact: true });
   for (const width of [390, 320, 1280]) {
     await page.setViewportSize({ width, height: 680 });
