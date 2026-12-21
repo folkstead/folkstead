@@ -3,6 +3,7 @@ import type { DynamicModule } from "@nestjs/common";
 import { quietMessagePhotos } from "#messaging/api";
 import { APP_CONFIG, AUTH, DATABASE, MembershipGuard, memberExtensions, SessionGuard } from "#platform/api";
 import type { Database, SessionAuth } from "#platform/api";
+import { AccountDetailsController, AccountDetailsService } from "./account-details.js";
 import { MembersController } from "./members.controller.js";
 import { MemberRemindersService } from "./member-reminders.service.js";
 import { MembersService } from "./members.service.js";
@@ -13,8 +14,8 @@ interface MembersConfig {
 }
 
 @Module({
-  controllers: [MembersController],
-  providers: [SessionGuard, MembershipGuard, MembersService, ProfilePhotoService, MemberRemindersService],
+  controllers: [MembersController, AccountDetailsController],
+  providers: [SessionGuard, MembershipGuard, MembersService, ProfilePhotoService, MemberRemindersService, AccountDetailsService],
 })
 export class MembersModule {
   /** `extensions` binds what features add to members (badges, blocks, lifecycle); by default none do. */

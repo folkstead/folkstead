@@ -32,7 +32,7 @@ import { InvitationsModule } from "#invitations/api";
 import { activityIdeasLifecycle, meetupMemberLifecycle, MeetupsAreaSource, MeetupsModule, MeetupPhotosShareable, MeetupsShareable, quickInviteLifecycle, QuickInviteShareable } from "#meetups/api";
 import { profileDatesLifecycle, ProfileDatesModule, seedDefaultProfileFields } from "#profile-dates/api";
 import { availableToCallBadge, availableToCallLifecycle, usualTimesAccessStatus, UsualTimesModule } from "#usual-times/api";
-import { MembersModule, ProfilePhotoService } from "#members/api";
+import { accountDetailsLifecycle, MembersModule, ProfilePhotoService } from "#members/api";
 import { memberRemovalLifecycle } from "./members/member-removal-lifecycle.js";
 import type { TestInbox } from "./mail/mail.service.js";
 import { ChatAreaSource, ChatFeedWakeupsModule, chatLifecycle, ChatModule, ChatPhotoFiles, ChatPostsModule, MessagePhotosModule, purgeExpiredChatReports } from "#chat/api";
@@ -105,7 +105,7 @@ class AppModule {
       blocks: directMessageBlocks, badges: [availableToCallBadge],
       accessStatus: [usualTimesAccessStatus, notificationsAccessStatus(pushDevices)],
       lifecycle: [profileDatesLifecycle, availableToCallLifecycle, chatLifecycle, directMessageLifecycle, activityIdeasLifecycle,
-        meetupMemberLifecycle, quickInviteLifecycle, memberRemovalLifecycle],
+        meetupMemberLifecycle, quickInviteLifecycle, memberRemovalLifecycle, accountDetailsLifecycle],
     });
     // Chat implements the automatic posts (join notices, attendance notices, celebrations) and MEETUP_CHAT. The one scheduled-posts
     // timer brings the automatic posts with it to the features whose posts come due later.

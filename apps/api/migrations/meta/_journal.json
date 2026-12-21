@@ -575,6 +575,13 @@
       "when": 1797672514305,
       "tag": "0081_guided_setup",
       "breakpoints": true
+    },
+    {
+      "idx": 82,
+      "version": "6",
+      "when": 1797821805214,
+      "tag": "0082_account_details",
+      "breakpoints": true
     }
   ]
 }

@@ -30,6 +30,7 @@ it("opens the account menu with the email and account actions, and closes it wit
   expect(menu.querySelector(".account-identity")?.textContent).toBe("Signed in asnorth@example.test");
   // Communities live in the header switcher, not here.
   expect(Array.from(menu.querySelectorAll("a"), (link) => [link.textContent, link.getAttribute("href")])).toEqual([
+    ["Your Details", "/account/details"],
     ["Usual Times", "/account/usual-times"],
     ["Notifications", "/account/notifications"],
     ["Sign-in Methods", "/account/sign-in"],
@@ -285,6 +286,7 @@ it("adds Usual Times to the account menu, and Staff Reports for staff only", asy
   await interact(() => element('button[aria-label="Account menu"]', HTMLButtonElement).click());
   await act(() => Promise.resolve());
   expect(Array.from(element("#account-menu", HTMLElement).querySelectorAll("a"), (link) => [link.textContent, link.getAttribute("href")])).toEqual([
+    ["Your Details", "/account/details"],
     ["Usual Times", "/account/usual-times"],
     ["Notifications", "/account/notifications"],
     ["Sign-in Methods", "/account/sign-in"],
@@ -302,6 +304,6 @@ it("adds Usual Times to the account menu, and Staff Reports for staff only", asy
   await interact(() => element('button[aria-label="Account menu"]', HTMLButtonElement).click());
   await act(() => Promise.resolve());
   expect(Array.from(element("#account-menu", HTMLElement).querySelectorAll("a"), (link) => link.textContent)).toEqual([
-    "Usual Times", "Notifications", "Sign-in Methods", "Help", "Terms of Service", "Privacy Policy", "How to Delete Your Account", "Local Test Inbox",
+    "Your Details", "Usual Times", "Notifications", "Sign-in Methods", "Help", "Terms of Service", "Privacy Policy", "How to Delete Your Account", "Local Test Inbox",
   ]);
 });

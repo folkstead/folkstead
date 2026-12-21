@@ -38,7 +38,7 @@ import { DevDemoPage } from "./routes/dev-demo";
 import { DevInboxPage } from "./routes/dev-inbox";
 import { InvitationUnavailable, JoinPage } from "#invitations/web";
 import { CommunityHomePage } from "./routes/community-home";
-import { membersRoutes } from "#members/web/shell";
+import { accountDetailsRoute, membersRoutes } from "#members/web/shell";
 import { hostedBuild, hostedDemo } from "./hosted-demo";
 import { TopBar } from "./top-bar";
 import { useScrolled } from "./scroll-state";
@@ -175,7 +175,7 @@ const coreReturns: readonly SignInReturn[] = [
 ];
 
 /** Every page sign-in may return to: the core pages and each area's own, whatever any community has switched off. */
-const signInReturns: readonly SignInReturn[] = [...coreReturns, { accepts: (destination) => destination === "/account/sign-in" }, ...areaSignInReturns];
+const signInReturns: readonly SignInReturn[] = [...coreReturns, { accepts: (destination) => destination === "/account/sign-in" || destination === "/account/details" }, ...areaSignInReturns];
 
 function nextSearch(search: Record<string, unknown>): { next?: string } {
   const next = search.next;
@@ -531,7 +531,7 @@ const communityAdmin = communityAdminRoute(community);
 export const router = createRouter({
   routeTree: root.addChildren([
     signIn, signUp, forgotPassword, resetPassword, invitation, terms, privacy, accountDeletion,
-    secure.addChildren([index, ...communitiesRoutes(secure, dashboardReply), ...usualTimesRoutes(secure), notifications, signInSettings, accountSetup, help, community.addChildren([
+    secure.addChildren([index, ...communitiesRoutes(secure, dashboardReply), accountDetailsRoute(secure), ...usualTimesRoutes(secure), notifications, signInSettings, accountSetup, help, community.addChildren([
       home, communitySetup, communityHelp, ...communityAboutRoutes(community), legacyWelcome, ...membersRoutes(community, { messageAction: { on: (current) => hasFeature(current, "direct-messages"), part: messageMemberAction } }),
       ...discussionRoutes(community), ...meetupRoutes(community, messageMemberAction), ...chatRoutes(community), ...profileRoutes(community, { settings: [availableToCallSetting], privacy: [attendancePrivacy] }),
       communityAdmin.addChildren(communityAdminRoutes(communityAdmin)), ...legacyCommunityAdminRoutes(community),
