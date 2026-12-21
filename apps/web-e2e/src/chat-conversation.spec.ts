@@ -367,7 +367,7 @@ test("Announcements open at the newest post, keep their unread dots and the read
   }
 });
 
-test("holding a message on a 320px phone opens its actions once, and closing returns to the message", async ({ page, browser }) => {
+test("tapping or holding a message on a 320px phone opens its actions once and keeps the reading position", async ({ page, browser }) => {
   const context = await browser.newContext({ viewport: { width: 320, height: 640 }, isMobile: true, hasTouch: true, permissions: ["clipboard-read", "clipboard-write"] });
   try {
     const member = await context.newPage();
@@ -377,13 +377,23 @@ test("holding a message on a 320px phone opens its actions once, and closing ret
     await joinWithApi(member, await inviteWithApi(page, community.id, "hold-member@example.test"), "Birch");
     const owner = chatApi(page, community.id);
     const words = "**Bring** a spade, gloves and something warm to drink";
-    await owner.say(words);
+    const original = await owner.say(words);
     await member.goto(`/c/${community.slug}/chat`);
     const held = member.getByRole("article").filter({ hasText: "a spade" });
-    const box = await held.locator(".message-text").boundingBox();
+    const body = held.locator(".message-text");
+    const box = await body.boundingBox();
     if (!box) throw new Error("Expected the message");
     const touch = await context.newCDPSession(member);
     const sheet = held.getByRole("dialog", { name: "Message Actions", exact: true });
+    const timeline = member.locator(".chat-timeline");
+    const readingPosition = await timeline.evaluate((element) => element.scrollTop);
+    await body.tap();
+    await expect(sheet).toBeVisible();
+    await expect(member.locator("dialog[open]")).toHaveCount(1);
+    await sheet.getByRole("button", { name: "Close", exact: true }).tap();
+    await expect(sheet).toBeHidden();
+    await expect(held).toBeFocused();
+    expect(await timeline.evaluate((element) => element.scrollTop)).toBe(readingPosition);
     const hold = async () => {
       await touch.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: box.x + 20, y: box.y + box.height / 2 }] });
       await expect(sheet).toBeVisible();
@@ -409,6 +419,12 @@ test("holding a message on a 320px phone opens its actions once, and closing ret
     await expect(sheet).toBeHidden();
     await expect(member.getByText("Text copied.", { exact: true })).toBeVisible();
     expect(await member.evaluate(() => navigator.clipboard.readText())).toBe(words);
+
+    await owner.say("I have a spare spade.", { quoteMessageId: original.id });
+    const reply = member.getByRole("article").filter({ hasText: "I have a spare spade." });
+    await reply.locator(".chat-quote").getByRole("link").tap();
+    await expect(member).toHaveURL(new RegExp("message=" + original.id));
+    await expect(sheet).toBeHidden();
 
     // The owner may also pin and remove, and the last row is still reachable on a short phone.
     await page.setViewportSize({ width: 320, height: 480 });
