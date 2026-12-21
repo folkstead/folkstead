@@ -367,6 +367,72 @@ test("Announcements open at the newest post, keep their unread dots and the read
   }
 });
 
+for (const { width, height, reducedMotion } of [
+  { width: 820, height: 1180, reducedMotion: "no-preference" },
+  { width: 390, height: 844, reducedMotion: "reduce" },
+] as const) {
+  test(`a touch that opens message actions activates nothing underneath it at ${width}px`, async ({ page, browser }) => {
+    await signUp(page, `sheet-release-${width}@example.test`);
+    const community = await createCommunityWithApi(page, `Sheet Garden ${width}`, "Olive");
+    const owner = chatApi(page, community.id);
+    for (let index = 0; index < 15; index += 1) {
+      await owner.say(`Message ${index}. Bring a spade, gloves and something warm to drink. Share the extra supplies at the welcome table.`);
+    }
+    const context = await browser.newContext({
+      storageState: await page.context().storageState(), viewport: { width, height }, isMobile: true, hasTouch: true, reducedMotion,
+    });
+    try {
+      const touchPage = await context.newPage();
+      await touchPage.goto(`/c/${community.slug}/chat`);
+      const rows = touchPage.locator("article.chat-message");
+      const opener = rows.last().locator(".chat-message-more");
+      await opener.focus();
+      await opener.press("Enter");
+      const sheet = touchPage.getByRole("dialog", { name: "Message Actions", exact: true });
+      const edit = sheet.getByRole("button", { name: "Edit", exact: true });
+      await expect(edit).toBeVisible();
+      const hitBox = await edit.boundingBox();
+      if (!hitBox) throw new Error("Expected the Edit action");
+      await touchPage.keyboard.press("Escape");
+      await expect(sheet).toBeHidden();
+      const hit = await touchPage.locator(".chat-bubble").evaluateAll((bubbles, box) => {
+        for (const bubble of bubbles) {
+          const rect = bubble.getBoundingClientRect();
+          const left = Math.max(rect.left, box.x);
+          const right = Math.min(rect.right, box.x + box.width);
+          const top = Math.max(rect.top, box.y);
+          const bottom = Math.min(rect.bottom, box.y + box.height);
+          if (right - left < 8 || bottom - top < 8) continue;
+          const x = (left + right) / 2;
+          const y = (top + bottom) / 2;
+          const row = bubble.closest("article");
+          if (row && document.elementFromPoint(x, y)?.closest(".chat-bubble") === bubble) return { x, y, id: row.id };
+        }
+        return null;
+      }, hitBox);
+      if (!hit) throw new Error("Expected a message directly beneath Edit");
+
+      const cdp = await context.newCDPSession(touchPage);
+      const row = touchPage.locator("#" + hit.id);
+      const editor = row.getByRole("textbox", { name: "Edit message" });
+      for (const hold of [false, true]) {
+        await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: hit.x, y: hit.y }] });
+        if (hold) await expect(row.getByRole("dialog", { name: "Message Actions" })).toBeVisible();
+        await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+        await expect(row.getByRole("dialog", { name: "Message Actions" })).toBeVisible();
+        await expect(touchPage.locator("dialog[open]")).toHaveCount(1);
+        await expect(editor).toHaveCount(0);
+        await edit.tap();
+        await expect(editor).toBeFocused();
+        await row.getByRole("button", { name: "Cancel", exact: true }).tap();
+        await expect(editor).toHaveCount(0);
+      }
+    } finally {
+      await context.close();
+    }
+  });
+}
+
 test("tapping or holding a message on a 320px phone opens its actions once and keeps the reading position", async ({ page, browser }) => {
   const context = await browser.newContext({ viewport: { width: 320, height: 640 }, isMobile: true, hasTouch: true, permissions: ["clipboard-read", "clipboard-write"] });
   try {

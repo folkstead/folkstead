@@ -125,6 +125,7 @@ export function MessageBubble({
   const touchMore = useRef<HTMLButtonElement>(null);
   const opener = useRef<HTMLElement | null>(null);
   const openedByGesture = useRef(false);
+  const awaitingNewPress = useRef(false);
   const backdropPressed = useRef(false);
   const gesture = useRef<{
     timer: ReturnType<typeof setTimeout>;
@@ -213,6 +214,7 @@ export function MessageBubble({
     if (window.getSelection()?.isCollapsed === false) return;
     open("sheet", touchMore.current);
     openedByGesture.current = true;
+    awaitingNewPress.current = true;
   }
 
   function startGesture(event: PointerEvent<HTMLElement>) {
@@ -388,6 +390,14 @@ export function MessageBubble({
     className={"chat-message" + (post ? " chat-post" : message.isOwn ? " own-message" : "") + (actionable ? " chat-message-actionable" : "")}
     data-sequence={message.sequence} data-mentions-you={message.mentionsYou || undefined} data-highlighted={highlighted || undefined} data-grouped={grouped || undefined} data-last={last || undefined}
     data-selected={active === "sheet" || undefined}
+    onPointerDownCapture={() => { awaitingNewPress.current = false; }}
+    onClickCapture={(event) => {
+      // The click after a tap or hold can hit the new sheet without a new pointerdown.
+      // Keyboard and assistive activation have no click count and need no pointer press.
+      if (!awaitingNewPress.current || event.detail === 0) return;
+      event.preventDefault();
+      event.stopPropagation();
+    }}
     onPointerDown={startGesture} onPointerMove={moveGesture} onPointerUp={finishGesture}
     onPointerCancel={cancelGesture} onLostPointerCapture={cancelGesture}
     onContextMenu={(event) => { if (gesture.current || panel === "sheet") event.preventDefault(); }}>
