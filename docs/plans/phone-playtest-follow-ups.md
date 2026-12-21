@@ -381,6 +381,9 @@ Picked for a build by the user on 2026-12-20.
 
 Mockup: [Member and owner setup at 390px and 320px](mockups/phone-playtest-follow-ups/8.html)
 
+The user approved this shared study on Dec 20, 2026. Slice 8 retired its link
+when it shipped. Slice 11 removes this link and the shared file when it ships.
+
 **Outcome** The new owner can get from successful creation to a first meetup.
 
 **Changes for members** Under “What brings you together?” say “You can set up

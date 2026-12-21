@@ -1,6 +1,6 @@
 import { meetupReminderLeadTimes } from "@folkstead/contracts/notifications";
 import type { CheckInTimes, MeetupReminderMinutes, NotificationCategories } from "@folkstead/contracts/notifications";
-import { useContext, useEffect, useState } from "react";
+import { useContext, useEffect, useLayoutEffect, useState } from "react";
 import type { RefObject } from "react";
 import { Button, ChevronIcon, Chip, Field, GlyphIcon, InlineError, Spinner } from "@folkstead/ui/controls";
 import { NoticeContext, useAction, useLoad } from "#platform/web";
@@ -38,6 +38,12 @@ export interface DeviceDelivery {
   count: string;
   message: string;
   categories: NotificationCategories | undefined;
+}
+
+export interface NotificationEditing {
+  pending: boolean;
+  dirty: boolean;
+  blocked: boolean;
 }
 
 const deliveryMessages: Record<DeviceStatus, string> = {
@@ -86,12 +92,13 @@ export function useNotificationDevice(mode: DeviceMode) {
   return { device, current, reason, delivery, summary };
 }
 
-export function DeviceNotifications({ info, hasCheckIns, expanded, setExpanded, disclosure }: {
+export function DeviceNotifications({ info, hasCheckIns, expanded, setExpanded, disclosure, onEditing }: {
   info: ReturnType<typeof useNotificationDevice>;
   hasCheckIns: boolean;
   expanded: boolean;
   setExpanded: (expanded: boolean) => void;
   disclosure: RefObject<HTMLButtonElement>;
+  onEditing?: ((state: NotificationEditing) => void) | undefined;
 }) {
   const { device, current, reason, delivery, summary } = info;
   const setNotice = useContext(NoticeContext);
@@ -99,9 +106,19 @@ export function DeviceNotifications({ info, hasCheckIns, expanded, setExpanded, 
   const checkInAction = useAction();
   const timingAction = useAction();
   const [quietDraft, setQuietDraft] = useState<{ endpoint: string; hours: QuietHours }>();
+  const [checkInsDirty, setCheckInsDirty] = useState(false);
+  const [declined, setDeclined] = useState(false);
   const endpoint = current?.on ? current.subscription.endpoint : undefined;
   const draft = quietDraft?.endpoint === endpoint ? quietDraft?.hours : undefined;
-  const busy = action.pending || checkInAction.pending || timingAction.pending || device.reloading || device.state.status === "loading";
+  const pending = action.pending || checkInAction.pending || timingAction.pending || device.reloading;
+  const busy = pending || device.state.status === "loading";
+  const dirty = Boolean(draft) || checkInsDirty;
+  const blocked = device.state.status !== "ready" && !reason || declined ||
+    Boolean(action.status.message || checkInAction.status.message || timingAction.status.message);
+
+  useLayoutEffect(() => {
+    onEditing?.({ pending, dirty, blocked });
+  }, [onEditing, pending, dirty, blocked]);
 
   function change(category: keyof NotificationCategories, label: string) {
     if (!current) return;
@@ -112,6 +129,7 @@ export function DeviceNotifications({ info, hasCheckIns, expanded, setExpanded, 
       if (current.checkInTimes || Object.values(categories).some(Boolean)) saved = await turnPushOn(current, { categories });
       else await turnPushOff(current);
       if (!isCurrent()) return;
+      setDeclined(!saved);
       if (saved) setNotice(`${label} ${enabled ? "enabled" : "disabled"} on this device.`);
       device.reload();
     }, "We couldn’t change alerts on this device. Try again.");
@@ -125,6 +143,7 @@ export function DeviceNotifications({ info, hasCheckIns, expanded, setExpanded, 
         saved = await turnPushOn(current, { checkInTimes, ...(!current.on ? { categories: current.categories } : {}) });
       } else await turnPushOff(current);
       if (!isCurrent()) return;
+      setDeclined(!saved);
       if (saved) setNotice(checkInTimes ? "Check-in times saved on this device." : "Daily check-ins turned off on this device.");
       device.reload();
     }, "We couldn’t save check-ins on this device. Try again.");
@@ -133,10 +152,11 @@ export function DeviceNotifications({ info, hasCheckIns, expanded, setExpanded, 
   function changeReminder(minutes: MeetupReminderMinutes) {
     if (!current) return;
     void action.run(async (isCurrent) => {
-      if (await turnPushOn(current, { meetupReminderMinutes: minutes }) && isCurrent()) {
-        setNotice("Meetup reminder timing saved.");
-        device.reload();
-      }
+      const saved = await turnPushOn(current, { meetupReminderMinutes: minutes });
+      if (!isCurrent()) return;
+      setDeclined(!saved);
+      if (saved) setNotice("Meetup reminder timing saved.");
+      device.reload();
     }, "We couldn’t save your Meetup reminder timing. Try again.");
   }
 
@@ -190,7 +210,7 @@ export function DeviceNotifications({ info, hasCheckIns, expanded, setExpanded, 
         }} />}
         {enabled && <p className="hint">Alerts stop when you sign out on this device. Muted conversations stay quiet.</p>}
         {(hasCheckIns || current.checkInTimes) && <DeviceCheckIns key={JSON.stringify(current.checkInTimes)} initial={current.checkInTimes}
-          busy={busy} pending={checkInAction.pending} save={saveCheckIns} />}
+          busy={busy} pending={checkInAction.pending} save={saveCheckIns} onDirty={onEditing ? setCheckInsDirty : undefined} />}
         {checkInAction.status.message && <InlineError>{checkInAction.status.message}</InlineError>}
         {current.on && endpoint && <DeviceTiming key={endpoint} endpoint={endpoint} initial={current.timing} draft={draft}
           setDraft={(hours) => setQuietDraft(hours ? { endpoint, hours } : undefined)}
@@ -201,9 +221,10 @@ export function DeviceNotifications({ info, hasCheckIns, expanded, setExpanded, 
         setExpanded(false);
       }}>Done</Button></div>
     </div>
-    {(device.state.status === "error" || action.status.message) && <div className="notification-expanded">
+    {(device.state.status === "error" || action.status.message || (onEditing && declined && !reason)) && <div className="notification-expanded">
       {device.state.status === "error" && <InlineError>We couldn’t check alerts on this device. <Button variant="quiet" onClick={device.reload}>Try again</Button></InlineError>}
       {action.status.message && <InlineError>{action.status.message}</InlineError>}
+      {onEditing && declined && !reason && <InlineError>Allow notifications on this device and try again, or skip this step.</InlineError>}
     </div>}
   </section>;
 }

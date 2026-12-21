@@ -1,9 +1,9 @@
-import { useContext, useEffect, useId, useRef, useState } from "react";
+import { useContext, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { effectiveNotificationDetail, notificationDetails, notificationPreferencesSchema } from "@folkstead/contracts/notifications";
 import type { NotificationCommunity, NotificationPreferencesUpdate } from "@folkstead/contracts/notifications";
 import { Button, ChevronIcon, Chip, InlineError, Notice, SectionHeading, Spinner } from "@folkstead/ui/controls";
 import { accessDenied, api, ApiError, CommunityMark, communityPath, jsonPost, NoticeContext, NotificationSample, notificationDetailDescriptions, notificationDetailLabels, useAction } from "#platform/web";
-import type { DeviceDelivery } from "./device-notifications";
+import type { DeviceDelivery, NotificationEditing } from "./device-notifications";
 
 const feeds = [
   { key: "chatMuted", category: "communityChat", label: "Community Chat", switchLabel: "Community Chat alerts" },
@@ -14,10 +14,11 @@ type PreferenceFeedback =
   | { kind: "save"; message: string; change: NotificationPreferencesUpdate }
   | { kind: "refresh" | "limit"; message: string };
 
-export function CommunityNotifications({ communities, delivery, reviewDevice }: {
+export function CommunityNotifications({ communities, delivery, reviewDevice, onEditing }: {
   communities: NotificationCommunity[];
   delivery: DeviceDelivery;
   reviewDevice: () => void;
+  onEditing?: ((state: NotificationEditing) => void) | undefined;
 }) {
   const [removed, setRemoved] = useState<readonly string[]>([]);
   const feedback = useRef<HTMLDivElement>(null);
@@ -37,16 +38,20 @@ export function CommunityNotifications({ communities, delivery, reviewDevice }: 
     </div>}
     {visible.length ? <ul className="panel notification-communities">
       {visible.map((community) => <CommunityPreferences key={community.id} initial={community} delivery={delivery}
-        reviewDevice={reviewDevice} onDenied={() => setRemoved((previous) => [...previous, community.id])} />)}
+        reviewDevice={reviewDevice} onEditing={onEditing} onDenied={() => {
+          setRemoved((previous) => [...previous, community.id]);
+          onEditing?.({ pending: false, dirty: false, blocked: true });
+        }} />)}
     </ul> : <p className="hint">No communities yet.</p>}
   </section>;
 }
 
-function CommunityPreferences({ initial, delivery, reviewDevice, onDenied }: {
+function CommunityPreferences({ initial, delivery, reviewDevice, onDenied, onEditing }: {
   initial: NotificationCommunity;
   delivery: DeviceDelivery;
   reviewDevice: () => void;
   onDenied: () => void;
+  onEditing: ((state: NotificationEditing) => void) | undefined;
 }) {
   const [selection, setSelection] = useState(initial);
   const [expanded, setExpanded] = useState(false);
@@ -63,6 +68,10 @@ function CommunityPreferences({ initial, delivery, reviewDevice, onDenied }: {
   const summary = muted ? "Muted" : selection.chatMuted && selection.announcementsMuted ? "Both feeds off"
     : selection.chatMuted ? "Chat off" : selection.announcementsMuted ? "Announcements off" : "Alerts on";
   const disabled = action.pending || refreshNeeded;
+  const blocked = refreshNeeded || feedback !== undefined;
+  useLayoutEffect(() => {
+    onEditing?.({ pending: action.pending, dirty: false, blocked });
+  }, [onEditing, action.pending, blocked]);
 
   function returnRetryFocus() {
     if (document.activeElement === retryButton.current) header.current?.focus();

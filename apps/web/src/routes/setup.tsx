@@ -32,7 +32,7 @@ export function loadSetup(communityId: string, signal: AbortSignal) {
 
 const copy: Record<SetupStepId, { title: string; unfinished: string }> = {
   "profile-basics": { title: "Profile Photo", unfinished: "Add and save a photo, or skip this step." },
-  "profile-fields": { title: "Profile Details", unfinished: "Save the required details above, or skip this step." },
+  "profile-fields": { title: "Profile Details", unfinished: "Save at least one profile detail, or skip this step." },
   "usual-times": { title: "Usual Times", unfinished: "Choose at least one time, or skip this step." },
   notifications: { title: "Notifications", unfinished: "Save your notification choices, or skip this step." },
   recovery: { title: "Account Recovery", unfinished: "Verify an email address or add a passkey, or skip this step." },
@@ -106,7 +106,7 @@ function WalkThrough({ progressKey, community, initial }: { progressKey: string;
     return { account, community: communityResult };
   }
 
-  function advance(skip = false) {
+  function advance(skip = false, requiredProfileFields = false) {
     void action.run(async (isCurrent) => {
       setSkipping(skip);
       try {
@@ -130,7 +130,12 @@ function WalkThrough({ progressKey, community, initial }: { progressKey: string;
           }
           const status = stepStatus(latest, step, deviceSupported);
           if (status === "open") {
-            action.setStatus({ message: copy[step].unfinished, fields: {} });
+            action.setStatus({
+              message: step === "profile-fields" && requiredProfileFields
+                ? "Save the required details above, or skip this step."
+                : copy[step].unfinished,
+              fields: {},
+            });
             return;
           }
           if (latest.community?.repeat && status !== undefined) {
@@ -171,7 +176,7 @@ function WalkThrough({ progressKey, community, initial }: { progressKey: string;
         <SetupEditor step={step} community={community} onSaved={() => advance()}
           onAccessDenied={async () => { await router.invalidate(); }}
           actions={(editor) => <StepActions {...editor} saving={action.pending && !skipping} skipping={action.pending && skipping}
-            error={action.status.message} onContinue={() => advance()} onSkip={() => advance(true)}
+            error={action.status.message} onContinue={() => advance(false, editor.requiredProfileFields)} onSkip={() => advance(true)}
             later={leave("Do this later")} />} />
       </fieldset>
     </> : <div className="stack">
@@ -193,7 +198,7 @@ function WalkThrough({ progressKey, community, initial }: { progressKey: string;
   </div>;
 }
 
-function StepActions({ pending, waitingForEditor, dirty, submit, requiresSavedFields, saving, skipping, error, later, onContinue, onSkip }: EditorActions & {
+function StepActions({ pending, waitingForEditor, blocked, dirty, submit, guardChanges, saving, skipping, error, later, onContinue, onSkip }: EditorActions & {
   saving: boolean;
   skipping: boolean;
   error: string;
@@ -204,15 +209,15 @@ function StepActions({ pending, waitingForEditor, dirty, submit, requiresSavedFi
   const [confirmSkip, setConfirmSkip] = useState(false);
   const busy = !!pending || saving || skipping;
   return <>
-    {requiresSavedFields && <UnsavedChangesGuard when={!!dirty || !!pending} />}
+    {guardChanges && <UnsavedChangesGuard when={!!dirty || !!pending} />}
     <DiscardChangesDialog open={confirmSkip} title="Skip this step?" onKeep={() => setConfirmSkip(false)}
       onDiscard={() => { setConfirmSkip(false); onSkip(); }}>Any unsaved changes on this step will be lost.</DiscardChangesDialog>
     <Tray label="Setup actions" className="setup-actions">
       <InlineError>{error}</InlineError>
-      {requiresSavedFields && dirty && <p className="hint">Save your changes above to continue.</p>}
+      {guardChanges && dirty && <p className="hint">Save your changes above to continue.</p>}
       <div className="row">
         <Button type={submit ? "submit" : "button"} pending={saving || (!!pending && !!submit)}
-          disabled={busy || waitingForEditor || (!!requiresSavedFields && !!dirty)} onClick={submit ? undefined : onContinue}>Save and continue</Button>
+          disabled={busy || waitingForEditor || blocked || (guardChanges && dirty)} onClick={submit ? undefined : onContinue}>Save and continue</Button>
         <Button type="button" variant="quiet" disabled={busy} pending={skipping} onClick={() => {
           if (dirty) setConfirmSkip(true);
           else onSkip();

@@ -52,6 +52,8 @@ export function stepStatus({ account, community }: Setup, id: SetupStepId, devic
   const platform = id === "notifications" && !deviceSupported ? undefined : account.steps.find((step) => step.id === id);
   const open = (!community?.complete && member?.status === "open") || (!account.complete && platform?.status === "open");
   if (open) return "open";
+  // A skip from finished account setup cannot replace a saved community choice.
+  if (account.complete && member?.status === "done") return "done";
   if (member?.status === "skipped" || platform?.status === "skipped") return "skipped";
   if (member?.status === "done" || platform?.status === "done") return "done";
   return undefined;

@@ -11,9 +11,11 @@ import { NotificationSettings } from "../routes/notifications";
 export interface EditorActions {
   pending?: boolean;
   waitingForEditor?: boolean;
+  blocked?: boolean;
   dirty?: boolean;
   submit?: boolean;
-  requiresSavedFields?: boolean;
+  guardChanges?: boolean;
+  requiredProfileFields?: boolean;
 }
 
 interface EditorProps {
@@ -56,25 +58,28 @@ function SetupProfile({ community, photo, actions, onAccessDenied }: EditorProps
         displayName={details.data.displayName} photoVersion={details.data.photoVersion} onAccessDenied={() => void onAccessDenied()} />
       {actions({})}
     </> : <editors.ProfileDateEditor community={community} initial={details.data} onAccessDenied={onAccessDenied}
-      setupActions={(state) => actions({ ...state, requiresSavedFields: true })} />;
+      setupActions={(state) => actions({ ...state, guardChanges: true })} />;
 }
 
 function SetupRecovery({ actions }: EditorProps) {
   const settings = useLoad(loadSignInSettings, { key: "setup-recovery", refreshOnFocus: true });
+  if (settings.data && settings.state.status !== "error") return <SignInSettings current={settings.data} setup={{
+    reload: settings.reload,
+    reloading: settings.reloading,
+    actions: (pending) => actions({ pending }),
+  }} />;
   return <>
-    <EditorLoad retry={settings.reload} error={settings.state.status === "error"}>
-      {settings.data && <SignInSettings current={settings.data} inSetup />}
-    </EditorLoad>
-    {actions({})}
+    <EditorLoad retry={settings.reload} error={settings.state.status === "error"}>{null}</EditorLoad>
+    {actions({ waitingForEditor: true })}
   </>;
 }
 
 export function SetupEditor({ step, community, ...props }: EditorProps & { step: SetupStepId; community: Community | null }) {
   if (step === "usual-times") return <SetupTimes {...props} />;
   if (step === "recovery") return <SetupRecovery {...props} />;
-  if (step === "notifications") return <>
-    <NotificationSettings setup={{ communityId: community?.id }} />
-    {props.actions({})}
-  </>;
+  if (step === "notifications") return <NotificationSettings setup={{
+    communityId: community?.id,
+    actions: (state) => props.actions({ ...state, guardChanges: true }),
+  }} />;
   return community && <SetupProfile {...props} community={community} photo={step === "profile-basics"} />;
 }

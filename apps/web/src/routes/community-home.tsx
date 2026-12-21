@@ -332,7 +332,8 @@ export function CommunityHomePage({ community, accountId, areas = communityAreas
           {visibleSetup && <div aria-busy={!!finishingSetup} ref={(node) => {
             if (node) node.inert = !!finishingSetup;
           }}>
-            <SetupCard communityId={id} slug={slug} setup={visibleSetup} onDenied={() => setRetry({ recheckAccess: true })} onFinished={(finished) => {
+            <SetupCard communityId={id} slug={slug} setup={visibleSetup} onDenied={() => setRetry({ recheckAccess: true })}
+              onStale={() => setRetry({ recheckAccess: false })} onFinished={(finished) => {
               const key = setupProgressKey(accountId, id, visibleSetup);
               saveProgress(key, { ...readProgress(key), active: false });
               setPreviousSetup(openSetup);

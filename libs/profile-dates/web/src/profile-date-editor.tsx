@@ -33,7 +33,7 @@ type ProfileDateEditorProps = {
   onAccessDenied?: () => void | Promise<void>;
   /** Runs after the photo changes, so the pages that show it can reload. */
   onPhotoChanged?: () => void | Promise<void>;
-  setupActions?: (state: { pending: boolean; dirty: boolean }) => ReactNode;
+  setupActions?: (state: { pending: boolean; dirty: boolean; blocked: boolean; requiredProfileFields: boolean }) => ReactNode;
   /** Another feature's settings panel, shown after the profile fields. */
   settings?: ReactNode;
   navigation?: (dirty: boolean) => ReactNode;
@@ -517,6 +517,11 @@ function MemberDateEditor({ community, initial, onAccessDenied, onPhotoChanged, 
         </ul>
       </section>}
     </div>
-    {setupActions?.({ dirty, pending: action.pending || savingConsent || refreshing || needsRefresh })}
+    {setupActions?.({
+      dirty,
+      pending: action.pending || savingConsent || refreshing,
+      blocked: needsRefresh,
+      requiredProfileFields: profile.fields.some(({ required }) => required),
+    })}
   </>;
 }
