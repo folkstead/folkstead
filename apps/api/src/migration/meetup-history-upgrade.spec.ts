@@ -10,6 +10,7 @@ import { readMigrationFiles } from "drizzle-orm/migrator";
 import { expect, it } from "vitest";
 import { z } from "zod";
 import { comparableDisplayName } from "#platform/api";
+import { loadMeetupSeriesSchedule, projectMeetupSeries } from "#meetups/api";
 import * as platformSchema from "#platform/api/schema";
 import { openDatabase } from "../db/database.js";
 import type { AppDatabase } from "../db/database.js";
@@ -182,13 +183,20 @@ it("adds the scoped series mapping to a populated database while preserving nati
         seedExistingRows(db);
         db.run(sql`INSERT INTO meetup_series (id, community_id, organizer_id, planning_zone, next_ordinal, stop_before_ordinal)
           VALUES ('garden-series', 'garden', 'garden-owner', 'America/New_York', 2, 10)`);
-        db.insert(meetupSeriesRule).values({
-          seriesId: "garden-series", communityId: "garden", fromOrdinal: 0, localStart: "2026-01-06T12:00", frequency: "weekly",
-          durationMinutes: 45, template: { title: "Garden series", description: "", mode: "in-person", location: "Garden",
-            meetingUrl: "", arrivalNote: "" },
-        }).run();
+        const template = JSON.stringify({ title: "Garden series", description: "", mode: "in-person", location: "Garden",
+          meetingUrl: "", arrivalNote: "" });
+        db.run(sql`INSERT INTO meetup_series_rule
+          (series_id, community_id, from_ordinal, local_start, frequency, duration_minutes, template, end_date) VALUES
+          ('garden-series', 'garden', 0, '2026-01-06T12:00', 'weekly', 45, ${template}, NULL),
+          ('garden-series', 'garden', 5, '2026-02-11T12:30:15.125', 'daily', 30, NULL, '2026-02-13')`);
         db.run(sql`INSERT INTO virtue_crew_import_meetup (community_id, source_id, meetup_id) VALUES ('garden', 41, 'garden-meetup')`);
-        return { state: existingRows(db), rules: db.select().from(meetupSeriesRule).all(), triggers: triggers(sqlite) };
+        const { communityId, seriesId, fromOrdinal, localStart, frequency, durationMinutes, endDate } = meetupSeriesRule;
+        const rules = db.select({ communityId, seriesId, fromOrdinal, localStart, frequency, durationMinutes, endDate,
+          template: meetupSeriesRule.template }).from(meetupSeriesRule).orderBy(fromOrdinal).all();
+        const projection = projectMeetupSeries({ planningZone: "America/New_York", nextOrdinal: 2, stopBeforeOrdinal: 10,
+          rules, savedOrdinals: new Set(), cancelledOrdinals: new Set() }, fixtureInstant);
+        expect(projection.map(({ ordinal }) => ordinal)).toEqual([2, 3, 4, 5, 6, 7]);
+        return { state: existingRows(db), rules, projection, triggers: triggers(sqlite) };
       } finally {
         sqlite.close();
       }
@@ -203,7 +211,10 @@ it("adds the scoped series mapping to a populated database while preserving nati
       expect(resolveImportedMeetupId(db, "garden", 41)).toBe("garden-meetup");
       expect(db.select().from(meetupSeries).where(eq(meetupSeries.id, "garden-series")).get())
         .toMatchObject({ planningZone: "America/New_York", nextOrdinal: 2, stopBeforeOrdinal: 10, firstDate: null });
-      expect(db.select().from(meetupSeriesRule).where(eq(meetupSeriesRule.communityId, "garden")).all()).toEqual(before.rules);
+      const schedule = loadMeetupSeriesSchedule(db, "garden", "garden-series");
+      if (!schedule) throw new Error("Expected preserved rules");
+      expect(schedule.rules).toEqual(before.rules.map((rule) => ({ ...rule, monthlyWeekday: null, monthlyPosition: null })));
+      expect(projectMeetupSeries(schedule, fixtureInstant)).toEqual(before.projection);
       expect(existingRows(db)).toEqual(before.state);
       expect(triggers(db.$client)).toEqual(before.triggers);
       expect(db.$client.pragma("foreign_key_check")).toEqual([]);

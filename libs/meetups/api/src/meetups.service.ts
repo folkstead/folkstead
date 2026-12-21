@@ -768,7 +768,8 @@ export class MeetupsService {
           for (const rule of review.changedRules) {
             tx.insert(meetupSeriesRule).values(rule).onConflictDoUpdate({
               target: [meetupSeriesRule.communityId, meetupSeriesRule.seriesId, meetupSeriesRule.fromOrdinal],
-              set: { localStart: rule.localStart, durationMinutes: rule.durationMinutes, endDate: rule.endDate, template: rule.template },
+              set: { localStart: rule.localStart, monthlyWeekday: rule.monthlyWeekday, monthlyPosition: rule.monthlyPosition,
+                durationMinutes: rule.durationMinutes, endDate: rule.endDate, template: rule.template },
             }).run();
           }
           changedMeetups = review.writes.map(({ row }) => row);
