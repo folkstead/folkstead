@@ -9,7 +9,7 @@ test("mobile community navigation stays reachable and reserves content space", a
   await expect(page).toHaveTitle("Members & Invitations · Mobile Garden · Folkstead");
   await goToYourCommunities(page);
   await expect(page).toHaveTitle("Your Communities · Folkstead");
-  await page.getByRole("main").getByRole("link", { name: "Mobile Garden", exact: true }).click();
+  await page.getByRole("main").getByRole("link", { name: "Open Mobile Garden", exact: true }).click();
   await expect(page).toHaveTitle("Home · Mobile Garden · Folkstead");
 
   // The account menu opens above the toast and the bottom bar, and the header never scrolls sideways.

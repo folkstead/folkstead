@@ -521,7 +521,7 @@ test("featured meetup titles lead sections while linked community titles keep th
   expect(crowded.link.right).toBeLessThanOrEqual(crowded.row.right + 0.5);
   await page.setViewportSize({ width: 1280, height: 720 });
   await goToYourCommunities(page);
-  const rowTitle = page.getByRole("link", { name: "Hierarchy Garden", exact: true }).locator(".item-title");
+  const rowTitle = page.getByRole("link", { name: "Open Hierarchy Garden", exact: true }).locator(".item-title");
   await expect(rowTitle).toHaveCSS("font-size", "17px");
   await expect(rowTitle).toHaveCSS("font-weight", "600");
 });
