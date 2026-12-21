@@ -97,8 +97,11 @@ checks below cover both the carried behavior and each difference.
 
 ### Slice 1 · Make switching visible and reachable (N1, N2)
 
-- **Status:** proposed
+- **Status:** in progress
 - **Parity:** X1
+- **Merge:** after testing
+
+Picked for a build by the user on 2026-12-20.
 
 Mockup: [Community switcher and More at 390px and 320px](mockups/phone-playtest-follow-ups/1.html)
 
