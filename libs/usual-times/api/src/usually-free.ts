@@ -3,7 +3,7 @@ import { usualTimeSlotsSchema } from "#usual-times/contracts";
 import type { UsualTimeSlot } from "#usual-times/contracts";
 import type { Database } from "#platform/api";
 import { membership } from "#platform/api/schema";
-import { usualSlotAt } from "./available-to-call.js";
+import { usualSlotReader } from "./available-to-call.js";
 import { accountUsualTimes } from "./schema.js";
 
 const minuteMs = 60_000;
@@ -21,8 +21,9 @@ export function usualCellsIn({ startAt, durationMinutes }: UsualTimesWindow, tim
   const start = startAt.getTime();
   const end = start + durationMinutes * minuteMs;
   const cells = new Set<string>();
+  const slotAt = usualSlotReader(timeZone);
   for (let at = start; at < end; at = (Math.floor(at / stepMs) + 1) * stepMs) {
-    const slot = usualSlotAt(new Date(at), timeZone);
+    const slot = slotAt(new Date(at));
     if (slot === null) return new Set<string>();
     cells.add(cell(slot));
   }
