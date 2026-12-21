@@ -4,7 +4,7 @@ import type { Community } from "@folkstead/contracts/community";
 import { Button, ChevronIcon, EmptyState, InlineError, PageHeader, SectionHeading, UnreadCount } from "@folkstead/ui/controls";
 import { Icon } from "@folkstead/ui/icons";
 import { SummaryPhrases } from "@folkstead/ui/summary-phrases";
-import { AgendaPreview, CommunityMark, communityLogo, formatNearStart, greeting, localZone, NearTime, useNow, useRefreshedRead } from "#platform/web";
+import { AgendaPreview, CommunityMark, communityLogo, formatNearStart, NearTime, useRefreshedRead } from "#platform/web";
 import type { CommunitiesOverview } from "#communities/contracts";
 import { readCommunities } from "./communities-data";
 import type { CommunitiesData } from "./communities-data";
@@ -14,10 +14,6 @@ import { mergeWeek, repliesNeeded } from "./your-week";
 
 /** How many Meetups the preview of Your Week shows. The dashboard has the rest. */
 const previewLength = 2;
-
-function Greeting() {
-  return <p className="display">{greeting(localZone(), useNow())}</p>;
-}
 
 /** The dashboard's counts, or those the overview knows of. Undefined when that is none, because meetups may still be coming up. */
 function pageCounts({ week, overview }: CommunitiesData): WeekCounts | undefined {
@@ -54,13 +50,14 @@ function CommunityRow({ community, waiting, named }: {
   const id = useId();
   const { unread = 0, needsReply = 0, nextStartAt = null } = waiting ?? {};
   const describedBy = [id + "-line", named && id + "-name"].filter(Boolean).join(" ");
+  const label = `Open ${community.name}`;
   return (
     <li data-theme={community.theme}>
       <Link className="community-row" to="/c/$slug/home" params={{ slug: community.slug }}
-        aria-label={unread > 0 ? `${community.name}, ${unread} unread` : community.name} aria-describedby={describedBy}>
+        aria-label={unread > 0 ? `${label}, ${unread} unread` : undefined} aria-labelledby={unread === 0 ? id + "-title" : undefined} aria-describedby={describedBy}>
         <span className="community-mark"><CommunityMark name={community.name} logo={communityLogo(community)} /></span>
         <span className="community-row-body">
-          <span className="item-title">{community.name}</span>
+          <span className="item-title" id={id + "-title"}>{label}</span>
           {needsReply > 0 || nextStartAt !== null ? <span className="meta" id={id + "-line"}>
             <SummaryPhrases parts={[
               needsReply > 0 && <b>{repliesNeeded(needsReply)}</b>,
@@ -105,9 +102,9 @@ export function CommunitiesPage({ initial }: { initial: CommunitiesData }) {
   </div>;
   return (
     <>
-      <PageHeader title="Your Communities" headline={<Greeting />} details={<p className="week-summary">
-        {communities.length && counts ? <WeekSummary counts={counts} /> : "Choose where you’d like to spend time today."}
-      </p>} />
+      <PageHeader title="Your Communities" details={communities.length > 0 && counts ? <p className="week-summary"><WeekSummary counts={counts} /></p> : undefined}>
+        Choose a community to open.
+      </PageHeader>
       <div className="stack">
         {setup}
         {communities.length ? <div className="communities-grid">
