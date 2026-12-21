@@ -44,11 +44,12 @@ interface ReplyAttempt { key: string; control: string; input: MeetupRsvp }
 /** A dashboard visit can outlive the mounted control. Only an explicit retry may reuse a pending operation. */
 interface InlineReply {
   path: string;
-  read: () => Promise<ReplyMeetup>;
+  read: (refreshPage?: boolean) => Promise<ReplyMeetup>;
   start: (attempt: ReplyAttempt) => void;
   settled: (attempt: ReplyAttempt, detached: boolean) => void;
   message: string;
   setMessage: (message: string) => void;
+  proposalChanged?: (message: string, refreshPage: boolean) => void;
   retry: ReplyAttempt | undefined;
   editing: (open: boolean) => void;
 }
@@ -179,11 +180,16 @@ export function ReplyControl({ meetup, community, namesOn, compact, agendaTitle,
     }));
   }
 
-  async function read(id: string): Promise<ReplyMeetup> {
-    if (inline) return inline.read();
+  async function read(id: string, refreshPage = true): Promise<ReplyMeetup> {
+    if (inline) return inline.read(refreshPage);
     const detail = await api(meetupPath(community.id, id), meetupDetailSchema);
     if (mounted.current) onRead(detail);
     return detail;
+  }
+
+  function proposalChanged(refreshPage = false) {
+    if (inline?.proposalChanged) inline.proposalChanged(changedWords, refreshPage);
+    else setMessage(changedWords);
   }
 
   function track(request: Promise<void> | undefined) {
@@ -216,7 +222,7 @@ export function ReplyControl({ meetup, community, namesOn, compact, agendaTitle,
     if (!detail.canRsvp) {
       onClosed?.();
     } else if (detail.proposalRevision !== input.proposalRevision) {
-      setMessage(changedWords);
+      proposalChanged();
       return;
     } else if (!sameReply(detail.ownRsvp, input)) {
       setMessage(replyChangedWords);
@@ -257,7 +263,8 @@ export function ReplyControl({ meetup, community, namesOn, compact, agendaTitle,
     if (!mounted.current) return;
     close();
     if (!detail.canRsvp) onClosed?.();
-    else setMessage(detail.proposalRevision === input?.proposalRevision ? replyChangedWords : changedWords);
+    else if (detail.proposalRevision === input?.proposalRevision) setMessage(replyChangedWords);
+    else proposalChanged();
   }
 
   function choose(answer: Answer, button: HTMLButtonElement) {
@@ -289,12 +296,13 @@ export function ReplyControl({ meetup, community, namesOn, compact, agendaTitle,
     }
     void reading.run(async () => {
       try {
-        const detail = await read(meetup.id);
+        const detail = await read(meetup.id, false);
         if (!mounted.current) return;
         if (!detail.canRsvp) onClosed?.();
         else if (detail.proposalRevision !== meetup.proposalRevision || detail.ownRsvp.version !== meetup.ownRsvp.version) {
           focusNext.current = "outcome";
-          setMessage(detail.proposalRevision === meetup.proposalRevision ? replyChangedWords : changedWords);
+          if (detail.proposalRevision === meetup.proposalRevision) setMessage(replyChangedWords);
+          else proposalChanged(true);
         } else {
           setSheetVersion({ proposalRevision: detail.proposalRevision, version: detail.ownRsvp.version });
           setChanging(true);

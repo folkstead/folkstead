@@ -413,6 +413,9 @@ same sheet with **Yes**, **Maybe**, **No**, and **Remove my reply**.
 
 Rules:
 
+- Keep the **Reply** button available for eligible confirmed Meetups without an
+  answer. Show a focused message in Your Week when a reschedule moves a reply’s
+  original row.
 - Keep one-tap first answers on Meetup details and in **Needs reply**, hybrid
   mode selection, and replies for eligible series organizers.
 - Use server eligibility, the proposal revision, and the viewer’s reply

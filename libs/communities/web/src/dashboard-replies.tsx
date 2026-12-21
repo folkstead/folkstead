@@ -22,11 +22,12 @@ interface ControlProps {
   onDenied: () => Promise<void>;
   inline: {
     path: string;
-    read: () => Promise<Reply>;
+    read: (refreshPage?: boolean) => Promise<Reply>;
     start: (attempt: Attempt) => void;
     settled: (attempt: Attempt, detached: boolean) => void;
     message: string;
     setMessage: (message: string) => void;
+    proposalChanged?: (message: string, refreshPage: boolean) => void;
     retry: Attempt | undefined;
     editing: (open: boolean) => void;
   };
@@ -55,6 +56,7 @@ export function useDashboardReplies() {
   const editing = useRef(new Map<string, Target>());
   const visit = useRef(new AbortController());
   const [messages, setMessages] = useState(new Map<string, string>());
+  const [agendaMessage, setAgendaMessage] = useState("");
   const [details, setDetails] = useState(new Map<string, VisitDetail>());
   const [attempts, setAttempts] = useState(new Map<string, Attempt>());
 
@@ -64,6 +66,7 @@ export function useDashboardReplies() {
     editing.current.clear();
     if (forget) entries.current.clear();
     setMessages(new Map());
+    setAgendaMessage("");
     setDetails(new Map());
     setAttempts(new Map());
   }, []);
@@ -137,6 +140,7 @@ export function useDashboardReplies() {
           path, retry: attempts.get(key), message: messages.get(path) ?? "",
           setMessage(message) {
             if (signal.aborted) return;
+            if (agenda && !message) setAgendaMessage("");
             setMessages((previous) => {
               const next = new Map(previous);
               if (message) next.set(path, message);
@@ -144,6 +148,11 @@ export function useDashboardReplies() {
               return next;
             });
           },
+          ...(agenda && { proposalChanged(message: string, refreshPage: boolean) {
+            if (signal.aborted) return;
+            setAgendaMessage(message);
+            if (refreshPage) refresh();
+          } }),
           editing(open) {
             if (open) editing.current.set(key, target);
             else editing.current.delete(key);
@@ -158,17 +167,17 @@ export function useDashboardReplies() {
             setAttempts((previous) => { const next = new Map(previous); next.delete(key); return next; });
             if (detached) refresh();
           },
-          async read() {
+          async read(refreshPage = true) {
             const latest = await readReply(target, signal);
             signal.throwIfAborted();
             if (latest.ownRsvp.answer && !agenda) entries.current.set(key, target);
             else entries.current.delete(key);
             setDetails((previous) => new Map(previous).set(key, { ...latest, agenda }));
-            refresh();
+            if (refreshPage) refresh();
             return currentReply(latest);
           },
         }} />
     </div>;
   }
-  return { hide, recheck, rows, actions };
+  return { hide, recheck, rows, actions, agendaMessage };
 }

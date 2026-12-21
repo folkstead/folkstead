@@ -119,12 +119,16 @@ function UnreadSection({ data, busy }: {
 }
 
 export function CommunitiesDashboardPage({ accountId, reply }: { accountId: string; reply: DashboardControl | undefined }) {
-  const { hide, recheck, rows, actions } = useDashboardReplies();
+  const { hide, recheck, rows, actions, agendaMessage } = useDashboardReplies();
   const router = useRouter();
   const phone = usePhone();
   const [chosenView, setView] = useState<View>("agenda");
   const [load, setLoad] = useState<DashboardLoad>({ status: "loading" });
   const restoreViewFocus = useRef(false);
+  const agendaNotice = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    if (agendaMessage) agendaNotice.current?.focus();
+  }, [agendaMessage]);
   useLayoutEffect(() => {
     if (!restoreViewFocus.current || load.status !== "ready") return;
     restoreViewFocus.current = false;
@@ -242,6 +246,7 @@ export function CommunitiesDashboardPage({ accountId, reply }: { accountId: stri
         details={<p className="week-summary dashboard-summary">
           {data?.hasCommunities ? <WeekSummary counts={weekCounts(data)} /> : holding ? <Skeleton shape="inline" width="16em" /> : "What’s coming up and what’s new across your communities."}
         </p>} />
+      {agendaMessage && <p className="hint" role="status" tabIndex={-1} ref={agendaNotice}>{agendaMessage}</p>}
       {holding && <SkeletonRegion label="Loading Your Week" />}
       {(load.status === "error" || load.status === "retrying") && <div className="panel">
         <div className="row">

@@ -101,6 +101,13 @@ test("changes and removes a confirmed reply from a chip separate from the agenda
     await expect(link).toHaveAttribute("href", `/c/${community.slug}/meetups/${meeting.id}`);
     await expect(link.getByRole("button")).toHaveCount(0);
     await expect(chip).toHaveAccessibleName("Change reply for Garden walk (Going)");
+    let opening = true;
+    let openingRefreshes = 0;
+    await member.route(dashboardApi, async (route) => {
+      if (!opening) return route.fallback();
+      openingRefreshes += 1;
+      await route.fulfill({ status: 503 });
+    });
     await chip.click();
     await expect(dialog).toHaveAccessibleName("Change Your Reply");
     await expect(dialog.getByRole("group").getByRole("button")).toHaveText(["Yes", "Maybe", "No", "Remove my reply"]);
@@ -110,6 +117,7 @@ test("changes and removes a confirmed reply from a chip separate from the agenda
     let cancelBeforeWrite = false;
     await member.route("**/dashboard-reply/*", async (route) => {
       if (interceptNextSave && route.request().method() === "PUT") {
+        opening = false;
         interceptNextSave = false;
         const saved = await route.fetch();
         expect(saved.ok()).toBe(true);
@@ -132,6 +140,7 @@ test("changes and removes a confirmed reply from a chip separate from the agenda
     });
     await dialog.getByRole("button", { name: "Maybe", exact: true }).click();
     await expect(section.getByText("We couldn’t load the latest details.")).toBeVisible();
+    expect(openingRefreshes).toBe(0);
     expect((await read()).ownRsvp.answer).toBe("maybe");
     await section.getByRole("button", { name: "Try again", exact: true }).click();
     await expect(chip).toHaveAccessibleName("Change reply for Garden walk (Maybe)");
@@ -156,6 +165,66 @@ test("changes and removes a confirmed reply from a chip separate from the agenda
     await context.close();
   }
 });
+
+for (const when of ["opening", "saving"] as const) {
+  test(`keeps the Agenda reschedule notice focused after ${when} on a stale revision`, async ({ page, browser }) => {
+    test.setTimeout(120_000);
+    await signUp(page, `stale-host-${when}@example.test`);
+    const community = await createCommunityWithApi(page, "Agenda Garden", "Olive");
+    const meeting = await propose(page, community.name, "Garden walk");
+    const email = `stale-member-${when}@example.test`;
+    const invitation = await inviteWithApi(page, community.id, email);
+    const context = await browser.newContext();
+    try {
+      const member = await context.newPage();
+      await signUp(member, email);
+      await joinWithApi(member, invitation, "Mae");
+      const origin = new URL(member.url()).origin;
+      const headers = () => ({ origin, "idempotency-key": randomUUID() });
+      const read = async () => meetupDetailSchema.parse(await (await member.request.get(meeting.path)).json());
+      if (when === "saving") {
+        expect((await member.request.put("/api/account/usual-times", {
+          headers: headers(), data: { slots: [{ day: "sun", part: "morning" }], timeZone: "UTC" },
+        })).ok()).toBe(true);
+      }
+      expect((await member.request.put(meeting.path + "/rsvp", {
+        headers: headers(), data: { answer: "yes", participationMode: "in-person", declineReason: null, proposalRevision: 1, expectedRsvpVersion: 0 },
+      })).ok()).toBe(true);
+      expect((await page.request.post(meeting.path + "/confirm", {
+        headers: meeting.headers(), data: { expectedVersion: 1 },
+      })).ok()).toBe(true);
+      await member.goto(dashboardPath);
+      const section = member.getByRole("region", { name: "Your Week" });
+      const chip = section.getByRole("button", { name: /^Change reply for Garden walk/ });
+      const dialog = member.getByRole("dialog", { name: "Change Your Reply" });
+      if (when === "saving") await chip.click();
+      let moved = false;
+      await member.route("**/dashboard-reply/*", async (route) => {
+        if (!moved && route.request().method() === (when === "saving" ? "PUT" : "GET")) {
+          moved = true;
+          const { version } = await read();
+          expect((await page.request.patch(meeting.path, {
+            headers: meeting.headers(), data: { ...schedule, title: "Garden walk", localStart: "2040-01-15T10:30", expectedVersion: version },
+          })).ok()).toBe(true);
+        }
+        await route.fallback();
+      });
+      if (when === "opening") await chip.click();
+      else await dialog.getByRole("button", { name: "No", exact: true }).click();
+      await expect(dialog).toHaveCount(0);
+      await expect(chip).toHaveCount(0);
+      const rowLink = meetupRow(section, "Garden walk");
+      if (when === "opening") await expect(rowLink.locator(".chip")).toHaveText("Reply");
+      else await expect(rowLink).toHaveCount(0);
+      const changed = member.getByText("This meetup changed. Check the details, then reply.", { exact: true });
+      await expect(changed).toBeFocused();
+      await expect(member.getByText("Reply saved.", { exact: true })).toHaveCount(0);
+      expect((await read()).ownRsvp.answer).toBe(when === "saving" ? "yes" : null);
+    } finally {
+      await context.close();
+    }
+  });
+}
 
 test("opens the private dashboard, recovers from failed refreshes and discards an old session response", async ({ page }) => {
   await page.goto(dashboardPath);
