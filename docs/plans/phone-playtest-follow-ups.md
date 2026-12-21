@@ -52,9 +52,11 @@ in the PR that changes behavior.
 A gate holds only its slice and true dependents. Review the indicated phone
 mockups at 390px and 320px before implementation. Record approval, link the
 approved study in each affected slice and remove that gate in a reviewed PR.
-G1 remains open, so No replies stay unnamed. G2 keeps community profiles
-independent after the initial copy. G3 keeps recipient email required in
-communities that require verified email.
+G1 lets a member share the name they use in that community with the
+organizer alone for one No reply. All other No replies and unanswered
+invitations stay unnamed. G2 keeps community profiles independent after the
+initial copy. G3 keeps recipient email required in communities that require
+verified email.
 Feature PRs require hands-on testing and explicit merge approval.
 
 Keep route composition and account transitions in `apps/web`, authentication,
@@ -88,7 +90,7 @@ checks below cover both the carried behavior and each difference.
 | I, J | [Generate a link for one person and copy a message][invite], [create an account from an invitation][auth] | The admin form asks for a name. Neither file has Web Share or SMS. Add phone handoff, keep recipient verification where required and confirm guidelines at Join because one login serves many communities. |
 | S | [Count steps, resume, save and skip][setup], [private free time with a setup return][times] | Fold account and community steps together once. Keep the simpler account-wide day parts and an owner path. |
 | C | [Welcome and Crew Code][code] | No community creation flow in [the router][routes] or [administration][invite]. Owners choose their own identity and guidelines before inviting. |
-| M1, M2 | [Three replies with toggle-off][reply] and [response groups including No][attendees] | Use explicit removal for discoverability. Keep Folkstead’s stricter naming rules pending G1. |
+| M1, M2 | [Three replies with toggle-off][reply] and [response groups including No][attendees] | Use explicit removal for discoverability. Keep response counts, but show No names only to the organizer with separate consent for that reply. |
 | M3, M5 | [Counted suggestions with a proposal action][slots] and [organizer rescheduling][move] | Day parts limit precision. A member can offer a time separately while the organizer retains scheduling and voting. |
 | M4 | [Repeat][repeat] and [review dates and clock changes][dates] | Extend daily and weekly rules to calendar months for standing groups. |
 | H | [Hold, scroll cancellation and separate photo gestures][hold] | Add ordinary touch taps for discovery while preserving the photo target. |
@@ -532,7 +534,7 @@ suggestion. Expire it on rescheduling, cancellation or lost access. Keep it
 out of broadcasts and check membership and organizer authority on every read.
 Use the visibility check from private Meetup feedback. A block in either
 direction prevents sending or editing and hides prior suggestions from the
-organizer. Keep withdrawal possible. This works with G1 unanswered.
+organizer. Keep withdrawal possible. Sharing a name on a No reply neither grants nor requires consent to a suggestion.
 
 **Verify** Extend `meetup-decline-reasons`, `meetup-reply` and
 `attendance-privacy`. Compare only the organizer’s suggestion fields for
@@ -682,30 +684,84 @@ change only an audience, edit a shared value and remove a field. Check
 reconfirmation, concurrent name conflicts and unchanged other profiles.
 Repeat on a copied profile with Slice 20.
 
-### Slice 22 · Decide whether to name No replies (M2, G1)
+### Slice 22 · Choose whether to share a name on a No reply (M2, G1)
 
 - **Status:** proposed
-- **Gates:** G1 requires the user’s explicit decision to change the No privacy rule.
+- **Depends on:** Slice 12
 - **Parity:** M6
 
-**Outcome** The default remains no names for No or unanswered invitations.
+**Decision G1 · Dec 20, 2026.** The user chose “Let each member opt in
+to showing their name on a No reply.”
 
-**Changes for members** Alternatives are a separate opt-in per reply or,
-as proposed, naming only future No replies to the organizer alone after
-advance disclosure. Even anonymous reason totals may allow inference in
-small groups. Settle the interaction with attendance privacy and the Attendee
-Names switch explicitly in G1. Until settled, show no additional names.
+**Outcome** A member can tell the organizer alone that they cannot come.
+A No reply starts unnamed. Unanswered invitations stay unnamed.
 
-If approved, record the selected policy in [Meetups and Chat](meetups-and-chat.md)
-and [Meetup follow-ups](meetup-follow-ups.md) in the same PR. Update the
-reply notice before answering. Require evidence of the new disclosure or
-consent on the actual reply. Older clients, existing No replies and unanswered
-members stay anonymous. Keep reason totals unlinked and retain current access
-to those totals. Never grant name access by admin or owner role.
+**Changes for members** Keep Slice 12’s one-tap No. Before answering,
+explain that No saves without a name and sharing is optional. After saving
+No, offer **Show my name to the organizer** alongside the optional reasons
+and in **Change**. Identify the organizer by their community name. Explain
+that only this organizer will see the member’s name on this reply and
+that reason totals can let someone guess a reason in a small group.
 
-**Verify** Extend `attendance-privacy` and `meetup-decline-reasons`. Compare
-organizer, non-organizing owner and ordinary member reads across old, new,
-changed and cleared replies, opt-outs, switches and stale clients.
+Sharing takes a separate, explicit action. Show the saved choice and
+offer **Hide my name** without changing the answer or reason. Skipping,
+closing the sheet or choosing a reason never grants consent. Use the same
+reply control on the Meetup, in Your Week and on shared Chat cards.
+
+On the Meetup detail page, show the organizer a separate **Who Said No**
+list of volunteered community names only. Keep the existing counts and
+Yes and Maybe list. Give no name access by owner or admin role. Keep
+names out of shared cards, Chat notices, alerts and broadcasts. Keep
+reason totals separate, available only to the organizer and owners, with
+no member identifiers or links to names. Slice 16’s suggestions and their
+consent remain independent in both directions.
+
+**Privacy and saving** The profile setting **Show my name on Meetups
+I’m attending** continues to govern Yes and Maybe. Neither setting it
+nor clearing it changes a No reply’s separate choice. With Attendee Names
+off, suppress all No names and new sharing. Keep withdrawal available
+while replies are open. Re-enabling the switch can show only an existing,
+unwithdrawn choice for the same reply and organizer.
+
+Store affirmative consent on the current No reply, scoped to the
+community, responding membership, Meetup date, proposal revision and
+organizer membership. Existing replies and writes from older clients
+carry no consent. Keep legacy replies unnamed. A member can remove a legacy No and submit a
+new No to make a fresh choice. Editing a reason alone preserves the
+same reply’s saved choice. Changing away from No or removing the reply
+clears it. A later No starts unnamed. Never carry consent to a new
+proposal, another series date or a replacement organizer.
+
+Check the proposal revision, expected RSVP version and intended organizer
+on save. Include the choice in retry and read-back checks. A stale or
+replayed request cannot restore withdrawn consent. Recheck Meetups,
+Attendee Names, active memberships and organizer identity on the server.
+Use private feedback’s visibility check for both block directions. A
+block or lost access hides names and prevents new sharing without
+preventing an otherwise eligible member from declining anonymously or
+withdrawing consent. Stop showing names when replies close or the Meetup
+is cancelled. Preserve ordinary RSVP eligibility, including series hosts.
+
+In the behavior PR, update [Meetups and Chat](meetups-and-chat.md),
+[Meetup follow-ups](meetup-follow-ups.md), the [M6 parity row](virtue-crew-parity.md),
+Help and the public Privacy Policy to describe the separate choice and
+its limits. Follow the existing review rules for public policy wording.
+
+**Verify** Extend `attendance-privacy`, `meetup-reply`,
+`communities-dashboard` and `meetup-decline-reasons`, with focused API
+and reply-control tests. At 390px and 320px, decline, skip, share, edit
+a reason, hide, remove and reply again from each entry point. Compare
+saved state and server responses for the author, organizer, non-organizing
+owner, admin and ordinary member. Only the organizer gets volunteered
+names. Counts stay correct and no reason is linked to a name.
+
+Check existing and older-client replies, unanswered invitations, both
+profile setting values, switches off and back on, blocks in either
+direction, inactive memberships, wrong community, organizer mismatch,
+series dates, rescheduling, cancellation and closing time. Retry after
+a failed read and race a stale save against withdrawal. Confirm Yes and
+Maybe sharing, attendance notices and independent suggestions keep their
+existing rules.
 
 ### Slice 23 · Decide what later account edits do (P4, G2)
 
