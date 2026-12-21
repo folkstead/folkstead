@@ -150,7 +150,7 @@ function Shell() {
               </CommunityTabsRefContext.Provider>
             </main>
             <p className="sr-only" role="status">{announcement}</p>
-            <CommunityNotice accountId={accountId} current={currentCommunity} titles={titleStore} notice={notice}
+            <CommunityNotice key={pathname} accountId={accountId} current={currentCommunity} titles={titleStore} notice={notice}
               inSetup={inCommunitySetup || setupReturn !== undefined} />
             <ReleaseUpdate version={import.meta.env.VITE_FOLKSTEAD_APP_VERSION} />
           </div>

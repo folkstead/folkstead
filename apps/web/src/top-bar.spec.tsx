@@ -75,6 +75,7 @@ it("shows only the way back and the page's action on a deeper page", async () =>
 });
 
 it("waits for a visible place bar and keeps the switching hint after a refetch", async () => {
+  vi.spyOn(document, "hasFocus").mockReturnValue(true);
   const visibility = vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
   let pending = true;
   const claim = Promise.withResolvers<Response>();

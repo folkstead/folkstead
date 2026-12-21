@@ -156,9 +156,10 @@ Rules:
   invitations, creation, and restored access.
 - Retire the hint at upgrade for active accounts already in two or more
   active memberships.
-- Recheck active membership when claiming the hint. Only a visible tab can
-  attempt the claim, only one tab can win it, and removing the target
-  retires it for the account.
+- Recheck active membership when claiming the hint. Only a focused, visible
+  tab can attempt the claim, only one tab can win it, and removing the target
+  retires it for the account. Pause the hint during Home's access checks and
+  resume it only when the same arrival is eligible again.
 - Use the current community name and clear the hint when its account or
   community changes.
 

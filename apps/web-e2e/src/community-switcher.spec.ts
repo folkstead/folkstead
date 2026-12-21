@@ -349,6 +349,72 @@ test("the second community shows the switching hint at 320 pixels after leaving 
   })).toBe(true);
 });
 
+test("Home keeps the switching hint across focus and access checks", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signUp(page, "switcher-focus-owner@example.test");
+  await createCommunityWithApi(page, "First Focus Garden", "First owner");
+  const second = await createCommunityWithApi(page, "Second Focus Garden", "Second owner");
+  await page.addInitScript(() => {
+    let focused = false;
+    let hidden = false;
+    document.hasFocus = () => focused;
+    Object.defineProperty(document, "visibilityState", { get: () => hidden ? "hidden" : "visible" });
+    window.addEventListener("test-home-focus", () => {
+      hidden = false;
+      focused = true;
+      document.dispatchEvent(new Event("visibilitychange"));
+      window.dispatchEvent(new Event("focus"));
+    });
+    window.addEventListener("test-home-hide", () => {
+      hidden = true;
+      focused = false;
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+    window.addEventListener("test-home-blur", () => {
+      focused = false;
+      window.dispatchEvent(new Event("blur"));
+    });
+  });
+  const consumed = Promise.withResolvers<boolean>();
+  const allowReply = Promise.withResolvers<void>();
+  let claims = 0;
+  await page.route(`**/api/me/communities/${second.id}/switching-prompt`, async (route) => {
+    claims++;
+    const response = await route.fetch();
+    consumed.resolve(response.ok());
+    await allowReply.promise;
+    await route.fulfill({ response });
+  });
+  try {
+    await page.goto(`/c/${second.slug}/home`);
+    await expect(page.locator(".home-greeting")).toBeVisible();
+    expect(claims).toBe(0);
+    const hint = page.getByText("You’re now in Second Focus Garden. Switch communities from its name at the top.", { exact: true });
+    const post = page.waitForRequest((request) => request.url().endsWith("/switching-prompt"));
+    const changeFocus = (event: string) => page.evaluate((name) => window.dispatchEvent(new Event(name)), event);
+    await changeFocus("test-home-focus");
+    await post;
+    expect(await consumed.promise).toBe(true);
+
+    await changeFocus("test-home-hide");
+    const checking = page.getByRole("status").filter({ hasText: "Checking community access" });
+    await expect(checking).toBeVisible();
+    await expect(hint).toHaveCount(0);
+    allowReply.resolve();
+    await changeFocus("test-home-focus");
+    await expect(hint).toBeVisible();
+    expect(claims).toBe(1);
+
+    await changeFocus("test-home-blur");
+    await expect(checking).toBeVisible();
+    await expect(hint).toHaveCount(0);
+    await changeFocus("test-home-focus");
+    await expect(hint).toBeVisible();
+  } finally {
+    allowReply.resolve();
+  }
+});
+
 test("a second invitation saves the switching hint until setup ends and shows it once", async ({ page, browser }) => {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
   try {
