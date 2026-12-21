@@ -40,9 +40,9 @@ test("a one-tap reply is sent once, retried as itself, and never resent over a c
     const sheet = mae.getByRole("dialog", { name: "Change Your Reply", exact: true });
     const choice = (name: string) => sheet.getByRole("button", { name, exact: true });
     await page.goto(`/c/${community.slug}/meetups/${id}`);
-    const hosting = page.getByRole("region", { name: "Your reply", exact: true });
+    const hosting = page.getByRole("region", { name: "Confirm meetup", exact: true });
     await expect(hosting.getByText("You’re hosting", { exact: true })).toBeVisible();
-    await expect(hosting.getByRole("button")).toHaveCount(0);
+    await expect(hosting.getByRole("button")).toHaveText("Confirm meetup");
 
     // A double tap sends one reply, and its second tap does not reach Change.
     await button("Yes").dblclick();

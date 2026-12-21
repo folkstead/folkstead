@@ -72,6 +72,8 @@ async function holdNextDashboardResponse(page: Page, path = dashboardApi) {
 test.use({ viewport: { width: 390, height: 844 }, timezoneId: "Asia/Tokyo" });
 
 test("changes and removes a confirmed reply from a chip separate from the agenda link", async ({ page, browser }) => {
+  // The journey creates two sessions and checks several writes against the live API.
+  test.setTimeout(120_000);
   await signUp(page, "agenda-host@example.test");
   const community = await createCommunityWithApi(page, "Agenda Garden", "Olive");
   const meeting = await propose(page, community.name, "Garden walk");
@@ -103,9 +105,18 @@ test("changes and removes a confirmed reply from a chip separate from the agenda
     await expect(dialog).toHaveAccessibleName("Change Your Reply");
     await expect(dialog.getByRole("group").getByRole("button")).toHaveText(["Yes", "Maybe", "No", "Remove my reply"]);
 
-    let failNextRead = true;
+    let interceptNextSave = true;
+    let failNextRead = false;
     let cancelBeforeWrite = false;
     await member.route("**/dashboard-reply/*", async (route) => {
+      if (interceptNextSave && route.request().method() === "PUT") {
+        interceptNextSave = false;
+        const saved = await route.fetch();
+        expect(saved.ok()).toBe(true);
+        failNextRead = true;
+        await route.fulfill({ response: saved });
+        return;
+      }
       if (failNextRead && route.request().method() === "GET") {
         failNextRead = false;
         await route.fulfill({ status: 503 });

@@ -57,7 +57,7 @@ test("members propose, reply, confirm, revise and cancel a scoped hybrid meetup"
     if (!meetupId) throw new Error("Expected a persisted meetup ID");
     await expect(member.getByText("Proposed", { exact: true })).toBeVisible();
     await expect(member.getByRole("button", { name: calendarLabel, exact: true })).toHaveCount(0);
-    await expect(member.getByRole("region", { name: "Your reply", exact: true })).toContainText("You’re hosting");
+    await expect(member.getByRole("region", { name: "Confirm meetup", exact: true })).toContainText("You’re hosting");
     await member.setViewportSize({ width: 320, height: 720 });
     await expect(member.getByText(meetupLocation, { exact: true })).toBeVisible();
     expect(await member.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
