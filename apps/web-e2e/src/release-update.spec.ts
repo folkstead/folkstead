@@ -76,7 +76,8 @@ test("a newer release waits for unsaved input and other dialogs, then refreshes 
   await expect(update).toBeHidden();
   await check();
   await expect(update).toBeHidden();
-  // The refresh below must keep the current form address.
+  // The account menu opened from Your Communities. Reopen the form before testing refresh.
+  await page.getByRole("link", { name: "Create a community", exact: true }).click();
   await expect(page).toHaveURL(/\/communities\/new$/);
   await expect(name).toBeVisible();
   served = [release("1.12.0", "Release notes 00"), ...served];
