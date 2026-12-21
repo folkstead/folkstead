@@ -305,8 +305,11 @@ and changed guidelines. Recheck the full Slice 4–7 path together.
 
 ### Slice 8 · Walk through setup (S1)
 
-- **Status:** proposed
+- **Status:** in progress
 - **Parity:** J3
+- **Merge:** after testing
+
+Picked for a build by the user on 2026-12-20.
 
 Mockup: [Member and owner setup at 390px and 320px](mockups/phone-playtest-follow-ups/8.html)
 
@@ -384,8 +387,11 @@ guidelines, correct them and retry a failed logo. Only one community exists.
 
 ### Slice 11 · Confirm creation and offer the next steps (S1 owner path, C3, C4)
 
-- **Status:** proposed
+- **Status:** in progress
 - **Depends on:** Slice 8
+- **Merge:** after testing
+
+Picked for a build by the user on 2026-12-20.
 
 Mockup: [Member and owner setup at 390px and 320px](mockups/phone-playtest-follow-ups/8.html)
 
@@ -433,8 +439,11 @@ read after save. Check that private names stay hidden.
 
 ### Slice 13 · Pick and refine a time (M3)
 
-- **Status:** proposed
+- **Status:** in progress
 - **Parity:** M7
+- **Merge:** after testing
+
+Picked for a build by the user on 2026-12-20.
 
 Mockup: [Choose and refine a Meetup time at 390px and 320px](mockups/phone-playtest-follow-ups/13.html)
 
@@ -515,9 +524,12 @@ to saved dates, reject stale reviews and recheck daily and weekly creation.
 
 ### Slice 16 · Suggest another time privately (M5)
 
-- **Status:** proposed
+- **Status:** in progress
 - **Depends on:** Slice 13
 - **Parity:** M7, M8
+- **Merge:** after testing
+
+Picked for a build by the user on 2026-12-20.
 
 Mockup: [Suggest another Meetup time at 390px and 320px](mockups/phone-playtest-follow-ups/16.html)
 
