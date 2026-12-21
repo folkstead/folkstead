@@ -6,11 +6,12 @@ import { Sheet } from "@folkstead/ui/sheet";
 import { accessDenied, api, ApiError, communityPath, jsonPost, NoticeContext, useAction } from "#platform/web";
 import { selfProfileDatesSchema } from "#profile-dates/contracts";
 
-export function ProfileDisplayName({ communityId, displayName, onDirty, onSaved, onAccessDenied }: {
+export function ProfileDisplayName({ communityId, displayName, onDirty, onNameObserved, onSaved, onAccessDenied }: {
   communityId: string;
   displayName: string;
   onDirty: (dirty: boolean) => void;
-  onSaved: (name: string) => void;
+  onNameObserved: (name: string) => void;
+  onSaved: (() => void | Promise<void>) | undefined;
   onAccessDenied: () => void;
 }) {
   const id = useId();
@@ -18,8 +19,6 @@ export function ProfileDisplayName({ communityId, displayName, onDirty, onSaved,
   const notice = useContext(NoticeContext);
   const action = useAction();
   const [draft, setDraft] = useState<{ value: string; base: string; review?: string }>();
-  const [latest, setLatest] = useState<{ base: string; value: string }>();
-  const saved = latest?.base === displayName ? latest.value : displayName;
   const path = communityPath(communityId);
   const fieldError = action.status.fields.displayName?.[0];
 
@@ -44,11 +43,15 @@ export function ProfileDisplayName({ communityId, displayName, onDirty, onSaved,
       } catch (error) {
         if (!isCurrent()) return;
         if (accessDenied(error)) return onAccessDenied();
-        if (!(error instanceof ApiError) || error.code !== "DISPLAY_NAME_CHANGED") throw error;
+        if (!(error instanceof ApiError) || error.status >= 500) {
+          action.setStatus({ message: "We couldn’t confirm your display name was saved. Try saving again.", fields: {} });
+          return;
+        }
+        if (error.code !== "DISPLAY_NAME_CHANGED") throw error;
         try {
           const current = await api(path + "/profile-dates/me", selfProfileDatesSchema, { cache: "no-store" });
           if (isCurrent()) {
-            setLatest({ base: displayName, value: current.displayName });
+            onNameObserved(current.displayName);
             setDraft({ ...draft, review: current.displayName });
           }
         } catch (refreshError) {
@@ -58,8 +61,8 @@ export function ProfileDisplayName({ communityId, displayName, onDirty, onSaved,
         return;
       }
       if (!isCurrent()) return;
-      setLatest({ base: displayName, value: name });
-      onSaved(name);
+      onNameObserved(name);
+      void onSaved?.();
       close();
       notice("Display name saved.");
     });
@@ -70,11 +73,11 @@ export function ProfileDisplayName({ communityId, displayName, onDirty, onSaved,
       <button ref={toggle} type="button" aria-haspopup="dialog" aria-controls={draft ? id : undefined}
         onClick={() => {
           action.setStatus({ message: "", fields: {} });
-          setDraft({ value: saved, base: saved });
+          setDraft({ value: displayName, base: displayName });
         }}>
         <span className="stack-tight">
           <span>Display name</span>
-          <span className="profile-preview">{saved}</span>
+          <span className="profile-preview">{displayName}</span>
           <span className="profile-audience"><Icon name="users" size={16} />Community members</span>
         </span>
       </button>

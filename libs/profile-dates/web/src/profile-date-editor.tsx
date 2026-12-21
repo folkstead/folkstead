@@ -483,11 +483,10 @@ function MemberDateEditor({ community, initial, onAccessDenied, onIdentityChange
         communityId={community.id} membershipId={profile.membershipId} displayName={profile.displayName}
         photoVersion={profile.photoVersion} onChanged={onIdentityChanged} onAccessDenied={() => void loseAccess()} />
       {!sample && <ProfileDisplayName communityId={community.id} displayName={profile.displayName} onDirty={setNameDirty}
-        onAccessDenied={() => void loseAccess()}
-        onSaved={(displayName) => {
-          setSnapshot((current) => ({ base: initial, data: { ...(current?.base === initial ? current.data : initial), displayName } }));
-          void onIdentityChanged?.();
-        }} />}
+        onAccessDenied={() => void loseAccess()} onSaved={onIdentityChanged}
+        onNameObserved={(displayName) =>
+          setSnapshot((current) => ({ base: initial, data: { ...(current?.base === initial ? current.data : initial), displayName } }))
+        } />}
       <RequiredPrompt names={required.map(({ name }) => name)}>
         <p>You can keep these details private.</p>
         <div className="row">{required.map(({ id, name }) => <Button key={id} type="button" variant="quiet"
