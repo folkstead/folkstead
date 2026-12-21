@@ -170,8 +170,11 @@ and sign-out. No stale name, repeated toast or hint on a detail bar.
 
 ### Slice 4 · Choose delivery and text an invitation (I1, I2)
 
-- **Status:** proposed
+- **Status:** in progress
 - **Parity:** J1
+- **Merge:** after testing
+
+Picked for a build by the user on 2026-12-20.
 
 Mockup: [Invitation delivery at 390px and 320px](mockups/phone-playtest-follow-ups/4.html)
 
