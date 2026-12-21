@@ -122,7 +122,10 @@ content. Extend `community-switcher`, `mobile-nav` and `page-bars`.
 
 ### Slice 2 · Tell the destinations apart (N3)
 
-- **Status:** proposed
+- **Status:** in progress
+- **Merge:** after testing
+
+Picked for a build from merged Plan PR https://github.com/folkstead/folkstead/pull/452 (8e71ee25700ca61934ab89ef47e9a7ca6ee45f87) on 2026-12-21.
 
 **Outcome** Members can tell which community or list they are opening.
 
@@ -140,7 +143,10 @@ stale or inaccessible. Keep unread summaries and launch behavior.
 
 ### Slice 3 · Explain switching once (N4)
 
-- **Status:** proposed
+- **Status:** in progress
+- **Merge:** after testing
+
+Picked for a build from merged Plan PR https://github.com/folkstead/folkstead/pull/452 (8e71ee25700ca61934ab89ef47e9a7ca6ee45f87) on 2026-12-21.
 
 **Outcome** A second active membership teaches switching at the point of use.
 
@@ -205,7 +211,10 @@ cancel and return without error or another invite.
 
 ### Slice 5 · Start at account creation from a link (J1)
 
-- **Status:** proposed
+- **Status:** in progress
+- **Merge:** after testing
+
+Picked for a build from merged Plan PR https://github.com/folkstead/folkstead/pull/452 (8e71ee25700ca61934ab89ef47e9a7ca6ee45f87) on 2026-12-21.
 
 **Outcome** A signed-out person knows why Folkstead is asking for an account.
 
@@ -235,7 +244,10 @@ the wrong account, switch to the right account and reach Join.
 
 ### Slice 6 · Make the inbox step clear (J2)
 
-- **Status:** proposed
+- **Status:** in progress
+- **Merge:** after testing
+
+Picked for a build from merged Plan PR https://github.com/folkstead/folkstead/pull/452 (8e71ee25700ca61934ab89ef47e9a7ca6ee45f87) on 2026-12-21.
 
 **Outcome** People can find, retry or correct their verification request.
 
@@ -253,8 +265,11 @@ Check generic recovery and duplicate sign-up responses.
 
 ### Slice 7 · Continue to Join after verification (J2)
 
-- **Status:** proposed
+- **Status:** in progress
 - **Parity:** A8
+- **Merge:** after testing
+
+Picked for a build from merged Plan PR https://github.com/folkstead/folkstead/pull/452 (8e71ee25700ca61934ab89ef47e9a7ca6ee45f87) on 2026-12-21.
 
 **Outcome** Successful invitation signup returns to the pending invitation.
 
@@ -308,8 +323,11 @@ Standalone editors keep their existing destinations.
 
 ### Slice 9 · Explain Usual Times (S2)
 
-- **Status:** proposed
+- **Status:** in progress
 - **Parity:** P1
+- **Merge:** after testing
+
+Picked for a build from merged Plan PR https://github.com/folkstead/folkstead/pull/452 (8e71ee25700ca61934ab89ef47e9a7ca6ee45f87) on 2026-12-21.
 
 **Outcome** Members understand which blocks to include.
 
@@ -324,7 +342,10 @@ on the page. Check the same guidance during setup and the advance with Slice 8.
 
 ### Slice 10 · Step through community creation (C1, C2)
 
-- **Status:** proposed
+- **Status:** in progress
+- **Merge:** after testing
+
+Picked for a build from merged Plan PR https://github.com/folkstead/folkstead/pull/452 (8e71ee25700ca61934ab89ef47e9a7ca6ee45f87) on 2026-12-21.
 
 **Outcome** A missed field cannot look like successful creation (Decision 1).
 
@@ -370,8 +391,11 @@ off and integration with Slices 4 and 10.
 
 ### Slice 12 · Find, change and remove a reply (M1)
 
-- **Status:** proposed
+- **Status:** in progress
 - **Parity:** M1
+- **Merge:** after testing
+
+Picked for a build from merged Plan PR https://github.com/folkstead/folkstead/pull/452 (8e71ee25700ca61934ab89ef47e9a7ca6ee45f87) on 2026-12-21.
 
 **Outcome** Everyone can see why they can or cannot reply.
 
@@ -422,8 +446,11 @@ Partial parity for finer-grained schedules.
 
 ### Slice 14 · Project monthly dates safely (M4)
 
-- **Status:** proposed
+- **Status:** in progress
 - **Parity:** M9
+- **Merge:** after testing
+
+Picked for a build from merged Plan PR https://github.com/folkstead/folkstead/pull/452 (8e71ee25700ca61934ab89ef47e9a7ca6ee45f87) on 2026-12-21.
 
 **Outcome** The series engine can compute monthly dates without changing
 existing schedules or enabling new proposals yet (Decision 3).
@@ -443,9 +470,12 @@ clock changes, skipped dates, exact lookup and concurrent materialization.
 
 ### Slice 15 · Review and create a monthly series (M4)
 
-- **Status:** proposed
+- **Status:** in progress
 - **Depends on:** Slice 14
 - **Parity:** M9
+- **Merge:** after testing
+
+Picked for a build from merged Plan PR https://github.com/folkstead/folkstead/pull/452 (8e71ee25700ca61934ab89ef47e9a7ca6ee45f87) on 2026-12-21.
 
 **Outcome** Members can propose a standing monthly meetup (Decision 3).
 
@@ -500,7 +530,10 @@ prefill without saving. Retest carry-over of eligible Yes replies.
 
 ### Slice 17 · Tap a Chat bubble for actions (H1)
 
-- **Status:** proposed
+- **Status:** in progress
+- **Merge:** after testing
+
+Picked for a build from merged Plan PR https://github.com/folkstead/folkstead/pull/452 (8e71ee25700ca61934ab89ef47e9a7ca6ee45f87) on 2026-12-21.
 
 **Outcome** Touch users can discover Message actions without a tutorial.
 
