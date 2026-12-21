@@ -214,7 +214,7 @@ Source: `server/src/availability.ts`, `server/src/spontaneous.ts`,
 
 | ID | Virtue Crew capability | Folkstead today | State | Gap or next step |
 | --- | --- | --- | --- | --- |
-| P1 | My Free Time: weekly hours, specific dates, and one-time exceptions | Usual times by day part, one grid per account | Different by design | Usual times only (decision 3). Specific dates and exceptions are not carried |
+| P1 | My Free Time: weekly hours, specific dates, and one-time exceptions | Usual times by day part, one grid per account | Different by design | Usual times only (decision 3). Specific dates and exceptions are not carried. [Explain Usual Times](phone-playtest-follow-ups.md#slice-9--explain-usual-times-s2) explains which blocks to include. |
 | P2 | A saved time zone, and a prompt when the device zone differs | A planning zone per Meetup; community time zone for scheduled posts; device zone recorded with usual times for the Available to call badge (PR #215) | Different by design | No member time zone setting or mismatch prompt (decision 60) |
 | P3 | Anyone Free: a quick invite for the next 24 hours with interest, edits, cancellation, and history | Quick Invites under Meetups, with interest, organizer controls, and history | Done | [Meetup follow-ups](meetup-follow-ups.md#11-quick-invites) Slice 11 (decision 18) |
 | P4 | Activity ideas: suggest, show interest, volunteer to organize, and turn into a Meetup | Community-scoped ideas under Meetups, private interest, one volunteer, and a linked proposal with separate RSVPs | Done | [Activity ideas](meetup-follow-ups.md#12-activity-ideas), PR #320. The author can close an idea early. |

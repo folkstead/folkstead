@@ -39,6 +39,8 @@ test("a new member sets up their account and a community on a phone, resumes aft
     // A step opens its own page, whose way back survives a reload.
     await step(member, "Usual Times").getByRole("link", { name: "Set usual times", exact: true }).click();
     await expect(member.getByRole("heading", { name: "Usual Times", exact: true })).toBeVisible();
+    await expect(member.getByRole("region", { name: "When are you available for group meetups?", exact: true }))
+      .toHaveAccessibleDescription("Include times you already keep for other groups. These are times you could meet, not a promise to come.");
     await member.reload();
     await member.getByRole("button", { name: "Monday evening", exact: true }).click();
     await member.getByRole("button", { name: "Save times", exact: true }).click();
