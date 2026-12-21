@@ -1,6 +1,8 @@
 import { communityThemeSchema, expectedCommunityLogoVersionHeader } from "@folkstead/contracts/community";
 import type { Community } from "@folkstead/contracts/community";
+import { InlineError } from "@folkstead/ui/controls";
 import { apiAction, communityPath } from "#platform/web";
+import { useId } from "react";
 
 export const themeNames = {
   grove: "Grove",
@@ -32,17 +34,20 @@ export function uploadCommunityLogo(id: string, file: File, expectedVersion?: st
   });
 }
 
-export function ThemePicker({ value, disabled, onChange }: {
+export function ThemePicker({ value, disabled, onChange, error }: {
   value: Community["theme"];
   disabled: boolean;
   onChange: (theme: Community["theme"]) => void;
+  error?: string | undefined;
 }) {
+  const errorId = useId();
   return <fieldset className="theme-field" disabled={disabled}>
     <legend>Community theme</legend>
     <div className="theme-list">
       {communityThemeSchema.options.map((theme) => (
         <label key={theme} data-theme={theme}>
-          <input type="radio" name="theme" value={theme} checked={value === theme} onChange={() => onChange(theme)} />
+          <input type="radio" name="theme" value={theme} checked={value === theme} onChange={() => onChange(theme)}
+            aria-invalid={error ? true : undefined} aria-describedby={error ? errorId : undefined} />
           <span className="theme-option">
             <span className="theme-swatch" aria-hidden="true">
               <span data-mode="light" data-theme={theme} />
@@ -53,5 +58,6 @@ export function ThemePicker({ value, disabled, onChange }: {
         </label>
       ))}
     </div>
+    {error && <div id={errorId}><InlineError>{error}</InlineError></div>}
   </fieldset>;
 }

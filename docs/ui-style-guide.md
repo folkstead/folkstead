@@ -218,6 +218,8 @@ need the same thing.
   Keep guidance for the whole form in its introduction. A form that fills a
   page sits on the canvas, with a `SectionHeading` over each group and no card
   around it.
+  Create a Community also marks required fields in their labels so creators
+  can see what each step needs before continuing.
 - **Choosing in a form.** Use `Segmented` for two or three short choices that
   are always worth showing. Use pills for a few common values, with Other when
   any value is allowed; Other shows an ordinary field. Put a setting most

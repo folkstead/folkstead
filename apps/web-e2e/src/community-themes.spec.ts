@@ -11,6 +11,44 @@ const darkAmber = "rgb(233, 164, 95)";
 const darkGrove = "rgb(159, 204, 163)";
 const themeNames = ["Grove", "Clay", "Ink", "Tide", "Plum", "Berry", "Ochre", "Amber", "Olive", "Slate"];
 
+test("creation keeps the current action visible and accepts the default theme", async ({ page }) => {
+  await signUp(page, "creation-default-theme@example.test");
+  await page.getByRole("link", { name: "Create a community", exact: true }).click();
+  const next = page.getByRole("button", { name: "Continue", exact: true });
+  for (const width of [390, 320, 1280]) {
+    await page.setViewportSize({ width, height: 680 });
+    await expect(next).toBeInViewport();
+  }
+  await page.getByLabel("Community name (required)").fill("Default Theme Room");
+  await page.getByLabel("What brings you together?").fill("Making things together.");
+  await page.getByLabel(/Your name in this community/).fill("Owner");
+  await next.click();
+  await expect(page.getByRole("radio", { name: "Grove", exact: true })).toBeChecked();
+  for (const width of [390, 320, 1280]) {
+    await page.setViewportSize({ width, height: 680 });
+    await expect(next).toBeInViewport();
+  }
+  await next.click();
+  const create = page.getByRole("button", { name: "Create community", exact: true });
+  for (const width of [390, 320, 1280]) {
+    await page.setViewportSize({ width, height: 680 });
+    await expect(create).toBeInViewport();
+  }
+  await create.click();
+  const guidelines = page.getByLabel(/Community guidelines/);
+  await expect(guidelines).toBeFocused();
+  await expect(page.getByRole("status").filter({ hasText: "1 field needs attention" })).toBeVisible();
+  await page.getByRole("button", { name: "Start from suggested guidelines" }).click();
+  await expect(guidelines).not.toHaveValue("");
+  await guidelines.fill("Ask permission before sharing anyone's story.");
+  await page.getByRole("button", { name: "Back", exact: true }).click();
+  await next.click();
+  await expect(guidelines).toHaveValue("Ask permission before sharing anyone's story.");
+  await create.click();
+  await expect(page.getByRole("heading", { name: "Members & Invitations", exact: true })).toBeVisible();
+  await expect(page.locator(".community-view")).toHaveAttribute("data-theme", "grove");
+});
+
 function root(page: Page) {
   return page.locator("html");
 }

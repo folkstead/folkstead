@@ -98,6 +98,9 @@ main { --main-start: 16px; padding-top: var(--main-start); }
 .account-page :is(.preview, .join-guidelines) > .section-heading { margin-bottom: var(--space-1); }
 .account-page .preview { overflow-wrap: anywhere; }
 .account-page .theme-field legend { font: var(--type-label-weight) var(--type-label-size)/var(--type-label-line) var(--font-sans); }
+@media (width > 620px) {
+  .create-community-actions:not([data-in-page]) { position: sticky; z-index: 3; bottom: calc(var(--bottom-bar) + var(--tray-gap)); }
+}
 .notification-settings { max-width: 28rem; }
 .auth-layout { display: grid; grid-template-columns: minmax(0, 28rem) minmax(0, 22rem); gap: var(--space-6); align-items: start; }
 .auth-links { display: flex; flex-wrap: wrap; gap: 0 20px; margin-block: -8px; font-size: var(--type-label-size); line-height: var(--type-label-line); font-weight: var(--type-label-weight); }
