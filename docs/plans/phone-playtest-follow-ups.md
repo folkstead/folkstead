@@ -721,9 +721,12 @@ Repeat on a copied profile with Slice 20.
 
 ### Slice 22 · Choose whether to share a name on a No reply (M2, G1)
 
-- **Status:** proposed
+- **Status:** in progress
 - **Depends on:** Slice 12
 - **Parity:** M6
+- **Merge:** after testing
+
+Picked for a build by the user on 2026-12-20.
 
 **Decision G1 · Dec 20, 2026.** The user chose “Let each member opt in
 to showing their name on a No reply.”
