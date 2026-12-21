@@ -51,7 +51,7 @@ in the PR that changes behavior.
 A gate holds only its slice and true dependents. Review the indicated phone
 mockups at 390px and 320px before implementation. Record approval, link the
 approved study in each affected slice and remove that gate in a reviewed PR.
-There are no approved studies yet. G1–G3 require separate product decisions.
+G1–G3 require separate product decisions.
 Until then keep No replies unnamed, copy profiles once and keep the recipient
 email requirement. A decision to keep a default retires its alternative.
 Feature PRs require hands-on testing and explicit merge approval.
