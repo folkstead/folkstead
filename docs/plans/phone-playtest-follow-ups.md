@@ -168,8 +168,11 @@ and sign-out. No stale name, repeated toast or hint on a detail bar.
 ### Slice 4 · Choose delivery and text an invitation (I1, I2)
 
 - **Status:** proposed
-- **Gates:** User approves one phone mockup covering I1 and I2.
 - **Parity:** J1
+
+Mockup: [Invitation delivery at 390px and 320px](mockups/phone-playtest-follow-ups/4.html)
+
+The user approved this study on Dec 20, 2026.
 
 **Outcome** An inviter can generate once, then send the complete invitation
 from their own phone (Decision 2).
@@ -710,10 +713,11 @@ its audiences are unchanged even after a partial failure or lost access.
 
 ### Slice 24 · Decide whether a text link can omit the address (I3, G3)
 
-- **Status:** proposed
-- **Depends on:** Slice 4
-- **Gates:** G3 requires the user to approve unbound text links in verified-email communities.
+- **Status:** not kept
 - **Parity:** J1
+
+On Dec 20, 2026, the user chose to keep requiring the recipient email for
+text invitations in communities that require verified email.
 
 **Outcome** Unless approved, Slice 4 retains the email field wherever
 [community email policy](community-email-policy.md) requires it.
