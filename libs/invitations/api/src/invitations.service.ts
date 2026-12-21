@@ -7,7 +7,7 @@ import type { AcceptInvitation, AddMemberDirectly, BoundInvitation, DirectMember
 import { accountEligibleToJoin, assertDisplayNameAvailable, CommunitiesService, displayNameInUse } from "#communities/api";
 import type { AutomaticPosts, Database, MailService } from "#platform/api";
 import { invitation } from "./schema.js";
-import { APP_CONFIG, AUTOMATIC_POSTS, CommunityWakeups, featureEnabled, hasPasskey, isPlaceholderEmail, MAIL, MemberLifecycle, MembershipGuard, DATABASE, recordCommunityActivity, validation } from "#platform/api";
+import { APP_CONFIG, AUTOMATIC_POSTS, CommunityWakeups, featureEnabled, hasPasskey, isPlaceholderEmail, MAIL, MemberLifecycle, MembershipGuard, DATABASE, recordCommunityActivity, recordSwitchingPrompt, validation } from "#platform/api";
 import { community, membership, user } from "#platform/api/schema";
 
 const invitationLifetime = 7 * 24 * 60 * 60 * 1_000;
@@ -289,6 +289,7 @@ export class InvitationsService {
     tx.insert(membership).values({
       id: membershipId, communityId: link.communityId, accountId, displayName, role: "member", createdAt: now,
     }).run();
+    recordSwitchingPrompt(tx, accountId, membershipId);
     // Each feature records what it keeps for a new member, even when its switch is off.
     this.lifecycle.joined(tx, { communityId: link.communityId, membershipId });
     recordCommunityActivity(tx, { communityId: link.communityId, kind: "member-joined", actorId: membershipId, subjectId: membershipId }, now);

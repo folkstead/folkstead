@@ -136,7 +136,10 @@ export const communityActivityReportSchema = z.strictObject({
 });
 export const communityViewSchema = communitySchema.extend({
   activityClaim: communityActivityReportSchema.shape.activityClaim.optional(),
+  switchingPromptPending: z.literal(true).optional(),
 });
+
+export const switchingPromptClaimSchema = z.strictObject({ show: z.boolean() });
 
 export type Community = z.infer<typeof communitySchema>;
 export type CommunityView = z.infer<typeof communityViewSchema>;

@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
 import { communitiesSchema } from "../../../libs/contracts/src/community.js";
 import { communitiesOverviewSchema } from "#communities/contracts";
-import { communitySwitcherButton, createCommunity, createCommunityWithApi, expectUnclippedFocusRing, goToYourCommunities, invite, inviteWithApi, join, joinWithApi, openAccountMenu, openCommunitySwitcher, openMore, signIn, signUp } from "./fixtures.js";
+import { communitySwitcherButton, createCommunity, createCommunityWithApi, expectUnclippedFocusRing, goToYourCommunities, invite, inviteWithApi, join, joinWithApi, openAccountMenu, openCommunitySwitcher, openMore, signIn, signOut, signUp, skipSetup } from "./fixtures.js";
 
 const north = "Switch North";
 const south = "Extraordinarily Long Neighborhood Gardening And Potluck Society";
@@ -332,12 +332,64 @@ test("a member of two communities switches between them from the header on deskt
   }
 });
 
+test("the second community shows the switching hint at 320 pixels after leaving a detail page", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 700 });
+  await signUp(page, "switcher-prompt-owner@example.test");
+  await createCommunityWithApi(page, "First Prompt Community", "First owner");
+  const second = await createCommunityWithApi(page, "Second Prompt Community", "Second owner");
+  await page.goto(`/c/${second.slug}/setup`);
+  await expect(page.getByRole("heading", { name: "Community Setup", exact: true })).toBeVisible();
+  const hint = page.getByText("You’re now in Second Prompt Community. Switch communities from its name at the top.", { exact: true });
+  await expect(hint).toHaveCount(0);
+  await page.getByRole("link", { name: "Go to Home" }).click();
+  await expect(hint).toBeVisible();
+  expect(await hint.evaluate((toast) => {
+    const bounds = toast.getBoundingClientRect();
+    return bounds.left >= 0 && bounds.right <= window.innerWidth && toast.scrollWidth <= toast.clientWidth;
+  })).toBe(true);
+});
+
+test("a second invitation saves the switching hint until setup ends and shows it once", async ({ page, browser }) => {
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  try {
+    const member = await context.newPage();
+    const email = "switch-second-invitation@example.test";
+    await signUp(page, "switch-second-invitation-owner@example.test");
+    const first = await createCommunityWithApi(page, "First Invitation Garden", "First owner");
+    const second = await createCommunityWithApi(page, "Second Invitation Garden", "Second owner");
+    await signUp(member, email);
+    await joinWithApi(member, await inviteWithApi(page, first.id, email), "First member");
+    await member.goto(await inviteWithApi(page, second.id, email));
+    await member.getByLabel(/Your name here/).fill("Second member");
+    await member.getByRole("checkbox", { name: "I agree to these community guidelines." }).check();
+    await member.getByRole("button", { name: "Join community" }).click();
+    await expect(member.getByRole("heading", { name: "Community Setup", exact: true })).toBeVisible();
+    const hint = member.getByText("You’re now in Second Invitation Garden. Switch communities from its name at the top.", { exact: true });
+    await expect(hint).toHaveCount(0);
+    await skipSetup(member);
+    await expect(hint).toBeVisible();
+    await expect(communitySwitcherButton(member)).toHaveAccessibleName("Second Invitation Garden, switch community");
+    const homeUrl = member.url();
+    await signOut(member);
+    await expect(member.getByRole("button", { name: "Sign in", exact: true })).toBeVisible();
+    await expect(hint).toHaveCount(0);
+    await member.goto(homeUrl);
+    await signIn(member, email);
+    await expect(member).toHaveURL(homeUrl);
+    await expect(member.locator(".home-greeting")).toBeVisible();
+    await expect(hint).toHaveCount(0);
+  } finally {
+    await context.close();
+  }
+});
+
 test("an owner keeps Admin when switching between communities they own", async ({ page }) => {
   await signUp(page, "switcher-admin-owner@example.test");
   await createCommunity(page, "Admin First", "First owner");
   await goToYourCommunities(page);
   await createCommunity(page, "Admin Second", "Second owner");
   await expect(page).toHaveURL(/\/c\/admin-second\/admin\/members-and-invitations$/);
+  await expect(page.getByText("You’re now in Admin Second. Switch communities from its name at the top.", { exact: true })).toBeVisible();
   const menu = await openCommunitySwitcher(page);
   await expect(menu.getByRole("link", { name: "Admin Second", exact: true })).toHaveAttribute("aria-current", "true");
   await menu.getByRole("link", { name: "Admin First", exact: true }).click();
