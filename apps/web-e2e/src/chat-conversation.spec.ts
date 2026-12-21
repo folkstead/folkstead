@@ -429,7 +429,7 @@ test("tapping or holding a message on a 320px phone opens its actions once and k
     // The owner may also pin and remove, and the last row is still reachable on a short phone.
     await page.setViewportSize({ width: 320, height: 480 });
     await page.goto(`/c/${community.slug}/chat`);
-    const { sheet: owned } = await openMessageActions(page.getByRole("article").filter({ hasText: "a spade" }));
+    const { sheet: owned } = await openMessageActions(page.locator("#message-" + original.id));
     await waitForAnimations(owned);
     await expect(owned.locator(".sheet-rows button")).toHaveText(["Reply", "Edit", "Copy text", "Copy link", "Pin for everyone", "Remove"]);
     const remove = owned.getByRole("button", { name: "Remove", exact: true });
