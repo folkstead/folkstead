@@ -280,6 +280,8 @@ export function MeetupDetails({ community, initial, account, messageAction, onMo
         <MeetupFacts meetup={meetup} joinUrl={joinUrl} busy={refreshing || !!refreshError} />
         <div className="stack meetup-aside">
           {meetup.ownChangeNotice && <MeetupDetailChangeNotice notice={meetup.ownChangeNotice} answer={meetup.ownRsvp.answer} />}
+          {meetup.viewerIsOrganizer && !meetup.seriesId && meetup.canReschedule &&
+            <Tray label="Your reply"><p className="item-title">You’re hosting</p></Tray>}
           {meetup.canRsvp ? <Tray label="Your reply">
             <ReplyControl meetup={meetup} community={community} namesOn={namesOn} held={action.pending || moving} onBusy={setReplying}
               onDenied={denyAccess} onClosed={() => setClosed(true)}

@@ -69,7 +69,8 @@ for (const size of sizes) {
     expect(created.status()).toBeLessThan(300);
     const { id } = meetupWriteResultSchema.parse(await created.json());
     const meetupPath = `/c/${community.slug}/meetups/${id}`;
-    const attendee = page.getByRole("listitem").filter({ hasText: /You.*Going/ });
+    const attendee = page.getByRole("region", { name: "Who’s coming" }).getByRole("listitem")
+      .filter({ has: page.getByText("You", { exact: true }) });
 
     await page.goto(meetupPath);
     await page.getByRole("button", { name: "Yes", exact: true }).click();
@@ -94,6 +95,15 @@ for (const size of sizes) {
     const hidden = meetupDetailSchema.parse(await (await page.request.get(`${base}/meetups/${id}`)).json());
     expect(hidden.counts.yes).toBe(1);
     expect(hidden.attendees).toEqual([]);
+
+    await page.getByRole("button", { name: "Change", exact: true }).click();
+    const change = page.getByRole("dialog", { name: "Change Your Reply" });
+    await change.getByRole("button", { name: "Maybe", exact: true }).click();
+    await expect(page.getByText("You said maybe", { exact: true })).toBeVisible();
+    await expect(attendee).toHaveCount(0);
+    const changed = meetupDetailSchema.parse(await (await owner.request.get(`${base}/meetups/${id}`)).json());
+    expect(changed.counts.maybe).toBe(1);
+    expect(changed.attendees).toEqual([]);
 
     await page.goto(`/c/${community.slug}/profile#privacy`);
     await shown.click();

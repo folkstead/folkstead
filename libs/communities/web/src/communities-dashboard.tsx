@@ -54,7 +54,7 @@ function WeekAgenda({ data, replies, listed, actions }: {
   replies: boolean;
   /** The server's page size excludes answers kept for this visit. */
   listed: number;
-  actions: (row: DashboardMeetup) => React.ReactNode;
+  actions: (row: DashboardMeetup, agenda?: boolean) => React.ReactNode;
 }) {
   if (replies) {
     const total = weekTotals(data).needsReply;
@@ -71,7 +71,11 @@ function WeekAgenda({ data, replies, listed, actions }: {
   const { meetups, cut } = mergeWeek(data);
   if (meetups.length === 0) return <EmptyState title="No upcoming meetups" headingLevel={3}>Meetups from all your communities show here.</EmptyState>;
   return <>
-    <Agenda rows={meetups.map(agendaRow)} />
+    <Agenda rows={meetups.map((entry) => {
+      const row = agendaRow(entry);
+      const chipAction = !entry.needsReply && entry.meetup.reply?.canRsvp && (actions(entry.meetup, true) ?? row.chip);
+      return chipAction ? { ...row, chip: undefined, chipAction } : row;
+    })} />
     {cut && <p className="hint dashboard-cut">This list ends here. Open a community to see its later meetups.</p>}
   </>;
 }
@@ -221,7 +225,7 @@ export function CommunitiesDashboardPage({ accountId, reply }: { accountId: stri
   const data = loadedData(load);
   const refreshing = load.status === "refreshing";
   const view = chosenView === "unread" && !phone ? "agenda" : chosenView;
-  const Control = useOnDemand(view === "needs-reply" && data ? reply : undefined, data);
+  const Control = useOnDemand(view !== "unread" && data ? reply : undefined, data);
   const agenda = data && view === "needs-reply"
     ? { ...data, needsReply: rows(data.needsReply), needsReplyTotal: weekTotals(data).needsReply }
     : data;
@@ -258,7 +262,7 @@ export function CommunitiesDashboardPage({ accountId, reply }: { accountId: stri
         <ViewSwitch view={view} data={data} phone={phone} onChange={setView} />
         {view !== "unread" && <section className="dashboard-week" aria-label="Your Week" aria-busy={refreshing || undefined} aria-hidden={holding || undefined}>
           {data && agenda ? <WeekAgenda data={agenda} replies={view === "needs-reply"} listed={data.needsReply.length}
-            actions={(row) => actions(row, Control, load.status !== "ready", () => void refresh(), denied)} />
+            actions={(row, agenda) => actions(row, Control, load.status !== "ready", () => void refresh(), denied, agenda)} />
             : <AgendaSkeleton label="Loading your week" count={skeletonCount("your-week", undefined, dashboardMeetupLimit)} />}
         </section>}
         {view !== "needs-reply" || !phone ? <div aria-hidden={holding || undefined}><UnreadSection data={data} busy={refreshing} /></div> : null}

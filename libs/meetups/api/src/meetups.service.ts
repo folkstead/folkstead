@@ -329,8 +329,8 @@ export class MeetupsService {
   dashboard(tx: Transaction, members: readonly AreaMember[], sessionId: string): Required<Pick<CommunitiesDashboard, "upcoming" | "upcomingTotal" | "needsReply" | "needsReplyTotal">> {
     const now = new Date();
     const select = this.dashboardRows(tx, members, now, sessionId);
-    const upcoming = select(upcomingConfirmed(now), false);
-    const needsReply = select(upcomingNeedsReply(now, membership.id), true);
+    const upcoming = select(upcomingConfirmed(now));
+    const needsReply = select(upcomingNeedsReply(now, membership.id));
     return { upcoming: upcoming.rows, upcomingTotal: upcoming.total, needsReply: needsReply.rows, needsReplyTotal: needsReply.total };
   }
 
@@ -339,10 +339,11 @@ export class MeetupsService {
     const namesOn = new Set(members.filter((member) => featureEnabled(member.community, "attendee-names")).map(({ id }) => id));
     // An organizer is a membership of one community, so a block in one community never reaches another.
     const blocked = members.flatMap(({ id, communityId }) => [...this.blocks.blockedWith(tx, communityId, id)]);
-    return (eligibility: SQL | undefined, proposals: boolean) => {
+    return (eligibility: SQL | undefined) => {
       const found = tx.select({
         total: sql`count(*) over ()`.mapWith(Number), organizerId: meetup.organizerId, memberId: membership.id, startAt: meetup.startAt,
-        mode: meetup.mode, proposalRevision: meetup.proposalRevision, replyVersion: meetupRsvp.version,
+        mode: meetup.mode, status: meetup.status, seriesId: meetup.seriesId,
+        proposalRevision: meetup.proposalRevision, replyVersion: meetupRsvp.version,
         row: { id: meetup.id, title: meetup.title, durationMinutes: meetup.durationMinutes, ownAnswer: meetupRsvp.answer, ...dashboardCommunityColumns },
       }).from(membership)
         .innerJoin(community, eq(community.id, membership.communityId))
@@ -356,8 +357,9 @@ export class MeetupsService {
         .orderBy(asc(meetup.startAt), asc(meetup.id)).limit(dashboardMeetupLimit).all();
       return {
         total: found[0]?.total ?? 0,
-        rows: found.map(({ organizerId, memberId, startAt, row, mode, proposalRevision, replyVersion }) => ({
-          ...(proposals && { reply: { claim: replyClaim(sessionId, memberId), mode, proposalRevision, replyVersion: replyVersion ?? 0, canRsvp: true, namesOn: namesOn.has(memberId) } }),
+        rows: found.map(({ organizerId, memberId, startAt, row, mode, status, seriesId, proposalRevision, replyVersion }) => ({
+          ...(canReplyToMeetup({ organizerId, startAt, status, seriesId }, memberId, now) &&
+            { reply: { claim: replyClaim(sessionId, memberId), mode, proposalRevision, replyVersion: replyVersion ?? 0, canRsvp: true, namesOn: namesOn.has(memberId) } }),
           ...projectDashboardCommunity(row), startAt: startAt.toISOString(),
           ...(organizerId === memberId ? { viewerIsOrganizer: true as const } : {}),
         })),
@@ -365,10 +367,10 @@ export class MeetupsService {
     };
   }
 
-  /** Check the same proposal, membership, block and series filters even after answering or falling outside the first page. */
+  /** Check scope and eligibility even after answering or falling outside the first page. */
   private dashboardRow(tx: Transaction, actor: AreaMember, id: string, scope: { sessionId: string; claim: string }, now: Date) {
     const select = this.dashboardRows(tx, [actor], now, scope.sessionId);
-    const row = scope.claim === replyClaim(scope.sessionId, actor.id) && select(and(eq(meetup.id, id), dashboardProposal(now, actor.id)), true).rows[0];
+    const row = scope.claim === replyClaim(scope.sessionId, actor.id) && select(eq(meetup.id, id)).rows[0];
     if (!row || !row.reply) throw new NotFoundException({ code: "MEETUP_NOT_FOUND" });
     return { ...row, reply: row.reply };
   }
