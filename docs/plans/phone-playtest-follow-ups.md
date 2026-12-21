@@ -699,9 +699,13 @@ A No reply starts unnamed. Unanswered invitations stay unnamed.
 **Changes for members** Keep Slice 12’s one-tap No. Before answering,
 explain that No saves without a name and sharing is optional. After saving
 No, offer **Show my name to the organizer** alongside the optional reasons
-and in **Change**. Identify the organizer by their community name. Explain
+and in **Change** for eligible No replies. Explain in Change when someone
+needs to remove an older reply and answer again before they can share.
+The organizer cannot share a name with themselves. Identify the organizer by
+the name they use in the community. Explain
 that only this organizer will see the member’s name on this reply and
-that reason totals can let someone guess a reason in a small group.
+that reason totals can let someone guess a reason in a small group. Keep
+this warning beside the reasons while the member is sharing their name.
 
 Sharing takes a separate, explicit action. Show the saved choice and
 offer **Hide my name** without changing the answer or reason. Skipping,
@@ -725,10 +729,11 @@ unwithdrawn choice for the same reply and organizer.
 
 Store affirmative consent on the current No reply, scoped to the
 community, responding membership, Meetup date, proposal revision and
-organizer membership. Existing replies and writes from older clients
-carry no consent. Keep legacy replies unnamed. A member can remove a legacy No and submit a
-new No to make a fresh choice. Editing a reason alone preserves the
-same reply’s saved choice. Changing away from No or removing the reply
+organizer membership. Record whether the choice was available when the No was first saved.
+Reject sharing on legacy replies without that record. Writes from older
+clients that omit the choice clear any consent, including reason edits.
+Keep legacy replies unnamed. A member can remove a legacy No and submit a
+new No to make a fresh choice. A current client can preserve the saved choice when editing only a reason. Changing away from No or removing the reply
 clears it. A later No starts unnamed. Never carry consent to a new
 proposal, another series date or a replacement organizer.
 
