@@ -38,8 +38,6 @@ test("creation keeps the current action visible and accepts the default theme", 
   const guidelines = page.getByLabel(/Community guidelines/);
   await expect(guidelines).toBeFocused();
   await expect(page.getByRole("status").filter({ hasText: "1 field needs attention" })).toBeVisible();
-  await page.getByRole("button", { name: "Start from suggested guidelines" }).click();
-  await expect(guidelines).not.toHaveValue("");
   await guidelines.fill("Ask permission before sharing anyone's story.");
   await page.getByRole("button", { name: "Back", exact: true }).click();
   await next.click();

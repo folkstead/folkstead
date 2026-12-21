@@ -178,6 +178,22 @@ it("reports a blank community name in plain words", async () => {
   expect(container.querySelector('[role="status"]')?.textContent).toBe("3 fields need attention");
 });
 
+it("offers editable suggested guidelines without replacing a draft", async () => {
+  mockApi(() => new Response(null, { status: 404 }));
+  await visit("/communities/new");
+  await fillDetailsAndChooseTheme();
+  await interact(() => button("Continue")?.click());
+  const guidelines = element("[name=guidelines]", HTMLTextAreaElement);
+  await interact(() => button("Start from suggested guidelines")?.click());
+  expect(guidelines.value).not.toBe("");
+  expect(document.activeElement).toBe(guidelines);
+  await interact(() => write("[name=guidelines]", first.guidelines));
+  expect(button("Start from suggested guidelines")?.disabled).toBe(true);
+  await interact(() => button("Back")?.click());
+  await interact(() => button("Continue")?.click());
+  expect(element("[name=guidelines]", HTMLTextAreaElement).value).toBe(first.guidelines);
+});
+
 it("keeps a creation draft and blocks duplicate submissions while a request is pending", async () => {
   const response = Promise.withResolvers<Response>();
   const fetcher = mockApi((path) => {
