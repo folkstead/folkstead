@@ -42,9 +42,20 @@ afterEach(() => {
 });
 
 function button(label: string) {
+  if (label.startsWith("Save ")) {
+    const submit = container.querySelector<HTMLButtonElement>(`form[aria-label="${label.slice(5)}"] button[type=submit]`);
+    if (!submit) throw new Error("Missing save for " + label);
+    return submit;
+  }
   const control = [...container.querySelectorAll("button")].find((element) => element.textContent === label);
   if (!control) throw new Error("Missing button " + label);
   return control;
+}
+
+function audience(name: string, value?: string) {
+  const radio = container.querySelector<HTMLInputElement>(`form[aria-label="${name}"] input[type=radio]${value ? '[value="' + value + '"]' : ":checked"}`);
+  if (!radio) throw new Error("Missing audience");
+  return radio;
 }
 
 function select(label: string) {
@@ -82,15 +93,15 @@ it("keeps a leap-day draft after a conflict and asks for fresh sharing consent b
   }));
   act(() => root.render(<ProfileDateEditor community={community} initial={selfProfile} />));
   expect([...container.querySelectorAll("h1, h2, h3")].map((heading) => [heading.tagName, heading.textContent])).toEqual([
-    ["H1", "Edit Profile"], ["H2", "Profile Photo"], ["H2", "Celebrations"], ["H3", "Personal dates"],
+    ["H1", "Edit Profile"], ["H2", "Celebrations"], ["H3", "Personal dates"],
   ]);
-  const sharing = select("Who can see Birthday?");
-  expect(sharing.value).toBe("community");
+  act(() => container.querySelector<HTMLButtonElement>(".profile-toggle")?.click());
+  expect(audience("Birthday").value).toBe("community");
   choose(select("Birthday month"), "02");
   choose(select("Birthday day"), "29");
-  expect(sharing.value).toBe("only-me");
-  choose(sharing, "community");
-  expect(sharing.value).toBe("community");
+  expect(audience("Birthday").value).toBe("only-me");
+  act(() => audience("Birthday", "community").click());
+  expect(audience("Birthday").value).toBe("community");
 
   await click("Save Birthday");
   expect(container.querySelector('[role="alert"]')?.textContent).toMatch(/refresh/i);
@@ -103,7 +114,7 @@ it("keeps a leap-day draft after a conflict and asks for fresh sharing consent b
   act(() => button("Use latest version with my draft").click());
   expect(select("Birthday month").value).toBe("02");
   expect(select("Birthday day").value).toBe("29");
-  expect(sharing.value).toBe("only-me");
+  expect(audience("Birthday").value).toBe("only-me");
 
   await click("Save Birthday");
   expect(requests).toEqual([
@@ -153,7 +164,7 @@ it("deletes a member's saved date from an archived field and refreshes the list"
   expect(container.textContent).not.toContain("January 1");
 });
 
-it("keeps the saved date read-only until a failed post-save refresh is retried", async () => {
+it("blocks another write until a failed post-save refresh is retried", async () => {
   let readCount = 0;
   const fetcher = vi.fn<typeof fetch>((_path, init) => {
     if (init?.method === "PUT") return Promise.resolve(new Response(null, { status: 204 }));
@@ -169,8 +180,8 @@ it("keeps the saved date read-only until a failed post-save refresh is retried",
   await click("Save Birthday");
   expect(button("Save Birthday").disabled).toBe(true);
   expect(select("Birthday day").value).toBe("02");
-  expect(select("Birthday month").disabled).toBe(true);
-  expect(select("Birthday day").disabled).toBe(true);
+  expect(select("Birthday month").disabled).toBe(false);
+  expect(select("Birthday day").disabled).toBe(false);
   expect(button("Refresh").disabled).toBe(false);
   expect(container.querySelector('[role="alert"]')?.textContent).toMatch(/saved/i);
 
@@ -375,7 +386,7 @@ it("defaults the phone country to the browser region, validates, and saves E.164
   expect(requests).toEqual([]);
 
   typeInto("Phone", "020 7946 0958");
-  choose(select("Who can see Phone?"), "community");
+  act(() => audience("Phone", "community").click());
   await click("Save Phone");
   expect(requests).toEqual([{ expectedRevision: 1, expectedVersion: 0, value: "+442079460958", shared: true, recipientIds: [] }]);
 
@@ -383,10 +394,10 @@ it("defaults the phone country to the browser region, validates, and saves E.164
   await click("Save Email");
   expect(container.textContent).toContain("Enter a valid email address.");
   typeInto("Email", " Rae@Example.COM ");
-  choose(select("Who can see Email?"), "selected");
-  expect(select("Who can see Email?").value).toBe("selected");
+  act(() => audience("Email", "selected").click());
+  expect(audience("Email").value).toBe("selected");
   typeInto("Email", "rae@example.com");
-  expect(select("Who can see Email?").value).toBe("only-me");
+  expect(audience("Email").value).toBe("only-me");
 });
 
 it("reopens a saved phone number on its own country and lists saved contact details when a field is archived", async () => {
@@ -436,7 +447,8 @@ it("prompts for missing required fields, labels each required field, and drops t
   const prompt = container.querySelector('[aria-label="Required profile fields"]');
   expect(prompt?.textContent).toContain("Phone");
   expect(prompt?.textContent).not.toContain("Email");
-  expect(prompt?.querySelector("button")).toBeNull();
+  act(() => button("Add Phone").click());
+  expect(document.activeElement?.getAttribute("aria-expanded")).toBe("true");
   expect(container.querySelector("form[aria-label='Phone']")?.textContent).toContain("Required. Include a country code.");
   expect(container.querySelector("form[aria-label='Email']")?.textContent).not.toContain("Required");
   act(() => root.render(<ProfileDateEditor community={community} initial={{ ...profile, fields: [{ ...required, value: "+14155550106" }, optional] }} />));

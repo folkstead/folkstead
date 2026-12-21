@@ -1,14 +1,18 @@
-import { Fragment, useContext, useState } from "react";
+import { useContext, useState } from "react";
 import type { ReactNode } from "react";
 import type { CountryCode } from "libphonenumber-js/min";
 import type { Community } from "@folkstead/contracts/community";
 import {
-  allowsCommunityMembers, allowsSelectedMembers, formatProfilePhone, isProfileDateValue, normalizeProfileEmail, normalizeProfilePhone,
+  allowsSelectedMembers, formatProfilePhone, isProfileDateValue, normalizeProfileEmail, normalizeProfilePhone,
   profileEmailMessage, profileLinkDomain, profilePhoneMessage, selfProfileDatesSchema,
 } from "#profile-dates/contracts";
 import type { SelfProfileDates } from "#profile-dates/contracts";
 import { Button, Field, InlineError, PageHeader, SectionHeading } from "@folkstead/ui/controls";
 import { accessDenied, api, apiAction, ApiError, communityPath, jsonPost, NoticeContext, PageUnavailable, urls, useAction } from "#platform/web";
+import { Icon } from "@folkstead/ui/icons";
+import { usePhone } from "@folkstead/ui/media-query";
+import { Sheet } from "@folkstead/ui/sheet";
+import { PageSampleContext } from "@folkstead/ui/page-title";
 import { ProfilePhotoEditor } from "./profile-photo-editor";
 import { ProfileDateLayout, ProfileDateValue } from "./member-profile-layout";
 import { ProfileChoiceField, sameChoices, savedChoice } from "./profile-choice-field";
@@ -18,7 +22,9 @@ import { PhoneInput, phoneInputFor } from "./profile-phone-input";
 import { missingRequired, RequiredPrompt, requiredHint } from "./required-profile";
 import { ProfileValueField, savedValue } from "./profile-text-field";
 import type { ValueDraft, ValueEntry } from "./profile-text-field";
-import { describeRecipients, RecipientPicker, useMemberDirectory } from "./recipient-picker";
+import { ProfileFieldRow } from "./profile-field-row";
+import type { Audience, RowState } from "./profile-field-row";
+import { RecipientPicker, useMemberDirectory } from "./recipient-picker";
 import type { Recipient } from "./recipient-picker";
 
 type ProfileDateEditorProps = {
@@ -29,17 +35,44 @@ type ProfileDateEditorProps = {
   onPhotoChanged?: () => void | Promise<void>;
   /** Another feature's settings panel, shown after the profile fields. */
   settings?: ReactNode;
+  navigation?: (dirty: boolean) => ReactNode;
 };
 
 type ActiveField = Extract<SelfProfileDates["fields"][number], { type: "date" | "phone" | "email" }>;
 type SavedDetail = SelfProfileDates["inactiveEntries"][number];
-type Audience = "only-me" | "selected" | "community";
 type DateDraft = {
   revision: number; version: number; baseValue: string; value: string; audience: Audience; recipients: Recipient[];
   /** Phone only: the country the number is typed in. */
   country: CountryCode | undefined;
+  baseCountry: CountryCode | undefined;
 };
-const valueNouns = { date: "date", phone: "phone number", email: "email address" } as const;
+
+type WriteBody = { expectedRevision: number; expectedVersion: number } & (
+  | { shared: boolean; optionIds: string[] }
+  | { shared: boolean; value: string; recipientIds?: string[] }
+  | { shared?: never }
+);
+type SaveResult = {
+  id: string;
+  message: string;
+  draft: DateDraft | ChoiceDraft | ValueDraft | undefined;
+  unconfirmed?: WriteBody;
+};
+
+// A lost response is only resolved by the intended result at the next version, never by replaying the write.
+function matchesWrite(data: SelfProfileDates, id: string, body: WriteBody) {
+  if (data.revision !== body.expectedRevision) return false;
+  const field = data.fields.find((item) => item.id === id);
+  if (!field) return body.shared === undefined && !data.inactiveEntries.some((item) => item.id === id);
+  if (field.version !== body.expectedVersion + 1 || field.shared !== (body.shared ?? false)) return false;
+  if (field.type === "choice") {
+    return body.shared === undefined ? field.selectedOptionIds.length === 0
+      : "optionIds" in body && sameChoices(field.selectedOptionIds, body.optionIds);
+  }
+  if ("optionIds" in body || field.value !== ("value" in body ? body.value : null)) return false;
+  const recipients = "recipients" in field ? field.recipients.map(({ membershipId }) => membershipId) : [];
+  return sameChoices(recipients, "recipientIds" in body ? body.recipientIds : []);
+}
 
 function SavedValue({ field }: { field: Extract<SavedDetail, { type: "date" | "phone" | "email" }> }) {
   return field.type === "date" ? <ProfileDateValue format={field.format} value={field.value} />
@@ -62,7 +95,11 @@ export function ProfileDateEditor(props: ProfileDateEditorProps) {
   return <MemberDateEditor key={props.community.id + "/" + props.initial.membershipId} {...props} />;
 }
 
-function MemberDateEditor({ community, initial, onAccessDenied, onPhotoChanged, settings }: ProfileDateEditorProps) {
+function MemberDateEditor({ community, initial, onAccessDenied, onPhotoChanged, settings, navigation }: ProfileDateEditorProps) {
+  const sample = useContext(PageSampleContext);
+  const phone = usePhone();
+  const [actionsOpen, setActionsOpen] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
   const path = communityPath(community.id) + "/profile-dates/me";
   const [snapshot, setSnapshot] = useState<{ base: SelfProfileDates; data: SelfProfileDates }>();
   const profile = snapshot?.base === initial ? snapshot.data : initial;
@@ -70,15 +107,23 @@ function MemberDateEditor({ community, initial, onAccessDenied, onPhotoChanged, 
   const [choiceDrafts, setChoiceDrafts] = useState<Record<string, ChoiceDraft>>({});
   const [valueDrafts, setValueDrafts] = useState<Record<string, ValueDraft>>({});
   const [mutation, setMutation] = useState<{ id: string; method: "PUT" | "DELETE" }>();
-  const [saved, setSaved] = useState<{ id: string; message: string }>();
+  const [result, setResult] = useState<SaveResult>();
   const [needsRefresh, setNeedsRefresh] = useState(false);
   const [unavailable, setUnavailable] = useState(false);
   const [recipientsMessage, setRecipientsMessage] = useState<{ id: string; message: string }>();
   const [copyFallback, setCopyFallback] = useState("");
-  const { directory, load: loadDirectory } = useMemberDirectory(community.id);
+  const { directory, load: loadDirectory } = useMemberDirectory(community.id, initial.membershipId);
+  const [open, setOpen] = useState<string[]>([]);
+  const [savingConsent, setSavingConsent] = useState(false);
+  const [checkConsent, setCheckConsent] = useState(false);
   const action = useAction();
   const notice = useContext(NoticeContext);
   const fields = new Map(profile.fields.map((field) => [field.id, field]));
+
+  function expand(id: string, expanded: boolean, focus = false) {
+    setOpen((ids) => expanded ? [...ids.filter((key) => key !== id), id] : ids.filter((key) => key !== id));
+    if (focus) document.getElementById("toggle-" + id)?.focus();
+  }
 
   function removeDraft(id: string) {
     const without = <T,>(current: Record<string, T>) => {
@@ -93,6 +138,7 @@ function MemberDateEditor({ community, initial, onAccessDenied, onPhotoChanged, 
 
   async function loseAccess() {
     setUnavailable(true);
+    setResult(undefined);
     setDrafts({});
     setChoiceDrafts({});
     setValueDrafts({});
@@ -108,9 +154,13 @@ function MemberDateEditor({ community, initial, onAccessDenied, onPhotoChanged, 
     return false;
   }
 
-  async function refresh(isCurrent: () => boolean, committed = saved) {
+  function draftFor(id: string) {
+    return drafts[id] ?? choiceDrafts[id] ?? valueDrafts[id];
+  }
+
+  async function refresh(isCurrent: () => boolean, attempt = result) {
     try {
-      const data = await api(path, selfProfileDatesSchema);
+      const data = await api(path, selfProfileDatesSchema, { cache: "no-store" });
       if (!isCurrent()) return;
       if (data.membershipId !== initial.membershipId) {
         await loseAccess();
@@ -118,24 +168,30 @@ function MemberDateEditor({ community, initial, onAccessDenied, onPhotoChanged, 
       }
       setSnapshot({ base: initial, data });
       setNeedsRefresh(false);
-      if (committed) {
-        removeDraft(committed.id);
-        setSaved(undefined);
-        notice(committed.message);
+      setCheckConsent(false);
+      setMutation(undefined);
+      setResult(undefined);
+      if (attempt && (!attempt.unconfirmed || matchesWrite(data, attempt.id, attempt.unconfirmed))) {
+        if (draftFor(attempt.id) === attempt.draft) {
+          removeDraft(attempt.id);
+          expand(attempt.id, false, true);
+        }
+        notice(attempt.message);
       }
     } catch (error) {
       if (!isCurrent() || await handleAccessDenied(error)) return;
       setNeedsRefresh(true);
       action.setStatus({
-        message: committed ? "Your change was saved. Refresh to see the latest details."
+        message: attempt && !attempt.unconfirmed ? "Your change was saved. Refresh to see the latest details."
           : "We couldn’t refresh your profile. Please try again.",
         fields: {},
       });
     }
   }
 
-  function write(id: string, method: "PUT" | "DELETE", body: object, message: string) {
-    if (needsRefresh || action.pending) return;
+  function write(id: string, method: "PUT" | "DELETE", body: WriteBody, message: string) {
+    if (needsRefresh || action.pending || savingConsent) return;
+    const attempt = { id, message, draft: draftFor(id) };
     setMutation({ id, method });
     void action.run(async (isCurrent) => {
       try {
@@ -162,15 +218,19 @@ function MemberDateEditor({ community, initial, onAccessDenied, onPhotoChanged, 
         }
         if (!(error instanceof ApiError) || error.status >= 500) {
           setNeedsRefresh(true);
+          setResult({ ...attempt, unconfirmed: body });
           action.setStatus({ message: "We couldn’t confirm the change. Refresh before trying again.", fields: {} });
+          return;
+        }
+        if (Object.keys(error.fieldErrors).length === 0) {
+          action.setStatus({ message: "This change was rejected. Nothing was saved. Review your edits and try again.", fields: {} });
           return;
         }
         throw error;
       }
       if (isCurrent()) {
-        const committed = { id, message };
-        setSaved(committed);
-        await refresh(isCurrent, committed);
+        setResult(attempt);
+        await refresh(isCurrent, attempt);
       }
     });
   }
@@ -186,10 +246,41 @@ function MemberDateEditor({ community, initial, onAccessDenied, onPhotoChanged, 
     }
   }
 
+  function refreshProfile() {
+    if (action.pending || savingConsent) return;
+    if (directory.status !== "idle") void loadDirectory();
+    if (!needsRefresh) setMutation(undefined);
+    setRefreshing(true);
+    void action.run((isCurrent) => refresh(isCurrent)).finally(() => setRefreshing(false));
+  }
+
+  function rowState(field: SelfProfileDates["fields"][number], draft: { version: number; revision: number }): RowState {
+    const current = mutation?.id === field.id;
+    const policyChanged = draft.revision !== profile.revision;
+    const busy = action.pending || savingConsent;
+    return {
+      expanded: sample || open.includes(field.id), busy, needsRefresh, policyChanged, stale: policyChanged || draft.version !== field.version,
+      pending: current && action.pending && !refreshing ? mutation.method : undefined,
+      error: current ? action.status.fields.optionIds?.[0] ?? (action.status.message || undefined) : undefined,
+      refreshing, onRefresh: needsRefresh && current ? refreshProfile : undefined,
+      onToggle: () => expand(field.id, !open.includes(field.id)),
+      onDiscard: () => {
+        removeDraft(field.id);
+        if (current) {
+          setMutation(undefined);
+          if (!needsRefresh) action.setStatus({ message: "", fields: {} });
+        }
+        if (recipientsMessage?.id === field.id) setRecipientsMessage(undefined);
+        expand(field.id, false, true);
+        notice("Edits discarded.");
+      },
+      onClear: () => write(field.id, "DELETE", { expectedRevision: profile.revision, expectedVersion: field.version }, field.name + " cleared."),
+    };
+  }
+
   function showChoice(field: ChoiceEntry) {
     const base = savedChoice(field, profile.revision);
     const draft = choiceDrafts[field.id] ?? base;
-    const stale = draft.revision !== base.revision || draft.version !== base.version;
     const isCurrentField = mutation?.id === field.id;
     const change = (next: ChoiceDraft) => {
       if (next.revision === base.revision && next.version === base.version && sameChoices(next.optionIds, base.optionIds)
@@ -201,35 +292,27 @@ function MemberDateEditor({ community, initial, onAccessDenied, onPhotoChanged, 
       if (isCurrentField && action.status.message && !needsRefresh) action.setStatus({ message: "", fields: {} });
     };
     const optionIds = field.options.map(({ id }) => id).filter((id) => draft.optionIds.includes(id));
-    return <ProfileChoiceField key={field.id} field={field} communityName={community.name} draft={draft} base={base} stale={stale}
-      blocked={needsRefresh || action.pending || stale} busy={needsRefresh || action.pending}
-      pending={action.pending && isCurrentField ? mutation.method : undefined}
-      error={isCurrentField && action.status.fields.optionIds?.[0] ? <InlineError>{action.status.fields.optionIds[0]}</InlineError>
-        : isCurrentField && action.status.message ? <InlineError>{action.status.message}</InlineError> : null}
+    return <ProfileChoiceField key={field.id} field={field} draft={draft} base={base} row={rowState(field, draft)}
       onChange={change}
       onSave={() => write(field.id, "PUT", {
         expectedRevision: draft.revision, expectedVersion: draft.version, optionIds, shared: draft.confirmed,
-      }, field.name + (draft.confirmed ? " saved and shown on your profile." : " saved as a draft."))}
-      onClear={() => write(field.id, "DELETE", { expectedRevision: profile.revision, expectedVersion: field.version }, field.name + " cleared.")} />;
+      }, field.name + (draft.confirmed ? " saved and shown on your profile." : " saved as a draft."))} />;
   }
 
   function showValue(field: ValueEntry) {
     const base = savedValue(field, profile.revision);
     const draft = valueDrafts[field.id] ?? base;
-    const stale = draft.revision !== base.revision || draft.version !== base.version;
     const isCurrentField = mutation?.id === field.id;
-    const error = isCurrentField ? action.status.fields.value?.[0] ?? (action.status.message || undefined) : undefined;
+    const error = isCurrentField ? action.status.fields.value?.[0] : undefined;
     const change = (next: ValueDraft) => {
       if (next.revision === base.revision && next.version === base.version && next.value === base.value && next.confirmed === base.confirmed) {
         removeDraft(field.id);
       } else {
         setValueDrafts((current) => ({ ...current, [field.id]: next }));
       }
-      if (isCurrentField && error && !needsRefresh) action.setStatus({ message: "", fields: {} });
+      if (isCurrentField && (error || action.status.message) && !needsRefresh) action.setStatus({ message: "", fields: {} });
     };
-    return <ProfileValueField key={field.id} field={field} communityName={community.name} draft={draft} base={base} stale={stale}
-      blocked={needsRefresh || action.pending || stale} busy={needsRefresh || action.pending}
-      pending={action.pending && isCurrentField ? mutation.method : undefined} error={error}
+    return <ProfileValueField key={field.id} field={field} draft={draft} base={base} row={rowState(field, draft)} error={error}
       onChange={change}
       onInvalid={(message) => {
         setMutation({ id: field.id, method: "PUT" });
@@ -237,28 +320,23 @@ function MemberDateEditor({ community, initial, onAccessDenied, onPhotoChanged, 
       }}
       onSave={(value) => write(field.id, "PUT", {
         expectedRevision: draft.revision, expectedVersion: draft.version, value, shared: draft.confirmed,
-      }, field.name + (draft.confirmed ? " saved and shown on your profile." : " saved as a draft."))}
-      onClear={() => write(field.id, "DELETE", { expectedRevision: profile.revision, expectedVersion: field.version }, field.name + " cleared.")} />;
+      }, field.name + (draft.confirmed ? " saved and shown on your profile." : " saved as a draft."))} />;
   }
 
   function showField(field: ActiveField) {
     const phoneBase = field.type === "phone" ? phoneInputFor(field.value) : undefined;
     const baseValue = phoneBase?.text ?? field.value ?? "";
     const baseAudience = savedAudience(field);
-    const noun = valueNouns[field.type];
     const base: DateDraft = {
       revision: profile.revision, version: field.version, baseValue, value: baseValue, audience: baseAudience,
-      recipients: field.recipients, country: phoneBase?.country,
+      recipients: field.recipients, baseCountry: phoneBase?.country, country: phoneBase?.country,
     };
     const draft = drafts[field.id] ?? base;
-    const canCommunity = allowsCommunityMembers(field.sharing);
-    const canSelect = allowsSelectedMembers(field.sharing);
-    const stale = draft.revision !== base.revision || draft.version !== base.version;
-    const audience: Audience = stale ? baseAudience : draft.audience;
+    const row = rowState(field, draft);
+    const audience = draft.audience;
     const dirty = draft.value !== baseValue || draft.country !== base.country || audience !== baseAudience
       || (audience === "selected" && !sameIds(draft.recipients, field.recipients));
-    const blocked = needsRefresh || action.pending || stale;
-    const inputsDisabled = action.pending || saved?.id === field.id;
+    const inputsDisabled = row.busy;
     const isCurrentField = mutation?.id === field.id;
     const error = isCurrentField ? action.status.fields.value?.[0] : undefined;
     const [month = "", day = ""] = draft.value.split("-");
@@ -281,16 +359,21 @@ function MemberDateEditor({ community, initial, onAccessDenied, onPhotoChanged, 
     const helpId = "date-help-" + field.id;
     const errorId = "date-error-" + field.id;
     const dateError = { "aria-invalid": error ? true : undefined, "aria-describedby": error ? errorId : undefined };
-    const summary = audience === "community"
-      ? "Every signed-in, active member of " + community.name + " can see this " + noun + "."
-      : audience === "selected" ? describeRecipients(draft.recipients) : "Only you can see this " + noun + ".";
-    const unsavedAudience = !stale && Boolean(field.value)
-      && (audience !== baseAudience || (audience === "selected" && !sameIds(draft.recipients, field.recipients)));
-
-    return <form key={field.id} aria-label={field.name} className="form-stack profile-field" noValidate data-release-editing={dirty || (action.pending && isCurrentField) || undefined}
-      onSubmit={(event) => {
-        event.preventDefault();
-        if (blocked || !dirty || !complete) return;
+    return <ProfileFieldRow key={field.id} field={field} row={row} dirty={dirty} complete={complete}
+      invalid={!!error || recipientsMessage?.id === field.id}
+      chat={profile.celebration?.fieldId === field.id ? profile.celebration.consent : undefined}
+      audience={audience} recipients={draft.recipients} onAudience={(next) => change({ ...draft, audience: next })}
+      picker={<RecipientPicker fieldName={field.name} communitySlug={community.slug}
+        selected={draft.recipients} directory={directory} onLoad={() => void loadDirectory()}
+        disabled={row.busy || !complete} onChange={(recipients) => change({ ...draft, recipients })} />}
+      onKeep={() => {
+        const edited = draft.value !== draft.baseValue || draft.country !== draft.baseCountry;
+        // A refreshed grant is retained only if neither device removed it. Always reconfirm sharing.
+        const recipients = base.recipients.filter(({ membershipId }) => draft.recipients.some((r) => r.membershipId === membershipId));
+        change({ ...base, value: edited ? draft.value : base.value, country: edited ? draft.country : base.country,
+          audience: "only-me", recipients });
+      }}
+      onSave={() => {
         const value = field.type === "phone" ? normalizeProfilePhone(draft.value, draft.country)
           : field.type === "email" ? normalizeProfileEmail(draft.value)
             : isProfileDateValue(field.format, draft.value) ? draft.value : null;
@@ -336,119 +419,82 @@ function MemberDateEditor({ community, initial, onAccessDenied, onPhotoChanged, 
           type: "date", value: draft.value, disabled: inputsDisabled,
           onChange: (event) => changeDate(event.target.value),
         }} />}
-      <div className="profile-visibility">
-        {canCommunity || canSelect ? <Field as="select" label={`Who can see ${field.name}?`} hint={summary} controlProps={{
-          value: audience, disabled: blocked || !complete,
-          onChange: (event) => {
-            const next = event.target.value;
-            change({ ...draft, audience: next === "community" ? "community" : next === "selected" ? "selected" : "only-me" });
-          },
-          children: <>
-            <option value="only-me">Only Me</option>
-            {canSelect && <option value="selected">Selected Members</option>}
-            {canCommunity && <option value="community">Community Members</option>}
-          </>,
-        }} /> : <div className="stack-tight">
-          <p className="profile-label">Who can see {field.name}?</p>
-          <p className="hint">Only Me</p>
-          <p className="hint">{summary}</p>
-        </div>}
-        {audience === "selected" && <RecipientPicker fieldName={field.name} communitySlug={community.slug}
-          selected={draft.recipients} directory={directory} onLoad={() => void loadDirectory()}
-          disabled={blocked || !complete}
-          onChange={(recipients) => change({ ...draft, recipients })} />}
-        {unsavedAudience && <p className="hint">Save {field.name} to apply this change.</p>}
-        {recipientsMessage?.id === field.id && <InlineError>{recipientsMessage.message}</InlineError>}
-      </div>
-      {stale && <div className="stack-tight">
-        <p className="hint">
-          {field.value ? <>Latest saved {noun} · <SavedValue field={{ ...field, value: field.value }} />
-            {" · "}{baseAudience === "community" ? "Community Members" : baseAudience === "selected" ? "Selected Members" : "Only Me"}</> : `There is no saved ${noun}.`}
-        </p>
-        <div><Button type="button" variant="secondary" disabled={needsRefresh || action.pending}
-          onClick={() => {
-            const value = draft.value === draft.baseValue ? base.value : draft.value;
-            const keep = value === base.value && base.audience !== "only-me" && draft.audience === base.audience;
-            const latest = new Set(base.recipients.map(({ membershipId }) => membershipId));
-            change({
-              ...base, value, audience: keep ? base.audience : "only-me",
-              recipients: keep && base.audience === "selected"
-                ? draft.recipients.filter(({ membershipId }) => latest.has(membershipId)) : base.recipients,
-            });
-          }}>Use latest version with my draft</Button></div>
-      </div>}
-      {isCurrentField && action.status.message && <InlineError>{action.status.message}</InlineError>}
-      <div className="row">
-        <Button type="submit" disabled={blocked || !dirty || !complete}
-          pending={action.pending && isCurrentField && mutation.method === "PUT"}>Save {field.name}</Button>
-        {field.value && <Button type="button" variant="quiet" disabled={blocked}
-          pending={action.pending && isCurrentField && mutation.method === "DELETE"}
-          onClick={() => write(field.id, "DELETE", { expectedRevision: profile.revision, expectedVersion: field.version },
-            field.name + " cleared.")}>Clear {field.name}</Button>}
-      </div>
-    </form>;
+      {recipientsMessage?.id === field.id && <InlineError>{recipientsMessage.message}</InlineError>}
+    </ProfileFieldRow>;
+  }
+
+  const required = missingRequired(profile);
+  function showGroup(ids: string[]) {
+    const entries = ids.flatMap((id) => fields.get(id) ?? []);
+    if (!entries.length) return null;
+    const celebration = profile.celebration;
+    const milestone = entries.find((field) => field.id === celebration?.fieldId);
+    return <div className="stack-tight profile-group">
+      <p className="hint">
+        {entries.some(({ type }) => type === "date") && "Dates start private. "}
+        {entries.some(({ sharing }) => sharing === "community-visible") && "Save a private draft or share with active members. "}
+        {entries.some(({ sharing }) => allowsSelectedMembers(sharing)) && "Only you can see the list of members you choose. "}
+        Editing a value resets its audience to Only me.
+      </p>
+      <div className="panel profile-rows">{entries.map((field) => {
+        switch (field.type) {
+          case "choice": return showChoice({ ...field, helpText: requiredHint(field) });
+          case "text":
+          case "link": return showValue({ ...field, helpText: requiredHint(field) });
+          default: return showField({ ...field, helpText: requiredHint(field) });
+        }
+      })}</div>
+      {celebration && milestone && milestone.type === "date" && <CelebrationConsent key={celebration.fieldId}
+        communityId={community.id} celebration={celebration} hasDate={!!milestone.value}
+        disabled={action.pending || needsRefresh} onPending={setSavingConsent}
+        onUnconfirmed={() => { setNeedsRefresh(true); setCheckConsent(true); setMutation(undefined); }}
+        onRefresh={checkConsent ? refreshProfile : undefined}
+        onSaved={(consent) => setSnapshot({ base: initial, data: { ...profile, celebration: { ...celebration, consent } } })}
+        onAccessDenied={handleAccessDenied} />}
+    </div>;
   }
 
   if (unavailable) return <PageUnavailable />;
   return <>
-    <PageHeader eyebrow={community.name} title="Edit Profile" plain actions={[
-      { label: "Copy profile link", icon: "link", onSelect: () => void copyLink() },
-      {
-        label: "Refresh", icon: "refresh", variant: "quiet", disabled: action.pending, pending: action.pending && !mutation,
-        onSelect: () => {
-          setMutation(undefined);
-          if (directory.status !== "idle") void loadDirectory();
-          void action.run((isCurrent) => refresh(isCurrent));
+    <div className="profile-heading">
+      <PageHeader eyebrow={community.name} title="Edit Profile" plain actions={phone ? undefined : [
+        { label: "Copy profile link", icon: "link", onSelect: () => void copyLink() },
+        {
+          label: "Refresh", icon: "refresh", variant: "quiet", disabled: action.pending || savingConsent,
+          pending: refreshing, onSelect: refreshProfile,
         },
-      },
-    ]}>Your name here is {profile.displayName}. Choose what other members can see on your profile.</PageHeader>
+      ]} />
+      {phone && <Button type="button" variant="quiet" aria-label="More actions" aria-haspopup="dialog"
+        onClick={() => setActionsOpen(true)}><Icon name="more" /></Button>}
+    </div>
+    {phone && actionsOpen && <Sheet title="Profile Actions" onClose={() => setActionsOpen(false)}>
+      <p className="hint">Active members of {community.name} can open your link. Each sees only what you share with them.</p>
+      <div className="sheet-rows">
+        <Button type="button" variant="quiet" onClick={() => { setActionsOpen(false); void copyLink(); }}>Copy profile link</Button>
+        <Button type="button" variant="quiet" pending={refreshing} disabled={action.pending || savingConsent}
+          onClick={() => { setActionsOpen(false); refreshProfile(); }}>Refresh</Button>
+      </div>
+    </Sheet>}
     <div className="stack">
-      <ProfilePhotoEditor communityId={community.id} membershipId={profile.membershipId} displayName={profile.displayName}
+      <ProfilePhotoEditor navigation={navigation?.(profile.fields.some(({ id }) => !!draftFor(id)))}
+        communityId={community.id} membershipId={profile.membershipId} displayName={profile.displayName}
         photoVersion={profile.photoVersion} onChanged={onPhotoChanged} onAccessDenied={() => void loseAccess()} />
-      <RequiredPrompt names={missingRequired(profile).map(({ name }) => name)} />
-      <p className="hint">Other members of {community.name} can open your profile link. They see only what you share with them.</p>
+      <RequiredPrompt names={required.map(({ name }) => name)}>
+        <p>You can keep these details private.</p>
+        <div className="row">{required.map(({ id, name }) => <Button key={id} type="button" variant="quiet"
+          onClick={() => expand(id, true, true)}>Add {name}</Button>)}</div>
+      </RequiredPrompt>
       {copyFallback && <div className="stack-tight">
         <InlineError>We couldn’t copy your profile link. Select and copy it below.</InlineError>
         <Field label="Your shared profile link" controlProps={{ value: copyFallback, readOnly: true,
           onFocus: (event) => event.currentTarget.select() }} />
       </div>}
-      {!mutation && action.status.message && <InlineError>{action.status.message}</InlineError>}
-      {fields.size ? <>
-        <details className="profile-help">
-          <summary>Who can see what</summary>
-          <dl>
-            <div><dt>Only Me</dt><dd>Only you can see the {profile.fields.some(({ type }) => type === "phone" || type === "email") ? "value" : "date"}.</dd></div>
-            {profile.fields.some(({ sharing }) => sharing === "community-visible") && <div>
-              <dt>Community Visible</dt>
-              <dd>Shown to Community Members once you confirm. You can save a draft first, and hide or clear what you saved at any time.</dd>
-            </div>}
-            {profile.fields.some((field) => field.sharing !== "community-visible" && allowsCommunityMembers(field.sharing)) && <div>
-              <dt>Community Members</dt>
-              <dd>Community Members are people who are signed in and have an active membership in {community.name}.</dd>
-            </div>}
-            {profile.fields.some((field) => field.sharing !== "community-visible" && allowsSelectedMembers(field.sharing)) && <div>
-              <dt>Selected Members</dt>
-              <dd>Selected Members are the people you choose. Only you can see your list, and you can change it at any time.</dd>
-            </div>}
-          </dl>
-        </details>
-        <ProfileDateLayout layout={profile.layout} renderFields={(ids) => ids.map((id) => {
-          const field = fields.get(id);
-          if (!field) return null;
-          switch (field.type) {
-            case "choice": return showChoice({ ...field, helpText: requiredHint(field) });
-            case "text":
-            case "link": return showValue({ ...field, helpText: requiredHint(field) });
-            case "date": return <Fragment key={field.id}>
-              {showField({ ...field, helpText: requiredHint(field) })}
-              {profile.celebration?.fieldId === field.id && <CelebrationConsent key={profile.celebration.consent ? "on" : "off"}
-                communityId={community.id} celebration={profile.celebration} onAccessDenied={handleAccessDenied} />}
-            </Fragment>;
-            case "phone":
-            case "email": return showField({ ...field, helpText: requiredHint(field) });
-          }
-        })} />
-      </> : <p className="hint">There are no profile fields to edit yet.</p>}
+      {!mutation && action.status.message && <>
+        <InlineError>{action.status.message}</InlineError>
+        {needsRefresh && !checkConsent && <Button type="button" variant="secondary" onClick={refreshProfile}>Refresh</Button>}
+      </>}
+      {fields.size ? <ProfileDateLayout layout={profile.layout} renderFields={showGroup} />
+        : <p className="hint">There are no profile fields to edit yet.</p>}
       {settings}
       {profile.inactiveEntries.length > 0 && <section className="panel stack">
         <SectionHeading><h2>Manage Saved Details</h2></SectionHeading>
@@ -461,7 +507,7 @@ function MemberDateEditor({ community, initial, onAccessDenied, onPhotoChanged, 
                 : field.type === "link" ? <p className="profile-text">{profileLinkDomain(field.value)} · {field.value}</p>
                   : <p><SavedValue field={field} /></p>}
             {mutation?.id === field.id && action.status.message && <InlineError>{action.status.message}</InlineError>}
-            <div><Button type="button" variant="danger" disabled={needsRefresh || action.pending}
+            <div><Button type="button" variant="danger" disabled={needsRefresh || action.pending || savingConsent}
               pending={action.pending && mutation?.id === field.id}
               onClick={() => write(field.id, "DELETE", { expectedRevision: profile.revision, expectedVersion: field.version },
                 field.name + " deleted.")}>Delete {field.name}</Button></div>

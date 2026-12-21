@@ -7,7 +7,7 @@ const noScroll = (page: Page) => page.evaluate(() => document.documentElement.sc
 
 async function chooseRecipient(page: Page, name: string) {
   const form = page.getByRole("form", { name: field, exact: true });
-  await form.getByLabel("Who can see " + field + "?", { exact: true }).selectOption({ label: "Selected Members" });
+  await form.getByRole("radio", { name: "Selected members" }).check();
   const open = form.getByRole("button", { name: "Choose members", exact: true });
   await open.click();
   await expect(form.getByRole("group", { name: "Choose who can see " + field })).toBeFocused();
@@ -18,7 +18,7 @@ async function chooseRecipient(page: Page, name: string) {
 }
 
 async function saveField(page: Page) {
-  await page.getByRole("button", { name: "Save " + field, exact: true }).click();
+  await page.getByRole("form", { name: field }).getByRole("button", { name: /^Save / }).click();
   await expect(page.getByText(field + " saved.", { exact: true })).toBeVisible();
 }
 
@@ -53,14 +53,16 @@ test("members share a date with selected members and the owner's policy controls
     await sharer.goto("/c/circle-dates/profile");
     await hideJoinMonth(sharer);
     const form = sharer.getByRole("form", { name: field, exact: true });
-    const audience = form.getByLabel("Who can see " + field + "?", { exact: true });
-    await expect(audience.locator("option")).toHaveText(["Only Me", "Selected Members"]);
+    await form.getByRole("button", { expanded: false }).first().click();
+    const audience = form.getByRole("radio", { name: "Selected members" });
+    await expect(form.getByRole("radio")).toHaveCount(2);
     await form.getByLabel(field, { exact: true }).fill("2020-03-06");
-    await audience.selectOption({ label: "Selected Members" });
-    await expect(audience).toHaveAccessibleDescription("Only you can see this date until you choose someone.");
+    await audience.check();
+    await expect(form.getByText("Choose at least one member or select Only me.")).toBeVisible();
     await chooseRecipient(sharer, "Rae Recipient");
     await saveField(sharer);
-    const pills = sharer.getByRole("list", { name: "Members who can see " + field });
+    const pills = sharer.getByRole("list", { name: "Selected members for " + field });
+    await form.getByRole("button", { expanded: false }).first().click();
     await expect(pills.getByText("Rae Recipient", { exact: true })).toBeVisible();
 
     await sharer.getByRole("button", { name: "Copy profile link", exact: true }).click();
@@ -71,6 +73,7 @@ test("members share a date with selected members and the owner's policy controls
     await expect(sharer.getByText("March 6, 2020", { exact: true })).toHaveCount(0);
     await expect(sharer.getByText("Rae Recipient", { exact: true })).toHaveCount(0);
     await sharer.getByRole("link", { name: "Edit Profile", exact: true }).click();
+    await form.getByRole("button", { expanded: false }).first().click();
     await expect(pills.getByText("Rae Recipient", { exact: true })).toBeVisible();
     await recipient.goto(link);
     await expect(recipient.getByText(field, { exact: true })).toBeVisible();
@@ -82,11 +85,13 @@ test("members share a date with selected members and the owner's policy controls
     await expect(page.getByText(field, { exact: true })).toHaveCount(0);
 
     await sharer.getByRole("button", { name: "Remove Rae Recipient", exact: true }).click();
-    await expect(sharer.getByText("Save " + field + " to apply this change.", { exact: true })).toBeVisible();
+    await expect(form.getByRole("button", { name: "Save for selected members" })).toBeDisabled();
+    await form.getByRole("radio", { name: "Only me" }).check();
     await saveField(sharer);
     await recipient.reload();
     await expect(recipient.getByRole("heading", { name: "Nothing shared with you yet", exact: true })).toBeVisible();
     await sharer.reload();
+    await form.getByRole("button", { expanded: false }).first().click();
     await chooseRecipient(sharer, "Rae Recipient");
     await saveField(sharer);
     await recipient.reload();
@@ -106,12 +111,15 @@ test("members share a date with selected members and the owner's policy controls
     await recipient.goto(link);
     await expect(recipient.getByRole("heading", { name: "Nothing shared with you yet", exact: true })).toBeVisible();
     await sharer.reload();
-    await expect(sharer.getByRole("form", { name: field, exact: true }).getByLabel("Who can see " + field + "?", { exact: true })).toHaveValue("only-me");
-    await expect(sharer.getByRole("list", { name: "Members who can see " + field })).toHaveCount(0);
+    await form.getByRole("button", { expanded: false }).first().click();
+    await expect(form.getByRole("radio", { name: "Only me" })).toBeChecked();
+    await expect(sharer.getByRole("list", { name: "Selected members for " + field })).toHaveCount(0);
 
     await sharer.setViewportSize({ width: 390, height: 844 });
     const phoneForm = await chooseRecipient(sharer, "Rae Recipient");
     await saveField(sharer);
+    await form.getByRole("button", { expanded: false }).first().click();
+    await expect(phoneForm.getByRole("radio", { name: "Selected members" })).toBeChecked();
     await phoneForm.getByRole("button", { name: "Choose members", exact: true }).click();
     expect(await noScroll(sharer)).toBe(true);
     for (const target of [
@@ -121,7 +129,7 @@ test("members share a date with selected members and the owner's policy controls
     ]) {
       expect((await target.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
     }
-    const save = phoneForm.getByRole("button", { name: "Save " + field, exact: true });
+    const save = phoneForm.getByRole("button", { name: /^Save / });
     await save.scrollIntoViewIfNeeded();
     const bar = await sharer.locator(".community-mobile-nav").boundingBox();
     const saveBox = await save.boundingBox();
@@ -143,8 +151,9 @@ test("members share a date with selected members and the owner's policy controls
     await expect(recipient.getByRole("heading", { name: "Nothing shared with you yet", exact: true })).toBeVisible();
     await sharer.setViewportSize({ width: 1280, height: 1000 });
     await sharer.reload();
+    await form.getByRole("button", { expanded: false }).first().click();
     await expect(sharer.getByRole("form", { name: field, exact: true }).getByLabel(field, { exact: true })).toHaveValue("2020-03-06");
-    await expect(sharer.getByRole("form", { name: field, exact: true }).getByText("Only Me", { exact: true })).toBeVisible();
+    await expect(sharer.getByRole("form", { name: field, exact: true }).getByText("Only me", { exact: true })).toBeVisible();
   } finally {
     await sharerContext.close();
     await recipientContext.close();

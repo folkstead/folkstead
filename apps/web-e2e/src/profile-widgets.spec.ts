@@ -8,10 +8,6 @@ const profilePath = "/c/widget-circle/profile";
 const noScroll = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
 const longWord = "W".repeat(120);
 
-const textConfirmation = "Show this text on my profile for members of " + community;
-const linkConfirmation = "Show this link on my profile for members of " + community;
-const choiceConfirmation = "Show this choice on my profile for members of " + community;
-
 test("owners add Text, Link, and single Choice fields and members publish each only after confirming", async ({ page, browser }) => {
   // A long three-session journey: under CI load it can pass the default 45s budget.
   test.setTimeout(150_000);
@@ -98,54 +94,68 @@ test("owners add Text, Link, and single Choice fields and members publish each o
     await member.goto(profilePath);
     const formOf = (name: string) => member.getByRole("form", { name, exact: true });
     const save = async (name: string, message: string) => {
-      await formOf(name).getByRole("button", { name: "Save " + name, exact: true }).click();
+      await formOf(name).getByRole("button", { name: /^Save / }).click();
       await expect(member.getByText(message, { exact: true })).toBeVisible();
     };
 
+    // Saving a different field must leave this unconfirmed draft in place.
+    const about = formOf("About me");
+    await about.getByRole("button", { expanded: false }).first().click();
+    const aboutBox = about.getByRole("textbox", { name: "About me", exact: true });
+    await aboutBox.fill("Still editing");
+    await member.getByRole("link", { name: "View profile", exact: true }).click();
+    await member.getByRole("dialog").getByRole("button", { name: "Keep editing" }).click();
+    await expect(aboutBox).toHaveValue("Still editing");
     const town = formOf("Home town");
+    await town.getByRole("button", { expanded: false }).first().click();
     await expect(town.getByRole("textbox", { name: "Home town", exact: true })).toHaveAttribute("maxlength", "100");
-    await expect(town.getByRole("checkbox", { name: textConfirmation, exact: true })).toBeDisabled();
+    await expect(town.getByRole("radio", { name: "Community members", exact: true })).toBeDisabled();
     await town.getByRole("textbox", { name: "Home town", exact: true }).fill("Springfield");
     await expect(town.getByText("11 / 100", { exact: true })).toBeVisible();
-    await town.getByRole("checkbox", { name: textConfirmation, exact: true }).check();
+    await town.getByRole("radio", { name: "Community members", exact: true }).check();
     await save("Home town", "Home town saved and shown on your profile.");
-    await expect(town.getByText("Shown on your profile", { exact: true })).toBeVisible();
+    await expect(town.getByText("Saved · Community members", { exact: true })).toBeVisible();
 
-    const about = formOf("About me");
-    const aboutBox = about.getByRole("textbox", { name: "About me", exact: true });
+    await expect(aboutBox).toHaveValue("Still editing");
+    await expect(about.getByText("Unsaved → Only me")).toBeVisible();
+    expect(writes).toHaveLength(1);
     await expect(aboutBox).toHaveAttribute("maxlength", "1000");
     await aboutBox.fill("First line\nSecond line");
     await expect(about.getByText("22 / 1,000", { exact: true })).toBeVisible();
-    await about.getByRole("checkbox", { name: textConfirmation, exact: true }).check();
+    await about.getByRole("radio", { name: "Community members", exact: true }).check();
     await save("About me", "About me saved and shown on your profile.");
 
     const website = formOf("Personal blog");
+    await website.getByRole("button", { expanded: false }).first().click();
     const websiteBox = website.getByRole("textbox", { name: "Personal blog", exact: true });
     await websiteBox.fill("http://example.test");
     const before = writes.length;
-    await website.getByRole("button", { name: "Save Personal blog", exact: true }).click();
+    await website.getByRole("button", { name: "Save draft", exact: true }).click();
     await expect(website.getByRole("alert")).toHaveText("Use a link that starts with https://.");
     expect(writes).toHaveLength(before);
     await websiteBox.fill("www.example.com/me");
     await expect(website.getByRole("alert")).toHaveCount(0);
-    await website.getByRole("checkbox", { name: linkConfirmation, exact: true }).check();
+    await website.getByRole("radio", { name: "Community members", exact: true }).check();
     await save("Personal blog", "Personal blog saved and shown on your profile.");
+    await website.getByRole("button", { expanded: false }).first().click();
     await expect(websiteBox).toHaveValue("https://www.example.com/me");
 
     const contact = formOf("Preferred contact");
-    await expect(contact.getByRole("radio")).toHaveCount(3);
+    await contact.getByRole("button", { expanded: false }).first().click();
+    await expect(contact.getByRole("group", { name: "Preferred contact" }).getByRole("radio")).toHaveCount(3);
     await contact.getByRole("radio", { name: "Chat", exact: true }).check();
     await contact.getByRole("radio", { name: "Phone", exact: true }).check();
     await expect(contact.getByRole("radio", { name: "Chat", exact: true })).not.toBeChecked();
-    await contact.getByRole("checkbox", { name: choiceConfirmation, exact: true }).check();
+    await contact.getByRole("radio", { name: "Community members", exact: true }).check();
     await save("Preferred contact", "Preferred contact saved and shown on your profile.");
 
     // 3. Editing without confirming again saves a private draft.
+    await town.getByRole("button", { expanded: false }).first().click();
     await town.getByRole("textbox", { name: "Home town", exact: true }).fill("Shelbyville");
-    await expect(town.getByRole("checkbox", { name: textConfirmation, exact: true })).not.toBeChecked();
-    await expect(town.getByText("Your text changed. Check this again to keep showing it.", { exact: true })).toBeVisible();
+    await expect(town.getByRole("radio", { name: "Community members", exact: true })).not.toBeChecked();
+    await expect(town.getByText("Saving privately hides the old value from Community members. Choose an audience again to share the edit.", { exact: true })).toBeVisible();
     await save("Home town", "Home town saved as a draft.");
-    await expect(town.getByText("Draft", { exact: true })).toBeVisible();
+    await expect(town.getByText("Saved · Only me", { exact: true })).toBeVisible();
 
     // 4. The viewer sees only what was confirmed, with line breaks kept and the link opening safely.
     await member.getByRole("button", { name: "Copy profile link", exact: true }).click();
@@ -167,8 +177,9 @@ test("owners add Text, Link, and single Choice fields and members publish each o
     await expect(viewer.getByText("Home town", { exact: true })).toHaveCount(0);
 
     // 5. On a phone a long unbroken word wraps, and neither the profile nor the settings scroll sideways.
+    await about.getByRole("button", { expanded: false }).first().click();
     await aboutBox.fill("First line\nSecond line\n" + longWord);
-    await about.getByRole("checkbox", { name: textConfirmation, exact: true }).check();
+    await about.getByRole("radio", { name: "Community members", exact: true }).check();
     await save("About me", "About me saved and shown on your profile.");
     await viewer.setViewportSize({ width: 390, height: 844 });
     await viewer.reload();
@@ -179,6 +190,15 @@ test("owners add Text, Link, and single Choice fields and members publish each o
     await member.setViewportSize({ width: 390, height: 844 });
     await member.goto(profilePath);
     await expect(formOf("About me")).toBeVisible();
+    await member.getByRole("button", { name: "More actions" }).click();
+    await member.getByRole("dialog", { name: "Profile Actions" }).getByRole("button", { name: "Refresh" }).click();
+    await expect(member.getByRole("dialog")).toHaveCount(0);
+    await formOf("About me").getByRole("button", { expanded: false }).click();
+    await aboutBox.fill("Discard this draft");
+    await expect(about.getByRole("button", { name: "Save and hide" })).toBeEnabled();
+    await about.getByRole("button", { name: "Discard" }).click();
+    await expect(about.getByRole("button", { expanded: false })).toBeFocused();
+    await expect(about).toContainText(longWord);
     expect(await noScroll(member)).toBe(true);
 
     await page.setViewportSize({ width: 390, height: 844 });

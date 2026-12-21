@@ -34,9 +34,10 @@ test("a member opens another member's card from Community Chat and follows it to
 
     await a.goto("/c/card-circle/profile");
     const form = a.getByRole("form", { name: phone, exact: true });
+    await form.getByRole("button", { expanded: false }).first().click();
     await form.getByLabel(phone, { exact: true }).fill("(415) 555-0106");
-    await form.getByLabel("Who can see " + phone + "?", { exact: true }).selectOption({ label: "Community Members" });
-    await form.getByRole("button", { name: "Save " + phone, exact: true }).click();
+    await form.getByRole("radio", { name: "Community members", exact: true }).check();
+    await form.getByRole("button", { name: "Save and share", exact: true }).click();
     await expect(a.getByText(phone + " saved.", { exact: true })).toBeVisible();
 
     await openChat(a);

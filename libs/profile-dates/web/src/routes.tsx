@@ -1,5 +1,6 @@
 import { Fragment } from "react";
-import { createRoute, useRouter } from "@tanstack/react-router";
+import { UnsavedChangesGuard } from "@folkstead/ui/unsaved-changes";
+import { createRoute, Link, useRouter } from "@tanstack/react-router";
 import { hasFeature } from "@folkstead/contracts/features";
 import { areaPages, onDemand, routeResourceError } from "#platform/web";
 import type { CommunityParent, MemberSetting, OwnRouter } from "#platform/web";
@@ -32,6 +33,10 @@ export function profileRoutes(community: CommunityParent, { settings, privacy }:
       const renderPanels = (items: typeof panels) => items.map(({ id, panel }) =>
         <Fragment key={id}>{panel({ onAccessDenied: reload })}</Fragment>);
       return <ProfileDateEditor community={current} initial={initial} onAccessDenied={reload} onPhotoChanged={reload}
+        navigation={(dirty) => <>
+          <UnsavedChangesGuard when={dirty} />
+          <Link to="/c/$slug/profile/view" params={{ slug: current.slug }}>View profile</Link>
+        </>}
         settings={<>
           {renderPanels(panels)}
           <ProfilePrivacy community={current} initial={sharing} onAccessDenied={reload}>{renderPanels(privacyPanels)}</ProfilePrivacy>

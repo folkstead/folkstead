@@ -102,9 +102,10 @@ test("an owner turns on milestone celebrations, and a member's consent posts a c
     await join(member, communityName, memberName);
     await member.goto(`/c/${community.slug}/profile`);
     const form = member.getByRole("form", { name: field, exact: true });
+    await form.getByRole("button", { expanded: false }).first().click();
     await form.getByLabel(field, { exact: true }).fill(startDate);
-    await form.getByLabel(`Who can see ${field}?`, { exact: true }).selectOption({ label: "Community Members" });
-    await member.getByRole("button", { name: `Save ${field}`, exact: true }).click();
+    await form.getByRole("radio", { name: "Community members", exact: true }).check();
+    await member.getByRole("button", { name: "Save and share", exact: true }).click();
     await expect(member.getByText(`${field} saved.`, { exact: true })).toBeVisible();
     const consent = member.getByRole("checkbox", { name: "Celebrate my milestones in Community Chat", exact: true });
     await expect(consent).not.toBeChecked();

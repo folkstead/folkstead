@@ -1095,8 +1095,9 @@ describe("Edit and Preview, the save bar, and the leave guard", () => {
       const birthdayForm = form.querySelector('form[aria-label="Birthday"]');
       expect(birthdayForm?.textContent).toContain("Required. Your birth month and day.");
       expect(form.querySelector('form[aria-label="Anniversary"]')?.textContent).not.toContain("Required");
-      const sharing = Array.from(birthdayForm?.querySelectorAll("select") ?? []).find((select) => select.labels?.[0]?.textContent === "Who can see Birthday?");
-      expect(Array.from(sharing?.options ?? [], (option) => option.textContent)).toEqual(["Only Me", "Community Members"]);
+      expect(birthdayForm?.querySelector("[aria-expanded]")?.getAttribute("aria-expanded")).toBe("true");
+      expect(Array.from(birthdayForm?.querySelectorAll(".profile-visibility label") ?? [], (label) => label.textContent))
+        .toEqual(["Only me", "Community members"]);
       for (const control of form.querySelectorAll("input, select, textarea, button")) expect(control.matches(":disabled")).toBe(true);
       expect(container.querySelectorAll("form form")).toHaveLength(0);
     } finally {

@@ -73,7 +73,7 @@ it("renders directly under the celebrated date, with its hint, and not under oth
   expect(control?.checked).toBe(false);
   const forms = [...container.querySelectorAll("form")];
   expect(forms.map((form) => form.getAttribute("aria-label"))).toEqual(["Birthday", "Sober Date"]);
-  expect(forms[1]?.nextElementSibling?.contains(control ?? null)).toBe(true);
+  expect(forms[1]?.parentElement?.nextElementSibling?.contains(control ?? null)).toBe(true);
   expect(forms[0]?.nextElementSibling).toBe(forms[1]);
   const described = control?.getAttribute("aria-describedby");
   expect(described && container.querySelector("#" + described)?.textContent).toBe(hint);
@@ -94,6 +94,10 @@ it("saves a consent, confirms it, and keeps it", async () => {
   expect(toggle()?.checked).toBe(true);
   expect(toggle()?.disabled).toBe(false);
   expect(notices).toEqual(["Celebration choice saved."]);
+  const date = container.querySelector("form[aria-label='Sober Date']");
+  expect(date?.textContent).toContain("Saved · Only me · Chat on");
+  const warning = date?.querySelector("button[type=submit]")?.getAttribute("aria-describedby");
+  expect(document.getElementById(warning ?? "")?.textContent).toContain("Existing posts stay in Chat.");
 });
 
 it("withdraws a consent", async () => {
@@ -109,6 +113,9 @@ it("withdraws a consent", async () => {
   expect(bodies).toEqual([{ consent: false }]);
   expect(toggle()?.checked).toBe(false);
   expect(notices).toEqual(["Celebration choice saved."]);
+  const date = container.querySelector("form[aria-label='Sober Date']");
+  expect(date?.textContent).toContain("Saved · Only me · Chat off");
+  expect(date?.querySelector("button[type=submit]")?.hasAttribute("aria-describedby")).toBe(false);
 });
 
 it("is disabled inside its own control while saving", async () => {
@@ -134,13 +141,22 @@ it("reverts and shows the error inline when saving fails", async () => {
   expect(notices).toEqual([]);
 });
 
-it("shows a general error when the request fails", async () => {
+it("requires a refresh before a date save when Chat consent could have changed", async () => {
   vi.stubGlobal("fetch", vi.fn<typeof fetch>(() => Promise.resolve(new Response(null, { status: 500 }))));
   await render(profile({ fieldId: soberId, consent: true }));
   act(() => toggle()?.click());
   await flush();
   expect(toggle()?.checked).toBe(true);
-  expect(container.querySelector("[role=alert]")?.textContent).toBe("We couldn't complete your request. Please try again.");
+  expect(container.querySelector("[role=alert]")?.textContent).toBe("We couldn’t confirm this choice. Refresh your profile to check it.");
+  expect(toggle()?.disabled).toBe(true);
+  const date = container.querySelector<HTMLInputElement>("input[type=date]");
+  if (!date) throw new Error("Missing milestone date");
+  expect(date.disabled).toBe(false);
+  act(() => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(date, "2025-04-05");
+    date.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  expect(date.closest("form")?.querySelector<HTMLButtonElement>("button[type=submit]")?.disabled).toBe(true);
 });
 
 it("shows nothing while Celebrations is off, when the profile carries no celebration, and makes no request", async () => {

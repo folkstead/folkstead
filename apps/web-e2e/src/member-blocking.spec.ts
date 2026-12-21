@@ -50,25 +50,28 @@ test("blocking from a member profile works even when Direct Messages is off and 
     // Alice shares community-wide phone and Selected Members email (to Bob) in Cedar Hall, and community-wide phone in Maple Hall.
     await alice.goto(`/c/${cedar.slug}/profile`);
     const phoneForm = alice.getByRole("form", { name: "Mobile phone", exact: true });
+    await phoneForm.getByRole("button", { expanded: false }).first().click();
     await phoneForm.getByLabel("Mobile phone", { exact: true }).fill("(415) 555-0199");
-    await phoneForm.getByLabel("Who can see Mobile phone?", { exact: true }).selectOption({ label: "Community Members" });
-    await phoneForm.getByRole("button", { name: "Save Mobile phone", exact: true }).click();
+    await phoneForm.getByRole("radio", { name: "Community members", exact: true }).check();
+    await phoneForm.getByRole("button", { name: "Save and share", exact: true }).click();
     await expect(alice.getByText("Mobile phone saved.", { exact: true })).toBeVisible();
 
     const emailForm = alice.getByRole("form", { name: "Contact email", exact: true });
+    await emailForm.getByRole("button", { expanded: false }).first().click();
     await emailForm.getByLabel("Contact email", { exact: true }).fill("alice@example.test");
-    await emailForm.getByLabel("Who can see Contact email?", { exact: true }).selectOption({ label: "Selected Members" });
+    await emailForm.getByRole("radio", { name: "Selected members", exact: true }).check();
     await emailForm.getByRole("button", { name: "Choose members", exact: true }).click();
     await emailForm.getByRole("checkbox", { name: "Bob" }).check();
     await emailForm.getByRole("button", { name: "Done", exact: true }).click();
-    await emailForm.getByRole("button", { name: "Save Contact email", exact: true }).click();
+    await emailForm.getByRole("button", { name: "Save for selected members", exact: true }).click();
     await expect(alice.getByText("Contact email saved.", { exact: true })).toBeVisible();
 
     await alice.goto(`/c/${maple.slug}/profile`);
     const maplePhone = alice.getByRole("form", { name: "Mobile phone", exact: true });
+    await maplePhone.getByRole("button", { expanded: false }).first().click();
     await maplePhone.getByLabel("Mobile phone", { exact: true }).fill("(415) 555-0188");
-    await maplePhone.getByLabel("Who can see Mobile phone?", { exact: true }).selectOption({ label: "Community Members" });
-    await maplePhone.getByRole("button", { name: "Save Mobile phone", exact: true }).click();
+    await maplePhone.getByRole("radio", { name: "Community members", exact: true }).check();
+    await maplePhone.getByRole("button", { name: "Save and share", exact: true }).click();
     await expect(alice.getByText("Mobile phone saved.", { exact: true })).toBeVisible();
 
     // Bob visits Alice's profile in Cedar Hall, sees both phone and Selected Members email, then blocks her (with Direct Messages off).
