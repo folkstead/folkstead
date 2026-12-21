@@ -270,7 +270,7 @@ test("owners delegate Admin access and limit what an admin sees", async ({ page,
     await expect(page.getByText("Maya Brooks is now a member.", { exact: true })).toBeVisible();
     await admin.getByRole("textbox", { name: /email address/i }).fill("new-neighbor@example.test");
     const refused = admin.waitForResponse((response) => response.url().endsWith("/invitations/generate") && response.request().method() === "POST");
-    await admin.getByRole("button", { name: "Generate invite", exact: true }).click();
+    await admin.getByRole("button", { name: "Create invitation link", exact: true }).click();
     expect((await refused).status()).toBe(404);
     await expect(admin.getByRole("heading", { name: "This page is unavailable.", exact: true })).toBeVisible();
   } finally {

@@ -14,7 +14,7 @@ async function inviteWithoutEmail(owner: Page, slug: string) {
   await owner.getByRole("link", { name: "Members & Invitations", exact: true }).click();
   await owner.getByLabel("Private recipient label (optional)").fill("Invitation for a neighbor");
   await owner.getByRole("button", { name: "Generate link without email" }).click();
-  const message = await owner.getByLabel("Invitation message").inputValue();
+  const message = await owner.getByRole("region", { name: "Invitation message" }).locator(".invitation-message").innerText();
   const link = message.match(/Join: (\S+)/)?.[1];
   if (!link) throw new Error("Expected a copyable invitation link.");
   return link;

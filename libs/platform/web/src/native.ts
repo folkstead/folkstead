@@ -21,6 +21,12 @@ export const urls = nativeUrls(window.location.origin, isNative, import.meta.env
 
 /** The native shell saves the WebView's cookies to disk, so a new session survives the app being killed. */
 const nativeSession = registerPlugin<{ flush(): Promise<void> }>("NativeSession");
+const nativeSms = registerPlugin<{ openDraft(input: { body: string }): Promise<void> }>("NativeSms");
+
+export async function openNativeSmsDraft(body: string) {
+  if (!isNative || Capacitor.getPlatform() !== "android") throw new Error("SMS drafts require the Android app.");
+  await nativeSms.openDraft({ body });
+}
 
 /** Call after the session changes: sign-in or sign-out. Never throws; the shell may not provide it. */
 export async function flushSession() {
