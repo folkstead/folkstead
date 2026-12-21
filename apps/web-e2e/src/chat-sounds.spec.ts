@@ -61,7 +61,7 @@ test("another member's message plays one tone, own messages and the Off switch s
     await page.getByRole("button", { name: "Account menu" }).click();
     await page.getByRole("link", { name: "Notifications", exact: true }).click();
     await expect(page.getByRole("heading", { name: "Notifications", level: 1 })).toBeVisible();
-    await page.getByRole("radio", { name: "Off", exact: true }).check();
+    await page.getByRole("switch", { name: "Play sounds on this device" }).uncheck();
     await expect(page.getByText("Chat sounds turned off.", { exact: true })).toBeVisible();
     await page.goBack();
     await expect(page.getByRole("heading", { name: "Community Chat", exact: true })).toBeVisible();
@@ -79,6 +79,6 @@ test("the Notifications page fits a phone", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 800 });
   await signUp(page, "sounds-phone@example.test", "/account/notifications");
   await expect(page.getByRole("heading", { name: "Notifications", level: 1 })).toBeVisible();
-  await expect(page.getByRole("radio", { name: "On", exact: true })).toBeChecked();
+  await expect(page.getByRole("switch", { name: "Play sounds on this device" })).toBeChecked();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
 });

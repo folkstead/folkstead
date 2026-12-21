@@ -1,36 +1,51 @@
-import { useContext, useEffect, useId, useState } from "react";
+import { useContext, useEffect, useId, useRef, useState } from "react";
 import { notificationClockSchema, notificationTimingSchema } from "@folkstead/contracts/notifications";
 import type { NotificationTiming, NotificationTimingUpdate } from "@folkstead/contracts/notifications";
-import { Button, Field, InlineError, Spinner } from "@folkstead/ui/controls";
+import { Button, Field, InlineError, Notice, Spinner } from "@folkstead/ui/controls";
 import { api, jsonPost, localZone, NoticeContext } from "#platform/web";
 import type { useAction } from "#platform/web";
 import { pushDevicePath } from "./browser-push";
 
-type QuietHours = NonNullable<NotificationTiming["quietHours"]>;
+export type QuietHours = NonNullable<NotificationTiming["quietHours"]>;
 type TimingChange = Pick<NotificationTimingUpdate, "quietHours" | "pauseHours">;
 const defaultHours = { from: "22:00", until: "08:00" };
+const saveError = "We couldn’t save notification timing. Try again.";
 
-export function DeviceTiming({ endpoint, initial, action, busy, reload }: {
+export function formatNotificationClock(value: string) {
+  const date = new Date(`2000-01-01T${value}:00Z`);
+  return new Intl.DateTimeFormat(undefined, { timeStyle: "short", timeZone: "UTC" }).format(date);
+}
+
+export function quietHoursError({ from, until }: QuietHours) {
+  if (!notificationClockSchema.safeParse(from).success || !notificationClockSchema.safeParse(until).success) {
+    return "Enter a start and end time.";
+  }
+  if (from === until) return "Choose two different times.";
+}
+
+export function DeviceTiming({ endpoint, initial, draft, setDraft, action, busy, reload }: {
   endpoint: string;
   initial: NotificationTiming;
+  draft: QuietHours | undefined;
+  setDraft: (hours: QuietHours | undefined) => void;
   action: ReturnType<typeof useAction>;
   busy: boolean;
   reload: () => void;
 }) {
   const setNotice = useContext(NoticeContext);
   const titleId = useId();
+  const title = useRef<HTMLHeadingElement>(null);
+  const retry = useRef<HTMLButtonElement>(null);
   const hintId = useId();
   const errorId = useId();
   const [saved, setSaved] = useState<{ timing: NotificationTiming; base: NotificationTiming }>();
-  const [draft, setDraft] = useState<QuietHours>();
-  const [attempt, setAttempt] = useState<TimingChange>();
+  const [failed, setFailed] = useState<TimingChange>();
   const [expired, setExpired] = useState<string>();
   const timing = saved?.base === initial ? saved.timing : initial;
   const quiet = draft ?? timing.quietHours;
   const until = timing.pausedUntil;
   const paused = until !== null && until !== expired && Date.parse(until) > Date.now();
-  const clockError = quiet && (!notificationClockSchema.safeParse(quiet.from).success || !notificationClockSchema.safeParse(quiet.until).success
-    ? "Enter a start and end time." : quiet.from === quiet.until ? "Choose two different times." : undefined);
+  const clockError = draft && quietHoursError(draft);
 
   useEffect(() => {
     if (until === null) return;
@@ -38,24 +53,33 @@ export function DeviceTiming({ endpoint, initial, action, busy, reload }: {
     return () => window.clearTimeout(timer);
   }, [until]);
 
-  function save(change: TimingChange) {
-    setAttempt(change);
+  function save(change: TimingChange, retrying = false) {
     void action.run(async (isCurrent) => {
-      const timing = await api(`${pushDevicePath}/timing`, notificationTimingSchema, {
-        ...jsonPost({ ...change, endpoint, timeZone: localZone() }), method: "PUT",
-      });
-      if (!isCurrent()) return;
-      setSaved({ base: initial, timing });
-      if (change.quietHours !== undefined) setDraft(undefined);
-      setNotice(change.quietHours !== undefined ? "Quiet hours saved." : change.pauseHours === null ? "Notifications resumed." : "Notifications paused.");
-      reload();
-    }, "We couldn’t save notification timing. Try again.");
+      if (!retrying) setFailed(undefined);
+      try {
+        const timing = await api(`${pushDevicePath}/timing`, notificationTimingSchema, {
+          ...jsonPost({ ...change, endpoint, timeZone: localZone() }), method: "PUT",
+        });
+        if (!isCurrent()) return;
+        setSaved({ base: initial, timing });
+        if (change.quietHours !== undefined) setDraft(undefined);
+        if (document.activeElement === retry.current) title.current?.focus();
+        setFailed(undefined);
+        setNotice(change.quietHours !== undefined ? "Quiet hours saved." : change.pauseHours === null ? "Notifications resumed." : "Notifications paused.");
+        reload();
+      } catch (error) {
+        if (!isCurrent()) return;
+        setFailed(change);
+        throw error;
+      }
+    }, saveError);
   }
 
   function edit(next: QuietHours) {
     setDraft(next);
+    setFailed(undefined);
     action.setStatus({ message: "", fields: {} });
-    if (next.from !== next.until && notificationClockSchema.safeParse(next.from).success && notificationClockSchema.safeParse(next.until).success) {
+    if (!quietHoursError(next)) {
       save({ quietHours: next });
     }
   }
@@ -67,7 +91,7 @@ export function DeviceTiming({ endpoint, initial, action, busy, reload }: {
 
   return <section className="notification-timing stack-tight" aria-labelledby={titleId} aria-busy={action.pending || undefined}>
     <div className="notification-pair">
-      <h3 id={titleId}>Notification Timing</h3>
+      <h3 id={titleId} ref={title} tabIndex={-1}>Notification Timing</h3>
       <div className="notification-status">{action.pending && <Spinner label="Saving notification timing" />}</div>
     </div>
     <label className="check check-row notification-check">
@@ -82,7 +106,9 @@ export function DeviceTiming({ endpoint, initial, action, busy, reload }: {
       <Field label="Until" controlProps={{ type: "time", value: quiet.until, disabled: busy, "aria-invalid": Boolean(clockError) || undefined,
         "aria-describedby": clockError ? errorId : undefined, onChange: (event) => edit({ ...quiet, until: event.currentTarget.value }) }} />
     </div>}
-    {clockError && <InlineError id={errorId}>{clockError}</InlineError>}
+    {clockError && <InlineError id={errorId}>{clockError}
+      {timing.quietHours && <> Your saved quiet hours still apply from {formatNotificationClock(timing.quietHours.from)} to {formatNotificationClock(timing.quietHours.until)}.</>}
+    </InlineError>}
     <fieldset className="stack-tight">
       <legend>Pause notifications</legend>
       <div className="row">
@@ -94,7 +120,10 @@ export function DeviceTiming({ endpoint, initial, action, busy, reload }: {
         {new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(Date.parse(until))}
       </time></p>}</div>
     </fieldset>
-    {action.status.message && <InlineError>{action.status.message} {attempt && <Button type="button" variant="quiet" disabled={busy}
-      onClick={() => save(attempt)}>Try again</Button>}</InlineError>}
+    {failed && <Notice tone="danger" className="stack-tight">
+      <p>{saveError}</p>
+      <div><Button ref={retry} type="button" variant="secondary" pending={action.pending} aria-disabled={busy}
+        onClick={() => { if (!busy) save(failed, true); }}>Try again</Button></div>
+    </Notice>}
   </section>;
 }

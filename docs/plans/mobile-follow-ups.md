@@ -338,37 +338,25 @@ Rules:
 
 ### Slice 15: Review notification settings by community
 
-- **Status:** in progress
+- **Status:** merged in #449
 - **Merge:** on green
 
-Picked for a build by the user on Dec 20, 2026.
+Notifications opens with a collapsed This Device row and one collapsed row
+per community. Each community row shows the alert state and effective
+lock-screen detail. Open a row to edit its alerts, see what the current
+device allows, and preview the effective detail with a synthetic example.
 
-The user approved [Notifications revision 2](mockups/mobile-follow-ups/15-notifications-r2.html)
-on Dec 20, 2026. Keep the existing device guidance for supported, unsupported
-and unavailable states. Report a missing quiet-hours time and format the
-last saved hours the same way as the inputs.
+Rules:
 
-**Outcome** Mock up [Notifications](../assets/mobile-critique/notifications.png)
-with nine collapsed rows, aligned marks, names, alert summaries and effective
-detail. Expand a row to edit and show a synthetic sample. Demonstrate positive
-alert switches, a muted community, blocked device permission, an owner limit
-and a failed save. No writes on expand or collapse.
-
-**Changes for members** Scan current settings before choosing a community to
-edit. An on switch allows alerts at that level. Explain when a device setting
-still prevents delivery.
-
-Keep device permissions, categories and timing separate from all-device
-community and feed mutes. Map switches to the existing inverse mute flags.
-Preserve feed choices while muted. Keep [detail per community](notifications.md#privacy-levels)
-and apply the stricter of owner and member limits to summaries, samples and
-delivery. No new global default or bulk override.
-
-**Verify** Extend notifications tests for Full, Names and Private, including
-a stricter owner setting mid-save. Private samples reveal no community, sender
-or content. Check two devices and communities, rapid taps, collapse during a
-save, inline retry, access loss and reload. Confirm only the intended preference
-changed and existing push delivery rules still pass.
+- Keep device permission, categories and timing separate from community
+  and feed mutes that apply on all devices. An on switch allows alerts
+  at its level. Preserve feed choices while a community is muted.
+- Apply the stricter of the owner and member lock-screen choices to
+  collapsed summaries, samples and delivery. Private samples show only
+  Folkstead and New activity. Reload the owner's limit when it changes
+  during a save.
+- Report missing or matching quiet-hours times inline. The last valid
+  saved hours continue to apply. Expanding or collapsing a row saves nothing.
 
 ## Considered and set aside
 
