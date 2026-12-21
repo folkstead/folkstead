@@ -403,27 +403,21 @@ off and integration with Slices 4 and 10.
 
 ### Slice 12 · Find, change and remove a reply (M1)
 
-- **Status:** in progress
+- **Status:** merged in #472
 - **Parity:** M1
 - **Merge:** after testing
 
-Picked for a build from merged Plan PR https://github.com/folkstead/folkstead/pull/452 (8e71ee25700ca61934ab89ef47e9a7ca6ee45f87) on 2026-12-21.
+One-off organizers see “You’re hosting” in the reply tray. **Change** on
+Meetup details and the separate reply chip in Your Week’s Agenda open the
+same sheet with **Yes**, **Maybe**, **No**, and **Remove my reply**.
 
-**Outcome** Everyone can see why they can or cannot reply.
+Rules:
 
-**Changes for members** Show “You’re hosting” at the reply position for a
-one-off organizer. For eligible members, **Change** and a saved agenda reply
-chip open the same sheet with equal rows for **Yes**, **Maybe**, **No** and
-**Remove my reply**. Keep the three existing answers.
-
-Use `reply-control.tsx` and the server’s eligibility rule. Keep one-tap first
-answers, hybrid mode selection, series organizer replies, private reasons
-and revision checks. Separate the chip from the row link.
-
-**Verify** Extend `meetup-reply`, `communities-dashboard` and
-`attendance-privacy`. Host, reply, change, remove and reply again on a
-Meetup and from Your Week. Try a stale revision, cancelled date and failed
-read after save. Check that private names stay hidden.
+- Keep one-tap first answers on Meetup details and in **Needs reply**, hybrid
+  mode selection, and replies for eligible series organizers.
+- Use server eligibility, the proposal revision, and the viewer’s reply
+  version for writes. Keep decline reasons private and preserve attendance
+  naming rules.
 
 ### Slice 13 · Pick and refine a time (M3)
 
