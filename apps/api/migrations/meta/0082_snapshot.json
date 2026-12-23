@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "d17a7b0f-0add-4928-b044-15861950af43",
+  "id": "e7b6a02b-db66-45df-87d9-835fb94d0f7d",
   "prevId": "751229ad-4ab3-4bf2-be14-9159b75018d8",
   "tables": {
     "community_activity": {
@@ -708,6 +708,57 @@
           "value": "account_id is not null or (status = 'revoked' and role = 'member' and display_name = 'Former member' and create_operation_key is null and create_request_fingerprint is null)"
         }
       }
+    },
+    "switching_prompt": {
+      "name": "switching_prompt",
+      "columns": {
+        "account_id": {
+          "name": "account_id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "membership_id": {
+          "name": "membership_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "switching_prompt_account_id_user_id_fk": {
+          "name": "switching_prompt_account_id_user_id_fk",
+          "tableFrom": "switching_prompt",
+          "tableTo": "user",
+          "columnsFrom": [
+            "account_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "switching_prompt_membership_id_membership_id_fk": {
+          "name": "switching_prompt_membership_id_membership_id_fk",
+          "tableFrom": "switching_prompt",
+          "tableTo": "membership",
+          "columnsFrom": [
+            "membership_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
     },
     "user": {
       "name": "user",
@@ -5701,20 +5752,6 @@
           "notNull": true,
           "autoincrement": false
         },
-        "monthly_weekday": {
-          "name": "monthly_weekday",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "monthly_position": {
-          "name": "monthly_position",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
         "duration_minutes": {
           "name": "duration_minutes",
           "type": "integer",
@@ -5773,7 +5810,7 @@
         },
         "meetup_series_rule_frequency": {
           "name": "meetup_series_rule_frequency",
-          "value": "\n    (\"meetup_series_rule\".\"frequency\" in ('daily', 'weekly') and \"meetup_series_rule\".\"monthly_weekday\" is null and \"meetup_series_rule\".\"monthly_position\" is null)\n    or (\"meetup_series_rule\".\"frequency\" = 'monthly'\n      and \"meetup_series_rule\".\"monthly_weekday\" is not null and \"meetup_series_rule\".\"monthly_weekday\" in (0, 1, 2, 3, 4, 5, 6)\n      and \"meetup_series_rule\".\"monthly_position\" is not null and \"meetup_series_rule\".\"monthly_position\" in (1, 2, 3, 4, -1))"
+          "value": "\"meetup_series_rule\".\"frequency\" in ('daily', 'weekly')"
         },
         "meetup_series_rule_duration": {
           "name": "meetup_series_rule_duration",

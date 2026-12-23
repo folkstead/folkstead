@@ -171,6 +171,12 @@
 .meetup-tray-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--space-2) var(--space-3); }
 .meetup-tray-summary { display: grid; flex: 1 1 6rem; min-width: 0; margin: 0; padding-inline-start: var(--space-1); overflow-wrap: anywhere; }
 .meetup-tray-summary > strong { font-weight: 600; line-height: 1.3; }
+.meetup-tray-fit { min-height: 1lh; }
+@media (max-width: 440px) {
+  .meetup-tray-summary:has(.meetup-tray-fit) { flex-basis: 100%; }
+  .meetup-tray-summary:has(.meetup-tray-fit) + .row,
+  .meetup-tray-summary:has(.meetup-tray-fit) + .row > :only-child { width: 100%; }
+}
 .meetup-fieldset { min-width: 0; }
 .meetup-fieldset > legend, .meetup-comparison dt {
   font-size: var(--type-label-size);

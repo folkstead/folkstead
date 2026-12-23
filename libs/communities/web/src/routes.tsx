@@ -1,6 +1,6 @@
 import { createRoute } from "@tanstack/react-router";
 import { useContext } from "react";
-import { NoticeContext } from "#platform/web";
+import { accountStorageKey, NoticeContext } from "#platform/web";
 import type { OwnRouter, SecureParent } from "#platform/web";
 import type { DashboardControl } from "./dashboard-replies";
 import { CommunitiesDashboardPage } from "./communities-dashboard";
@@ -25,7 +25,7 @@ export function communitiesRoutes(secure: SecureParent, reply?: DashboardControl
     path: "/communities/dashboard",
     component: function Dashboard() {
       const { session } = communitiesDashboard.useRouteContext<OwnRouter<typeof communitiesDashboard>>();
-      return <CommunitiesDashboardPage key={session.id} accountId={session.id} reply={reply} />;
+      return <CommunitiesDashboardPage key={session.id} accountId={session.id} storageKey={accountStorageKey(session)} reply={reply} />;
     },
   });
 

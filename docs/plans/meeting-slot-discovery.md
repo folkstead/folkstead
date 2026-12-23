@@ -136,9 +136,10 @@ suits.
   times. A member who shared nothing is unknown, not unavailable.
 - **Where.** A **Suggested times** group in the **When** section, above the
   time fields, in **Find a Time** and in the proposal form, including Meet
-  again and a reschedule. It opens with "From the usual times 9 of 14 members have
-  shared." When nobody has shared, or the totals cannot be loaded, the group
-  is absent and the form works as before.
+  again and a reschedule. The proposal form introduces the cards with
+  "Pick a time. Suggestions come from the usual times 9 of 14 members shared."
+  When nobody has shared or the totals cannot be loaded, the cards are
+  absent and manual entry remains available.
 - **Ranking.** Times that suit nobody are left out. The rest are ordered by
   how many members they suit, then by day from Monday and time of day from
   morning. At most five are shown.
@@ -146,12 +147,14 @@ suits.
   when both are filled. With three filled, **Add** is unavailable and a line
   says to clear one. A suggestion already among the times cannot be added
   twice.
-- **Proposal form.** Suggestions are cards, and choosing one fills **Date** and
-  **Starts**. The card stays marked while the form has that time. The line about
-  how many members have shared is under the cards. This replaces the **Use**
-  button and the single **Date and time** field, as the
-  [mobile redesign](mobile-redesign.md) Slice 8 describes. **Find a Time** keeps
-  its rows and **Add**.
+- **Proposal form.** Choosing **Use this time** fills **Date** and **Starts**.
+  The card stays selected while the start is on that date in that day part.
+  Pick a nearby start or type one. **Find a Time** keeps its rows and **Add**.
+- **Whole Meetup.** For a resolved start and duration, the proposal form
+  counts members whose usual times cover every part of the window in their
+  own saved zone. Only sharers with a usable zone enter this denominator.
+  Everyone else is unknown. If nobody qualifies, the form omits the count.
+  See [Phone playtest follow-ups, Slice 13](phone-playtest-follow-ups.md#slice-13--pick-and-refine-a-time-m3).
 - **Default start.** A suggestion fills the next date after today that falls
   on its day, in the planning zone, at 10:00 AM for a morning, 2:00 PM for an
   afternoon, and 6:30 PM for an evening. The field stays editable.
@@ -162,6 +165,10 @@ suits.
   routes. Totals count that community's active members only, so nothing
   reveals another community's membership. The response has no names or
   member ids, and organizers and owners get the same totals as any member.
+  `POST /api/communities/:id/suggested-times/window` takes only a UTC start
+  and duration in minutes. With Meetups enabled, active members can read
+  the totals for active members, sharers, sharers with usable zones and
+  those whose usual times cover the whole window.
 - **Demo.** Some demo people have usual times, so the local preview shows
   varied counts.
 
@@ -218,8 +225,8 @@ does not count as free for the members going to it. To decide when it is
 designed: which Meetups count (confirmed only, or proposed too), which
 replies count (Yes only, or Maybe too), whether Meetups in the member's
 other communities count, and how to do that without revealing those
-memberships, since totals must stay per community. A suggestion would need a
-date, not only a day of the week, for a clash to mean anything.
+memberships, since totals must stay per community. The proposal form now
+resolves a dated window, but its count still uses usual times alone.
 
 ## Considered and set aside
 

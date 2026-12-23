@@ -1,9 +1,9 @@
-import { afterAll, beforeAll, expect, it } from "vitest";
+import { afterAll, beforeAll, expect, it, vi } from "vitest";
 import { openFeatureTestApp } from "#platform/api-testing";
 import type { FeatureTestApp } from "#platform/api-testing";
 import type { UsualTimeSlot } from "#usual-times/contracts";
 import { accountUsualTimes } from "./schema.js";
-import { usualCellsIn, usuallyFreeMembers } from "./usually-free.js";
+import { matchUsualWindow, usualCellsIn, usuallyFreeMembers } from "./usually-free.js";
 
 const touched = (iso: string, durationMinutes: number, zone = "UTC") => [...usualCellsIn({ startAt: new Date(iso), durationMinutes }, zone)];
 
@@ -27,6 +27,24 @@ it("reads the window in the given zone, across quarter-hour offsets and clock ch
   expect(touched("2026-03-08T06:30:00Z", 570, "America/New_York")).toEqual(["sun:morning"]);
   expect(touched("2026-03-08T06:30:00Z", 571, "America/New_York")).toEqual(["sun:morning", "sun:afternoon"]);
   expect(touched("2026-12-14T11:00:00Z", 60, "Not/AZone")).toEqual([]);
+});
+
+it("builds one formatter per distinct zone for a full day, even when members share a zone", () => {
+  const zones = ["UTC", "Europe/London", "America/New_York", "Asia/Kathmandu", "Pacific/Chatham"];
+  const slots = JSON.stringify(["morning", "afternoon", "evening"].map((part) => ({ day: "mon", part })));
+  const rows = [...zones, "UTC", null].map((timeZone, index) => ({ id: String(index), slots, timeZone }));
+  const original = Intl.DateTimeFormat;
+  const formatters = vi.spyOn(Intl, "DateTimeFormat").mockImplementation(function format(locale, options) {
+    return new original(locale, options);
+  });
+  try {
+    // Only UTC and London stay on Monday throughout this UTC day in December.
+    const result = matchUsualWindow(rows, { startAt: new Date("2026-12-14T00:00:00Z"), durationMinutes: 1440 });
+    expect(result).toEqual({ membersShared: 7, membersKnown: 6, free: new Set(["0", "1", "5"]) });
+    expect(formatters).toHaveBeenCalledTimes(zones.length);
+  } finally {
+    formatters.mockRestore();
+  }
 });
 
 let app: FeatureTestApp;

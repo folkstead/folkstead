@@ -19,13 +19,13 @@ let alice: Page;
 let bob: Page;
 
 async function phoneMember(browser: Browser) {
-  const context = await browser.newContext({ viewport: phone, isMobile: true, hasTouch: true });
+  const context = await browser.newContext({ viewport: phone, isMobile: true, hasTouch: true, timezoneId: "UTC", locale: "en-US" });
   contexts.push(context);
   return context.newPage();
 }
 
-async function saveUsualTimes(page: Page, slots: object[]) {
-  const saved = await page.context().request.put("/api/account/usual-times", { headers: { origin: new URL(page.url()).origin }, data: { slots } });
+async function saveUsualTimes(page: Page, slots: object[], timeZone?: string) {
+  const saved = await page.context().request.put("/api/account/usual-times", { headers: { origin: new URL(page.url()).origin }, data: { slots, timeZone } });
   expect(saved.status()).toBe(200);
 }
 
@@ -54,7 +54,7 @@ test.beforeAll(async ({ browser }) => {
   await signUp(bob, "suggest-bob@example.test", new URL(bobLink).pathname);
   await join(bob, first.name, "Bob");
   await saveUsualTimes(alice, [thursday, saturday]);
-  await saveUsualTimes(bob, [thursday, sunday]);
+  await saveUsualTimes(bob, [thursday, sunday], "UTC");
 });
 
 test.afterAll(async () => {
@@ -95,21 +95,58 @@ test("Find a Time offers suggestions, fills the first empty times, and shares th
   await expect(owner.getByText("Times shared.", { exact: true })).toBeVisible();
 });
 
-test("a proposal can use a suggestion and still edit the time", async () => {
+test("a proposal keeps the day part selected and counts only zoned sharers across noon", async () => {
   await owner.goto(proposal(first.slug));
   await expect(owner.getByRole("heading", { name: "Propose a Meetup", level: 1 })).toBeVisible();
   const group = suggestions(owner);
-  await expect(group.getByText("2 of 3 members shared their usual times.", { exact: true })).toHaveCount(1);
+  await expect(owner.getByText("Pick a time. Suggestions come from the usual times 2 of 3 members shared.")).toBeVisible();
   await expectStart(owner, "");
-  const thursday = group.getByRole("button", { name: "Thursday evening Suits 2 of 2", exact: true });
-  await expect(thursday).toHaveAttribute("aria-pressed", "false");
-  await thursday.click();
-  await expect(owner.getByLabel("Date", { exact: true })).not.toHaveValue("");
-  await expect(owner.getByLabel("Starts", { exact: true })).toHaveValue("18:30");
-  await expect(group.getByRole("status")).toHaveText("Thursday evening filled in. You can change the time.");
-  await expect(thursday).toHaveAttribute("aria-pressed", "true");
+  const card = group.getByRole("radio", { name: /Sunday morning/ });
+  await expect(card).toHaveAccessibleName(/Suits 1 of 2 Use this time/);
+  await card.check();
+  const starts = owner.getByLabel("Starts", { exact: true });
+  await expect(starts).toHaveValue("10:00");
+  const fit = owner.locator(".window-fit");
+  await expect(fit).toContainText("Suits 1 of 1 member");
+  await expect(fit).toContainText("unknown for 2 others");
+  const chips = owner.getByRole("group", { name: "Start on Sunday morning" });
+  await chips.getByRole("button", { name: /11:00 AM/ }).tap();
+  await expect(starts).toHaveValue("11:00");
+  await owner.getByRole("button", { name: "2 hr", exact: true }).tap();
+  await expect(fit).toContainText("Suits 0 of 1 member");
+  await owner.getByRole("button", { name: "1 hr", exact: true }).tap();
+  await expect(fit).toContainText("Suits 1 of 1 member");
+  const late = chips.getByRole("button", { name: /11:30 AM/ });
+  await late.tap();
+  await expect(late).toHaveAttribute("aria-pressed", "true");
+  const colors = () => late.evaluate((button) => {
+    const { color, backgroundColor } = getComputedStyle(button);
+    return { color, backgroundColor };
+  });
+  await chips.getByRole("button", { name: /11:00 AM/ }).hover();
+  const selected = await colors();
+  await late.hover();
+  expect(await colors()).toEqual(selected);
+  await expect(card).toBeChecked();
+  await expect(fit).toContainText("Suits 0 of 1 member");
+  await starts.fill("10:00");
+  await expect(fit).toContainText("Suits 1 of 1 member");
+  await starts.fill("11:30");
+  await expect(fit).toContainText("Suits 0 of 1 member");
+  await owner.getByRole("button", { name: "Other", exact: true }).tap();
+  const duration = owner.getByLabel("Duration (minutes)");
+  await duration.fill("0");
+  await expect(fit).not.toContainText("Suits");
+  await duration.fill("30");
+  await expect(fit).toContainText("Suits 1 of 1 member");
+  for (const width of [390, 320, 1280]) {
+    await owner.setViewportSize({ width, height: 800 });
+    await expectUsable(owner);
+    expect(await late.evaluate((button) => button.getBoundingClientRect().height)).toBeGreaterThanOrEqual(44);
+  }
+  await owner.setViewportSize(phone);
   await fillStart(owner, "2040-06-14T19:00");
-  await expect(thursday).toHaveAttribute("aria-pressed", "false");
+  await expect(card).not.toBeChecked();
   await expectUsable(owner);
 });
 
@@ -142,4 +179,7 @@ test("each community counts only its own members, and a community where no one s
   await owner.goto(proposal(quiet.slug));
   await expect(owner.getByLabel("Date", { exact: true })).toBeVisible();
   await expect(suggestions(owner)).toHaveCount(0);
+  await fillStart(owner, "2040-06-14T19:00");
+  await expect(owner.locator(".window-fit")).toContainText("Availability unknown");
+  await expect(owner.locator(".window-fit")).not.toContainText("Suits");
 });

@@ -1,5 +1,13 @@
 import { expect, it, vi } from "vitest";
+import type * as Platform from "#platform/web";
 import { container, root, visit, interact, element, write, submit, button, first, second, mockApi } from "../journey-harness";
+
+const native = vi.hoisted(() => ({ active: false, openDraft: vi.fn<(message: string) => Promise<void>>() }));
+
+vi.mock("#platform/web", async (importOriginal) => {
+  const original = await importOriginal<typeof Platform>();
+  return { ...original, get isNative() { return native.active; }, openNativeSmsDraft: native.openDraft };
+});
 
 it("offers the same generic invitation help for unavailable links, without community or recipient data", async () => {
   mockApi(() => Response.json({ name: "Private community", email: "private@example.test" }, { status: 404 }));
@@ -83,6 +91,7 @@ it("shows failed invitation delivery and keeps the revoked link visible after re
   });
   await visit("/c/sunday-table/invitations");
   await interact(() => write("[name=email]", failed.email));
+  await interact(() => element('input[name=delivery][value=email]', HTMLInputElement).click());
   await interact(submit);
   expect(container.querySelector('[role="alert"]')?.textContent ?? "").toMatch(/couldn't deliver/i);
   expect(element("[name=email]", HTMLInputElement).value).toBe(failed.email);
@@ -96,7 +105,7 @@ it("shows failed invitation delivery and keeps the revoked link visible after re
 
 it("generates and copies a manual invitation link", async () => {
   const path = "/api/communities/" + first.id + "/invitations";
-  const row = { id: "80e00c4e-ecd4-4cca-9348-debd9889221a", email: "recipient@example.test", status: "pending", deliveryStatus: "not_requested", expiresAt: "2026-12-17T00:00:00Z" };
+  const row = { id: "80e00c4e-ecd4-4cca-9348-debd9889221a", email: "recipient@example.test", status: "pending", deliveryStatus: "not_requested", expiresAt: new Date(Date.now() + 86_400_000).toISOString() };
   const inviteUrl = "http://localhost:3273/invitations/abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNO";
   const writeText = vi.fn<(message: string) => Promise<void>>().mockResolvedValueOnce(undefined).mockRejectedValueOnce(new Error("Clipboard blocked"));
   Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } });
@@ -109,16 +118,20 @@ it("generates and copies a manual invitation link", async () => {
   try {
     const app = await visit("/c/sunday-table/invitations");
     await interact(() => write("[name=email]", row.email));
-    await interact(() => button("Generate invite")?.click());
-    const message = element("textarea", HTMLTextAreaElement);
-    expect(message.readOnly).toBe(true);
-    expect(message.value).toContain(inviteUrl);
+    await interact(() => button("Create invitation link")?.click());
+    const message = element(".invitation-message", HTMLElement).textContent ?? "";
+    expect(message).toContain(inviteUrl);
+    expect(container.querySelector("textarea")).toBeNull();
     await interact(() => button("Copy invitation")?.click());
-    expect(writeText).toHaveBeenCalledWith(message.value);
+    expect(writeText).toHaveBeenCalledWith(message);
     expect(container.textContent).toContain("Invitation copied.");
     await interact(() => button("Copy invitation")?.click());
-    expect(container.querySelector('[role="alert"]')?.textContent).toMatch(/copy it manually/i);
-    expect(message.value).toContain(inviteUrl);
+    expect(container.querySelector('[role="alert"]')?.textContent).toMatch(/select the full message/i);
+    await interact(() => button("Select full message")?.click());
+    const selection = element("textarea", HTMLTextAreaElement);
+    expect(selection.readOnly).toBe(true);
+    expect(selection.value.slice(selection.selectionStart, selection.selectionEnd)).toBe(message);
+    expect(document.activeElement).toBe(selection);
     await interact(() => { void app.navigate({ to: "/c/$slug/invitations", params: { slug: second.slug } }); });
     expect(container.querySelector("textarea")).toBeNull();
   } finally {
@@ -130,7 +143,7 @@ it("shows private labels and a fallback for unbound invitations in the admin lis
   const path = "/api/communities/" + first.id + "/invitations";
   const row = {
     id: "80e00c4e-ecd4-4cca-9348-debd9889221a", email: null, recipientLabel: "Neighborhood contact",
-    status: "pending", deliveryStatus: "not_requested", expiresAt: "2026-12-17T00:00:00Z",
+    status: "pending", deliveryStatus: "not_requested", expiresAt: new Date(Date.now() + 86_400_000).toISOString(),
   };
   let revoked = false;
   mockApi((url, options) => {
@@ -158,7 +171,7 @@ it("adds a member directly, warns about a taken name and follows the owner's cur
   const path = "/api/communities/" + first.id + "/invitations";
   const row = {
     id: "80e00c4e-ecd4-4cca-9348-debd9889221a", email: null, recipientLabel: "Willow",
-    status: "pending", deliveryStatus: "not_requested", expiresAt: "2026-12-26T00:00:00Z",
+    status: "pending", deliveryStatus: "not_requested", expiresAt: new Date(Date.now() + 86_400_000).toISOString(),
   };
   const url = "https://folkstead.example.test/invitations/direct";
   let emailPolicy = "no-email-required";
@@ -179,7 +192,7 @@ it("adds a member directly, warns about a taken name and follows the owner's cur
   await interact(() => button("Create link")?.click());
   const body = fetcher.mock.calls.find(([requested]) => requested === path + "/direct-member")?.[1]?.body;
   expect(JSON.parse(typeof body === "string" ? body : "null")).toMatchObject({ displayName: "Willow" });
-  expect(element("textarea", HTMLTextAreaElement).value).toContain(url);
+  expect(element(".invitation-message", HTMLElement).textContent).toContain(url);
   expect(container.textContent).toContain("Someone in this community already uses the name “Willow”.");
   expect(button("Revoke invitation for Willow")).toBeDefined();
   await interact(() => button("Dismiss")?.click());
@@ -238,9 +251,50 @@ it("fills in the suggested name, which the person can change before joining", as
   expect(accepted).toMatchObject({ displayName: "Willow Two" });
 });
 
+it("keeps the generated link when the Android SMS app is unavailable and can retry the complete draft", async () => {
+  const path = "/api/communities/" + first.id + "/invitations";
+  const row = {
+    id: "80e00c4e-ecd4-4cca-9348-debd9889221a", email: "recipient@example.test",
+    status: "pending", deliveryStatus: "not_requested",
+    expiresAt: new Date(Date.now() + 86_400_000).toISOString(),
+  };
+  const fetcher = mockApi((requested) => {
+    if (requested === "/api/communities/" + first.slug) return Response.json(first);
+    if (requested === path + "/generate") return Response.json({
+      invitation: row, url: "https://folkstead.example.test/invitations/android-draft",
+    });
+    return Response.json([row]);
+  });
+  native.active = true;
+  native.openDraft.mockRejectedValueOnce(new Error("No messaging app could open the draft.")).mockResolvedValueOnce(undefined);
+  try {
+    await visit("/c/sunday-table/invitations");
+    await interact(() => write("[name=email]", row.email));
+    await interact(() => button("Create invitation link")?.click());
+    expect(native.openDraft).not.toHaveBeenCalled();
+    const text = button("Text invitation");
+    await interact(() => text?.click());
+    const result = element('section[aria-label="Invitation message"]', HTMLElement);
+    expect(result.querySelector("[role=alert]")?.textContent).toContain("We couldn’t open sharing.");
+    expect(button("Copy invitation")).toBeDefined();
+    const retry = Array.from(result.querySelectorAll("button")).find((item) => item.textContent === "Try again");
+    expect(retry).toBeDefined();
+    retry?.focus();
+    await interact(() => retry?.click());
+    expect(result.querySelector("[role=alert]")).toBeNull();
+    expect(document.activeElement).toBe(text);
+    expect(native.openDraft).toHaveBeenCalledTimes(2);
+    expect(native.openDraft).toHaveBeenNthCalledWith(1, expect.stringContaining("/invitations/android-draft"));
+    expect(native.openDraft).toHaveBeenNthCalledWith(2, native.openDraft.mock.calls[0]?.[0]);
+    expect(fetcher.mock.calls.filter(([requested]) => requested === path + "/generate")).toHaveLength(1);
+  } finally {
+    native.active = false;
+  }
+});
+
 it("uses invitation history to recover when generation and the first refresh both fail", async () => {
   const path = "/api/communities/" + first.id + "/invitations";
-  const row = { id: "80e00c4e-ecd4-4cca-9348-debd9889221a", email: "recipient@example.test", status: "pending", deliveryStatus: "not_requested", expiresAt: "2026-12-17T00:00:00Z" };
+  const row = { id: "80e00c4e-ecd4-4cca-9348-debd9889221a", email: "recipient@example.test", status: "pending", deliveryStatus: "not_requested", expiresAt: new Date(Date.now() + 86_400_000).toISOString() };
   let reads = 0;
   mockApi((url) => {
     if (url === "/api/communities/" + first.slug) return Response.json(first);
@@ -251,9 +305,9 @@ it("uses invitation history to recover when generation and the first refresh bot
   });
   await visit("/c/sunday-table/invitations");
   await interact(() => write("[name=email]", row.email.toUpperCase()));
-  await interact(() => button("Generate invite")?.click());
-  expect(button("Send invitation")?.disabled).toBe(true);
-  expect(button("Generate invite")?.disabled).toBe(true);
+  await interact(() => button("Create invitation link")?.click());
+  expect(element("fieldset.invitation-delivery", HTMLFieldSetElement).disabled).toBe(true);
+  expect(button("Create invitation link")?.disabled).toBe(true);
   expect(element("[name=email]", HTMLInputElement).value).toBe(row.email.toUpperCase());
   await interact(() => button("Refresh invitations")?.click());
   expect(container.querySelector('[role="alert"]')?.textContent).toMatch(/revoke/i);
@@ -262,7 +316,7 @@ it("uses invitation history to recover when generation and the first refresh bot
 
 it("focuses Refresh invitations on cancel when revocation and the list refresh both fail", async () => {
   const path = "/api/communities/" + first.id + "/invitations";
-  const row = { id: "80e00c4e-ecd4-4cca-9348-debd9889221a", email: "recipient@example.test", status: "pending", deliveryStatus: "not_requested", expiresAt: "2026-12-17T00:00:00Z" };
+  const row = { id: "80e00c4e-ecd4-4cca-9348-debd9889221a", email: "recipient@example.test", status: "pending", deliveryStatus: "not_requested", expiresAt: new Date(Date.now() + 86_400_000).toISOString() };
   let offline = false;
   mockApi((url, options) => {
     if (url === "/api/communities/" + first.slug) return Response.json(first);
@@ -288,7 +342,7 @@ it("focuses Refresh invitations on cancel when revocation and the list refresh b
 
 it("hides a generated link when a revocation commits without a response", async () => {
   const path = "/api/communities/" + first.id + "/invitations";
-  const row = { id: "80e00c4e-ecd4-4cca-9348-debd9889221a", email: "recipient@example.test", status: "pending", deliveryStatus: "not_requested", expiresAt: "2026-12-17T00:00:00Z" };
+  const row = { id: "80e00c4e-ecd4-4cca-9348-debd9889221a", email: "recipient@example.test", status: "pending", deliveryStatus: "not_requested", expiresAt: new Date(Date.now() + 86_400_000).toISOString() };
   let revoked = false;
   mockApi((url) => {
     if (url === "/api/communities/" + first.slug) return Response.json(first);
@@ -301,7 +355,7 @@ it("hides a generated link when a revocation commits without a response", async 
   });
   await visit("/c/sunday-table/invitations");
   await interact(() => write("[name=email]", row.email));
-  await interact(() => button("Generate invite")?.click());
+  await interact(() => button("Create invitation link")?.click());
   expect(button("Copy invitation")).toBeDefined();
   await interact(() => button("Revoke invitation for " + row.email)?.click());
   expect(revoked).toBe(false);
@@ -324,6 +378,7 @@ it("refreshes the current invitation list after a send outlives its original rou
   });
   const app = await visit("/c/sunday-table/invitations");
   await interact(() => write("[name=email]", sent.email));
+  await interact(() => element('input[name=delivery][value=email]', HTMLInputElement).click());
   await interact(submit);
   rows = [other];
   await interact(() => { void app.invalidate(); });
