@@ -21,6 +21,12 @@ export const user = sqliteTable("user", {
 
 export type CommunityEmailPolicy = (typeof communityEmailPolicies)[number];
 
+// A null target retains the one-time record after consumption or removal.
+export const switchingPrompt = sqliteTable("switching_prompt", {
+  accountId: text("account_id").primaryKey().references(() => user.id, { onDelete: "cascade" }),
+  membershipId: text("membership_id").references(() => membership.id, { onDelete: "set null" }),
+});
+
 export const community = sqliteTable("community", {
   id: text("id").primaryKey(),
   slug: text("slug").notNull().unique(),

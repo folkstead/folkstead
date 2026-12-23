@@ -82,7 +82,7 @@ test("members propose, reply, confirm, revise and cancel a scoped hybrid meetup"
     await expect(page.getByRole("heading", { name: "Needs Your Reply", exact: true })).toHaveCount(0);
     await expect(page.getByRole("link", { name: "Hybrid garden planning", exact: true })).toHaveCount(0);
     await goToYourCommunities(page);
-    await page.getByRole("link", { name: communityName, exact: true }).click();
+    await page.getByRole("link", { name: `Open ${communityName}`, exact: true }).click();
     await expect(page).toHaveURL(/\/c\/meetup-garden\/home$/);
     const homeReplies = page.getByRole("region", { name: "Needs Your Reply", exact: true });
     await expect(homeReplies.getByRole("button", { name: "Yes", exact: true })).toHaveClass(/button--secondary/);

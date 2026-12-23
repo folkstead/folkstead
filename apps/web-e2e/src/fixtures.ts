@@ -177,8 +177,9 @@ export async function joinWithApi(page: Page, invitation: string, displayName: s
 }
 
 export async function invite(page: Page, email: string) {
-  await page.getByLabel(/Member’s email address/).fill(email);
-  await page.getByRole("button", { name: "Send invitation" }).click();
+  await page.getByLabel(/Their email address/).fill(email);
+  await page.getByRole("radio", { name: /Email it for me/ }).check();
+  await page.getByRole("button", { name: "Send email invitation" }).click();
   await expect(page.getByText(email, { exact: true })).toBeVisible();
   return emailLink(page, email, "Your Folkstead invitation");
 }

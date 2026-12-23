@@ -1,6 +1,10 @@
 .intro > .week-summary { font-size: .9375rem; line-height: 1.45; }
 .week-summary b { color: var(--foreground); font-weight: 600; }
 
+.dashboard-return { block-size: max(44px, 1.5lh); }
+.dashboard-return > .button { block-size: 100%; max-inline-size: 100%; padding-block: 0; }
+.dashboard-return > .button > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
 .dashboard-grid { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: var(--space-5) var(--space-6); }
 .dashboard-outdated { margin-bottom: var(--space-4); }
 .dashboard-cut { margin-top: var(--space-4); text-align: center; }

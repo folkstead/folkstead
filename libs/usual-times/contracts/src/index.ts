@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { communityTimeZoneSchema } from "#contracts/community";
+import { durationSchema } from "#contracts/meetup";
 
 export const usualDays = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"] as const;
 export const usualParts = ["morning", "afternoon", "evening"] as const;
@@ -30,6 +31,18 @@ export const suggestedTimesSchema = z.strictObject({
   suggestions: z.array(z.strictObject({ day: usualDaySchema, part: usualPartSchema, suits: z.int().positive() })).max(suggestedTimesLimit),
 });
 export type SuggestedTimes = z.infer<typeof suggestedTimesSchema>;
+
+export const usualWindowSchema = z.strictObject({ startAt: z.iso.datetime(), durationMinutes: durationSchema });
+export const windowFitSchema = z.strictObject({
+  membersTotal: z.int().nonnegative(),
+  membersShared: z.int().nonnegative(),
+  membersKnown: z.int().nonnegative(),
+  suits: z.int().nonnegative(),
+}).refine(({ membersTotal, membersShared, membersKnown, suits }) =>
+  suits <= membersKnown && membersKnown <= membersShared && membersShared <= membersTotal);
+export type WindowFit = z.infer<typeof windowFitSchema>;
+
+export const usualPartAt = (hour: number): UsualPart => hour < 12 ? "morning" : hour < 17 ? "afternoon" : "evening";
 
 /** Local start filled in when a suggested time is used, shared by the web app and its tests. */
 export const usualPartDefaultStart = { morning: "10:00", afternoon: "14:00", evening: "18:30" } as const;

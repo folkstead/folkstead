@@ -94,7 +94,7 @@ describe("SuggestedTimes", () => {
   });
 
   it("disables buttons that are full, disabled, or already used", async () => {
-    respond.mockResolvedValue(Response.json(data));
+    respond.mockImplementation(() => Promise.resolve(Response.json(data)));
     await render({ full: true, fullHint: "All three times are filled. Clear one to add a suggestion." });
     expect(button("Add Monday morning").disabled).toBe(true);
     expect(container.textContent).toContain("All three times are filled. Clear one to add a suggestion.");
@@ -104,5 +104,14 @@ describe("SuggestedTimes", () => {
     expect(button("Add Thursday evening").disabled).toBe(true);
     expect(button("Add Thursday evening").getAttribute("aria-pressed")).toBe("true");
     expect(button("Add Monday morning").disabled).toBe(false);
+  });
+
+  it("clears the previous community's cards even if the next community fails to load", async () => {
+    respond.mockResolvedValueOnce(Response.json(data));
+    await render();
+    expect(container.textContent).toContain("Thursday evening");
+    respond.mockRejectedValueOnce(new Error("offline"));
+    await render({ communityId: "another" });
+    expect(container.innerHTML).toBe("");
   });
 });

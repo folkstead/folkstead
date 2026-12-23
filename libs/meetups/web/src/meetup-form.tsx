@@ -20,7 +20,7 @@ import {
   accessDenied, api, ApiError, jsonPost, knowsTimeZone, NoticeContext, PageUnavailable, sameTimeZone, timeZoneCity, timeZoneNote, TimeZoneSheet, UnsavedContext,
   UpdateNotice, useAction, useLivePage, useNow, useUnsaved,
 } from "#platform/web";
-import { SuggestedTimeCards } from "#usual-times/web";
+import { SuggestedTimeCards, useWindowFit, WholeMeetup, windowSummary } from "#usual-times/web";
 import { DurationField, joinStart, SheetRow, splitStart } from "./form-parts";
 import { MeetupStatus, MeetupTime, modeLabels, nextMeetupTime, plannedTime } from "./meetup-time";
 import { meetupPath, useMeetupResource, useMeetupWrite } from "./resource";
@@ -306,6 +306,7 @@ export function MeetupForm({ community, latest, source, idea, refresh, refreshin
   const startError = fieldError("localStart") ? { "aria-invalid": true, "aria-describedby": startErrorId } : {};
   const plannedAt = timeOptions.find((option) => option.utcOffsetMinutes === selectedOffset)?.startAt;
   const duration = durationSchema.safeParse(Number(draft.durationMinutes));
+  const fit = useWindowFit(community.id, canReschedule ? plannedAt : undefined, duration.data);
   const planned = plannedAt && plannedTime(plannedAt, duration.data, draft.planningZone, now);
   const summaryHint = !localStart ? "Add a date and time." : timeOptions.length > 1 ? "Choose which time you mean." : "Choose another time.";
 
@@ -383,6 +384,7 @@ export function MeetupForm({ community, latest, source, idea, refresh, refreshin
               name="utcOffsetMinutes" onChange={(utcOffsetMinutes) => change({ utcOffsetMinutes })} />
             <DurationField value={draft.durationMinutes} error={fieldError("durationMinutes")} disabled={disabled}
               onChange={(durationMinutes) => change({ durationMinutes })} />
+            <WholeMeetup fit={fit} hint={plannedAt ? "Enter 1 to 1,440 minutes." : summaryHint} />
             <div className="panel meetup-rows">
               {offerRepeat && <SheetRow label="Repeat" value={repeatLabels[repeat]} error={fieldError("frequency")} disabled={disabled}
                 sheetId={repeatSheetId} open={sheet === "repeat"} controlRef={repeatRow} onOpen={() => setSheet("repeat")} />}
@@ -439,7 +441,11 @@ export function MeetupForm({ community, latest, source, idea, refresh, refreshin
           {action.uncertain && <p className="hint">The save may have gone through. Try the same save again to check.</p>}
           <div className="meetup-tray-row">
             <p id={summaryId} className="meetup-tray-summary">{planned ? <><strong>{standing ? `${repeatLabels[repeat]} from ${planned.day}` : planned.day}</strong>{" "}<span className="meta">{planned.time} · {modeLabels[draft.mode]}</span></>
-              : <span className="hint">{summaryHint}</span>}</p>
+              : <span className="hint">{summaryHint}</span>}
+              {fit.state.status !== "idle" && <span className="meta meetup-tray-fit">
+                {fit.data ? windowSummary(fit.data) : fit.state.status === "error" ? "Availability unavailable" : null}
+              </span>}
+            </p>
             <div className="row">
               {idea && !saved && <Button asChild variant="quiet"><Link to="/c/$slug/meetups/ideas/$ideaId" params={{ ...params, ideaId: idea.id }}>Cancel</Link></Button>}
               {saved && <Link to="/c/$slug/meetups/$meetupId" params={{ ...params, meetupId: saved }}>View meetup</Link>}

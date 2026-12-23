@@ -6,6 +6,8 @@ function photo(width: number, height: number) {
   return sharp({ create: { width, height, channels: 3, background: { r: 56, g: 86, b: 60 } } }).jpeg().toBuffer();
 }
 
+test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+
 test("a member attaches a photo, sends it with a caption, opens it full size, and closes it", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   await signUp(page, "chat-photo-owner@example.test");
@@ -32,9 +34,11 @@ test("a member attaches a photo, sends it with a caption, opens it full size, an
   expect(Math.abs((box?.width ?? 0) / (box?.height ?? 1) - 1.5)).toBeLessThan(0.02);
   await expect(page.getByRole("article").filter({ has: open }).locator(".message-text")).toHaveText("The view from the top");
 
-  await open.click();
+  const actions = page.getByRole("dialog", { name: "Message Actions", exact: true });
+  await open.tap();
   const viewer = page.getByRole("dialog", { name: "Photo from Photo owner" });
   await expect(viewer).toBeVisible();
+  await expect(actions).toHaveCount(0);
   await expect(viewer.getByText("The view from the top")).toBeVisible();
   await expect(viewer.getByRole("link", { name: "Save", exact: true })).toHaveAttribute("download", /.+/);
   const viewerBox = await viewer.boundingBox();
@@ -48,6 +52,17 @@ test("a member attaches a photo, sends it with a caption, opens it full size, an
   await viewer.getByRole("button", { name: "Close", exact: true }).click();
   await expect(viewer).toBeHidden();
   await expect(open).toBeFocused();
+
+  // A pair of touch taps at the photo leaves bubble actions alone.
+  const target = await open.boundingBox();
+  if (!target) throw new Error("Expected the photo");
+  const x = target.x + target.width / 2;
+  const y = target.y + target.height / 2;
+  await page.touchscreen.tap(x, y);
+  await page.touchscreen.tap(x, y);
+  await expect(actions).toHaveCount(0);
+  await expect(viewer).toBeVisible();
+  await viewer.getByRole("button", { name: "Close", exact: true }).tap();
 
   await open.click();
   await expect(viewer).toBeVisible();

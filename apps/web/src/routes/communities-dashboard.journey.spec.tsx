@@ -1,5 +1,6 @@
 import { expect, it, vi } from "vitest";
-import { container, visit, interact, element, button, mockApi } from "../journey-harness";
+import { rememberLastCommunity } from "#platform/web";
+import { container, visit, interact, element, button, mockApi, first } from "../journey-harness";
 
 const dashboardCommunity = {
   communityId: "635e6d96-edfa-417a-976d-5e7df718e19f", communityName: "Sunday Table", communitySlug: "sunday-table", communityTheme: "clay", communityHasLogo: false,
@@ -22,6 +23,23 @@ const summary = () => container.querySelector(".dashboard-summary")?.textContent
 const serve = (data: object) => mockApi((path) => path === dashboardApi ? Response.json({ ...emptyDashboard, ...data }) : new Response(null, { status: 404 }));
 /** Matches the phone breakpoint, or none, as a browser of that width would. */
 const asPhone = (phone: boolean) => vi.stubGlobal("matchMedia", (query: string) => ({ matches: phone && query === "(max-width: 620px)", media: query, addEventListener: () => undefined, removeEventListener: () => undefined }));
+
+it.each(["active", "missing", "stale", "foreign account", "unavailable"] as const)(
+  "only offers the remembered community when it is active for this account (%s)", async (state) => {
+    localStorage.removeItem("folkstead.last-community.v1");
+    if (state !== "missing") rememberLastCommunity(state === "foreign account" ? "other@example.test" : "north@example.test", first.id);
+    mockApi((path) => {
+      if (path === dashboardApi) return Response.json(emptyDashboard);
+      if (path === "/api/me/communities" && state !== "unavailable") return Response.json(state === "stale" ? [] : [first]);
+      return new Response(null, { status: 503 });
+    }, undefined, { communities: true });
+    await visit("/communities/dashboard");
+    const link = Array.from(container.querySelectorAll("main a")).find(({ textContent }) => textContent === "Back to Sunday Table");
+    expect(link?.getAttribute("href")).toBe(state === "active" ? "/c/sunday-table/home" : undefined);
+    expect(summary()).toBe("You’re all caught up.");
+    localStorage.removeItem("folkstead.last-community.v1");
+  },
+);
 
 it("names the page for assistive technology, shows Your Week, and says when there is nothing to do", async () => {
   serve({});

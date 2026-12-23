@@ -9,7 +9,6 @@ import { hasFeature } from "@folkstead/contracts/features";
 import { legalPages } from "@folkstead/contracts/legal";
 import { invitationPreviewSchema } from "#invitations/contracts";
 import { staffSessionSchema } from "@folkstead/contracts/chat-reports";
-import { Toast } from "@folkstead/ui/controls";
 import { PageReturnContext, PageTitleContext, StickyHeightContext, createPageTitleStore } from "@folkstead/ui/page-title";
 import { accessDenied, AccountSettingsOriginContext, accountStorageKey, api, ApiError, communityPath, forgetAccount, launchSlug, onDemand, rememberedCommunityId, rememberLastCommunity, PageUnavailable, RouteFailure, NoticeContext, sessionSchema, useNotice, idSearch, routeResourceError } from "#platform/web";
 import type { AccountSession } from "#platform/web";
@@ -30,6 +29,7 @@ import { usePushFocus } from "./notifications/push-focus";
 import { AuthPage, invitationReturn, PasswordResetNotice } from "./routes/auth";
 import { loadSignInSettings, SignInSettings, verifyEmailFragment } from "./routes/sign-in-settings";
 import { CommunityFrame } from "./routes/community-frame";
+import { CommunitySwitcherProvider } from "./routes/community-switcher";
 import { useSetupReturn } from "./setup/setup-return";
 import { useAccountSettingsReturn } from "./routes/account-settings-return";
 import { useCommunityActivity } from "./routes/community-activity";
@@ -41,6 +41,7 @@ import { CommunityHomePage } from "./routes/community-home";
 import { membersRoutes } from "#members/web/shell";
 import { hostedBuild, hostedDemo } from "./hosted-demo";
 import { TopBar } from "./top-bar";
+import { CommunityNotice } from "./routes/switching-prompt";
 import { useScrolled } from "./scroll-state";
 import { CommunityTabsRefContext, useStickyHeight } from "./sticky-height";
 
@@ -65,8 +66,7 @@ function Shell() {
   const session = useMatch({ from: secure.id, shouldThrow: false, select: (match) => match.status === "success" ? match.context.session : undefined });
   const pending = useRouterState({ select: (state) => state.status === "pending" });
   const pathname = useRouterState({ select: (state) => state.location.pathname });
-  const shellRef = useRef<HTMLDivElement>(null);
-  const { stickyHeight, tabsRef } = useStickyHeight(shellRef);
+  const { stickyHeight, barRef, tabsRef } = useStickyHeight();
   const mainRef = useRef<HTMLElement>(null);
   const [announcement, setAnnouncement] = useState("");
   const currentCommunity = useMatch({ from: community.id, shouldThrow: false, select: (match) => match.status === "success" ? match.context.community : undefined });
@@ -83,6 +83,7 @@ function Shell() {
   const titleStore = useMemo(createPageTitleStore, [pathname, session?.id, currentCommunity?.id]);
   const accountSettings = useAccountSettingsReturn(accountId, currentCommunity, titleStore);
   const setupReturn = useSetupReturn(accountSettings.settings);
+  const inCommunitySetup = useMatch({ from: communitySetup.id, shouldThrow: false }) !== undefined;
   useEffect(() => {
     if (!signedIn && pathname === "/sign-in") clearChatDrafts();
     // A tab that opens Sign in or Sign up while signed out acts as whoever signs in next.
@@ -131,25 +132,28 @@ function Shell() {
     <NoticeContext.Provider value={setNotice}>
       <PageTitleContext.Provider value={titleStore.report}>
         <AccountSettingsOriginContext.Provider value={accountSettings.launch}>
-          <div className="shell" ref={shellRef} data-scrolled={scrolled ? "" : undefined}>
+          <div className="shell" data-scrolled={scrolled ? "" : undefined}>
             {accountWork.map(({ id, Work }) => <Work key={id} account={session && accountStorageKey(session)} />)}
             <a className="skip-link" href="#main" onClick={(event) => {
               event.preventDefault();
               // The page title, not <main>, so the next Tab reaches the page content and skips the community tabs.
               (mainRef.current?.querySelector("h1") ?? mainRef.current)?.focus();
             }}>Skip to content</a>
-            <TopBar session={session} current={currentCommunity} titles={titleStore} />
-            <RouteProgress />
-            <main id="main" tabIndex={-1} ref={mainRef} aria-busy={pending || undefined}>
-              {session?.passwordResetNotice && <PasswordResetNotice key={session.passwordResetNotice} noticeId={session.passwordResetNotice} />}
-              <CommunityTabsRefContext.Provider value={tabsRef}>
-                <StickyHeightContext.Provider value={stickyHeight}>
-                  <PageReturnContext.Provider value={accountSettings.back ?? setupReturn}><Outlet /></PageReturnContext.Provider>
-                </StickyHeightContext.Provider>
-              </CommunityTabsRefContext.Provider>
-            </main>
+            <CommunitySwitcherProvider accountId={session?.id} current={currentCommunity}>
+              <TopBar session={session} current={currentCommunity} titles={titleStore} barRef={barRef} />
+              <RouteProgress />
+              <main id="main" tabIndex={-1} ref={mainRef} aria-busy={pending || undefined}>
+                {session?.passwordResetNotice && <PasswordResetNotice key={session.passwordResetNotice} noticeId={session.passwordResetNotice} />}
+                <CommunityTabsRefContext.Provider value={tabsRef}>
+                  <StickyHeightContext.Provider value={stickyHeight}>
+                    <PageReturnContext.Provider value={accountSettings.back ?? setupReturn}><Outlet /></PageReturnContext.Provider>
+                  </StickyHeightContext.Provider>
+                </CommunityTabsRefContext.Provider>
+              </main>
+            </CommunitySwitcherProvider>
             <p className="sr-only" role="status">{announcement}</p>
-            <Toast>{notice}</Toast>
+            <CommunityNotice key={pathname} accountId={accountId} current={currentCommunity} titles={titleStore} notice={notice}
+              inSetup={inCommunitySetup || setupReturn !== undefined} />
             <ReleaseUpdate version={import.meta.env.VITE_FOLKSTEAD_APP_VERSION} />
           </div>
         </AccountSettingsOriginContext.Provider>
