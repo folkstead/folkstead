@@ -143,7 +143,7 @@ test("joins with a username and later verifies an email for a second community",
 
     await signOut(member);
     await signIn(member, "ＧＡＲＤＥＮＥＲ-private");
-    await member.getByRole("link", { name: "Username Garden", exact: true }).click();
+    await member.getByRole("link", { name: "Open Username Garden", exact: true }).click();
     await expect(member).toHaveURL(/\/c\/username-garden\/home$/);
     await member.getByRole("link", { name: "Meetups", exact: true }).click();
     await expect(member.getByRole("heading", { name: "Meetups", exact: true, level: 1 })).toBeVisible();

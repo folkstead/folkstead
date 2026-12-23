@@ -143,7 +143,7 @@ test("the header measures tabs that mount after entering a community in-app", as
     await route.continue();
   });
   try {
-    await page.getByRole("main").getByRole("link", { name: community.name, exact: true }).press("Enter");
+    await page.getByRole("main").getByRole("link", { name: `Open ${community.name}`, exact: true }).press("Enter");
     await expect(page.getByRole("main")).toHaveAttribute("aria-busy", "true");
   } finally {
     waiting.resolve();

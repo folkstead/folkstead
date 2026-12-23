@@ -88,10 +88,10 @@ test("a verified owner invites a member who joins and persists a conversation", 
     await expect(platform.getByRole("link", { name: "Open Your Week", exact: true })).toHaveAttribute("href", "/communities/dashboard");
     const ownerCard = page.locator(".community-rows > li").filter({ hasText: community });
     // The whole row is the target: its centre is not the title.
-    await ownerCard.getByRole("link", { name: community, exact: true }).focus();
+    await ownerCard.getByRole("link", { name: `Open ${community}`, exact: true }).focus();
     await page.keyboard.press("Shift+Tab");
     await page.keyboard.press("Tab");
-    expect(await ownerCard.getByRole("link", { name: community, exact: true }).evaluate((link) => getComputedStyle(link).outlineStyle), "a focused row shows the ring").toBe("solid");
+    expect(await ownerCard.getByRole("link", { name: `Open ${community}`, exact: true }).evaluate((link) => getComputedStyle(link).outlineStyle), "a focused row shows the ring").toBe("solid");
     await ownerCard.click();
     await expect(page).toHaveURL(/\/c\/the-sunday-table\/home$/);
     await page.getByRole("link", { name: "Discussions", exact: true }).click();
