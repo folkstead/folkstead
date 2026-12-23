@@ -656,16 +656,22 @@ A failed, offline, or unavailable page goes back to Home in a community that
 loaded, or else to Your Communities, and names nothing that was there.
 
 The switcher shows the community's mark and name, and reads Communities on
-platform pages. Beside the brand it is a pill; in the place bar it has no
-border, and a long name truncates. It opens a menu under the header, or a
-bottom sheet on phones, that lists the member's communities with unread counts,
+platform pages. Use a bordered pill at least 44px tall. Truncate a long name
+before the chevron. The desktop chevron points down when closed and up when
+expanded. Use stacked up and down chevrons in the phone place bar and on
+More’s Switch Community row. Reserve room in the pill for the dot that
+signals unread items in another community, and describe it to assistive
+technology. Keep the last successful overview during refresh and omit the
+dot when the refresh fails or no totals are available.
+The pill opens a menu under the header or a bottom sheet on phones. Both
+list the member's communities with unread counts,
 then Your Week, Your Communities, and Create a community, each
 with a bare muted line icon and no tile.
 
 The account button shows the member's initials inside a community and a person
 icon elsewhere, and is always named "Account menu". The menu shows who is
 signed in, then Profile as the first link inside a community. It also offers
-Usual Times, Notifications, Sign-in Methods, Help, the staff pages
+Your Communities, Usual Times, Notifications, Sign-in Methods, Help, the staff pages
 for staff, Light and Dark, the Debug links in development builds and the hosted
 demo (Local Demo, Local Test Inbox), Sign out, and the version, which is a
 button that opens the changelog at every width. Signed-out pages show the
@@ -689,8 +695,10 @@ and an unread count on it has a ring in the same color. Enlarged text makes the
 bar taller. The first four eligible tabs appear before More. The default order
 starts with Home, Meetups, Chat, and Discussions. Put secondary destinations
 behind More, with the same role-based
-visibility as on desktop. More opens a sheet that ends with Help and marks the
-current page.
+visibility as on desktop. The More sheet starts with the current community
+and **Switch Community**, marks the current page, and ends with Help. Switch
+Community closes More and opens the same switcher as the place bar, including
+from detail pages. Closing that switcher returns focus to the More button.
 See the [reference decision](plans/reference-findings.md#mobile-community-navigation)
 for the Virtue Crew source and Folkstead's destination choices.
 

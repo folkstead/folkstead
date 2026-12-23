@@ -5,7 +5,7 @@ import { z } from "zod";
 import { chatMessageSchema } from "../../../libs/contracts/src/chat.js";
 import { meetupSeriesProposalPreviewSchema, meetupWriteResultSchema } from "../../../libs/contracts/src/meetup.js";
 import { memberAccessListSchema } from "#members/contracts";
-import { createCommunityWithApi, inviteWithApi, joinWithApi, signUp, waitForAnimations, waitForRouteToSettle } from "./fixtures.js";
+import { createCommunityWithApi, inviteWithApi, joinWithApi, openMore, signUp, waitForAnimations, waitForRouteToSettle } from "./fixtures.js";
 
 /** The pages with nothing above them. Every other page must name its parent, so one added later without a parent fails here. */
 const placePages = [
@@ -190,11 +190,29 @@ test("at 320px every page fits with one title, one way out, and room for its act
       });
     }
     await alder.setViewportSize({ width: 320, height: 700 });
+    const otherCommunity = await createCommunityWithApi(page, "Page Bars Second Garden", "Second bars owner");
+    await joinWithApi(alder, await inviteWithApi(page, otherCommunity.id, "page-bars-alder@example.test"), "Alder in the second garden");
     await test.step("a member's Meetup reply tray", async () => {
       await alder.goto(`/c/${community.slug}/meetups/${ids.$meetupId}`);
       const reply = alder.getByRole("region", { name: "Your reply", exact: true });
       for (const name of ["Yes", "Maybe", "No"]) await expect(reply.getByRole("button", { name, exact: true })).toBeVisible();
       expect(await inspect(alder)).toEqual(sound("back"));
+      const more = await openMore(alder);
+      await more.getByRole("button", { name: "Switch Community", exact: true }).click();
+      const switcher = alder.getByRole("dialog", { name: "Your Communities", exact: true });
+      await expect(more).toHaveCount(0);
+      const currentCommunity = switcher.getByRole("link", { name: community.name });
+      await expect(currentCommunity).toHaveAttribute("aria-current", "true");
+      await expect(currentCommunity).toHaveAttribute("href", `/c/${community.slug}/meetups`);
+      await alder.keyboard.press("Escape");
+      await expect(alder.getByRole("button", { name: "More", exact: true })).toBeFocused();
+      await expect(reply).toBeVisible();
+      await expect(alder.getByRole("link", { name: "Back to Meetups", exact: true })).toBeVisible();
+      await (await openMore(alder)).getByRole("button", { name: "Switch Community", exact: true }).click();
+      await switcher.getByRole("link", { name: otherCommunity.name }).click();
+      await expect(alder).toHaveURL(new RegExp(`/c/${otherCommunity.slug}/meetups$`));
+      await expect(switcher).toHaveCount(0);
+      await expect(alder.getByRole("heading", { name: "Meetups", level: 1, exact: true })).toBeVisible();
     });
     await test.step("a member's ballot save tray", async () => {
       await alder.goto(`/c/${community.slug}/meetups/ballots/${ids.$ballotId}`);

@@ -29,6 +29,7 @@ import { usePushFocus } from "./notifications/push-focus";
 import { AuthPage, PasswordResetNotice } from "./routes/auth";
 import { loadSignInSettings, SignInSettings, verifyEmailFragment } from "./routes/sign-in-settings";
 import { CommunityFrame } from "./routes/community-frame";
+import { CommunitySwitcherProvider } from "./routes/community-switcher";
 import { useSetupReturn } from "./setup/setup-return";
 import { useAccountSettingsReturn } from "./routes/account-settings-return";
 import { useCommunityActivity } from "./routes/community-activity";
@@ -65,8 +66,7 @@ function Shell() {
   const session = useMatch({ from: secure.id, shouldThrow: false, select: (match) => match.status === "success" ? match.context.session : undefined });
   const pending = useRouterState({ select: (state) => state.status === "pending" });
   const pathname = useRouterState({ select: (state) => state.location.pathname });
-  const shellRef = useRef<HTMLDivElement>(null);
-  const { stickyHeight, tabsRef } = useStickyHeight(shellRef);
+  const { stickyHeight, barRef, tabsRef } = useStickyHeight();
   const mainRef = useRef<HTMLElement>(null);
   const [announcement, setAnnouncement] = useState("");
   const currentCommunity = useMatch({ from: community.id, shouldThrow: false, select: (match) => match.status === "success" ? match.context.community : undefined });
@@ -132,23 +132,25 @@ function Shell() {
     <NoticeContext.Provider value={setNotice}>
       <PageTitleContext.Provider value={titleStore.report}>
         <AccountSettingsOriginContext.Provider value={accountSettings.launch}>
-          <div className="shell" ref={shellRef} data-scrolled={scrolled ? "" : undefined}>
+          <div className="shell" data-scrolled={scrolled ? "" : undefined}>
             {accountWork.map(({ id, Work }) => <Work key={id} account={session && accountStorageKey(session)} />)}
             <a className="skip-link" href="#main" onClick={(event) => {
               event.preventDefault();
               // The page title, not <main>, so the next Tab reaches the page content and skips the community tabs.
               (mainRef.current?.querySelector("h1") ?? mainRef.current)?.focus();
             }}>Skip to content</a>
-            <TopBar session={session} current={currentCommunity} titles={titleStore} />
-            <RouteProgress />
-            <main id="main" tabIndex={-1} ref={mainRef} aria-busy={pending || undefined}>
-              {session?.passwordResetNotice && <PasswordResetNotice key={session.passwordResetNotice} noticeId={session.passwordResetNotice} />}
-              <CommunityTabsRefContext.Provider value={tabsRef}>
-                <StickyHeightContext.Provider value={stickyHeight}>
-                  <PageReturnContext.Provider value={accountSettings.back ?? setupReturn}><Outlet /></PageReturnContext.Provider>
-                </StickyHeightContext.Provider>
-              </CommunityTabsRefContext.Provider>
-            </main>
+            <CommunitySwitcherProvider accountId={session?.id} current={currentCommunity}>
+              <TopBar session={session} current={currentCommunity} titles={titleStore} barRef={barRef} />
+              <RouteProgress />
+              <main id="main" tabIndex={-1} ref={mainRef} aria-busy={pending || undefined}>
+                {session?.passwordResetNotice && <PasswordResetNotice key={session.passwordResetNotice} noticeId={session.passwordResetNotice} />}
+                <CommunityTabsRefContext.Provider value={tabsRef}>
+                  <StickyHeightContext.Provider value={stickyHeight}>
+                    <PageReturnContext.Provider value={accountSettings.back ?? setupReturn}><Outlet /></PageReturnContext.Provider>
+                  </StickyHeightContext.Provider>
+                </CommunityTabsRefContext.Provider>
+              </main>
+            </CommunitySwitcherProvider>
             <p className="sr-only" role="status">{announcement}</p>
             <CommunityNotice key={pathname} accountId={accountId} current={currentCommunity} titles={titleStore} notice={notice}
               inSetup={inCommunitySetup || setupReturn !== undefined} />

@@ -87,7 +87,7 @@ async function fitsHorizontally(page: Page) {
 async function switcherRoom(page: Page) {
   return page.evaluate(() => {
     const button = document.querySelector(".community-switcher-trigger");
-    const chevron = document.querySelector(".community-switcher-trigger .chevron");
+    const chevron = document.querySelector(".community-switcher-trigger :is(.chevron, .community-switcher-chevron)");
     const actions = document.querySelector(".topbar > .bar-button") ?? document.querySelector(".topbar-actions");
     if (!button || !chevron || !actions) throw new Error("Expected the switcher and the header actions");
     const box = button.getBoundingClientRect();
@@ -156,6 +156,13 @@ test("a member of two communities switches between them from the header on deskt
     const southInvitation = await invite(page, memberEmail);
     await signUp(member, memberEmail, new URL(northInvitation).pathname);
     await join(member, north, "North member");
+    await member.setViewportSize({ width: 320, height: 740 });
+    const one = await openCommunitySwitcher(member);
+    await expect(one.getByRole("list").getByRole("link")).toHaveCount(1);
+    await expect(one.getByRole("link", { name: north, exact: true })).toHaveAttribute("aria-current", "true");
+    await expect(communitySwitcherButton(member)).not.toHaveAttribute("aria-describedby");
+    await member.keyboard.press("Escape");
+    await member.setViewportSize({ width: 1280, height: 800 });
     await member.goto(southInvitation);
     await join(member, south, "South member");
 
@@ -178,6 +185,26 @@ test("a member of two communities switches between them from the header on deskt
     expect(posted.status()).toBe(201);
 
     const trigger = communitySwitcherButton(member);
+    for (const width of [320, 390]) {
+      await member.setViewportSize({ width, height: 844 });
+      await expect(trigger).toHaveAccessibleDescription("Unread items in another community");
+      await expect(trigger.locator(".community-switcher-unread")).toBeVisible();
+      await expect(trigger.locator(".community-switcher-chevron")).toBeVisible();
+      const inside = await trigger.evaluate((button) => {
+        const box = button.getBoundingClientRect();
+        return [".community-switcher-unread", ".community-switcher-chevron"].every((selector) => {
+          const indicator = button.querySelector(selector)?.getBoundingClientRect();
+          return indicator !== undefined && indicator.width > 0 && indicator.left >= box.left && indicator.right <= box.right;
+        });
+      });
+      expect(inside, `both indicators fit at ${width}px`).toBe(true);
+      expect(await fitsHorizontally(member)).toBe(true);
+      await openCommunitySwitcher(member);
+      await expect(trigger).toHaveAttribute("aria-expanded", "true");
+      await member.keyboard.press("Escape");
+      await expect(trigger).toBeFocused();
+    }
+    await member.setViewportSize({ width: 1280, height: 800 });
     await expect(trigger).toHaveAccessibleName(`${south}, switch community`);
     expect((await trigger.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
     const menu = await openCommunitySwitcher(member);
@@ -228,13 +255,17 @@ test("a member of two communities switches between them from the header on deskt
     await expect(member).toHaveURL(new RegExp(`/c/${southSlug}/chat$`));
     await expect(composer).toHaveValue("");
 
-    // The account menu keeps identity and sign out; communities moved to the switcher.
+    // The account menu opens the list directly, including when the brand is hidden on a phone.
+    await member.setViewportSize({ width: 390, height: 844 });
     const accountMenu = await openAccountMenu(member);
     await expect(accountMenu).toContainText(memberEmail);
-    await expect(accountMenu.getByRole("link", { name: "Your Communities", exact: true })).toHaveCount(0);
     await expect(accountMenu.getByRole("link", { name: "Your Week", exact: true })).toHaveCount(0);
     await expect(accountMenu.getByRole("button", { name: "Sign out", exact: true })).toBeVisible();
-    await member.keyboard.press("Escape");
+    await accountMenu.getByRole("link", { name: "Your Communities", exact: true }).click();
+    await expect(member).toHaveURL(/\/communities$/);
+    await expect(accountMenu).toHaveCount(0);
+    await member.goBack();
+    await expect(member).toHaveURL(new RegExp(`/c/${southSlug}/chat$`));
 
     // Just above the phone breakpoint the pill gives way before the header overflows.
     for (const width of [621, 700, 800]) {
@@ -318,6 +349,29 @@ test("a member of two communities switches between them from the header on deskt
     expect(room.gap).toBeGreaterThanOrEqual(0);
     expect(room.chevronInset, `at 390px the chevron is not at the trigger's right end (${JSON.stringify(room)})`).toBeLessThanOrEqual(12);
     expect(await fitsHorizontally(member)).toBe(true);
+
+    const southPost = await page.request.post(`/api/communities/${southCommunity.id}/chat/community/messages`, {
+      headers: { origin, "idempotency-key": randomUUID() },
+      data: { body: "Fresh news from the south." },
+    });
+    expect(southPost.status()).toBe(201);
+    const overview = "**/api/me/communities/overview";
+    for (const width of [320, 390]) {
+      await member.setViewportSize({ width, height: 844 });
+      await member.evaluate(() => window.dispatchEvent(new Event("focus")));
+      await expect(trigger).toHaveAccessibleDescription("Unread items in another community");
+      const measure = () => trigger.evaluate((button) => ({
+        pill: button.getBoundingClientRect().width,
+        chevron: button.querySelector(".community-switcher-chevron")?.getBoundingClientRect().left,
+      }));
+      const before = await measure();
+      await member.route(overview, (route) => route.fulfill({ status: 500 }));
+      await member.evaluate(() => window.dispatchEvent(new Event("focus")));
+      await expect(trigger.locator(".community-switcher-unread")).toHaveCount(0);
+      await expect(trigger).not.toHaveAttribute("aria-describedby");
+      expect(await measure()).toEqual(before);
+      await member.unroute(overview);
+    }
 
     // Another account sees none of these communities, and no counts for them.
     await signUp(outsider, "switcher-outsider@example.test");
