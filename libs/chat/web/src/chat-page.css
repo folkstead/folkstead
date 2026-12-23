@@ -175,8 +175,6 @@
 .chat-reaction-option[aria-pressed="true"] { border-color: var(--primary); background: var(--secondary); box-shadow: 0 0 0 1px var(--primary); }
 .chat-reaction-option[aria-disabled="true"] { cursor: default; }
 .chat-message-excerpt { max-height: 7rem; margin: 0; padding: var(--space-3); overflow: auto; border-radius: var(--radius-sm); background: var(--secondary); white-space: pre-wrap; overflow-wrap: anywhere; }
-.chat-action-hint { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 var(--space-2); padding: 0 var(--space-4); border-top: 1px solid var(--border); background: var(--background); color: var(--muted-foreground); font-size: .8125rem; }
-.chat-action-hint p { margin: 0; }
 .chat-inline-form { margin-top: 4px; padding: 12px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--card); }
 .chat-replying .button, .chat-status .button { min-height: 44px; }
 .chat-composer { position: relative; flex: none; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: var(--space-2); padding: var(--space-2) 20px var(--space-3); border-top: 1px solid var(--border); background: var(--background); }
@@ -219,7 +217,6 @@
   .chat-page:not(.chat-search-page) .chat-panel { border: 0; border-radius: 0; box-shadow: none; }
   .chat-page:not(.chat-search-page) .chat-header { padding-inline-end: max(8px, env(safe-area-inset-right)); }
   .chat-page:not(.chat-search-page) .chat-timeline { padding-inline: var(--space-4) max(var(--space-4), env(safe-area-inset-right)); }
-  .chat-page:not(.chat-search-page) .chat-action-hint { padding-inline-end: max(var(--space-4), env(safe-area-inset-right)); }
   .chat-page:not(.chat-search-page) .chat-composer { padding-inline-end: max(20px, env(safe-area-inset-right)); padding-bottom: max(var(--space-3), env(safe-area-inset-bottom)); }
   .chat-page:not(.chat-search-page) .chat-composer > .mention-list { max-width: calc(100% - 20px - max(20px, env(safe-area-inset-right))); }
   .chat-message { max-width: 42rem; }

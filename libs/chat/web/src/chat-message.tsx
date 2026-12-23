@@ -13,7 +13,6 @@ import { useMentionSuggestions } from "#messaging/web";
 
 const holdDelay = 500;
 const holdTolerance = 10;
-export const actionsHintKey = "folkstead:chat-actions-hint";
 
 const reactionLabels = {
   like: { icon: "👍", label: "Like" },
@@ -54,8 +53,8 @@ function excerptOf(text: string) {
 }
 
 /**
- * One message, as a bubble or a post card, with its actions: a hover toolbar on desktop, the shared sheet (opened by pressing and holding
- * on touch, or by the "Message actions" button), dialogs for reactions, removal, and reports, and an inline editor.
+ * One message, as a bubble or a post card, with its actions: a hover toolbar on desktop, the shared sheet (opened by a touch tap,
+ * a hold, or the "Message actions" button), dialogs for reactions, removal, and reports, and an inline editor.
  *
  * It knows nothing about feeds: the caller says what the viewer may do and where the message lives, so a shared feed and
  * a direct conversation can differ in permissions without changing the bubble.
@@ -125,9 +124,18 @@ export function MessageBubble({
   const desktopMore = useRef<HTMLButtonElement>(null);
   const touchMore = useRef<HTMLButtonElement>(null);
   const opener = useRef<HTMLElement | null>(null);
-  const heldOpen = useRef(false);
+  const openedByGesture = useRef(false);
+  const awaitingNewPress = useRef(false);
   const backdropPressed = useRef(false);
-  const gesture = useRef<{ timer: ReturnType<typeof setTimeout>; scroller: Element; pointerId: number; x: number; y: number } | null>(null);
+  const gesture = useRef<{
+    timer: ReturnType<typeof setTimeout>;
+    scroller: Element;
+    anotherPointer: (event: globalThis.PointerEvent) => void;
+    pointerId: number;
+    x: number;
+    y: number;
+    tapBubble: Element | null;
+  } | null>(null);
   const attempt = useRef<{ payload: string; key: string }>();
   const mention = useMentionSuggestions({
     communityId: mentions?.communityId ?? "", everyone: mentions?.everyone ?? false, enabled: mentions !== undefined,
@@ -158,8 +166,7 @@ export function MessageBubble({
     } else if (opener.current) {
       const from = opener.current;
       opener.current = null;
-      // After a hold the touch button is invisible (no focus ring), so the message itself takes focus.
-      if (heldOpen.current) article.current?.focus({ preventScroll: true });
+      if (openedByGesture.current) article.current?.focus({ preventScroll: true });
       else restoreFocus(from);
     }
   }, [active]);
@@ -170,18 +177,19 @@ export function MessageBubble({
     setHeldChip(undefined);
   }, [heldChip, reactionPending, chipDisappeared]);
 
-  const stopHold = useCallback(() => {
+  const cancelGesture = useCallback(() => {
     const current = gesture.current;
     if (!current) return;
     clearTimeout(current.timer);
-    current.scroller.removeEventListener("scroll", stopHold);
+    current.scroller.removeEventListener("scroll", cancelGesture);
+    current.scroller.ownerDocument.removeEventListener("pointerdown", current.anotherPointer, true);
     gesture.current = null;
   }, []);
-  useEffect(() => stopHold, [actionable, stopHold]);
+  useEffect(() => cancelGesture, [actionable, panel, cancelGesture]);
 
   function open(next: Exclude<Panel, "none">, from?: HTMLElement | null) {
     if (from !== undefined) opener.current = from;
-    heldOpen.current = false;
+    openedByGesture.current = false;
     backdropPressed.current = false;
     setError("");
     setCopyError("");
@@ -202,32 +210,47 @@ export function MessageBubble({
     setPanel("none");
   }
 
-  function startHold(event: PointerEvent<HTMLElement>) {
-    if (!event.isPrimary) stopHold();
+  function openFromGesture() {
+    if (window.getSelection()?.isCollapsed === false) return;
+    open("sheet", touchMore.current);
+    openedByGesture.current = true;
+    awaitingNewPress.current = true;
+  }
+
+  function startGesture(event: PointerEvent<HTMLElement>) {
     if (!actionable || panel !== "none" || !event.isPrimary || event.pointerType === "mouse") return;
-    if (event.target instanceof Element && event.target.closest("[data-no-message-hold]")) return;
-    // A control starts no hold, except one that opts in: a press on it still opens the actions.
-    const control = event.target instanceof Element ? event.target.closest("button, a, input, textarea") : null;
+    if (!(event.target instanceof Element) || event.target.closest("[data-no-message-hold]")) return;
+    // The sender control opts into holds and keeps its own tap.
+    const control = event.target.closest("button, a, input, textarea, select, label, [contenteditable], [role='button'], [role='link']");
     if (control && !control.hasAttribute("data-hold-through")) return;
-    stopHold();
+    cancelGesture();
     const scroller = event.currentTarget.closest(".chat-timeline");
     if (!scroller) return;
+    const { pointerId, clientX: x, clientY: y } = event;
+    const tapBubble = !control && event.pointerType === "touch" ? event.target.closest(".chat-bubble") : null;
+    const anotherPointer = (next: globalThis.PointerEvent) => {
+      if (next.pointerType === "touch" && next.pointerId !== pointerId) cancelGesture();
+    };
     const timer = setTimeout(() => {
-      stopHold();
-      open("sheet", touchMore.current);
-      heldOpen.current = true;
+      cancelGesture();
+      openFromGesture();
     }, holdDelay);
-    scroller.addEventListener("scroll", stopHold, { passive: true });
-    gesture.current = { timer, scroller, pointerId: event.pointerId, x: event.clientX, y: event.clientY };
+    scroller.addEventListener("scroll", cancelGesture, { passive: true });
+    scroller.ownerDocument.addEventListener("pointerdown", anotherPointer, true);
+    gesture.current = { timer, scroller, anotherPointer, pointerId, x, y, tapBubble };
   }
 
-  function moveHold(event: PointerEvent<HTMLElement>) {
+  function moveGesture(event: PointerEvent<HTMLElement>) {
     const start = gesture.current;
-    if (start?.pointerId === event.pointerId && Math.hypot(event.clientX - start.x, event.clientY - start.y) > holdTolerance) stopHold();
+    if (start?.pointerId === event.pointerId && Math.hypot(event.clientX - start.x, event.clientY - start.y) > holdTolerance) cancelGesture();
   }
 
-  function finishHold(event: PointerEvent<HTMLElement>) {
-    if (gesture.current?.pointerId === event.pointerId) stopHold();
+  function finishGesture(event: PointerEvent<HTMLElement>) {
+    moveGesture(event);
+    const start = gesture.current;
+    if (start?.pointerId !== event.pointerId) return;
+    cancelGesture();
+    if (start.tapBubble && event.target instanceof Node && start.tapBubble.contains(event.target)) openFromGesture();
   }
 
   async function react(input: SetChatReaction, trigger?: HTMLButtonElement) {
@@ -367,7 +390,16 @@ export function MessageBubble({
     className={"chat-message" + (post ? " chat-post" : message.isOwn ? " own-message" : "") + (actionable ? " chat-message-actionable" : "")}
     data-sequence={message.sequence} data-mentions-you={message.mentionsYou || undefined} data-highlighted={highlighted || undefined} data-grouped={grouped || undefined} data-last={last || undefined}
     data-selected={active === "sheet" || undefined}
-    onPointerDown={startHold} onPointerMove={moveHold} onPointerUp={finishHold} onPointerCancel={stopHold}
+    onPointerDownCapture={() => { awaitingNewPress.current = false; }}
+    onClickCapture={(event) => {
+      // The click after a tap or hold can hit the new sheet without a new pointerdown.
+      // Keyboard and assistive activation have no click count and need no pointer press.
+      if (!awaitingNewPress.current || event.detail === 0) return;
+      event.preventDefault();
+      event.stopPropagation();
+    }}
+    onPointerDown={startGesture} onPointerMove={moveGesture} onPointerUp={finishGesture}
+    onPointerCancel={cancelGesture} onLostPointerCapture={cancelGesture}
     onContextMenu={(event) => { if (gesture.current || panel === "sheet") event.preventDefault(); }}>
     {message.mentionsYou && !message.removed && <span className="sr-only">Mentions you</span>}
     {sender}
@@ -462,24 +494,4 @@ export function MessageBubble({
       {reportDialog && report?.(closePanel)}
     </dialog>}
   </article>;
-}
-
-/** The one-time touch hint above the composer: how to open a message's actions. */
-export function ChatActionsHint({ messages }: { messages: boolean }) {
-  const [seen, setSeen] = useState(() => {
-    try {
-      return localStorage.getItem(actionsHintKey) !== null;
-    } catch {
-      return false;
-    }
-  });
-  const [touch] = useState(() => typeof window.matchMedia === "function" && window.matchMedia("(hover: none), (pointer: coarse)").matches);
-  if (!touch || seen || !messages) return null;
-  return <div className="chat-action-hint">
-    <p>Press and hold a message for actions.</p>
-    <Button type="button" variant="quiet" onClick={() => {
-      setSeen(true);
-      try { localStorage.setItem(actionsHintKey, "seen"); } catch { /* The hint stays dismissed for this visit. */ }
-    }}>Got it</Button>
-  </div>;
 }
