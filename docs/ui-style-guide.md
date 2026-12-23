@@ -94,9 +94,9 @@ face for page titles, display lines, date tiles, and mark initials only. Use wei
 
 - Use one `h1` per page and choose subsequent heading levels for the document
   outline. Links inherit the heading's size and weight.
-- Choose the visual role for the content. A community's name on Your Communities
-  is an item title on one line, with an ellipsis when it is too long, and the
-  lines under it are metadata. On Home and Meetups, use a section label for
+- Choose the visual role for the content. The item title on a Your Communities
+  row reads “Open {community}” and wraps for long names. The lines under it
+  are metadata. On Home and Meetups, use a section label for
   the category `h2` and the event title for the `h3`. Home uses Display for
   the greeting. Use featured type for the first Meetup that needs a reply, or
   for Next Meetup on Home when it has the feature surface.

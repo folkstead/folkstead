@@ -368,9 +368,9 @@ test("replies needed agree on Your Communities, in the switcher, and on the dash
     await member.goto("/communities");
     await expect(member.getByText("22 proposals need your reply", { exact: true })).toBeVisible();
     const rows = member.getByRole("region", { name: "Your Communities", exact: true });
-    await expect(rows.getByRole("link", { name: "Replies Busy", exact: true })).toHaveAccessibleDescription("21 proposals need your reply");
-    await expect(rows.getByRole("link", { name: "Replies Calm", exact: true })).toHaveAccessibleDescription("1 proposal needs your reply");
-    await expect(rows.getByRole("link", { name: "Replies Quiet", exact: true })).not.toHaveAccessibleDescription(/proposals? needs? your reply/);
+    await expect(rows.getByRole("link", { name: "Open Replies Busy", exact: true })).toHaveAccessibleDescription("21 proposals need your reply");
+    await expect(rows.getByRole("link", { name: "Open Replies Calm", exact: true })).toHaveAccessibleDescription("1 proposal needs your reply");
+    await expect(rows.getByRole("link", { name: "Open Replies Quiet", exact: true })).not.toHaveAccessibleDescription(/proposals? needs? your reply/);
     await expect(member.getByRole("region", { name: "Your Week", exact: true }).getByRole("listitem")).toHaveCount(2);
     await member.getByRole("link", { name: "Open Your Week", exact: true }).click();
     await expect(member.getByRole("button", { name: /^Needs reply/ })).toContainText("22");
@@ -417,7 +417,9 @@ test("replies needed agree on Your Communities, in the switcher, and on the dash
     await expect(rows.getByRole("link")).toHaveCount(10);
     expect(await fitsHorizontally(member)).toBe(true);
     const title = rows.locator(".item-title").nth(1);
-    expect(await title.evaluate((element) => element.scrollWidth > element.clientWidth), "a long name is cut with an ellipsis").toBe(true);
+    await expect(title).toHaveText("Open Neighborhood gardeners and bakers society 0");
+    expect(await title.evaluate((element) => element.scrollWidth <= element.clientWidth
+      && element.clientHeight > parseFloat(getComputedStyle(element).lineHeight)), "a long name wraps without clipping").toBe(true);
     await rows.getByRole("link", { name: "Create a community", exact: true }).scrollIntoViewIfNeeded();
     await expect(rows.getByRole("link", { name: "Create a community", exact: true })).toBeInViewport();
     await member.goto("/c/replies-calm/home");

@@ -226,6 +226,69 @@ for (const when of ["opening", "saving"] as const) {
   });
 }
 
+test("keeps Your Week in place while checking the remembered community", async ({ page }) => {
+  test.setTimeout(120_000);
+  const name = "Long Neighborhood Garden Community for Friends and Neighbors";
+  await signUp(page, "dashboard-return@example.test");
+  const community = await createCommunityWithApi(page, name, "Garden owner");
+  await page.goto(`/c/${community.slug}/home`);
+  await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeAttached();
+  const releaseList = Promise.withResolvers<void>();
+  const failList = Promise.withResolvers<void>();
+  let failing = false;
+  await page.route("**/api/me/communities", async (route) => {
+    if (failing) {
+      await failList.promise;
+      if (!route.request().failure()) await route.fulfill({ status: 503 });
+    } else {
+      await releaseList.promise;
+      if (!route.request().failure()) await route.continue();
+    }
+  });
+  const link = page.getByRole("link", { name: `Back to ${name}`, exact: true });
+  const agenda = page.getByRole("region", { name: "Your Week", exact: true });
+  const show = page.getByRole("group", { name: "Show", exact: true });
+  const positions = async () => [(await show.boundingBox())?.y, (await agenda.boundingBox())?.y];
+  const sizes = new Map<number, Awaited<ReturnType<typeof positions>>>();
+  try {
+    await page.goto(dashboardPath);
+    await expect(agenda.getByRole("heading", { name: "No upcoming meetups" })).toBeVisible();
+    await expect(link).toHaveCount(0);
+    for (const width of [320, 390]) {
+      await page.setViewportSize({ width, height: 844 });
+      sizes.set(width, await positions());
+    }
+    releaseList.resolve();
+    await expect(link).toBeVisible();
+    for (const width of [320, 390]) {
+      await page.setViewportSize({ width, height: 844 });
+      const box = await link.boundingBox();
+      expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
+      expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(width);
+      expect(await positions()).toEqual(sizes.get(width));
+    }
+    failing = true;
+    await link.focus();
+    const request = page.waitForRequest((item) => new URL(item.url()).pathname === "/api/me/communities");
+    await page.evaluate(() => {
+      window.dispatchEvent(new Event("blur"));
+      window.dispatchEvent(new Event("focus"));
+    });
+    await request;
+    await expect(link).toBeFocused();
+    expect(await positions()).toEqual(sizes.get(390));
+    const failed = page.waitForResponse((response) => new URL(response.url()).pathname === "/api/me/communities" && response.status() === 503);
+    failList.resolve();
+    await failed;
+    await expect(link).toHaveCount(0);
+    await expect(page.getByRole("heading", { name: "Your Week", level: 1 })).toBeFocused();
+    expect(await positions()).toEqual(sizes.get(390));
+  } finally {
+    releaseList.resolve();
+    failList.resolve();
+  }
+});
+
 test("opens the private dashboard, recovers from failed refreshes and discards an old session response", async ({ page }) => {
   await page.goto(dashboardPath);
   await expect(page).toHaveURL(/\/sign-in\?next=%2Fcommunities%2Fdashboard$/);

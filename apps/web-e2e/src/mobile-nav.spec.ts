@@ -9,7 +9,7 @@ test("mobile community navigation stays reachable and reserves content space", a
   await expect(page).toHaveTitle("Members & Invitations · Mobile Garden · Folkstead");
   await goToYourCommunities(page);
   await expect(page).toHaveTitle("Your Communities · Folkstead");
-  await page.getByRole("main").getByRole("link", { name: "Mobile Garden", exact: true }).click();
+  await page.getByRole("main").getByRole("link", { name: "Open Mobile Garden", exact: true }).click();
   await expect(page).toHaveTitle("Home · Mobile Garden · Folkstead");
 
   // The account menu opens above the toast and the bottom bar, and the header never scrolls sideways.
@@ -415,18 +415,22 @@ test("without a tab bar, the toast, an update notice, focus and the page's end c
     const main = document.querySelector("main");
     const toast = document.querySelector<HTMLElement>(".toast");
     if (!main || !toast) throw new Error("Expected the page and the toast");
-    main.insertAdjacentHTML("beforeend", `<div style="height: 1500px"></div><button id="control">Control</button><div style="height: 300px"></div>
+    main.insertAdjacentHTML("beforeend", `<div id="focus-spacer" style="height: 1500px"></div><button id="control">Control</button><div style="height: 300px"></div>
       <div class="live-update"><div class="notice">New updates</div></div><p id="end">The end</p><section class="tray">Decision</section>`);
     toast.textContent = "Saved.";
     const tray = document.querySelector(".tray");
     const notice = document.querySelector(".live-update");
     const control = document.querySelector<HTMLElement>("#control");
+    const spacer = document.querySelector<HTMLElement>("#focus-spacer");
     const end = document.querySelector("#end");
-    if (!tray || !notice || !control || !end) throw new Error("Expected the added elements");
+    if (!tray || !notice || !control || !spacer || !end) throw new Error("Expected the added elements");
     document.documentElement.style.setProperty("--tray-height", `${tray.getBoundingClientRect().height}px`);
     const bottom = (element: Element) => element.getBoundingClientRect().bottom;
     window.scrollTo(0, 0);
     const overlay = { toast: bottom(toast), notice: bottom(notice) };
+    // Align the synthetic target to whole CSS pixels, like Chromium's scroll offsets.
+    const controlBottom = bottom(control);
+    spacer.style.height = `${spacer.offsetHeight + Math.ceil(controlBottom) - controlBottom}px`;
     control.scrollIntoView({ block: "nearest" });
     const focused = bottom(control);
     window.scrollTo(0, document.documentElement.scrollHeight);

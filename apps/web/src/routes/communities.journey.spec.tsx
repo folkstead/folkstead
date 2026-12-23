@@ -80,14 +80,16 @@ it("shows what waits in each community, or else its purpose, and one link a row"
     });
     await visit("/communities");
     expect(Array.from(container.querySelectorAll("h1"), ({ textContent }) => textContent)).toEqual(["Your Communities"]);
-    expect(container.querySelector("p.display")?.textContent).toBe("Good morning");
+    expect(container.querySelector("h1")?.hasAttribute("data-behind-headline")).toBe(false);
+    expect(container.querySelector(".intro .reading-text")?.textContent).toBe("Choose a community to open.");
     expect(sentence()).toBe("1 proposal needs your reply \u00b7 2 meetups coming up \u00b7 unread in 1 community");
     expect(Array.from(container.querySelectorAll(".your-week li .item-title"), ({ textContent }) => textContent)).toEqual(["Garden swap 1", "Garden swap 2"]);
     expect(Array.from(container.querySelectorAll(".your-week li a .chip"), ({ textContent }) => textContent)).toEqual(["Reply", "Organizing"]);
     expect(Array.from(container.querySelectorAll("main a"), (link) => link.getAttribute("href")).filter((href) => href === "/communities/dashboard")).toHaveLength(1);
     expect(communityRows().map((row) => [row.getAttribute("href"), row.getAttribute("aria-label")])).toEqual([
-      ["/c/sunday-table/home", "Sunday Table, 120 unread"], ["/c/morning-grove/home", "Morning Grove"],
+      ["/c/sunday-table/home", "Open Sunday Table, 120 unread"], ["/c/morning-grove/home", null],
     ]);
+    expect(communityRows().map((row) => row.querySelector(".item-title")?.textContent)).toEqual(["Open Sunday Table", "Open Morning Grove"]);
     expect(rowLines()).toEqual([["1 proposal needs your reply \u00b7 Next: Tuesday, 7:00 AM"], ["Share food."]]);
     expect(communityRows().map((row) => row.querySelector(".unread-count")?.textContent ?? null)).toEqual(["99+", null]);
     expect(communityRows().map((row) => row.getAttribute("aria-describedby")?.split(" ").map((id) => document.getElementById(id)?.textContent))).toEqual(rowLines());
@@ -116,7 +118,7 @@ it("never says the member is caught up when the week failed, and keeps the count
   await visit("/communities");
   expect(rowLines()[0]?.[0]).toContain("Next: ");
   expect(container.querySelector(".your-week [role=alert]")).not.toBeNull();
-  expect(sentence()).toBe("Choose where you\u2019d like to spend time today.");
+  expect(sentence()).toBeUndefined();
   answers.overview = [{ ...quiet, unread: 3, needsReply: 2 }];
   await refocus();
   expect(sentence()).toBe("2 proposals need your reply \u00b7 unread in 1 community");
@@ -129,7 +131,7 @@ it("shows purposes and working links when the overview and the week fail, and tr
   const answers: Parameters<typeof servePage>[0] = { setupOpen: true };
   servePage(answers);
   await visit("/communities");
-  expect(sentence()).toBe("Choose where you\u2019d like to spend time today.");
+  expect(sentence()).toBeUndefined();
   expect(rowLines()).toEqual([["Share food."], ["Share food."]]);
   expect(communityRows().map((row) => row.getAttribute("href"))).toEqual(["/c/sunday-table/home", "/c/morning-grove/home"]);
   expect(container.querySelector("main .stack a")?.getAttribute("href")).toBe("/account/setup");
@@ -156,7 +158,7 @@ it("explains the first-run state with the one Create a community action beside i
   expect(container.querySelector(".page-header-actions")).toBeNull();
   expect(container.querySelector(".settings-list")).toBeNull();
   expect(container.querySelector(".your-week")).toBeNull();
-  expect(container.querySelector(".week-summary")?.textContent).toBe("Choose where you\u2019d like to spend time today.");
+  expect(container.querySelector(".intro .reading-text")).toBeNull();
   expect(container.querySelector(".empty h2")?.textContent).toBe("No communities yet");
   const links = Array.from(container.querySelectorAll("main a")).filter((link) => link.textContent === "Create a community");
   expect(links).toHaveLength(1);
