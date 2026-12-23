@@ -48,6 +48,13 @@ export class CommunitiesController implements OnModuleDestroy {
     return this.communities.list(platformAccount(request).id);
   }
 
+  @Post("me/communities/:id/switching-prompt")
+  @HttpCode(200)
+  @Header("Cache-Control", "no-store")
+  claimSwitchingPrompt(@Req() request: Request, @Param("id") id: string) {
+    return this.communities.claimSwitchingPrompt(platformAccount(request).id, id);
+  }
+
   @Get("me/communities/overview")
   @Header("Cache-Control", "no-store")
   overview(@Req() request: Request) {

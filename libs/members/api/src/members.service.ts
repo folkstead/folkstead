@@ -4,7 +4,7 @@ import { memberRemovalReasonLabels } from "#members/contracts";
 import type { MemberAccessEntry, MemberAccessList, MemberBlockStatus, MemberDirectory, RemoveMembership, UpdateMemberAccess, UpdateMemberRole } from "#members/contracts";
 import { MESSAGE_PHOTOS } from "#messaging/api";
 import type { MessagePhotos } from "#messaging/api";
-import { activeCommunityMember, communityActivityClaim, findActivePlatformAccount, MEMBER_BLOCKS, MemberAccessStatuses, MemberBadges, MemberLifecycle, MembershipGuard, missingCommunity, DATABASE, photoVersion, recordCommunityActivity, requireFeature } from "#platform/api";
+import { activeCommunityMember, clearSwitchingPrompt, communityActivityClaim, findActivePlatformAccount, MEMBER_BLOCKS, MemberAccessStatuses, MemberBadges, MemberLifecycle, MembershipGuard, missingCommunity, DATABASE, photoVersion, recordCommunityActivity, recordSwitchingPrompt, requireFeature } from "#platform/api";
 import type { Database, FeatureRow, MemberBlocks } from "#platform/api";
 import { memberPhoto, memberReminder, membership, user } from "#platform/api/schema";
 import { ProfilePhotoService } from "./profile-photo.service.js";
@@ -158,6 +158,8 @@ export class MembersService {
         )).run();
         // What each part of the app withdraws from a suspended member, such as the dates shared with them, in this transaction.
         this.lifecycle.suspended(tx, { communityId, membershipId });
+      } else {
+        recordSwitchingPrompt(tx, target.accountId, membershipId);
       }
       const event = { communityId, actorId: actor.id, subjectId: membershipId };
       if (role !== target.role) recordCommunityActivity(tx, { ...event, kind: "admin-revoked" });
@@ -211,6 +213,7 @@ export class MembersService {
         eq(memberReminder.communityId, communityId), eq(memberReminder.membershipId, membershipId),
       )).run();
       this.lifecycle.removed(tx, { communityId, membershipId });
+      clearSwitchingPrompt(tx, target.accountId, membershipId);
       tx.update(membership).set({
         accountId: null, displayName: "Former member", role: "member", status: "revoked", createdAt: new Date(0),
         accessVersion: target.accessVersion + 1, createOperationKey: null, createRequestFingerprint: null, lastActiveOn: null, showMemberSince: true,

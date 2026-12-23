@@ -9,7 +9,6 @@ import { hasFeature } from "@folkstead/contracts/features";
 import { legalPages } from "@folkstead/contracts/legal";
 import { invitationPreviewSchema } from "#invitations/contracts";
 import { staffSessionSchema } from "@folkstead/contracts/chat-reports";
-import { Toast } from "@folkstead/ui/controls";
 import { PageReturnContext, PageTitleContext, StickyHeightContext, createPageTitleStore } from "@folkstead/ui/page-title";
 import { accessDenied, AccountSettingsOriginContext, accountStorageKey, api, ApiError, communityPath, forgetAccount, launchSlug, onDemand, rememberedCommunityId, rememberLastCommunity, PageUnavailable, RouteFailure, NoticeContext, sessionSchema, useNotice, idSearch, routeResourceError } from "#platform/web";
 import type { AccountSession } from "#platform/web";
@@ -41,6 +40,7 @@ import { CommunityHomePage } from "./routes/community-home";
 import { membersRoutes } from "#members/web/shell";
 import { hostedBuild, hostedDemo } from "./hosted-demo";
 import { TopBar } from "./top-bar";
+import { CommunityNotice } from "./routes/switching-prompt";
 import { useScrolled } from "./scroll-state";
 import { CommunityTabsRefContext, useStickyHeight } from "./sticky-height";
 
@@ -83,6 +83,7 @@ function Shell() {
   const titleStore = useMemo(createPageTitleStore, [pathname, session?.id, currentCommunity?.id]);
   const accountSettings = useAccountSettingsReturn(accountId, currentCommunity, titleStore);
   const setupReturn = useSetupReturn(accountSettings.settings);
+  const inCommunitySetup = useMatch({ from: communitySetup.id, shouldThrow: false }) !== undefined;
   useEffect(() => {
     if (!signedIn && pathname === "/sign-in") clearChatDrafts();
     // A tab that opens Sign in or Sign up while signed out acts as whoever signs in next.
@@ -149,7 +150,8 @@ function Shell() {
               </CommunityTabsRefContext.Provider>
             </main>
             <p className="sr-only" role="status">{announcement}</p>
-            <Toast>{notice}</Toast>
+            <CommunityNotice key={pathname} accountId={accountId} current={currentCommunity} titles={titleStore} notice={notice}
+              inSetup={inCommunitySetup || setupReturn !== undefined} />
             <ReleaseUpdate version={import.meta.env.VITE_FOLKSTEAD_APP_VERSION} />
           </div>
         </AccountSettingsOriginContext.Provider>

@@ -127,6 +127,7 @@ test("a verified owner invites a member who joins and persists a conversation", 
     await joinButton.click();
     await skipSetup(member);
     await expect(member.getByText(/Good (?:morning|afternoon|evening), Jamie$/)).toBeVisible();
+    await expect(member.getByText("Switch communities from its name at the top.", { exact: false })).toHaveCount(0);
     await expect(member.getByRole("link", { name: "Invite someone", exact: true })).toHaveCount(0);
     await expect(member.getByRole("link", { name: /^About / })).toBeVisible();
     const header = member.getByRole("banner");

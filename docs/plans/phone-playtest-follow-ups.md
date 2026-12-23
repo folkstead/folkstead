@@ -149,24 +149,25 @@ Rules:
 
 ### Slice 3 · Explain switching once (N4)
 
-- **Status:** in progress
+- **Status:** merged in #460
 - **Merge:** after testing
 
-Picked for a build from merged Plan PR https://github.com/folkstead/folkstead/pull/452 (8e71ee25700ca61934ab89ef47e9a7ca6ee45f87) on 2026-12-21.
+On the first visit to their second active community with its name visible,
+members see a brief hint explaining where to switch. The hint waits for them
+to leave setup.
 
-**Outcome** A second active membership teaches switching at the point of use.
+Rules:
 
-**Changes for members** On the first arrival with the name visible, show
-“You’re now in {community}. Switch communities from its name at the top.”
-
-Record a one-time prompt privately for the account on its first transition
-from one to two active memberships. Cover join, creation and reactivation.
-Consume it once on arrival in that community, after setup if necessary.
-Never expose a membership count to the other community.
-
-**Verify** Extend `community-switcher` and `first-community`. Test a second
-join, repeat navigation, competing tabs, a revoked target, a third community
-and sign-out. No stale name, repeated toast or hint on a detail bar.
+- Record the target privately in the membership activation transaction for
+  invitations, creation, and restored access.
+- Retire the hint at upgrade for active accounts already in two or more
+  active memberships.
+- Recheck active membership when claiming the hint. Only a focused, visible
+  tab can attempt the claim, only one tab can win it, and removing the target
+  retires it for the account. Pause the hint during Home's access checks and
+  resume it only when the same arrival is eligible again.
+- Use the current community name and clear the hint when its account or
+  community changes.
 
 ### Slice 4 · Choose delivery and text an invitation (I1, I2)
 
