@@ -55,6 +55,18 @@
 .member-access .section-heading, .report-review .section-heading { margin: 0; }
 .member-access p, .report-review :is(p, blockquote) { max-inline-size: 65ch; overflow-wrap: anywhere; }
 .invitation-layout .preview-title { overflow-wrap: anywhere; }
+.invitation-delivery { min-inline-size: 0; }
+.invitation-delivery legend { font-weight: var(--type-label-weight); margin-bottom: var(--space-2); }
+.invitation-delivery label { display: flex; gap: var(--space-2); align-items: start; min-block-size: 44px; cursor: pointer; }
+.invitation-delivery label .meta { display: block; }
+.invitation-message {
+  padding: var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: none;
+}
 
 .admin-role-summary { margin-block-end: var(--space-3); }
 .member-access-header { justify-content: space-between; }

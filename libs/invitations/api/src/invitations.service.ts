@@ -7,7 +7,7 @@ import type { AcceptInvitation, AddMemberDirectly, BoundInvitation, DirectMember
 import { accountEligibleToJoin, assertDisplayNameAvailable, CommunitiesService, displayNameInUse } from "#communities/api";
 import type { AutomaticPosts, Database, MailService } from "#platform/api";
 import { invitation } from "./schema.js";
-import { APP_CONFIG, AUTOMATIC_POSTS, CommunityWakeups, featureEnabled, hasPasskey, isPlaceholderEmail, MAIL, MemberLifecycle, MembershipGuard, DATABASE, recordCommunityActivity, validation } from "#platform/api";
+import { APP_CONFIG, AUTOMATIC_POSTS, CommunityWakeups, featureEnabled, hasPasskey, isPlaceholderEmail, MAIL, MemberLifecycle, MembershipGuard, DATABASE, recordCommunityActivity, recordSwitchingPrompt, validation } from "#platform/api";
 import { community, membership, user } from "#platform/api/schema";
 
 const invitationLifetime = 7 * 24 * 60 * 60 * 1_000;
@@ -131,10 +131,14 @@ function checkRecipient(db: Pick<Database, "select">, communityId: string, email
   if (pending) throw new ConflictException({ code: "INVITATION_ALREADY_PENDING" });
 }
 
-function createInvitation(db: Database, communityId: string, email: string, deliveryStatus: "pending" | "not_requested") {
+function createInvitation(db: Database, accountId: string, communityId: string, email: string, deliveryStatus: "pending" | "not_requested") {
   const now = new Date();
   const generated = freshInvitation(communityId, now);
   const created = db.transaction((tx) => {
+    const inviter = tx.select({ email: user.email }).from(user).where(eq(user.id, accountId)).get();
+    if (inviter?.email.trim().toLowerCase() === email) {
+      throw new BadRequestException({ code: "INVITATION_SELF_EMAIL", fieldErrors: { email: ["That’s your email. Enter theirs."] } });
+    }
     checkRecipient(tx, communityId, email, now);
     return tx.insert(invitation).values({ ...generated.values, email, deliveryStatus }).returning().get();
   }, { behavior: "immediate" });
@@ -167,13 +171,13 @@ export class InvitationsService {
 
   issue(accountId: string, communityId: string, email: string): Promise<BoundInvitation> {
     this.memberships.require(accountId, communityId, "admin");
-    const { created, token } = createInvitation(this.db, communityId, email, "pending");
+    const { created, token } = createInvitation(this.db, accountId, communityId, email, "pending");
     return this.deliver(created, email, token);
   }
 
   generate(accountId: string, communityId: string, email: string) {
     this.memberships.require(accountId, communityId, "admin");
-    const { created, token } = createInvitation(this.db, communityId, email, "not_requested");
+    const { created, token } = createInvitation(this.db, accountId, communityId, email, "not_requested");
     return { invitation: projectBound(created, email), url: this.linkUrl(token) };
   }
 
@@ -289,6 +293,7 @@ export class InvitationsService {
     tx.insert(membership).values({
       id: membershipId, communityId: link.communityId, accountId, displayName, role: "member", createdAt: now,
     }).run();
+    recordSwitchingPrompt(tx, accountId, membershipId);
     // Each feature records what it keeps for a new member, even when its switch is off.
     this.lifecycle.joined(tx, { communityId: link.communityId, membershipId });
     recordCommunityActivity(tx, { communityId: link.communityId, kind: "member-joined", actorId: membershipId, subjectId: membershipId }, now);

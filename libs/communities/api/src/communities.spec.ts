@@ -38,6 +38,27 @@ function create(json: object = draft, cookie = ownerCookie) {
   return app.request("/api/communities", { cookie, json, headers: { "idempotency-key": randomUUID() } });
 }
 
+it("lets only the account claim the second-community prompt, once even across concurrent arrivals", async () => {
+  app.register("switch-prompt@example.test");
+  const cookie = app.signIn("switch-prompt@example.test");
+  const make = async (name: string) => communitySchema.parse(await (await create({ ...draft, name }, cookie)).json());
+  const claim = (id: string, as = cookie) => app.request(`/api/me/communities/${id}/switching-prompt`, { method: "POST", cookie: as });
+  const first = await make("First switch prompt");
+  expect(await (await claim(first.id)).json()).toEqual({ show: false });
+  const second = await make("Second switch prompt");
+  const third = await make("Third switch prompt");
+  expect((await claim(second.id, outsiderCookie)).status).toBe(404);
+  expect(await (await claim(first.id)).json()).toEqual({ show: false });
+  expect(await (await claim(third.id)).json()).toEqual({ show: false });
+  const arrivals = await Promise.all([claim(second.id), claim(second.id)]);
+  expect(await Promise.all(arrivals.map((response) => response.json()))).toEqual(
+    expect.arrayContaining([{ show: true }, { show: false }]),
+  );
+  expect(await (await claim(second.id)).json()).toEqual({ show: false });
+  app.db.update(membership).set({ status: "suspended" }).where(eq(membership.communityId, second.id)).run();
+  expect((await claim(second.id)).status).toBe(404);
+});
+
 it("creates an owner profile and returns only the caller's communities", async () => {
   const created = await create();
   expect(created.status).toBe(201);

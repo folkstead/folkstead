@@ -1,7 +1,12 @@
 import { expect, it } from "vitest";
-import { container, visit, interact, element, write, first, mockApi, findUrl, visitAnother, writeStart, startValue } from "../../journey-harness";
+import { chooseZone, container, visit, interact, element, write, first, mockApi, findUrl, visitAnother, writeStart, startValue } from "../../journey-harness";
 
 const suggestedPath = "/api/communities/" + first.id + "/suggested-times";
+
+function requestWindow(options?: RequestInit): unknown {
+  if (typeof options?.body !== "string") throw new Error("Expected a JSON window");
+  return JSON.parse(options.body);
+}
 
 const suggestedFixture = {
   membersTotal: 3, membersShared: 2,
@@ -44,24 +49,68 @@ it("adds suggested times to Find a Time rows, then to a new row, and stops when 
   expect(container.querySelector<HTMLButtonElement>("button[aria-label='Add Thursday evening']")?.disabled).toBe(false);
 });
 
-it("fills the proposal's date and time from a suggestion's card, which stays chosen until the time changes", async () => {
-  suggestedMock(() => Response.json(suggestedFixture));
+it("keeps the day part selected through refinements and ignores superseded whole-meetup counts", async () => {
+  const requests: unknown[] = [];
+  const delayed = Promise.withResolvers<Response>();
+  const result = (suits: number) => Response.json({ membersTotal: 3, membersShared: 2, membersKnown: 1, suits });
+  mockApi((url, options) => {
+    if (url === "/api/communities/" + first.slug) return Response.json(first);
+    if (url === suggestedPath) return Response.json(suggestedFixture);
+    if (url === suggestedPath + "/window") {
+      requests.push(requestWindow(options));
+      return requests.length === 1 ? delayed.promise : result(0);
+    }
+    return new Response(null, { status: 404 });
+  });
   await visit("/c/" + first.slug + "/meetups/new");
-  const card = (name: string) => Array.from(container.querySelectorAll(".suggested-card")).find((item) => item.textContent?.startsWith(name));
-  const chosen = () => Array.from(container.querySelectorAll(".suggested-card[aria-pressed=true]"), (item) => item.textContent);
+  const card = () => element('input[type=radio][value="mon-morning"]', HTMLInputElement);
   expect(startValue()).toBe("T");
-  expect(chosen()).toEqual([]);
-  expect(card("Monday morning")?.textContent).toBe("Monday morning Suits 1 of 2");
-  expect(container.textContent).toContain("2 of 3 members shared their usual times.");
-  await interact(() => card("Thursday evening")?.dispatchEvent(new MouseEvent("click", { bubbles: true })));
-  expect(startValue()).toMatch(/^\d{4}-\d{2}-\d{2}T18:30$/);
-  expect(container.querySelector("[role=group] [role=status]")?.textContent).toBe("Thursday evening filled in. You can change the time.");
-  expect(chosen()).toEqual(["Thursday evening Suits 2 of 2"]);
-  await interact(() => card("Monday morning")?.dispatchEvent(new MouseEvent("click", { bubbles: true })));
-  expect(chosen()).toEqual(["Monday morning Suits 1 of 2"]);
-  await interact(() => writeStart("2030-06-15T09:15"));
-  expect(startValue()).toBe("2030-06-15T09:15");
-  expect(chosen()).toEqual([]);
+  expect(container.textContent).toContain("Suggestions come from the usual times 2 of 3 members shared.");
+  await interact(() => card().click());
+  const picked = startValue();
+  expect(picked).toMatch(/^\d{4}-\d{2}-\d{2}T10:00$/);
+  expect(requests).toEqual([{ startAt: picked + ":00.000Z", durationMinutes: 60 }]);
+  await interact(() => Array.from(container.querySelectorAll("button")).find((item) => item.textContent === "11:30 AM")?.click());
+  expect(startValue()).toBe(picked.slice(0, 11) + "11:30");
+  expect(card().checked).toBe(true);
+  expect(container.textContent).toContain("Suits 0 of 1 member");
+  await interact(() => delayed.resolve(result(1)));
+  expect(container.textContent).toContain("Suits 0 of 1 member");
+  await interact(() => write("[name=time]", "10:00"));
+  expect(requests[2]).toEqual(requests[0]);
+  await interact(() => write("[name=time]", "12:00"));
+  expect(card().checked).toBe(false);
+  await interact(() => write("[name=time]", ""));
+  expect(container.textContent).not.toContain("Suits 0 of 1 member");
+});
+
+it("waits for an unambiguous start, refreshes on zone changes and leaves manual entry usable on errors", async () => {
+  const requests: unknown[] = [];
+  mockApi((url, options) => {
+    if (url === "/api/communities/" + first.slug) return Response.json({ ...first, timeZone: "America/Los_Angeles" });
+    if (url === suggestedPath + "/window") requests.push(requestWindow(options));
+    return new Response(null, { status: 500 });
+  });
+  await visit("/c/" + first.slug + "/meetups/new");
+  await interact(() => writeStart("2027-03-14T02:30"));
+  await interact(() => write("[name=time]", ""));
+  await interact(() => writeStart("2027-11-07T01:30"));
+  expect(requests).toEqual([]);
+  const fold = element("[name=utcOffsetMinutes]", HTMLSelectElement);
+  for (const offset of ["-420", "-480"]) await interact(() => {
+    fold.value = offset;
+    fold.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  await chooseZone("New York");
+  expect(requests).toHaveLength(2);
+  await interact(() => write("[name=time]", "03:30"));
+  expect(requests).toEqual([
+    { startAt: "2027-11-07T08:30:00.000Z", durationMinutes: 60 },
+    { startAt: "2027-11-07T09:30:00.000Z", durationMinutes: 60 },
+    { startAt: "2027-11-07T08:30:00.000Z", durationMinutes: 60 },
+  ]);
+  expect(container.textContent).toContain("Availability unavailable");
+  expect(startValue()).toBe("2027-11-07T03:30");
 });
 
 it("shows no suggestions in either form when nobody has shared or the request fails", async () => {

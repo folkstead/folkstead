@@ -3,6 +3,7 @@
 // the scheduled posts behind them).
 export { DATABASE, openDatabase } from "./database.js";
 export type { Database } from "./database.js";
+export { clearSwitchingPrompt, hasSwitchingPrompt, recordSwitchingPrompt } from "./switching-prompt.js";
 export * from "./schema.js";
 export { AUTH, communityActivityClaim, platformAccount, readPlatformSession, SessionGuard } from "./session.guard.js";
 export type { SessionAuth } from "./session.guard.js";

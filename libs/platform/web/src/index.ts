@@ -21,7 +21,7 @@ export { Agenda, AgendaPreview, AgendaSkeleton, ReplyChip, replyStateLabel } fro
 export type { AgendaRow, ReplyState } from "./agenda";
 export { SignOut, useSignOut } from "./sign-out";
 export { clearListMemory, rememberCount, skeletonCount } from "./list-memory";
-export { flushSession, isNative, openEventStream, openExternal, startNative, urls } from "./native";
+export { flushSession, isNative, openEventStream, openExternal, openNativeSmsDraft, startNative, urls } from "./native";
 export { isNativeOrigin, nativeBackAction, nativeUrls, publicWebsite } from "./native-urls";
 export { chatSearch, chatSearchQuery, idSearch, routeResourceError } from "./routing";
 export { accessDenied, formText, NoticeContext, useAction, useCreateOperation, useLoad, useNotice, useOlderPages, useRefreshedRead, useRefreshedResource } from "./state";
