@@ -2,9 +2,10 @@ import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { membership, user } from "#platform/api";
+import { community } from "#platform/api/schema";
 import { openFeatureTestApp } from "#platform/api-testing";
 import type { FeatureTestApp } from "#platform/api-testing";
-import { suggestedTimesLimit, suggestedTimesSchema } from "#usual-times/contracts";
+import { suggestedTimesLimit, suggestedTimesSchema, windowFitSchema } from "#usual-times/contracts";
 import type { UsualTimeSlot } from "#usual-times/contracts";
 import { accountUsualTimes } from "./schema.js";
 import { UsualTimesModule } from "./usual-times.module.js";
@@ -35,8 +36,8 @@ function join(communityId: string, name: string) {
   return app.join(communityId, accountOf(name), name);
 }
 
-function share(name: string, slots: UsualTimeSlot[]) {
-  const values = { slots: JSON.stringify(slots), checkedAt: new Date() };
+function share(name: string, slots: UsualTimeSlot[], timeZone: string | null = null) {
+  const values = { slots: JSON.stringify(slots), checkedAt: new Date(), timeZone };
   app.db.insert(accountUsualTimes).values({ accountId: accountOf(name), ...values })
     .onConflictDoUpdate({ target: accountUsualTimes.accountId, set: values }).run();
 }
@@ -138,4 +139,53 @@ it("counts only each community's own active members and never leaks across commu
   const crossing = await app.request("/api/communities/" + south + "/suggested-times", { cookie: cookie("st-a") });
   expect(crossing.status).toBe(404);
   expect(Object.keys(await read("st-b", south)).sort()).toEqual(["membersShared", "membersTotal", "suggestions"]);
+});
+
+const windowPath = (id: string) => "/api/communities/" + id + "/suggested-times/window";
+const morning = { startAt: "2027-01-09T19:00:00.000Z", durationMinutes: 60 };
+
+it("accepts only a resolved instant and a bounded duration from an active member", async () => {
+  const id = createCommunity("st-owner", "Protected windows");
+  const path = windowPath(id);
+  const post = { method: "POST", json: morning } as const;
+  expect((await app.request(path, post)).status).toBe(401);
+  expect((await app.request(path, { ...post, cookie: cookie("st-out") })).status).toBe(404);
+  const member = join(id, "st-a");
+  app.db.update(membership).set({ status: "suspended" }).where(eq(membership.id, member)).run();
+  expect((await app.request(path, { ...post, cookie: cookie("st-a") })).status).toBe(404);
+  const signed = { ...post, cookie: cookie("st-owner") };
+  for (const change of [
+    { memberIds: [member] }, { timeZone: "UTC" }, { startAt: "2027-01-09T19:00" }, { startAt: "2027-02-30T10:00:00Z" },
+    { durationMinutes: 0 }, { durationMinutes: 1441 }, { durationMinutes: 2.5 }, { durationMinutes: "60" },
+  ]) expect((await app.request(path, { ...signed, json: { ...morning, ...change } })).status).toBe(400);
+  expect((await app.request(path + "?memberId=" + member, signed)).status).toBe(400);
+  app.db.update(community).set({ featureSwitches: JSON.stringify({ meetups: "off" }) }).where(eq(community.id, id)).run();
+  expect((await app.request(path, signed)).status).toBe(404);
+});
+
+it("returns only totals, counting the whole window in each active sharer's usable saved zone", async () => {
+  const id = createCommunity("st-owner", "Windows");
+  async function fit(json = morning) {
+    const response = await app.request(windowPath(id), { method: "POST", cookie: cookie("st-owner"), json });
+    expect(response.status).toBe(200);
+    return windowFitSchema.parse(await response.json());
+  }
+  expect(await fit()).toEqual({ membersTotal: 1, membersShared: 0, membersKnown: 0, suits: 0 });
+  for (const name of ["st-a", "st-b", "st-c", "st-d", "st-e"]) join(id, name);
+  const lapsed = join(id, "st-f");
+  app.db.update(membership).set({ status: "suspended" }).where(eq(membership.id, lapsed)).run();
+  const saturday = [slot("sat", "morning")];
+  share("st-a", saturday, "America/Los_Angeles");
+  share("st-b", [slot("sat", "afternoon")], "America/New_York");
+  share("st-c", saturday);
+  share("st-d", saturday, "Not/AZone");
+  share("st-e", [], "UTC");
+  share("st-f", saturday, "America/Los_Angeles");
+  share("st-out", saturday, "America/Los_Angeles");
+  expect((await read("st-owner", id)).suggestions[0]).toEqual({ day: "sat", part: "morning", suits: 3 });
+  const counts = { membersTotal: 6, membersShared: 4, membersKnown: 2 };
+  expect(await fit()).toEqual({ ...counts, suits: 2 });
+  expect(await fit({ ...morning, durationMinutes: 61 })).toEqual({ ...counts, suits: 1 });
+  expect(await fit({ ...morning, startAt: "2027-01-09T19:30:00Z" })).toEqual({ ...counts, suits: 1 });
+  expect(await fit({ ...morning, durationMinutes: 1440 })).toEqual({ ...counts, suits: 0 });
 });
