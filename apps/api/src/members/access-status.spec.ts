@@ -73,6 +73,44 @@ async function registerDevice(cookie = member.cookie, extra: object = {}) {
 
 const preferences = (communityId: string, json: object) => put(`/api/communities/${communityId}/notifications/preferences`, json);
 
+it("records the switching prompt on restoration and retires it when that membership is removed", async () => {
+  const app = await openTestApp();
+  try {
+    const owner = await createPerson(app, "switch-prompt-owner@example.test");
+    const restored = await createPerson(app, "switch-prompt-restored@example.test");
+    const observer = await createPerson(app, "switch-prompt-observer@example.test");
+    const garden = await createCommunity(app, owner, "Switch Prompt Garden");
+    const library = await createCommunity(app, owner, "Switch Prompt Library");
+    addMember(app, garden, restored, "Garden Switcher");
+    const target = addMember(app, library, restored, "Library Switcher");
+    addMember(app, library, observer, "Library Observer");
+    const path = `/api/communities/${library}/members/${target}`;
+    const change = (status: "active" | "suspended", expectedAccessVersion: number) =>
+      app.request(path + "/access", { cookie: owner.cookie, method: "PATCH", json: { status, expectedAccessVersion } });
+    const claim = (id: string, cookie = restored.cookie) =>
+      app.request(`/api/me/communities/${id}/switching-prompt`, { cookie, method: "POST" });
+
+    expect((await change("suspended", 0)).status).toBe(200);
+    expect((await claim(library)).status).toBe(404);
+    expect((await change("active", 1)).status).toBe(200);
+    const slug = app.db.select({ slug: community.slug }).from(community).where(eq(community.id, library)).get()?.slug;
+    if (!slug) throw new Error("Expected the library");
+    const view = (cookie: string) => app.request("/api/communities/" + slug, { cookie });
+    expect(await (await view(restored.cookie)).json()).toHaveProperty("switchingPromptPending", true);
+    expect(await (await view(observer.cookie)).json()).not.toHaveProperty("switchingPromptPending");
+    expect(await (await claim(library, observer.cookie)).json()).toEqual({ show: false });
+    expect(await (await claim(garden)).json()).toEqual({ show: false });
+    expect((await app.request(path, {
+      cookie: owner.cookie, method: "DELETE", json: { reason: "member-request", expectedAccessVersion: 2 },
+    })).status).toBe(204);
+    expect((await claim(library)).status).toBe(404);
+    addMember(app, library, restored, "New Library Profile");
+    expect(await (await claim(library)).json()).toEqual({ show: false });
+  } finally {
+    await app.close();
+  }
+});
+
 it("reports setup for this community only, and an open request to repeat it", async () => {
   expect(await setup()).toBe("pending");
   app.db.update(membership).set({ setupCompletedAt: new Date() }).where(eq(membership.id, gardenMember)).run();

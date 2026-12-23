@@ -29,6 +29,17 @@ test("a launch opens the last community, and stops once the membership ends", as
     // The header brand is not a launch.
     await member.getByRole("banner").getByRole("link", { name: "folkstead", exact: true }).click();
     await expect(member).toHaveURL(/\/communities$/);
+    await expect(member.getByRole("heading", { name: "Your Communities", level: 1 })).toBeVisible();
+    await member.getByRole("link", { name: /^Open Launch Circle/ }).press("Enter");
+    await expect(member).toHaveURL(/\/c\/launch-circle\/home$/);
+    await member.getByRole("link", { name: "About Launch Circle", exact: true }).click();
+    await expect(member.getByRole("heading", { name: "About", exact: true, level: 1 })).toBeVisible();
+    await member.goBack();
+    await expect(member).toHaveURL(/\/c\/launch-circle\/home$/);
+    await member.getByRole("banner").getByRole("link", { name: "folkstead", exact: true }).click();
+    await member.getByRole("link", { name: "Open Your Week", exact: true }).click();
+    await member.getByRole("link", { name: "Back to Launch Circle", exact: true }).click();
+    await expect(member).toHaveURL(/\/c\/launch-circle\/home$/);
 
     // Once the membership ends, the next launch opens Your Communities without an error, and forgets the community.
     await page.goto("/c/launch-circle/admin/members-and-invitations");
@@ -42,6 +53,9 @@ test("a launch opens the last community, and stops once the membership ends", as
     await expect(member.getByRole("heading", { name: "No communities yet", exact: true })).toBeVisible();
     await expect(member.getByRole("heading", { name: "This page is unavailable.", exact: true })).toHaveCount(0);
     expect(await remembered(member)).toBeNull();
+    await member.goto("/communities/dashboard");
+    await expect(member.getByRole("heading", { name: "No communities yet", exact: true })).toBeVisible();
+    await expect(member.getByRole("link", { name: "Back to Launch Circle", exact: true })).toHaveCount(0);
   } finally {
     await memberContext.close();
   }

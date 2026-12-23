@@ -1,5 +1,6 @@
 import { Link, useLinkProps, useRouter, useRouterState } from "@tanstack/react-router";
-import { useId, useRef, useState } from "react";
+import { createContext, useContext, useId, useRef, useState } from "react";
+import type { ReactNode, RefObject } from "react";
 import { communitiesSchema } from "@folkstead/contracts/community";
 import type { Community } from "@folkstead/contracts/community";
 import { areaForPath, enabledAreas } from "@folkstead/contracts/areas";
@@ -15,6 +16,17 @@ import { useDisclosure } from "../menu";
 
 const menuId = "community-switcher-menu";
 const headingId = "community-switcher-heading";
+
+type Opener = RefObject<HTMLButtonElement>;
+
+const SwitcherContext = createContext<{
+  disclosure: ReturnType<typeof useDisclosure>;
+  phone: boolean;
+  sheetOpener: Opener | undefined;
+  openSheet: (opener: Opener) => void;
+  hasOtherUnread: boolean;
+  choices: ReactNode;
+} | undefined>(undefined);
 
 /**
  * Where choosing `target` goes from the page at `pathname`: the top of the same section, never an item inside it,
@@ -62,18 +74,31 @@ function CommunityRow({ community, destination, current, count, detail, onChoose
   );
 }
 
-function Switcher({ current }: { current: Community | undefined }) {
+interface SwitcherProps {
+  accountId: string;
+  current: Community | undefined;
+  children: ReactNode;
+}
+
+function Switcher({ accountId, current, children }: SwitcherProps) {
   const router = useRouter();
   const { href, pathname } = useRouterState({ select: (state) => state.location });
   const phone = usePhone();
   const repliesId = useId();
-  const { open, setOpen, containerRef, triggerRef, onKeyDown, onBlur } = useDisclosure(`${phone} ${href}`);
+  const closeKey = `${phone} ${href} ${current?.id ?? ""}`;
+  const disclosure = useDisclosure(closeKey);
+  const [sheet, setSheet] = useState<{ key: string; opener: Opener }>();
+  if (sheet && sheet.key !== closeKey) setSheet(undefined);
+  const sheetOpener = phone && sheet?.key === closeKey ? sheet.opener : undefined;
+  const openSheet = (opener: Opener) => setSheet({ key: closeKey, opener });
+  const open = disclosure.open || sheetOpener !== undefined;
   const retryRef = useRef<HTMLButtonElement>(null);
   // Preload on mount so the first open shows the list, counts, and logos without filling in; each open refreshes.
   const [opened, setOpened] = useState({ open, count: 0 });
   if (opened.open !== open) setOpened({ open, count: opened.count + (open ? 1 : 0) });
   // Closing the menu stops loading; before the first open only the preload runs.
-  const enabled = open || opened.count === 0;
+  const showUnreadCue = phone && current !== undefined;
+  const enabled = open || (opened.count === 0 && (!phone || showUnreadCue));
   const expired = (error: unknown) => {
     if (error instanceof ApiError && error.status === 401) void router.invalidate();
   };
@@ -81,23 +106,34 @@ function Switcher({ current }: { current: Community | undefined }) {
   const list = useLoad(async (signal) => {
     const communities = await api("/api/me/communities", communitiesSchema, { signal, cache: "no-store" });
     if (!signal.aborted) {
-      rememberCount("switcher", undefined, communities.length);
+      rememberCount("switcher", accountId, communities.length);
       for (const community of communities) {
         const logo = communityLogo(community);
         if (logo) new Image().src = logo;
       }
       // The loaded list replaces the retry button. Move focus only if it is still on that button. Behind a sheet the trigger is inert.
       if (retryRef.current && document.activeElement === retryRef.current) {
-        (retryRef.current.closest("dialog")?.querySelector("button") ?? triggerRef.current)?.focus({ preventScroll: true });
+        (retryRef.current.closest("dialog")?.querySelector("button") ?? disclosure.triggerRef.current)?.focus({ preventScroll: true });
       }
     }
     return communities;
   }, { key: "list", revision: opened.count, enabled, onError: expired });
-  const overview = useLoad(readCommunitiesOverview, { key: "overview", revision: opened.count, enabled, onError: expired });
+  const overview = useLoad(readCommunitiesOverview, {
+    key: "overview",
+    revision: showUnreadCue ? `${current.id} ${pathname} ${opened.count}` : opened.count,
+    enabled: enabled || showUnreadCue,
+    refreshOnFocus: showUnreadCue,
+    onError: expired,
+  });
 
-  const close = () => setOpen(false);
+  const close = () => {
+    if (phone) setSheet(undefined);
+    else disclosure.setOpen(false);
+  };
   const communities = list.data;
   const rowsWaiting = overview.state.status === "ready" ? overview.state.data : [];
+  const hasOtherUnread = showUnreadCue
+    && rowsWaiting.some(({ communityId, unread }) => communityId !== current.id && unread > 0);
   const waiting = new Map(rowsWaiting.map((row) => [row.communityId, row]));
   const replies = rowsWaiting.reduce((sum, { needsReply }) => sum + needsReply, 0);
   const failed = communities === undefined && list.state.status === "error";
@@ -115,7 +151,7 @@ function Switcher({ current }: { current: Community | undefined }) {
         </li>;
       })}
     </ul> : <p className="hint community-switcher-hint">No communities yet.</p>)}
-    {communities === undefined && !failed && <SkeletonList label="Loading communities" count={skeletonCount("switcher", undefined)} className={"community-switcher-list" + rows}>
+    {communities === undefined && !failed && <SkeletonList label="Loading communities" count={skeletonCount("switcher", accountId)} className={"community-switcher-list" + rows}>
       {(row) => <a className="community-switcher-row" aria-hidden="true">
         <span className="community-mark"><Skeleton width={mark} height={mark} /></span>
         <span className="community-switcher-row-name"><Skeleton shape="inline" width={row % 2 ? "7rem" : "9rem"} /></span>
@@ -143,47 +179,88 @@ function Switcher({ current }: { current: Community | undefined }) {
     </div>
   </>;
 
+  return <SwitcherContext.Provider value={{ disclosure, phone, sheetOpener, openSheet, hasOtherUnread, choices }}>
+    {children}
+    {sheetOpener && <div className="contents" data-theme="grove">
+      <Sheet title="Your Communities" id={menuId} opener={sheetOpener} onClose={close}>
+        <nav aria-label="Your Communities">{choices}</nav>
+      </Sheet>
+    </div>}
+  </SwitcherContext.Provider>;
+}
+
+/** The place bar and More share the same choices. Changing accounts starts with fresh state. */
+export function CommunitySwitcherProvider({ accountId, current, children }: Omit<SwitcherProps, "accountId"> & { accountId: string | undefined }) {
+  return accountId === undefined ? children : <Switcher key={accountId} accountId={accountId} current={current}>{children}</Switcher>;
+}
+
+export function CommunitySwitcher({ current }: { current: Community | undefined }) {
+  const switcher = useContext(SwitcherContext);
+  const unreadId = useId();
+  if (!switcher) return null;
+  const { disclosure, phone, sheetOpener, openSheet, hasOtherUnread, choices } = switcher;
+  const { containerRef, triggerRef, onKeyDown, onBlur, setOpen } = disclosure;
+  const open = phone ? sheetOpener === triggerRef : disclosure.open;
   return (
-    // A sheet is modal, so only the menu closes when focus leaves it or on an Escape it has to handle itself.
     <div className="community-switcher" data-current-community={current ? "true" : undefined} ref={containerRef}
       onKeyDown={phone ? undefined : onKeyDown} onBlur={phone ? undefined : onBlur}>
       <button
         type="button"
         className="community-switcher-trigger"
         aria-label={current ? `${current.name}, switch community` : undefined}
+        aria-describedby={hasOtherUnread ? unreadId : undefined}
         aria-haspopup={phone ? "dialog" : undefined}
         aria-expanded={open}
         aria-controls={open ? menuId : undefined}
-        onClick={() => setOpen((value) => !value)}
+        onClick={() => {
+          if (phone) openSheet(triggerRef);
+          else setOpen((value) => !value);
+        }}
         ref={triggerRef}
       >
         {current && <span className="community-mark" data-theme={current.theme}>
           <CommunityMark name={current.name} logo={communityLogo(current)} />
         </span>}
         <span className="community-switcher-name">{current ? current.name : "Communities"}</span>
-        <ChevronIcon />
+        {phone ? <>
+          <span className="community-switcher-unread-slot" aria-hidden="true">
+            {hasOtherUnread && <span className="community-switcher-unread" />}
+          </span>
+          <Icon name="switch" size={19} className="community-switcher-chevron" />
+        </> : <ChevronIcon />}
       </button>
+      {hasOtherUnread && <span className="sr-only" id={unreadId}>Unread items in another community</span>}
       {open && !phone && <div className="menu-popover community-switcher-menu" id={menuId}>
         <nav className="community-switcher-nav" aria-labelledby={headingId}>
           <p className="caption community-switcher-heading" id={headingId}>Your communities</p>
           {choices}
         </nav>
       </div>}
-      {/* The phone bar wears the community's palette. The list is the platform's, so it goes back to Grove. */}
-      {open && phone && <div className="contents" data-theme="grove">
-        <Sheet title="Your Communities" id={menuId} opener={triggerRef} onClose={close}>
-          <nav aria-label="Your Communities">{choices}</nav>
-        </Sheet>
-      </div>}
     </div>
   );
 }
 
-/**
- * Moves between the signed-in member's communities from any page. Inside a community the button shows that community
- * from the route; the list, unread counts, and replies needed preload on mount and refresh each time the menu opens. Everything it
- * holds belongs to one account, so a different account starts it afresh.
- */
-export function CommunitySwitcher({ accountId, current }: { accountId: string; current: Community | undefined }) {
-  return <Switcher key={accountId} current={current} />;
+/** More's row closes its own sheet and gives the switcher the bottom-bar button as a live focus target. */
+export function CommunitySwitcherFromMore({ community, opener, closeMore }: {
+  community: Community;
+  opener: Opener;
+  closeMore: () => void;
+}) {
+  const switcher = useContext(SwitcherContext);
+  const nameId = useId();
+  if (!switcher) return null;
+  return <li className="community-switcher-more">
+    <button type="button" className="community-switcher-row" aria-label="Switch Community" aria-describedby={nameId}
+      aria-haspopup="dialog" onClick={() => {
+        closeMore();
+        switcher.openSheet(opener);
+      }}>
+      <span className="community-mark"><CommunityMark name={community.name} logo={communityLogo(community)} /></span>
+      <span className="community-switcher-row-text">
+        <span className="community-switcher-row-name meta" id={nameId}>{community.name}</span>
+        <span>Switch Community</span>
+      </span>
+      <Icon name="switch" />
+    </button>
+  </li>;
 }

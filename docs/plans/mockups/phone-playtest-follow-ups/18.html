@@ -1,0 +1,433 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>P1–P3 · Private details and community profiles</title>
+<style>
+*{box-sizing:border-box}html{padding:0!important}body{margin:0;font:14px/1.45 var(--font-sans,system-ui);color:var(--foreground,CanvasText)}
+button,input,select,textarea{font:inherit;color:inherit}button{background:none;padding:0;border:none;cursor:pointer;text-align:inherit;min-height:44px}button:disabled{cursor:default}button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible,[tabindex]:focus-visible{outline:3px solid var(--ring,#568467);outline-offset:2px}svg{flex:none;vertical-align:middle}
+header.study,.bar,.stage,footer{max-width:728px;margin:auto}.study,.bar,.opts,.between,.line{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.study,.between{justify-content:space-between}.study{font-size:13px}.study b{font-weight:600}.study small,footer{font-size:12px;color:var(--muted-foreground,#737373)}.bar{gap:6px;padding:6px 0 10px}.bar button,.bar select,.study button{border-radius:9px;font-weight:600;font-size:13px;min-height:38px;background:var(--card,Canvas);border:1px solid var(--border,#bbb);padding:6px 10px}.bar button[aria-pressed=true]{background:var(--foreground,CanvasText);color:var(--background,Canvas)}.bar select{max-width:100%}.bar button:hover,.study button:hover{box-shadow:inset 0 0 0 1px currentColor}
+.stage{display:grid;grid-template-columns:390px 320px;gap:clamp(2px,100vw - 716px,12px);justify-content:center}.device{min-width:0}.device>div:first-child{font-size:12px;font-weight:600;padding:0 4px 6px;display:flex;justify-content:space-between}.device>div:first-child span{font-weight:400}.size{display:none}footer{padding:12px 0 4px;line-height:1.55}
+@media(max-width:723px){.size{display:inline-block}.stage{display:block;max-width:390px}.device{margin:auto;overflow:auto}.stage:not(.desktop) .device:first-child .phone{min-width:390px}.stage:not(.desktop) .device:last-child .phone{min-width:320px}.device:last-child{max-width:320px}.stage:not(.narrow) .device:last-child,.stage.narrow .device:first-child{display:none}.bar{flex-wrap:wrap}.study{gap:4px}.bar button,.bar select{font-size:12px;padding:6px 8px}}
+.phone{--paper:#f6f3ec;--ink:#27251f;--surface:#fffdf9;--sub:#5c574b;--hair:#e0d9ca;--edge:#8d8775;--green:#38563c;--tint:#e6eedf;--ring:#4c7251;--serif:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif;--shadow:0 1px 2px #3c2d140f,0 3px 10px #3c2d140a;position:relative;isolation:isolate;display:flex;flex-direction:column;font:16px/1.55 system-ui,"Segoe UI",sans-serif;overflow:hidden;border-radius:20px;height:708px;max-width:100%;background:var(--paper);color:var(--ink);color-scheme:light;overflow-wrap:anywhere}
+.phone:after{content:"";pointer-events:none;position:absolute;inset:0;border:1px solid #54473340;border-radius:inherit;z-index:9}.phone *{min-width:0}.phone [hidden]{display:none!important}.phone button{font:600 .9375em/1.25 system-ui;display:flex;align-items:center;justify-content:center;gap:8px}.phone button:not(:disabled):hover{background:#27251f0c}.phone svg{min-width:initial}.phone h1,.phone h2,.phone h3,.phone p{margin:0;color:inherit}.phone h1{font:700 1.75em/1.15 var(--serif);letter-spacing:-.015em}.phone h2{font:700 1.25em/1.3 system-ui}.phone h3,.item{font:600 1.0625em/1.35 system-ui}.phone .section{font:700 .75em/1.4 system-ui;text-transform:uppercase;color:var(--sub);letter-spacing:.08em}.phone .muted,.phone .meta{color:var(--sub);font:400 .875em/1.5 system-ui}.phone .meta{font-size:.8125em}.phone .green{color:var(--green)}.phone .top{min-height:52px;padding:4px 6px 4px 8px;gap:6px;display:flex;align-items:center;justify-content:space-between;background:var(--tint);flex:none}.phone .plain,.phone:has(.scrolled) .top{background:var(--paper)}.phone:has(.scrolled) .top{box-shadow:inset 0 -1px var(--hair)}.phone .top .back{color:var(--green);padding:0 6px;gap:2px}.phone .icon{width:44px;border-radius:12px;flex:none}.phone .main{flex:1;overflow:auto;overscroll-behavior:contain;scrollbar-width:none;padding:0 14px 20px;scroll-padding:8px}.mast{padding:10px 14px 24px;margin:0 -14px;background:linear-gradient(var(--tint) 35%,var(--paper))}.mast p{margin-top:6px}.stack{display:grid;gap:16px}.tight{display:grid;gap:8px}.phone .panel{background:var(--surface);border:1px solid var(--hair);border-radius:16px;padding:16px;box-shadow:var(--shadow)}.phone .feature{background:var(--tint);border-color:color-mix(in srgb,var(--green) 18%,transparent);border-radius:22px;box-shadow:none}.phone .btn{border-radius:12px;border:1px solid var(--edge);padding:9px 14px;background:var(--surface);text-align:center}.phone .primary,.phone .primary:hover{color:white!important;background:var(--green)!important;border-color:var(--green)}.phone .primary:hover{filter:brightness(1.12)}.phone .tabs{flex:none;display:grid;grid-template-columns:1fr 1fr 1fr 1.15fr 1fr;background:var(--surface);border-top:1px solid var(--hair);padding:4px 0 7px}.phone .tabs button{position:relative;flex-direction:column;font-size:.6875em;color:var(--sub);padding:14px 0 4px;gap:2px;line-height:1.15}.tabs svg{box-sizing:content-box;padding:4px 16px;border-radius:99px}.phone .tabs [aria-current]{color:var(--green)}.tabs [aria-current] svg{background:var(--tint)}.count{display:inline-grid;place-content:center;background:var(--green);color:white;border-radius:99px;font:600 12px/1 system-ui;min-width:20px;min-height:20px;padding:2px 5px;flex:none}.tabs .count{position:absolute;top:0;right:2px;border:2px solid var(--surface)}.phone .mask{position:absolute;inset:0;background:#211e1859;display:flex;align-items:end;z-index:4}.sheet{background:var(--surface);width:100%;padding:0 12px 12px;overflow:auto;max-height:78%;border-radius:22px 22px 0 0;box-shadow:0 10px 28px #3c2d1424;scrollbar-width:thin;scroll-padding-top:60px}.sheet .between{padding:6px 0 6px 8px;position:sticky;top:0;background:inherit;z-index:1}.phone hr{margin:6px 8px;border:none;border-top:1px solid var(--hair)}.phone .row{justify-content:start;width:100%;gap:12px;min-height:52px;padding:6px 8px;border-radius:12px;font-size:1em;text-align:start;margin-top:2px}.row>svg{color:var(--sub)}.row:focus-visible,.tabs button:focus-visible{outline-offset:-3px}.row[aria-current]{background:var(--tint);font-weight:700}.grow{flex:1}.column{display:grid;gap:3px}.one{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.phone .note{padding:8px 12px;background:var(--tint);border-radius:10px;color:var(--green);font-size:.875em}.phone .error{color:#a12a28;font:600 .875em/1.45 system-ui;display:flex;align-items:start;gap:6px}.phone .error svg{margin-top:2px}
+
+.phone .top strong{font:700 .94em var(--serif)}
+.phone .top .back{min-width:44px}
+.phone .main{padding-bottom:32px;scroll-padding:18px}
+.phone .main:focus{outline:0}
+.phone .identity{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:14px}
+.phone .mast{padding-bottom:18px}
+.phone .mast p{margin-top:8px}
+.phone .eyebrow{font-size:.8125em;font-weight:600;color:var(--green);margin:0 0 4px}
+.phone .privacy{display:flex;gap:10px;align-items:flex-start}
+.phone .privacy svg{margin-top:3px;color:var(--green)}
+.phone .portrait{display:inline-grid;place-items:center;width:58px;aspect-ratio:1;border-radius:50%;overflow:hidden;flex:none;color:var(--green);background:var(--tint)}
+.phone .portrait svg{width:100%;height:100%}
+.phone .portrait.empty svg{width:26px;height:26px}
+.phone .cropPreview .portrait{width:136px;margin:auto}
+.phone .picker button{border:2px solid transparent;padding:5px;border-radius:50%}
+.phone .picker button[aria-pressed=true]{border-color:var(--green)}
+.phone .picker{justify-content:center}
+.phone .stack,.phone .tight,.phone .column{grid-template-columns:minmax(0,1fr)}
+.phone .panel.flush{padding-block:0}
+.phone .entry{padding:14px 0;display:grid;gap:6px}
+.phone .entry+.entry{border-top:1px solid var(--hair)}
+.phone .entry .edit{display:grid;grid-template-columns:1fr auto;gap:8px;text-align:left;width:100%;font-size:1em;font-weight:400}
+.phone .head{font:600 .94em/1.4 system-ui}
+.phone .aud{display:flex;align-items:center;gap:6px;font:600 .8125em/1.45 system-ui;color:var(--green)}
+.phone .entry .value{white-space:pre-wrap}
+.phone .entry .choice{font-weight:600;font-size:1em}
+.phone .choice{display:flex;align-items:center;gap:10px;min-height:44px;font-size:.9375em;line-height:1.4;cursor:pointer}
+.phone input[type=checkbox],.phone input[type=radio]{width:20px;height:20px;flex:none;accent-color:var(--green);margin:0}
+.phone .field{display:grid;gap:6px;font:600 .875em/1.45 system-ui}
+.phone :is(input:not([type=checkbox],[type=radio]),textarea,select){display:block;width:100%;border:1px solid var(--edge);border-radius:12px;background:white;padding:9px 12px;font:400 1em/1.45 system-ui;min-height:48px;accent-color:var(--green)}
+.phone .field :is(input,textarea,select){font-size:1.143em}
+.phone input[type=range]{padding:0;margin:0}
+.phone textarea{resize:vertical}
+.phone fieldset{border:0;margin:0;padding:0}
+.phone legend{padding:0 0 4px;font-size:.875em;font-weight:600}
+.phone .sheet{padding:0 16px 20px;max-height:94%;scroll-padding:76px 0 16px;scrollbar-width:none;overscroll-behavior:contain}
+.phone .sheet .between{padding:6px 0;flex-wrap:nowrap;border-bottom:1px solid var(--hair);margin-bottom:14px}
+.phone .sheet .between h2{flex:1}
+.phone .sheet .icon{align-self:start}
+.phone .error{padding:10px;background:#fcedea;border-radius:10px}
+.phone [aria-invalid=true]{outline:2px solid #a12a28;outline-offset:-2px}
+.phone .toast{position:absolute;top:6px;max-width:94%;left:50%;transform:translateX(-50%);width:max-content;background:#285641;color:white;border-radius:12px;padding:10px 16px;pointer-events:none;font:600 .9375em/1.35 system-ui;z-index:3}
+.phone .danger{color:#a12a28}
+.phone .btn:disabled{opacity:.55}
+.phone .mini{padding:8px;align-self:center;justify-self:start}
+.phone .chips{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.phone .mark{background:var(--green);border-radius:14px;color:white;display:grid;place-content:center;font:700 1.5em var(--serif);width:48px;height:48px}
+.phone .light{background:var(--tint);padding:12px 14px;border-radius:12px}
+.phone .sheet .note{font-size:.9375em}
+.phone .sheet .sub{padding-top:12px;border-top:1px solid var(--hair)}
+.phone .logo{font-weight:700;letter-spacing:-.025em;font-size:1.19em;display:flex;align-items:center;gap:6px}
+.phone .toggle{justify-content:start;text-align:left}
+.phone .tabs{grid-template-columns:1fr 1.2fr 1fr 1.66fr 1fr}.phone .tabs button{overflow-wrap:anywhere}.phone .tabs svg{max-width:100%}.device>div:first-child{gap:8px;white-space:nowrap}.device>div:first-child span{white-space:normal;text-align:right;overflow-wrap:anywhere}.phone .sheet .between h2{font-size:1.125em}.phone .picker .portrait{width:54px}
+.phone .tabs svg{padding-inline:9px}
+.phone .compact{font-size:.875em}
+.phone .entry .checktext{flex:1}
+.phone .preview{word-break:break-word;overflow-wrap:anywhere;white-space:pre-wrap}
+.phone .choice:has(input:disabled){cursor:default;color:var(--sub)}
+.phone .sheet .fixed{display:grid;gap:8px}
+.phone .field .error{font-size:1em}
+.phone .sheet h3{font-size:1.0625em}
+.phone :focus-visible{scroll-margin:8px}
+.phone .top .icon{margin-left:auto}
+.study,.bar,footer{padding-inline:5px}
+.study{padding-top:5px}
+.bar button,.bar select,.study button{min-height:44px}
+.study small,footer{color:var(--muted-foreground,#626262)}
+.bar{gap:5px}
+.bar button,.bar select{padding-inline:8px}
+#example{font-weight:500}
+#caption{padding:0 5px 10px;font-size:13px;max-width:728px;margin:auto}
+.stage.big .phone{font-size:20px}
+@media(max-width:389px){.size{display:none}.stage .device:last-child .phone{min-width:0!important}}
+@media(max-width:723px){.device{overflow:hidden}}
+
+</style></head><body>
+<header class="study"><div><b>P1–P3 · Private details and community profiles</b> <small>· Rev 2</small></div><div class="opts"><button class="size" data-cmd="width">320 px</button><button data-cmd="large" aria-pressed="false">125% text</button><button data-cmd="reset">Reset</button></div></header>
+<nav class="bar" aria-label="Study scenes">
+<button data-cmd="account">Your Details</button><button data-cmd="join">Join</button><button data-cmd="create">Create</button><button data-cmd="review">Copy review</button><button data-cmd="local">Edit Profile</button><button data-cmd="other">Other profile</button>
+<select id="example" aria-label="Replay a sample scenario"><option value="sample">Saved details</option><option value="empty">Blank account</option><option value="direct">Direct invitation</option><option value="retry">Copy fails once</option><option value="policy">Field changes</option><option value="conflict">Name taken</option><option value="long">Long labels</option><option value="upload">Photo fails once</option></select>
+</nav>
+<p id="caption"></p>
+<div class="stage"><div class="device"><div>390 px <span></span></div><section class="phone" aria-label="390 pixel preview"></section></div><div class="device"><div>320 px <span></span></div><section class="phone" aria-label="320 pixel preview"></section></div></div>
+<footer>Phone study · Can you tell who will see each detail before you save? Both widths mirror your choices. Scenes use synthetic, in-memory examples. Changing the sample resets them. Photos, failures, admission and setup are simulated. Account changes affect future reviews only. Try “Jo Park” for a name conflict.</footer>
+<script>
+const icons={"info":"<circle cx=\"12\" cy=\"12\" r=\"9\" /><path d=\"M12 16v-4M12 8h.01\" />","shield":"<path d=\"M12 21s7-3.5 7-9V5.5L12 3 5 5.5V12c0 5.5 7 9 7 9Z\" /><path d=\"m9 12 2 2 4-4\" />","users":"<circle cx=\"9\" cy=\"8\" r=\"3.5\" /><path d=\"M3 20a6 6 0 0 1 12 0M16 4.5a3.5 3.5 0 0 1 0 7M21 20a6 6 0 0 0-3.5-5.4\" />","list":"<rect x=\"3\" y=\"4\" width=\"18\" height=\"17\" rx=\"2\" /><path d=\"M8 2v4M16 2v4M3 9h18M8 13h8M8 17h5\" />","calendar":"<rect x=\"3\" y=\"5\" width=\"18\" height=\"16\" rx=\"2\" /><path d=\"M7 3v4M17 3v4M3 10h18\" />","megaphone":"<path d=\"M3 11v3a1 1 0 0 0 1 1h2l5 4V6L6 10H4a1 1 0 0 0-1 1Z\" /><path d=\"M15 9a4 4 0 0 1 0 6M18 6a8 8 0 0 1 0 12\" />","user":"<circle cx=\"12\" cy=\"8\" r=\"3.5\" /><path d=\"M5 20a7 7 0 0 1 14 0\" />","home":"<path d=\"m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1Z\" />","leaf":"<path d=\"M5 19c0-9 5-14 15-15 0 10-5 15-14 15Z\" /><path d=\"M5 19 14 10\" />","clock":"<circle cx=\"12\" cy=\"12\" r=\"9\" /><path d=\"M12 7v5l3 2\" />","chat":"<path d=\"M20 11.5a7.5 7.5 0 0 1-8 7.5 8.7 8.7 0 0 1-3.5-.7L4 20l1.4-3.8A7.3 7.3 0 0 1 4 11.5 7.5 7.5 0 0 1 12 4a7.5 7.5 0 0 1 8 7.5Z\" /><path d=\"M8 12h.01M12 12h.01M16 12h.01\" />","x":"<path d=\"M6 6l12 12M18 6 6 18\" />","help":"<circle cx=\"12\" cy=\"12\" r=\"9\" /><path d=\"M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3M12 17h.01\" />","more":"<circle cx=\"5\" cy=\"12\" r=\"1\" /><circle cx=\"12\" cy=\"12\" r=\"1\" /><circle cx=\"19\" cy=\"12\" r=\"1\" />","dashboard":"<rect x=\"3\" y=\"3\" width=\"7\" height=\"9\" rx=\"1.5\" /><rect x=\"14\" y=\"3\" width=\"7\" height=\"5\" rx=\"1.5\" /><rect x=\"14\" y=\"12\" width=\"7\" height=\"9\" rx=\"1.5\" /><rect x=\"3\" y=\"16\" width=\"7\" height=\"5\" rx=\"1.5\" />","communities":"<rect x=\"3\" y=\"4\" width=\"6\" height=\"6\" rx=\"1.5\" /><rect x=\"3\" y=\"14\" width=\"6\" height=\"6\" rx=\"1.5\" /><path d=\"M13 7h8M13 17h8\" />","plus":"<path d=\"M12 5v14M5 12h14\" />","check":"<path d=\"m5 12.5 4.5 4.5L19 7.5\" />","email":"<rect x=\"3\" y=\"5\" width=\"18\" height=\"14\" rx=\"2\" /><path d=\"m3.5 6.5 8.5 6.5 8.5-6.5\" />","refresh":"<path d=\"M20 11a8 8 0 0 0-14.3-4.2L4 8.5M4 4.5v4h4M4 13a8 8 0 0 0 14.3 4.2l1.7-1.7M20 19.5v-4h-4\" />","copy":"<rect x=\"8\" y=\"8\" width=\"12\" height=\"12\" rx=\"2\" /><path d=\"M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2\" />"};
+Object.assign(icons,{switch:'<path d="m7 9 5-5 5 5M7 15l5 5 5-5"/>',back:'<path d="m15 6-6 6 6 6"/>',next:'<path d="m9 6 6 6-6 6"/>',discussion:'<path d="M3 4h14v11H9l-5 4v-4H3zM18 9h3v12l-4-3h-5"/>',pin:'<path d="M19 10c0 5-7 11-7 11S5 15 5 10a7 7 0 0 1 14 0Z"/><circle cx="12" cy="10" r="2.5"/>'})
+const ico=(n,s=20)=>'<svg aria-hidden="true" viewBox="0 0 24 24" width="'+s+'" height="'+s+'" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'+icons[n]+'</svg>'
+const phones=[...document.querySelectorAll('.phone')],stage=document.querySelector('.stage'),sel=s=>document.querySelector(s);
+let active=0;
+function width(n){stage.classList.toggle('narrow',n);sel('.size').textContent=n?'390 px':'320 px';active=n?1:0}
+width(innerWidth<390);window.addEventListener('resize',()=>{if(innerWidth<390&&!stage.classList.contains('desktop'))width(true)})
+function btn(cmd,t,cls='',attrs=''){return '<button type="button" '+(cmd?'data-cmd="'+cmd+'"':'disabled')+' class="'+cls+'" '+attrs+'>'+t+'</button>'}
+function tabs(current,unread=0,live=true){return '<nav class="tabs" aria-label="Community">'+['Home','Meetups','Chat','Discussions','More'].map((label,i)=>btn(live&&[0,1,4].includes(i)?label:'',ico(['home','calendar','chat','discussion','more'][i],19)+'<span>'+label+'</span>'+(i===2&&unread?'<span class="count">'+unread+'</span>':''),'',current===label?'aria-current="page"':'')).join('')+'</nav>'}
+function sheet(title,body,cls=''){return '<div class="mask"><section role="dialog" aria-modal="true" aria-label="'+title+'" class="sheet '+cls+'"><div class="between"><h2>'+title+'</h2>'+btn('close',ico('x'),'icon','aria-label="Close"')+'</div>'+body+'</section></div>'}
+function draw(render,focus='',preserve=false){phones.forEach((ph,i)=>{let top=ph.querySelector('.main')?.scrollTop||0;let [label,html]=render(i);ph.previousElementSibling.querySelector('span').textContent=label;ph.innerHTML=html;const modal=ph.querySelector('[role=dialog]');if(modal)for(const el of ph.children)if(!el.contains(modal))el.inert=true;const m=ph.querySelector('.main');if(m){m.onscroll=()=>m.classList.toggle('scrolled',m.scrollTop>1);if(preserve)m.scrollTop=top}});if(!phones[active].offsetWidth)active=1-active;let ph=phones[active];let dest=focus?ph.querySelector(focus):ph.querySelector('[role=dialog] button:not(:disabled)');if(dest)dest.focus({preventScroll:true})}
+document.addEventListener('keydown',e=>{let ph=e.target.closest('.phone');if(!ph)return;active=phones.indexOf(ph);let m=ph.querySelector('[role=dialog]');if(!m)return;if(e.key==='Escape'){e.preventDefault();act('close')}if(e.key==='Tab'){let b=m.querySelectorAll('button:enabled,input:enabled:not([type=radio]),input[type=radio]:checked,textarea,select,[href]');if((e.shiftKey&&e.target===b[0])||(!e.shiftKey&&e.target===b[b.length-1])){e.preventDefault();b[e.shiftKey?b.length-1:0].focus()}}})
+document.addEventListener('click',e=>{let ph=e.target.closest('.phone');if(ph)active=phones.indexOf(ph);let el=e.target.closest('[data-cmd]');if(e.target.classList.contains('mask'))act('close');if(!el)return;let cmd=el.dataset.cmd;if(cmd==='width')width(!stage.classList.contains('narrow'));else act(cmd)})
+const esc=s=>s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
+
+const ex=sel('#example'), copy=o=>structuredClone(o)
+const labels={name:'Display name',photo:'Photo',about:'About Me',interests:'Interests',town:'Town or Region',web:'Website',birthday:'Birthday'}
+const helps={about:'Share as much or as little as you like.',interests:'What do you enjoy?',town:'A few words.',web:'A page you would like to share.'}
+const keys=Object.keys(labels),textKeys=Object.keys(helps)
+const people=['Ari Lee','Jo Park','Nell West']
+const names={private:'Only me',community:'Community members',selected:'Selected members',skip:'Leave out'}
+const blank=()=>Object.fromEntries(keys.map(k=>[k,{v:'',a:['photo','name'].includes(k)?'skip':'private'}]))
+const sample=()=>({name:{v:'Sam Lee',a:'community'},photo:{v:'lake:1',a:'community'},about:{v:'I grow herbs on my balcony and make fresh pasta.',a:'community'},interests:{v:'Bread making, trail walks',a:'community'},town:{v:'North Shore',a:'private'},web:{v:'https://sam.example.org',a:'private'},birthday:{v:'04-23',a:'private'}})
+const months='January February March April May June July August September October November December'.split(' ')
+const hint=t=>`<p class="muted">${t}</p>`, note=t=>`<p class="note">${t}</p>`
+const section=t=>`<h2 class="section">${t}</h2>`
+const mainButton=(a,t,attr='')=>btn(a,t,'btn primary',attr)
+const err=t=>`<div role="alert" class="error" tabindex="-1">${ico('info',17)}<span>${t}</span></div>`
+const warn='Using the same details in more than one community can let people recognize you in both.'
+const field=(id,title,v='',multi=false,max=60,required=false)=>`<label class="field">${esc(title)}${required?' (required)':''}${multi?`<textarea data-input="${id}" rows="3" maxlength="${max}">${esc(v)}</textarea>`:`<input type="text" data-input="${id}" maxlength="${max}" autocomplete="off" value="${esc(v)}">`}${errors[id]?err(errors[id]):''}</label>`
+const check=(id,title,on,disable=false)=>`<label class="choice"><input data-check="${id}" type="checkbox" ${on?'checked':''} ${disable?'disabled':''}><span class="checktext">${title}</span></label>`
+const audience=(a,t=names[a])=>`<span class="aud">${ico(a==='private'?'shield':a==='skip'?'x':'users',16)}${esc(t)}</span>`
+function portrait(v){
+ if(!v)return `<span class="portrait empty" role="img" aria-label="No photo">${ico('user')}</span>`
+ const [type,z]=v.split(':'), warm=type==='sun', tree=type==='trees'
+ const palette=warm?['#ffd3a3','#fffbd0','#d77b45','#963f2f','#f4a158','#722f2e']:tree?['#b8d5b3','#fff9c2','#90b887','#427459','#9cbb80','#164336']:['#acd6dc','#fff3bf','#79a7a1','#436e73','#86b7af','#233f45']
+ const [sky,sun,hill,back,water,front]=palette
+ return `<span class="portrait" role="img" aria-label="${warm?'Sunset':tree?'Forest':'Alpine lake'}"><svg viewBox="0 0 100 100" aria-hidden="true"><g style="transform-origin:center;transform:scale(${Number(z)})"><path fill="${sky}" d="M0 0H100V100H0Z"/><circle fill="${sun}" cx="${warm?50:67}" cy="${warm?42:29}" r="${warm?25:14}"/><path fill="${hill}" d="M0 60L27 24 48 48 57 40 82 56 100 41V100H0Z"/><path fill="${back}" d="M0 43L35 60 61 54 100 34V100H0Z"/><path fill="${water}" d="M0 63H100V100H0Z"/><path fill="${sun}" d="M30 66H62L44 68ZM48 72H80L55 74ZM21 77H54L50 78Z"/><path fill="${front}" d="M0 68L11 71 17 29 26 63 22 61 29 77 63 87 82 75 89 48 99 71 100 60V100H0Z"/>${tree?`<path fill="${front}" d="M35 88L51 43 48 44 56 17 66 45 61 42 77 88Z"/>`:''}</g></svg></span>`
+}
+let joinedName,showWarning,account,local,other,group,route,page,modal,edit,draft,form,review,errors,fault,origin,backPage,zoom,picture,toast,timer,failed,changed,returnTo,consent,fullBirthday,instance,blocked,pendingNav
+function reset(){
+ account=sample(); if(ex.value==='empty')account=blank();if(ex.value==='conflict')account.name.v='Jo Park'
+ group=ex.value==='long'?'The Sunday Table for Neighbors Who Love Slow Food and Storytelling':'The Sunday Table'
+ if(ex.value==='long'){account.name.v='Alexandria Green-Winterbottom';account.about.v='I host neighborhood suppers and bring a sourdough loaf to every gathering.';account.web.v='https://sam.example.org/a-very-long-address-for-my-community-garden'}
+ showWarning=true;joinedName=group;route='join';local=sample();local.name.v='Sam at the Table';local.photo.v='sun:1';local.web.v='';local.birthday.a='private'
+ other=blank();other.name={v:'S. Lee',a:'community'};other.about={v:'Weekend hiker and birdwatcher.',a:'community'};other.photo={v:'trees:1',a:'community'};other.birthday.v='1994-04-23'
+ consent=false;form={};review=null;modal='';errors={};fault=ex.value;failed=false;changed=false;blocked=false;toast='';instance='local'
+ const to={direct:'join',conflict:'join',retry:'review',policy:'review',long:'review'}[ex.value]||'account'
+ navigate(to,false)
+}
+const otherView=()=>instance==='other', current=()=>otherView()?other:local
+const community=()=>otherView()?'Trail Friends':group
+const heading=k=>k==='birthday'&&otherView()&&page==='other'?'Birthday (full date)':k==='web'&&ex.value==='long'&&page==='local'?'Website for Your Neighborhood Cooking and Gardening Projects':labels[k]
+function navigate(to,focus=true){
+ modal='';errors={};toast='';page=to;instance=to==='other'?'other':'local'
+ if(to==='join'||to==='create'){
+  if(to==='join')joinedName=ex.value==='long'?'The Sunday Table for Neighbors Who Love Slow Food and Storytelling':'The Sunday Table'
+  const direct=to==='join'&&ex.value==='direct'
+  const suggested=account.name.a==='community'?account.name.v:''
+  form={name:direct?'Sammy':ex.value==='conflict'&&to==='join'?'Jo Park':suggested,title:'',purpose:'',guidelines:'',agree:false,direct,source:direct?'Your inviter suggested this name. You can change it.':suggested?'From Your Details. You can change it.':''}
+ }
+ if(to==='review'&&!review){showWarning=true;local=blank();local.name={v:account.name.v&&account.name.a==='community'?account.name.v:'Sam at the Table',a:'community'};startReview()}
+ paint(focus?'.main':'',false)
+}
+function startReview(){
+ review={};failed=false;changed=false;blocked=false
+ for(const k of keys){
+  if(k==='name'||(k==='web'&&route==='join')||!account[k].v)continue
+  const row=account[k]
+  review[k]={v:row.v,a:k==='photo'?'community':'private',use:row.a!=='skip',pref:row.a}
+ }
+}
+const scene=()=>({account:'Private account',join:'Join a community',create:'Community details',theme:'Community guidelines',review:'Optional review',local:'Local profile',other:'Second community',setup:'Community setup',home:'Member view'})[page]
+function caption(){
+ if(page==='account')return 'Open a row to change its value or future use. Try the account menu or choose Blank account.'
+ if(page==='join')return 'Signed-in invitation · Direct invitation puts “Sammy” first. Joining starts a new example membership.'
+ if(page==='create'||page==='theme')return 'Create · The name of the community starts blank. Theme and logo steps are condensed for this study.'
+ if(page==='review')return 'After admission · '+(route==='join'?'This community replaced Website with its own field of the same name. It receives no match.':'All standard fields are available here.')+(fault==='policy'?' On save, the owner changes the help for Interests.':'')+(fault==='retry'?' The first copy will fail.':'')
+ if(page==='home')return 'Community profile · Preview what members can see. Open the account menu to return to Your Details.'
+ if(page==='other')return 'Existing profile · This community has its own full-date Birthday field eligible for Chat celebrations. It never matches a month and day.'
+ if(page==='local')return 'Community copy · Edit a value or just its audience. Compare Your Details and Other profile afterward.'
+ return 'The study stops at setup. Open Edit Profile to inspect the saved result.'
+}
+function display(k,row){
+ if(k==='photo')return portrait(row.v)
+ if(!row.v)return `<span class="muted">Not added</span>`
+ let v=row.v
+ if(k==='birthday'){const [d,m,y]=v.split('-').reverse();v=months[Number(m)-1]+' '+Number(d)+(y?', '+y:'')}
+ return `<span class="value">${esc(v)}</span>`
+}
+function pref(k,row){
+ if(k==='name')return row.a==='community'?'Suggest my name':'Leave blank'
+ if(k==='photo')return row.a==='community'?'Offer to copy · Members can see it':'Leave out'
+ if(row.a==='skip')return 'Leave out'
+ if(k==='birthday')return 'Only me · No celebrations'
+ return names[row.a]+(row.a==='community'?' · Ask first':'')
+}
+function savedRow(k,owner){
+ const row=owner?account[k]:current()[k], fixed=k==='photo'||k==='name'
+ let title=k==='name'?(owner?'Preferred display name':'Your name here'):heading(k)
+ let privacy=owner?pref(k,row):fixed?'Community members · Fixed':row.a==='selected'?row.who.join(', '):names[row.a]
+ return `<div class="entry">${btn('edit-'+k,`<span class="${k==='photo'?'identity':'column'}">${k==='photo'?portrait(row.v):''}<span class="column"><span class="head">${esc(title)}</span>${k==='photo'?'':display(k,row)}${audience(owner?row.a:fixed?'community':row.a,privacy)}</span></span>${ico('next',18)}`,'edit','aria-haspopup="dialog"')}</div>`
+}
+function profile(owner){
+ const rows=keys.map(k=>savedRow(k,owner)).join('')
+ return `<div class="mast">${owner?'':`<p class="eyebrow">${esc(community())}</p>`}<h1>${owner?'Your Details':'Edit Profile'}</h1>
+ ${owner?`<p class="privacy">${ico('shield')}<span>Only you can see this. Each community sees only the profile you make there.</span></p>`:`<p>Changes stay in this community. Your Details and your other profiles stay the same.</p>`}</div>
+ <div class="stack"><div class="tight">${section(owner?'For Future Profiles':'Your Profile')}
+ ${hint(owner?'All fields are optional. Choose what to suggest next time you join or create a community. You’ll review each copy first.':'Open a field to change its value or who can see it.')}
+ <div class="panel flush">${rows}</div></div>
+ ${owner?note('Changing these details leaves existing community profiles alone.'):otherView()?celebrations():hint('Your birthday uses just the month and day. It can’t trigger a Chat celebration.')}
+ </div>`
+}
+function celebrations(){
+ return `<div class="panel tight"><h3>Chat Celebrations</h3>${hint('A birthday post can reveal your date even if you keep it private. Past posts stay in Chat.')}${check('consent','Celebrate my birthday in Community Chat',consent)}${hint('This saves separately. Changing or clearing the date leaves this choice in place.')}</div>`
+}
+function admission(){
+ const creating=page==='create',second=page==='theme'
+ if(second)return `<div class="mast"><p class="eyebrow">Create a Community · Step 2 of 2</p><h1>Make it feel like your place.</h1></div><div class="panel stack"><div class="identity"><span class="mark">${esc(form.title[0])}</span><div><h3>${esc(form.title)}</h3>${hint('Grove theme')}</div></div>${field('guidelines','Community guidelines',form.guidelines,true,1000,true)}${hint('New members will read and accept these before joining.')}${mainButton('admit','Create community')}</div>`
+ return `<div class="mast"><p class="eyebrow">${creating?'Step 1 of 2':form.direct?'Personal invitation':'Invitation'}</p><h1>${creating?'Create a Community':'Join '+esc(joinedName)}</h1></div>
+ <div class="panel stack">
+ ${creating?field('title','Community name',form.title,false,70,true)+field('purpose','What brings you together?',form.purpose,true,300,true):''}
+ <div class="tight">${field('name',creating?'Your name in this community':'Your name here',form.name,false,60,true)}${form.name.length>21?`<p class="muted preview" data-fullname>${esc(form.name)}</p>`:'<p class="muted preview" data-fullname hidden></p>'}
+ ${hint((form.source?form.source+' ':'')+'All members here will see this name. You can review other details after '+(creating?'creation.':'joining.'))}${!form.direct&&account.name.a==='community'&&account.name.v?note(warn):''}</div>
+ ${creating?'':`<div class="tight">${section('Our Guidelines')}<p>Be kind and ask before sharing someone else’s story.</p>${check('agree','I agree to these community guidelines.',form.agree)}${errors.agree?err(errors.agree):''}</div>`}
+ ${mainButton('admit',creating?'Continue':'Join community')}</div>`
+}
+
+function reviewRow(k,row){
+ const photo=k==='photo',birthday=k==='birthday'
+ return `<section class="entry">
+ ${check('use-'+k,labels[k],row.use)}
+ ${helps[k]?hint(helps[k]):''}
+ <div class="chips">${display(k,row)}${btn('edit-'+k,photo?'Change photo':'Edit','mini green',`aria-label="Edit ${labels[k]}"`)}</div>
+ ${row.use?audience(row.a,photo?'Community members · Fixed':birthday?'Only me · No celebrations':names[row.a]):audience('skip','Left out')}
+ ${birthday?hint('You can choose who sees this later in Edit Profile.'):photo?hint('Members here can see a copy of this photo.'):row.use?`${row.pref==='community'&&row.a==='private'?hint('You prefer to share this. Confirm below or keep a private draft.'):''}${check('share-'+k,'Share with community members',row.a==='community')}`:''}
+ </section>`
+}
+function copyPage(){
+ const rows=Object.entries(review).map(([k,row])=>reviewRow(k,row)).join('')
+ const included=Object.values(review).filter(r=>r.use),shared=included.filter(r=>r.a==='community').length
+ return `<div class="mast"><p class="eyebrow">${esc(group)}</p><h1>Start from your details</h1>
+ <p>You’re in as <strong>${esc(local.name.v)}</strong>. Only your name is visible so far.</p></div>
+ <div class="stack">${rows?`<div class="tight"><p>Choose what to copy. Changes here apply only to this profile.</p>${showWarning?note(warn):''}${btn('fresh','Start fresh with just my name','btn')}</div>
+ <div class="panel flush">${rows}</div>
+ <div class="tight"><p class="head">${included.length} to copy · ${shared} visible to members</p>${hint('You can edit this profile later. Changes to Your Details won’t update it.')}</div>`:`<p>No saved details match this profile.</p>`}
+ ${failed?err('We couldn’t copy your details. You’re already in. Your choices are here and nothing else was shared.'):''}
+ ${changed?err('The owner changed Interests. We left it out. Check the remaining details before you copy.'):''}
+ ${rows?mainButton('copy',failed?'Try again':'Copy selected details',included.length?'':'disabled'):''}
+ ${btn('fresh',rows?'Start fresh with just my name':'Continue with just my name',rows?'green':'btn primary')}
+ </div>`
+}
+function dateFields(){
+ if(fullBirthday)return `<label class="field">Birthday<input data-input="value" type="date" value="${esc(draft.v)}"></label>`
+ const [m,d]=draft.v.split('-')
+ return `<div class="tight">${[['month',months,m],['day',Array.from({length:31},(_,i)=>i+1),d]].map(([id,opts,v])=>`<label class="field">${id==='month'?'Month':'Day'}<select data-input="${id}"><option value="">Choose</option>${opts.map((name,i)=>`<option value="${String(i+1).padStart(2,'0')}" ${Number(v)===i+1?'selected':''}>${name}</option>`).join('')}</select></label>`).join('')}</div>`
+}
+function choices(i){
+ const owner=page==='account',reviewing=page==='review',photo=edit==='photo',name=edit==='name',date=edit==='birthday'
+ if(reviewing)return note(photo?'Community members will see this photo if you copy it.':date?'Only me. Sharing and celebrations stay off.':'Editing resets sharing to Only me. Confirm sharing in the review.')
+ if(!owner&&(photo||name))return note('All members of '+esc(community())+' can see your '+(photo?'photo. Remove it to stop showing it.':'name. You can change it here.'))
+ const options=owner?(name?['community','skip']:photo?['community','skip']:date?['private','skip']:['private','community','skip']):date?(otherView()?['private','community']:['private','selected','community']):['private','community']
+ const desc=name?'Members always see the name you confirm when you join or create.':photo?'A photo you copy is visible to every member there. Your original stays private.':date?(owner?'Birthday copies privately. Sharing and celebrations need their own choices in each community.':otherView()?'This community allows private or community sharing. Chat celebrations save separately.':'Sharing your birthday won’t turn on celebrations.'):(owner?'Community sharing always needs your confirmation.':'Editing the value resets sharing. Choose the audience again to share it.')
+ return `<div class="tight sub"><fieldset><legend>${owner?'For future profiles':'Who can see this after saving?'}</legend>
+ ${options.map(a=>`<label class="choice"><input type="radio" name="aud${i}" data-input="audience" value="${a}" ${draft.a===a?'checked':''}><span>${owner&&name?a==='community'?'Suggest this name':'Leave the name blank':owner&&photo&&a==='community'?'Offer to copy this photo':owner&&date&&a==='private'?'Only me':names[a]}</span></label>`).join('')}</fieldset>
+ ${hint(desc)}
+ ${!owner&&date&&draft.a==='selected'?`<fieldset><legend>Choose members here</legend>${people.map((name,j)=>check('person-'+j,name,draft.who?.includes(name))).join('')}</fieldset>`:''}</div>`
+}
+function photoFields(){
+ return `<div class="crop tight"><div class="picker line">${['lake','sun','trees'].map((id,i)=>btn('pick-'+id,portrait(id+':1'),'',`aria-label="Choose ${['Alpine lake','Sunset','Forest'][i]}" aria-pressed="${picture===id}"`)).join('')}</div><div class="cropPreview tight">${portrait(picture+':'+zoom)}</div><label class="field">Zoom<input type="range" min="1" max="2.5" step="0.05" value="${zoom}" data-input="zoom"></label></div>`
+}
+function saveLabel(){
+ if(page==='review')return 'Use in review'
+ if(page==='account')return edit==='photo'?'Save private photo':'Save changes'
+ if(edit==='photo')return 'Save and share photo'
+ if(edit==='name')return 'Save name'
+ if(draft.a==='community')return 'Save and share'
+ if(draft.a==='selected')return 'Save for selected members'
+ return current()[edit].a!=='private'?'Save and hide':'Save privately'
+}
+function overlay(i){
+ if(!modal)return ''
+ if(modal==='menu')return sheet('Account',`<div class="tight">${hint('Signed in as sam@example.org')}${page==='home'?btn(instance,ico('user')+'Edit Profile','row'):''}${btn('account',ico('shield')+'Your Details','row')}${btn('',ico('clock')+'Usual Times','row')}${btn('',ico('info')+'Help','row')}</div>`)
+ if(modal==='fresh')return sheet('Start fresh?',`<div class="tight"><p>Your name stays. Nothing else will be copied to ${esc(group)}.</p>${mainButton('skip','Start fresh')}${btn('close','Keep reviewing','green')}</div>`)
+ if(modal==='discard')return sheet('Discard changes?',`<div class="tight"><p>Your unsaved edits will be lost.</p>${mainButton('discard','Discard changes')}${btn('keep','Keep editing','green')}</div>`)
+ if(modal==='clear')return sheet(edit==='photo'?'Remove photo?':'Clear '+labels[edit]+'?',`<div class="tight"><p>${page==='account'?'Existing community profiles stay the same.':'Only this community profile will change.'}${fullBirthday?' Chat consent stays the same.':''}</p>${btn('confirmClear',edit==='photo'?'Remove photo':'Clear value','btn danger')}${btn('keep','Cancel','green')}</div>`)
+ const owner=page==='account',reviewing=page==='review',photo=edit==='photo',date=edit==='birthday',name=edit==='name'
+ let title=name?(owner?'Preferred display name':'Your name here'):heading(edit)
+ let input=photo?photoFields():date?dateFields():field('value',title,draft.v,edit==='about',name?60:edit==='about'?600:edit==='web'?500:120)
+ return sheet(photo?(origin.v?'Change Photo':'Add Photo'):title,`<div class="stack">
+ ${owner?audience('private','Private · Only you'):`<p class="eyebrow">${esc(community())}</p>`}
+ ${input}
+ ${!owner&&helps[edit]?hint(helps[edit]):''}
+ ${choices(i)}
+ <div class="tight">${errors.save?err(errors.save):''}${mainButton('save',saveLabel())}
+ ${origin.v&&!reviewing&&(!name||owner)?btn('clear',photo?'Remove photo':'Clear value','danger'):''}
+ ${btn('close','Cancel','green')}</div></div>`)
+}
+function drawPage(i){
+ let editing=page==='local'||page==='other',owner=page==='account',title=scene()
+ const top=owner||page==='join'||page==='create'||page==='home'?`<div class="top"><span class="logo">${ico('leaf',23)}folkstead</span>${btn('menu',ico('user',23),'icon','aria-label="Account menu"')}</div>`:
+ `<div class="top">${editing||page==='theme'?btn('back',ico('back')+(editing?'Profile':'Back'),'back'):`<span class="head">Setup</span>`}<strong aria-hidden="true">${editing?'Edit Profile':page==='theme'?'Create a Community':page==='review'?'Optional':'Your Profile'}</strong></div>`
+ let body=owner||editing?profile(owner):page==='review'?copyPage():page==='setup'?`<div class="mast"><p class="eyebrow">${esc(group)}</p><h1>Set Up Your Profile</h1></div><div class="panel stack"><div class="identity">${portrait(local.photo.v)}<h3>${esc(local.name.v)}</h3></div><p>${Object.values(local).filter(r=>r.v).length===1?'You started with just your name.':'Your profile is ready to edit.'}</p>${mainButton('local','Edit profile')}${btn('home','View profile','green')}</div>`:page==='home'?`<div class="mast"><p class="eyebrow">${esc(community())}</p><h1>${esc(current().name.v)}</h1></div><div class="panel stack">${portrait(current().photo.v)}${keys.slice(2).filter(k=>current()[k].a==='community'&&current()[k].v).map(k=>`<div class="tight">${section(heading(k))}${display(k,current()[k])}</div>`).join('')}${mainButton(instance,'Edit profile')}</div>`:admission()
+ return [modal==='edit'?heading(edit):title,top+`<div class="main" tabindex="-1">${body}</div>`+(editing||page==='home'?tabs('More',0,false):'')+overlay(i)+(toast?`<div class="toast" role="status">${toast}</div>`:'')]
+}
+function paint(focus='',keep=true){
+ sel('#caption').textContent=caption()
+ document.querySelectorAll('.bar button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.cmd===(page==='theme'?'create':page)))
+ const prev=phones.map(ph=>ph.querySelector('.sheet')?.scrollTop||0)
+ draw(drawPage,focus,keep)
+ phones.forEach((ph,i)=>{
+  const sh=ph.querySelector('.sheet')
+  if(sh&&keep&&focus&&modal==='edit')sh.scrollTop=prev[i]
+  for(const input of ph.querySelectorAll('[data-input]'))if(errors[input.dataset.input])input.setAttribute('aria-invalid','true')
+ })
+ if(focus&&focus!=='.main'){
+  for(const ph of phones){
+   const el=ph.querySelector(focus),box=el?.closest('.sheet,.main')
+   if(!box||!ph.offsetWidth)continue
+   const r=el.getBoundingClientRect(),b=box.getBoundingClientRect()
+   if(r.bottom>b.bottom-12||r.top<b.top+(box.querySelector(':scope > .between')?.offsetHeight||0)+8)box.scrollTop+=r.top-b.top-box.offsetHeight*.42
+  }
+ }
+}
+
+function notify(t){
+ toast=t;clearTimeout(timer);timer=setTimeout(()=>{toast='';for(const ph of phones)ph.querySelector('.toast')?.remove()},2300)
+}
+function finishEdit(){
+ modal='';errors={};paint('[data-cmd="edit-'+edit+'"]')
+}
+function openEdit(k){
+ edit=k;origin=copy((page==='account'?account:page==='review'?review:current())[k]);draft=copy(origin)
+ fullBirthday=k==='birthday'&&page==='other'
+ if(k==='photo'){[picture,zoom]=(draft.v||'lake:1').split(':');zoom=Number(zoom)}
+ modal='edit';errors={};paint()
+}
+function save(){
+ const owner=page==='account',reviewing=page==='review'
+ if(edit==='photo')draft.v=picture+':'+zoom
+ draft.v=draft.v.trim()
+ let msg=''
+ if(!draft.v)msg='Enter a value or cancel to go back.'
+ else if(edit==='name'&&!owner&&draft.v.toLowerCase()==='jo park')msg='Someone here already uses that name. Try another.'
+ else if(edit==='web'&&!/^https:\/\/[a-z0-9.-]+\.[a-z]{2,}(?:[/?#]\S*)?$/i.test(draft.v))msg='Enter a website that starts with https://.'
+ else if(edit==='birthday'&&!fullBirthday){const [m,d]=draft.v.split('-').map(Number);if(!m||!d||new Date(2000,m,0).getDate()<d)msg='Choose a valid month and day.'}
+ if(!msg&&draft.a==='selected'&&!draft.who?.length)msg='Choose at least one member here.'
+ if(edit==='photo'&&fault==='upload'){msg='We couldn’t save this photo. Your previous photo is unchanged. Try again.';fault=''}
+ if(msg){errors.save=msg;paint('.error');return}
+ if(draft.a!=='selected')delete draft.who
+ if(reviewing){draft.use=true;if(edit==='photo')draft.a='community';review[edit]=copy(draft)}
+ else{if(!owner&&['photo','name'].includes(edit))draft.a='community';(owner?account:current())[edit]=copy(draft);notify(owner?'Private details saved.':'Profile saved.')}
+ finishEdit()
+}
+function admit(){
+ errors={}
+ const req=page==='create'?['title','purpose','name']:page==='theme'?['guidelines']:['name']
+ for(const k of req)if(!form[k].trim())errors[k]={title:'Enter a community name.',purpose:'Describe what brings you together.',name:'Enter the name members will see.',guidelines:'Add your community guidelines.'}[k]
+ if(page==='join'&&!form.agree)errors.agree='Agree to the guidelines to join.'
+ if(page==='join'&&form.name.trim().toLowerCase()==='jo park')errors.name='Someone here already uses that name. Try another.'
+ const k=Object.keys(errors)[0]
+ if(k){paint(k==='agree'?'[data-check=agree]':'[data-input='+k+']');return}
+ if(page==='create'){navigate('theme');return}
+ route=page==='theme'?'create':'join';group=route==='create'?form.title.trim():joinedName;showWarning=form.direct||account.name.a!=='community'||!account.name.v
+ local=blank();local.name={v:form.name.trim(),a:'community'}
+ startReview();navigate('review')
+}
+function copySelected(){
+ if(fault==='retry'){fault='';failed=true;paint('.error');return}
+ if(fault==='policy'&&review.interests){delete review.interests;changed=true;fault='';paint('.error');return}
+ for(const [k,r] of Object.entries(review))if(r.use)local[k]={v:r.v,a:k==='birthday'?'private':r.a}
+ review=null;notify('Details copied.');page='setup';modal='';paint('.main',false)
+}
+function act(cmd){
+ if(cmd==='large'){let large=stage.classList.toggle('big');sel('[data-cmd=large]').setAttribute('aria-pressed',large);sel('[data-cmd=large]').textContent=large?'100% text':'125% text';return}
+ if(cmd==='reset'){ex.value='sample';reset();return}
+ if(cmd==='keep'||(cmd==='close'&&['discard','clear'].includes(modal))){modal='edit';paint();return}
+ if(cmd==='close'){
+  if(modal==='edit'){
+   if(JSON.stringify(origin)!==JSON.stringify(draft)||(edit==='photo'&&picture+':'+zoom!==(origin.v||'lake:1'))){pendingNav='';modal='discard';paint();return}
+   finishEdit();return
+  }
+  let old=modal;modal='';paint(old==='menu'?'[data-cmd=menu]':'[data-cmd=fresh]');return
+ }
+ if(cmd==='discard'){if(pendingNav)navigate(pendingNav);else finishEdit();return}
+ if(['account','join','create','local','other','review','home'].includes(cmd)){
+  if(modal==='edit'){pendingNav=cmd;modal='discard';paint();return}
+  navigate(cmd);return
+ }
+ if(cmd==='menu'){modal='menu';paint();return}
+ if(cmd==='back'){if(page==='theme'){page='create';paint('.main',false)}else{page='home';paint('.main',false)}return}
+ if(cmd==='admit'){admit();return}
+ if(cmd==='copy'){copySelected();return}
+ if(cmd==='fresh'){modal='fresh';paint();return}
+ if(cmd==='skip'){const n=local.name;local=blank();local.name=n;review=null;navigate('setup');return}
+ if(cmd.startsWith('edit-')){openEdit(cmd.slice(5));return}
+ if(cmd.startsWith('pick-')){picture=cmd.slice(5);zoom=1;paint('[data-cmd='+cmd+']');return}
+ if(cmd==='save'){save();return}
+ if(cmd==='clear'){modal='clear';paint();return}
+ if(cmd==='confirmClear'){(page==='account'?account:current())[edit]=blank()[edit];notify(edit==='photo'?'Photo removed.':'Value cleared.');finishEdit()}
+}
+document.addEventListener('input',e=>{
+ const el=e.target,ph=el.closest('.phone')
+ if(!ph)return
+ active=phones.indexOf(ph)
+ const input=el.dataset.input,c=el.dataset.check
+ if(c){
+  if(c==='agree')form.agree=el.checked
+  if(c==='consent'){consent=el.checked;notify('Celebration choice saved.')}
+  if(c.startsWith('person-')){let person=people[Number(c.slice(7))],set=new Set(draft.who||[]);if(el.checked)set.add(person);else set.delete(person);draft.who=[...set]}
+  if(c.startsWith('use-')){const r=review[c.slice(4)];r.use=el.checked;if(!r.use&&c!=='use-photo')r.a='private'}
+  if(c.startsWith('share-'))review[c.slice(6)].a=el.checked?'community':'private'
+  paint('[data-check='+c+']');return
+ }
+ if(!input)return
+ if(input==='audience'){draft.a=el.value;paint('[data-input=audience][value='+draft.a+']');return}
+ if(input==='zoom'){
+  zoom=Number(el.value);phones.forEach(p=>p.querySelector('.cropPreview').innerHTML=portrait(picture+':'+zoom))
+ }else if(input==='month'||input==='day'){
+  draft.v=ph.querySelector('[data-input=month]').value+'-'+ph.querySelector('[data-input=day]').value
+ }else if(input==='value')draft.v=el.value
+ if(['value','month','day'].includes(input)){
+  if(page!=='account'&&!['name','photo'].includes(edit)){
+   draft.a='private';delete draft.who
+   for(const p of phones){
+    const privacy=p.querySelector('[data-input=audience][value=private]')
+    if(privacy)privacy.checked=true
+    p.querySelector('[data-check^=person-]')?.closest('fieldset')?.remove()
+    p.querySelector('[data-cmd=save]').textContent=saveLabel()
+   }
+  }
+ }else if(!['zoom'].includes(input)){form[input]=el.value;if(input==='name')document.querySelectorAll('[data-fullname]').forEach(n=>{n.textContent=el.value;n.hidden=el.value.length<=21})}
+ const mirror=phones[1-active].querySelector('[data-input='+input+']')
+ if(mirror)mirror.value=el.value
+})
+ex.addEventListener('change',reset)
+reset()
+</script></body></html>

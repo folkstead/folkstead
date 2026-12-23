@@ -226,7 +226,7 @@ test("owners arrange profile dates and members share them independently within e
       await expect(member.getByRole("heading", { name: "This page is unavailable.", exact: true })).toBeVisible();
     }
     await member.goto("/communities");
-    await member.getByRole("link", { name: "North Dates", exact: true }).click();
+    await member.getByRole("link", { name: "Open North Dates", exact: true }).click();
     await member.getByRole("link", { name: "Members", exact: true }).click();
     await expect(member.getByRole("heading", { name: "Members", level: 1 })).toBeVisible();
     await expect(member.getByText(/^2 members\./)).toBeVisible();

@@ -4,7 +4,7 @@ import { createOperationSchema } from "#contracts/create-operation";
 import { newPasswordSchema, usernameSchema } from "#contracts/account";
 
 export const issueInvitationSchema = z.object({
-  email: z.email().max(254).trim().transform((email) => email.toLowerCase()),
+  email: z.string().trim().toLowerCase().pipe(z.email().max(254)),
 }).strict();
 
 export const acceptInvitationSchema = z.object({

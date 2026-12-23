@@ -105,7 +105,7 @@ it("shows mode-specific fields and requires an explicit choice of repeated wall 
   const choice = element("[name=utcOffsetMinutes]", HTMLSelectElement);
   expect(choice.getAttribute("aria-invalid")).toBe("true");
   expect(Array.from(choice.options, (option) => option.textContent)).toEqual(["Choose a time", "Earlier (UTC−07:00)", "Later (UTC−08:00)"]);
-  expect(fetcher.mock.calls.filter(([, options]) => options?.method === "POST")).toHaveLength(0);
+  expect(fetcher.mock.calls.filter(([url, options]) => url === meetupsBase && options?.method === "POST")).toHaveLength(0);
   await interact(() => select("utcOffsetMinutes", "-480"));
   await interact(submit);
   expect(fetcher.mock.calls.find(([url]) => url === meetupsBase)?.[1]?.body).toContain('"utcOffsetMinutes":-480');
@@ -467,7 +467,7 @@ it("seeds a new proposal from a completed meetup without its date, place, or lin
   expect(messages).toContain("Enter a physical location.");
   expect(messages.length).toBeGreaterThanOrEqual(3);
   expect(element("[name=title]", HTMLInputElement).value).toBe("Recipe exchange");
-  expect(fetcher.mock.calls.filter(([, options]) => options?.method === "POST")).toHaveLength(0);
+  expect(fetcher.mock.calls.filter(([url, options]) => url === meetupsBase && options?.method === "POST")).toHaveLength(0);
   await interact(() => {
     writeStart("2030-07-01T18:00");
     write("[name=location]", "Town hall");
@@ -499,7 +499,7 @@ it("suggests next week's time when the organizer meets again", async () => {
   expect(container.textContent).toContain("Time zone New York");
   expect(element("[name=location]", HTMLInputElement).value).toBe("");
   expect(element("[name=meetingUrl]", HTMLInputElement).value).toBe("");
-  expect(fetcher.mock.calls.filter(([, options]) => options?.method === "POST")).toHaveLength(0);
+  expect(fetcher.mock.calls.filter(([url, options]) => url === meetupsBase && options?.method === "POST")).toHaveLength(0);
 
   await interact(() => {
     writeStart("2030-03-10T09:45");
@@ -630,6 +630,9 @@ const formApi = (detail: unknown, community: unknown = first) => {
   const bodies: unknown[] = [];
   mockApi((url, options) => {
     if (url === "/api/communities/" + first.slug) return Response.json(community);
+    if (url === "/api/communities/" + first.id + "/suggested-times/window") {
+      return Response.json({ membersTotal: 3, membersShared: 2, membersKnown: 2, suits: 1 });
+    }
     if (typeof options?.body === "string") {
       bodies.push(JSON.parse(options.body));
       return Response.json({ id: meetupId });
@@ -640,7 +643,7 @@ const formApi = (detail: unknown, community: unknown = first) => {
 };
 
 const tray = () => element(".tray", HTMLElement);
-const summary = () => (tray().querySelector(".meetup-tray-summary")?.textContent ?? "").replace(/\s+/g, " ");
+const summary = () => Array.from(tray().querySelectorAll(".meetup-tray-summary > *"), (line) => line.textContent).join(" ").replace(/\s+/g, " ");
 const pressed = (name: string) => button(name)?.getAttribute("aria-pressed");
 
 it("reports only the missing half of a start, and says in the tray what will be proposed", async () => {
@@ -659,7 +662,7 @@ it("reports only the missing half of a start, and says in the tray what will be 
   expect(document.activeElement).toBe(element("[name=time]", HTMLInputElement));
   await interact(() => write("[name=time]", "14:00"));
   await interact(() => button("1½ hr")?.click());
-  expect(summary()).toBe("Sat, Jan 11, 2031 2:00 – 3:30 PM · In person");
+  expect(summary()).toBe("Sat, Jan 11, 2031 2:00 – 3:30 PM · In person Suits 1 of 2 members · 1 unknown");
   expect(element("#" + CSS.escape(button("Propose meetup")?.getAttribute("aria-describedby") ?? ""), HTMLElement).textContent).toContain("3:30");
   await interact(submit);
   expect(bodies).toEqual([{
