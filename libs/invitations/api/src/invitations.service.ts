@@ -131,10 +131,14 @@ function checkRecipient(db: Pick<Database, "select">, communityId: string, email
   if (pending) throw new ConflictException({ code: "INVITATION_ALREADY_PENDING" });
 }
 
-function createInvitation(db: Database, communityId: string, email: string, deliveryStatus: "pending" | "not_requested") {
+function createInvitation(db: Database, accountId: string, communityId: string, email: string, deliveryStatus: "pending" | "not_requested") {
   const now = new Date();
   const generated = freshInvitation(communityId, now);
   const created = db.transaction((tx) => {
+    const inviter = tx.select({ email: user.email }).from(user).where(eq(user.id, accountId)).get();
+    if (inviter?.email.trim().toLowerCase() === email) {
+      throw new BadRequestException({ code: "INVITATION_SELF_EMAIL", fieldErrors: { email: ["That’s your email. Enter theirs."] } });
+    }
     checkRecipient(tx, communityId, email, now);
     return tx.insert(invitation).values({ ...generated.values, email, deliveryStatus }).returning().get();
   }, { behavior: "immediate" });
@@ -167,13 +171,13 @@ export class InvitationsService {
 
   issue(accountId: string, communityId: string, email: string): Promise<BoundInvitation> {
     this.memberships.require(accountId, communityId, "admin");
-    const { created, token } = createInvitation(this.db, communityId, email, "pending");
+    const { created, token } = createInvitation(this.db, accountId, communityId, email, "pending");
     return this.deliver(created, email, token);
   }
 
   generate(accountId: string, communityId: string, email: string) {
     this.memberships.require(accountId, communityId, "admin");
-    const { created, token } = createInvitation(this.db, communityId, email, "not_requested");
+    const { created, token } = createInvitation(this.db, accountId, communityId, email, "not_requested");
     return { invitation: projectBound(created, email), url: this.linkUrl(token) };
   }
 

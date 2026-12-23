@@ -13,9 +13,9 @@ async function fitsPhone(page: Page) {
 async function addDirectly(page: Page, name: string) {
   await page.getByLabel("Display name", { exact: true }).fill(name);
   await page.getByRole("button", { name: "Create link", exact: true }).click();
-  const message = page.getByLabel("Invitation message", { exact: true });
+  const message = page.getByRole("region", { name: "Invitation message", exact: true });
   await expect(message).toBeVisible();
-  const link = (await message.inputValue()).match(/Join: (\S+)/)?.[1];
+  const link = (await message.locator(".invitation-message").innerText()).match(/Join: (\S+)/)?.[1];
   if (!link) throw new Error("Expected a copyable link.");
   return link;
 }
@@ -85,7 +85,7 @@ test("an admin adds members directly from a phone and each person finishes joini
     await admin.getByRole("button", { name: "Revoke invitation for Bramble", exact: true }).click();
     await admin.getByRole("button", { name: "Confirm revocation", exact: true }).click();
     await expect(admin.getByText("Invitation revoked.")).toBeVisible();
-    await expect(admin.getByLabel("Invitation message", { exact: true })).toHaveCount(0);
+    await expect(admin.getByRole("region", { name: "Invitation message", exact: true })).toHaveCount(0);
     await neighbor.goto(revoked);
     await expect(neighbor.getByRole("heading", { name: "This invitation is unavailable." })).toBeVisible();
 
