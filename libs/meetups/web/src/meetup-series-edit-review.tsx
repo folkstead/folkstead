@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import type { MeetupSeriesEditPreview } from "@folkstead/contracts/meetup";
 import { SectionHeading } from "@folkstead/ui/controls";
+import { monthlyRuleLabel } from "./meetup-labels";
 import { MeetupTime } from "./meetup-time";
 
 function renewal(count: number, mayCarry: boolean) {
@@ -18,6 +19,8 @@ export function MeetupSeriesEditReview({ review, following }: { review: MeetupSe
   return <section className="panel stack-tight meetup-review" aria-labelledby="meetup-edit-review">
     <SectionHeading><h2 id="meetup-edit-review" ref={heading} tabIndex={-1}>Review Meetup Changes</h2></SectionHeading>
     {following && <p className="hint">Saved dates and up to eight weeks of upcoming dates are shown. The changes apply from this date in the series schedule.</p>}
+    {review.monthlyRule && <p>Following dates will repeat {monthlyRuleLabel(review.monthlyRule.weekday, review.monthlyRule.position)
+      .replace("Monthly", "monthly")}.</p>}
     {cancellations > 0 && <p>{cancellations} {cancellations === 1 ? "saved meetup will be cancelled." : "saved meetups will be cancelled."}</p>}
     {staleReplies > 0 && <p>{renewal(staleReplies, stale.some((date) => date.yesMayCarry && date.replyCount > 0))}</p>}
     {overrides > 0 && <p>{overrides} {overrides === 1 ? "date has" : "dates have"} custom details that will be overwritten.</p>}

@@ -398,27 +398,22 @@ Rules:
 
 ### Slice 15 · Review and create a monthly series (M4)
 
-- **Status:** in progress
+- **Status:** merged in #480
 - **Depends on:** Slice 14
 - **Parity:** M9
-- **Merge:** after testing
+- **Merge:** on green
 
-Picked for a build from merged Plan PR https://github.com/folkstead/folkstead/pull/452 (8e71ee25700ca61934ab89ef47e9a7ca6ee45f87) on 2026-12-21.
+Organizers can propose a series that repeats monthly, such as on the third
+Thursday, and see the rule and dates before saving.
 
-**Outcome** Members can propose a standing monthly meetup (Decision 3).
+Rules:
 
-**Changes for members** **Repeat** offers “Monthly on the third Thursday”
-from the selected date. Offer **Last** for a fifth occurrence and allow last
-when a fourth is also last. Show the exact rule and dates in **Review dates**.
-
-Expose monthly proposals only with Slice 14’s persisted rule and calendar
-projection. Validate the rule against the anchor in the contract and server,
-include it in retry and revision checks, and review date changes before saving.
-Keep individual exceptions separate from changes to following dates.
-
-**Verify** In `meetup-series`, review and save, browse across clock changes,
-reply, change one date and following dates, cancel and reopen. Compare preview
-to saved dates, reject stale reviews and recheck daily and weekly creation.
+- The first date sets the weekday and position. A fifth weekday repeats on the
+  last; a fourth that is also last offers both.
+- The server checks the position against the first date. It is part of the
+  preview revision and the retry fingerprint.
+- A change to following meetups that moves a monthly series to another day
+  names the new rule in its review. A change to one date leaves the rule.
 
 ### Slice 16 · Suggest another time privately (M5)
 
