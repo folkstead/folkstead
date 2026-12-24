@@ -13,7 +13,8 @@ import { accountDetailFieldsSchema } from "#members/contracts";
 import type { AccountDetails, AccountPhoto } from "#members/contracts";
 import { loadAccountDetails, loadAccountPhoto } from "#members/web";
 import {
-  accessDenied, api, ApiError, apiAction, apiBlob, communityPath, detailsReuseWarning, jsonPost, NoticeContext, urls, useAction,
+  accessDenied, api, ApiError, apiAction, apiBlob, communityPath, detailsReuseWarning, jsonPost, NoticeContext, routeResourceError, urls,
+  useAction,
 } from "#platform/web";
 import { profileDefaultsSchema, profileLinkLimit, profileTextLimits } from "#profile-dates/contracts";
 import type { ProfileDefaultKey, ProfileDefaults } from "#profile-dates/contracts";
@@ -54,7 +55,7 @@ const loadDestination = (communityId: string, signal?: AbortSignal) =>
 export async function loadStartFromDetails(communityId: string, signal: AbortSignal): Promise<StartReview | null> {
   const [details, photo] = await Promise.all([loadAccountDetails(signal), loadAccountPhoto(signal)]);
   if (!photo.photoVersion && detailKeys.every((key) => !details.details[key])) return null;
-  return { details, photo, destination: await loadDestination(communityId, signal) };
+  return { details, photo, destination: await loadDestination(communityId, signal).catch(routeResourceError) };
 }
 
 function startingRows({ details, destination }: StartReview): Row[] {
@@ -73,6 +74,7 @@ function display(key: DetailKey, value: string) {
 }
 
 const list = new Intl.ListFormat("en-US");
+const unconfirmed = "We couldn’t confirm the copy. You’re already in and your choices are here. Try again.";
 
 export function StartFromDetailsPage({ community, initial }: { community: Community; initial: StartReview }) {
   const [rows, setRows] = useState(() => startingRows(initial));
@@ -83,8 +85,11 @@ export function StartFromDetailsPage({ community, initial }: { community: Commun
   const [editing, setEditing] = useState<DetailKey | "photo">();
   const [fresh, setFresh] = useState(false);
   const [problem, setProblem] = useState("");
-  // Rows already saved by an attempt whose photo then failed.
+  // Something from this review is already on the profile.
   const [copied, setCopied] = useState(false);
+  // An attempt failed without saying what it saved, so look before trying again.
+  const [attempted, setAttempted] = useState(false);
+  const message = useRef<HTMLDivElement>(null);
   const upload = useRef<{ picture: Picture; key: string }>();
   const state = useRouterState({ select: (router) => router.location.state });
   // Held so that leaving the page cannot drop them from the state passed on.
@@ -96,6 +101,10 @@ export function StartFromDetailsPage({ community, initial }: { community: Commun
   const notify = useContext(NoticeContext);
   const action = useAction();
   const { pending } = action;
+  // The button that was pressed is disabled while it works, and may be gone afterwards.
+  useEffect(() => {
+    if (!pending && problem && document.activeElement === document.body) message.current?.focus();
+  }, [pending, problem]);
   const offered = rows.length > 0 || picture !== undefined;
   const included = rows.filter((row) => row.use);
   const count = included.length + (picture?.use ? 1 : 0);
@@ -110,30 +119,58 @@ export function StartFromDetailsPage({ community, initial }: { community: Commun
     setRows((now) => now.map((row) => row.key === key ? { ...row, ...next } : row));
   }
 
-  /** The community's fields changed under the review: keep only rows whose destination still reads as reviewed. */
-  async function reconcile(isCurrent: () => boolean) {
-    const latest = await loadDestination(community.id);
-    if (!isCurrent()) return;
-    const same = (row: Row) => latest.fields.some((field) =>
-      field.id === row.field.id && field.name === row.field.name && field.helpText === row.field.helpText);
-    const dropped = rows.filter((row) => !same(row)).map((row) => row.field.name);
-    setRows(rows.filter(same));
+  /**
+   * Brings the review up to what the community holds now. Rows already saved there are reported as saved, and only rows
+   * whose field still reads as reviewed stay.
+   */
+  function reconcile(latest: ProfileDefaults) {
+    const saved = rows.filter((row) => latest.filled.includes(row.field.id));
+    const photoSaved = picture !== undefined && latest.photoVersion !== null;
+    const open = rows.filter((row) => !saved.includes(row));
+    const kept = open.filter((row) => latest.fields.some((field) =>
+      field.id === row.field.id && field.name === row.field.name && field.helpText === row.field.helpText));
+    const changed = open.filter((row) => !kept.includes(row)).map((row) => row.field.name);
+    const here = [...(photoSaved ? ["Photo"] : []), ...saved.map((row) => row.field.name)];
+    setRows(kept);
     setRevision(latest.revision);
-    if (latest.photoVersion) setPicture(undefined);
-    setProblem(dropped.length
-      ? "The owner changed " + list.format(dropped) + ". We left " + (dropped.length === 1 ? "it" : "them") + " out. Check the remaining details before you copy."
-      : "This community’s profile fields changed. Check your details before you copy.");
+    if (photoSaved) setPicture(undefined);
+    if (here.length) setCopied(true);
+    const left = kept.length > 0 || (picture !== undefined && !photoSaved);
+    const sentences = [
+      here.length ? "Already on your profile: " + list.format(here) + ". You can change " + (here.length === 1 ? "it" : "them") + " in Edit Profile." : "",
+      changed.length ? "The owner changed " + list.format(changed) + ". We left " + (changed.length === 1 ? "it" : "them") + " out." : "",
+    ].filter(Boolean);
+    if (!sentences.length) sentences.push("This community’s profile fields changed.");
+    if (left) sentences.push("Check the remaining details before you copy.");
+    setProblem(sentences.join(" "));
   }
 
+  /** False when the account photo under review is gone: a replacement is never uploaded without being seen. */
   async function copyPhoto(chosen: Picture) {
-    // Read the bytes only now, and send them as a new upload: the community's copy keeps no tie to the account's photo.
-    const body = chosen.file ?? await apiBlob("/api/account/photo/image?v=" + chosen.version, { cache: "no-store" });
+    let body: Blob;
+    try {
+      // Read the bytes only now, and send them as a new upload: the community's copy keeps no tie to the account's photo.
+      body = chosen.file ?? await apiBlob("/api/account/photo/image?v=" + chosen.version, { cache: "no-store" });
+    } catch (error) {
+      if (error instanceof ApiError && error.code === "PROFILE_PHOTO_NOT_FOUND") return false;
+      throw error;
+    }
     const query = chosen.file ? chosen.query : "x=0&y=0&size=1";
     // A retry of the same picture repeats the upload under the same key.
     if (upload.current?.picture !== chosen) upload.current = { picture: chosen, key: crypto.randomUUID() };
     await api(communityPath(community.id) + "/members/me/photo?" + query, profilePhotoSchema, {
       method: "PUT", headers: { "Content-Type": body.type, [createOperationHeader]: upload.current.key }, body,
     });
+    return true;
+  }
+
+  async function reviewPhotoAgain(saved: boolean, isCurrent: () => boolean) {
+    const latest = await loadAccountPhoto(new AbortController().signal);
+    if (!isCurrent()) return;
+    setPicture(latest.photoVersion ? { version: latest.photoVersion, use: false } : undefined);
+    setProblem((saved ? "Your other details were copied. " : "Nothing was copied. ") + (latest.photoVersion
+      ? "Your photo changed in Your Details. Tick Photo to copy the new one."
+      : "Your photo was removed from Your Details, so we left it out."));
   }
 
   function copy() {
@@ -142,6 +179,12 @@ export function StartFromDetailsPage({ community, initial }: { community: Commun
     void action.run(async (isCurrent) => {
       let saved = copied;
       try {
+        if (attempted) {
+          const latest = await loadDestination(community.id);
+          if (!isCurrent()) return;
+          setAttempted(false);
+          if (rows.some((row) => latest.filled.includes(row.field.id)) || (picture && latest.photoVersion)) return reconcile(latest);
+        }
         if (included.length) {
           await apiAction(defaultsPath(community.id), jsonPost({
             expectedRevision: revision,
@@ -152,29 +195,39 @@ export function StartFromDetailsPage({ community, initial }: { community: Commun
           setCopied(true);
           setRows([]);
         }
-        if (picture?.use) await copyPhoto(picture);
+        if (picture?.use && !await copyPhoto(picture)) return await reviewPhotoAgain(saved, isCurrent);
         if (!isCurrent()) return;
         notify("Details copied.");
         await proceed();
       } catch (error) {
         if (!isCurrent()) return;
-        if (accessDenied(error)) {
-          await router.invalidate();
-        } else if (error instanceof ApiError && error.code === "PROFILE_DEFAULTS_CHANGED") {
-          await reconcile(isCurrent);
-        } else if (saved) {
+        if (accessDenied(error)) return await router.invalidate();
+        if (error instanceof ApiError && error.code === "PROFILE_DEFAULTS_CHANGED") {
+          try {
+            const latest = await loadDestination(community.id);
+            if (isCurrent()) reconcile(latest);
+          } catch (failure) {
+            if (!isCurrent()) return;
+            if (accessDenied(failure)) return await router.invalidate();
+            setAttempted(true);
+            setProblem(unconfirmed);
+          }
+          return;
+        }
+        setAttempted(true);
+        if (saved) {
           setProblem("Your details were copied, but your photo wasn’t. Try again.");
         } else if (error instanceof ApiError && error.status <= 500) {
           // A gateway error (above 500) would say nothing about whether the copy was saved.
           setProblem("We couldn’t copy your details. You’re already in. Your choices are here and nothing else was shared.");
         } else {
-          setProblem("We couldn’t confirm the copy. You’re already in and your choices are here. Try again.");
+          setProblem(unconfirmed);
         }
       }
-    }, "We couldn’t confirm the copy. You’re already in and your choices are here. Try again.");
+    }, unconfirmed);
   }
 
-  const startFresh = copied ? "Finish without the photo" : "Start fresh with just my name";
+  const startFresh = !copied ? "Start fresh with just my name" : rows.length ? "Finish without copying more" : "Finish without the photo";
   // With rows already saved there is nothing to confirm: only the photo is left behind.
   const skip = () => { if (copied) void proceed(); else setFresh(true); };
   return <div className="account-page wrap-anywhere">
@@ -212,7 +265,7 @@ export function StartFromDetailsPage({ community, initial }: { community: Commun
               {row.key === "birthday" ? <p className="hint">You can choose who sees this later in Edit Profile.</p> : row.use && <>
                 {row.preferShared && !row.shared && <p className="hint">You prefer to share this. Confirm below or keep a private draft.</p>}
                 <label className="check check-row">
-                  <input type="checkbox" checked={row.shared} disabled={pending} aria-label={"Share " + row.field.name + " with community members"}
+                  <input type="checkbox" checked={row.shared} disabled={pending} aria-label={"Share with community members: " + row.field.name}
                     onChange={(event) => change(row.key, { shared: event.target.checked })} />
                   <span>Share with community members</span>
                 </label>
@@ -226,7 +279,7 @@ export function StartFromDetailsPage({ community, initial }: { community: Commun
         </div>
       </> : !copied && !problem && <p>No saved details match this profile.</p>}
       <div className="stack-tight">
-        <InlineError>{problem || action.status.message}</InlineError>
+        <div ref={message} tabIndex={-1}><InlineError>{problem || action.status.message}</InlineError></div>
         {offered ? <>
           <Button type="button" pending={pending} disabled={!count} onClick={copy}>{problem || action.status.message ? "Try again" : "Copy selected details"}</Button>
           <Button type="button" variant="quiet" disabled={pending} onClick={skip}>{startFresh}</Button>
@@ -235,6 +288,7 @@ export function StartFromDetailsPage({ community, initial }: { community: Commun
     </div>
     {fresh && <Sheet title="Start fresh?" onClose={() => setFresh(false)}>
       <p>Your name stays. Nothing else will be copied to {community.name}.</p>
+      {attempted && <p>The last copy wasn’t confirmed. Check Edit Profile for anything already saved.</p>}
       <div className="dialog-actions stack-tight">
         <Button type="button" onClick={() => { setFresh(false); void proceed(); }}>Start fresh</Button>
         <Button type="button" variant="quiet" onClick={() => setFresh(false)}>Keep reviewing</Button>

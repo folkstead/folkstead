@@ -57,6 +57,7 @@ export class ProfileDefaultsService {
         photoVersion: photo ? photoVersion(photo.storageKey) : null,
         fields: this.fields(tx, communityId).filter(({ id }) => !filled.has(id))
           .map(({ id, key, name, helpText }) => ({ id, key, name, helpText })),
+        filled: [...filled],
       };
     });
   }

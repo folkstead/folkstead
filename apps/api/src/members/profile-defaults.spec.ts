@@ -80,7 +80,11 @@ it("copies confirmed rows for the member alone, keeps a date private, and repeat
     { name: "Town or Region", value: "North Shore", shared: false },
     { name: "Website", value: "https://sam.example.org/", shared: false },
   ]);
-  expect((await defaults(member, first)).fields.map(({ key }) => key)).toEqual(["interests"]);
+  const after = await defaults(member, first);
+  expect(after.fields.map(({ key }) => key)).toEqual(["interests"]);
+  // A repeat after a lost answer can tell these apart from fields the owner retired.
+  expect([...after.filled].sort()).toEqual(entries.map(({ fieldId: id }) => id).sort());
+  expect((await defaults(member, second)).filled).toEqual([]);
   // A value already here is never replaced, and nothing else from the request is saved with it.
   expect((await copy(member, first, view.revision, [
     { fieldId: fieldId(view, "interests"), value: "Bread", shared: false },

@@ -65,15 +65,15 @@ for (const width of [390, 320]) {
       expect(await profile(page, path)).not.toContain("herbs");
       await expect(page.getByRole("checkbox", { name: "About Me", exact: true })).toBeChecked();
       await expect(page.getByRole("checkbox", { name: "Town or Region", exact: true })).not.toBeChecked();
-      await expect(page.getByRole("checkbox", { name: "Share About Me with community members" })).not.toBeChecked();
-      await page.getByRole("checkbox", { name: "Share About Me with community members" }).check();
+      await expect(page.getByRole("checkbox", { name: "Share with community members: About Me" })).not.toBeChecked();
+      await page.getByRole("checkbox", { name: "Share with community members: About Me" }).check();
       await page.getByRole("button", { name: "Edit About Me" }).click();
       const sheet = page.getByRole("dialog");
       await sheet.getByRole("textbox").fill("I make pasta.");
       await sheet.getByRole("button", { name: "Use in review" }).click();
       // An edited value needs confirming again.
-      await expect(page.getByRole("checkbox", { name: "Share About Me with community members" })).not.toBeChecked();
-      await page.getByRole("checkbox", { name: "Share About Me with community members" }).check();
+      await expect(page.getByRole("checkbox", { name: "Share with community members: About Me" })).not.toBeChecked();
+      await page.getByRole("checkbox", { name: "Share with community members: About Me" }).check();
       await expect(page.getByText("4 to copy · 2 visible to members")).toBeVisible();
 
       // The owner changes a field during the review: it is left out and nothing is saved.
@@ -131,3 +131,58 @@ for (const width of [390, 320]) {
     }
   });
 }
+
+test("a lost response or a changed photo is reported, never copied twice or unseen", async ({ page, browser }) => {
+  test.setTimeout(150_000);
+  const context = await browser.newContext();
+  try {
+    const owner = await context.newPage();
+    await signUp(owner, "copy-owner-lost@example.test");
+    const room = await createCommunityWithApi(owner, "Lost room", "Owner");
+    const email = "copy-member-lost@example.test";
+    const invitation = await inviteWithApi(owner, room.id, email);
+    await signUp(page, email);
+    await saveDetails(page);
+    await page.goto(invitation);
+    await page.getByRole("checkbox", { name: "I agree to these community guidelines." }).check();
+    await page.getByRole("button", { name: "Join community" }).click();
+    await expect(page.getByRole("heading", { name: "Start from your details" })).toBeVisible();
+    const path = new URL(page.url()).pathname;
+
+    // The fields are saved, but the answer never arrives.
+    await page.route("**/profile-defaults", async (route) => {
+      if (route.request().method() !== "POST") return route.fallback();
+      await route.fetch();
+      await route.abort();
+    }, { times: 1 });
+    await page.getByRole("button", { name: "Copy selected details" }).click();
+    await expect(page.getByRole("alert")).toContainText("We couldn’t confirm the copy.");
+    await page.getByRole("button", { name: "Try again" }).click();
+    await expect(page.getByRole("alert")).toContainText("Already on your profile: About Me, Interests, and Birthday.");
+    await expect(page.getByRole("alert")).toContainText("in Edit Profile.");
+    await expect(page.getByRole("alert")).not.toContainText("The owner changed");
+
+    const replace = async (revision: number) => expect((await page.request.put(
+      `/api/account/photo?x=0&y=0&size=1&preference=community&expectedRevision=${revision}`,
+      { headers: { ...origin(), "content-type": "image/webp", "idempotency-key": randomUUID() }, data: await image(20 + revision) },
+    )).status()).toBe(200);
+    await replace(1);
+    await page.getByRole("button", { name: "Try again" }).click();
+    await expect(page.getByRole("alert")).toContainText("Your photo changed in Your Details.");
+    await expect(page.getByRole("checkbox", { name: "Photo", exact: true })).not.toBeChecked();
+    expect(await profile(page, path)).toContain('"photoVersion":null');
+
+    await page.getByRole("checkbox", { name: "Photo", exact: true }).check();
+    expect((await page.request.delete("/api/account/photo?expectedRevision=2", { headers: origin() })).ok()).toBe(true);
+    await page.getByRole("button", { name: "Try again" }).click();
+    await expect(page.getByRole("alert")).toContainText("Your photo was removed from Your Details");
+    await expect(page.getByRole("alert")).not.toContainText("remaining");
+    await expect(page.getByRole("alert").locator("..")).toBeFocused();
+    // Town was left unticked at first, so it is still on offer.
+    await expect(page.getByRole("checkbox", { name: "Town or Region", exact: true })).not.toBeChecked();
+    await page.getByRole("button", { name: "Finish without copying more" }).last().click();
+    await expect(page).toHaveURL(/\/setup$/);
+  } finally {
+    await context.close();
+  }
+});

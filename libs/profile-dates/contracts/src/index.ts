@@ -375,11 +375,15 @@ export const profileDefaultKeys = ["about-me", "interests", "town", "website", "
 export const profileDefaultKeySchema = z.enum(profileDefaultKeys);
 export type ProfileDefaultKey = z.infer<typeof profileDefaultKeySchema>;
 
-/** The caller's own view of where a copy may go: active, unedited default fields they have not filled here. */
+/**
+ * The caller's own view of where a copy may go: active, unedited default fields they have not filled here.
+ * `filled` lists every field they already hold a value in, so that a saved copy is never taken for a retired field.
+ */
 export const profileDefaultsSchema = z.strictObject({
   revision: revisionSchema,
   photoVersion: photoVersionSchema.nullable(),
   fields: z.array(z.strictObject({ id: stableIdSchema, key: profileDefaultKeySchema, name: nameSchema, helpText: z.string() })),
+  filled: z.array(stableIdSchema),
 });
 export type ProfileDefaults = z.infer<typeof profileDefaultsSchema>;
 
