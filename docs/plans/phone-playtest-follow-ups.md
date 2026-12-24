@@ -307,34 +307,25 @@ Rules:
 
 ### Slice 11 · Confirm creation and offer the next steps (S1 owner path, C3, C4)
 
-- **Status:** in progress
+- **Status:** merged in #PR
 - **Depends on:** Slice 8
-- **Merge:** after testing
+- **Merge:** on green
 
-Picked for a build by the user on 2026-12-20.
+Creating a community now ends on “{name} is ready.” and a walk-through for the
+owner: invite someone, plan the first meetup, then finish their own profile.
+The purpose field says a regular meetup can be set up next.
 
-Mockup: [Member and owner setup at 390px and 320px](mockups/phone-playtest-follow-ups/8.html)
+Rules:
 
-The user approved this shared study on Dec 20, 2026. Slice 8 retired its link
-when it shipped. Slice 11 removes this link and the shared file when it ships.
-
-**Outcome** The new owner can get from successful creation to a first meetup.
-
-**Changes for members** Under “What brings you together?” say “You can set up
-a regular meetup next.” Keep the answer as text. After a confirmed creation
-and any logo recovery, show “{name} is ready.” Start the Slice 8 walk-through
-with invitations, **Plan your first meetup** with **Repeat** visible, then
-the owner’s profile and outstanding steps. Skip unavailable features.
-
-Use the shared setup progress and return behavior from Slice 8. Keep owner
-steps scoped to this creation and resumable without repeating writes. Leave
-the generated invitation available until the owner chooses to continue.
-Sending or scheduling always needs its own action.
-
-**Verify** In `first-community`, `guided-setup` and `communities.journey.spec.tsx`,
-enter “every Tuesday”. Confirm nothing was scheduled, text or copy an invite,
-choose weekly repetition explicitly and finish. Check skip, resume, Meetups
-off and integration with Slices 4 and 10.
+- The purpose stays plain text. Nothing is scheduled or sent from it, and an
+  invitation or meetup each needs its own action.
+- The invitation step keeps its link until the owner continues. It lives only
+  in that tab and is cleared on moving on or signing out.
+- **Plan your first meetup** opens the meetup form, where Repeat is chosen, and
+  returns to setup. The step reads saved meetups, so resuming never proposes a
+  second one. Meetups off drops the step.
+- Owner steps use Slice 8's progress in the creating tab. Finishing or
+  dismissing community setup ends them.
 
 ### Slice 12 · Find, change and remove a reply (M1)
 

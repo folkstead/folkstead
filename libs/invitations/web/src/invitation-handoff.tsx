@@ -17,7 +17,8 @@ export function InvitationHandoff({ message, expiresAt, handoff, disabled, dismi
   expiresAt: string;
   handoff: TextHandoff;
   disabled: boolean;
-  dismiss: () => void;
+  /** Left out where the link stays until the member moves on. */
+  dismiss?: () => void;
   setNotice: (notice: string) => void;
 }) {
   const [expired, setExpired] = useState(false);
@@ -97,7 +98,7 @@ export function InvitationHandoff({ message, expiresAt, handoff, disabled, dismi
       {handoff && <Button ref={textButton} type="button" aria-disabled={textUnavailable || undefined}
         onClick={(event) => void text(event.currentTarget)}>Text invitation</Button>}
       <Button type="button" variant={handoff ? "secondary" : "primary"} disabled={disabled} onClick={() => void copy()}>Copy invitation</Button>
-      <Button type="button" variant="quiet" onClick={dismiss}>Dismiss</Button>
+      {dismiss && <Button type="button" variant="quiet" onClick={dismiss}>Dismiss</Button>}
     </div>
     {shareFailed && <div className="stack-tight">
       <InlineError>We couldn’t open sharing. Try again or copy the invitation.</InlineError>

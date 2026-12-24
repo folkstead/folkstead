@@ -1,7 +1,24 @@
-import { Link, useRouterState } from "@tanstack/react-router";
-import { useMemo, useRef } from "react";
+import { Link, useRouter, useRouterState } from "@tanstack/react-router";
+import { useEffect, useMemo, useRef } from "react";
 import type { PageBack } from "@folkstead/ui/page-title";
 import "./setup-state";
+
+/**
+ * The first Meetup is proposed on Meetups' own form, which then opens the new Meetup. A proposal started from setup goes
+ * back to setup instead, which reads the Meetup the server saved.
+ */
+export function useReturnAfterProposing() {
+  const router = useRouter();
+  useEffect(() => router.subscribe("onBeforeNavigate", ({ fromLocation, toLocation }) => {
+    const slug = fromLocation?.state.setupReturn?.slug;
+    if (!slug) return;
+    const meetups = "/c/" + encodeURIComponent(slug) + "/meetups/";
+    if (fromLocation.pathname !== meetups + "new" || !toLocation.pathname.startsWith(meetups)) return;
+    // Meetups' other pages under this path are ways around the form, not a saved proposal.
+    if (/^(new|ideas|ballots|find-a-time)(\/|$)/.test(toLocation.pathname.slice(meetups.length))) return;
+    void router.navigate({ to: "/c/$slug/setup", params: { slug }, replace: true });
+  }), [router]);
+}
 
 /**
  * An older editor tab may still carry a setup return. Only honor it on the editor that can belong to that scope.
@@ -18,8 +35,9 @@ export function useSetupReturn(accountSettings: boolean): PageBack | undefined {
       if (origin.slug === null) {
         return ["/account/usual-times", "/account/notifications", "/account/sign-in"].includes(location.pathname) ? origin : null;
       }
-      return typeof origin.slug === "string" && location.pathname === "/c/" + encodeURIComponent(origin.slug) + "/profile"
-        ? origin : null;
+      if (typeof origin.slug !== "string") return null;
+      const base = "/c/" + encodeURIComponent(origin.slug);
+      return location.pathname === base + "/profile" || location.pathname === base + "/meetups/new" ? origin : null;
     },
   });
   const shown = useRef<typeof arrived>();

@@ -134,8 +134,12 @@ export async function createCommunity(page: Page, name: string, displayName: str
     await expect(page.getByRole("heading", { name: "Community Logo", exact: true })).toBeFocused();
     await page.getByRole("button", { name: "Retry logo upload" }).click();
   }
-  await expect(page.getByRole("heading", { name: "Members & Invitations", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: `${name} is ready.`, exact: true })).toBeVisible();
+  const slug = new URL(page.url()).pathname.split("/")[2];
   await finishCommunitySetup(page, name);
+  // Journeys that create a community go on to invite people.
+  await page.goto(`/c/${slug}/admin/members-and-invitations`);
+  await expect(page.getByRole("heading", { name: "Members & Invitations", exact: true })).toBeVisible();
 }
 
 /** Finishes one community's setup through the API, so its Home is the one an established member sees. */

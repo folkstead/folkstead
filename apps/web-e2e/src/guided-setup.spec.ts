@@ -1,7 +1,9 @@
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import sharp from "sharp";
-import { createCommunityWithApi, inviteWithApi, joinWithApi, openAccountMenu, signUp, stubBrowserPush } from "./fixtures.js";
+import { communitySchema } from "../../../libs/contracts/src/community.js";
+import { meetupPageSchema } from "../../../libs/contracts/src/meetup.js";
+import { chooseRepeat, createCommunityWithApi, fillStart, inviteWithApi, joinWithApi, openAccountMenu, signUp, stubBrowserPush } from "./fixtures.js";
 
 const phone = { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true };
 
@@ -239,4 +241,85 @@ test("removing the only new photo leaves setup open", async ({ page: owner, brow
   } finally {
     await memberContext.close();
   }
+});
+
+test("a new owner sends their own invitation and chooses a weekly first meetup", async ({ page: owner }) => {
+  test.setTimeout(120_000);
+  await owner.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  await owner.setViewportSize({ width: 390, height: 844 });
+  await signUp(owner, "guided-setup-creator@example.test");
+  await owner.getByRole("link", { name: "Create a community", exact: true }).click();
+  await owner.getByLabel("Community name (required)", { exact: true }).fill("Tuesday Walkers");
+  const purpose = owner.getByLabel("What brings you together?");
+  await expect(purpose).toHaveAccessibleDescription("You can set up a regular meetup next.");
+  await purpose.fill("We take a walk every Tuesday.");
+  await owner.getByLabel(/Your name in this community/).fill("Jo");
+  await owner.getByRole("button", { name: "Continue", exact: true }).click();
+  await owner.getByRole("button", { name: "Continue", exact: true }).click();
+  await owner.getByLabel(/Community guidelines/).fill("Be kind.");
+  await owner.getByRole("button", { name: "Create community", exact: true }).click();
+
+  const heading = owner.getByRole("heading", { level: 1 });
+  await expect(heading).toHaveText("Tuesday Walkers is ready.");
+  await expect(owner.getByText("We take a walk every Tuesday.", { exact: true })).toBeVisible();
+  for (const width of [390, 320]) {
+    await owner.setViewportSize({ width, height: 700 });
+    await fitsScreen(owner);
+    await expect(owner.getByRole("button", { name: "Get started", exact: true })).toBeInViewport();
+  }
+  const slug = new URL(owner.url()).pathname.split("/")[2] ?? "";
+  const community = communitySchema.parse(await (await owner.request.get(`/api/communities/${slug}`)).json());
+  const upcoming = async () => meetupPageSchema.parse(await (await owner.request.get(`/api/communities/${community.id}/meetups?view=upcoming`)).json()).items;
+  expect(await upcoming()).toEqual([]);
+
+  await owner.getByRole("button", { name: "Get started", exact: true }).click();
+  await expect(heading).toHaveText("Invite People");
+  await expect(heading).toBeFocused();
+  await owner.getByLabel("Their email address").fill("walking-friend@example.test");
+  await owner.getByRole("button", { name: "Create invitation link", exact: true }).click();
+  const message = owner.getByRole("region", { name: "Invitation message", exact: true });
+  await expect(message).toContainText("walking-friend@example.test");
+  await message.getByRole("button", { name: "Copy invitation", exact: true }).click();
+  await expect(owner.getByText("Invitation copied.", { exact: true })).toBeVisible();
+  await fitsScreen(owner);
+  // Pausing keeps the link, and nothing moves on until the owner says so.
+  await owner.getByRole("link", { name: "Do this later", exact: true }).click();
+  await setupCard(owner, "Finish Setup").getByRole("link", { name: "Finish setup", exact: true }).click();
+  await expect(heading).toHaveText("Invite People");
+  await expect(message).toContainText("walking-friend@example.test");
+  await owner.getByRole("button", { name: "Continue", exact: true }).click();
+
+  await expect(heading).toHaveText("Plan your first meetup");
+  await fitsScreen(owner);
+  await owner.getByRole("link", { name: "Plan your first meetup", exact: true }).click();
+  await expect(owner.getByRole("button", { name: /^Repeat / })).toHaveAccessibleName("Repeat Does not repeat");
+  await expect(owner.getByRole("link", { name: "Back to Community Setup", exact: true })).toBeVisible();
+  await owner.getByLabel("Title", { exact: true }).fill("Coffee and a walk");
+  const start = new Date(Date.now() + 14 * 86_400_000).toISOString().slice(0, 10);
+  await fillStart(owner, `${start}T10:00`);
+  await owner.getByLabel("Location", { exact: true }).fill("Lakeside Park");
+  await chooseRepeat(owner, "Weekly");
+  await owner.getByRole("button", { name: "Review dates", exact: true }).click();
+  expect(await upcoming(), "reviewing schedules nothing").toEqual([]);
+  await owner.getByRole("button", { name: "Propose weekly meetups", exact: true }).click();
+
+  await expect(owner).toHaveURL(new RegExp(`/c/${slug}/setup$`));
+  await expect(heading).toHaveText("Plan your first meetup");
+  const planned = owner.getByRole("region", { name: "Your first meetup", exact: true });
+  await expect(planned).toContainText("Coffee and a walk");
+  await expect(planned).toContainText("Repeats");
+  await fitsScreen(owner);
+  expect((await upcoming()).filter((meetup) => meetup.seriesId)).not.toEqual([]);
+  await owner.getByRole("button", { name: "Continue", exact: true }).click();
+
+  await expect(heading).toHaveText("Profile Photo");
+  const done = owner.getByRole("heading", { name: "You’re all set.", exact: true });
+  const skip = owner.getByRole("button", { name: "Skip", exact: true });
+  for (let step = 0; step < 6 && !(await done.isVisible()); step++) {
+    const current = await heading.textContent();
+    await skip.click();
+    await expect(heading).not.toHaveText(current ?? "");
+  }
+  await expect(done).toBeVisible();
+  await expect(owner.getByRole("listitem").filter({ hasText: "Plan your first meetup" })).toContainText("Done");
 });

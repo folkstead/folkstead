@@ -1,18 +1,22 @@
 import { Link, useRouter } from "@tanstack/react-router";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
+import { canAdminister } from "@folkstead/contracts/community";
 import type { Community } from "@folkstead/contracts/community";
+import { hasFeature } from "@folkstead/contracts/features";
 import { accountSetupSchema, accountSetupStepSchema, communitySetupSchema, communitySetupStepSchema } from "@folkstead/contracts/setup";
-import type { SetupStepId } from "@folkstead/contracts/setup";
-import { Button, InlineError, PageHeader } from "@folkstead/ui/controls";
+import { Button, InlineError, PageHeader, SectionHeading } from "@folkstead/ui/controls";
 import { DiscardChangesDialog, UnsavedChangesGuard } from "@folkstead/ui/unsaved-changes";
 import { Tray } from "@folkstead/ui/tray";
 import { accessDenied, api, ApiError, jsonPost, routeResourceError, useAction } from "#platform/web";
 import { browserPushAvailability } from "../notifications/browser-push";
 import { SetupEditor } from "../setup/setup-editors";
 import type { EditorActions } from "../setup/setup-editors";
-import { nextSetupStep, readProgress, reconcileOrder, saveProgress, setupProgressKey, stepStatus } from "../setup/setup-progress";
-import type { Setup, SetupProgress } from "../setup/setup-progress";
+import {
+  isOwnerStep, nextSetupStep, ownerProgress, readProgress, reconcileOrder, saveProgress, setupProgressKey, stepStatus, walkStatus,
+} from "../setup/setup-progress";
+import type { OwnerSetupStep, Setup, SetupProgress, WalkStepId } from "../setup/setup-progress";
+import { clearSetupInvitation } from "#invitations/web";
 import { accountSetupPath, communitySetupPath, loadAccountSetupState, loadCommunitySetup } from "../setup/setup-state";
 
 async function readSetup(communityId?: string, signal = new AbortController().signal): Promise<Setup> {
@@ -30,7 +34,9 @@ export function loadSetup(communityId: string, signal: AbortSignal) {
   return readSetup(communityId, signal).catch(routeResourceError);
 }
 
-const copy: Record<SetupStepId, { title: string; unfinished: string }> = {
+const copy: Record<WalkStepId, { title: string; unfinished: string }> = {
+  invite: { title: "Invite People", unfinished: "" },
+  plan: { title: "Plan your first meetup", unfinished: "" },
   "profile-basics": { title: "Profile Photo", unfinished: "Add and save a photo, or skip this step." },
   "profile-fields": { title: "Profile Details", unfinished: "Save at least one profile detail, or skip this step." },
   "usual-times": { title: "Usual Times", unfinished: "Choose at least one time, or skip this step." },
@@ -38,7 +44,7 @@ const copy: Record<SetupStepId, { title: string; unfinished: string }> = {
   recovery: { title: "Account Recovery", unfinished: "Verify an email address or add a passkey, or skip this step." },
 };
 
-async function skipStep(setup: Setup, communityId: string | undefined, step: SetupStepId, deviceSupported: boolean) {
+async function skipStep(setup: Setup, communityId: string | undefined, step: WalkStepId, deviceSupported: boolean) {
   const memberStep = communitySetupStepSchema.safeParse(step);
   const accountStep = accountSetupStepSchema.safeParse(step);
   // Check each checklist independently. A retry after a partial save only writes what is still open.
@@ -60,37 +66,51 @@ export function SetupPage({ accountId, community = null, initial }: {
   initial: Setup;
 }) {
   const progressKey = setupProgressKey(accountId, community?.id, initial.community);
-  return <WalkThrough key={progressKey} progressKey={progressKey} community={community} initial={initial} />;
+  return <WalkThrough key={progressKey} accountId={accountId} progressKey={progressKey} community={community} initial={initial} />;
 }
 
-function WalkThrough({ progressKey, community, initial }: { progressKey: string; community: Community | null; initial: Setup }) {
+/** Creating a community opens its setup with a note of it, which starts the owner's steps once. */
+function startingProgress(progressKey: string, community: Community | null, initial: Setup, created: string | undefined) {
+  const stored = readProgress(progressKey);
+  if (!community || created !== community.id || initial.community?.complete !== false || stored.order.includes("invite")) return stored;
+  return ownerProgress(hasFeature(community, "meetups"));
+}
+
+function WalkThrough({ accountId, progressKey, community, initial }: {
+  accountId: string; progressKey: string; community: Community | null; initial: Setup;
+}) {
+  const router = useRouter();
   const [setup, setSetup] = useState(initial);
-  const [stored, setProgress] = useState(() => readProgress(progressKey));
+  const [stored, setProgress] = useState(() => startingProgress(progressKey, community, initial, router.state.location.state.createdCommunity));
   const [skipping, setSkipping] = useState(false);
   const action = useAction();
-  const router = useRouter();
   const browserAvailability = browserPushAvailability();
   const deviceSupported = browserAvailability === "available" || browserAvailability === "blocked";
   const communityId = community?.id;
-  const progress = useMemo(() => reconcileOrder(setup, stored, deviceSupported), [setup, stored, deviceSupported]);
+  const meetups = !!community && hasFeature(community, "meetups");
+  const invites = !!community && canAdminister(community.membership.role);
+  const offered = useMemo(() => new Set<OwnerSetupStep>([...(invites ? ["invite" as const] : []), ...(meetups ? ["plan" as const] : [])]), [invites, meetups]);
+  const progress = useMemo(() => reconcileOrder(setup, stored, deviceSupported, offered), [setup, stored, deviceSupported, offered]);
   const step = nextSetupStep(setup, progress, deviceSupported);
-  const title = step ? copy[step].title : "You’re all set.";
+  const intro = !!community && !!step && !!progress.intro && setup.community?.complete === false;
+  const title = intro ? community.name + " is ready." : step ? copy[step].title : "You’re all set.";
   const group = community ? "Community Setup" : "Account Setup";
   const complete = setup.account.complete && setup.community?.complete !== false;
   const scope = setup.community?.sequence;
   const page = useRef<HTMLDivElement>(null);
-  const previousStep = useRef(step);
+  const screen = intro ? "intro" : step;
+  const previousStep = useRef(screen);
 
   useEffect(() => {
     saveProgress(progressKey, { ...progress, active: !complete });
   }, [progressKey, progress, complete]);
 
   useLayoutEffect(() => {
-    if (previousStep.current === step) return;
-    previousStep.current = step;
+    if (previousStep.current === screen) return;
+    previousStep.current = screen;
     page.current?.querySelector("h1")?.focus();
     window.scrollTo(0, 0);
-  }, [step]);
+  }, [screen]);
 
   function sameSequence(latest: Setup) {
     return latest.community?.sequence?.membershipId === scope?.membershipId &&
@@ -117,7 +137,10 @@ function WalkThrough({ progressKey, community, initial }: { progressKey: string;
           return;
         }
         let nextProgress: SetupProgress = progress;
-        if (step) {
+        if (step && isOwnerStep(step)) {
+          if (step === "invite" && community) clearSetupInvitation(accountId, community);
+          nextProgress = { ...progress, reviewed: { ...progress.reviewed, [step]: skip ? "skipped" : "done" } };
+        } else if (step) {
           if (skip) {
             await skipStep(latest, communityId, step, deviceSupported);
             if (!isCurrent()) return;
@@ -142,7 +165,7 @@ function WalkThrough({ progressKey, community, initial }: { progressKey: string;
             nextProgress = { ...progress, reviewed: { ...progress.reviewed, [step]: skip ? "skipped" : status } };
           }
         }
-        nextProgress = reconcileOrder(latest, nextProgress, deviceSupported);
+        nextProgress = reconcileOrder(latest, nextProgress, deviceSupported, offered);
         setProgress(nextProgress);
         setSetup(latest);
         if (nextSetupStep(latest, nextProgress, deviceSupported)) return;
@@ -163,8 +186,10 @@ function WalkThrough({ progressKey, community, initial }: { progressKey: string;
   const parent = community ? "Home" : "Your Communities";
 
   return <div className="account-page setup-walk-through" ref={page}>
-    <PageHeader plain eyebrow={group} title={title} back={{ label: parent, link: leave(parent) }} />
-    {step ? <>
+    <PageHeader plain eyebrow={intro ? "Community created" : group} title={title} back={{ label: parent, link: leave(parent) }} />
+    {intro ? <OwnerIntro community={community} meetups={meetups} invites={invites}
+      later={leave("Do this later")} onStart={() => setProgress({ ...progress, intro: false })} />
+    : step ? <>
       <div className="setup-progress stack-tight">
         <p className="hint">Step {progress.order.indexOf(step) + 1} of {progress.order.length}
           {community && <span className="setup-community">{community.name}</span>}
@@ -173,7 +198,7 @@ function WalkThrough({ progressKey, community, initial }: { progressKey: string;
       </div>
       {setup.community?.repeat && <p>An admin asked you to go through setup again. Skip anything that’s still right.</p>}
       <fieldset className="stack setup-editor" disabled={action.pending} key={step}>
-        <SetupEditor step={step} community={community} onSaved={() => advance()}
+        <SetupEditor step={step} accountId={accountId} community={community} onSaved={() => advance()}
           onAccessDenied={async () => { await router.invalidate(); }}
           actions={(editor) => <StepActions {...editor} saving={action.pending && !skipping} skipping={action.pending && skipping}
             error={action.status.message} onContinue={() => advance(false, editor.requiredProfileFields)} onSkip={() => advance(true)}
@@ -183,7 +208,7 @@ function WalkThrough({ progressKey, community, initial }: { progressKey: string;
       <p>You can change any of this later.</p>
       {progress.order.length > 0 && <ul className="item-rows setup-summary panel">
         {progress.order.flatMap((id) => {
-          const status = progress.reviewed[id] ?? stepStatus(setup, id, deviceSupported);
+          const status = progress.reviewed[id] ?? walkStatus(setup, progress, id, deviceSupported);
           return status === "done" || status === "skipped"
             ? [<li className="setup-step-title" key={id}><span>{copy[id].title}</span><span className="hint">{status === "done" ? "Done" : "Skipped"}</span></li>]
             : [];
@@ -198,7 +223,33 @@ function WalkThrough({ progressKey, community, initial }: { progressKey: string;
   </div>;
 }
 
-function StepActions({ pending, waitingForEditor, blocked, dirty, submit, guardChanges, saving, skipping, error, later, onContinue, onSkip }: EditorActions & {
+function OwnerIntro({ community, meetups, invites, later, onStart }: {
+  community: Community; meetups: boolean; invites: boolean; later: ReactNode; onStart: () => void;
+}) {
+  return <div className="stack">
+    <section className="panel stack-tight" aria-labelledby="setup-purpose">
+      <SectionHeading><h2 id="setup-purpose">What Brings You Together?</h2></SectionHeading>
+      <p className="reading-text wrap-anywhere">{community.purpose}</p>
+      <p className="hint">{meetups ? "You can set up a regular meetup next. Nothing is scheduled yet." : "Meetups are off in this community."}</p>
+    </section>
+    <section className="stack-tight" aria-labelledby="setup-next">
+      <SectionHeading><h2 id="setup-next">Next Steps</h2></SectionHeading>
+      <ul className="item-rows panel">
+        {invites && <li>Invite people</li>}
+        {meetups && <li>Plan your first meetup</li>}
+        <li>Set up your profile</li>
+      </ul>
+    </section>
+    <Tray label="Start setup" className="setup-actions">
+      <div className="row">
+        <Button type="button" onClick={onStart}>Get started</Button>
+        <Button asChild variant="quiet">{later}</Button>
+      </div>
+    </Tray>
+  </div>;
+}
+
+function StepActions({ pending, waitingForEditor, blocked, dirty, submit, guardChanges, primary, ready, saving, skipping, error, later, onContinue, onSkip }: EditorActions & {
   saving: boolean;
   skipping: boolean;
   error: string;
@@ -216,12 +267,13 @@ function StepActions({ pending, waitingForEditor, blocked, dirty, submit, guardC
       <InlineError>{error}</InlineError>
       {guardChanges && dirty && <p className="hint">Save your changes above to continue.</p>}
       <div className="row">
-        <Button type={submit ? "submit" : "button"} pending={saving || (!!pending && !!submit)}
-          disabled={busy || waitingForEditor || blocked || (guardChanges && dirty)} onClick={submit ? undefined : onContinue}>Save and continue</Button>
-        <Button type="button" variant="quiet" disabled={busy} pending={skipping} onClick={() => {
+        {primary ?? <Button type={submit ? "submit" : "button"} variant={ready === "secondary" ? "secondary" : "primary"}
+          pending={saving || (!!pending && !!submit)} disabled={busy || waitingForEditor || blocked || (guardChanges && dirty)}
+          onClick={submit ? undefined : onContinue}>{ready ? "Continue" : "Save and continue"}</Button>}
+        {!ready && <Button type="button" variant="quiet" disabled={busy} pending={skipping} onClick={() => {
           if (dirty) setConfirmSkip(true);
           else onSkip();
-        }}>Skip</Button>
+        }}>Skip</Button>}
         {busy ? <Button type="button" variant="quiet" disabled>Do this later</Button> : <Button asChild variant="quiet">{later}</Button>}
       </div>
     </Tray>

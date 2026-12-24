@@ -30,13 +30,13 @@ import { AuthPage, invitationReturn, PasswordResetNotice } from "./routes/auth";
 import { loadSignInSettings, SignInSettings, verifyEmailFragment } from "./routes/sign-in-settings";
 import { CommunityFrame } from "./routes/community-frame";
 import { CommunitySwitcherProvider } from "./routes/community-switcher";
-import { useSetupReturn } from "./setup/setup-return";
+import { useReturnAfterProposing, useSetupReturn } from "./setup/setup-return";
 import { useAccountSettingsReturn } from "./routes/account-settings-return";
 import { useCommunityActivity } from "./routes/community-activity";
 import { discussionRoutes } from "#discussions/web/shell";
 import { DevDemoPage } from "./routes/dev-demo";
 import { DevInboxPage } from "./routes/dev-inbox";
-import { InvitationUnavailable, JoinPage } from "#invitations/web";
+import { clearSetupInvitations, InvitationUnavailable, JoinPage } from "#invitations/web";
 import { CommunityHomePage } from "./routes/community-home";
 import { accountDetailsRoute, membersRoutes } from "#members/web/shell";
 import { hostedBuild, hostedDemo } from "./hosted-demo";
@@ -83,9 +83,13 @@ function Shell() {
   const titleStore = useMemo(createPageTitleStore, [pathname, session?.id, currentCommunity?.id]);
   const accountSettings = useAccountSettingsReturn(accountId, currentCommunity, titleStore);
   const setupReturn = useSetupReturn(accountSettings.settings);
+  useReturnAfterProposing();
   const inCommunitySetup = useMatch({ from: communitySetup.id, shouldThrow: false }) !== undefined;
   useEffect(() => {
-    if (!signedIn && pathname === "/sign-in") clearChatDrafts();
+    if (!signedIn && pathname === "/sign-in") {
+      clearChatDrafts();
+      clearSetupInvitations();
+    }
     // A tab that opens Sign in or Sign up while signed out acts as whoever signs in next.
     if (!signedIn && (pathname === "/sign-in" || pathname === "/sign-up")) forgetAccount();
   }, [pathname, signedIn]);
