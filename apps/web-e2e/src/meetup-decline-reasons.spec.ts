@@ -88,3 +88,72 @@ for (const [name, viewport] of [["320px", { width: 320, height: 700 }], ["deskto
     }
   });
 }
+
+for (const [name, viewport] of [["320px", { width: 320, height: 700 }], ["390px", { width: 390, height: 844 }]] as const) {
+  test(`a member suggests another time and the organizer takes it up at ${name}`, async ({ page, browser }) => {
+    test.setTimeout(120_000);
+    await page.setViewportSize(viewport);
+    const memberContext = await browser.newContext({ viewport });
+    try {
+      const member = await memberContext.newPage();
+      const errors: string[] = [];
+      for (const current of [page, member]) current.on("pageerror", (error) => errors.push(error.message));
+      const memberEmail = `suggest-member-${name}@example.test`;
+      await signUp(page, `suggest-owner-${name}@example.test`);
+      await createCommunity(page, "Suggestion Garden " + name, "Garden owner");
+      const invitation = await invite(page, memberEmail);
+      await page.getByRole("link", { name: "Meetups", exact: true }).click();
+      await page.getByRole("link", { name: "Propose a meetup", exact: true }).click();
+      await page.getByLabel("Title", { exact: true }).fill("Seed swap");
+      await fillStart(page, "2040-03-10T10:00");
+      await chooseZone(page, "UTC");
+      await page.getByLabel("Location", { exact: true }).fill("Library");
+      await page.getByRole("button", { name: "Propose meetup", exact: true }).click();
+      await expect(page.getByRole("heading", { name: "Seed swap", exact: true })).toBeVisible();
+      const detailPath = new URL(page.url()).pathname;
+      const inbox = page.getByRole("region", { name: "Time suggestions", exact: true });
+      await expect(inbox.getByText("No suggestions yet.", { exact: true })).toBeVisible();
+
+      await signUp(member, memberEmail, new URL(invitation).pathname);
+      await join(member, "Suggestion Garden " + name, "Garden member");
+      await member.goto(detailPath);
+      const reply = member.getByRole("region", { name: "Your reply", exact: true });
+      await reply.getByRole("button", { name: "No", exact: true }).click();
+      await member.getByRole("group", { name: "What’s in the way? (optional)" }).getByRole("button", { name: reasonLabel, exact: true }).click();
+      await expect(member.getByText("Offer a time that works for you.", { exact: true })).toBeVisible();
+      // Declining alone sends nothing.
+      await page.reload();
+      await expect(inbox.getByText("No suggestions yet.", { exact: true })).toBeVisible();
+
+      await member.getByRole("button", { name: "Suggest another time", exact: true }).click();
+      await expect(member.getByText("In a small group, Garden owner may be able to guess your answer from the reply and reason totals.", { exact: true })).toBeVisible();
+      await fillStart(member, "2040-03-11T14:00");
+      expect(await overflows(member)).toBe(false);
+      await member.getByRole("button", { name: "Send suggestion", exact: true }).click();
+      const own = member.getByRole("region", { name: "Another time", exact: true });
+      await expect(own.getByRole("button", { name: "Edit suggestion", exact: true })).toBeFocused();
+      expect(await overflows(member)).toBe(false);
+
+      await page.reload();
+      await expect(inbox.getByRole("heading", { name: "Garden member", exact: true })).toBeVisible();
+      expect(await overflows(page)).toBe(false);
+      await inbox.getByRole("link", { name: "Change the time to Garden member’s suggestion", exact: true }).click();
+      await expect(page.getByRole("heading", { name: "Edit Meetup", exact: true, level: 1 })).toBeAttached();
+      await expect(page.getByLabel("Date", { exact: true })).toHaveValue("2040-03-11");
+      await expect(page.getByLabel("Starts", { exact: true })).toHaveValue("14:00");
+      expect(await overflows(page)).toBe(false);
+      // Opening the form saved nothing.
+      await page.goto(detailPath);
+      await expect(inbox.getByRole("heading", { name: "Garden member", exact: true })).toBeVisible();
+
+      await own.getByRole("button", { name: "Withdraw suggestion", exact: true }).click();
+      await member.getByRole("dialog").getByRole("button", { name: "Withdraw suggestion", exact: true }).click();
+      await expect(own.getByRole("button", { name: "Suggest another time", exact: true })).toBeVisible();
+      await page.reload();
+      await expect(inbox.getByText("No suggestions yet.", { exact: true })).toBeVisible();
+      expect(errors).toEqual([]);
+    } finally {
+      await memberContext.close();
+    }
+  });
+}

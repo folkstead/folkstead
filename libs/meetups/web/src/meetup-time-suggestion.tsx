@@ -189,7 +189,7 @@ export function TimeSuggestionForm({ community, own, meetup, path, refreshing, r
 
   return <>
     <PageHeader plain eyebrow={community.name} title={own.suggestion ? "Edit Suggestion" : "Suggest Another Time"}
-      back={{ label: "Meetup", onClick: onClose }} />
+      back={{ label: "Meetup", onSelect: onClose, disabled: action.pending }} />
     <form ref={form} className="form-stack meetup-form time-suggestion-form" onSubmit={submit} aria-busy={action.pending} noValidate>
       <div>
         <p className="item-title">{meetup.title}</p>

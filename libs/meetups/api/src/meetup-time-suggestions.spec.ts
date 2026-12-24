@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { and, eq } from "drizzle-orm";
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
 import {
-  meetupDetailSchema, meetupSeriesProposalPreviewSchema, meetupWriteResultSchema, saveMeetupTimeSuggestionSchema,
+  meetupDetailSchema, meetupSeriesDatesSchema, meetupSeriesProposalPreviewSchema, meetupWriteResultSchema, saveMeetupTimeSuggestionSchema,
 } from "#contracts/meetup";
 import { CommunityWakeups, memberExtensions } from "#platform/api";
 import type { MemberBlocks } from "#platform/api";
@@ -411,7 +411,7 @@ it("supports projected series dates and rolls back materialization on rejected s
 
   const datesRes = await app.request(path() + "/series/" + seriesId, { cookie: cookie("alice") });
   expect(datesRes.status).toBe(200);
-  const datesJson = await datesRes.json() as { dates: { id: string }[] };
+  const datesJson = meetupSeriesDatesSchema.parse(await datesRes.json());
   const projectedId = datesJson.dates.find(({ id }) => id.startsWith("series:"))?.id;
   if (!projectedId) throw new Error("Expected a projected series date");
 
