@@ -1,7 +1,8 @@
 import { Link, useRouter } from "@tanstack/react-router";
 import { useContext, useState } from "react";
 import { accountDetailFieldsSchema, accountDetailsSchema } from "#members/contracts";
-import type { AccountDetails } from "#members/contracts";
+import type { AccountDetails, AccountPhoto } from "#members/contracts";
+import { AccountPhotoDetail } from "./account-photo";
 import { api, ApiError, jsonPost, NoticeContext, useAction } from "#platform/web";
 import { profileLinkLimit, profileTextLimits } from "#profile-dates/contracts";
 import { Button, ChevronIcon, Field, InlineError, PageHeader, SectionHeading } from "@folkstead/ui/controls";
@@ -41,7 +42,9 @@ function defaultPreference(key: Key) {
   return key === "displayName" ? "skip" : "private";
 }
 
-export function AccountDetailsPage({ initial }: { initial: AccountDetails }) {
+export { loadAccountPhoto } from "./account-photo";
+
+export function AccountDetailsPage({ initial, initialPhoto }: { initial: AccountDetails; initialPhoto: AccountPhoto }) {
   const [saved, setSaved] = useState(initial);
   const [editing, setEditing] = useState<Key>();
   return <>
@@ -55,10 +58,10 @@ export function AccountDetailsPage({ initial }: { initial: AccountDetails }) {
       </div>
       <div className="panel settings-list">
         <ul className="item-rows">
-          {accountDetailFieldsSchema.keyof().options.map((key) => {
+          {accountDetailFieldsSchema.keyof().options.flatMap((key) => {
             const entry = saved.details[key];
             const preference = entry?.preference ?? defaultPreference(key);
-            return <li key={key}>
+            const row = <li key={key}>
               <button type="button" className="account-detail" aria-haspopup="dialog" onClick={() => setEditing(key)}>
                 <span className="stack-tight">
                   <span className="item-title">{labels[key]}</span>
@@ -69,6 +72,8 @@ export function AccountDetailsPage({ initial }: { initial: AccountDetails }) {
                 <ChevronIcon />
               </button>
             </li>;
+            // The photo sits under the name it goes with.
+            return key === "displayName" ? [row, <AccountPhotoDetail key="photo" initial={initialPhoto} />] : row;
           })}
         </ul>
       </div>

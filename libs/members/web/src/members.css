@@ -17,3 +17,8 @@
 .account-detail:hover { background: var(--muted); }
 .account-detail > .chevron { color: var(--muted-foreground); }
 .details-value { white-space: pre-wrap; }
+.account-photo-row { display: flex; align-items: center; gap: var(--space-3); }
+.account-photo-preview { display: flex; justify-content: center; }
+.account-portrait { display: grid; flex: none; place-items: center; width: 58px; aspect-ratio: 1; overflow: hidden; border-radius: 50%; background: var(--secondary); color: var(--primary); }
+.account-portrait img { width: 100%; height: 100%; object-fit: cover; }
+.account-photo-preview .account-portrait { width: 136px; }

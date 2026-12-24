@@ -1,5 +1,5 @@
 import { Link, useNavigate } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { z } from "zod";
 import { communitySchema } from "@folkstead/contracts/community";
@@ -59,6 +59,11 @@ export function JoinPage({ token, preview, onJoined, enrollment = false }: {
   const [reloading, setReloading] = useState(false);
   const { pending, status, setStatus, run } = useAction();
   const current = refreshed ?? preview;
+
+  // Signed out, this tab acts as nobody: whoever signed out elsewhere leaves nothing behind here.
+  useEffect(() => {
+    if (enrollment) forgetAccount();
+  }, [enrollment]);
 
   async function handleUnavailable(error: unknown, isCurrent: () => boolean) {
     if (error instanceof ApiError && error.status === 404) {

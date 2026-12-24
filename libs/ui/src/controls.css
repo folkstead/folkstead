@@ -342,3 +342,9 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--primary); }
   text-align: center;
   pointer-events: none;
 }
+
+/* Photo crop */
+.photo-crop-frame { position: relative; overflow: hidden; width: min(100%, 18rem); aspect-ratio: 1; margin-inline: auto; border-radius: var(--radius-md); background: var(--muted); touch-action: none; cursor: grab; user-select: none; }
+.photo-crop-frame > img { position: absolute; max-width: none; pointer-events: none; }
+.photo-slider { display: grid; gap: var(--space-1); }
+.photo-slider > input { width: 100%; min-height: 44px; accent-color: var(--primary); }

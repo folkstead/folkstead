@@ -61,3 +61,4 @@ export const memberBlockStatusSchema = z.strictObject({
   blockedByMe: z.boolean(),
 });
 export type MemberBlockStatus = z.infer<typeof memberBlockStatusSchema>;
+export * from "./account-photo.js";

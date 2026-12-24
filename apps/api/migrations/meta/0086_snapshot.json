@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "5bedd32b-fb78-43fe-bdfa-ed1f74049ab5",
+  "id": "c459b89d-c48d-4728-abb4-858aa0885269",
   "prevId": "a631cbaf-20e2-41c3-9868-4c0f104ad694",
   "tables": {
     "community_activity": {
@@ -1125,6 +1125,72 @@
         "account_details_account_id_user_id_fk": {
           "name": "account_details_account_id_user_id_fk",
           "tableFrom": "account_details",
+          "tableTo": "user",
+          "columnsFrom": [
+            "account_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "account_photo": {
+      "name": "account_photo",
+      "columns": {
+        "account_id": {
+          "name": "account_id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "revision": {
+          "name": "revision",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "storage_key": {
+          "name": "storage_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "preference": {
+          "name": "preference",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "operation_key": {
+          "name": "operation_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "fingerprint": {
+          "name": "fingerprint",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "account_photo_account_id_user_id_fk": {
+          "name": "account_photo_account_id_user_id_fk",
+          "tableFrom": "account_photo",
           "tableTo": "user",
           "columnsFrom": [
             "account_id"
@@ -5891,108 +5957,6 @@
           "value": "\"meetup_series_rule\".\"duration_minutes\" between 1 and 1440 and \"meetup_series_rule\".\"duration_minutes\" = cast(\"meetup_series_rule\".\"duration_minutes\" as integer)"
         }
       }
-    },
-    "meetup_time_suggestion": {
-      "name": "meetup_time_suggestion",
-      "columns": {
-        "community_id": {
-          "name": "community_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "meetup_id": {
-          "name": "meetup_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "proposal_revision": {
-          "name": "proposal_revision",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "member_id": {
-          "name": "member_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "start_at": {
-          "name": "start_at",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "version": {
-          "name": "version",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        }
-      },
-      "indexes": {
-        "meetup_time_suggestion_member": {
-          "name": "meetup_time_suggestion_member",
-          "columns": [
-            "community_id",
-            "member_id"
-          ],
-          "isUnique": false
-        }
-      },
-      "foreignKeys": {
-        "meetup_time_suggestion_community_id_meetup_id_meetup_community_id_id_fk": {
-          "name": "meetup_time_suggestion_community_id_meetup_id_meetup_community_id_id_fk",
-          "tableFrom": "meetup_time_suggestion",
-          "tableTo": "meetup",
-          "columnsFrom": [
-            "community_id",
-            "meetup_id"
-          ],
-          "columnsTo": [
-            "community_id",
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "meetup_time_suggestion_community_id_member_id_membership_community_id_id_fk": {
-          "name": "meetup_time_suggestion_community_id_member_id_membership_community_id_id_fk",
-          "tableFrom": "meetup_time_suggestion",
-          "tableTo": "membership",
-          "columnsFrom": [
-            "community_id",
-            "member_id"
-          ],
-          "columnsTo": [
-            "community_id",
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "meetup_time_suggestion_community_id_meetup_id_proposal_revision_member_id_pk": {
-          "columns": [
-            "community_id",
-            "meetup_id",
-            "proposal_revision",
-            "member_id"
-          ],
-          "name": "meetup_time_suggestion_community_id_meetup_id_proposal_revision_member_id_pk"
-        }
-      },
-      "uniqueConstraints": {},
-      "checkConstraints": {}
     },
     "meetup_welcome_offer": {
       "name": "meetup_welcome_offer",

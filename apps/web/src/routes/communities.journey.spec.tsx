@@ -240,7 +240,7 @@ it("creates a community under the current name of the device time zone", async (
     return Response.json([]);
   });
 
-  await visit("/communities/new");
+  const app = await visit("/communities/new");
   await fillCreation();
   await interact(submit);
 
@@ -249,7 +249,7 @@ it("creates a community under the current name of the device time zone", async (
     name: first.name, purpose: first.purpose, displayName: first.membership.displayName,
     guidelines: first.guidelines, theme: "clay", timeZone: "Asia/Kolkata",
   }));
-  expect(container.querySelector("h1")?.textContent).toBe("Members & Invitations");
+  expect(app.state.location.pathname).toBe("/c/sunday-table/setup");
 });
 
 it("retries a failed logo separately from creating the community", async () => {
@@ -263,7 +263,7 @@ it("retries a failed logo separately from creating the community", async () => {
     if (path === "/api/communities/" + first.slug) return Response.json({ ...first, hasLogo: true });
     return Response.json([]);
   });
-  await visit("/communities/new");
+  const app = await visit("/communities/new");
   await fillDetailsAndChooseTheme();
   const logo = element('input[type="file"]', HTMLInputElement);
   const file = new File(["image"], "logo.png", { type: "image/png" });
@@ -277,7 +277,7 @@ it("retries a failed logo separately from creating the community", async () => {
   await interact(() => button("Retry logo upload")?.click());
   expect(fetcher.mock.calls.filter(([path]) => path === "/api/communities")).toHaveLength(1);
   expect(uploads).toBe(2);
-  expect(container.querySelector("h1")?.textContent).toBe("Members & Invitations");
+  expect(app.state.location.pathname).toBe("/c/sunday-table/setup");
   expect(container.querySelector('img[src="/api/communities/' + first.id + '/logo"]')).not.toBeNull();
 });
 

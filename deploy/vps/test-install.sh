@@ -323,7 +323,7 @@ app_sqlite 'CREATE TABLE live(id INTEGER PRIMARY KEY);'
 assert_database_mode 660
 
 as_backup /usr/local/libexec/folkstead-backup-files sync
-for dir in logos chat-photos profile-photos; do
+for dir in logos chat-photos profile-photos account-photos; do
   grep -Fxq "/$dir/**" "$root/var/lib/folkstead/sync-args"
 done
 grep -Eq 'folkstead:folkstead-backups/deleted/[0-9]{4}-[0-9]{2}-[0-9]{2}/[0-9]{6}$' \

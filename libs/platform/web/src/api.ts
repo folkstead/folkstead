@@ -1,7 +1,7 @@
 import { z } from "zod";
 import type { ZodType } from "zod";
 import { accountSessionSchema } from "@folkstead/contracts/account";
-import { accountHeaders, reloadOnAccountChange, rememberAccount } from "./account";
+import { accountGeneration, accountHeaders, reloadOnAccountChange, rememberAccount } from "./account";
 import { isNative, urls } from "./native";
 
 const errorPayload = z.object({
@@ -27,9 +27,10 @@ async function request(path: string, init?: RequestInit) {
   const claim = Object.entries(accountHeaders());
   const headers = new Headers(init?.headers);
   for (const [name, value] of claim) headers.set(name, value);
+  const sentIn = accountGeneration();
   const sent = claim.length === 0 ? init : { ...init, headers };
   const response = await (isNative ? fetch(urls.api(path), { ...sent, credentials: "include" }) : fetch(path, sent));
-  rememberAccount(response);
+  rememberAccount(response, sentIn);
   if (!response.ok) {
     const payload: unknown = await response.json().catch(() => null);
     const parsed = errorPayload.safeParse(payload);

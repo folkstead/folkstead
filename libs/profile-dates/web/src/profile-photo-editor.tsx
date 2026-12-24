@@ -1,14 +1,14 @@
 import { useContext, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
-import type { ChangeEvent, PointerEvent, ReactNode } from "react";
+import type { ChangeEvent, ReactNode } from "react";
 import { createOperationHeader } from "@folkstead/contracts/create-operation";
 import { profilePhotoMaxBytes, profilePhotoSchema } from "@folkstead/contracts/profile-photo";
 import { Avatar, Button, InlineError } from "@folkstead/ui/controls";
+import { usePhotoCrop } from "@folkstead/ui/photo-crop";
 import { accessDenied, api, apiAction, ApiError, communityPath, memberPhoto, NoticeContext } from "#platform/web";
 
 const photoTypes = new Set(["image/jpeg", "image/png", "image/webp"]);
 const photoTooLarge = "This photo is too large. Choose one under 8 MB.";
 const notAPhoto = "This file is not a photo. Choose a JPEG, PNG, or WebP image.";
-const maxZoom = 4;
 
 /** What to tell the member when the server refuses their photo or the upload fails. */
 function uploadMessage(error: unknown) {
@@ -16,18 +16,6 @@ function uploadMessage(error: unknown) {
   if (error instanceof ApiError && error.status >= 400 && error.status < 500 && error.status !== 409 && error.status !== 429) return notAPhoto;
   return "We couldn’t save your photo. Please try again.";
 }
-
-/** The crop square for a zoom and a position, as fractions of the upright image. `h` and `v` are percentages of the available travel. */
-function cropFor(natural: { width: number; height: number }, zoom: number, h: number, v: number) {
-  const shorter = Math.min(natural.width, natural.height);
-  const size = 1 / zoom;
-  const travelX = Math.max(0, 1 - (size * shorter) / natural.width);
-  const travelY = Math.max(0, 1 - (size * shorter) / natural.height);
-  return { x: (travelX * h) / 100, y: (travelY * v) / 100, size, travelX, travelY };
-}
-
-const fixed = (value: number) => value.toFixed(5);
-const clamp = (value: number) => Math.min(100, Math.max(0, value));
 
 function CropDialog({ communityId, file, onSaved, onCancel, onAccessDenied }: {
   communityId: string;
@@ -37,23 +25,12 @@ function CropDialog({ communityId, file, onSaved, onCancel, onAccessDenied }: {
   onAccessDenied: () => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
-  const frame = useRef<HTMLDivElement>(null);
-  const drag = useRef<{ x: number; y: number; h: number; v: number }>();
   const attempt = useRef<{ query: string; key: string }>();
   const headingId = useId();
-  const [url, setUrl] = useState<string>();
-  const [natural, setNatural] = useState<{ width: number; height: number }>();
-  const [zoom, setZoom] = useState(1);
-  const [h, setH] = useState(50);
-  const [v, setV] = useState(50);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
+  const crop = usePhotoCrop(file, { disabled: pending, onEdit: () => setError(""), onInvalid: () => setError(notAPhoto) });
 
-  useEffect(() => {
-    const objectUrl = URL.createObjectURL(file);
-    setUrl(objectUrl);
-    return () => URL.revokeObjectURL(objectUrl);
-  }, [file]);
   useLayoutEffect(() => {
     const node = dialog.current;
     if (node && !node.open) node.showModal();
@@ -61,12 +38,9 @@ function CropDialog({ communityId, file, onSaved, onCancel, onAccessDenied }: {
   // Closing the dialog some other way must leave the page usable.
   useEffect(() => () => { if (dialog.current?.open) dialog.current.close(); }, []);
 
-  const crop = natural ? cropFor(natural, zoom, h, v) : undefined;
-  const shorter = natural ? Math.min(natural.width, natural.height) : 1;
-
   async function save() {
-    if (!crop || pending) return;
-    const query = "x=" + fixed(crop.x) + "&y=" + fixed(crop.y) + "&size=" + fixed(crop.size);
+    const { query } = crop;
+    if (!query || pending) return;
     // A retry of the same crop repeats the upload under the same key; a different crop is a different request.
     if (attempt.current?.query !== query) attempt.current = { query, key: crypto.randomUUID() };
     const key = attempt.current.key;
@@ -85,59 +59,13 @@ function CropDialog({ communityId, file, onSaved, onCancel, onAccessDenied }: {
     }
   }
 
-  function startDrag(event: PointerEvent<HTMLDivElement>) {
-    if (!crop || pending) return;
-    event.currentTarget.setPointerCapture?.(event.pointerId);
-    drag.current = { x: event.clientX, y: event.clientY, h, v };
-  }
-  function moveDrag(event: PointerEvent<HTMLDivElement>) {
-    const start = drag.current;
-    const side = frame.current?.getBoundingClientRect().width;
-    if (!start || !natural || !crop || !side) return;
-    // Dragging the photo one way moves the crop square the other way.
-    const dx = -((event.clientX - start.x) / side) * crop.size * shorter / natural.width;
-    const dy = -((event.clientY - start.y) / side) * crop.size * shorter / natural.height;
-    if (crop.travelX > 0) setH(clamp(start.h + (dx / crop.travelX) * 100));
-    if (crop.travelY > 0) setV(clamp(start.v + (dy / crop.travelY) * 100));
-  }
-  const endDrag = () => { drag.current = undefined; };
-  const edit = (set: (value: number) => void) => (event: ChangeEvent<HTMLInputElement>) => {
-    set(Number(event.target.value));
-    setError("");
-  };
-
-  const image = natural && crop ? {
-    width: ((natural.width * zoom) / shorter) * 100 + "%",
-    height: ((natural.height * zoom) / shorter) * 100 + "%",
-    left: -((crop.x * natural.width * zoom) / shorter) * 100 + "%",
-    top: -((crop.y * natural.height * zoom) / shorter) * 100 + "%",
-  } : undefined;
-
   return <dialog ref={dialog} className="photo-dialog" aria-labelledby={headingId}
     onCancel={(event) => { event.preventDefault(); if (!pending) onCancel(); }}>
     <h2 id={headingId}>Profile photo</h2>
-    <div ref={frame} className="photo-crop-frame" role="img" aria-label="Photo preview. Drag to move it, or use the sliders."
-      onPointerDown={startDrag} onPointerMove={moveDrag} onPointerUp={endDrag} onPointerCancel={endDrag}>
-      {url && <img src={url} alt="" draggable={false} style={image}
-        onLoad={(event) => {
-          const { naturalWidth, naturalHeight } = event.currentTarget;
-          if (naturalWidth > 0 && naturalHeight > 0) setNatural({ width: naturalWidth, height: naturalHeight });
-          else setError(notAPhoto);
-        }}
-        onError={() => setError(notAPhoto)} />}
-    </div>
-    <label className="photo-slider">Zoom
-      <input type="range" min={1} max={maxZoom} step={0.05} value={zoom} disabled={!crop || pending} onChange={edit(setZoom)} />
-    </label>
-    <label className="photo-slider">Horizontal position
-      <input type="range" min={0} max={100} step={1} value={h} disabled={!crop || pending || crop.travelX === 0} onChange={edit(setH)} />
-    </label>
-    <label className="photo-slider">Vertical position
-      <input type="range" min={0} max={100} step={1} value={v} disabled={!crop || pending || crop.travelY === 0} onChange={edit(setV)} />
-    </label>
+    {crop.controls}
     <InlineError>{error}</InlineError>
     <div className="row">
-      <Button type="button" pending={pending} disabled={!crop} onClick={() => void save()}>Save photo</Button>
+      <Button type="button" pending={pending} disabled={!crop.query} onClick={() => void save()}>Save photo</Button>
       <Button type="button" variant="quiet" disabled={pending} onClick={onCancel}>Cancel</Button>
     </div>
   </dialog>;

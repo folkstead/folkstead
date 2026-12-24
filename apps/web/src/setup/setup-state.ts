@@ -6,6 +6,8 @@ declare module "@tanstack/react-router" {
   interface HistoryState {
     /** Set on a page opened from a setup checklist, so it can link back there. A null slug is the account's own checklist. */
     setupReturn?: { slug: string | null };
+    /** Set by Create a Community, so this visit to setup offers the owner's next steps. */
+    createdCommunity?: string;
   }
 }
 

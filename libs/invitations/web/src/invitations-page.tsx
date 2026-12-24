@@ -53,7 +53,7 @@ export function shareInvitationUrl(url: string) {
   return url;
 }
 
-function invitationMessage(community: Community, generated: { invitation: Invitation; url: string }) {
+export function invitationMessage(community: Community, generated: { invitation: Invitation; url: string }) {
   const expires = new Date(generated.invitation.expiresAt).toLocaleDateString();
   const detail = generated.invitation.email === null
     ? `This invitation can be used once and expires ${expires}.`

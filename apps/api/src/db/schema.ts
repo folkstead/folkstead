@@ -12,7 +12,7 @@ export {
 } from "#chat/api";
 export { communityHelp, communityPages } from "#communities/api";
 export { invitation, invitationEnrollment } from "#invitations/api";
-export { accountDetails } from "#members/api";
+export { accountDetails, accountPhoto } from "#members/api";
 export { accountUsualTimes, availableToCall } from "#usual-times/api";
 export { reply, replyMention, thread, threadMention, threadOutcome } from "#discussions/api";
 export {
