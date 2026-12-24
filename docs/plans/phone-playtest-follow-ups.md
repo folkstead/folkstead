@@ -288,22 +288,21 @@ Standalone editors keep their existing destinations.
 
 ### Slice 9 · Explain Usual Times (S2)
 
-- **Status:** in progress
+- **Status:** merged in #462
 - **Parity:** P1
-- **Merge:** after testing
+- **Merge:** on green
 
-Picked for a build from merged Plan PR https://github.com/folkstead/folkstead/pull/452 (8e71ee25700ca61934ab89ef47e9a7ca6ee45f87) on 2026-12-21.
+The account editor and the existing setup checklist lead to the same grid.
+It asks when members are available for group meetups and explains that they
+can include time kept for other groups without committing to attend.
 
-**Outcome** Members understand which blocks to include.
+Rules:
 
-**Changes for members** In `libs/usual-times`, keep **Usual Times** as the
-destination. Head the grid “When are you available for group meetups?” Add
-“Include times you already keep for other groups. These are times you could
-meet, not a promise to come.” Keep “Organizers see how many members a time
-suits, never who.” Preserve the account scope, carried Yes and call badge notes.
-
-**Verify** In `usual-times`, save and confirm a block outside setup and stay
-on the page. Check the same guidance during setup and the advance with Slice 8.
+- Save and confirm in the everyday editor stay on Usual Times.
+- Usual Times applies across the account. Organizers see totals only. The
+  carried Yes and Available to call notes explain where those times are used.
+- The existing setup checklist uses the same editor and retains its Back
+  link. Slice 8 owns the wizard and advancement.
 
 ### Slice 10 · Step through community creation (C1, C2)
 
