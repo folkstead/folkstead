@@ -134,6 +134,8 @@ async function expectCommunityRowFocus(page: Page, menu: Locator) {
 }
 
 test("a member of two communities switches between them from the header on desktop and on a phone", async ({ page, browser }) => {
+  // Three accounts and two communities set up through the app: about 22 seconds alone, past 45 on a busy runner.
+  test.setTimeout(90_000);
   const memberContext = await browser.newContext({ viewport: { width: 1280, height: 800 } });
   const outsiderContext = await browser.newContext();
   try {
