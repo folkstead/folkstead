@@ -205,6 +205,9 @@ test("a member of two communities switches between them from the header on deskt
       await expect(trigger).toBeFocused();
     }
     await member.setViewportSize({ width: 1280, height: 800 });
+    // Crossing the phone breakpoint replaces the trigger, which keeps its name, so wait for the new bar before measuring.
+    const banner = member.getByRole("banner");
+    await expect(banner).toHaveAttribute("data-bar", "wide");
     await expect(trigger).toHaveAccessibleName(`${south}, switch community`);
     expect((await trigger.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
     const menu = await openCommunitySwitcher(member);
@@ -257,6 +260,7 @@ test("a member of two communities switches between them from the header on deskt
 
     // The account menu opens the list directly, including when the brand is hidden on a phone.
     await member.setViewportSize({ width: 390, height: 844 });
+    await expect(banner).toHaveAttribute("data-bar", "place");
     const accountMenu = await openAccountMenu(member);
     await expect(accountMenu).toContainText(memberEmail);
     await expect(accountMenu.getByRole("link", { name: "Your Week", exact: true })).toHaveCount(0);
@@ -270,6 +274,7 @@ test("a member of two communities switches between them from the header on deskt
     // Just above the phone breakpoint the pill gives way before the header overflows.
     for (const width of [621, 700, 800]) {
       await member.setViewportSize({ width, height: 800 });
+      await expect(banner).toHaveAttribute("data-bar", "wide");
       await expect(trigger).toBeVisible();
       expect(await fitsHorizontally(member), `the header overflows at ${width}px`).toBe(true);
       expect((await trigger.boundingBox())?.width ?? 0).toBeLessThanOrEqual(288.5);
@@ -277,16 +282,16 @@ test("a member of two communities switches between them from the header on deskt
 
     // Phone: the header stays on one row with a very long name, and the list opens as a sheet above the bottom bar.
     await member.setViewportSize({ width: 360, height: 740 });
+    await expect(banner).toHaveAttribute("data-bar", "place");
     await expect(chatFeeds.getByRole("link", { name: /^Direct Messages/ })).toBeVisible();
     await composer.fill("Unsent phone draft in South");
     await expect(trigger).toBeVisible();
     expect(await fitsHorizontally(member)).toBe(true);
-    const header = member.getByRole("banner");
-    expect((await header.boundingBox())?.height ?? 0).toBeLessThanOrEqual(60);
+    expect((await banner.boundingBox())?.height ?? 0).toBeLessThanOrEqual(60);
     const name = member.locator(".community-switcher-name");
     expect(await name.evaluate((element) => element.scrollWidth > element.clientWidth), "a long name is cut with an ellipsis").toBe(true);
     const phoneTrigger = await trigger.boundingBox();
-    const account = await header.getByRole("button", { name: "Account menu", exact: true }).boundingBox();
+    const account = await banner.getByRole("button", { name: "Account menu", exact: true }).boundingBox();
     expect((phoneTrigger?.x ?? 0) + (phoneTrigger?.width ?? 0)).toBeLessThanOrEqual(account?.x ?? 0);
     const narrow = await switcherRoom(member);
     expect(narrow.gap, `at 360px the trigger leaves room to spare (${JSON.stringify(narrow)})`).toBeLessThanOrEqual(6);
