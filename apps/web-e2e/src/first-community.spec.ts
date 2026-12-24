@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { communitiesSchema } from "../../../libs/contracts/src/community.js";
-import { communitySwitcherButton, createCommunity, emailLink, goToYourCommunities, guidelines, invite, openCommunitySwitcher, post, signIn, signOut, signUpWithForm, skipSetup } from "./fixtures.js";
+import { communitySwitcherButton, createAccountWithForm, createCommunity, createCommunityWithApi, emailLink, goToYourCommunities, guidelines, invite, inviteWithApi, openCommunitySwitcher, post, signIn, signOut, signUp, signUpWithForm, skipSetup } from "./fixtures.js";
 
 test("the sign-in preview groups its detail and recovery keeps its pending action stable", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
@@ -126,6 +126,9 @@ test("a verified owner invites a member who joins and persists a conversation", 
     await signUpWithForm(member, memberEmail, new URL(invitation).pathname);
     await expect(member.getByRole("heading", { name: "A seat at " + community + "." })).toBeVisible();
     await expect(member.getByText(guidelines, { exact: true })).toBeVisible();
+    // Verified in the browser that signed up: signed in, with no access to the community until joining.
+    await expect(member.getByLabel("Username", { exact: true })).toHaveCount(0);
+    expect(await (await member.request.get("/api/me/communities")).json()).toEqual([]);
     await expect(member.getByRole("heading", { name: "Our Guidelines", exact: true }).locator("..")).toHaveCSS("margin-bottom", "4px");
     const displayName = member.getByLabel(/Your name here/);
     await displayName.fill("Jamie");
@@ -292,11 +295,64 @@ test("a new account can correct its address and retry a failed resend at 320px",
   await expect(page.getByRole("alert")).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 
+  // The corrected address was signed up in this browser, so its link returns to the invitation signed in.
   await page.goto(await emailLink(page, address, "Verify your Folkstead email"));
-  await expect(page).toHaveURL((url) => url.pathname === "/sign-in" && url.searchParams.get("next") === next);
+  await expect(page).toHaveURL((url) => url.pathname === next);
+  await expect(page.getByRole("heading", { name: "This invitation is unavailable." })).toBeVisible();
+  expect((await page.request.get("/api/session")).status()).toBe(200);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 
-  // An address that already has an account gets the same step, so it discloses nothing.
+  // An address that already has an account gets the same step, so it discloses nothing to a signed-out visitor.
+  await page.context().clearCookies();
   await page.goto("/sign-up");
   await page.getByLabel("Name", { exact: true }).fill("Platform test account");
   await createAccount(address);
+});
+
+test("only the browser that signed up continues to Join, and only once", async ({ page: owner, browser }) => {
+  test.setTimeout(120_000);
+  const phoneContext = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  const otherContext = await browser.newContext({ viewport: { width: 320, height: 700 }, isMobile: true, hasTouch: true });
+  try {
+    await signUp(owner, "continue-owner@example.test");
+    const community = await createCommunityWithApi(owner, "Continuation Porch", "Porch owner");
+    const sameEmail = "continue-same-phone@example.test";
+    const otherEmail = "continue-other-device@example.test";
+    const sameInvitation = new URL(await inviteWithApi(owner, community.id, sameEmail)).pathname;
+    const otherInvitation = new URL(await inviteWithApi(owner, community.id, otherEmail)).pathname;
+    const seat = "A seat at Continuation Porch.";
+
+    // The sign-up tab stays open while the mail app opens the link in another tab of the same browser.
+    const staleTab = await phoneContext.newPage();
+    await createAccountWithForm(staleTab, sameEmail, sameInvitation);
+    const link = await emailLink(staleTab, sameEmail, "Verify your Folkstead email");
+    const mailTab = await phoneContext.newPage();
+    await mailTab.goto(link);
+    await expect(mailTab).toHaveURL((url) => url.pathname === sameInvitation);
+    await expect(mailTab.getByRole("heading", { name: seat })).toBeVisible();
+    await expect(mailTab.getByRole("button", { name: "Join community" })).toBeVisible();
+    expect(await mailTab.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    await staleTab.getByRole("button", { name: "Resend verification email" }).click();
+    await expect(staleTab).toHaveURL((url) => url.pathname === sameInvitation);
+    await expect(staleTab.getByRole("heading", { name: seat })).toBeVisible();
+
+    await phoneContext.clearCookies();
+    await mailTab.goto(link);
+    await expect(mailTab.getByRole("heading", { name: "Your people are here." })).toBeVisible();
+    expect((await mailTab.request.get("/api/session")).status()).toBe(401);
+
+    // Opened somewhere else, the link verifies the address and asks for one sign-in.
+    const signUpTab = await phoneContext.newPage();
+    await createAccountWithForm(signUpTab, otherEmail, otherInvitation);
+    const elsewhere = await otherContext.newPage();
+    await elsewhere.goto(await emailLink(signUpTab, otherEmail, "Verify your Folkstead email"));
+    await expect(elsewhere).toHaveURL((url) => url.pathname === "/sign-in" && url.searchParams.get("next") === otherInvitation);
+    expect((await elsewhere.request.get("/api/session")).status()).toBe(401);
+    expect((await signUpTab.request.get("/api/session")).status()).toBe(401);
+    await signIn(elsewhere, otherEmail);
+    await expect(elsewhere.getByRole("heading", { name: seat })).toBeVisible();
+    expect(await elsewhere.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  } finally {
+    await Promise.all([phoneContext.close(), otherContext.close()]);
+  }
 });

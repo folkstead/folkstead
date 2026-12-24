@@ -17,7 +17,7 @@ export const helpTopics: readonly HelpTopic[] = [
         id: "how-do-i-join-a-community",
         question: "How do I join a community?",
         answer: <>
-          <p>Open your invitation. Sign in with the email address the invitation is for, or create an account with that address and verify it. Choose your display name, read the guidelines and, if you agree, check the box and select <strong>Join community</strong>. If the link doesn’t open, <Link to="." activeOptions={{ includeHash: true }} hash="why-is-my-invitation-unavailable">check your invitation</Link>.</p>
+          <p>Open your invitation. Sign in with the email address the invitation is for, or create an account with that address and verify it. Open the verification link in the browser you signed up in and you come straight back to the invitation, signed in; on another device or browser, sign in first. Choose your display name, read the guidelines and, if you agree, check the box and select <strong>Join community</strong>. If the link doesn’t open, <Link to="." activeOptions={{ includeHash: true }} hash="why-is-my-invitation-unavailable">check your invitation</Link>.</p>
         </>,
       },
       {

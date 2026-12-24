@@ -13,6 +13,7 @@ import { findActivePlatformAccount, isPlaceholderEmail } from "#platform/api";
 import type { MailService } from "#platform/api";
 import { signInMethods } from "./sign-in-methods.js";
 import { communityPasswordRecovery } from "./community-password-reset.js";
+import { signupContinuation } from "./signup-continuation.js";
 import { ageConfirmationError } from "../../../../libs/contracts/src/legal.js";
 
 export const cloudflareClientAddressHeader = "cf-connecting-ip";
@@ -28,6 +29,7 @@ export function createAuth(
 ) {
   const accountStatus = (id: string) => db.select({ status: user.status }).from(user).where(eq(user.id, id)).get()?.status;
   const localPasskeyOrigin = demoPasskeyOrigin(config);
+  const continuation = signupContinuation(db);
 
   return betterAuth({
     appName: "Folkstead",
@@ -46,6 +48,7 @@ export function createAuth(
     plugins: [
       signInMethods(db, config, mail),
       communityPasswordRecovery(db),
+      continuation.plugin,
       passkey({
         rpID: new URL(localPasskeyOrigin ?? config.origin).hostname,
         authenticatorSelection: { residentKey: "required", userVerification: "required" },
@@ -121,6 +124,11 @@ export function createAuth(
     },
     emailVerification: {
       sendOnSignUp: false,
+      // Not autoSignInAfterVerification: see signup-continuation.ts.
+      afterEmailVerification(account, request) {
+        continuation.verified(account.id, request);
+        return Promise.resolve();
+      },
       async sendVerificationEmail({ user: account, url }) {
         if (isPlaceholderEmail(account.email) || accountStatus(account.id) === "staged") return;
         try {

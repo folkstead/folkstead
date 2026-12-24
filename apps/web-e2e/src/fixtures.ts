@@ -76,8 +76,8 @@ export async function signUp(page: Page, email: string, next?: string, { setup =
   await page.goto(next ?? "/communities");
 }
 
-/** Signs up through the sign-up form and verification email, ending on a submitted sign-in form. */
-export async function signUpWithForm(page: Page, email: string, next?: string) {
+/** Fills and submits the sign-up form, ending on the inbox step. */
+export async function createAccountWithForm(page: Page, email: string, next?: string) {
   const ending = next ? "?next=" + encodeURIComponent(next) : "";
   await page.goto("/sign-up" + ending);
   await page.getByLabel("Name", { exact: true }).fill("Platform test account");
@@ -86,7 +86,19 @@ export async function signUpWithForm(page: Page, email: string, next?: string) {
   await page.getByRole("checkbox", { name: "I’m 18 or older" }).check();
   await page.getByRole("button", { name: "Create account" }).click();
   await expect(page.getByText("Open the link we sent to finish, on this phone if you can.")).toBeVisible();
+}
+
+/**
+ * Signs up through the sign-up form and verification email. An invitation signup arrives signed in at the invitation;
+ * any other ends on a submitted sign-in form.
+ */
+export async function signUpWithForm(page: Page, email: string, next?: string) {
+  await createAccountWithForm(page, email, next);
   await page.goto(await emailLink(page, email, "Verify your Folkstead email"));
+  if (next?.startsWith("/invitations/")) {
+    await expect(page).toHaveURL((url) => url.pathname === next);
+    return;
+  }
   await expect(page.getByRole("heading", { name: "Your people are here." })).toBeVisible();
   await signIn(page, email);
 }

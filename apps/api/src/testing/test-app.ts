@@ -25,6 +25,7 @@ interface RequestOptions {
   body?: BodyInit;
   headers?: HeadersInit;
   signal?: AbortSignal;
+  redirect?: RequestInit["redirect"];
 }
 
 export async function openTestApp(options: { demo?: boolean; local?: boolean; push?: PushProvider; nativeOrigins?: readonly string[]; staffEmails?: readonly string[]; attendanceNoticeDelayMs?: number } = {}) {
@@ -57,6 +58,7 @@ export async function openTestApp(options: { demo?: boolean; local?: boolean; pu
     if (options.json) headers.set("content-type", "application/json");
     const init: RequestInit = { method: options.method ?? (options.json || options.body ? "POST" : "GET"), headers };
     if (options.signal) init.signal = options.signal;
+    if (options.redirect) init.redirect = options.redirect;
     if (options.json) init.body = JSON.stringify(options.json);
     else if (options.body) init.body = options.body;
     return fetch(url + path, init);
