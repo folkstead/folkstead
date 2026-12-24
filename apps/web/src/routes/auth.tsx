@@ -259,12 +259,14 @@ export function AuthPage({ mode, next, token, communityToken }: AuthPageProps) {
           {(invalidReset || (mode !== "signin" && status.message)) && <InlineError>{invalidReset
             ? communityReset ? communityResetUnavailable : "This reset link is invalid or expired. Request a new one."
             : status.message}</InlineError>}
-          {notice && <Notice label="Check your email" role="status">{notice}</Notice>}
+          {notice && !signupComplete && <Notice label="Check your email" role="status">{notice}</Notice>}
           {unverifiedEmail && (
             <Button type="button" variant="secondary" disabled={pending} pending={pending && resending}
               onClick={() => resend(unverifiedEmail)}>Resend verification email</Button>
           )}
           {signupComplete && <Button type="button" variant="quiet" disabled={pending} onClick={correctAddress}>Wrong address?</Button>}
+          {/* Below the buttons, so a resend never moves them. */}
+          {notice && signupComplete && <Notice label="Email sent" role="status">{notice}</Notice>}
           <div className="auth-links">
             {mode === "signup" && fromInvitation && !signupComplete
               ? <p>Already have an account? <Link to="/sign-in" search={nextSearch}>Sign in</Link></p>

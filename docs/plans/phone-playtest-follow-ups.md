@@ -202,24 +202,24 @@ Rules:
 
 ### Slice 6 · Make the inbox step clear (J2)
 
-- **Status:** in progress
-- **Merge:** after testing
+- **Status:** merged in #479
+- **Merge:** on green
 
-Picked for a build from merged Plan PR https://github.com/folkstead/folkstead/pull/452 (8e71ee25700ca61934ab89ef47e9a7ca6ee45f87) on 2026-12-21.
+After signup, **Check Your Email** shows the entered address, the instruction
+to open the link, **Resend verification email** and **Wrong address?**.
+Verification and invitation emails explain themselves before the link.
 
-**Outcome** People can find, retry or correct their verification request.
+Rules:
 
-**Changes for members** Show the entered address, “Open the link we sent to
-finish, on this phone if you can.”, **Resend verification email** and **Wrong
-address?** back to registration with the invitation preserved.
-
-Give verification and invitation emails a short explanation and a URL on its
-own line. Update mail fixtures and helpers that parse the entire body as a
-URL. Keep responses neutral about account existence and memberships.
-
-**Verify** Extend `auth.journey.spec.tsx` and `first-community`. Follow both
-emails through the test inbox, change the address and retry a failed resend.
-Check generic recovery and duplicate sign-up responses.
+- Say a verification email was sent only after a send succeeds. A failed send
+  keeps the address and the retry, with the error inline.
+- **Wrong address?** stays on the same registration address, so an invitation
+  return is preserved. Keep the name and email for correction and ask for the
+  password and age confirmation again.
+- A duplicate signup gets the same step as a new one.
+- A mail with a link states the link alone on its own line. Read it from that
+  line, never by parsing the whole body. Password recovery mail is the link
+  alone.
 
 ### Slice 7 · Continue to Join after verification (J2)
 

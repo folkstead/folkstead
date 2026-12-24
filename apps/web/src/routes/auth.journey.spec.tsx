@@ -82,7 +82,7 @@ it("keeps the invitation destination when verification mail fails and signup nee
   const resend = button("Resend verification email");
   expect(resend?.disabled).toBe(false);
   await interact(() => resend?.click());
-  expect(container.querySelector('[role="status"]')?.textContent).toMatch(/check your email/i);
+  expect(container.querySelector('[role="status"]')?.textContent).toContain("We sent another verification email.");
   expect(signup).toHaveBeenCalledTimes(1);
   expect(verification).toHaveBeenLastCalledWith({
     email: "north@example.test",
