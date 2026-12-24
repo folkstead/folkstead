@@ -7,7 +7,7 @@ import type { ActivityIdea } from "@folkstead/contracts/activity-idea";
 import {
   arrivalNoteMaxLength, createMeetupSchema, durationSchema, meetupDetailSchema, meetupModeSchema, meetupSeriesEditPreviewSchema, meetupSeriesEditSchema,
   meetupSeriesProposalPreviewSchema, meetupSeriesProposalSchema,
-  meetupTimeOptions, meetupWallTime, updateMeetupSchema,
+  meetupMonthlyPositions, meetupTimeOptions, meetupWallTime, updateMeetupSchema,
 } from "@folkstead/contracts/meetup";
 import type {
   CreateMeetup, MeetupDetail, MeetupSeriesEdit, MeetupSeriesEditPreview, MeetupSeriesProposal, MeetupSeriesProposalPreview,
@@ -22,6 +22,7 @@ import {
 } from "#platform/web";
 import { SuggestedTimeCards, useWindowFit, WholeMeetup, windowSummary } from "#usual-times/web";
 import { DurationField, joinStart, SheetRow, splitStart } from "./form-parts";
+import { monthlyRuleLabel } from "./meetup-labels";
 import { MeetupStatus, MeetupTime, modeLabels, nextMeetupTime, plannedTime } from "./meetup-time";
 import { meetupPath, useMeetupResource, useMeetupWrite } from "./resource";
 import { resolvedOffset, timeProblem, WhichTimeField } from "./time-choice";
@@ -39,7 +40,7 @@ type Draft = Omit<CreateMeetup, "localStart" | "durationMinutes" | "utcOffsetMin
 };
 
 type Repeat = "none" | MeetupSeriesProposal["frequency"];
-const repeatLabels: Record<Repeat, string> = { none: "Does not repeat", daily: "Daily", weekly: "Weekly" };
+const repeatLabels: Record<Repeat, string> = { none: "Does not repeat", daily: "Daily", weekly: "Weekly", monthly: "Monthly" };
 const repeats = ["none", "daily", "weekly"] as const;
 // Only the choice itself says Both. The stored value and its name everywhere else stay Hybrid.
 const modeChoices = meetupModeSchema.options.map((value) => ({ value, label: value === "hybrid" ? "Both" : modeLabels[value] }));
@@ -115,6 +116,8 @@ export function MeetupForm({ community, latest, source, idea, refresh, refreshin
   const [following, setFollowing] = useState(false);
   const [endDraft, setEndDraft] = useState<string | null>();
   const [repeat, setRepeat] = useState<Repeat>("none");
+  /** Which monthly choice was made where a date is both the fourth and the last weekday. */
+  const [monthlyLast, setMonthlyLast] = useState(false);
   const [reviewed, setReviewed] = useState<{ input: MeetupSeriesEdit; impact: MeetupSeriesEditPreview }>();
   const [proposalReview, setProposalReview] = useState<{ input: MeetupSeriesProposal; schedule: MeetupSeriesProposalPreview }>();
   const [sheet, setSheet] = useState<"repeat" | "zone">();
@@ -154,6 +157,15 @@ export function MeetupForm({ community, latest, source, idea, refresh, refreshin
   const disabled = !canEdit || !!saved || pending;
   const unsaved = !saved && (pending || endChanged || standing || scheduleChanged(draft, base.draft) || arrivalNoteChanged(draft, base.draft) || draft.title !== base.draft.title || draft.description !== base.draft.description);
   const localStart = joinStart(draft);
+  const monthlyPositions = z.iso.date().safeParse(draft.date).success ? meetupMonthlyPositions(draft.date) : [];
+  const monthlyPosition = monthlyLast && monthlyPositions.includes(-1) ? -1 : monthlyPositions[0];
+  const weekday = new Date(draft.date + "T00:00Z").getUTCDay();
+  const monthlyLabel = monthlyPosition === undefined ? repeatLabels.monthly : monthlyRuleLabel(weekday, monthlyPosition);
+  const repeatLabel = repeat === "monthly" ? monthlyLabel : repeatLabels[repeat];
+  const repeatChoices = [
+    ...repeats.map((frequency) => ({ frequency, position: undefined, label: repeatLabels[frequency] })),
+    ...monthlyPositions.map((position) => ({ frequency: "monthly" as const, position, label: monthlyRuleLabel(weekday, position) })),
+  ];
   const timeOptions = useMemo(() => meetupTimeOptions(localStart, draft.planningZone), [localStart, draft.planningZone]);
   const selectedOffset = resolvedOffset(timeOptions, draft.utcOffsetMinutes);
   const fieldError = (name: string) => action.status.fields[name]?.[0] ?? preview.status.fields[name]?.[0];
@@ -253,13 +265,18 @@ export function MeetupForm({ community, latest, source, idea, refresh, refreshin
       arrivalNote: schedule.mode === "online" ? "" : schedule.arrivalNote,
     };
     const { proposing, result } = standing
-      ? { proposing: true as const, result: meetupSeriesProposalSchema.safeParse({ ...input, frequency: repeat, endDate }) }
+      ? { proposing: true as const, result: meetupSeriesProposalSchema.safeParse({
+        ...input, frequency: repeat, endDate, ...(repeat === "monthly" && monthlyPosition !== undefined ? { monthlyPosition } : {}),
+      }) }
       : { proposing: false as const, result: editing
         ? updateMeetupSchema.safeParse({ ...input, expectedVersion: base.version }) : createMeetupSchema.safeParse(input) };
     if (!result.success || Object.keys(timeFields).length) {
       const schemaFields: Record<string, string[]> = result.success ? {} : { ...z.flattenError(result.error).fieldErrors };
       // The empty half already says what is missing.
-      if (incomplete) delete schemaFields.localStart;
+      if (incomplete) {
+        delete schemaFields.localStart;
+        delete schemaFields.monthlyPosition;
+      }
       action.setStatus({ message: "Check the highlighted fields.", fields: { ...schemaFields, ...timeFields } });
       return;
     }
@@ -386,7 +403,7 @@ export function MeetupForm({ community, latest, source, idea, refresh, refreshin
               onChange={(durationMinutes) => change({ durationMinutes })} />
             <WholeMeetup fit={fit} hint={plannedAt ? "Enter 1 to 1,440 minutes." : summaryHint} />
             <div className="panel meetup-rows">
-              {offerRepeat && <SheetRow label="Repeat" value={repeatLabels[repeat]} error={fieldError("frequency")} disabled={disabled}
+              {offerRepeat && <SheetRow label="Repeat" value={repeatLabel} error={fieldError("frequency") ?? fieldError("monthlyPosition")} disabled={disabled}
                 sheetId={repeatSheetId} open={sheet === "repeat"} controlRef={repeatRow} onOpen={() => setSheet("repeat")} />}
               <SheetRow label="Time zone" value={[timeZoneCity(draft.planningZone), timeZoneNote(draft.planningZone, community.timeZone)].filter(Boolean).join(", ")}
                 error={fieldError("planningZone")} disabled={disabled || editFollowing} sheetId={zoneSheetId} open={sheet === "zone"}
@@ -440,7 +457,7 @@ export function MeetupForm({ community, latest, source, idea, refresh, refreshin
           <InlineError>{action.status.message || preview.status.message}</InlineError>
           {action.uncertain && <p className="hint">The save may have gone through. Try the same save again to check.</p>}
           <div className="meetup-tray-row">
-            <p id={summaryId} className="meetup-tray-summary">{planned ? <><strong>{standing ? `${repeatLabels[repeat]} from ${planned.day}` : planned.day}</strong>{" "}<span className="meta">{planned.time} · {modeLabels[draft.mode]}</span></>
+            <p id={summaryId} className="meetup-tray-summary">{planned ? <><strong>{standing ? `${repeatLabel} from ${planned.day}` : planned.day}</strong>{" "}<span className="meta">{planned.time} · {modeLabels[draft.mode]}</span></>
               : <span className="hint">{summaryHint}</span>}
               {fit.state.status !== "idle" && <span className="meta meetup-tray-fit">
                 {fit.data ? windowSummary(fit.data) : fit.state.status === "error" ? "Availability unavailable" : null}
@@ -463,13 +480,15 @@ export function MeetupForm({ community, latest, source, idea, refresh, refreshin
       </form>
       {/* Outside the form, so nothing in them submits it. */}
       {sheet === "repeat" && <Sheet title="Repeat" id={repeatSheetId} opener={repeatRow} onClose={() => setSheet(undefined)}>
-        <ul className="sheet-rows">{repeats.map((frequency) => <li key={frequency}>
-          <button type="button" aria-pressed={repeat === frequency} onClick={() => {
+        <ul className="sheet-rows">{repeatChoices.map(({ frequency, position, label }) => <li key={label}>
+          <button type="button" aria-pressed={repeat === frequency && (position === undefined || position === monthlyPosition)} onClick={() => {
             clearImpact();
             setRepeat(frequency);
+            if (position !== undefined) setMonthlyLast(position === -1);
             setSheet(undefined);
-          }}>{repeatLabels[frequency]}</button>
+          }}>{label}</button>
         </li>)}</ul>
+        {!monthlyPositions.length && <p className="hint">Add a date to repeat monthly.</p>}
       </Sheet>}
       {sheet === "zone" && <TimeZoneSheet value={draft.planningZone} communityZone={community.timeZone} savedZone={base.draft.planningZone} id={zoneSheetId} opener={zoneRow}
         onClose={() => setSheet(undefined)} onChoose={(chosen) => {

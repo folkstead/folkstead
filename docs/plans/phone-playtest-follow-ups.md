@@ -414,7 +414,7 @@ Rules:
 - **Status:** in progress
 - **Depends on:** Slice 14
 - **Parity:** M9
-- **Merge:** after testing
+- **Merge:** on green
 
 Picked for a build from merged Plan PR https://github.com/folkstead/folkstead/pull/452 (8e71ee25700ca61934ab89ef47e9a7ca6ee45f87) on 2026-12-21.
 

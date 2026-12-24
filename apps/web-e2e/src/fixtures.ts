@@ -445,7 +445,7 @@ export async function chooseZone(page: Page, city: string) {
 }
 
 /** Chooses how often a new Meetup repeats, in its sheet. */
-export async function chooseRepeat(page: Page, label: "Does not repeat" | "Daily" | "Weekly") {
+export async function chooseRepeat(page: Page, label: "Does not repeat" | "Daily" | "Weekly" | `Monthly on the ${string}`) {
   const row = page.getByRole("button", { name: /^Repeat / });
   await row.click();
   const sheet = page.getByRole("dialog", { name: "Repeat", exact: true });

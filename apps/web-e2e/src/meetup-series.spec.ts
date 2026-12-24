@@ -344,3 +344,96 @@ test("organizers review one date and following edits with replies and cancellati
     await memberContext.close();
   }
 });
+
+test("proposes a monthly series on the third Thursday, moves following dates and cancels them", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 800 });
+  await signUp(page, "monthly-organizer@example.test");
+  const community = await createCommunityWithApi(page, "Monthly table", "Table organizer");
+  const path = `/c/${community.slug}/meetups`;
+  const title = "Third Thursday supper";
+  // The third Thursday of a future February, so March moves the clock within the preview.
+  const february = new Date(Date.UTC(new Date().getUTCFullYear() + 1, 1, 1));
+  february.setUTCDate(1 + (4 - february.getUTCDay() + 7) % 7 + 14);
+  const date = february.toISOString().slice(0, 10);
+
+  await page.goto(path + "/new");
+  await page.getByRole("button", { name: /^Repeat / }).click();
+  const sheet = page.getByRole("dialog", { name: "Repeat", exact: true });
+  await expect(sheet.getByText("Add a date to repeat monthly.", { exact: true })).toBeVisible();
+  await expect(sheet.getByRole("button", { name: /^Monthly/ })).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await page.getByLabel("Title", { exact: true }).fill(title);
+  await chooseZone(page, "Los Angeles");
+  await page.getByLabel("Location", { exact: true }).fill("Juniper Ridge hall");
+  // A fourth Thursday that is also the last offers both rules; a fifth offers only last.
+  await fillStart(page, "2030-02-28T18:00");
+  await page.getByRole("button", { name: /^Repeat / }).click();
+  await expect(sheet.getByRole("button", { name: /^Monthly/ })).toHaveText(["Monthly on the fourth Thursday", "Monthly on the last Thursday"]);
+  await page.keyboard.press("Escape");
+  await fillStart(page, "2030-05-30T18:00");
+  await page.getByRole("button", { name: /^Repeat / }).click();
+  await expect(sheet.getByRole("button", { name: /^Monthly/ })).toHaveText(["Monthly on the last Thursday"]);
+  await page.keyboard.press("Escape");
+
+  await fillStart(page, date + "T18:00");
+  await chooseRepeat(page, "Monthly on the third Thursday");
+  await page.getByRole("button", { name: "Review dates", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Review Meetup Dates", exact: true })).toBeFocused();
+  await expect(page.getByText(/^Monthly on the third Thursday at .+ · Los Angeles time$/)).toBeVisible();
+  const upcoming = page.getByRole("list", { name: "Upcoming dates" }).getByRole("listitem");
+  await expect(upcoming.nth(0)).toContainText("PST");
+  await expect(upcoming.nth(1)).toContainText("PDT");
+  const reviewed = await upcoming.count();
+  const days = await upcoming.locator("strong").allTextContents();
+  for (const width of [320, 390]) {
+    await page.setViewportSize({ width, height: 800 });
+    expect(await page.locator("body").evaluate((body) => body.scrollWidth)).toBeLessThanOrEqual(width);
+  }
+  await page.getByRole("button", { name: "Propose monthly meetups", exact: true }).click();
+  await expect(page).toHaveURL(/\/meetups\/[0-9a-f-]{36}$/);
+  const firstUrl = page.url();
+
+  await page.getByRole("link", { name: "View series dates" }).click();
+  const links = page.getByRole("region", { name: "Series dates" }).getByRole("link", { name: new RegExp(title) });
+  await expect(links).toHaveCount(reviewed);
+  for (const [index, day] of days.entries()) {
+    const [, month, number] = /(\w{3}) (\d+),/.exec(day) ?? [];
+    await expect(links.nth(index)).toHaveAccessibleName(new RegExp(`${month} ${number}\\b`));
+  }
+  await links.nth(1).click();
+  await page.getByRole("button", { name: "Yes", exact: true }).click();
+  await expect(page.getByText("You’re going", { exact: true })).toBeVisible();
+  const secondUrl = page.url();
+
+  // One date moves alone, and the rule stays.
+  await pickAction(page, "Edit meetup");
+  await page.getByLabel("Location", { exact: true }).fill("Back room");
+  await page.getByRole("button", { name: "Review changes" }).click();
+  await expect(page.getByText(/Following dates will repeat/)).toHaveCount(0);
+  await page.getByRole("button", { name: "Apply changes" }).click();
+  await expect(page).toHaveURL(secondUrl);
+  await expect(page.getByText("Back room", { exact: true }).first()).toBeVisible();
+
+  // Moving this and following dates a week later changes the rule, and the review names it.
+  await pickAction(page, "Edit meetup");
+  await page.getByRole("radio", { name: "This and following meetups" }).check();
+  const current = await page.getByLabel("Date", { exact: true }).inputValue();
+  const later = new Date(new Date(current + "T00:00Z").getTime() + 7 * 86_400_000).toISOString().slice(0, 10);
+  await page.getByLabel("Date", { exact: true }).fill(later);
+  await page.getByRole("button", { name: "Review changes" }).click();
+  await expect(page.getByText("Following dates will repeat monthly on the fourth Thursday.", { exact: true })).toBeVisible();
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect(await page.locator("body").evaluate((body) => body.scrollWidth)).toBeLessThanOrEqual(390);
+  await page.getByRole("button", { name: "Apply changes" }).click();
+  await expect(page).toHaveURL(secondUrl);
+
+  await pickAction(page, "Cancel meetup");
+  await page.getByRole("radio", { name: "This and following meetups", exact: true }).check();
+  await page.getByRole("button", { name: "Cancel dates and stop repeating", exact: true }).click();
+  await expect(page.locator(".masthead").getByText("Cancelled", { exact: true })).toBeVisible();
+  await page.goto(firstUrl);
+  await expect(page.locator(".masthead").getByText("Proposed", { exact: true })).toBeVisible();
+  await page.getByRole("link", { name: "View series dates" }).click();
+  await page.reload();
+  await expect(links.nth(1).locator('.chip[data-tone="danger"]')).toHaveText("Cancelled");
+});
