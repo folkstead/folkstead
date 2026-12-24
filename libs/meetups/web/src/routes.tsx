@@ -1,6 +1,7 @@
 import { createRoute, notFound, redirect, useRouter } from "@tanstack/react-router";
 import type { ErrorComponentProps } from "@tanstack/react-router";
 import { useCallback, useEffect, useRef } from "react";
+import { z } from "zod";
 import { hasFeature } from "@folkstead/contracts/features";
 import { accountStorageKey, areaPages, idSearch, onDemand, RouteFailure } from "#platform/web";
 import type { CommunityParent, OnDemand, OwnRouter } from "#platform/web";
@@ -205,8 +206,10 @@ export function meetupRoutes(community: CommunityParent, messageAction?: OnDeman
     getParentRoute: () => community,
     path: "/meetups/$meetupId/edit",
     // A time a member suggested, to start the form from. Nothing is saved until the organizer saves.
-    validateSearch: (search: Record<string, unknown>): { start?: string } =>
-      typeof search.start === "string" && !Number.isNaN(Date.parse(search.start)) ? { start: search.start } : {},
+    validateSearch: (search: Record<string, unknown>): { start?: string } => {
+      const start = z.iso.datetime().safeParse(search.start);
+      return start.success ? { start: start.data } : {};
+    },
     loader: async ({ context, params, abortController }) =>
       (await areaPages(context.community, "meetups", meetupsPages)).loadMeetup(context.community.id, params.meetupId, abortController.signal),
     component: function Edit() {

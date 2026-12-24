@@ -87,7 +87,7 @@ export const helpTopics: readonly HelpTopic[] = [
         id: "can-i-suggest-another-time",
         question: "Can I suggest another time for a meetup?",
         answer: <>
-          <p>Open the upcoming meetup and choose <strong>Suggest another time</strong>, with or without a reply. Enter a date and start, then choose <strong>Send suggestion</strong>. The organizer sees your name, the date and the start. It doesn’t change your reply or the meetup. In a small group, the organizer may be able to guess your answer from the reply and reason totals. You can edit or withdraw your suggestion on the meetup. It ends if the meetup is rescheduled or cancelled.</p>
+          <p>Open the upcoming meetup and choose <strong>Suggest another time</strong>, with or without a reply. Enter a date and start, then choose <strong>Send suggestion</strong>. The organizer sees your name, the date and the start. It doesn’t change your reply or the meetup. In a small group, the organizer may be able to guess your answer from the reply and reason totals. You can edit or withdraw your suggestion on the meetup. It ends if the meetup is cancelled, or if its time, time zone, length, attendance mode, location or meeting link changes.</p>
         </>,
       },
       {

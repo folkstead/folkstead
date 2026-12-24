@@ -100,24 +100,28 @@ for (const [name, viewport] of [["320px", { width: 320, height: 700 }], ["390px"
       const member = await memberContext.newPage();
       const errors: string[] = [];
       for (const current of [page, member]) current.on("pageerror", (error) => errors.push(error.message));
+      // Unbroken names and a title that must wrap on a phone.
+      const ownerName = "Wilhelmina".repeat(5);
+      const memberName = "Montgomery".repeat(5);
+      const title = "Seedswap".repeat(10);
       const memberEmail = `suggest-member-${name}@example.test`;
       await signUp(page, `suggest-owner-${name}@example.test`);
-      await createCommunity(page, "Suggestion Garden " + name, "Garden owner");
+      await createCommunity(page, "Suggestion Garden " + name, ownerName);
       const invitation = await invite(page, memberEmail);
       await page.getByRole("link", { name: "Meetups", exact: true }).click();
       await page.getByRole("link", { name: "Propose a meetup", exact: true }).click();
-      await page.getByLabel("Title", { exact: true }).fill("Seed swap");
+      await page.getByLabel("Title", { exact: true }).fill(title);
       await fillStart(page, "2040-03-10T10:00");
       await chooseZone(page, "UTC");
       await page.getByLabel("Location", { exact: true }).fill("Library");
       await page.getByRole("button", { name: "Propose meetup", exact: true }).click();
-      await expect(page.getByRole("heading", { name: "Seed swap", exact: true })).toBeVisible();
+      await expect(page.getByRole("heading", { name: title, exact: true })).toBeVisible();
       const detailPath = new URL(page.url()).pathname;
-      const inbox = page.getByRole("region", { name: "Time suggestions", exact: true });
+      const inbox = page.getByRole("region", { name: "Time Suggestions", exact: true });
       await expect(inbox.getByText("No suggestions yet.", { exact: true })).toBeVisible();
 
       await signUp(member, memberEmail, new URL(invitation).pathname);
-      await join(member, "Suggestion Garden " + name, "Garden member");
+      await join(member, "Suggestion Garden " + name, memberName);
       await member.goto(detailPath);
       const reply = member.getByRole("region", { name: "Your reply", exact: true });
       await reply.getByRole("button", { name: "No", exact: true }).click();
@@ -128,29 +132,43 @@ for (const [name, viewport] of [["320px", { width: 320, height: 700 }], ["390px"
       await expect(inbox.getByText("No suggestions yet.", { exact: true })).toBeVisible();
 
       await member.getByRole("button", { name: "Suggest another time", exact: true }).click();
-      await expect(member.getByText("In a small group, Garden owner may be able to guess your answer from the reply and reason totals.", { exact: true })).toBeVisible();
+      await expect(member.getByText(`In a small group, ${ownerName} may be able to guess your answer from the reply and reason totals.`, { exact: true })).toBeVisible();
+      await expect(member.getByRole("heading", { name: "Suggest Another Time", exact: true })).toBeFocused();
       await fillStart(member, "2040-03-11T14:00");
       expect(await overflows(member)).toBe(false);
       await member.getByRole("button", { name: "Send suggestion", exact: true }).click();
-      const own = member.getByRole("region", { name: "Another time", exact: true });
+      const own = member.getByRole("region", { name: "Your Suggestion", exact: true });
       await expect(own.getByRole("button", { name: "Edit suggestion", exact: true })).toBeFocused();
       expect(await overflows(member)).toBe(false);
 
       await page.reload();
-      await expect(inbox.getByRole("heading", { name: "Garden member", exact: true })).toBeVisible();
+      await expect(inbox.getByRole("heading", { name: memberName, exact: true })).toBeVisible();
       expect(await overflows(page)).toBe(false);
-      await inbox.getByRole("link", { name: "Change the time to Garden member’s suggestion", exact: true }).click();
+      await inbox.getByRole("link", { name: `Change the time to ${memberName}’s suggestion`, exact: true }).click();
       await expect(page.getByRole("heading", { name: "Edit Meetup", exact: true, level: 1 })).toBeAttached();
       await expect(page.getByLabel("Date", { exact: true })).toHaveValue("2040-03-11");
       await expect(page.getByLabel("Starts", { exact: true })).toHaveValue("14:00");
       expect(await overflows(page)).toBe(false);
       // Opening the form saved nothing.
       await page.goto(detailPath);
-      await expect(inbox.getByRole("heading", { name: "Garden member", exact: true })).toBeVisible();
+      await expect(inbox.getByRole("heading", { name: memberName, exact: true })).toBeVisible();
 
       await own.getByRole("button", { name: "Withdraw suggestion", exact: true }).click();
+      expect(await member.getByRole("dialog").evaluate((node) => node.scrollWidth > node.clientWidth)).toBe(false);
       await member.getByRole("dialog").getByRole("button", { name: "Withdraw suggestion", exact: true }).click();
-      await expect(own.getByRole("button", { name: "Suggest another time", exact: true })).toBeVisible();
+      const another = member.getByRole("region", { name: "Another Time", exact: true });
+      await expect(another.getByRole("button", { name: "Suggest another time", exact: true })).toBeFocused();
+      // A Maybe says so in Your Reply, and the offer comes into view above the reply tray.
+      await reply.getByRole("button", { name: "Change", exact: true }).click();
+      await member.getByRole("dialog").getByRole("button", { name: "Maybe", exact: true }).click();
+      await reply.getByRole("button", { name: reasonLabel, exact: true }).click();
+      const prompt = another.getByText("Offer a time that works for you.", { exact: true });
+      await expect(prompt).toBeInViewport();
+      await expect.poll(() => prompt.evaluate((node) => {
+        const box = node.getBoundingClientRect();
+        return node.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2));
+      })).toBe(true);
+      expect(await overflows(member)).toBe(false);
       await page.reload();
       await expect(inbox.getByText("No suggestions yet.", { exact: true })).toBeVisible();
       expect(errors).toEqual([]);

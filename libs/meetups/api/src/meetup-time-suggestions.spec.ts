@@ -10,6 +10,7 @@ import { openFeatureTestApp } from "#platform/api-testing";
 import type { FeatureTestApp } from "#platform/api-testing";
 import { membership } from "#platform/api/schema";
 import { accountUsualTimes } from "#usual-times/api";
+import { meetupMemberLifecycle } from "./meetup-member-lifecycle.js";
 import { MeetupsModule } from "./meetups.module.js";
 import { quietMeetupChat } from "./quiet-meetup-chat.js";
 import { meetup, meetupTimeSuggestion } from "./schema.js";
@@ -427,4 +428,27 @@ it("supports projected series dates and rolls back materialization on rejected s
   expect((await details(path() + "/" + materializedId, "host")).timeSuggestions).toEqual({
     role: "organizer", suggestions: [{ authorDisplayName: "alice", startAt: "2040-06-23T14:00:00.000Z" }],
   });
+});
+
+it.each(["left", "removed"] as const)("deletes a member's suggestions and those sent to them when they are %s", async (event) => {
+  const stored = (id: string) => app.db.select({ memberId: meetupTimeSuggestion.memberId }).from(meetupTimeSuggestion)
+    .where(eq(meetupTimeSuggestion.meetupId, id)).all().map((row) => row.memberId).sort();
+  const hosted = await propose();
+  const elsewhere = await propose(schedule, path(otherId));
+  for (const [url, person] of [[hosted.url, "alice"], [hosted.url, "bob"], [elsewhere.url, "alice"]] as const) {
+    expect((await suggest(url, person)).status).toBe(200);
+  }
+  const lifecycle = (person: Person) => app.db.transaction((tx) => {
+    meetupMemberLifecycle[event]?.(tx, { communityId, membershipId: member(person) });
+  });
+
+  // The author goes: only theirs in this community.
+  lifecycle("alice");
+  expect(stored(hosted.id)).toEqual([member("bob")]);
+  expect(stored(elsewhere.id)).toEqual([otherMembers.get("alice")]);
+
+  // The organizer goes: everything sent to them.
+  lifecycle("host");
+  expect(stored(hosted.id)).toEqual([]);
+  expect(stored(elsewhere.id)).toEqual([otherMembers.get("alice")]);
 });

@@ -5,13 +5,15 @@ import type { Community } from "@folkstead/contracts/community";
 import { meetupTimeOptions, meetupWallTime, saveMeetupTimeSuggestionSchema } from "@folkstead/contracts/meetup";
 import type { MeetupDetail, MeetupTimeSuggestion } from "@folkstead/contracts/meetup";
 import { Button, Field, InlineError, PageHeader, SectionHeading } from "@folkstead/ui/controls";
+import { Icon } from "@folkstead/ui/icons";
 import { Sheet } from "@folkstead/ui/sheet";
 import { Tray } from "@folkstead/ui/tray";
-import { localZone, NoticeContext, sameTimeZone, timeZoneCity, useNow, useUnsaved } from "#platform/web";
+import { localZone, NoticeContext, sameTimeZone, timeZoneCity, UpdateNotice, useNow, useUnsaved } from "#platform/web";
 import { joinStart, splitStart } from "./form-parts";
 import { formatMeetupStart, plannedTime } from "./meetup-time";
 import { useMeetupWrite } from "./resource";
-import { resolvedOffset, timeProblem, WhichTimeField } from "./time-choice";
+import type { useMeetupResource } from "./resource";
+import { chosenOffset, resolvedOffset, timeProblem, WhichTimeField } from "./time-choice";
 
 type Member = Extract<MeetupTimeSuggestion, { role: "member" }>;
 
@@ -29,15 +31,20 @@ type Shared = {
 const organizerName = (meetup: MeetupDetail) => meetup.organizerDisplayName ?? "The organizer";
 
 /** The private time suggestions of one Meetup: the organizer reads the volunteered ones, and a member manages their own. */
-export function TimeSuggestionPanel({ suggestions, slug, suggestButton, onSuggest, ...shared }: Shared & {
+export function TimeSuggestionPanel({ suggestions, slug, timeReason, suggestButton, onSuggest, onWithdrawn, ...shared }: Shared & {
   suggestions: MeetupTimeSuggestion;
   slug: string;
+  /** A Maybe said the time doesn’t work, which is never saved. */
+  timeReason: boolean;
   suggestButton: RefObject<HTMLButtonElement>;
   onSuggest: () => void;
+  onWithdrawn: () => void;
 }) {
-  if (suggestions.role === "member") return <OwnSuggestion own={suggestions} suggestButton={suggestButton} onSuggest={onSuggest} {...shared} />;
+  if (suggestions.role === "member") {
+    return <OwnSuggestion own={suggestions} timeReason={timeReason} suggestButton={suggestButton} onSuggest={onSuggest} onWithdrawn={onWithdrawn} {...shared} />;
+  }
   const { meetup } = shared;
-  return <section className="panel stack-tight time-suggestions" aria-label="Time suggestions">
+  return <section className="panel stack-tight time-suggestions" aria-label="Time Suggestions">
     <SectionHeading><h2>Time Suggestions</h2></SectionHeading>
     {suggestions.suggestions.length === 0 ? <p className="hint">No suggestions yet.</p> : <>
       <ul className="time-suggestion-list">{suggestions.suggestions.map((given, index) => <li key={index} className="stack-tight">
@@ -53,10 +60,19 @@ export function TimeSuggestionPanel({ suggestions, slug, suggestButton, onSugges
   </section>;
 }
 
-function OwnSuggestion({ own, meetup, path, refreshing, refresh, refreshError, denyAccess, onSaved, suggestButton, onSuggest }: Shared & {
-  own: Member; suggestButton: RefObject<HTMLButtonElement>; onSuggest: () => void;
+/** Under a saved Maybe. Choosing it only changes what the suggestion section says. */
+export function MaybeTimeReason({ pressed, onToggle }: { pressed: boolean; onToggle: () => void }) {
+  return <div className="reply-reasons">
+    <div className="reply-chips"><Button type="button" variant="secondary" aria-pressed={pressed} onClick={onToggle}>
+      {pressed && <Icon name="check" size={16} />}The time doesn’t work
+    </Button></div>
+    <p className="hint">This won’t save a reason with your Maybe.</p>
+  </div>;
+}
+
+function OwnSuggestion({ own, meetup, path, refreshing, refresh, refreshError, denyAccess, onSaved, timeReason, suggestButton, onSuggest, onWithdrawn }: Shared & {
+  own: Member; timeReason: boolean; suggestButton: RefObject<HTMLButtonElement>; onSuggest: () => void; onWithdrawn: () => void;
 }) {
-  const [timeReason, setTimeReason] = useState(false);
   const [withdrawing, setWithdrawing] = useState(false);
   const action = useMeetupWrite(denyAccess, refresh);
   const notice = useContext(NoticeContext);
@@ -81,16 +97,12 @@ function OwnSuggestion({ own, meetup, path, refreshing, refresh, refreshError, d
     void action.write(path + "/time-suggestion", "PUT", input, async (id) => {
       notice("Suggestion withdrawn.");
       await onSaved(id);
-      suggestButton.current?.focus();
+      onWithdrawn();
     }, refresh);
   }
 
-  return <section ref={prompt} className="stack-tight time-suggestions" aria-label="Another time" aria-busy={action.pending}>
+  return <section ref={prompt} className="stack-tight time-suggestions" aria-label={own.suggestion ? "Your Suggestion" : "Another Time"} aria-busy={action.pending}>
     <SectionHeading><h2>{own.suggestion ? "Your Suggestion" : "Another Time"}</h2></SectionHeading>
-    {answer === "maybe" && !own.suggestion && own.canWrite && <div className="stack-tight">
-      <div><Button type="button" variant="secondary" aria-pressed={timeReason} onClick={() => setTimeReason(!timeReason)}>The time doesn’t work</Button></div>
-      <p className="hint">This won’t save a reason with your Maybe.</p>
-    </div>}
     {own.suggestion ? <>
       <p className="item-title"><time dateTime={own.suggestion.startAt}>{formatMeetupStart(own.suggestion.startAt)}</time></p>
       {own.canWrite && <p className="hint">Only {organizer} can see your name with this time.</p>}
@@ -121,12 +133,14 @@ function OwnSuggestion({ own, meetup, path, refreshing, refresh, refreshError, d
 }
 
 /** The step a member writes a suggestion on. Nothing is sent until they choose to. */
-export function TimeSuggestionForm({ community, own, meetup, path, refreshing, refresh, refreshError, denyAccess, onSaved, onClose }: Shared & {
-  community: Community; own: Member; onClose: () => void;
+export function TimeSuggestionForm({ community, own, meetup, path, resource, refreshing, refresh, refreshError, denyAccess, onSaved, onClose }: Shared & {
+  community: Community; own: Member; resource: ReturnType<typeof useMeetupResource<MeetupDetail>>; onClose: () => void;
 }) {
   const [initial] = useState(() => splitStart(own.suggestion ? meetupWallTime(own.suggestion.startAt, meetup.planningZone) : ""));
   const [draft, setDraft] = useState(initial);
-  const [offset, setOffset] = useState<number | null>(null);
+  const [initialOffset] = useState(() => own.suggestion
+    ? chosenOffset(meetupTimeOptions(joinStart(initial), meetup.planningZone), own.suggestion.startAt) : null);
+  const [offset, setOffset] = useState(initialOffset);
   // What the member was looking at when they wrote the draft. A newer Meetup is pointed out before anything is sent.
   const [revision, setRevision] = useState(meetup.proposalRevision);
   const [fields, setFields] = useState<Record<string, string[]>>({});
@@ -139,7 +153,13 @@ export function TimeSuggestionForm({ community, own, meetup, path, refreshing, r
   const options = useMemo(() => meetupTimeOptions(localStart, meetup.planningZone), [localStart, meetup.planningZone]);
   const selected = resolvedOffset(options, offset);
   const changed = revision !== meetup.proposalRevision;
-  const dirty = draft.date !== initial.date || draft.time !== initial.time;
+  const dirty = draft.date !== initial.date || draft.time !== initial.time || offset !== initialOffset;
+  const top = useRef<HTMLDivElement>(null);
+  const title = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    title.current = top.current?.querySelector("h1") ?? null;
+    title.current?.focus({ preventScroll: true });
+  }, []);
   useUnsaved(dirty || action.uncertain, action.pending);
   const busy = action.pending || refreshing || !!refreshError;
   const organizer = organizerName(meetup);
@@ -188,8 +208,10 @@ export function TimeSuggestionForm({ community, own, meetup, path, refreshing, r
   }
 
   return <>
-    <PageHeader plain eyebrow={community.name} title={own.suggestion ? "Edit Suggestion" : "Suggest Another Time"}
-      back={{ label: "Meetup", onSelect: onClose, disabled: action.pending }} />
+    <div ref={top} className="time-suggestion-top">
+      <PageHeader plain eyebrow={community.name} title={own.suggestion ? "Edit Suggestion" : "Suggest Another Time"}
+        back={{ label: "Meetup", onSelect: onClose, disabled: action.pending }} />
+    </div>
     <form ref={form} className="form-stack meetup-form time-suggestion-form" onSubmit={submit} aria-busy={action.pending} noValidate>
       <div>
         <p className="item-title">{meetup.title}</p>
@@ -229,5 +251,6 @@ export function TimeSuggestionForm({ community, own, meetup, path, refreshing, r
         </div>
       </Tray>
     </form>
+    <UpdateNotice message="This meetup was updated." resource={resource} focusAfter={title} />
   </>;
 }

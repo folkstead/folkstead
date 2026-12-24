@@ -24,6 +24,11 @@ export function resolvedOffset(options: TimeOption[], chosen: number | null) {
   return options.length === 1 ? options[0]?.utcOffsetMinutes : chosen ?? undefined;
 }
 
+/** The offset that keeps an instant on its own side of a repeated hour, or null where the wall time names only one. */
+export function chosenOffset(options: TimeOption[], startAt: string) {
+  return options.length > 1 ? options.find((option) => Date.parse(option.startAt) === Date.parse(startAt))?.utcOffsetMinutes ?? null : null;
+}
+
 type TimeField = "planningZone" | "utcOffsetMinutes" | "localStart";
 
 /** Why a wall time cannot be turned into an instant yet, naming the field that needs attention. */

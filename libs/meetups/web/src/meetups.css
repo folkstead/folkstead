@@ -250,5 +250,7 @@
 .meetup-photo-actions textarea { color: var(--foreground); background: var(--background); }
 .meetup-photo-actions .button { background: transparent; }
 .time-suggestion-list { display: grid; gap: var(--space-4); margin: 0; padding: 0; list-style: none; }
-.time-suggestions .button[aria-pressed="true"] { border-color: var(--primary); background: var(--secondary); box-shadow: inset 0 0 0 1px var(--primary); }
 .time-suggestion-confirm { padding-inline: var(--space-2); }
+.time-suggestion-top { display: contents; }
+/* A long unbroken name or title wraps instead of widening the page. */
+:is(.time-suggestions, .time-suggestion-list > li, .time-suggestion-top, .time-suggestion-form, .time-suggestion-form > *, .time-suggestion-confirm) { min-width: 0; overflow-wrap: anywhere; }

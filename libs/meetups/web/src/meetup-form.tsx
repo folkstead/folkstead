@@ -25,7 +25,7 @@ import { DurationField, joinStart, SheetRow, splitStart } from "./form-parts";
 import { monthlyRuleLabel } from "./meetup-labels";
 import { MeetupStatus, MeetupTime, modeLabels, nextMeetupTime, plannedTime } from "./meetup-time";
 import { meetupPath, useMeetupResource, useMeetupWrite } from "./resource";
-import { resolvedOffset, timeProblem, WhichTimeField } from "./time-choice";
+import { chosenOffset, resolvedOffset, timeProblem, WhichTimeField } from "./time-choice";
 import { ideaAncestors, ideasPath } from "./activity-ideas-links";
 import { MeetupScope } from "./meetup-scope";
 import { MeetupSeriesEditReview } from "./meetup-series-edit-review";
@@ -66,9 +66,7 @@ function makeDraft(communityZone: string, meetup?: MeetupDetail, source?: Meetup
 /** The draft an organizer starts from when they take up a suggested start. The saved Meetup stays the base. */
 function startingAt(draft: Draft, startAt: string): Draft {
   const localStart = meetupWallTime(startAt, draft.planningZone);
-  const options = meetupTimeOptions(localStart, draft.planningZone);
-  const utcOffsetMinutes = options.length > 1 ? options.find((option) => Date.parse(option.startAt) === Date.parse(startAt))?.utcOffsetMinutes ?? null : null;
-  return { ...draft, ...splitStart(localStart), utcOffsetMinutes };
+  return { ...draft, ...splitStart(localStart), utcOffsetMinutes: chosenOffset(meetupTimeOptions(localStart, draft.planningZone), startAt) };
 }
 
 function scheduleChanged(draft: Draft, base: Draft) {

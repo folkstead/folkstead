@@ -137,6 +137,63 @@ describe("member", () => {
     expect(requests.map(({ body }) => body)).toEqual([{ action: "withdraw", proposalRevision: 1, expectedVersion: 2 }]);
   });
 
+  it("puts the Maybe toggle in Your Reply, after the saved answer", async () => {
+    await show({ ownRsvp: { answer: "maybe", participationMode: "in-person", declineReason: null, version: 1 } });
+    expect([...container.querySelectorAll(".reply button")].map((item) => item.textContent)).toEqual(["Change", "The time doesn’t work"]);
+    await tap("The time doesn’t work");
+    expect(button("The time doesn’t work")?.getAttribute("aria-pressed")).toBe("true");
+  });
+
+  it("names the section after its heading", async () => {
+    await show();
+    expect(container.querySelector('section[aria-label="Another Time"] h2')?.textContent).toBe("Another Time");
+    act(() => root.unmount());
+    root = createRoot(container);
+    await show({ timeSuggestions: { role: "member", suggestion: { startAt: "2040-06-16T10:00:00.000Z" }, version: 1, canWrite: true } });
+    expect(container.querySelector('section[aria-label="Your Suggestion"] h2')?.textContent).toBe("Your Suggestion");
+  });
+
+  it("focuses the step’s title on opening it, and the button again on the way back", async () => {
+    await show();
+    await tap("Suggest another time");
+    expect(document.activeElement?.textContent).toBe("Suggest Another Time");
+    expect(document.activeElement?.tagName).toBe("H1");
+    await tap("Cancel");
+    expect(document.activeElement).toBe(button("Suggest another time"));
+  });
+
+  it.each([
+    ["suggestions end", null],
+    ["the button is gone", { role: "member" as const, suggestion: null, version: 1, canWrite: false }],
+  ])("focuses the page title when %s on the way back", async (_name, timeSuggestions) => {
+    await show();
+    await tap("Suggest another time");
+    await fill("date", "2040-06-16");
+    await fill("time", "10:00");
+    server.detail = { ...meetup, timeSuggestions };
+    await tap("Send suggestion");
+    expect(document.activeElement).toBe(container.querySelector("h1"));
+    expect(document.activeElement?.textContent).toBe(meetup.title);
+  });
+
+  it("focuses the page title after withdrawing while blocked", async () => {
+    await show({ timeSuggestions: { role: "member", suggestion: { startAt: "2040-06-16T10:00:00.000Z" }, version: 2, canWrite: false } });
+    await tap("Withdraw suggestion");
+    server.detail = { ...meetup, timeSuggestions: { role: "member", suggestion: null, version: 3, canWrite: false } };
+    const confirm = [...document.querySelectorAll("button")].filter((item) => item.textContent === "Withdraw suggestion").at(-1);
+    await act(async () => { confirm?.click(); await new Promise((done) => setTimeout(done, 0)); });
+    expect(document.activeElement).toBe(container.querySelector("h1"));
+  });
+
+  it("keeps the later of a repeated hour when a suggestion is edited", async () => {
+    await show({ planningZone: "America/New_York", timeSuggestions: { role: "member", suggestion: { startAt: "2040-11-04T06:30:00.000Z" }, version: 1, canWrite: true } });
+    await tap("Edit suggestion");
+    await tap("Replace suggestion");
+    expect(requests.map(({ body }) => body)).toEqual([
+      { action: "suggest", localStart: "2040-11-04T01:30", utcOffsetMinutes: -300, proposalRevision: 1, expectedVersion: 1, consent: true },
+    ]);
+  });
+
   it("shows nothing when the Meetup takes no suggestions", async () => {
     await show({ timeSuggestions: null });
     expect(text()).not.toContain("Suggest another time");

@@ -123,6 +123,18 @@ describe("Meetup details", () => {
     expect(button("Refresh")?.getAttribute("aria-busy")).not.toBe("true");
   });
 
+  it("offers a waiting update on the time suggestion step, keeping the draft", async () => {
+    await showDetails({ ...meetup, timeSuggestions: { role: "member", suggestion: null, version: 0, canWrite: true } });
+    await press(button("Suggest another time"));
+    await type('input[name="date"]', "2040-06-16");
+    await change({ durationMinutes: 90, proposalRevision: 2, version: 2 });
+    expect(text()).toContain(message);
+    await press(button("Refresh to see the update"));
+    expect(text()).toContain("The meetup will still last 90 minutes.");
+    expect(valueOf('input[name="date"]')).toBe("2040-06-16");
+    expect(document.activeElement).toBe(container.querySelector("h1"));
+  });
+
   it("holds an update back while a reply is uncertain, and shows it when asked", async () => {
     lost = true;
     await showDetails();
