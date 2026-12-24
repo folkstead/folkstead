@@ -70,6 +70,7 @@ test("owner generates, recovers, rotates and copies a scoped invitation", async 
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
     const text = page.getByRole("button", { name: "Text invitation", exact: true });
     await expect(page.locator("body")).not.toHaveAttribute("data-share-attempts");
+    await expect(text).toBeEnabled();
     await text.press("Enter");
     await expect(page.locator("body")).toHaveAttribute("data-shared-invitation", message);
     await expect(text).toBeFocused();
