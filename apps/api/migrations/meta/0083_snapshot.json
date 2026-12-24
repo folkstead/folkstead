@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "1ccf02f5-5312-42ac-b1ab-0463837fbb67",
+  "id": "9e655e0b-b542-4e40-bd44-99e9240a1760",
   "prevId": "e7b6a02b-db66-45df-87d9-835fb94d0f7d",
   "tables": {
     "community_activity": {
@@ -5752,6 +5752,20 @@
           "notNull": true,
           "autoincrement": false
         },
+        "monthly_weekday": {
+          "name": "monthly_weekday",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "monthly_position": {
+          "name": "monthly_position",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
         "duration_minutes": {
           "name": "duration_minutes",
           "type": "integer",
@@ -5810,115 +5824,13 @@
         },
         "meetup_series_rule_frequency": {
           "name": "meetup_series_rule_frequency",
-          "value": "\"meetup_series_rule\".\"frequency\" in ('daily', 'weekly')"
+          "value": "\n    (\"meetup_series_rule\".\"frequency\" in ('daily', 'weekly') and \"meetup_series_rule\".\"monthly_weekday\" is null and \"meetup_series_rule\".\"monthly_position\" is null)\n    or (\"meetup_series_rule\".\"frequency\" = 'monthly'\n      and \"meetup_series_rule\".\"monthly_weekday\" is not null and \"meetup_series_rule\".\"monthly_weekday\" in (0, 1, 2, 3, 4, 5, 6)\n      and \"meetup_series_rule\".\"monthly_position\" is not null and \"meetup_series_rule\".\"monthly_position\" in (1, 2, 3, 4, -1))"
         },
         "meetup_series_rule_duration": {
           "name": "meetup_series_rule_duration",
           "value": "\"meetup_series_rule\".\"duration_minutes\" between 1 and 1440 and \"meetup_series_rule\".\"duration_minutes\" = cast(\"meetup_series_rule\".\"duration_minutes\" as integer)"
         }
       }
-    },
-    "meetup_time_suggestion": {
-      "name": "meetup_time_suggestion",
-      "columns": {
-        "community_id": {
-          "name": "community_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "meetup_id": {
-          "name": "meetup_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "proposal_revision": {
-          "name": "proposal_revision",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "member_id": {
-          "name": "member_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "start_at": {
-          "name": "start_at",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "version": {
-          "name": "version",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        }
-      },
-      "indexes": {
-        "meetup_time_suggestion_member": {
-          "name": "meetup_time_suggestion_member",
-          "columns": [
-            "community_id",
-            "member_id"
-          ],
-          "isUnique": false
-        }
-      },
-      "foreignKeys": {
-        "meetup_time_suggestion_community_id_meetup_id_meetup_community_id_id_fk": {
-          "name": "meetup_time_suggestion_community_id_meetup_id_meetup_community_id_id_fk",
-          "tableFrom": "meetup_time_suggestion",
-          "tableTo": "meetup",
-          "columnsFrom": [
-            "community_id",
-            "meetup_id"
-          ],
-          "columnsTo": [
-            "community_id",
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "meetup_time_suggestion_community_id_member_id_membership_community_id_id_fk": {
-          "name": "meetup_time_suggestion_community_id_member_id_membership_community_id_id_fk",
-          "tableFrom": "meetup_time_suggestion",
-          "tableTo": "membership",
-          "columnsFrom": [
-            "community_id",
-            "member_id"
-          ],
-          "columnsTo": [
-            "community_id",
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "meetup_time_suggestion_community_id_meetup_id_proposal_revision_member_id_pk": {
-          "columns": [
-            "community_id",
-            "meetup_id",
-            "proposal_revision",
-            "member_id"
-          ],
-          "name": "meetup_time_suggestion_community_id_meetup_id_proposal_revision_member_id_pk"
-        }
-      },
-      "uniqueConstraints": {},
-      "checkConstraints": {}
     },
     "meetup_welcome_offer": {
       "name": "meetup_welcome_offer",

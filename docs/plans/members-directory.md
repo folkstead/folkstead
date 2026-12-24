@@ -37,18 +37,17 @@ Decided on Dec 11, 2026 and implemented.
   to this community.
 - **Unique display names.** A new or changed display name must differ from the
   names of the community's other active members, ignoring case and surrounding
-  spaces. The server enforces this when someone joins, with an inline error
-  that keeps the entered value. Folkstead has no way to change a display name
-  yet. When one is added, it must use the same check, which already allows a
-  member to keep their current name. Existing duplicates stay
+  spaces. The server enforces this when someone joins or changes their name in
+  Edit Profile, with an inline error that keeps the entered value. A member can
+  keep their current name. Existing duplicates stay
   until one of those members edits their name. Uniqueness applies within one
   community only and must not reveal names used in another.
 
 Names are compared after trimming, collapsing runs of spaces, Unicode
 compatibility folding, and lowercasing, inside the transaction that creates the
-membership. Only active members block a name, so a suspended member's name can
-be taken, and restoring that member is not blocked. There is no database
-constraint, because existing duplicates must keep working.
+membership or changes its display name. Only active members block a name, so a
+suspended member's name can be taken, and restoring that member is not blocked.
+There is no database constraint, because existing duplicates must keep working.
 
 Virtue Crew at `59f08a4f1139973cdc8a1db63acb170598594282` rejects a display
 name that another member already uses. Folkstead differs by checking within one

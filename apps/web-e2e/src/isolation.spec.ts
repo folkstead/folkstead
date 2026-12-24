@@ -2,7 +2,42 @@ import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
 import { communitiesSchema } from "../../../libs/contracts/src/community.js";
 import { communitiesOverviewSchema } from "#communities/contracts";
-import { createCommunity, invite, join, post, signUp } from "./fixtures.js";
+import { createCommunity, invite, join, post, signOut, signUp } from "./fixtures.js";
+
+test("Your Details starts blank and never follows a different account on the same browser", async ({ page }) => {
+  const open = async () => {
+    await page.getByRole("button", { name: "Account menu" }).click();
+    await page.getByRole("link", { name: "Your Details", exact: true }).click();
+    await expect(page.getByRole("heading", { name: "Your Details" })).toBeVisible();
+  };
+  await signUp(page, "first-details@example.test");
+  await open();
+  const name = page.getByRole("button", { name: /^Preferred display name/ });
+  await expect(name).toContainText("Not added");
+  await name.click();
+  const sheet = page.getByRole("dialog");
+  await sheet.getByRole("textbox").fill("Private nickname");
+  await sheet.getByRole("radio", { name: "Suggest this name" }).check();
+  await sheet.getByRole("button", { name: "Save changes" }).click();
+  await expect(name).toContainText("Private nickname");
+  await page.reload();
+  await expect(name).toContainText("Suggest my name");
+  const website = page.getByRole("button", { name: /^Website/ });
+  await website.click();
+  await sheet.getByRole("textbox").fill("http://example.org");
+  await sheet.getByRole("button", { name: "Save changes" }).click();
+  await expect(sheet.getByRole("alert")).toContainText("https://");
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("button", { name: "Keep editing" })).toBeFocused();
+  await page.getByRole("button", { name: "Discard changes" }).click();
+  await expect(website).toBeFocused();
+  await signOut(page);
+  await expect(page).toHaveURL(/\/sign-in/);
+  await signUp(page, "next-details@example.test");
+  await open();
+  await expect(name).toContainText("Not added");
+  await expect(page.getByText("Private nickname")).toHaveCount(0);
+});
 
 test("two memberships use independent names and an unrelated account gets no community access", async ({ page, browser }) => {
   const memberContext = await browser.newContext();

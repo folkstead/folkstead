@@ -1228,6 +1228,43 @@ describe("message bubbles and actions", () => {
     expect(bubble(mine).querySelector(".chat-message-meta")?.children[0]?.tagName).toBe("TIME");
   });
 
+  it("opens the action sheet on a touch tap and returns focus to the message", async () => {
+    vi.useFakeTimers();
+    await render([firstMessage]);
+    const message = bubble(firstMessage);
+    const target = message.querySelector(".message-text");
+    if (!target) throw new Error("Missing message text");
+    await pointer(target, "pointerdown");
+    expect(sheet()).toBeNull();
+    await pointer(target, "pointerup");
+    expect(sheet()?.querySelector("h2")?.textContent).toBe("Message Actions");
+    await interact(() => button("Close").click());
+    expect(document.activeElement).toBe(message);
+    await advance(500);
+    expect(sheet()).toBeNull();
+  });
+
+  it.each(["move", "cancel", "scroll", "second finger", "mouse", "selection"])("ignores a bubble release after %s", async (reason) => {
+    vi.useFakeTimers();
+    await render([firstMessage]);
+    const target = bubble(firstMessage).querySelector(".message-text");
+    if (!target) throw new Error("Missing message text");
+    const input = reason === "mouse" ? { pointerType: "mouse" } : {};
+    await pointer(target, "pointerdown", input);
+    if (reason === "move") await pointer(target, "pointermove", { clientX: 15 });
+    if (reason === "cancel") await pointer(target, "pointercancel");
+    if (reason === "scroll") target.closest(".chat-timeline")?.dispatchEvent(new Event("scroll"));
+    if (reason === "second finger") await pointer(document.body, "pointerdown", { pointerId: 2, isPrimary: false });
+    if (reason === "selection") window.getSelection()?.selectAllChildren(target);
+    try {
+      await pointer(target, "pointerup", input);
+      await advance(500);
+      expect(sheet()).toBeNull();
+    } finally {
+      if (reason === "selection") window.getSelection()?.removeAllRanges();
+    }
+  });
+
   it("opens the action sheet after holding a touch for 500 ms", async () => {
     vi.useFakeTimers();
     await render([firstMessage]);
@@ -1578,36 +1615,10 @@ describe("message bubbles and actions", () => {
     expect(document.activeElement?.getAttribute("aria-label")).toBe("Message actions");
   });
 
-  it("shows the press-and-hold hint once on touch devices", async () => {
+  it("does not show a gesture hint on touch devices", async () => {
     stubTouch(true);
     await render([firstMessage]);
-    expect(container.querySelector(".chat-action-hint")?.textContent).toContain("Press and hold a message for actions.");
-    await interact(() => button("Got it").click());
-    expect(container.querySelector(".chat-action-hint")).toBeNull();
-    expect(localStorage.getItem("folkstead:chat-actions-hint")).not.toBeNull();
-    await act(() => Promise.resolve(root.unmount()));
-    root = createRoot(container);
-    await render([firstMessage]);
-    expect(container.querySelector(".chat-action-hint")).toBeNull();
-  });
-
-  it("does not show the hint with a mouse, without messages, or when storage is unavailable to dismiss", async () => {
-    const remount = async () => {
-      await act(() => Promise.resolve(root.unmount()));
-      root = createRoot(container);
-    };
-    stubTouch(false);
-    await render([firstMessage]);
-    expect(container.querySelector(".chat-action-hint")).toBeNull();
-    await remount();
-    stubTouch(true);
-    await render([]);
-    expect(container.querySelector(".chat-action-hint")).toBeNull();
-    await remount();
-    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => { throw new Error("Storage is full"); });
-    await render([firstMessage]);
-    await interact(() => button("Got it").click());
-    expect(container.querySelector(".chat-action-hint")).toBeNull();
+    expect(container.textContent).not.toContain("Press and hold a message for actions.");
   });
 });
 

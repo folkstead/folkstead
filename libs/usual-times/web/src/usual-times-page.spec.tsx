@@ -46,9 +46,11 @@ const tap = (name: string) => act(async () => { named(name).click(); await Promi
 const text = () => container.textContent;
 
 describe("UsualTimesPage", () => {
-  it("shows the heading, scope and privacy lines, and saved cells", async () => {
+  it("explains which times to include and shows the scope, privacy, and saved cells", async () => {
     await show({ slots: [{ day: "fri", part: "evening" }], reminder: null });
     expect(container.querySelector("h1")?.textContent).toBe("Usual Times");
+    expect(container.querySelector("h2")?.textContent).toBe("When are you available for group meetups?");
+    expect(text()).toContain("Include times you already keep for other groups. These are times you could meet, not a promise to come.");
     expect(text()).toContain("Organizers see how many members a time suits, never who.");
     expect(text()).toContain("These times apply in all your communities.");
     expect(text()).toContain("Your Yes stays if a meetup moves to a usual time that same day. Others may guess you’re free then.");

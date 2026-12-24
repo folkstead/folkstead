@@ -34,7 +34,7 @@ export function WeekSummary({ counts: { needsReply, upcoming = 0, unread } }: { 
 
 /** One Meetup of Your Week as an agenda row, with its community and the member's reply. */
 export function agendaRow({ meetup, needsReply }: WeekMeetup): AgendaRow {
-  const reply: ReplyState | undefined = needsReply ? "needed" : meetup.viewerIsOrganizer ? "organizing" : meetup.ownAnswer ?? undefined;
+  const reply: ReplyState | undefined = needsReply ? "needed" : meetup.ownAnswer ?? (meetup.viewerIsOrganizer ? "organizing" : undefined);
   return {
     id: meetup.id,
     startAt: meetup.startAt,

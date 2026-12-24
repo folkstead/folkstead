@@ -218,6 +218,8 @@ need the same thing.
   Keep guidance for the whole form in its introduction. A form that fills a
   page sits on the canvas, with a `SectionHeading` over each group and no card
   around it.
+  Create a Community also marks required fields in their labels so creators
+  can see what each step needs before continuing.
 - **Choosing in a form.** Use `Segmented` for two or three short choices that
   are always worth showing. Use pills for a few common values, with Other when
   any value is allowed; Other shows an ordinary field. Put a setting most
@@ -265,14 +267,20 @@ need the same thing.
   list of events gets day headings instead, never both.
 - **Agenda.** Use `Agenda` from `#platform/web` for a list of events. Each day
   has a heading, "Today", "Tomorrow", or a weekday, with the date and a
-  countdown beside it in muted text, over a card of rows. A row is one link
-  with a time gutter of fixed width, the title, one supporting line, and at
-  most one chip. Where rows come from several communities the supporting line
-  is the community's mark and name, which truncates; inside one community it is
-  text. With little room the chip moves under the words. A row never has a date
+  countdown beside it in muted text, over a card of rows. The row link has a
+  time gutter of fixed width, the title, and one supporting line. Where rows
+  come from several communities the supporting line is the community's mark
+  and name, which truncates. Inside one community it is text. Each row has at
+  most one chip. With little room the chip moves under the words. A row never has a date
   tile. Use `ReplyChip` for the member's reply: Reply, Organizing, Going, Maybe,
-  or Can’t go. A confirmed event without an answer has no chip. Where a server
-  limit cuts the list short, say so under it, and end a list merged from several
+  or Can’t go. In Your Week’s Agenda, an eligible confirmed Meetup has a reply
+  button beside the link. A saved answer opens Change Your Reply. An unanswered
+  confirmed Meetup, including one whose reply was removed, has a Reply button
+  that opens the answer sheet. In the preview on Your Communities, a chip is a
+  status inside the detail link. An unanswered host’s preview chip says
+  Organizing. An unanswered proposal’s Reply chip goes with its detail link in
+  Agenda. One-tap answers are available in Needs reply and on the Meetup page.
+  Where a server limit cuts the list short, say so under it, and end a list merged from several
   where the first of them was cut, so no day looks emptier than it is.
 - **Panels and rows.** Use `.panel` for groups and divided rows for lists.
   A row has a title, one line of supporting text or meta, and at most one
@@ -671,7 +679,7 @@ with a bare muted line icon and no tile.
 The account button shows the member's initials inside a community and a person
 icon elsewhere, and is always named "Account menu". The menu shows who is
 signed in, then Profile as the first link inside a community. It also offers
-Your Communities, Usual Times, Notifications, Sign-in Methods, Help, the staff pages
+Your Communities, Your Details, Usual Times, Notifications, Sign-in Methods, Help, the staff pages
 for staff, Light and Dark, the Debug links in development builds and the hosted
 demo (Local Demo, Local Test Inbox), Sign out, and the version, which is a
 button that opens the changelog at every width. Signed-out pages show the

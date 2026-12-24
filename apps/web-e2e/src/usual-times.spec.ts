@@ -160,6 +160,8 @@ test("a first RSVP offers a reminder line, and times saved on the account page p
   await reminder.getByRole("link", { name: "Set usual times", exact: true }).click();
   await expect(alice).toHaveURL(/\/account\/usual-times$/);
   await expect(alice.getByRole("heading", { name: title, level: 1 })).toBeVisible();
+  await expect(alice.getByRole("region", { name: "When are you available for group meetups?", exact: true }))
+    .toHaveAccessibleDescription("Include times you already keep for other groups. These are times you could meet, not a promise to come.");
   await expect(alice.getByText("These times apply in all your communities. Organizers see how many members a time suits, never who.", { exact: true })).toBeVisible();
 
   await expect(alice.getByText("Your Yes stays if a meetup moves to a usual time that same day. Others may guess you’re free then.", { exact: true })).toBeVisible();
@@ -187,9 +189,13 @@ test("a first RSVP offers a reminder line, and times saved on the account page p
 
   await alice.getByRole("button", { name: "Save times", exact: true }).click();
   await expect(alice.getByText(saved, { exact: true })).toBeVisible();
+  await expect(alice).toHaveURL(/\/account\/usual-times$/);
   await alice.reload();
   await expect(pressed(alice)).toHaveCount(8);
   await expect(grid(alice).getByRole("button", { name: "Monday morning", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await alice.getByRole("button", { name: "Confirm times", exact: true }).click();
+  await expect(alice.getByText(saved, { exact: true })).toBeVisible();
+  await expect(alice).toHaveURL(/\/account\/usual-times$/);
 
   await alice.goto(firstMeetup);
   await openFromMenu(alice);

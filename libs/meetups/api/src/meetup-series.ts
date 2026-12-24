@@ -4,7 +4,8 @@ import type { MeetupSeriesProposalPreview } from "#contracts/meetup";
 import type { Database } from "#platform/api";
 import { meetup, meetupSeries, meetupSeriesCancellation, meetupSeriesRule } from "./schema.js";
 
-export type SeriesRule = Pick<typeof meetupSeriesRule.$inferSelect, "fromOrdinal" | "localStart" | "frequency" | "durationMinutes" | "endDate">;
+export type SeriesRule = Pick<typeof meetupSeriesRule.$inferSelect, "fromOrdinal" | "localStart" | "frequency" | "durationMinutes" | "endDate">
+  & Pick<typeof meetupSeriesRule.$inferInsert, "monthlyWeekday" | "monthlyPosition">;
 
 interface SeriesSchedule {
   planningZone: string;
@@ -34,8 +35,35 @@ function wallDay(localStart: string) {
   return Date.parse(`${localStart.slice(0, 10)}T00:00Z`);
 }
 
-function intervalFor(rule: SeriesRule) {
-  return rule.frequency === "daily" ? day : 7 * day;
+function calendarMonth(wall: number) {
+  const date = new Date(wall);
+  return date.getUTCFullYear() * 12 + date.getUTCMonth();
+}
+
+// Jump to the candidate period, then check its actual start in the planning zone.
+function ordinalAtDay(rule: SeriesRule, date: number) {
+  const anchor = wallDay(rule.localStart);
+  const offset = rule.frequency === "monthly" ? calendarMonth(date) - calendarMonth(anchor)
+    : (date - anchor) / (rule.frequency === "daily" ? day : 7 * day);
+  return rule.fromOrdinal + offset;
+}
+
+function monthlyWallStart(rule: SeriesRule, offset: number) {
+  const { monthlyWeekday: weekday, monthlyPosition: position } = rule;
+  if (weekday == null || position == null || !Number.isInteger(weekday) || weekday < 0 || weekday > 6
+    || ![1, 2, 3, 4, -1].includes(position)) throw new RangeError("Invalid monthly Meetup rule");
+  // Use UTC fields as a wall calendar. Set the day in the same operation so a
+  // 31st never overflows a short month. Resolve the time zone only afterwards.
+  const date = new Date(seriesLocalEpoch(rule.localStart));
+  const month = date.getUTCMonth() + offset;
+  if (position === -1) {
+    date.setUTCMonth(month + 1, 0);
+    date.setUTCDate(date.getUTCDate() - (date.getUTCDay() - weekday + 7) % 7);
+  } else {
+    date.setUTCMonth(month, 1);
+    date.setUTCDate(1 + (weekday - date.getUTCDay() + 7) % 7 + (position - 1) * 7);
+  }
+  return date.getTime();
 }
 
 export function seriesLocalEpoch(localStart: string) {
@@ -56,14 +84,16 @@ export function seriesStartAt(localStart: string, planningZone: string) {
 }
 
 export function seriesWallStart(rule: SeriesRule, ordinal: number) {
-  const wall = seriesLocalEpoch(rule.localStart) + (ordinal - rule.fromOrdinal) * intervalFor(rule);
+  const offset = ordinal - rule.fromOrdinal;
+  const wall = rule.frequency === "monthly" ? monthlyWallStart(rule, offset)
+    : seriesLocalEpoch(rule.localStart) + offset * (rule.frequency === "daily" ? day : 7 * day);
   return Number.isFinite(wall) && wall >= firstWallDate && wall < afterLastWallDate
     ? formatSeriesLocalStart(wall) : undefined;
 }
 
 export function firstFutureSeriesOrdinal(rule: SeriesRule, planningZone: string, now: Date) {
   const today = wallDay(meetupWallTime(now, planningZone));
-  let ordinal = Math.max(rule.fromOrdinal, rule.fromOrdinal + Math.ceil((today - day - wallDay(rule.localStart)) / intervalFor(rule)));
+  let ordinal = Math.max(rule.fromOrdinal, Math.ceil(ordinalAtDay(rule, today - day)));
   for (let local = seriesWallStart(rule, ordinal); local; local = seriesWallStart(rule, ++ordinal)) {
     const start = seriesStartAt(local, planningZone)?.startAt;
     if (start && start > now) return ordinal;
@@ -76,10 +106,8 @@ export function projectedSeriesOrdinalAt(series: SeriesSchedule, startAt: Date, 
   const dayAt = wallDay(meetupWallTime(startAt, series.planningZone));
   for (const [index, rule] of series.rules.entries()) {
     const before = Math.min(series.rules[index + 1]?.fromOrdinal ?? Infinity, series.stopBeforeOrdinal ?? Infinity);
-    const anchor = wallDay(rule.localStart);
     // A generated wall time may move forward by a clock gap.
-    for (const dayOfSlot of [dayAt, dayAt - day]) {
-      const ordinal = rule.fromOrdinal + (dayOfSlot - anchor) / intervalFor(rule);
+    for (const ordinal of new Set([ordinalAtDay(rule, dayAt), ordinalAtDay(rule, dayAt - day)])) {
       if (!Number.isInteger(ordinal) || ordinal < Math.max(rule.fromOrdinal, series.nextOrdinal) || ordinal >= before
         || series.savedOrdinals.has(ordinal) || series.cancelledOrdinals.has(ordinal) || !include(ordinal)) continue;
       const local = seriesWallStart(rule, ordinal);
@@ -128,17 +156,14 @@ function seriesSlots(series: SeriesSchedule, now: Date, refill: boolean): Series
     if (!Number.isFinite(anchor) || formatSeriesLocalStart(anchor) !== rule.localStart) {
       throw new RangeError("Invalid Meetup series rule start");
     }
-    const interval = intervalFor(rule);
     const before = Math.min(rules[index + 1]?.fromOrdinal ?? Infinity, stopBeforeOrdinal ?? Infinity);
     // Allow for a clock gap and, during refill, an occurrence still in progress.
     const earliest = refill ? wallDay(meetupWallTime(new Date(now.getTime() - rule.durationMinutes * minute), planningZone)) : today;
-    const firstOffset = Math.ceil((earliest - day - wallDay(rule.localStart)) / interval);
-    const startOrdinal = Math.max(nextOrdinal, rule.fromOrdinal, rule.fromOrdinal + firstOffset);
+    const startOrdinal = Math.max(nextOrdinal, rule.fromOrdinal, Math.ceil(ordinalAtDay(rule, earliest - day)));
 
     for (let ordinal = startOrdinal; ordinal < before; ordinal++) {
-      const wall = anchor + (ordinal - rule.fromOrdinal) * interval;
-      if (wall >= limit || wall >= afterLastWallDate) break;
-      const localStart = formatSeriesLocalStart(wall);
+      const localStart = seriesWallStart(rule, ordinal);
+      if (!localStart || wallDay(localStart) >= limit) break;
       if (rule.endDate !== null && localStart.slice(0, 10) > rule.endDate) break;
       if (savedOrdinals.has(ordinal) || cancelledOrdinals.has(ordinal)) continue;
       const time = seriesStartAt(localStart, planningZone);

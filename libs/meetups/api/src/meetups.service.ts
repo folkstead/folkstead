@@ -43,7 +43,7 @@ const otherDate = alias(meetup, "other_date");
 type MeetupRow = typeof meetup.$inferSelect;
 type DateRow = MeetupRow | NonNullable<ReturnType<typeof projectedMeetupSeriesDate>>;
 type MeetupMember = typeof membership.$inferSelect;
-type SeriesRepeat = Pick<MeetupSeriesProposal, "frequency" | "endDate">;
+type SeriesRepeat = Pick<MeetupSeriesProposal, "frequency" | "monthlyPosition" | "endDate">;
 export type Transaction = Parameters<Parameters<Database["transaction"]>[0]>[0];
 type ViewerMembership = string | typeof membership.id;
 
@@ -137,13 +137,21 @@ function schedule(input: CreateMeetup, choice: ReturnType<typeof timeChoice>) {
   };
 }
 
+/** The rule a new series stores. A monthly rule repeats on the first date's weekday. */
+function seriesRuleRepeat({ frequency, monthlyPosition, endDate }: SeriesRepeat, localStart: string) {
+  return { frequency, endDate, ...(frequency !== "monthly" ? {} : {
+    monthlyWeekday: new Date(localStart.slice(0, 10) + "T00:00Z").getUTCDay(), monthlyPosition,
+  }) };
+}
+
 function seriesProposalReview(actor: MeetupMember, input: CreateMeetup, repeat: SeriesRepeat, startAt: Date, now: Date): MeetupSeriesProposalPreview {
   if (startAt <= now) throw inputError("localStart", "Choose a future start time.");
   const { localStart, planningZone, durationMinutes } = input;
   if (repeat.endDate !== null && (!z.iso.date().safeParse(repeat.endDate).success || repeat.endDate < localStart.slice(0, 10))) {
     throw inputError("endDate", "Choose an end date on or after the first meetup.");
   }
-  const dates = previewNewMeetupSeries({ ...repeat, fromOrdinal: 0, localStart, durationMinutes }, planningZone, startAt, now);
+  const dates = previewNewMeetupSeries({ ...seriesRuleRepeat(repeat, localStart), fromOrdinal: 0, localStart, durationMinutes },
+    planningZone, startAt, now);
   return { revision: fingerprint([actor.communityId, actor.id, input, repeat, dates]), dates };
 }
 
@@ -330,8 +338,8 @@ export class MeetupsService {
   dashboard(tx: Transaction, members: readonly AreaMember[], sessionId: string): Required<Pick<CommunitiesDashboard, "upcoming" | "upcomingTotal" | "needsReply" | "needsReplyTotal">> {
     const now = new Date();
     const select = this.dashboardRows(tx, members, now, sessionId);
-    const upcoming = select(upcomingConfirmed(now), false);
-    const needsReply = select(upcomingNeedsReply(now, membership.id), true);
+    const upcoming = select(upcomingConfirmed(now));
+    const needsReply = select(upcomingNeedsReply(now, membership.id));
     return { upcoming: upcoming.rows, upcomingTotal: upcoming.total, needsReply: needsReply.rows, needsReplyTotal: needsReply.total };
   }
 
@@ -340,10 +348,11 @@ export class MeetupsService {
     const namesOn = new Set(members.filter((member) => featureEnabled(member.community, "attendee-names")).map(({ id }) => id));
     // An organizer is a membership of one community, so a block in one community never reaches another.
     const blocked = members.flatMap(({ id, communityId }) => [...this.blocks.blockedWith(tx, communityId, id)]);
-    return (eligibility: SQL | undefined, proposals: boolean) => {
+    return (eligibility: SQL | undefined) => {
       const found = tx.select({
         total: sql`count(*) over ()`.mapWith(Number), organizerId: meetup.organizerId, memberId: membership.id, startAt: meetup.startAt,
-        mode: meetup.mode, proposalRevision: meetup.proposalRevision, replyVersion: meetupRsvp.version,
+        mode: meetup.mode, status: meetup.status, seriesId: meetup.seriesId,
+        proposalRevision: meetup.proposalRevision, replyVersion: meetupRsvp.version,
         row: { id: meetup.id, title: meetup.title, durationMinutes: meetup.durationMinutes, ownAnswer: meetupRsvp.answer, ...dashboardCommunityColumns },
       }).from(membership)
         .innerJoin(community, eq(community.id, membership.communityId))
@@ -357,8 +366,9 @@ export class MeetupsService {
         .orderBy(asc(meetup.startAt), asc(meetup.id)).limit(dashboardMeetupLimit).all();
       return {
         total: found[0]?.total ?? 0,
-        rows: found.map(({ organizerId, memberId, startAt, row, mode, proposalRevision, replyVersion }) => ({
-          ...(proposals && { reply: { claim: replyClaim(sessionId, memberId), mode, proposalRevision, replyVersion: replyVersion ?? 0, canRsvp: true, namesOn: namesOn.has(memberId) } }),
+        rows: found.map(({ organizerId, memberId, startAt, row, mode, status, seriesId, proposalRevision, replyVersion }) => ({
+          ...(canReplyToMeetup({ organizerId, startAt, status, seriesId }, memberId, now) &&
+            { reply: { claim: replyClaim(sessionId, memberId), mode, proposalRevision, replyVersion: replyVersion ?? 0, canRsvp: true, namesOn: namesOn.has(memberId) } }),
           ...projectDashboardCommunity(row), startAt: startAt.toISOString(),
           ...(organizerId === memberId ? { viewerIsOrganizer: true as const } : {}),
         })),
@@ -366,10 +376,10 @@ export class MeetupsService {
     };
   }
 
-  /** Check the same proposal, membership, block and series filters even after answering or falling outside the first page. */
+  /** Check scope and eligibility even after answering or falling outside the first page. */
   private dashboardRow(tx: Transaction, actor: AreaMember, id: string, scope: { sessionId: string; claim: string }, now: Date) {
     const select = this.dashboardRows(tx, [actor], now, scope.sessionId);
-    const row = scope.claim === replyClaim(scope.sessionId, actor.id) && select(and(eq(meetup.id, id), dashboardProposal(now, actor.id)), true).rows[0];
+    const row = scope.claim === replyClaim(scope.sessionId, actor.id) && select(eq(meetup.id, id)).rows[0];
     if (!row || !row.reply) throw new NotFoundException({ code: "MEETUP_NOT_FOUND" });
     return { ...row, reply: row.reply };
   }
@@ -471,8 +481,8 @@ export class MeetupsService {
       const row = saved ?? (target && projectedMeetupSeriesDate(tx, communityId, target, now));
       if (!row) throw stale();
       if (saved && target) useMeetupSeriesDate(tx, communityId, target, now, saved);
-      const { revision, dates, changedRules } = this.seriesEditPlan(tx, actor, row, input, now);
-      return { revision, dates, ruleChanged: changedRules.length > 0 };
+      const { revision, dates, changedRules, monthlyRule } = this.seriesEditPlan(tx, actor, row, input, now);
+      return { revision, dates, ruleChanged: changedRules.length > 0, ...(monthlyRule ? { monthlyRule } : {}) };
     });
   }
 
@@ -647,7 +657,6 @@ export class MeetupsService {
       if (original) return { id: original, changed: false, created: false };
       const now = new Date();
       const details = schedule(input, timeChoice(input));
-      const { endDate, frequency } = repeat;
       if (revision !== seriesProposalReview(actor, input, repeat, details.startAt, now).revision) {
         throw new ConflictException({ code: "MEETUP_SERIES_PREVIEW_STALE" });
       }
@@ -655,7 +664,8 @@ export class MeetupsService {
       tx.insert(meetupSeries).values({ id: seriesId, communityId, organizerId: actor.id, planningZone: details.planningZone }).run();
       const { title, description, mode, location, meetingUrl, arrivalNote } = details;
       tx.insert(meetupSeriesRule).values({
-        communityId, seriesId, fromOrdinal: 0, localStart: input.localStart, frequency, durationMinutes: details.durationMinutes, endDate,
+        communityId, seriesId, fromOrdinal: 0, localStart: input.localStart, durationMinutes: details.durationMinutes,
+        ...seriesRuleRepeat(repeat, input.localStart),
         template: { title, description, mode, location, meetingUrl, arrivalNote },
       }).run();
       const id = this.insertProposal(tx, communityId, actor.id, operationKey, originalFingerprint, details, now, { seriesId, seriesOrdinal: 0 });
@@ -770,7 +780,8 @@ export class MeetupsService {
           for (const rule of review.changedRules) {
             tx.insert(meetupSeriesRule).values(rule).onConflictDoUpdate({
               target: [meetupSeriesRule.communityId, meetupSeriesRule.seriesId, meetupSeriesRule.fromOrdinal],
-              set: { localStart: rule.localStart, durationMinutes: rule.durationMinutes, endDate: rule.endDate, template: rule.template },
+              set: { localStart: rule.localStart, monthlyWeekday: rule.monthlyWeekday, monthlyPosition: rule.monthlyPosition,
+                durationMinutes: rule.durationMinutes, endDate: rule.endDate, template: rule.template },
             }).run();
           }
           changedMeetups = review.writes.map(({ row }) => row);

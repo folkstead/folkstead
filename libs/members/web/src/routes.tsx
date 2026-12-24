@@ -4,7 +4,23 @@ import type { Community } from "@folkstead/contracts/community";
 import { areaOn } from "@folkstead/contracts/areas";
 import type { PageAction } from "@folkstead/ui/page-title";
 import { areaPages, onDemand } from "#platform/web";
-import type { CommunityParent, OnDemand, OwnRouter } from "#platform/web";
+import type { CommunityParent, OnDemand, OwnRouter, SecureParent } from "#platform/web";
+
+const accountPages = onDemand(() => import("./account-details"));
+
+export function accountDetailsRoute(secure: SecureParent) {
+  const details = createRoute({
+    getParentRoute: () => secure,
+    path: "/account/details",
+    loader: async ({ abortController }) => (await accountPages.load()).loadAccountDetails(abortController.signal),
+    component: function YourDetails() {
+      const { AccountDetailsPage } = accountPages.loaded();
+      const { session } = details.useRouteContext<OwnRouter<typeof details>>();
+      return <AccountDetailsPage key={session.id} initial={details.useLoaderData<OwnRouter<typeof details>>()} />;
+    },
+  });
+  return details;
+}
 
 /** Draws the profile with an action for another member: the app passes Direct Messages' Message action, which Members does not know. */
 export type MemberAction = ComponentType<{

@@ -11,6 +11,7 @@ import type { Person } from "../testing/community-world.js";
 import { openTestApp } from "../testing/test-app.js";
 import type { TestApp } from "../testing/test-app.js";
 import { verification } from "../db/schema/auth.js";
+import { mailedLink } from "#platform/api-testing";
 
 let app: TestApp;
 let owner: Person;
@@ -229,7 +230,8 @@ it("uses the same account when adding a verified email and protects the confirma
   expect((await requestEmail()).status).toBe(200);
   const mail = app.inbox.messages.find((item) => item.to === email);
   if (!mail) throw new Error("Expected synthetic verification mail");
-  const link = new URL(mail.text.trim());
+  expect(mail.text).toMatch(/^[^\n]+verify[^\n]+\n\nhttps?:\/\/\S+\n?$/);
+  const link = mailedLink(mail.text);
   const token = new URLSearchParams(link.hash.slice(1)).get("verifyEmail");
   if (!token) throw new Error("Expected verification proof");
   expect(JSON.stringify(app.db.select().from(verification).all())).not.toContain(email);

@@ -8,6 +8,7 @@ import { createApp } from "../app.module.js";
 import { session, verification } from "../db/schema.js";
 import { createMailService, openLocalInbox } from "../mail/mail.service.js";
 import { user } from "#platform/api/schema";
+import { mailedLink } from "#platform/api-testing";
 import type { LocalInbox } from "../mail/mail.service.js";
 import type { MailService } from "#platform/api";
 
@@ -82,7 +83,9 @@ describe("platform authentication through HTTP", () => {
   function messageLink(email: string, subject: string) {
     const mail = inbox.messages.findLast((item) => item.to === email && item.subject === subject);
     if (!mail) throw new Error("Expected local mail receipt");
-    return new URL(mail.text.trim());
+    // Verification explains itself and leaves the link alone on its line.
+    if (subject.startsWith("Verify")) expect(mail.text).toMatch(/^[^\n]+email[^\n]+\n\nhttps?:\/\/\S+\n?$/);
+    return mailedLink(mail.text);
   }
 
   async function verify(email: string) {

@@ -95,10 +95,11 @@ it("returns private meetup priorities across active memberships, ordered before 
     const page = await dashboard();
     expect(page.hasCommunities).toBe(true);
     expect(page.upcoming.map(({ title }) => title)).toEqual(["East first", "North tie", "East tie", "Confirmed 4", "Confirmed 5", "Confirmed 6"]);
-    expect(page.upcoming[1]).toEqual({
+    expect(page.upcoming[1]).toMatchObject({
       id: tiedNorth.id, title: tiedNorth.title, startAt: "2040-01-15T10:03:00.000Z", communityName: north.name, communitySlug: north.slug,
-      communityId: north.id, communityTheme: "grove", communityHasLogo: false, durationMinutes: 60, ownAnswer: "no",
+      communityId: north.id, communityTheme: "grove", communityHasLogo: false, durationMinutes: 60, ownAnswer: "no", reply: { canRsvp: true },
     });
+    expect(page.upcoming[0]?.reply).toBeUndefined();
     expect(page.upcoming[0]).toMatchObject({ communityId: east.id, communityTheme: "plum", communityHasLogo: true, communityLogoVersion: eastLogoVersion, ownAnswer: null, viewerIsOrganizer: true });
     expect(page.needsReply.map(({ title }) => title)).toEqual(["North plans", "East plans", "Proposal 4", "Proposal 5", "Proposal 6", "Proposal 7"]);
     expect([page.upcomingTotal, page.needsReplyTotal]).toEqual([6, 6]);

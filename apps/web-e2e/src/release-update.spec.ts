@@ -19,7 +19,7 @@ test("a newer release waits for unsaved input and other dialogs, then refreshes 
   await signUp(page, "release-update@example.test");
   await expect(page.getByRole("heading", { name: "Your Communities", level: 1, exact: true })).toBeVisible();
   await page.goto("/communities/new");
-  const name = page.getByLabel("Community name", { exact: true });
+  const name = page.getByLabel("Community name (required)", { exact: true });
   await expect(name).toBeVisible();
   await check();
   await expect(update).toBeHidden();

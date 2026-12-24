@@ -114,6 +114,7 @@ it.each(["fresh", "before-timing", "before-chat-categories", "before-check-ins",
       }] : []);
       if (meetupAlertsWereAvailable) expect(database.db.select().from(meetupSeriesRule).all()).toEqual([{
         communityId: "garden", seriesId: "series", fromOrdinal: 0, localStart: "1970-01-01T01:00", frequency: "daily",
+        monthlyWeekday: null, monthlyPosition: null,
         durationMinutes: 60, endDate: null, template: mode === "before-prompts" ? seriesTemplate : null,
       }]);
       if (mode === "before-prompts") expect(database.db.select().from(communityActivity).all()).toEqual([auditEntry]);

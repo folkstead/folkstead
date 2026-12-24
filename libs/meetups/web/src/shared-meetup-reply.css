@@ -7,4 +7,3 @@
 .chat-meetup-reply .reply-answers > .button { min-width: 44px; font-size: var(--type-label-size); }
 .chat-meetup-reply .reply-answers svg { display: none; }
 .chat-meetup-reply .reply-said a::after { inset-inline: -2px; }
-.chat-meetup-reply-sheet { padding: var(--space-2); }

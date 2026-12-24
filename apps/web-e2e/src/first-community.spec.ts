@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { communitiesSchema } from "../../../libs/contracts/src/community.js";
-import { communitySwitcherButton, createCommunity, goToYourCommunities, guidelines, invite, openCommunitySwitcher, post, signIn, signOut, signUpWithForm, skipSetup } from "./fixtures.js";
+import { communitySwitcherButton, createCommunity, emailLink, goToYourCommunities, guidelines, invite, openCommunitySwitcher, post, signIn, signOut, signUpWithForm, skipSetup } from "./fixtures.js";
 
 test("the sign-in preview groups its detail and recovery keeps its pending action stable", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
@@ -72,9 +72,13 @@ test("a verified owner invites a member who joins and persists a conversation", 
     }
     const community = "The Sunday Table";
     const memberEmail = "member-journey@example.test";
-    await signUpWithForm(page, "owner-journey@example.test");
-    await expect(page.getByRole("heading", { name: "Account Setup", exact: true })).toBeVisible();
-    await page.getByRole("button", { name: "Skip remaining steps", exact: true }).click();
+    const ownerEmail = "owner-journey@example.test";
+    await signUpWithForm(page, ownerEmail);
+    await expect(page.getByRole("heading", { name: "Usual Times", level: 1 })).toBeVisible();
+    await page.getByRole("button", { name: "Skip", exact: true }).click();
+    await expect(page.getByRole("heading", { name: "Notifications", level: 1 })).toBeVisible();
+    await page.getByRole("button", { name: "Skip", exact: true }).click();
+    await page.getByRole("link", { name: "Go to Your Communities", exact: true }).click();
     await expect(page.getByRole("heading", { name: "No communities yet" })).toBeVisible();
     const enlargedHeader = await page.addStyleTag({ content: ".topbar { min-height: 96px !important; }" });
     await expect.poll(() => page.getByRole("banner").evaluate((header) => ({
@@ -84,7 +88,7 @@ test("a verified owner invites a member who joins and persists a conversation", 
     await enlargedHeader.evaluate((style) => { if (style instanceof Element) style.remove(); });
     const createLink = page.getByRole("link", { name: "Create a community", exact: true });
     expect(await createLink.evaluate((element) => getComputedStyle(element).textDecorationLine), "buttons rendered as links are not underlined").toBe("none");
-    await createCommunity(page, community, "Alex", { logo: true, retryCreation: true });
+    await createCommunity(page, community, "Alex", { logo: true, retryCreation: true, retryLogo: true });
     const created = await page.request.get("/api/me/communities");
     expect(communitiesSchema.parse(await created.json()).filter(({ name }) => name === community)).toHaveLength(1);
     const invitation = await invite(page, memberEmail);
@@ -103,7 +107,22 @@ test("a verified owner invites a member who joins and persists a conversation", 
     await page.getByRole("link", { name: "Discussions", exact: true }).click();
     await page.getByLabel("Topic", { exact: true }).fill("Keep this draft on refresh");
     await member.goto(invitation);
-    await expect(member.getByRole("heading", { name: "Your people are here." })).toBeVisible();
+    await expect(member).toHaveURL((url) => url.pathname === "/sign-up"
+      && url.searchParams.get("next") === new URL(invitation).pathname);
+    await expect(member.getByRole("heading", { name: "You’re invited to a community on Folkstead." })).toBeVisible();
+    await member.getByRole("link", { name: "Sign in", exact: true }).click();
+    await expect(member).toHaveURL((url) => url.pathname === "/sign-in"
+      && url.searchParams.get("next") === new URL(invitation).pathname);
+    await expect(member.getByRole("heading", { name: "A Community of Your Own" })).toHaveCount(0);
+    await signIn(member, ownerEmail);
+    const unavailable = member.getByRole("main");
+    await expect(unavailable.getByRole("heading", { name: "This invitation is unavailable." })).toBeVisible();
+    await expect(unavailable).not.toContainText(community);
+    await expect(unavailable).not.toContainText(memberEmail);
+    const unavailableText = await unavailable.innerText();
+    await unavailable.getByRole("button", { name: "Sign in with a different account" }).click();
+    await expect(member).toHaveURL((url) => url.pathname === "/sign-in"
+      && url.searchParams.get("next") === new URL(invitation).pathname);
     await signUpWithForm(member, memberEmail, new URL(invitation).pathname);
     await expect(member.getByRole("heading", { name: "A seat at " + community + "." })).toBeVisible();
     await expect(member.getByText(guidelines, { exact: true })).toBeVisible();
@@ -220,6 +239,7 @@ test("a verified owner invites a member who joins and persists a conversation", 
 
     await member.goto(invitation);
     await expect(member.getByRole("heading", { name: "This invitation is unavailable." })).toBeVisible();
+    await expect(member.getByRole("main")).toHaveText(unavailableText, { useInnerText: true });
     await member.getByRole("main").getByRole("link", { name: "Your Communities", exact: true }).click();
     await signOut(member);
     await expect(member.getByRole("heading", { name: "Your people are here." })).toBeVisible();
@@ -236,4 +256,47 @@ test("a verified owner invites a member who joins and persists a conversation", 
   } finally {
     await memberContext.close();
   }
+});
+
+test("a new account can correct its address and retry a failed resend at 320px", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  const next = "/invitations/invited-recipient";
+  const address = "inbox-step-journey@example.test";
+  const step = page.getByText("Open the link we sent to finish, on this phone if you can.");
+  async function createAccount(email: string) {
+    await page.getByLabel("Email address").fill(email);
+    await page.getByLabel("Password").fill("long-test-password");
+    await page.getByRole("checkbox", { name: "I’m 18 or older" }).check();
+    await page.getByRole("button", { name: "Create account" }).click();
+    await expect(page.getByRole("heading", { name: "Check Your Email", level: 1 })).toBeFocused();
+    await expect(page.getByText(email, { exact: true })).toBeVisible();
+    await expect(step).toBeVisible();
+  }
+  await page.goto("/sign-up?next=" + encodeURIComponent(next));
+  await page.getByLabel("Name", { exact: true }).fill("Platform test account");
+  await createAccount("inbox-step-jounrey@example.test");
+
+  await page.getByRole("button", { name: "Wrong address?" }).click();
+  await expect(page).toHaveURL((url) => url.pathname === "/sign-up" && url.searchParams.get("next") === next);
+  await expect(page.getByLabel("Email address")).toBeFocused();
+  await expect(page.getByLabel("Name", { exact: true })).toHaveValue("Platform test account");
+  await createAccount(address);
+
+  const resend = page.getByRole("button", { name: "Resend verification email" });
+  await page.route("**/api/auth/send-verification-email", (route) => route.fulfill({ status: 503, json: { code: "VERIFICATION_DELIVERY_FAILED" } }));
+  await resend.click();
+  await expect(page.getByRole("alert")).toContainText("We couldn't send verification mail.");
+  await page.unroute("**/api/auth/send-verification-email");
+  await resend.click();
+  await expect(page.getByRole("status").filter({ hasText: "We sent another verification email." })).toBeVisible();
+  await expect(page.getByRole("alert")).toHaveCount(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+
+  await page.goto(await emailLink(page, address, "Verify your Folkstead email"));
+  await expect(page).toHaveURL((url) => url.pathname === "/sign-in" && url.searchParams.get("next") === next);
+
+  // An address that already has an account gets the same step, so it discloses nothing.
+  await page.goto("/sign-up");
+  await page.getByLabel("Name", { exact: true }).fill("Platform test account");
+  await createAccount(address);
 });

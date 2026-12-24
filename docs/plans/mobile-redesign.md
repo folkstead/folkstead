@@ -88,7 +88,8 @@ The user confirmed all of these on Dec 19, 2026.
   Upcoming and keep cancelled dates reachable through the series. Move focus when a control disappears. [#426](https://github.com/folkstead/folkstead/pull/426)
 - Reuse `DurationField`, `SheetRow`, `splitStart` and `joinStart`. Render `TimeZoneSheet` outside the form and compare names with `sameTimeZone`.
   Keep submit available beside its summary and focus the first error on each attempt. [#415](https://github.com/folkstead/folkstead/pull/415)
-- Use `Agenda` for full lists, `AgendaSkeleton` while loading and `ReplyChip` for reply labels. The whole row is a link. Stop a merged preview
+- Use `Agenda` for full lists, `AgendaSkeleton` while loading and `ReplyChip` for reply labels. See the [UI style guide](../ui-style-guide.md#components)
+  for the row link and reply button. Stop a merged preview
   at the earliest cutoff of its sources and tell the reader about the limit. [#401](https://github.com/folkstead/folkstead/pull/401)
 - Use `PageHeader.headline` to retain the accessible page title behind a greeting. Share `AgendaPreview`, `greeting` and `repliesNeeded`.
   Supply community summaries through `AreaSource.overview` using the queries behind the lists. [#416](https://github.com/folkstead/folkstead/pull/416)
@@ -399,9 +400,11 @@ row per community. Its totals count every Meetup, and it leaves out organizers w
 
 Rules:
 
-- Draw a list of events with `Agenda` from `#platform/web`, and its loading state with `AgendaSkeleton`. A row is one link with at most one chip, and
-  names its community only where rows come from several.
-- `ReplyChip` is the only source of the words Reply, Organizing, Going, Maybe, and Can’t go. A confirmed Meetup with no answer has no chip.
+- Draw a list of events with `Agenda` from `#platform/web`, and its loading state with `AgendaSkeleton`. A row names its community where rows come
+  from several. `ReplyChip` supplies the labels Reply, Organizing, Going, Maybe, and Can’t go.
+- [Phone playtest follow-ups, Slice 12](phone-playtest-follow-ups.md#slice-12--find-change-and-remove-a-reply-m1) places an eligible confirmed
+  Meetup’s reply button beside its detail link. The Reply button remains available after removing an answer. An unanswered proposal’s Reply chip
+  goes with its detail link in Agenda.
 - A list merged from several that a limit cut short ends where the first was cut, and says so.
 - A total comes from the same query as its list, so it follows the same block and access rules.
 - New fields in the dashboard response stay optional to the page, for a release in progress.

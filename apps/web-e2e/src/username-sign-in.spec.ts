@@ -177,7 +177,16 @@ test("joins with a username and later verifies an email for a second community",
     await member.getByRole("button", { name: "Verify email", exact: true }).click();
     await expect(member.getByText("Email verified.", { exact: true })).toBeVisible();
     expect(accountSessionSchema.parse(await (await memberContext.request.get("/api/session")).json())).toMatchObject({ id: original.id, email });
+    await signOut(member);
+    await signIn(member, "username-journey-owner@example.test");
+    await expect(member.getByRole("button", { name: "Account menu" })).toBeVisible();
     await member.goto(boundLink);
+    await expect(member.getByRole("heading", { name: "This invitation is unavailable." })).toBeVisible();
+    await expect(member.getByRole("main")).not.toContainText(email);
+    await member.getByRole("button", { name: "Sign in with a different account" }).click();
+    await expect(member).toHaveURL((url) => url.pathname === "/sign-in"
+      && url.searchParams.get("next") === new URL(boundLink).pathname);
+    await signIn(member, "gardener-private");
     await join(member, "Verified Garden", "Fern");
 
     await owner.goto("/c/username-garden/members");
@@ -214,6 +223,44 @@ async function addPasskey(page: Page, name: string) {
   await page.getByRole("button", { name: "Add passkey" }).click();
   await expect(page.getByRole("button", { name: "Remove " + name })).toBeVisible();
 }
+
+test("account recovery in setup refreshes the passkey list after adding and removing", async ({ page: owner, browser }) => {
+  test.setTimeout(90_000);
+  const context = await browser.newContext();
+  try {
+    const member = await context.newPage();
+    await signUp(owner, "setup-passkey-owner@example.test");
+    await createCommunity(owner, "Setup Passkey Garden", "Garden owner");
+    await member.goto(await inviteWithoutEmail(owner, "setup-passkey-garden"));
+    await fillEnrollment(member, "setup-passkey-gardener", "Clover Gardener");
+    await member.getByRole("button", { name: "Create account and join" }).click();
+    await expect(member).toHaveURL(/\/c\/setup-passkey-garden\/setup$/);
+    await member.goto("/account/setup");
+
+    const heading = member.getByRole("heading", { level: 1 });
+    const skip = member.getByRole("button", { name: "Skip", exact: true });
+    for (const step of ["Usual Times", "Notifications"]) {
+      await expect(heading).toHaveText(step);
+      await skip.click();
+    }
+    await expect(heading).toHaveText("Account Recovery");
+    await authenticator(await context.newCDPSession(member));
+    await addPasskey(member, "Setup key");
+    await member.getByRole("button", { name: "Remove Setup key" }).click();
+    await member.getByRole("button", { name: "Confirm removal" }).click();
+    await expect(member.getByText("Passkey removed.", { exact: true })).toBeVisible();
+    await expect(member.getByRole("button", { name: "Remove Setup key" })).toHaveCount(0);
+    const proceed = member.getByRole("button", { name: "Save and continue", exact: true });
+    await proceed.click();
+    await expect(heading).toHaveText("Account Recovery");
+    await addPasskey(member, "Replacement key");
+    await proceed.click();
+    await member.getByRole("link", { name: "Go to Your Communities" }).click();
+    await expect(member).toHaveURL(/\/communities$/);
+  } finally {
+    await context.close();
+  }
+});
 
 test("a second passkey signs in independently and can remove the lost passkey and end old sessions", async ({ page: owner, browser }) => {
   test.setTimeout(120_000);

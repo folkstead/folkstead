@@ -26,7 +26,7 @@ import { HelpPage } from "./routes/help";
 import { NotificationsPage } from "./routes/notifications";
 import { watchBrowserPush } from "./notifications/browser-push";
 import { usePushFocus } from "./notifications/push-focus";
-import { AuthPage, PasswordResetNotice } from "./routes/auth";
+import { AuthPage, invitationReturn, PasswordResetNotice } from "./routes/auth";
 import { loadSignInSettings, SignInSettings, verifyEmailFragment } from "./routes/sign-in-settings";
 import { CommunityFrame } from "./routes/community-frame";
 import { CommunitySwitcherProvider } from "./routes/community-switcher";
@@ -38,7 +38,7 @@ import { DevDemoPage } from "./routes/dev-demo";
 import { DevInboxPage } from "./routes/dev-inbox";
 import { InvitationUnavailable, JoinPage } from "#invitations/web";
 import { CommunityHomePage } from "./routes/community-home";
-import { membersRoutes } from "#members/web/shell";
+import { accountDetailsRoute, membersRoutes } from "#members/web/shell";
 import { hostedBuild, hostedDemo } from "./hosted-demo";
 import { TopBar } from "./top-bar";
 import { CommunityNotice } from "./routes/switching-prompt";
@@ -171,7 +171,8 @@ const coreReturns: readonly SignInReturn[] = [
     const about = /^\/c\/[\w-]+\/about(?:\/([a-f0-9-]+))?$/.exec(destination);
     return about !== null && (about[1] === undefined || communityPageIdSchema.safeParse(about[1]).success);
   } },
-  { accepts: (destination) => /^\/(?:communities(?:\/(?:new|dashboard))?|invitations\/[\w-]+|c\/[\w-]+\/(?:home|welcome|invitations|setup)|account\/setup|staff\/(?:reports|communities))$/.test(destination) },
+  { accepts: (destination) => invitationReturn.test(destination) },
+  { accepts: (destination) => /^\/(?:communities(?:\/(?:new|dashboard))?|c\/[\w-]+\/(?:home|welcome|invitations|setup)|account\/(?:setup|notifications|sign-in|details)|staff\/(?:reports|communities))$/.test(destination) },
   { accepts: (destination) => {
     const report = /^\/staff\/(?:reports|communities)\/([\w-]+)$/.exec(destination);
     return report !== null && idSearch(report[1]);
@@ -179,11 +180,12 @@ const coreReturns: readonly SignInReturn[] = [
 ];
 
 /** Every page sign-in may return to: the core pages and each area's own, whatever any community has switched off. */
-const signInReturns: readonly SignInReturn[] = [...coreReturns, { accepts: (destination) => destination === "/account/sign-in" }, ...areaSignInReturns];
+const signInReturns: readonly SignInReturn[] = [...coreReturns, ...areaSignInReturns];
 
-function nextSearch(search: Record<string, unknown>): { next?: string } {
+function nextSearch(search: Record<string, unknown>): { next?: string | undefined } {
   const next = search.next;
-  return typeof next === "string" && signInReturns.some((page) => page.accepts(next)) ? { next } : {};
+  // An omitted key leaves the unvalidated value in the router's merged search.
+  return { next: typeof next === "string" && signInReturns.some((page) => page.accepts(next)) ? next : undefined };
 }
 
 /** The query a page keeps when the session expires on it, for the page that owns it. */
@@ -338,7 +340,7 @@ const accountSetup = createRoute({
   loader: async ({ abortController }) => (await setupPages.load()).loadAccountSetup(abortController.signal),
   component: function AccountSetup() {
     const { SetupPage } = setupPages.loaded();
-    return <SetupPage key={accountSetup.useRouteContext().session.id} initial={accountSetup.useLoaderData()} />;
+    return <SetupPage accountId={accountSetup.useRouteContext().session.id} initial={accountSetup.useLoaderData()} />;
   },
 });
 
@@ -407,11 +409,14 @@ const home = createRoute({
 const communitySetup = createRoute({
   getParentRoute: () => community,
   path: "/setup",
+  // Reading setup records it as finished once every step is settled, and a new repeat request restarts the steps. So
+  // only arriving here or invalidating this page reads it again, not a refresh of the community around it.
+  shouldReload: false,
   loader: async ({ context, abortController }) => (await setupPages.load()).loadSetup(context.community.id, abortController.signal),
   component: function CommunitySetup() {
     const { SetupPage } = setupPages.loaded();
     const { community: current, session } = communitySetup.useRouteContext();
-    return <SetupPage key={session.id + "/" + current.id} community={current} initial={communitySetup.useLoaderData()} />;
+    return <SetupPage accountId={session.id} community={current} initial={communitySetup.useLoaderData()} />;
   },
 });
 
@@ -496,7 +501,7 @@ const invitation = createRoute({
         } catch (previewError) {
           if (!(previewError instanceof ApiError) || previewError.status !== 404) throw previewError;
         }
-        redirect({ to: "/sign-in", search: { next: "/invitations/" + params.token }, throw: true });
+        redirect({ to: "/sign-up", search: nextSearch({ next: "/invitations/" + params.token }), throw: true });
       }
       if (error instanceof ApiError && error.status === 404) return null;
       throw error;
@@ -535,7 +540,7 @@ const communityAdmin = communityAdminRoute(community);
 export const router = createRouter({
   routeTree: root.addChildren([
     signIn, signUp, forgotPassword, resetPassword, invitation, terms, privacy, accountDeletion,
-    secure.addChildren([index, ...communitiesRoutes(secure, dashboardReply), ...usualTimesRoutes(secure), notifications, signInSettings, accountSetup, help, community.addChildren([
+    secure.addChildren([index, ...communitiesRoutes(secure, dashboardReply), accountDetailsRoute(secure), ...usualTimesRoutes(secure), notifications, signInSettings, accountSetup, help, community.addChildren([
       home, communitySetup, communityHelp, ...communityAboutRoutes(community), legacyWelcome, ...membersRoutes(community, { messageAction: { on: (current) => hasFeature(current, "direct-messages"), part: messageMemberAction } }),
       ...discussionRoutes(community), ...meetupRoutes(community, messageMemberAction), ...chatRoutes(community), ...profileRoutes(community, { settings: [availableToCallSetting], privacy: [attendancePrivacy] }),
       communityAdmin.addChildren(communityAdminRoutes(communityAdmin)), ...legacyCommunityAdminRoutes(community),

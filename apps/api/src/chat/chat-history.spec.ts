@@ -12,6 +12,7 @@ import { chatReadPosition } from "../db/schema.js";
 import { openTestApp } from "../testing/test-app.js";
 import { membership, user } from "#platform/api/schema";
 import type { TestApp } from "../testing/test-app.js";
+import { mailedLink } from "#platform/api-testing";
 
 const emails = { owner: "history-owner@example.test", early: "history-early@example.test", late: "history-late@example.test", later: "history-later@example.test", other: "history-other@example.test" };
 let app: TestApp;
@@ -40,7 +41,7 @@ async function createCommunity(name: string, cookie: string) {
 async function invite(id: string, email: string, cookie = owner) {
   expect((await app.request(`/api/communities/${id}/invitations`, { cookie, json: { email } })).status).toBe(201);
   const mail = app.inbox.messages.findLast((item) => item.to === email);
-  const token = mail ? new URL(mail.text.trim()).pathname.split("/").at(-1) : undefined;
+  const token = mail ? mailedLink(mail.text).pathname.split("/").at(-1) : undefined;
   if (!token) throw new Error("Missing invitation token");
   return token;
 }

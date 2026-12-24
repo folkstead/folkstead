@@ -181,57 +181,45 @@ Rules:
 
 ### Slice 5 · Start at account creation from a link (J1)
 
-- **Status:** in progress
-- **Merge:** after testing
+- **Status:** merged in #461
+- **Merge:** on green
 
-Picked for a build from merged Plan PR https://github.com/folkstead/folkstead/pull/452 (8e71ee25700ca61934ab89ef47e9a7ca6ee45f87) on 2026-12-21.
+Signed-out invitation recipients land on account creation when the enrollment
+preview is unavailable. The page explains which email to use and offers
+existing members a direct Sign in link.
 
-**Outcome** A signed-out person knows why Folkstead is asking for an account.
+Rules:
 
-**Changes for members** Lead with “You’re invited to a community on Folkstead.”
-and the create-account form, then “Already have an account? Sign in”.
-Omit the community creation pitch in this context.
-
-In `router.tsx` use `/sign-up` with a validated invitation `next` only for
-the initial signed-out redirect when enrollment preview is unavailable.
-In `routes/auth.tsx` preserve `/sign-in` for explicit sign-in, changing
-accounts, Join session expiry and verification callbacks. Each keeps the
-same safe return destination. Preserve age checks, permitted signed-out
-enrollment and separate Join confirmation with current guidelines.
-
-At entry and recovery, say “If the invitation message names an email
-address, use that address. If it came by email, use the address that
-received it.” Keep the same generic
-unavailable response for a mismatch, expiry, use or revocation. In
-`InvitationUnavailable` offer verification, switching accounts or requesting
-a fresh link without displaying an expected address, community or membership.
-
-**Verify** Extend `auth.journey.spec.tsx`, `first-community` and
-`username-sign-in`. Try a first visit, explicit sign-in, verification return,
-Join 401, unbound enrollment, a hostile return URL and ordinary sign-in.
-Compare unavailable cases. Open both texted and emailed invitations with
-the wrong account, switch to the right account and reach Join.
+- Preserve a validated invitation return throughout account creation,
+  explicit sign-in, account switching, Join session expiry and verification.
+  Explicit sign-in, account switching, Join session expiry and verification
+  callbacks go through Sign in.
+- Keep the age requirement, eligible signed-out username enrollment and the
+  separate Join confirmation with current community guidelines.
+- Use the same unavailable page for mismatched, expired, used and revoked
+  invitations. Offer verification, switching accounts and requesting a new
+  link without disclosing the recipient, community or membership.
 
 ### Slice 6 · Make the inbox step clear (J2)
 
-- **Status:** in progress
-- **Merge:** after testing
+- **Status:** merged in #479
+- **Merge:** on green
 
-Picked for a build from merged Plan PR https://github.com/folkstead/folkstead/pull/452 (8e71ee25700ca61934ab89ef47e9a7ca6ee45f87) on 2026-12-21.
+After signup, **Check Your Email** shows the entered address, the instruction
+to open the link, **Resend verification email** and **Wrong address?**.
+Verification and invitation emails explain themselves before the link.
 
-**Outcome** People can find, retry or correct their verification request.
+Rules:
 
-**Changes for members** Show the entered address, “Open the link we sent to
-finish, on this phone if you can.”, **Resend verification email** and **Wrong
-address?** back to registration with the invitation preserved.
-
-Give verification and invitation emails a short explanation and a URL on its
-own line. Update mail fixtures and helpers that parse the entire body as a
-URL. Keep responses neutral about account existence and memberships.
-
-**Verify** Extend `auth.journey.spec.tsx` and `first-community`. Follow both
-emails through the test inbox, change the address and retry a failed resend.
-Check generic recovery and duplicate sign-up responses.
+- Say a verification email was sent only after a send succeeds. A failed send
+  keeps the address and the retry, with the error inline.
+- **Wrong address?** stays on the same registration address, so an invitation
+  return is preserved. Keep the name and email for correction and ask for the
+  password and age confirmation again.
+- A duplicate signup gets the same step as a new one.
+- A mail with a link states the link alone on its own line. Read it from that
+  line, never by parsing the whole body. Password recovery mail is the link
+  alone.
 
 ### Slice 7 · Continue to Join after verification (J2)
 
@@ -262,85 +250,60 @@ and changed guidelines. Recheck the full Slice 4–7 path together.
 
 ### Slice 8 · Walk through setup (S1)
 
-- **Status:** in progress
+- **Status:** merged in #475
 - **Parity:** J3
-- **Merge:** after testing
+- **Merge:** on green
 
-Picked for a build by the user on 2026-12-20.
+Setup walks members through the existing editors one step at a time and keeps
+the original progress count through a save, pause, or refresh. Members can
+skip a step, resume from Home or Your Communities, and finish without Back.
 
-Mockup: [Member and owner setup at 390px and 320px](mockups/phone-playtest-follow-ups/8.html)
+Rules:
 
-The user approved this shared study on Dec 20, 2026. Slices 8 and 11
-share it. Each drops its own link when it ships. Slice 11 deletes the file.
-
-**Outcome** Members finish Community Setup without navigating Back (Decision 1).
-
-**Changes for members** Show one step at a time, “Step 2 of 5” with actual
-progress, and a tray with **Save and continue** and **Skip**. **Do this later**
-leaves setup resumable at every step. End with **Go to Home**.
-
-Let `routes/setup.tsx` and `setup/setup-return.tsx` coordinate the existing
-editors. Merge account and membership steps once, respecting optional features,
-device notification availability, recovery and admin requests to repeat.
-Keep the ordered step IDs for this account and membership through saves,
-refresh and resume. Reconcile progress with the server. Saving Usual Times
-can remove the step and finishing account setup can remove a whole group
-from `mergedSteps`. Count completed steps in the original total, skip
-unavailable steps and start a fresh sequence for a repeat request.
-Use a validated setup return only while in the walk-through. Advance after a
-confirmed save or explicit skip, reload `SetupService` state and retry partial
-progress safely. Do not infer consent or mark an unfinished step done.
-Account-only setup returns to Your Communities.
-
-**Verify** Extend `guided-setup`, `usual-times` and `setup.journey.spec.tsx`.
-Save a profile and times, skip, pause, refresh, resume and finish without
-Back. Check stable numbering as Usual Times and the last account step finish.
-Test a failed save, denied notifications, repeat and switching communities.
-Standalone editors keep their existing destinations.
+- Keep the order scoped to the account and membership and start a fresh
+  sequence for each repeat request.
+- Advance only when the server confirms the step is settled or the member
+  explicitly skips it. Keep photo, profile, account recovery, Usual Times,
+  and notification writes in their existing scopes.
+- Finish community setup into Home and account setup into Your Communities.
+- Reuse the [Virtue Crew setup][setup] pattern for advancing after a confirmed
+  write and the [shared availability editor][times] pattern for separate
+  settings, with independent Folkstead account and membership checklists.
 
 ### Slice 9 · Explain Usual Times (S2)
 
-- **Status:** in progress
+- **Status:** merged in #462
 - **Parity:** P1
-- **Merge:** after testing
+- **Merge:** on green
 
-Picked for a build from merged Plan PR https://github.com/folkstead/folkstead/pull/452 (8e71ee25700ca61934ab89ef47e9a7ca6ee45f87) on 2026-12-21.
+The account editor and the existing setup checklist lead to the same grid.
+It asks when members are available for group meetups and explains that they
+can include time kept for other groups without committing to attend.
 
-**Outcome** Members understand which blocks to include.
+Rules:
 
-**Changes for members** In `libs/usual-times`, keep **Usual Times** as the
-destination. Head the grid “When are you available for group meetups?” Add
-“Include times you already keep for other groups. These are times you could
-meet, not a promise to come.” Keep “Organizers see how many members a time
-suits, never who.” Preserve the account scope, carried Yes and call badge notes.
-
-**Verify** In `usual-times`, save and confirm a block outside setup and stay
-on the page. Check the same guidance during setup and the advance with Slice 8.
+- Save and confirm in the everyday editor stay on Usual Times.
+- Usual Times applies across the account. Organizers see totals only. The
+  carried Yes and Available to call notes explain where those times are used.
+- The existing setup checklist uses the same editor and retains its Back
+  link. Slice 8 owns the wizard and advancement.
 
 ### Slice 10 · Step through community creation (C1, C2)
 
-- **Status:** in progress
+- **Status:** merged in #470
 - **Merge:** after testing
 
-Picked for a build from merged Plan PR https://github.com/folkstead/folkstead/pull/452 (8e71ee25700ca61934ab89ef47e9a7ca6ee45f87) on 2026-12-21.
+Community creation now moves through details, appearance, and guidelines. Grove
+is selected by default, the logo is optional, and creators can edit suggested
+guidelines before submitting.
 
-**Outcome** A missed field cannot look like successful creation (Decision 1).
+Rules:
 
-**Changes for members** In `libs/communities/web`, go from details to theme
-and optional logo, then guidelines. Preselect a theme. Keep **Continue** or
-**Create community** in view in the tray. Offer **Start from suggested
-guidelines** with editable text, preserving any draft.
-
-Add a scoped exception to the style guide to mark required fields explicitly
-on this form. Keep semantic required attributes and use `noValidate`. Let
-people submit incomplete steps. Show associated inline errors, focus the first,
-and announce a count such as “2 fields need attention” beside the action.
-Return to the affected step on server errors. Keep inputs through Back and
-retry. Retain duplicate protection and separate recovery for a failed logo.
-
-**Verify** Extend `first-community`, `community-themes` and
-`communities.journey.spec.tsx`. Continue with the default theme, submit empty
-guidelines, correct them and retry a failed logo. Only one community exists.
+- Keep the current action in the tray and mark required fields on this form.
+- Associate errors with their fields, count them beside the action, and focus
+  the first field that needs attention on the affected step.
+- Preserve the draft through Back and retry. Reuse the creation operation for
+  the same request, and retry a failed logo separately.
 
 ### Slice 11 · Confirm creation and offer the next steps (S1 owner path, C3, C4)
 
@@ -351,6 +314,9 @@ guidelines, correct them and retry a failed logo. Only one community exists.
 Picked for a build by the user on 2026-12-20.
 
 Mockup: [Member and owner setup at 390px and 320px](mockups/phone-playtest-follow-ups/8.html)
+
+The user approved this shared study on Dec 20, 2026. Slice 8 retired its link
+when it shipped. Slice 11 removes this link and the shared file when it ships.
 
 **Outcome** The new owner can get from successful creation to a first meetup.
 
@@ -372,27 +338,24 @@ off and integration with Slices 4 and 10.
 
 ### Slice 12 · Find, change and remove a reply (M1)
 
-- **Status:** in progress
+- **Status:** merged in #472
 - **Parity:** M1
-- **Merge:** after testing
+- **Merge:** on green
 
-Picked for a build from merged Plan PR https://github.com/folkstead/folkstead/pull/452 (8e71ee25700ca61934ab89ef47e9a7ca6ee45f87) on 2026-12-21.
+One-off organizers see “You’re hosting” in the reply tray. **Change** on
+Meetup details and the separate reply chip in Your Week’s Agenda open the
+same sheet with **Yes**, **Maybe**, **No**, and **Remove my reply**.
 
-**Outcome** Everyone can see why they can or cannot reply.
+Rules:
 
-**Changes for members** Show “You’re hosting” at the reply position for a
-one-off organizer. For eligible members, **Change** and a saved agenda reply
-chip open the same sheet with equal rows for **Yes**, **Maybe**, **No** and
-**Remove my reply**. Keep the three existing answers.
-
-Use `reply-control.tsx` and the server’s eligibility rule. Keep one-tap first
-answers, hybrid mode selection, series organizer replies, private reasons
-and revision checks. Separate the chip from the row link.
-
-**Verify** Extend `meetup-reply`, `communities-dashboard` and
-`attendance-privacy`. Host, reply, change, remove and reply again on a
-Meetup and from Your Week. Try a stale revision, cancelled date and failed
-read after save. Check that private names stay hidden.
+- Keep the **Reply** button available for eligible confirmed Meetups without an
+  answer. Show a focused message in Your Week when a reschedule moves a reply’s
+  original row.
+- Keep one-tap first answers on Meetup details and in **Needs reply**, hybrid
+  mode selection, and replies for eligible series organizers.
+- Use server eligibility, the proposal revision, and the viewer’s reply
+  version for writes. Keep decline reasons private and preserve attendance
+  naming rules.
 
 ### Slice 13 · Pick and refine a time (M3)
 
@@ -414,51 +377,43 @@ Rules:
 
 ### Slice 14 · Project monthly dates safely (M4)
 
-- **Status:** in progress
+- **Status:** merged in #466
 - **Parity:** M9
-- **Merge:** after testing
+- **Merge:** on green
 
-Picked for a build from merged Plan PR https://github.com/folkstead/folkstead/pull/452 (8e71ee25700ca61934ab89ef47e9a7ca6ee45f87) on 2026-12-21.
+The Meetup engine projects monthly weekdays and applies calendar changes to
+following dates. Daily and weekly schedules keep their original dates and
+precision. Monthly proposals remain in Slice 15.
 
-**Outcome** The series engine can compute monthly dates without changing
-existing schedules or enabling new proposals yet (Decision 3).
+Rules:
 
-Extend the Drizzle rule constraint in `libs/meetups/api` and migrate existing
-rows unchanged. Store monthly weekday and position (first through fourth or
-last) with each monthly rule. Replace fixed-interval assumptions in
-`meetup-series.ts`, lookup, rollover and following-date edits with calendar
-math in the planning zone. Keep stable ordinals, inclusive end dates, clock
-rules, saved exceptions, cancellations and the eight-week browse window.
-Do not reinterpret legacy imports.
-
-**Verify** Migrate daily and weekly fixtures and compare projections. In
-`meetup-series.spec.ts` and persistence tests advance the clock through a
-year of third and last Thursdays, including five-Thursday months, leap day,
-clock changes, skipped dates, exact lookup and concurrent materialization.
+- A monthly rule stores the weekday (Sunday is 0) and position (1 through 4
+  or -1 for last). Daily and weekly rules leave both fields empty.
+- Count one ordinal per calendar month in the planning zone. A fourth weekday
+  and the last weekday can differ. Preserve the chosen pattern across shorter
+  months, clock changes and edits to unrelated fields.
+- Keep the eight-week browse window, inclusive local end date and existing
+  clock rules. Saved dates and cancellations reserve their ordinals. Exact
+  lookup and rollover can reach dates beyond the window.
 
 ### Slice 15 · Review and create a monthly series (M4)
 
-- **Status:** in progress
+- **Status:** merged in #480
 - **Depends on:** Slice 14
 - **Parity:** M9
-- **Merge:** after testing
+- **Merge:** on green
 
-Picked for a build from merged Plan PR https://github.com/folkstead/folkstead/pull/452 (8e71ee25700ca61934ab89ef47e9a7ca6ee45f87) on 2026-12-21.
+Organizers can propose a series that repeats monthly, such as on the third
+Thursday, and see the rule and dates before saving.
 
-**Outcome** Members can propose a standing monthly meetup (Decision 3).
+Rules:
 
-**Changes for members** **Repeat** offers “Monthly on the third Thursday”
-from the selected date. Offer **Last** for a fifth occurrence and allow last
-when a fourth is also last. Show the exact rule and dates in **Review dates**.
-
-Expose monthly proposals only with Slice 14’s persisted rule and calendar
-projection. Validate the rule against the anchor in the contract and server,
-include it in retry and revision checks, and review date changes before saving.
-Keep individual exceptions separate from changes to following dates.
-
-**Verify** In `meetup-series`, review and save, browse across clock changes,
-reply, change one date and following dates, cancel and reopen. Compare preview
-to saved dates, reject stale reviews and recheck daily and weekly creation.
+- The first date sets the weekday and position. A fifth weekday repeats on the
+  last; a fourth that is also last offers both.
+- The server checks the position against the first date. It is part of the
+  preview revision and the retry fingerprint.
+- A change to following meetups that moves a monthly series to another day
+  names the new rule in its review. A change to one date leaves the rule.
 
 ### Slice 16 · Suggest another time privately (M5)
 
@@ -504,55 +459,36 @@ prefill without saving. Retest carry-over of eligible Yes replies.
 
 ### Slice 17 · Tap a Chat bubble for actions (H1)
 
-- **Status:** in progress
+- **Status:** merged in #459
 - **Merge:** after testing
 
-Picked for a build from merged Plan PR https://github.com/folkstead/folkstead/pull/452 (8e71ee25700ca61934ab89ef47e9a7ca6ee45f87) on 2026-12-21.
+Touch taps on Chat bubble content and 500 ms holds open one Message Actions
+sheet. Removed the one-time gesture hint.
 
-**Outcome** Touch users can discover Message actions without a tutorial.
+Rules:
 
-**Changes for members** Tap ordinary bubble content or hold for 500ms to
-open the sheet once. Remove the one-time hint. Keep links, cards, buttons,
-reactions, photos, selection, keyboard access and mouse controls independent.
-
-In `libs/chat/web/src/chat-message.tsx` distinguish a tap from scrolling,
-movement, cancellation, another finger and the click after a hold. This
-extends [Community Chat](community-chat.md). Reserve photo gestures for the
-[separate double-tap heart](chat-follow-ups.md).
-
-**Verify** In `chat-conversation`, `chat` and `chat-photos`, tap, hold, scroll
-and follow a link. Check focus return, unchanged reading position, no repeat
-sheet and no bubble action on a photo tap or double tap.
+- Cancel a bubble gesture on scrolling, movement, pointer cancellation, or a
+  second finger. Keep the reading position and return focus on close.
+- Give embedded links, cards, buttons, reactions, and photos their own tap
+  targets. Preserve selection and mouse and keyboard actions.
+- Reserve the photo double tap for the [separate Chat follow-up](chat-follow-ups.md#slice-8--three-more-reactions).
 
 ### Slice 18 · Keep private account details (P1)
 
-- **Status:** in progress
-- **Merge:** after testing
+- **Status:** merged in #476
+- **Merge:** on green
 
-Picked for a build by the user on 2026-12-20.
+**Your Details** saves an optional preferred display name, About Me,
+Interests, Town or Region, Website and a month-and-day Birthday. Each
+field has a preference for future profiles.
 
-Mockup: [Private details and community profiles at 390px and 320px](mockups/phone-playtest-follow-ups/18.html)
+Rules:
 
-The user approved this shared study on Dec 20, 2026. Slices 18–21 share
-it. Each drops its own link when it ships. The last one deletes the file.
-
-**Outcome** One private account draft supplies future profile defaults
-(Decision 4), independent of existing memberships.
-
-**Changes for members** **Your Details** in the account menu opens with
-“Only you can see this. Each community sees only the profile you make there.”
-Save an optional preferred display name, About Me, Interests, Town or Region, Website
-and Birthday, with per-field preferences about future use. Explain fixed
-audiences. Birthday starts private. No cross-community recipient lists.
-
-Use authenticated self-only account storage and endpoints with revision
-checks. Never expose these details in community APIs, directory, staff or
-other account responses. Start blank, with no signup or legal name fallback.
-Include private data in account lifecycle handling, including deletion.
-
-**Verify** Extend `isolation` and `profile-dates`. Save, reopen, edit, clear,
-sign out and change accounts. Test another account, an owner, stale updates
-and deletion. No community or membership response changes.
+- Read and write the signed-in account’s draft only. Start blank, check
+  the revision even after clearing and remove the draft on account deletion.
+- Preferences grant no visibility. Birthday stays private with celebrations
+  off. Existing community profiles stay independent (Decision 4).
+- Keep the shared study until the last of Slices 19–21 ships.
 
 ### Slice 19 · Add a private account photo (P1)
 
@@ -630,30 +566,21 @@ photos after replacing the original. Recheck both setup paths.
 
 ### Slice 21 · Override a community profile (P3)
 
-- **Status:** in progress
+- **Status:** merged in #474
 - **Parity:** J6, D2, D5
-- **Merge:** after testing
+- **Merge:** on green
 
-Picked for a build by the user on 2026-12-20.
+Members can rename their profile in Edit Profile and see the fixed audience
+for their name and photo. They can edit, share, or clear optional details in
+the current community.
 
-Mockup: [Private details and community profiles at 390px and 320px](mockups/phone-playtest-follow-ups/18.html)
+Rules:
 
-**Outcome** Members can change a community value, its audience or both.
-
-**Changes for members** Edit Profile makes local scope clear. Add a local
-display-name edit. Today creation and Join accept a name but the profile
-editor only reads it. Keep fixed visibility explicit, allow removing optional
-values and offer only policy-permitted audiences.
-
-Use the existing profile editor, sharing confirmations and transaction-level
-display-name uniqueness rule. Preserve historical create retries and never
-update account defaults or another membership. This works on a profile made
-from scratch, so it can start independently of copy review.
-
-**Verify** In `member-names`, `profile-dates` and `isolation`, rename,
-change only an audience, edit a shared value and remove a field. Check
-reconfirmation, concurrent name conflicts and unchanged other profiles.
-Repeat on a copied profile with Slice 20.
+- Name edits use community-local uniqueness and retain historical create retries.
+- Editing a shared value requires choosing its audience again. Sensitive dates
+  start private, and celebration consent is a separate choice.
+- Verify renaming, name conflicts, and sharing in `member-names`,
+  `profile-dates`, and `isolation`. Repeat on a copied profile with Slice 20.
 
 ### Slice 22 · Choose whether to share a name on a No reply (M2, G1)
 

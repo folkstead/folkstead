@@ -4,11 +4,17 @@ import { createOperationHeader, createOperationSchema } from "#contracts/create-
 import {
   applyMeetupSeriesEditSchema, changeMeetupWelcomeSchema, createMeetupSchema, createMeetupSeriesSchema, meetupCancellationSchema, meetupListQuerySchema, meetupNoticeDismissalSchema, meetupRsvpSchema, meetupSeriesEditSchema, meetupSeriesProposalSchema, meetupTransitionSchema, saveMeetupFeedbackSchema, saveMeetupTimeSuggestionSchema, updateMeetupSchema,
 } from "#contracts/meetup";
+import type { MeetupSeriesProposal } from "#contracts/meetup";
 import { platformAccount, SessionGuard, validation } from "#platform/api";
 import { MeetupsService } from "./meetups.service.js";
 
 function operationKey(request: Request) {
   return validation(createOperationSchema, { operationKey: request.get(createOperationHeader) }).operationKey;
+}
+
+/** The position is left out unless monthly, so saved daily and weekly retry fingerprints still match. */
+function seriesRepeat(frequency: MeetupSeriesProposal["frequency"], monthlyPosition: MeetupSeriesProposal["monthlyPosition"], endDate: string | null) {
+  return { frequency, endDate, ...(monthlyPosition === undefined ? {} : { monthlyPosition }) };
 }
 
 @Controller("api/communities/:id/meetups")
@@ -29,14 +35,15 @@ export class MeetupsController {
   @Post("series/preview")
   @HttpCode(200)
   seriesProposalPreview(@Req() request: Request, @Param("id") id: string, @Body() body: unknown) {
-    const { frequency, endDate, ...input } = validation(meetupSeriesProposalSchema, body);
-    return this.meetups.seriesProposalPreview(platformAccount(request).id, id, input, { frequency, endDate });
+    const { frequency, monthlyPosition, endDate, ...input } = validation(meetupSeriesProposalSchema, body);
+    return this.meetups.seriesProposalPreview(platformAccount(request).id, id, input, seriesRepeat(frequency, monthlyPosition, endDate));
   }
 
   @Post("series")
   createSeries(@Req() request: Request, @Param("id") id: string, @Body() body: unknown) {
-    const { revision, frequency, endDate, ...input } = validation(createMeetupSeriesSchema, body);
-    return this.meetups.createSeries(platformAccount(request).id, id, operationKey(request), input, { frequency, endDate }, revision);
+    const { revision, frequency, monthlyPosition, endDate, ...input } = validation(createMeetupSeriesSchema, body);
+    const repeat = seriesRepeat(frequency, monthlyPosition, endDate);
+    return this.meetups.createSeries(platformAccount(request).id, id, operationKey(request), input, repeat, revision);
   }
 
   @Get(":meetupId")

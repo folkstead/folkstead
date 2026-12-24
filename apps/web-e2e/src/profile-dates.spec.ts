@@ -2,6 +2,61 @@ import { expect, test } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
 import { breadcrumbLink, createCommunity, createCommunityWithApi, fillDate, goToYourCommunities, inSampleView, invite, join, saveInspector, saveSettings, signIn, signOut, signUp, waitForAnimations } from "./fixtures.js";
 
+test("Your Details guards a partial Birthday but closes without prompting after both choices are reset", async ({ page }) => {
+  await signUp(page, "birthday-draft@example.test", "/account/details");
+  const birthday = page.getByRole("button", { name: /^Birthday/ });
+  await birthday.click();
+  const sheet = page.getByRole("dialog", { name: "Birthday", exact: true });
+  const month = sheet.getByLabel("Month");
+  await month.selectOption("02");
+  await page.keyboard.press("Escape");
+  const keep = page.getByRole("button", { name: "Keep editing" });
+  await expect(keep).toBeFocused();
+  await keep.click();
+  await expect(month).toHaveValue("02");
+  await month.selectOption("");
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(birthday).toBeFocused();
+});
+
+test("Your Details keeps Birthday private, detects stale edits and clears the saved date", async ({ page }) => {
+  await signUp(page, "birthday-details@example.test");
+  await page.setViewportSize({ width: 320, height: 680 });
+  await page.goto("/account/details");
+  const birthday = page.getByRole("button", { name: /^Birthday/ });
+  await expect(birthday).toContainText("Only me");
+  await birthday.click();
+  const sheet = page.getByRole("dialog");
+  await expect(sheet.getByRole("radio", { name: "Only me" })).toBeChecked();
+  await expect(sheet.getByRole("radio")).toHaveCount(2);
+  const save = sheet.getByRole("button", { name: "Save changes" });
+  await sheet.getByLabel("Month").selectOption({ label: "February" });
+  await sheet.getByLabel("Day", { exact: true }).selectOption({ label: "29" });
+  await save.click();
+  await expect(birthday).toContainText("February 29");
+  await page.reload();
+  await birthday.click();
+  await sheet.getByLabel("Day", { exact: true }).selectOption({ label: "28" });
+  const other = await page.context().newPage();
+  await other.goto("/account/details");
+  await other.getByRole("button", { name: /^Birthday/ }).click();
+  await other.getByLabel("Day", { exact: true }).selectOption({ label: "27" });
+  await other.getByRole("button", { name: "Save changes" }).click();
+  await expect(other.getByRole("button", { name: /^Birthday/ })).toContainText("February 27");
+  await other.close();
+  await save.click();
+  await expect(sheet.getByLabel("Day", { exact: true })).toHaveValue("28");
+  await sheet.getByRole("button", { name: "Discard draft and reload" }).click();
+  await expect(birthday).toContainText("February 27");
+  await birthday.click();
+  await sheet.getByRole("button", { name: "Clear value" }).click();
+  await page.getByRole("dialog", { name: "Clear Birthday?" }).getByRole("button", { name: "Clear value" }).click();
+  await expect(birthday).toContainText("Not added");
+  await page.reload();
+  await expect(birthday).toContainText("Not added");
+});
+
 test("Profile Fields clears its Admin trail when an in-place save or reload loses access", async ({ page }) => {
   await signUp(page, "profile-fields-unavailable@example.test");
   const community = await createCommunityWithApi(page, "Profile Fields Unavailable", "Owner");
@@ -281,6 +336,20 @@ test("owners arrange profile dates and members share them independently within e
     await expect(member.getByText("Sober Date saved.", { exact: true })).toBeVisible();
     await page.reload();
     await expect(page.getByText("Sober Date", { exact: true })).toBeVisible();
+
+    await birthdayForm.getByRole("button", { expanded: false }).first().click();
+    await birthdayDay.selectOption("28");
+    await expect(birthdaySharing).toBeChecked();
+    await birthdayForm.getByRole("radio", { name: "Community members" }).check();
+    await birthdayForm.getByRole("button", { name: "Save and share", exact: true }).click();
+    await expect(birthdayForm.getByRole("button", { expanded: false }).first()).toContainText("February 28");
+    await page.reload();
+    await expect(page.getByText("February 28", { exact: true })).toBeVisible();
+    await birthdayForm.getByRole("button", { expanded: false }).first().click();
+    await birthdayDay.selectOption("29");
+    await birthdayForm.getByRole("radio", { name: "Community members" }).check();
+    await birthdayForm.getByRole("button", { name: "Save and share", exact: true }).click();
+    await expect(birthdayForm.getByRole("button", { expanded: false }).first()).toContainText("February 29");
 
     await page.goto(settingsPath);
     await page.setViewportSize({ width: 390, height: 844 });

@@ -5,10 +5,13 @@ import { Button, Field, InlineError, Notice, PageHeader, SectionHeading } from "
 import { api, ApiError, auth, browserPasskeys, flushSession, formText, jsonPost, useAction } from "#platform/web";
 import { signInStatusSchema } from "@folkstead/contracts/account";
 import { ageConfirmationError, ageConfirmationLabel, legalPages } from "@folkstead/contracts/legal";
+import { invitationEmailHint } from "#invitations/web";
 import { passkeyAuth } from "../passkey-client";
 import { verifyEmailFragment } from "./sign-in-settings";
 
 type Mode = "signin" | "signup" | "recover" | "reset";
+
+export const invitationReturn = /^\/invitations\/[\w-]+$/;
 
 const titles = {
   signin: "Your people are here.",
@@ -34,14 +37,20 @@ interface AuthPageProps {
 export function AuthPage({ mode, next, token, communityToken }: AuthPageProps) {
   const { pending, status, setStatus, run } = useAction();
   const signInError = useRef<HTMLDivElement>(null);
+  const form = useRef<HTMLFormElement>(null);
+  const page = useRef<HTMLDivElement>(null);
   const [notice, setNotice] = useState("");
   const [unverifiedEmail, setUnverifiedEmail] = useState("");
   const [signupComplete, setSignupComplete] = useState(false);
+  const [verificationSent, setVerificationSent] = useState(false);
+  // What a new account typed, kept so a wrong address can be corrected.
+  const [entered, setEntered] = useState<{ name: string; email: string }>();
   const [resending, setResending] = useState(false);
   const [usingPasskey, setUsingPasskey] = useState(false);
+  const fromInvitation = next !== undefined && invitationReturn.test(next);
   const hash = useRouterState({ select: (state) => state.location.hash });
   const signedInDestination = next === "/account/sign-in" && verifyEmailFragment.test(hash) ? next + "#" + hash : next ?? "/";
-  const nextSearch = next ? { next } : {};
+  const nextSearch = { next };
   // A new account starts with its own setup unless something else, such as an invitation, brought the person here.
   const firstStop = next ?? (mode === "signup" ? "/account/setup" : undefined);
   const callbackURL = firstStop ? "/sign-in?next=" + encodeURIComponent(firstStop) : "/sign-in";
@@ -62,6 +71,17 @@ export function AuthPage({ mode, next, token, communityToken }: AuthPageProps) {
     }
   }, [mode, status.message]);
 
+  useEffect(() => {
+    // The focused button is gone and the address has not changed, so move focus to the title to announce the step.
+    if (signupComplete) page.current?.querySelector("h1")?.focus({ preventScroll: true });
+  }, [signupComplete]);
+
+  useEffect(() => {
+    if (signupComplete || !entered) return;
+    const email = form.current?.elements.namedItem("email");
+    if (email instanceof HTMLInputElement) email.focus();
+  }, [signupComplete, entered]);
+
   function setError(message: string) {
     setStatus({ message, fields: {} });
   }
@@ -70,10 +90,33 @@ export function AuthPage({ mode, next, token, communityToken }: AuthPageProps) {
     try {
       const result = await auth.sendVerificationEmail({ email, callbackURL });
       if (result.error) throw new Error("Verification mail failed");
-      setNotice("Check your email for a verification link, then sign in.");
+      return true;
     } catch {
       setError("We couldn't send verification mail. Please try again.");
+      return false;
     }
+  }
+
+  function resend(email: string) {
+    void run(async () => {
+      setResending(true);
+      setNotice("");
+      if (!await sendVerification(email)) return;
+      // The check-your-email step already says to open the link, so a first success there only needs that line.
+      if (!signupComplete) setNotice("Check your email for a verification link, then sign in.");
+      else {
+        setVerificationSent(true);
+        setNotice("We sent another verification email.");
+      }
+    });
+  }
+
+  function correctAddress() {
+    setSignupComplete(false);
+    setVerificationSent(false);
+    setUnverifiedEmail("");
+    setNotice("");
+    setStatus({ message: "", fields: {} });
   }
 
   function submit(event: FormEvent<HTMLFormElement>) {
@@ -124,7 +167,8 @@ export function AuthPage({ mode, next, token, communityToken }: AuthPageProps) {
           if (result.error) {
             setError("We couldn't complete signup. Check your details or request another verification email.");
           } else {
-            await sendVerification(email);
+            setVerificationSent(await sendVerification(email));
+            setEntered({ name: registration.name, email });
             setSignupComplete(true);
           }
           setUnverifiedEmail(email);
@@ -178,15 +222,18 @@ export function AuthPage({ mode, next, token, communityToken }: AuthPageProps) {
   }[mode];
 
   return (
-    <div className="account-page">
-      <PageHeader plain title={signupComplete ? "Check Your Email" : titles[mode]}>{signupComplete ? undefined : descriptions[mode]}</PageHeader>
+    <div ref={page} className="account-page">
+      <PageHeader plain title={signupComplete ? "Check Your Email" : mode === "signup" && fromInvitation
+        ? "You’re invited to a community on Folkstead."
+        : titles[mode]}>{signupComplete ? undefined : fromInvitation ? invitationEmailHint : descriptions[mode]}</PageHeader>
       <div className="auth-layout">
-        <form className="form-stack min-w-0 wrap-anywhere" onSubmit={submit} aria-busy={pending} data-release-editing={pending || undefined}>
+        <form ref={form} className="form-stack min-w-0 wrap-anywhere" onSubmit={submit} aria-busy={pending} data-release-editing={pending || undefined}>
           {!invalidReset && !signupComplete && <>
-            {mode === "signup" && <Field label="Name" controlProps={{ name: "name", autoComplete: "name", maxLength: 80, disabled: pending, required: true }} />}
+            {mode === "signup" && <Field label="Name" controlProps={{ name: "name", autoComplete: "name", defaultValue: entered?.name, maxLength: 80, disabled: pending, required: true }} />}
             {emailField && <Field label={mode === "signin" ? "Email address or username" : "Email address"}
               controlProps={{ type: mode === "signin" ? "text" : "email", name: "email",
                 autoComplete: mode === "signin" ? "username" : "email", autoCapitalize: "none", spellCheck: false,
+                defaultValue: entered?.email,
                 maxLength: 254, disabled: pending, required: true }} />}
             {passwordField && <Field label="Password" hint={mode === "signin" ? undefined : "Use at least 8 characters."} controlProps={{
               type: "password",
@@ -211,19 +258,25 @@ export function AuthPage({ mode, next, token, communityToken }: AuthPageProps) {
             {mode === "signin" && browserPasskeys() && <Button type="button" variant="secondary"
               disabled={pending} pending={pending && usingPasskey} onClick={signInWithPasskey}>Sign in with a passkey</Button>}
           </>}
+          {signupComplete && <>
+            <p><strong>{unverifiedEmail}</strong></p>
+            {verificationSent && <p>Open the link we sent to finish, on this phone if you can.</p>}
+          </>}
           {(invalidReset || (mode !== "signin" && status.message)) && <InlineError>{invalidReset
             ? communityReset ? communityResetUnavailable : "This reset link is invalid or expired. Request a new one."
             : status.message}</InlineError>}
-          {notice && <Notice label="Check your email" role="status">{notice}</Notice>}
+          {notice && !signupComplete && <Notice label="Check your email" role="status">{notice}</Notice>}
           {unverifiedEmail && (
-            <Button type="button" variant="secondary" disabled={pending} pending={pending && resending} onClick={() => void run(async () => {
-              setResending(true);
-              setNotice("");
-              await sendVerification(unverifiedEmail);
-            })}>Resend verification email</Button>
+            <Button type="button" variant="secondary" disabled={pending} pending={pending && resending}
+              onClick={() => resend(unverifiedEmail)}>Resend verification email</Button>
           )}
+          {signupComplete && <Button type="button" variant="quiet" disabled={pending} onClick={correctAddress}>Wrong address?</Button>}
+          {/* Below the buttons, so a resend never moves them. */}
+          {notice && signupComplete && <Notice label="Email sent" role="status">{notice}</Notice>}
           <div className="auth-links">
-            {mode !== "signin" && <Link to="/sign-in" search={signupComplete && firstStop ? { next: firstStop } : nextSearch}>Sign in</Link>}
+            {mode === "signup" && fromInvitation && !signupComplete
+              ? <p>Already have an account? <Link to="/sign-in" search={nextSearch}>Sign in</Link></p>
+              : mode !== "signin" && <Link to="/sign-in" search={signupComplete && firstStop ? { next: firstStop } : nextSearch}>Sign in</Link>}
             {mode === "signin" && <Link to="/sign-up" search={nextSearch}>Create an account</Link>}
             {(mode === "signin" || mode === "reset") && <Link to="/forgot-password">Forgot your password?</Link>}
           </div>
@@ -232,7 +285,7 @@ export function AuthPage({ mode, next, token, communityToken }: AuthPageProps) {
           </nav>}
           {mode === "recover" && <p className="hint">If you joined without email, sign in with a passkey if you have one, or ask your community’s owner or an admin for help.</p>}
         </form>
-        {mode === "signin" && <aside className="preview">
+        {mode === "signin" && !fromInvitation && <aside className="preview">
           <SectionHeading><h2>A Community of Your Own</h2></SectionHeading>
           <p>Bring people together around something that matters to you.</p>
           <p>Anyone with a Folkstead account can create a community. You decide whom to invite.</p>

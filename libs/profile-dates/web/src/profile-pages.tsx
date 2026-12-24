@@ -11,6 +11,7 @@ import { api, communityPath, PrivacySetting } from "#platform/web";
  */
 
 export { ProfileDateEditor } from "./profile-date-editor";
+export { ProfilePhotoEditor } from "./profile-photo-editor";
 
 const sharingPath = (communityId: string) => communityPath(communityId) + "/member-since-sharing/me";
 
@@ -32,9 +33,13 @@ export function ProfilePrivacy({ community, initial, onAccessDenied, children }:
 }
 
 /** The member's own profile. */
+export function loadOwnProfileDetails(communityId: string, signal: AbortSignal) {
+  return api(communityPath(communityId) + "/profile-dates/me", selfProfileDatesSchema, { signal, cache: "no-store" });
+}
+
 export function loadOwnProfile(communityId: string, signal: AbortSignal) {
   return Promise.all([
-    api(communityPath(communityId) + "/profile-dates/me", selfProfileDatesSchema, { signal }),
+    loadOwnProfileDetails(communityId, signal),
     api(sharingPath(communityId), memberSharingSchema, { signal, cache: "no-store" }),
   ]);
 }

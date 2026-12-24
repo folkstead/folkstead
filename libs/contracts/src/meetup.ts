@@ -70,11 +70,31 @@ function validateMeetupDetails(details: JoinDetails, ctx: z.RefinementCtx) {
 export const meetupJoinFieldsSchema = meetupFields.pick({ location: true, meetingUrl: true });
 export const meetupJoinDetailsSchema = meetupFields.pick({ mode: true, location: true, meetingUrl: true }).superRefine(validateMeetupDetails);
 export const createMeetupSchema = meetupFields.superRefine(validateMeetupDetails);
-export const meetupSeriesFrequencySchema = z.enum(["daily", "weekly"]);
+export const meetupSeriesFrequencySchema = z.enum(["daily", "weekly", "monthly"]);
+/** Which weekday of the month a monthly series repeats on; -1 is the last. */
+export const meetupMonthlyPositionSchema = z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4), z.literal(-1)]);
+/** The positions a monthly rule can take from this local date. A fifth weekday can only be the last. */
+export function meetupMonthlyPositions(localStart: string): MeetupMonthlyPosition[] {
+  const day = localStart.slice(0, 10);
+  if (!z.iso.date().safeParse(day).success) return [];
+  const date = new Date(day + "T00:00Z");
+  const month = date.getUTCMonth();
+  const numbered = meetupMonthlyPositionSchema.safeParse(Math.ceil(date.getUTCDate() / 7));
+  date.setUTCDate(date.getUTCDate() + 7);
+  const last: MeetupMonthlyPosition[] = date.getUTCMonth() === month ? [] : [-1];
+  return numbered.success ? [numbered.data, ...last] : last;
+}
 const seriesEndDateSchema = z.iso.date({ error: ({ input }) => input === "" ? "Enter an end date." : "Enter a valid end date." });
 export const meetupSeriesProposalSchema = createMeetupSchema.safeExtend({
   frequency: meetupSeriesFrequencySchema,
+  /** Required for monthly, where it must fit the first date. The weekday is the first date's. */
+  monthlyPosition: meetupMonthlyPositionSchema.optional(),
   endDate: seriesEndDateSchema.nullable(),
+}).superRefine(({ frequency, monthlyPosition, localStart }, ctx) => {
+  const valid = frequency === "monthly"
+    ? monthlyPosition !== undefined && meetupMonthlyPositions(localStart).includes(monthlyPosition)
+    : monthlyPosition === undefined;
+  if (!valid) ctx.addIssue({ code: "custom", path: ["monthlyPosition"], message: "Choose a monthly repeat that matches the first date." });
 }).refine(({ localStart, endDate }) => !seriesEndDateSchema.safeParse(endDate).success || endDate === null || endDate >= localStart.slice(0, 10), {
   path: ["endDate"], message: "Choose the first Meetup date or a later date.",
 });
@@ -315,6 +335,8 @@ export const meetupSeriesEditPreviewSchema = z.object({
     replyCount: z.int().nonnegative(),
   })),
   ruleChanged: z.boolean(),
+  /** The monthly rule that following dates take when the change moves them to another day. */
+  monthlyRule: z.object({ weekday: z.int().min(0).max(6), position: meetupMonthlyPositionSchema }).optional(),
 });
 const meetupPrioritySchema = z.strictObject({ id: z.uuid(), title: z.string(), startAt: z.iso.datetime() });
 const homeNextMeetupSchema = meetupPrioritySchema.extend({
@@ -356,6 +378,7 @@ export const meetupPageSchema = z.object({
 export const meetupWriteResultSchema = z.object({ id: z.uuid() });
 
 export type CreateMeetup = z.infer<typeof createMeetupSchema>;
+export type MeetupMonthlyPosition = z.infer<typeof meetupMonthlyPositionSchema>;
 export type MeetupSeriesProposal = z.infer<typeof meetupSeriesProposalSchema>;
 export type MeetupSeriesProposalPreview = z.infer<typeof meetupSeriesProposalPreviewSchema>;
 export type UpdateMeetup = z.infer<typeof updateMeetupSchema>;

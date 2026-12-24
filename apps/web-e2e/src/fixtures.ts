@@ -85,15 +85,15 @@ export async function signUpWithForm(page: Page, email: string, next?: string) {
   await page.getByLabel("Password").fill(password);
   await page.getByRole("checkbox", { name: "I’m 18 or older" }).check();
   await page.getByRole("button", { name: "Create account" }).click();
-  await expect(page.getByText("Check your email for a verification link, then sign in.")).toBeVisible();
+  await expect(page.getByText("Open the link we sent to finish, on this phone if you can.")).toBeVisible();
   await page.goto(await emailLink(page, email, "Verify your Folkstead email"));
   await expect(page.getByRole("heading", { name: "Your people are here." })).toBeVisible();
   await signIn(page, email);
 }
 
-export async function createCommunity(page: Page, name: string, displayName: string, options: { logo?: boolean; retryCreation?: boolean } = {}) {
+export async function createCommunity(page: Page, name: string, displayName: string, options: { logo?: boolean; retryCreation?: boolean; retryLogo?: boolean } = {}) {
   await page.getByRole("link", { name: "Create a community", exact: true }).click();
-  await page.getByLabel("Community name", { exact: true }).fill(name);
+  await page.getByLabel("Community name (required)", { exact: true }).fill(name);
   await page.getByLabel("What brings you together?").fill("Neighbors sharing food and stories.");
   await page.getByLabel(/Your name in this community/).fill(displayName);
   await page.getByRole("button", { name: "Continue", exact: true }).press("Enter");
@@ -102,12 +102,17 @@ export async function createCommunity(page: Page, name: string, displayName: str
   await expect(heading).toBeFocused();
   await page.getByRole("radio", { name: "Clay" }).check();
   await expect(page.getByRole("radio", { name: "Clay" })).toBeChecked();
-  await page.getByLabel(/Community guidelines/).fill(guidelines);
   if (options.logo) {
     const image = await sharp({ create: { width: 12, height: 12, channels: 3, background: "#38563c" } }).png().toBuffer();
     await page.getByLabel(/Community logo/).setInputFiles({ name: "community.png", mimeType: "image/png", buffer: image });
   }
+  const next = page.getByRole("button", { name: "Continue", exact: true });
+  await next.click();
+  await page.getByLabel(/Community guidelines/).fill(guidelines);
   const submit = page.getByRole("button", { name: "Create community", exact: true });
+  if (options.retryLogo) {
+    await page.route("**/api/communities/*/logo", (route) => route.fulfill({ status: 500 }), { times: 1 });
+  }
   if (options.retryCreation) {
     await page.route("**/api/communities", async (route) => {
       const committed = await route.fetch();
@@ -119,8 +124,15 @@ export async function createCommunity(page: Page, name: string, displayName: str
   if (options.retryCreation) {
     await expect(page.getByRole("alert")).toBeVisible();
     await expect(page.getByLabel(/Community guidelines/)).toHaveValue(guidelines);
+    await page.getByRole("button", { name: "Back", exact: true }).click();
     await expect(page.getByRole("radio", { name: "Clay" })).toBeChecked();
+    await next.click();
+    await expect(page.getByLabel(/Community guidelines/)).toHaveValue(guidelines);
     await submit.click();
+  }
+  if (options.retryLogo) {
+    await expect(page.getByRole("heading", { name: "Community Logo", exact: true })).toBeFocused();
+    await page.getByRole("button", { name: "Retry logo upload" }).click();
   }
   await expect(page.getByRole("heading", { name: "Members & Invitations", exact: true })).toBeVisible();
   await finishCommunitySetup(page, name);
@@ -194,10 +206,17 @@ export async function join(page: Page, name: string, displayName: string) {
   await expect(page.locator(".home-greeting").filter({ hasText: ", " + displayName })).toBeVisible();
 }
 
-/** On the setup page that joining opens, skips what is left and lands on Home. */
+/** Finishes setup through the API for journeys whose focus begins after joining. */
 export async function skipSetup(page: Page) {
   await expect(page).toHaveURL(/\/c\/[^/]+\/setup$/);
-  await page.getByRole("button", { name: "Skip remaining steps", exact: true }).click();
+  const slug = new URL(page.url()).pathname.split("/")[2];
+  const communities = communitySchema.array().parse(await (await page.request.get("/api/me/communities")).json());
+  const community = communities.find((item) => item.slug === slug);
+  if (!community) throw new Error("Expected the community that the member just joined");
+  const headers = originHeader();
+  expect((await page.request.post("/api/account/setup/complete", { headers })).status(), "account setup").toBe(200);
+  expect((await page.request.post(`/api/communities/${community.id}/setup/complete`, { headers })).status(), "community setup").toBe(200);
+  await page.goto(`/c/${community.slug}/home`);
   await expect(page).toHaveURL(/\/c\/[^/]+\/home$/);
 }
 
@@ -433,7 +452,7 @@ export async function chooseZone(page: Page, city: string) {
 }
 
 /** Chooses how often a new Meetup repeats, in its sheet. */
-export async function chooseRepeat(page: Page, label: "Does not repeat" | "Daily" | "Weekly") {
+export async function chooseRepeat(page: Page, label: "Does not repeat" | "Daily" | "Weekly" | `Monthly on the ${string}`) {
   const row = page.getByRole("button", { name: /^Repeat / });
   await row.click();
   const sheet = page.getByRole("dialog", { name: "Repeat", exact: true });

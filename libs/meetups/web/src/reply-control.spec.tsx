@@ -139,7 +139,7 @@ async function tap(label: string) {
   });
 }
 const choose = (mode: string) => act(() => container.querySelector<HTMLInputElement>(`dialog input[value="${mode}"]`)?.click());
-const dialog = () => container.querySelector("dialog");
+const dialog = () => [...container.querySelectorAll("dialog")].at(-1) ?? null;
 const focused = () => document.activeElement?.textContent;
 const offered = () => Object.values(labels).filter((label) => button(label));
 
@@ -199,7 +199,7 @@ describe("compact replies", () => {
     server = { ...server, proposalRevision: event === "rescheduled" ? 2 : 1, ownRsvp: { ...meetup.ownRsvp, version: 2 } };
     await tap("Change");
     expect(dialog()).toBeNull();
-    expect(button("Clear my reply")).toBeUndefined();
+    expect(button("Remove my reply")).toBeUndefined();
     expect(button("Yes")).toBeDefined();
     expect(focused()).toBe(event === "rescheduled" ? changed : "Your reply changed somewhere else.");
   });
@@ -207,7 +207,7 @@ describe("compact replies", () => {
   it("focuses the reply question after Clear even when the page title can take focus", async () => {
     await show({ ownRsvp: yes }, false, true);
     await tap("Change");
-    await tap("Clear my reply");
+    await tap("Remove my reply");
     expect(dialog()).toBeNull();
     expect(focused()).toBe("Can you make it?");
   });
@@ -217,7 +217,7 @@ describe("compact replies", () => {
     hold = release.promise;
     await show({ ownRsvp: yes }, false, true);
     await tap("Change");
-    await tap("Clear my reply");
+    await tap("Remove my reply");
     act(() => refresh({ ...server, ownRsvp: { ...meetup.ownRsvp, version: 2 } }));
     expect(dialog()?.textContent).not.toContain("Your reply changed somewhere else.");
     await act(async () => { release.resolve(); await settled(); });
@@ -342,7 +342,7 @@ describe("Change", () => {
     expect(sent[1]?.key).not.toBe(sent[0]?.key);
   });
 
-  it.each(["Yes", "Keep my reply"])("writes nothing for %s", async (label) => {
+  it.each(["Yes", "Close"])("writes nothing for %s", async (label) => {
     await show(yes);
     await tap("Change");
     await tap(label);
@@ -354,7 +354,11 @@ describe("Change", () => {
   it("clears the reply and asks again", async () => {
     await show(yes);
     await tap("Change");
-    await tap("Clear my reply");
+    const sheet = container.querySelector("dialog[open]");
+    expect(sheet).not.toBeNull();
+    expect([...sheet?.querySelectorAll(".sheet-rows button") ?? []].map((choice) => choice.textContent))
+      .toEqual(["Yes", "Maybe", "No", "Remove my reply"]);
+    await tap("Remove my reply");
     expect(sent[0]?.body).toEqual({ answer: null, participationMode: null, declineReason: null, proposalRevision: 1, expectedRsvpVersion: 1 });
     expect(notice.mock.calls).toEqual([["Reply cleared."]]);
     expect(text()).toContain("Can you make it?");
@@ -502,6 +506,8 @@ describe("an uncertain save", () => {
     trouble = ["lost"];
     await tap("Maybe");
     expect(text()).toContain(unsure);
+    expect(dialog()).toBeNull();
+    expect(focused()).toBe("Try again");
     expect(toast).toBe("");
   });
 

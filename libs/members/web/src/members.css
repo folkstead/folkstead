@@ -9,3 +9,11 @@
 .member-row-badges { display: flex; flex-wrap: wrap; gap: var(--space-1); margin-block-start: var(--space-1); }
 .member-row-badges > .chip { max-width: 100%; border-radius: var(--space-3); }
 .member-list > li > a > svg { flex: none; color: var(--muted-foreground); }
+
+/* Account details */
+.details-privacy { display: flex; align-items: flex-start; gap: var(--space-2); }
+.details-privacy > svg { flex: none; margin-top: .15em; color: var(--primary); }
+.account-detail { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--space-3); width: 100%; padding: 14px 4px; border-radius: var(--radius-sm); text-align: start; overflow-wrap: anywhere; cursor: pointer; }
+.account-detail:hover { background: var(--muted); }
+.account-detail > .chevron { color: var(--muted-foreground); }
+.details-value { white-space: pre-wrap; }

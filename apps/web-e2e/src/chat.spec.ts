@@ -319,7 +319,7 @@ test("members share a Meetup and see live status and reaction changes", async ({
     expect(await member.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
     await change.click();
     await waitForAnimations(editReply);
-    await editReply.getByRole("button", { name: "Clear my reply" }).click();
+    await editReply.getByRole("button", { name: "Remove my reply" }).click();
     await expect(editReply).toBeHidden();
     await expect(card.getByText("Can you make it?", { exact: true })).toBeFocused();
     await card.getByRole("button", { name: "Maybe", exact: true }).click();

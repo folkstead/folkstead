@@ -8,7 +8,7 @@ import { Button, InlineError } from "@folkstead/ui/controls";
 import { Icon } from "@folkstead/ui/icons";
 import type { IconName } from "@folkstead/ui/icons";
 import { Sheet } from "@folkstead/ui/sheet";
-import { accessDenied, api, NoticeContext, useAction, useUnsaved } from "#platform/web";
+import { accessDenied, api, NoticeContext, ReplyChip, replyStateLabel, useAction, useUnsaved } from "#platform/web";
 import { answerLabels, declineReasonLabels, modeLabels } from "./meetup-labels";
 import { meetupPath, useMeetupWrite } from "./resource";
 
@@ -44,11 +44,12 @@ interface ReplyAttempt { key: string; control: string; input: MeetupRsvp }
 /** A dashboard visit can outlive the mounted control. Only an explicit retry may reuse a pending operation. */
 interface InlineReply {
   path: string;
-  read: () => Promise<ReplyMeetup>;
+  read: (refreshPage?: boolean) => Promise<ReplyMeetup>;
   start: (attempt: ReplyAttempt) => void;
   settled: (attempt: ReplyAttempt, detached: boolean) => void;
   message: string;
   setMessage: (message: string) => void;
+  proposalChanged?: (message: string, refreshPage: boolean) => void;
   retry: ReplyAttempt | undefined;
   editing: (open: boolean) => void;
 }
@@ -59,13 +60,15 @@ interface InlineReply {
  * the next reply is sent against it. It keeps state for one Meetup, so each card in a list needs its own instance, keyed by its
  * Meetup. A series date's change of id is still the same Meetup and must not remount it.
  */
-export function ReplyControl({ meetup, community, namesOn, compact, held = false, holdUnread = false, onBusy, onRead, inline, onDenied, onClosed, onAnswered }: {
+export function ReplyControl({ meetup, community, namesOn, compact, agendaTitle, held = false, holdUnread = false, onBusy, onRead, inline, onDenied, onClosed, onAnswered }: {
   meetup: ReplyMeetup;
   community: Pick<Community, "id" | "slug">;
   /** Whether Attendee Names is on; off, nothing is said about the member's name. */
   namesOn: boolean;
   /** A Chat card keeps one row in place and opens longer questions in a sheet. */
   compact?: { title: string; othersGoing: number } | undefined;
+  /** An agenda row opens the reply sheet from its status chip. */
+  agendaTitle?: string | undefined;
   /** Something else is changing this Meetup, or its page is moving to another address, so no reply can be sent yet. */
   held?: boolean | undefined;
   /** A list may lose the card when a saved reply removes it from its priorities. */
@@ -120,7 +123,7 @@ export function ReplyControl({ meetup, community, namesOn, compact, held = false
   const reply: Reply = behind?.input ?? meetup.ownRsvp;
   const working = action.pending || reading.pending;
   const sameSheetVersion = sheetVersion?.proposalRevision === meetup.proposalRevision && sheetVersion.version === meetup.ownRsvp.version;
-  const sheetChanged = !!(compact && changing && !working && !sameSheetVersion);
+  const sheetChanged = changing && !working && !sameSheetVersion;
   const busy = working || held || sheetChanged;
   const uncertain = (inline ? !!inline.retry && !working && !behind : action.uncertain) || (action.pending && retrying);
   const editing = inline?.editing;
@@ -128,18 +131,24 @@ export function ReplyControl({ meetup, community, namesOn, compact, held = false
     editing?.(!!joining || changing);
     return () => editing?.(false);
   }, [editing, joining, changing]);
-  const asking = !behind && (reply.answer === null || (changing && !compact));
-  const reasonsOpen = !behind && reply.answer === "no" && (changing || (offering && (!compact || sameSheetVersion)));
-  const settling = useSettling(uncertain ? "uncertain" : behind ? "unread" : asking ? changing ? "change" : "ask" : reasonsOpen ? "reasons" : "saved");
-  useUnsaved(joining !== undefined || uncertain || !!(compact && changing) || (holdUnread && behind !== undefined), working);
+  const asking = !behind && reply.answer === null;
+  const reasonsInSheet = !!(compact || agendaTitle);
+  const reasonsOpen = !behind && reply.answer === "no" && (changing || (offering && (!reasonsInSheet || sameSheetVersion)));
+  const optionsSheet = changing || (reasonsInSheet && reasonsOpen);
+  const settling = useSettling(uncertain ? "uncertain" : behind ? "unread" : changing ? "change" : asking ? "ask" : reasonsOpen ? "reasons" : "saved");
+  useUnsaved(joining !== undefined || uncertain || changing || (holdUnread && behind !== undefined), working);
   useEffect(() => {
     onBusy?.(working);
   }, [onBusy, working]);
 
   useLayoutEffect(() => {
-    if (action.uncertain) focusNext.current = "outcome";
-  }, [action.uncertain]);
+    if (!action.uncertain) return;
+    focusNext.current = "outcome";
+    if (!compact && !agendaTitle) setChanging(false);
+  }, [action.uncertain, compact, agendaTitle]);
   useLayoutEffect(() => {
+    // Wait for the inline retry to replace the sheet before moving focus.
+    if (action.uncertain && changing && !reasonsInSheet) return;
     const target = focusNext.current === "change" ? changeButton.current : outcome.current;
     if (!focusNext.current || !target) return;
     focusNext.current = undefined;
@@ -171,11 +180,16 @@ export function ReplyControl({ meetup, community, namesOn, compact, held = false
     }));
   }
 
-  async function read(id: string): Promise<ReplyMeetup> {
-    if (inline) return inline.read();
+  async function read(id: string, refreshPage = true): Promise<ReplyMeetup> {
+    if (inline) return inline.read(refreshPage);
     const detail = await api(meetupPath(community.id, id), meetupDetailSchema);
     if (mounted.current) onRead(detail);
     return detail;
+  }
+
+  function proposalChanged(refreshPage = false) {
+    if (inline?.proposalChanged) inline.proposalChanged(changedWords, refreshPage);
+    else setMessage(changedWords);
   }
 
   function track(request: Promise<void> | undefined) {
@@ -208,7 +222,7 @@ export function ReplyControl({ meetup, community, namesOn, compact, held = false
     if (!detail.canRsvp) {
       onClosed?.();
     } else if (detail.proposalRevision !== input.proposalRevision) {
-      setMessage(changedWords);
+      proposalChanged();
       return;
     } else if (!sameReply(detail.ownRsvp, input)) {
       setMessage(replyChangedWords);
@@ -216,7 +230,7 @@ export function ReplyControl({ meetup, community, namesOn, compact, held = false
     }
     if (sent.current?.control === "no") {
       setOffering(true);
-      if (compact) setSheetVersion({ proposalRevision: detail.proposalRevision, version: detail.ownRsvp.version });
+      if (reasonsInSheet) setSheetVersion({ proposalRevision: detail.proposalRevision, version: detail.ownRsvp.version });
     }
     if (!told) confirm(input);
   }
@@ -249,7 +263,8 @@ export function ReplyControl({ meetup, community, namesOn, compact, held = false
     if (!mounted.current) return;
     close();
     if (!detail.canRsvp) onClosed?.();
-    else setMessage(detail.proposalRevision === input?.proposalRevision ? replyChangedWords : changedWords);
+    else if (detail.proposalRevision === input?.proposalRevision) setMessage(replyChangedWords);
+    else proposalChanged();
   }
 
   function choose(answer: Answer, button: HTMLButtonElement) {
@@ -273,19 +288,21 @@ export function ReplyControl({ meetup, community, namesOn, compact, held = false
   function changeReply() {
     if (busy) return;
     setMessage("");
-    if (!compact) {
+    if (!compact && !agendaTitle) {
+      setSheetVersion({ proposalRevision: meetup.proposalRevision, version: meetup.ownRsvp.version });
       setChanging(true);
       focusNext.current = "outcome";
       return;
     }
     void reading.run(async () => {
       try {
-        const detail = await read(meetup.id);
+        const detail = await read(meetup.id, false);
         if (!mounted.current) return;
         if (!detail.canRsvp) onClosed?.();
         else if (detail.proposalRevision !== meetup.proposalRevision || detail.ownRsvp.version !== meetup.ownRsvp.version) {
           focusNext.current = "outcome";
-          setMessage(detail.proposalRevision === meetup.proposalRevision ? replyChangedWords : changedWords);
+          if (detail.proposalRevision === meetup.proposalRevision) setMessage(replyChangedWords);
+          else proposalChanged(true);
         } else {
           setSheetVersion({ proposalRevision: detail.proposalRevision, version: detail.ownRsvp.version });
           setChanging(true);
@@ -293,7 +310,7 @@ export function ReplyControl({ meetup, community, namesOn, compact, held = false
       } catch (error) {
         if (!mounted.current) return;
         if (accessDenied(error)) return onDenied();
-        setMessage("We couldn’t load your reply. Try Change again.");
+        setMessage(agendaTitle ? "We couldn’t load your reply. Try the reply button again." : "We couldn’t load your reply. Try Change again.");
       }
     });
   }
@@ -307,15 +324,16 @@ export function ReplyControl({ meetup, community, namesOn, compact, held = false
     <div className="reply-question">
       <p id={questionId} tabIndex={-1} ref={(node) => { if (node && !message) outcome.current = node; }}>Can you make it?</p>
       {reply.answer !== null && <span className="meta">Saved reply: {answerLabels[reply.answer]}</span>}
-      {changing && !compact && <button type="button" className="icon-button" aria-label="Keep my reply" title="Keep my reply" disabled={busy} onClick={keep}><Icon name="x" /></button>}
     </div>
-    <div className="reply-answers" role="group" aria-labelledby={questionId}>
-      {meetupAnswerSchema.options.map((answer) => (
-        <Button key={answer} type="button" variant="secondary"
+    <div className={changing ? "reply-options sheet-rows" : "reply-answers"} role="group" aria-labelledby={questionId}>
+      {meetupAnswerSchema.options.map((answer) =>
+        <Button key={answer} type="button" variant="secondary" autoFocus={changing && answer === reply.answer}
           aria-pressed={changing ? answer === reply.answer : undefined} pending={action.pending && sending === answer} aria-disabled={busy || undefined}
           ref={(node) => { if (node && changing && answer === reply.answer && !message) outcome.current = node; }}
           onClick={(event) => choose(answer, event.currentTarget)}><Icon name={answerIcons[answer]} size={18} />{answerLabels[answer]}</Button>
-      ))}
+      )}
+      {changing && reply.answer !== null && <Button type="button" variant="secondary" pending={action.pending && sending === "clear"} aria-disabled={busy || undefined}
+        onClick={() => send("clear", { answer: null, participationMode: null, declineReason: null })}><Icon name="x" size={18} />Remove my reply</Button>}
     </div>
   </>;
   const reasonsPanel = reasonsOpen && <div className="reply-reasons" role="group" aria-labelledby={reasonsId} aria-describedby={hintId}>
@@ -334,9 +352,6 @@ export function ReplyControl({ meetup, community, namesOn, compact, held = false
     </div>
     <p className="hint" id={hintId}>The organizer sees how many chose each reason, never who.</p>
   </div>;
-  const clear = changing && <Button type="button" variant="quiet" className="reply-clear" pending={action.pending && sending === "clear"} aria-disabled={busy || undefined}
-    onClick={() => send("clear", { answer: null, participationMode: null, declineReason: null })}>Clear my reply</Button>;
-  const optionsSheet = compact && (changing || reasonsOpen);
   const retry = <div className="reply-row">
       <InlineError key={retrying && action.pending ? retries - 1 : retries} className="reply-said">Your reply may not have been saved.</InlineError>
       <Button type="button" variant="secondary" pending={action.pending} aria-disabled={working || held || undefined}
@@ -351,7 +366,13 @@ export function ReplyControl({ meetup, community, namesOn, compact, held = false
   return <div ref={root} className="reply" aria-busy={working} data-settling={settling ? "" : undefined} data-release-editing={working || uncertain || undefined}>
     {message && <p className="reply-message" tabIndex={-1} ref={(node) => { if (node) outcome.current = node; }}>{message}</p>}
     {uncertain && !optionsSheet ? retry : <>
-      {asking && !optionsSheet ? answers : reply.answer === null ? <p className="reply-said" tabIndex={-1} ref={(node) => { if (node) outcome.current = node; }}>Your reply is cleared.</p>
+      {agendaTitle ? <Button type="button" variant="quiet" className="agenda-reply-trigger" ref={changeButton}
+          aria-label={reply.answer ? `Change reply for ${agendaTitle} (${replyStateLabel(reply.answer)})` : `Reply to ${agendaTitle}`}
+          aria-haspopup="dialog" aria-disabled={busy || !!behind || undefined} pending={reading.pending} onClick={() => { if (!behind) changeReply(); }}>
+          <ReplyChip state={reply.answer ?? "needed"} />
+        </Button>
+        : asking && !optionsSheet ? answers : reply.answer === null ? !optionsSheet &&
+          <p className="reply-said" tabIndex={-1} ref={(node) => { if (node) outcome.current = node; }}>Your reply is cleared.</p>
         : <div className="reply-row">
           <span className="reply-mark" data-answer={reply.answer} aria-hidden="true"><Icon name={answerIcons[reply.answer]} size={17} /></span>
           <div className="reply-said">
@@ -367,7 +388,7 @@ export function ReplyControl({ meetup, community, namesOn, compact, held = false
               {!compact && reply.declineReason && <span>{declineReasonLabels[reply.declineReason]}</span>}
             </p>
           </div>
-          {!behind && <Button type="button" variant="quiet" ref={changeButton} aria-disabled={busy || undefined}
+          {!behind && <Button type="button" variant="quiet" ref={changeButton} aria-haspopup="dialog" aria-disabled={busy || undefined}
             pending={!!compact && reading.pending} onClick={changeReply}>Change</Button>}
         </div>}
       {behind && <div className="reply-row">
@@ -378,13 +399,13 @@ export function ReplyControl({ meetup, community, namesOn, compact, held = false
           void reading.run(() => readBack(behind.id, behind.input, true));
         }}>Try again</Button>
       </div>}
-      {!compact && <>{reasonsPanel}{clear}</>}
+      {!optionsSheet && reasonsPanel}
       {!optionsSheet && <InlineError>{error}</InlineError>}
     </>}
-    {optionsSheet && <Sheet title={changing ? "Change Your Reply" : "Can’t Go"} opener={changeButton} onClose={() => { if (!working) keep(); }}>
-      <div className="reply chat-meetup-reply-sheet" data-settling={settling ? "" : undefined}>
-        <p className="item-title">{compact.title}</p>
-        {uncertain ? retry : <>{changing && answers}{reasonsPanel}{clear}
+    {optionsSheet && <Sheet title={changing ? reply.answer === null ? "Reply to Meetup" : "Change Your Reply" : "Can’t Go"} opener={changeButton} onClose={() => { if (!working) keep(); }}>
+      <div className="reply reply-options-sheet" data-settling={settling ? "" : undefined}>
+        {(agendaTitle ?? compact?.title) && <p className="item-title">{agendaTitle ?? compact?.title}</p>}
+        {uncertain ? retry : <>{changing && answers}{reasonsPanel}
           <InlineError>{sheetChanged ? sheetVersion?.proposalRevision === meetup.proposalRevision ? replyChangedWords : changedWords : error}</InlineError>
         </>}
       </div>

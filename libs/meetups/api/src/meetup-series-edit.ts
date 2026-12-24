@@ -1,6 +1,6 @@
 import { BadRequestException, ConflictException } from "@nestjs/common";
 import { and, eq, gt, inArray, ne } from "drizzle-orm";
-import { meetupSeriesStart, meetupWallTime } from "#contracts/meetup";
+import { meetupMonthlyPositions, meetupMonthlyPositionSchema, meetupSeriesStart, meetupWallTime } from "#contracts/meetup";
 import type { MeetupSeriesEdit, MeetupSeriesEditPreview } from "#contracts/meetup";
 import { yesMayCarry } from "./carried-replies.js";
 import { projectedMeetupSeriesDates } from "./meetup-series-dates.js";
@@ -19,7 +19,7 @@ type ProjectedDate = ReturnType<typeof projectedMeetupSeriesDates>[number];
 type SeriesDate = SavedDate | ProjectedDate;
 type DateImpact = MeetupSeriesEditPreview["dates"][number];
 
-function invalid(field: string, message: string) {
+function invalid(field: string, message: string): never {
   throw new BadRequestException({ code: "INVALID_INPUT", fieldErrors: { [field]: [message] } });
 }
 
@@ -81,6 +81,14 @@ function dateScope(schedule: Schedule, ordinal: number) {
   return ordinal < (schedule.stopBeforeOrdinal ?? Infinity);
 }
 
+function monthlyAnchor(rule: Rule, fromOrdinal: number, localStart: string) {
+  const monthlyWeekday = new Date(seriesLocalEpoch(localStart)).getUTCDay();
+  // A fourth occurrence may also be last. Preserve an explicit last rule.
+  const [first, ...others] = meetupMonthlyPositions(localStart);
+  const monthlyPosition = rule.monthlyPosition === -1 && others.includes(-1) ? -1 : first;
+  return { ...rule, fromOrdinal, localStart, monthlyWeekday, monthlyPosition };
+}
+
 function rulesWithEdit(schedule: Schedule, selectedOrdinal: number, selectedRule: Rule, details: ProposalDetails, patch: Partial<MeetupSeriesTemplate>,
   { startChanged, durationChanged, endDate, now }: { startChanged: boolean; durationChanged: boolean; endDate?: string | null | undefined; now: Date }) {
   const zone = schedule.planningZone;
@@ -92,13 +100,27 @@ function rulesWithEdit(schedule: Schedule, selectedOrdinal: number, selectedRule
     invalid("localStart", "Choose the earlier occurrence of this repeated time for a series.");
   }
 
+  // Recompute dates from the selected ordinal across subsequent template or
+  // duration splits. A fixed day shift can skip February after a January edit.
+  const monthly = startChanged && selectedRule.frequency === "monthly" && firstOldStart.slice(0, 10) !== newLocalStart.slice(0, 10)
+    ? monthlyAnchor(selectedRule, selectedOrdinal, newLocalStart) : undefined;
+  const clockChanged = firstOldStart.slice(10) !== newLocalStart.slice(10);
+
   function change(rule: Rule, ordinal: number): Rule {
-    const previous = seriesWallStart(rule, ordinal);
-    if (!previous) throw new RangeError("Invalid Meetup series edit date");
-    const next = startChanged ? formatSeriesLocalStart(seriesLocalEpoch(previous) + shift) : previous;
+    const pattern = rule.frequency === "monthly" ? monthly : undefined;
+    const previous = seriesWallStart(pattern ?? rule, ordinal);
+    if (!previous) invalid("localStart", "Choose a date supported by the series calendar.");
+    let next = previous;
+    if (startChanged) {
+      next = rule.frequency === "monthly"
+        ? previous.slice(0, 10) + (clockChanged ? newLocalStart : rule.localStart).slice(10)
+        : formatSeriesLocalStart(seriesLocalEpoch(previous) + shift);
+    }
     if (!/^\d{4}-/.test(next)) invalid("localStart", "Choose a date supported by the series calendar.");
     return {
       ...rule, fromOrdinal: ordinal, localStart: next,
+      monthlyWeekday: pattern?.monthlyWeekday ?? rule.monthlyWeekday,
+      monthlyPosition: pattern?.monthlyPosition ?? rule.monthlyPosition,
       durationMinutes: durationChanged ? details.durationMinutes : rule.durationMinutes,
       endDate: endDate === undefined ? rule.endDate : endDate,
       template: rule.template && applyTemplate(rule.template, patch),
@@ -106,6 +128,8 @@ function rulesWithEdit(schedule: Schedule, selectedOrdinal: number, selectedRule
   }
 
   const changedRanges = new Set<number>();
+  // Whether any replaced monthly rule, including a later split, took another weekday or position.
+  let patternReplaced = false;
   const rules = schedule.rules.flatMap((rule, index) => {
     const before = Math.min(schedule.rules[index + 1]?.fromOrdinal ?? Infinity, schedule.stopBeforeOrdinal ?? Infinity);
     // Keep nominally elapsed dates in their original rule even when a later ordinal was moved across them.
@@ -113,16 +137,23 @@ function rulesWithEdit(schedule: Schedule, selectedOrdinal: number, selectedRule
     if (boundary >= before) return [rule];
     const next = change(rule, boundary);
     const originalAtBoundary = seriesWallStart(rule, boundary);
-    if (next.localStart === originalAtBoundary && next.durationMinutes === rule.durationMinutes && next.endDate === rule.endDate
+    if (next.localStart === originalAtBoundary && next.monthlyPosition === rule.monthlyPosition && next.monthlyWeekday === rule.monthlyWeekday
+      && next.durationMinutes === rule.durationMinutes && next.endDate === rule.endDate
       && JSON.stringify(next.template) === JSON.stringify(rule.template)) return [rule];
     const first = startChanged ? slotTime(next, boundary, zone) : undefined;
     if (first && first.startAt <= now) {
       invalid("localStart", "Choose future times for all affected meetups.");
     }
     changedRanges.add(boundary);
+    if (rule.frequency === "monthly") {
+      patternReplaced ||= next.monthlyWeekday !== rule.monthlyWeekday || next.monthlyPosition !== rule.monthlyPosition;
+    }
     return boundary === rule.fromOrdinal ? [next] : [rule, next];
   });
-  return { rules, change, changedRanges };
+  // Only a new weekday or position is worth naming in the review.
+  const monthlyRule = patternReplaced && monthly?.monthlyWeekday != null && monthly.monthlyPosition !== undefined
+    ? { weekday: monthly.monthlyWeekday, position: meetupMonthlyPositionSchema.parse(monthly.monthlyPosition) } : undefined;
+  return { rules, change, changedRanges, monthlyRule };
 }
 
 function checkCollisions(tx: Transaction, schedule: Schedule, next: Schedule, changes: readonly {
@@ -280,7 +311,7 @@ export function planSeriesEdit(tx: Transaction, schedule: Schedule, selected: Se
     return [{ impact, snapshot: [dateOrdinal, old?.version, old?.proposalRevision, old?.status, oldDetails, nextDetails, replies] }];
   });
   return {
-    schedule, rules: ruleEdit?.rules, changedRules: ruleEdit ? ruleEdit.rules.filter(({ fromOrdinal }) => ruleEdit.changedRanges.has(fromOrdinal)) : [],
+    schedule, monthlyRule: ruleEdit?.monthlyRule, rules: ruleEdit?.rules, changedRules: ruleEdit ? ruleEdit.rules.filter(({ fromOrdinal }) => ruleEdit.changedRanges.has(fromOrdinal)) : [],
     writes: savedPlans.filter(({ row, details: nextDetails }) => JSON.stringify(dateDetails(row)) !== JSON.stringify(nextDetails)),
     dates: impacted.map(({ impact }) => impact).sort((a, b) =>
       (a.before?.startAt ?? a.after?.startAt ?? "").localeCompare(b.before?.startAt ?? b.after?.startAt ?? "") || a.ordinal - b.ordinal),

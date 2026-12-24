@@ -198,6 +198,7 @@ export function ProfilePhotoEditor({ navigation, communityId, membershipId, disp
       {navigation}
     </div>
     <div className="stack-tight">
+      <p className="hint">Community members can see your profile photo.</p>
       <div className="row">
         <Button type="button" variant="secondary" disabled={removing} onClick={() => input.current?.click()}>
           {version ? "Change photo" : "Add photo"}

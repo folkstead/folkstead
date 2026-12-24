@@ -13,6 +13,7 @@ it("registers every route under its id and path", () => {
     "/reset-password /reset-password",
     "/secure /",
     "/secure/ /",
+    "/secure/account/details /account/details",
     "/secure/account/notifications /account/notifications",
     "/secure/account/setup /account/setup",
     "/secure/account/sign-in /account/sign-in",
