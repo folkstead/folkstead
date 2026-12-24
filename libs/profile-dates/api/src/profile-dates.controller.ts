@@ -1,12 +1,16 @@
-import { Body, Controller, Delete, Get, HttpCode, Inject, Param, Put, Req, UseGuards } from "@nestjs/common";
+import { Body, Controller, Delete, Get, HttpCode, Inject, Param, Post, Put, Req, UseGuards } from "@nestjs/common";
 import type { Request } from "express";
 import { platformAccount, SessionGuard } from "#platform/api";
 import { ProfileDatesService } from "./profile-dates.service.js";
+import { ProfileDefaultsService } from "./profile-defaults.js";
 
 @Controller("api/communities/:id")
 @UseGuards(SessionGuard)
 export class ProfileDatesController {
-  constructor(@Inject(ProfileDatesService) private readonly profileDates: ProfileDatesService) {}
+  constructor(
+    @Inject(ProfileDatesService) private readonly profileDates: ProfileDatesService,
+    @Inject(ProfileDefaultsService) private readonly profileDefaults: ProfileDefaultsService,
+  ) {}
 
   @Get("profile-dates/settings")
   settings(@Req() request: Request, @Param("id") id: string) {
@@ -26,6 +30,17 @@ export class ProfileDatesController {
   @Put("profile-dates/celebrations")
   updateCelebrationSettings(@Req() request: Request, @Param("id") id: string, @Body() body: unknown) {
     return this.profileDates.updateCelebrationSettings(platformAccount(request).id, id, body);
+  }
+
+  @Get("profile-defaults")
+  defaults(@Req() request: Request, @Param("id") id: string) {
+    return this.profileDefaults.read(platformAccount(request).id, id);
+  }
+
+  @Post("profile-defaults")
+  @HttpCode(204)
+  copyDefaults(@Req() request: Request, @Param("id") id: string, @Body() body: unknown) {
+    this.profileDefaults.copy(platformAccount(request).id, id, body);
   }
 
   @Get("profile-dates/me")

@@ -7,6 +7,11 @@ declare module "@tanstack/react-router" {
   interface HistoryState {
     accountSettingsOrigin?: string;
     returningToCommunity?: true;
+    /**
+     * Set by Join or Create, so this visit offers to start the new profile from Your Details.
+     * "warned" means the reuse warning was already shown beside the name.
+     */
+    detailsReview?: "offer" | "warned";
   }
 }
 

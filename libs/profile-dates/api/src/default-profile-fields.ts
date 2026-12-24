@@ -8,6 +8,7 @@ type Transaction = Parameters<Parameters<Database["transaction"]>[0]>[0];
  * Seeds a newly created community with sensible default profile sections and fields
  * (an About section with About Me, Interests, Town or Region, and Website, plus a Dates
  * section with Birthday). Safe to call more than once: leaves existing settings alone.
+ * Each field gets a stable default key, which is all that lets a copy from Your Details find it.
  */
 export function seedDefaultProfileFields(tx: Transaction, communityId: string): void {
   const result = tx.insert(profileDateSettings).values({ communityId, revision: 1 })
@@ -27,6 +28,7 @@ export function seedDefaultProfileFields(tx: Transaction, communityId: string): 
       communityId,
       sectionId: aboutId,
       name: "About Me",
+      defaultKey: "about-me",
       helpText: "Share as much or as little as you like.",
       type: "text",
       format: "multiline",
@@ -40,6 +42,7 @@ export function seedDefaultProfileFields(tx: Transaction, communityId: string): 
       communityId,
       sectionId: aboutId,
       name: "Interests",
+      defaultKey: "interests",
       helpText: "What do you enjoy?",
       type: "text",
       format: "short",
@@ -53,6 +56,7 @@ export function seedDefaultProfileFields(tx: Transaction, communityId: string): 
       communityId,
       sectionId: aboutId,
       name: "Town or Region",
+      defaultKey: "town",
       helpText: "A few words.",
       type: "text",
       format: "short",
@@ -66,6 +70,7 @@ export function seedDefaultProfileFields(tx: Transaction, communityId: string): 
       communityId,
       sectionId: aboutId,
       name: "Website",
+      defaultKey: "website",
       helpText: "A page you would like to share.",
       type: "link",
       format: "https",
@@ -79,6 +84,7 @@ export function seedDefaultProfileFields(tx: Transaction, communityId: string): 
       communityId,
       sectionId: datesId,
       name: "Birthday",
+      defaultKey: "birthday",
       helpText: "",
       type: "date",
       format: "month-day",

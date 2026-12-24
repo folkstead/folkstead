@@ -369,3 +369,24 @@ export const ownProfileViewSchema = z.strictObject({
 });
 export type RequiredProfile = z.infer<typeof requiredProfileSchema>;
 export type RequiredProfileCounts = z.infer<typeof requiredProfileCountsSchema>;
+
+/** The default profile fields a new community is seeded with that a copy from Your Details may fill. */
+export const profileDefaultKeys = ["about-me", "interests", "town", "website", "birthday"] as const;
+export const profileDefaultKeySchema = z.enum(profileDefaultKeys);
+export type ProfileDefaultKey = z.infer<typeof profileDefaultKeySchema>;
+
+/** The caller's own view of where a copy may go: active, unedited default fields they have not filled here. */
+export const profileDefaultsSchema = z.strictObject({
+  revision: revisionSchema,
+  photoVersion: photoVersionSchema.nullable(),
+  fields: z.array(z.strictObject({ id: stableIdSchema, key: profileDefaultKeySchema, name: nameSchema, helpText: z.string() })),
+});
+export type ProfileDefaults = z.infer<typeof profileDefaultsSchema>;
+
+/** The rows the member confirmed. `shared` shows a value to community members; a Birthday is never shared by a copy. */
+export const copyProfileDefaultsSchema = z.strictObject({
+  expectedRevision: revisionSchema,
+  entries: z.array(z.strictObject({ fieldId: stableIdSchema, value: z.string().max(2_048), shared: z.boolean() }))
+    .min(1).max(profileDefaultKeys.length),
+});
+export type CopyProfileDefaults = z.infer<typeof copyProfileDefaultsSchema>;

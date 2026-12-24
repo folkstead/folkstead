@@ -51,16 +51,17 @@ export class ProfilePhotoService {
     const side = Math.min(across, down);
     const crop = { x: across > 0 ? (across - side) / 2 / across : 0, y: down > 0 ? (down - side) / 2 / down : 0, size: 1 };
     const { encoded } = await encodePhoto(data, { kind: "square", side: profilePhotoSide, crop }, invalidPhoto);
-    const fingerprint = this.fingerprint(data, crop);
-    await Promise.all(targets.map(({ communityId, membershipId }) => this.place(communityId, membershipId, randomUUID(), encoded, fingerprint, true)));
+    await Promise.all(targets.map(({ communityId, membershipId }) =>
+      this.place(communityId, membershipId, randomUUID(), encoded, this.fingerprint(membershipId, data, crop), true)));
   }
 
-  private fingerprint(data: Buffer, crop: ProfilePhotoCrop) {
-    return createHash("sha256").update(data).update(JSON.stringify([crop.x, crop.y, crop.size])).digest("hex");
+  // Tied to the membership, so the same picture in two communities leaves nothing matching between their rows.
+  private fingerprint(membershipId: string, data: Buffer, crop: ProfilePhotoCrop) {
+    return createHash("sha256").update(membershipId).update(data).update(JSON.stringify([crop.x, crop.y, crop.size])).digest("hex");
   }
 
   private async save(communityId: string, membershipId: string, operationKey: string, data: Buffer, crop: ProfilePhotoCrop): Promise<ProfilePhoto> {
-    const fingerprint = this.fingerprint(data, crop);
+    const fingerprint = this.fingerprint(membershipId, data, crop);
     const original = this.replay(this.db, membershipId, operationKey, fingerprint);
     if (original) return original;
     const { encoded } = await encodePhoto(data, { kind: "square", side: profilePhotoSide, crop }, invalidPhoto);

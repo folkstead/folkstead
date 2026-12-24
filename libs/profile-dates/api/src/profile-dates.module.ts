@@ -6,11 +6,12 @@ import { CelebrationPosts } from "./celebration-posts.js";
 import { ProfileCelebrationChangesModule } from "./profile-celebrations.js";
 import { ProfileDatesController } from "./profile-dates.controller.js";
 import { ProfileDatesService } from "./profile-dates.service.js";
+import { ProfileDefaultsService } from "./profile-defaults.js";
 
 @Module({
   imports: [ProfileCelebrationChangesModule],
   controllers: [ProfileDatesController],
-  providers: [SessionGuard, MembershipGuard, ProfileDatesService, CelebrationPosts],
+  providers: [SessionGuard, MembershipGuard, ProfileDatesService, ProfileDefaultsService, CelebrationPosts],
   exports: [CelebrationPosts],
 })
 export class ProfileDatesModule {

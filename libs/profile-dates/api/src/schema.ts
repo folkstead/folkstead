@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm";
-import { sqliteTable, integer, text, index, unique, foreignKey, primaryKey, check } from "drizzle-orm/sqlite-core";
-import { profileSectionIcons } from "#profile-dates/contracts";
+import { sqliteTable, integer, text, index, unique, foreignKey, primaryKey, check, uniqueIndex } from "drizzle-orm/sqlite-core";
+import { profileDefaultKeys, profileSectionIcons } from "#profile-dates/contracts";
 import { community, membership } from "#platform/api/schema";
 
 export const profileDateSettings = sqliteTable("profile_date_settings", {
@@ -36,8 +36,12 @@ export const profileDateField = sqliteTable("profile_date_field", {
   required: integer("required", { mode: "boolean" }).notNull().default(false),
   sharing: text("sharing", { enum: ["only-me", "selected-members", "member-chooses", "selected-or-community", "community-visible"] }).notNull().default("member-chooses"),
   position: integer("position").notNull(),
+  // Set only by the default-field seed, so a copy from Your Details knows which field it was made for. Cleared for good when an
+  // owner edits the label or help. Never set from a label or a position.
+  defaultKey: text("default_key", { enum: profileDefaultKeys }),
 }, (table) => [
   unique("profile_date_field_community_id").on(table.communityId, table.id),
+  uniqueIndex("profile_date_field_default_key").on(table.communityId, table.defaultKey),
   foreignKey({ columns: [table.communityId, table.sectionId], foreignColumns: [profileDateSection.communityId, profileDateSection.id] }),
 ]);
 

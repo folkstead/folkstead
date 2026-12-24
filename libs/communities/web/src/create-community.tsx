@@ -12,7 +12,7 @@ import {
 import type { Community, CreateCommunity } from "@folkstead/contracts/community";
 import { Button, Field, InlineError, PageHeader } from "@folkstead/ui/controls";
 import { Tray } from "@folkstead/ui/tray";
-import { api, ApiError, CommunityPreview, localZone, useAction, useCreateOperation } from "#platform/web";
+import { api, ApiError, CommunityPreview, detailsReuseWarning, localZone, useAction, useCreateOperation } from "#platform/web";
 import { invalidLogo, logoHint, logoTypes, ThemePicker, uploadCommunityLogo, validLogo } from "./community-appearance-controls";
 
 const detailsSchema = createCommunitySchema.pick({ name: true, purpose: true, displayName: true });
@@ -34,13 +34,15 @@ const stepFields = {
 const suggestedGuidelines = "Treat each other with care. Listen and leave room for different experiences.\n\nAsk permission before sharing someone else's words, photos, or personal information.\n\nHelp keep this space welcoming. Harassment and discrimination have no place here.";
 
 /** The creator's device zone starts the community's zone; a device that reports none the API accepts leaves it to the default. */
-function initialDraft(): CreateCommunity {
+function initialDraft(displayName: string): CreateCommunity {
   const zone = communityTimeZoneSchema.safeParse(currentTimeZoneName(localZone()));
-  return { name: "", purpose: "", displayName: "", guidelines: "", theme: "grove", ...(zone.success ? { timeZone: zone.data } : {}) };
+  return { name: "", purpose: "", displayName, guidelines: "", theme: "grove", ...(zone.success ? { timeZone: zone.data } : {}) };
 }
 
-export function CreateCommunityPage({ onCreated }: { onCreated: () => void }) {
-  const data = useHookstate<CreateCommunity>(initialDraft);
+export function CreateCommunityPage({ suggestedName, onCreated }: { suggestedName?: string | undefined; onCreated: () => void }) {
+  // Only the preferred name from Your Details, held as it was when this page opened.
+  const [suggested] = useState(suggestedName ?? "");
+  const data = useHookstate<CreateCommunity>(() => initialDraft(suggested));
   const navigate = useNavigate();
   const [step, setStep] = useState<Step>("details");
   const [file, setFile] = useState<File>();
@@ -54,7 +56,7 @@ export function CreateCommunityPage({ onCreated }: { onCreated: () => void }) {
   const operation = useCreateOperation();
   const focusStep = useRef(false);
   const focusField = useRef<string>();
-  const editing = Boolean(data.name.get() || data.purpose.get() || data.displayName.get() || data.guidelines.get() || file);
+  const editing = Boolean(data.name.get() || data.purpose.get() || data.displayName.get() !== suggested || data.guidelines.get() || file);
   // Keep the creation form in place during the initial upload. Once the retry screen opens, its controls stay put.
   const recovery = created && (!pending || logoAction !== undefined) ? created : undefined;
 
@@ -108,7 +110,8 @@ export function CreateCommunityPage({ onCreated }: { onCreated: () => void }) {
 
   async function finish(community: Community) {
     onCreated();
-    await navigate({ to: "/c/$slug/setup", params: { slug: community.slug }, state: { createdCommunity: community.id } });
+    await navigate({ to: "/c/$slug/start", params: { slug: community.slug },
+      state: { createdCommunity: community.id, detailsReview: suggested ? "warned" : "offer" } });
   }
 
   function submit(event: FormEvent<HTMLFormElement>) {
@@ -192,8 +195,10 @@ export function CreateCommunityPage({ onCreated }: { onCreated: () => void }) {
             {step === "details" && <>
               <Field label="Community name (required)" error={fieldError("name")} controlProps={{ id: "create-name", name: "name", value: data.name.get(), onChange: (event) => edit("name", event.target.value), required: true, maxLength: 70 }} />
               <Field as="textarea" label="What brings you together? (required)" hint="You can set up a regular meetup next." error={fieldError("purpose")} controlProps={{ name: "purpose", value: data.purpose.get(), onChange: (event) => edit("purpose", event.target.value), required: true, maxLength: 300 }} />
-              <Field label="Your name in this community (required)" hint="This name belongs to this community. Your other profiles stay separate."
+              <Field label="Your name in this community (required)"
+                hint={(suggested ? "From Your Details. You can change it. " : "") + "All members here will see this name. You can review other details after creation."}
                 error={fieldError("displayName")} controlProps={{ name: "displayName", value: data.displayName.get(), onChange: (event) => edit("displayName", event.target.value), required: true, maxLength: 60 }} />
+              {suggested && <p className="reuse-note">{detailsReuseWarning}</p>}
             </>}
             {step === "appearance" && <>
               <ThemePicker value={data.theme.get()} disabled={pending} error={fieldError("theme")} onChange={(theme) => { data.theme.set(theme); clearFieldError("theme"); }} />

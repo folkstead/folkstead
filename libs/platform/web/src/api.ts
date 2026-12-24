@@ -46,6 +46,11 @@ export async function api<T>(path: string, schema: ZodType<T>, init?: RequestIni
   return schema.parse(data);
 }
 
+/** A file the server answers with, such as the caller's own private photo. */
+export async function apiBlob(path: string, init?: RequestInit) {
+  return (await request(path, init)).blob();
+}
+
 export async function apiAction(path: string, init: RequestInit) {
   await request(path, init);
 }

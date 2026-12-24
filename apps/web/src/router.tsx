@@ -38,7 +38,7 @@ import { DevDemoPage } from "./routes/dev-demo";
 import { DevInboxPage } from "./routes/dev-inbox";
 import { clearOtherSetupInvitations, InvitationUnavailable, JoinPage } from "#invitations/web";
 import { CommunityHomePage } from "./routes/community-home";
-import { accountDetailsRoute, membersRoutes } from "#members/web/shell";
+import { accountDetailsRoute, loadSuggestedName, membersRoutes } from "#members/web/shell";
 import { hostedBuild, hostedDemo } from "./hosted-demo";
 import { TopBar } from "./top-bar";
 import { CommunityNotice } from "./routes/switching-prompt";
@@ -88,7 +88,9 @@ function Shell() {
   const accountSettings = useAccountSettingsReturn(accountId, currentCommunity, titleStore);
   const setupReturn = useSetupReturn(accountSettings.settings);
   useReturnAfterProposing();
-  const inCommunitySetup = useMatch({ from: communitySetup.id, shouldThrow: false }) !== undefined;
+  const inSetupSteps = useMatch({ from: communitySetup.id, shouldThrow: false }) !== undefined;
+  // The review of Your Details is part of the same walk into a community.
+  const inCommunitySetup = useMatch({ from: communityStart.id, shouldThrow: false }) !== undefined || inSetupSteps;
   useEffect(() => {
     if (!signedIn && pathname === "/sign-in") clearChatDrafts();
     // A tab that opens Sign in or Sign up while signed out acts as whoever signs in next.
@@ -177,7 +179,7 @@ const coreReturns: readonly SignInReturn[] = [
     return about !== null && (about[1] === undefined || communityPageIdSchema.safeParse(about[1]).success);
   } },
   { accepts: (destination) => invitationReturn.test(destination) },
-  { accepts: (destination) => /^\/(?:communities(?:\/(?:new|dashboard))?|c\/[\w-]+\/(?:home|welcome|invitations|setup)|account\/(?:setup|notifications|sign-in|details)|staff\/(?:reports|communities))$/.test(destination) },
+  { accepts: (destination) => /^\/(?:communities(?:\/(?:new|dashboard))?|c\/[\w-]+\/(?:home|welcome|invitations|setup|start)|account\/(?:setup|notifications|sign-in|details)|staff\/(?:reports|communities))$/.test(destination) },
   { accepts: (destination) => {
     const report = /^\/staff\/(?:reports|communities)\/([\w-]+)$/.exec(destination);
     return report !== null && idSearch(report[1]);
@@ -425,6 +427,30 @@ const communitySetup = createRoute({
   },
 });
 
+// The optional review of Your Details, right after joining or creating a community.
+const startPages = onDemand(() => import("./setup/start-from-details"));
+
+const communityStart = createRoute({
+  getParentRoute: () => community,
+  path: "/start",
+  shouldReload: false,
+  loader: async ({ context, location, params, abortController }) => {
+    const skip = () => redirect({ to: "/c/$slug/setup", params, replace: true, throw: true,
+      state: { ...(location.state.createdCommunity ? { createdCommunity: location.state.createdCommunity } : {}) } });
+    // Only admission offers it. A visit any other way goes to setup.
+    if (!location.state.detailsReview) skip();
+    const review = await (await startPages.load()).loadStartFromDetails(context.community.id, abortController.signal);
+    if (!review) skip();
+    return review;
+  },
+  component: function StartFromDetails() {
+    const { StartFromDetailsPage } = startPages.loaded();
+    const { community: current, session } = communityStart.useRouteContext();
+    const review = communityStart.useLoaderData();
+    return review ? <StartFromDetailsPage key={session.id + "/" + current.id} community={current} initial={review} /> : null;
+  },
+});
+
 const legacyWelcome = createRoute({
   getParentRoute: () => community,
   path: "/welcome",
@@ -498,7 +524,10 @@ const invitation = createRoute({
     const path = "/api/invitations/" + encodeURIComponent(params.token);
     const options = { signal: abortController.signal };
     try {
-      return { enrollment: false, preview: await api(path, invitationPreviewSchema, options) };
+      const preview = await api(path, invitationPreviewSchema, options);
+      // An inviter's suggestion comes first, so Your Details is only read without one.
+      const suggestedName = preview.proposedDisplayName === undefined ? await loadSuggestedName(abortController.signal) : undefined;
+      return { enrollment: false, preview, suggestedName };
     } catch (error) {
       if (error instanceof ApiError && error.status === 401) {
         try {
@@ -545,8 +574,8 @@ const communityAdmin = communityAdminRoute(community);
 export const router = createRouter({
   routeTree: root.addChildren([
     signIn, signUp, forgotPassword, resetPassword, invitation, terms, privacy, accountDeletion,
-    secure.addChildren([index, ...communitiesRoutes(secure, dashboardReply), accountDetailsRoute(secure), ...usualTimesRoutes(secure), notifications, signInSettings, accountSetup, help, community.addChildren([
-      home, communitySetup, communityHelp, ...communityAboutRoutes(community), legacyWelcome, ...membersRoutes(community, { messageAction: { on: (current) => hasFeature(current, "direct-messages"), part: messageMemberAction } }),
+    secure.addChildren([index, ...communitiesRoutes(secure, dashboardReply, loadSuggestedName), accountDetailsRoute(secure), ...usualTimesRoutes(secure), notifications, signInSettings, accountSetup, help, community.addChildren([
+      home, communitySetup, communityStart, communityHelp, ...communityAboutRoutes(community), legacyWelcome, ...membersRoutes(community, { messageAction: { on: (current) => hasFeature(current, "direct-messages"), part: messageMemberAction } }),
       ...discussionRoutes(community), ...meetupRoutes(community, messageMemberAction), ...chatRoutes(community), ...profileRoutes(community, { settings: [availableToCallSetting], privacy: [attendancePrivacy] }),
       communityAdmin.addChildren(communityAdminRoutes(communityAdmin)), ...legacyCommunityAdminRoutes(community),
     ]), staffArea.addChildren([staffReports, staffReport, staffCommunities, staffCommunity])]),
