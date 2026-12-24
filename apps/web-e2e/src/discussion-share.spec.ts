@@ -238,6 +238,8 @@ test("a second attachment asks which one to keep and leaves the caption alone", 
 });
 
 test("a foreign or missing discussion is refused alike, removal hides the card, and lost access stops sharing", async ({ page, browser }) => {
+  // Two accounts and two communities set up through the app: about 20 seconds alone, past 45 on a busy runner.
+  test.setTimeout(90_000);
   await page.setViewportSize({ width: 1280, height: 800 });
   const context = await browser.newContext();
   try {
