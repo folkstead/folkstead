@@ -11,6 +11,7 @@ import { noNotificationCategories } from "#contracts/notifications";
 import { membership } from "#platform/api/schema";
 import { openDirectFixture } from "../testing/direct-messages.js";
 import type { DirectFixture, DirectName } from "../testing/direct-messages.js";
+import { mailedLink } from "#platform/api-testing";
 
 let fixture: DirectFixture;
 let meetupId: string;
@@ -212,7 +213,7 @@ it("withdraws a former member’s uploads and denies a new membership for an acc
     cookie: cookies.owner, json: { email: fixture.email("carol") },
   })).status).toBe(201);
   const mail = app.inbox.messages.findLast(({ to }) => to === fixture.email("carol"));
-  const token = mail && new URL(mail.text.trim()).pathname.split("/").at(-1);
+  const token = mail && mailedLink(mail.text).pathname.split("/").at(-1);
   if (!token) throw new Error("Missing new invitation");
   expect((await app.request(`/api/invitations/${token}/accept`, {
     cookie: cookies.carol, json: { displayName: "Carol again", guidelinesAccepted: true, guidelines: "Be kind." },

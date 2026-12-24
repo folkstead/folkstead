@@ -85,7 +85,7 @@ export async function signUpWithForm(page: Page, email: string, next?: string) {
   await page.getByLabel("Password").fill(password);
   await page.getByRole("checkbox", { name: "I’m 18 or older" }).check();
   await page.getByRole("button", { name: "Create account" }).click();
-  await expect(page.getByText("Check your email for a verification link, then sign in.")).toBeVisible();
+  await expect(page.getByText("Open the link we sent to finish, on this phone if you can.")).toBeVisible();
   await page.goto(await emailLink(page, email, "Verify your Folkstead email"));
   await expect(page.getByRole("heading", { name: "Your people are here." })).toBeVisible();
   await signIn(page, email);

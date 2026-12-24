@@ -11,6 +11,7 @@ import { membership, user } from "#platform/api/schema";
 import { chatMessage, chatReadPosition, meetupRsvp } from "../db/schema.js";
 import { openDirectFixture } from "../testing/direct-messages.js";
 import type { DirectFixture, DirectName } from "../testing/direct-messages.js";
+import { mailedLink } from "#platform/api-testing";
 
 // What turning Chat off or locking it reaches, with the whole app: Chat and Direct Messages, the posts other features ask Chat
 // for, reports, and the shared screens. The switch itself is tested in libs/communities/api.
@@ -104,7 +105,7 @@ async function invited(id: string) {
   const cookie = await f.app.signIn(address);
   expect((await f.app.request(`/api/communities/${id}/invitations`, { cookie: f.cookies.owner, json: { email: address } })).status).toBe(201);
   const mail = f.app.inbox.messages.findLast((item) => item.to === address);
-  const token = mail ? new URL(mail.text.trim()).pathname.split("/").at(-1) : undefined;
+  const token = mail ? mailedLink(mail.text).pathname.split("/").at(-1) : undefined;
   if (!token) throw new Error("Missing invitation token");
   return { address, cookie, token };
 }

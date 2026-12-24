@@ -25,7 +25,7 @@ it("tells clients not to cache a generated invitation link and mails an issued o
     expect(issued.status).toBe(201);
     const mail = app.inbox.messages.findLast((message) => message.to === "other-guest@example.test");
     expect(mail?.subject).toBe("Your Folkstead invitation");
-    expect(mail?.text.trim()).toMatch(/^http:\/\/127\.0\.0\.1:5173\/invitations\/[A-Za-z0-9_-]{43}$/);
+    expect(mail?.text).toMatch(/^http:\/\/127\.0\.0\.1:5173\/invitations\/[A-Za-z0-9_-]{43}$/m);
   } finally {
     await app.close();
   }

@@ -14,6 +14,7 @@ import { chatMessageReport, staffAccessLog } from "../db/schema.js";
 import { openTestApp } from "../testing/test-app.js";
 import { membership, user } from "#platform/api/schema";
 import type { TestApp } from "../testing/test-app.js";
+import { mailedLink } from "#platform/api-testing";
 
 const names = ["soleOwner", "reporter", "member", "staff", "nobody", "soleOwnerTwo", "reporterTwo", "coOwner"] as const;
 type Name = typeof names[number];
@@ -41,7 +42,7 @@ async function createCommunity(name: string, cookie: string) {
 async function addMember(id: string, address: string, cookie: string, displayName: string, inviter: string) {
   expect((await app.request(`/api/communities/${id}/invitations`, { cookie: inviter, json: { email: address } })).status).toBe(201);
   const mail = app.inbox.messages.findLast((item) => item.to === address);
-  const token = mail ? new URL(mail.text.trim()).pathname.split("/").at(-1) : undefined;
+  const token = mail ? mailedLink(mail.text).pathname.split("/").at(-1) : undefined;
   if (!token) throw new Error("Missing invitation token");
   expect((await app.request(`/api/invitations/${token}/accept`, { cookie, json: { displayName, guidelinesAccepted: true, guidelines: "Be kind." } })).status).toBe(201);
 }
@@ -336,7 +337,7 @@ async function createBare(target: TestApp, cookie: string) {
 async function invitation(target: TestApp, id: string, cookie: string, address: string) {
   expect((await target.request(`/api/communities/${id}/invitations`, { cookie, json: { email: address } })).status).toBe(201);
   const mail = target.inbox.messages.findLast((item) => item.to === address);
-  const token = mail ? new URL(mail.text.trim()).pathname.split("/").at(-1) : undefined;
+  const token = mail ? mailedLink(mail.text).pathname.split("/").at(-1) : undefined;
   if (!token) throw new Error("Missing invitation token");
   return token;
 }

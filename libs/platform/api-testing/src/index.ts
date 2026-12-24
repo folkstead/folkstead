@@ -26,6 +26,13 @@ const testAuth: SessionAuth = {
   },
 };
 
+/** The link a mail states alone on its own line. */
+export function mailedLink(text: string): URL {
+  const link = /^https?:\/\/\S+$/m.exec(text)?.[0];
+  if (!link) throw new Error("Expected a link on its own line in the mail");
+  return new URL(link);
+}
+
 @Module({})
 class FeatureTestModule {
   static register(imports: DynamicModule[]): DynamicModule {

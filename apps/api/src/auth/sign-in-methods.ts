@@ -132,7 +132,8 @@ export function signInMethods(db: AppDatabase, config: AppConfig, mail: MailServ
         const url = new URL("/account/sign-in", config.origin);
         url.hash = new URLSearchParams({ verifyEmail: token }).toString();
         try {
-          await mail.send({ to: email, subject: "Verify your Folkstead email", text: url.href });
+          await mail.send({ to: email, subject: "Verify your Folkstead email",
+            text: "Open this link while signed in to Folkstead to verify your email:\n\n" + url.href });
         } catch {
           db.delete(verification).where(and(eq(verification.identifier, identifier), eq(verification.value, hash))).run();
           throw new APIError("SERVICE_UNAVAILABLE", { code: "VERIFICATION_DELIVERY_FAILED", message: "Try sending the verification email again." });

@@ -14,6 +14,7 @@ import { addMember, createCommunity, createPerson } from "../testing/community-w
 import type { Person } from "../testing/community-world.js";
 import { openTestApp } from "../testing/test-app.js";
 import type { TestApp } from "../testing/test-app.js";
+import { mailedLink } from "#platform/api-testing";
 
 const username = "recovery-member";
 const oldPassword = "initial-test-password";
@@ -358,7 +359,7 @@ it("invalidates an outstanding link if the member verifies a contact email", asy
   expect((await app.request("/api/auth/request-contact-email", { cookie, json: { email, password: oldPassword } })).status).toBe(200);
   const message = app.inbox.messages.find(({ to }) => to === email);
   if (!message) throw new Error("Expected a verification message in the local test inbox");
-  const verificationToken = new URLSearchParams(new URL(message.text.trim()).hash.slice(1)).get("verifyEmail");
+  const verificationToken = new URLSearchParams(mailedLink(message.text).hash.slice(1)).get("verifyEmail");
   expect((await app.request("/api/auth/verify-contact-email", { cookie, json: { token: verificationToken } })).status).toBe(200);
   expect(await (await issue()).json()).toEqual({ code: "COMMUNITY_PASSWORD_RESET_INELIGIBLE" });
   expect((await redeem(token)).status).toBe(400);
