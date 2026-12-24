@@ -11,17 +11,18 @@ import { meetupNoticeChangeSchema, meetupTimeOptions, parseProjectedMeetupDate }
 import type {
   ApplyMeetupSeriesEdit, ChangeMeetupWelcome, CreateMeetup, MeetupCancellation, MeetupChangeField, MeetupChangeNotice, MeetupDetail, MeetupListQuery, MeetupNoticeChange,
   MeetupSeriesEdit, MeetupSeriesEditPreview, MeetupSeriesProposal, MeetupSeriesProposalPreview, MeetupUpdateChange,
-  MeetupRsvp, MeetupSummary, MeetupTransition, SaveMeetupFeedback, UpdateMeetup,
+  MeetupRsvp, MeetupSummary, MeetupTransition, SaveMeetupFeedback, SaveMeetupTimeSuggestion, UpdateMeetup,
 } from "#contracts/meetup";
 import { dashboardCommunityColumns, projectDashboardCommunity } from "#communities/api";
 import type { AreaMember } from "#communities/api";
 import type { Database, MemberBlocks } from "#platform/api";
 import { canWriteFeedback, feedbackFor, feedbackNote, hasFeedback } from "./meetup-feedback.js";
+import { canWriteTimeSuggestion, expireMeetupTimeSuggestions, memberTimeSuggestion, timeSuggestionsFor, timeSuggestionsOpen } from "./meetup-time-suggestions.js";
 import { carriedReplies, saveCarriedReplies } from "./carried-replies.js";
 import { changeWelcome, endWelcome, welcomeFor } from "./meetup-welcome.js";
 import { activeCommunityMember, CommunityWakeups, featureEnabled, MEMBER_BLOCKS, MemberVisibility, MembershipGuard, recordCommunityActivity, requireFeature, DATABASE } from "#platform/api";
 import { community, communityLogo, membership, user } from "#platform/api/schema";
-import { meetup, meetupAttendanceSharing, meetupChangeNotice, meetupFeedback, meetupMutation, meetupRsvp, meetupSeries, meetupSeriesRule } from "./schema.js";
+import { meetup, meetupAttendanceSharing, meetupChangeNotice, meetupFeedback, meetupMutation, meetupRsvp, meetupSeries, meetupSeriesRule, meetupTimeSuggestion } from "./schema.js";
 import { activeSeries, projectedMeetupSeriesDate, projectedMeetupSeriesDates, refillMeetupSeries, savedMeetupSeriesDate, useMeetupSeriesDate } from "./meetup-series-dates.js";
 import { loadMeetupSeriesSchedule, previewNewMeetupSeries } from "./meetup-series.js";
 import { planSeriesEdit } from "./meetup-series-edit.js";
@@ -609,6 +610,7 @@ export class MeetupsService {
           canEditFollowing: !!rule.template && ordinal < (series.stopBeforeOrdinal ?? Infinity) && !!activeSeries(tx, communityId, series.id),
         } } : {}),
         feedback: saved && featureEnabled(access, "meetup-feedback") ? feedbackFor(tx, this.visibility, saved, actor.id, now) : null,
+        timeSuggestions: timeSuggestionsFor(tx, this.visibility, row, actor.id, now, Boolean(saved)),
         welcome: saved ? welcomeFor(tx, this.visibility, saved, actor.id, own?.answer === "yes" && own.participationMode === "in-person", now) : null,
       };
     });
@@ -841,6 +843,7 @@ export class MeetupsService {
     let withdrawn = false;
     if (needsFreshReplies) {
       endWelcome(tx, row);
+      expireMeetupTimeSuggestions(tx, communityId, id);
       withdrawn = this.attendance.withdrawAll(tx, communityId, id, now, carriedIds);
       saveCarriedReplies(tx, row, carried);
       tx.update(meetup).set({ ...details, ...version, proposalRevision: row.proposalRevision + 1, status: "proposed" }).where(rowScope).run();
@@ -858,6 +861,7 @@ export class MeetupsService {
     const { communityId, id } = row;
     const version = { version: row.version + 1, updatedAt: now };
     endWelcome(tx, row);
+    expireMeetupTimeSuggestions(tx, communityId, id);
     this.photos.withdraw(tx, communityId, id, now);
     this.recordNotices(tx, row, { kind: "cancelled" }, version);
     const withdrawn = this.attendance.withdrawAll(tx, communityId, id, now);
@@ -890,6 +894,64 @@ export class MeetupsService {
       return changed;
     }, { behavior: "immediate" });
     this.wakeups.notifyMembers(communityId, audience, "meetups");
+    return { id };
+  }
+
+  saveTimeSuggestion(accountId: string, communityId: string, targetId: string, operationKey: string, input: SaveMeetupTimeSuggestion) {
+    const currentFingerprint = fingerprint({ timeSuggestion: input });
+    const target = parseProjectedMeetupDate(targetId);
+    const id = this.db.transaction((tx) => {
+      const { membership: actor } = this.access(accountId, communityId);
+      const now = new Date();
+      const saved = target ? savedMeetupSeriesDate(tx, communityId, target) : undefined;
+      const row = target ? saved ?? useMeetupSeriesDate(tx, communityId, target, now) : this.find(tx, communityId, targetId);
+      const { id } = row;
+      const receipt = { communityId, meetupId: id, memberId: actor.id, operationKey };
+      const previous = tx.select({ fingerprint: meetupMutation.fingerprint }).from(meetupMutation).where(and(
+        eq(meetupMutation.communityId, communityId), eq(meetupMutation.meetupId, id),
+        eq(meetupMutation.memberId, actor.id), eq(meetupMutation.operationKey, operationKey),
+      )).get();
+      if (previous) {
+        if (previous.fingerprint !== currentFingerprint) throw operationConflict();
+        return id;
+      }
+      if (target && saved) useMeetupSeriesDate(tx, communityId, target, now, saved);
+      if (input.proposalRevision !== row.proposalRevision) throw stale();
+      const current = memberTimeSuggestion(tx, row, actor.id);
+      if (input.action === "withdraw") {
+        if (!timeSuggestionsOpen(row, now) || actor.id === row.organizerId) throw unavailable();
+        if (!current || current.startAt === null) {
+          if (current && input.expectedVersion !== current.version) throw stale();
+          throw unavailable();
+        }
+        if (input.expectedVersion !== current.version) throw stale();
+        tx.update(meetupTimeSuggestion).set({ startAt: null, version: current.version + 1 }).where(and(
+          eq(meetupTimeSuggestion.communityId, communityId), eq(meetupTimeSuggestion.meetupId, id),
+          eq(meetupTimeSuggestion.proposalRevision, row.proposalRevision), eq(meetupTimeSuggestion.memberId, actor.id),
+        )).run();
+      } else {
+        if (!canWriteTimeSuggestion(tx, this.visibility, row, actor.id, now)) throw unavailable();
+        if (input.expectedVersion !== (current?.version ?? 0)) throw stale();
+        const choice = timeChoice({ localStart: input.localStart, planningZone: row.planningZone, utcOffsetMinutes: input.utcOffsetMinutes });
+        if (!choice) throw inputError("localStart", "Choose an existing date and time for this planning zone.");
+        const startAt = new Date(choice.startAt);
+        if (startAt <= now) throw inputError("localStart", "Choose a future start time.");
+        if (startAt.getTime() === row.startAt.getTime()) throw inputError("localStart", "Choose a different date or start time.");
+        if (current) {
+          tx.update(meetupTimeSuggestion).set({ startAt, version: current.version + 1 }).where(and(
+            eq(meetupTimeSuggestion.communityId, communityId), eq(meetupTimeSuggestion.meetupId, id),
+            eq(meetupTimeSuggestion.proposalRevision, row.proposalRevision), eq(meetupTimeSuggestion.memberId, actor.id),
+          )).run();
+        } else {
+          tx.insert(meetupTimeSuggestion).values({
+            communityId, meetupId: id, proposalRevision: row.proposalRevision, memberId: actor.id, startAt, version: 1,
+          }).run();
+        }
+      }
+      tx.insert(meetupMutation).values({ ...receipt, fingerprint: currentFingerprint }).run();
+      // Private suggestions never emit broadcasts, alerts, chat messages, or reply-linked wakeups.
+      return id;
+    }, { behavior: "immediate" });
     return { id };
   }
 
@@ -926,6 +988,64 @@ export class MeetupsService {
       return readers.has(actor.id) ? [actor.id, row.organizerId] : [actor.id];
     }, { behavior: "immediate" });
     this.wakeups.notifyMembers(communityId, audience, "meetups");
+    return { id };
+  }
+
+  saveTimeSuggestion(accountId: string, communityId: string, targetId: string, operationKey: string, input: SaveMeetupTimeSuggestion) {
+    const currentFingerprint = fingerprint({ timeSuggestion: input });
+    const target = parseProjectedMeetupDate(targetId);
+    const id = this.db.transaction((tx) => {
+      const { membership: actor } = this.access(accountId, communityId);
+      const now = new Date();
+      const saved = target ? savedMeetupSeriesDate(tx, communityId, target) : undefined;
+      const row = target ? saved ?? useMeetupSeriesDate(tx, communityId, target, now) : this.find(tx, communityId, targetId);
+      const { id } = row;
+      const receipt = { communityId, meetupId: id, memberId: actor.id, operationKey };
+      const previous = tx.select({ fingerprint: meetupMutation.fingerprint }).from(meetupMutation).where(and(
+        eq(meetupMutation.communityId, communityId), eq(meetupMutation.meetupId, id),
+        eq(meetupMutation.memberId, actor.id), eq(meetupMutation.operationKey, operationKey),
+      )).get();
+      if (previous) {
+        if (previous.fingerprint !== currentFingerprint) throw operationConflict();
+        return id;
+      }
+      if (target && saved) useMeetupSeriesDate(tx, communityId, target, now, saved);
+      if (input.proposalRevision !== row.proposalRevision) throw stale();
+      const current = memberTimeSuggestion(tx, row, actor.id);
+      if (input.action === "withdraw") {
+        if (!timeSuggestionsOpen(row, now) || actor.id === row.organizerId) throw unavailable();
+        if (!current || current.startAt === null) {
+          if (current && input.expectedVersion !== current.version) throw stale();
+          throw unavailable();
+        }
+        if (input.expectedVersion !== current.version) throw stale();
+        tx.update(meetupTimeSuggestion).set({ startAt: null, version: current.version + 1 }).where(and(
+          eq(meetupTimeSuggestion.communityId, communityId), eq(meetupTimeSuggestion.meetupId, id),
+          eq(meetupTimeSuggestion.proposalRevision, row.proposalRevision), eq(meetupTimeSuggestion.memberId, actor.id),
+        )).run();
+      } else {
+        if (!canWriteTimeSuggestion(tx, this.visibility, row, actor.id, now)) throw unavailable();
+        if (input.expectedVersion !== (current?.version ?? 0)) throw stale();
+        const choice = timeChoice({ localStart: input.localStart, planningZone: row.planningZone, utcOffsetMinutes: input.utcOffsetMinutes });
+        if (!choice) throw inputError("localStart", "Choose an existing date and time for this planning zone.");
+        const startAt = new Date(choice.startAt);
+        if (startAt <= now) throw inputError("localStart", "Choose a future start time.");
+        if (startAt.getTime() === row.startAt.getTime()) throw inputError("localStart", "Choose a different date or start time.");
+        if (current) {
+          tx.update(meetupTimeSuggestion).set({ startAt, version: current.version + 1 }).where(and(
+            eq(meetupTimeSuggestion.communityId, communityId), eq(meetupTimeSuggestion.meetupId, id),
+            eq(meetupTimeSuggestion.proposalRevision, row.proposalRevision), eq(meetupTimeSuggestion.memberId, actor.id),
+          )).run();
+        } else {
+          tx.insert(meetupTimeSuggestion).values({
+            communityId, meetupId: id, proposalRevision: row.proposalRevision, memberId: actor.id, startAt, version: 1,
+          }).run();
+        }
+      }
+      tx.insert(meetupMutation).values({ ...receipt, fingerprint: currentFingerprint }).run();
+      // Private suggestions never emit broadcasts, alerts, chat messages, or reply-linked wakeups.
+      return id;
+    }, { behavior: "immediate" });
     return { id };
   }
 

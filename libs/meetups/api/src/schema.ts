@@ -153,6 +153,24 @@ export const meetupFeedback = sqliteTable("meetup_feedback", {
   foreignKey({ columns: [table.communityId, table.authorId], foreignColumns: [membership.communityId, membership.id] }),
 ]);
 
+/**
+ * A member's optional, named alternative start time for one Meetup revision, visible only to the organizer.
+ * Separate from RSVPs and decline reasons. A withdrawn row keeps its version with a null startAt so stale writes cannot restore it.
+ */
+export const meetupTimeSuggestion = sqliteTable("meetup_time_suggestion", {
+  communityId: text("community_id").notNull(),
+  meetupId: text("meetup_id").notNull(),
+  proposalRevision: integer("proposal_revision").notNull(),
+  memberId: text("member_id").notNull(),
+  startAt: integer("start_at", { mode: "timestamp_ms" }),
+  version: integer("version").notNull(),
+}, (table) => [
+  primaryKey({ columns: [table.communityId, table.meetupId, table.proposalRevision, table.memberId] }),
+  foreignKey({ columns: [table.communityId, table.meetupId], foreignColumns: [meetup.communityId, meetup.id] }).onDelete("cascade"),
+  foreignKey({ columns: [table.communityId, table.memberId], foreignColumns: [membership.communityId, membership.id] }).onDelete("cascade"),
+  index("meetup_time_suggestion_member").on(table.communityId, table.memberId),
+]);
+
 export const meetupWelcomeOffer = sqliteTable("meetup_welcome_offer", {
   id: text("id").primaryKey(),
   communityId: text("community_id").notNull(),
