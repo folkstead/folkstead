@@ -603,6 +603,13 @@
       "when": 1798078050964,
       "tag": "0085_no_reply_name_sharing",
       "breakpoints": true
+    },
+    {
+      "idx": 86,
+      "version": "6",
+      "when": 1798085251254,
+      "tag": "0086_account_photo",
+      "breakpoints": true
     }
   ]
 }

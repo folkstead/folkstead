@@ -127,3 +127,75 @@ for (const viewport of viewports) {
     }
   });
 }
+
+for (const width of [390, 320] as const) {
+  test(`a private account photo stays apart from the membership photo (${width}px)`, async ({ page, browser }) => {
+    test.setTimeout(120_000);
+    const size = { width, height: 760 };
+    await page.setViewportSize(size);
+    const email = `private-photo-${width}@example.test`;
+    await signUp(page, email);
+    await createCommunity(page, `private photo ${width}`, "Pat");
+    await page.goto("/account/details");
+    const row = page.getByRole("button", { name: /Photo\s+(Leave out|Offer to copy)/ });
+    await expect(row).toContainText("Leave out");
+    await row.click();
+    const sheet = page.getByRole("dialog");
+    const save = sheet.getByRole("button", { name: "Save private photo", exact: true });
+    await expect(save).toBeDisabled();
+    const picture = { name: "me.png", mimeType: "image/png", buffer: await portrait() };
+    await sheet.getByLabel("Choose a private photo").setInputFiles(picture);
+    await expect(save).toBeEnabled();
+    await sheet.getByRole("radio", { name: "Offer to copy this photo" }).check();
+
+    // A failed upload keeps the choice, and the retry succeeds.
+    await page.route("**/api/account/photo?*", (route) => route.fulfill({ status: 500, json: {} }));
+    await save.click();
+    await expect(sheet.getByRole("alert")).toContainText("Your previous photo is unchanged.");
+    await page.unroute("**/api/account/photo?*");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+    expect(await sheet.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
+    await save.click();
+    await expect(page.getByText("Private photo saved.", { exact: true })).toBeVisible();
+    await expect(sheet).toBeHidden();
+    await expect(row).toContainText("Offer to copy · Members can see it");
+    const image = row.getByRole("img", { name: "Your private photo" });
+    await expect.poll(() => image.evaluate((element) => element instanceof HTMLImageElement && element.complete ? element.naturalWidth : 0)).toBe(320);
+    const address = await image.getAttribute("src");
+
+    // A second device replaces it; the first cannot overwrite the newer photo.
+    const context = await browser.newContext({ viewport: size, storageState: await page.context().storageState() });
+    try {
+      const second = await context.newPage();
+      await row.click();
+      await sheet.getByRole("radio", { name: "Leave out" }).check();
+      await second.goto("/account/details");
+      await second.getByRole("button", { name: /Photo\s+Offer to copy/ }).click();
+      await second.getByRole("dialog").getByLabel("Choose a private photo").setInputFiles(picture);
+      const secondSave = second.getByRole("dialog").getByRole("button", { name: "Save private photo", exact: true });
+      await expect(secondSave).toBeEnabled();
+      await secondSave.click();
+      await expect(second.getByText("Private photo saved.", { exact: true })).toBeVisible();
+    } finally {
+      await context.close();
+    }
+    await save.click();
+    await expect(sheet.getByRole("alert")).toContainText("Your photo changed elsewhere.");
+    await sheet.getByRole("button", { name: "Discard draft and reload" }).click();
+    await expect(row).toContainText("Offer to copy");
+    await expect(image).not.toHaveAttribute("src", address ?? "");
+
+    // The membership photo was never set, and removing the private one leaves it that way.
+    await page.goto(`/c/private-photo-${width}/profile`);
+    const group = page.getByRole("group", { name: "Profile Photo", exact: true });
+    await expectInitial(group.locator(".avatar"), "P");
+    await page.goto("/account/details");
+    await row.click();
+    await sheet.getByRole("button", { name: "Remove photo", exact: true }).click();
+    await page.getByRole("dialog", { name: "Remove photo?" }).getByRole("button", { name: "Remove photo", exact: true }).click();
+    await expect(page.getByText("Photo removed.", { exact: true })).toBeVisible();
+    await expect(row).toContainText("Leave out");
+    await expect(row.getByRole("img", { name: "No photo" })).toBeVisible();
+    await expect(row).toBeFocused();
+  });
+}

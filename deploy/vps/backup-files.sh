@@ -14,7 +14,8 @@ export RCLONE_CONFIG_FOLKSTEAD_REGION=auto RCLONE_CONFIG_FOLKSTEAD_NO_CHECK_BUCK
 
 rclone=(/opt/folkstead/backup/rclone --config /dev/null --checkers 2 --transfers 2
   --s3-upload-concurrency 1 --max-buffer-memory 32M
-  --include '/logos/**' --include '/chat-photos/**' --include '/profile-photos/**')
+  --include '/logos/**' --include '/chat-photos/**' --include '/profile-photos/**'
+  --include '/account-photos/**')
 remote=folkstead:folkstead-backups/files
 
 case ${1:-} in

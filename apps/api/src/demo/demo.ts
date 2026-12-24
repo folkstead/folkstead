@@ -37,7 +37,7 @@ export const demoResetTables = [
   schema.meetupWelcomeRequest, schema.meetupWelcomeOffer, schema.meetupChangeNotice, schema.meetupFeedback, schema.meetupMutation,
   schema.meetupRsvp, schema.meetupAttendanceSharing, schema.meetupPhoto, schema.virtueCrewMeetup, schema.meetup, schema.threadOutcome, schema.replyMention, schema.threadMention, schema.reply, schema.thread,
   schema.meetupSeriesCancellation, schema.meetupSeriesRule, schema.virtueCrewMeetupSeries, schema.meetupSeries,
-  schema.availableToCall, schema.accountUsualTimes, schema.accountDetails, schema.profileDateCelebration, schema.profileCelebrationConsent, schema.profileCelebrationSettings, schema.profileRequiredDismissal, schema.profileFieldChoice, schema.profileFieldOption, schema.profileDateGrant, schema.profileDateEntry, schema.profileDateField, schema.profileDateSection, schema.profileDateSettings,
+  schema.availableToCall, schema.accountUsualTimes, schema.accountDetails, schema.accountPhoto, schema.profileDateCelebration, schema.profileCelebrationConsent, schema.profileCelebrationSettings, schema.profileRequiredDismissal, schema.profileFieldChoice, schema.profileFieldOption, schema.profileDateGrant, schema.profileDateEntry, schema.profileDateField, schema.profileDateSection, schema.profileDateSettings,
   schema.communityHelp, schema.communityPages, platformSchema.communityLogo, schema.invitationEnrollment, schema.invitation, schema.virtueCrewIdentity,
   schema.communityPasswordReset, platformSchema.memberPhotoRemoval, platformSchema.memberPhoto, platformSchema.switchingPrompt, platformSchema.membership, platformSchema.community,
   schema.session, schema.account, platformSchema.passkey, schema.verification, platformSchema.user,
@@ -70,7 +70,7 @@ export function mountDemo(server: ReturnType<typeof express>, config: AppConfig,
     if (stat && (stat.isSymbolicLink() || !stat.isDirectory())) throw new Error("Demo logos must use an ordinary directory");
     return Boolean(stat);
   }
-  const photoDirectories = ["chat-photos", "profile-photos"].map((name) => resolve(dirname(config.databasePath), name));
+  const photoDirectories = ["chat-photos", "profile-photos", "account-photos"].map((name) => resolve(dirname(config.databasePath), name));
   // Chat photos and profile photos live in one directory for each community; a demo reset removes them all, as it removes the rows that name them.
   async function removePhotos() {
     for (const photoDirectory of photoDirectories) {

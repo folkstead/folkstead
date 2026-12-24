@@ -407,8 +407,8 @@ bash deploy/vps/test-heartbeat.sh
 replicates every 15 minutes to `database/` in R2, with daily snapshots and
 30-day retention. Its private local replication metadata lives in
 `/var/lib/folkstead-litestream`. At four minutes past each UTC hour, rclone
-syncs `logos/`, `chat-photos/`, and `profile-photos/` under R2's `files/`
-prefix. It moves removed or overwritten objects to
+syncs `logos/`, `chat-photos/`, `profile-photos/`, and `account-photos/` under
+R2's `files/` prefix. It moves removed or overwritten objects to
 `deleted/YYYY-MM-DD/HHMMSS/` with their original relative paths. The `files/`
 prefix stays empty until members upload files.
 

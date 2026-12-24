@@ -483,27 +483,20 @@ Rules:
 
 ### Slice 19 · Add a private account photo (P1)
 
-- **Status:** in progress
+- **Status:** merged in #484
 - **Depends on:** Slice 18
 - **Parity:** D2
-- **Merge:** after testing
+- **Merge:** on green
 
-Picked for a build by the user on 2026-12-20.
+Members choose, replace or remove a private photo in **Your Details**, and
+choose whether to offer a copy to a future community.
 
-Mockup: [Private details and community profiles at 390px and 320px](mockups/phone-playtest-follow-ups/18.html)
+Rules:
 
-**Outcome** A photo can belong solely to the account.
-
-**Changes for members** Choose, replace or remove a private photo in Slice
-18’s **Your Details**. Preview who could see a future community copy.
-
-Use a distinct account-only storage scope and authorized reads. Reuse image
-validation, crop and re-encoding. Clean up failed, replaced and deleted
-uploads. No public URL, shared community cache key or automatic publication.
-
-**Verify** Extend `profile-photos` and `isolation`. Attempt a foreign read,
-replace on two devices, fail an upload and delete the account. A membership
-photo never changes.
+- Store it apart from membership photos and serve it only to its account,
+  without browser caching. It publishes nothing.
+- Check the revision even after removal, and reuse the operation key on a retry.
+- Delete replaced and removed files at once; sweep files no row names.
 
 ### Slice 20 · Review a copy at join or creation (P2)
 

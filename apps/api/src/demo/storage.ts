@@ -42,6 +42,7 @@ function claimDemoStorage(directory: string, owner: string, label: string) {
   regular(join(directory, "logos"), "directory");
   regular(join(directory, "chat-photos"), "directory");
   regular(join(directory, "profile-photos"), "directory");
+  regular(join(directory, "account-photos"), "directory");
   for (const file of ["folkstead.sqlite", "folkstead.sqlite-wal", "folkstead.sqlite-shm", "runtime.lock", "runtime.lock-journal"]) regular(join(directory, file), "file");
   const cookiePrefix = "folkstead-demo-" + createHash("sha256").update(owner).digest("hex").slice(0, 16);
   const marker = join(directory, markerName);
