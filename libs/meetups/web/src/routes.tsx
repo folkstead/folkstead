@@ -204,12 +204,17 @@ export function meetupRoutes(community: CommunityParent, messageAction?: OnDeman
   const editMeetup = createRoute({
     getParentRoute: () => community,
     path: "/meetups/$meetupId/edit",
+    // A time a member suggested, to start the form from. Nothing is saved until the organizer saves.
+    validateSearch: (search: Record<string, unknown>): { start?: string } =>
+      typeof search.start === "string" && !Number.isNaN(Date.parse(search.start)) ? { start: search.start } : {},
     loader: async ({ context, params, abortController }) =>
       (await areaPages(context.community, "meetups", meetupsPages)).loadMeetup(context.community.id, params.meetupId, abortController.signal),
     component: function Edit() {
       const { EditMeetup } = meetupsPages.loaded();
       const initial = editMeetup.useLoaderData<OwnRouter<typeof editMeetup>>();
-      return <EditMeetup key={initial.id} community={editMeetup.useRouteContext<OwnRouter<typeof editMeetup>>().community} initial={initial} />;
+      const { start } = editMeetup.useSearch<OwnRouter<typeof editMeetup>>();
+      return <EditMeetup key={initial.id + (start ?? "")} community={editMeetup.useRouteContext<OwnRouter<typeof editMeetup>>().community} initial={initial}
+        {...(start ? { suggestedStart: start } : {})} />;
     },
   });
 

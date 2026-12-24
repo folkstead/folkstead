@@ -26,6 +26,7 @@ import type { MeetupMessageAction } from "./meetup-welcome";
 import { ReplyControl } from "./reply-control";
 import { MeetupDetailChangeNotice } from "./meetup-change-notice";
 import { DeclineTotals, WhosComing } from "./whos-coming";
+import { TimeSuggestionForm, TimeSuggestionPanel } from "./meetup-time-suggestion";
 import { meetupAncestors } from "./meetup-ancestors";
 
 type Transition = "confirm" | "cancel";
@@ -65,6 +66,10 @@ export function MeetupDetails({ community, initial, account, messageAction, onMo
   const [galleryRefresh, setGalleryRefresh] = useState(0);
   const [expiredStart, setExpiredStart] = useState<number>();
   const [answeredRsvps, setAnsweredRsvps] = useState(0);
+  // The step a member writes a time suggestion on, in place of the page.
+  const [suggesting, setSuggesting] = useState(false);
+  const suggestButton = useRef<HTMLButtonElement>(null);
+  const suggested = useRef(false);
   const phone = useDeviceCalendar(account, community, meetup, unavailable, refresh);
   const params = { slug: community.slug, meetupId: meetup.id };
   const writeBlocked = action.pending || refreshing || !!refreshError;
@@ -107,6 +112,15 @@ export function MeetupDetails({ community, initial, account, messageAction, onMo
   };
   const latestMove = useRef(move);
   useEffect(() => { latestMove.current = move; });
+
+  useEffect(() => {
+    // Back from the suggestion step, the button that opened it takes focus again.
+    if (suggesting) suggested.current = true;
+    else if (suggested.current) {
+      suggested.current = false;
+      suggestButton.current?.focus({ preventScroll: true });
+    }
+  }, [suggesting]);
 
   useEffect(() => {
     // A write in flight or a draft keeps the address it began at, and moves on itself once it is saved.
@@ -237,6 +251,14 @@ export function MeetupDetails({ community, initial, account, messageAction, onMo
   </section>;
 
   if (unavailable) return <PageUnavailable />;
+  const suggestions = meetup.timeSuggestions;
+  const suggestionProps = { meetup, path, refreshing, refresh, refreshError, denyAccess, onSaved: showSavedDate };
+  if (suggesting && suggestions?.role === "member") return (
+    <UnsavedContext.Provider value={report}>
+      <InlineError className="meetup-page-error">{refreshError}</InlineError>
+      <TimeSuggestionForm community={community} own={suggestions} onClose={() => setSuggesting(false)} {...suggestionProps} />
+    </UnsavedContext.Provider>
+  );
   return (
     <UnsavedContext.Provider value={report}>
       <div className="meetup-masthead" ref={header}>
@@ -297,6 +319,8 @@ export function MeetupDetails({ community, initial, account, messageAction, onMo
           </Tray> : closed && <p className="hint" tabIndex={-1} ref={closedLine}>This meetup no longer takes replies.</p>}
           {confirming && !inPills && !confirmTray && <div className="stack-tight">{outcome}</div>}
           <UsualTimesReminderLine check={answeredRsvps} />
+          {suggestions && <TimeSuggestionPanel suggestions={suggestions} slug={community.slug} suggestButton={suggestButton}
+            onSuggest={() => { setSuggesting(true); window.scrollTo(0, 0); }} {...suggestionProps} />}
           {onPhone && about}
           <WhosComing meetup={meetup} namesOn={namesOn} />
           <DeclineTotals meetup={meetup} slug={community.slug} />
