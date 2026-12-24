@@ -13,7 +13,7 @@ declare module "@tanstack/react-router" {
 export const AccountSettingsOriginContext = createContext<{ key: string; remember: () => void } | undefined>(undefined);
 
 interface AccountSettingsLinkProps extends Pick<ComponentPropsWithoutRef<"a">, "children" | "aria-label" | "className" | "onClick"> {
-  to: "/account/notifications" | "/account/usual-times";
+  to: "/account/notifications" | "/account/usual-times" | "/account/details";
   state?: HistoryState;
 }
 

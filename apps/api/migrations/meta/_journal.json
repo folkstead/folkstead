@@ -589,6 +589,13 @@
       "when": 1798004816433,
       "tag": "0083_monthly_meetup_rules",
       "breakpoints": true
+    },
+    {
+      "idx": 84,
+      "version": "6",
+      "when": 1798076087707,
+      "tag": "0084_account_details",
+      "breakpoints": true
     }
   ]
 }

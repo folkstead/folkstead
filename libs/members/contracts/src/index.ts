@@ -1,6 +1,9 @@
 import { communityRoleSchema } from "#contracts/community";
 import { z } from "zod";
 
+export { accountDetailFieldsSchema, accountDetailsSchema, saveAccountDetailsSchema } from "./account-details.js";
+export type { AccountDetails } from "./account-details.js";
+
 // The list of a community's members is a shared contract: Chat and Profile Dates choose people from it too.
 export { memberDirectoryEntrySchema, memberDirectorySchema } from "#contracts/member-directory";
 export type { MemberDirectory } from "#contracts/member-directory";

@@ -679,7 +679,7 @@ with a bare muted line icon and no tile.
 The account button shows the member's initials inside a community and a person
 icon elsewhere, and is always named "Account menu". The menu shows who is
 signed in, then Profile as the first link inside a community. It also offers
-Your Communities, Usual Times, Notifications, Sign-in Methods, Help, the staff pages
+Your Communities, Your Details, Usual Times, Notifications, Sign-in Methods, Help, the staff pages
 for staff, Light and Dark, the Debug links in development builds and the hosted
 demo (Local Demo, Local Test Inbox), Sign out, and the version, which is a
 button that opens the changelog at every width. Signed-out pages show the

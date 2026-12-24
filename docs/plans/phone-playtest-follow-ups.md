@@ -493,33 +493,20 @@ Rules:
 
 ### Slice 18 · Keep private account details (P1)
 
-- **Status:** in progress
-- **Merge:** after testing
+- **Status:** merged in #476
+- **Merge:** on green
 
-Picked for a build by the user on 2026-12-20.
+**Your Details** saves an optional preferred display name, About Me,
+Interests, Town or Region, Website and a month-and-day Birthday. Each
+field has a preference for future profiles.
 
-Mockup: [Private details and community profiles at 390px and 320px](mockups/phone-playtest-follow-ups/18.html)
+Rules:
 
-The user approved this shared study on Dec 20, 2026. Slices 18–21 share
-it. Each drops its own link when it ships. The last one deletes the file.
-
-**Outcome** One private account draft supplies future profile defaults
-(Decision 4), independent of existing memberships.
-
-**Changes for members** **Your Details** in the account menu opens with
-“Only you can see this. Each community sees only the profile you make there.”
-Save an optional preferred display name, About Me, Interests, Town or Region, Website
-and Birthday, with per-field preferences about future use. Explain fixed
-audiences. Birthday starts private. No cross-community recipient lists.
-
-Use authenticated self-only account storage and endpoints with revision
-checks. Never expose these details in community APIs, directory, staff or
-other account responses. Start blank, with no signup or legal name fallback.
-Include private data in account lifecycle handling, including deletion.
-
-**Verify** Extend `isolation` and `profile-dates`. Save, reopen, edit, clear,
-sign out and change accounts. Test another account, an owner, stale updates
-and deletion. No community or membership response changes.
+- Read and write the signed-in account’s draft only. Start blank, check
+  the revision even after clearing and remove the draft on account deletion.
+- Preferences grant no visibility. Birthday stays private with celebrations
+  off. Existing community profiles stay independent (Decision 4).
+- Keep the shared study until the last of Slices 19–21 ships.
 
 ### Slice 19 · Add a private account photo (P1)
 

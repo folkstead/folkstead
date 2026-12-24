@@ -12,6 +12,11 @@ reports.
   username if you set one, and your email address if you provide one. We also
   record your account status, whether we’ve verified your email, and the version
   and time of your acceptance of the Terms and this policy.
+- **Your Details.** If you choose to use Your Details, we store the preferred
+  display name, About Me, interests, town or region, birthday (month and day),
+  website, and preferences you save there for future community profiles. Only
+  you can view these details in Folkstead. You can edit or clear them at any
+  time. Editing Your Details leaves existing community profiles unchanged.
 - **Passwords and passkeys.** If you use a password, we store a password hash.
   For a passkey, we store its public key, credential ID, and information needed
   to recognize it. Your device or passkey provider keeps the private key.

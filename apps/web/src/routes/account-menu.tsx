@@ -67,6 +67,7 @@ export function AccountMenu({ email, accountId, name, slug }: {
             onClick={() => setOpen(false)}>Profile</Link>}
           <Link to="/communities" activeOptions={{ exact: true }} onClick={() => setOpen(false)}>Your Communities</Link>
           {setup?.accountId === accountId && setup.open && <Link to="/account/setup">Account Setup</Link>}
+          <AccountSettingsLink to="/account/details">Your Details</AccountSettingsLink>
           <AccountSettingsLink to="/account/usual-times">Usual Times</AccountSettingsLink>
           <AccountSettingsLink to="/account/notifications">Notifications</AccountSettingsLink>
           <Link to="/account/sign-in">Sign-in Methods</Link>

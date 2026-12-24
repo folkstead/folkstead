@@ -20,7 +20,7 @@ export function useAccountSettingsReturn(accountId: string | undefined, communit
   // are discarded on reload, account change or sign-out.
   const origins = useMemo(() => new Map<string, Origin>(), [accountId]);
   const location = useRouterState({ select: ({ resolvedLocation, location }) => resolvedLocation ?? location });
-  const settings = location.pathname === "/account/notifications" || location.pathname === "/account/usual-times";
+  const settings = location.pathname === "/account/notifications" || location.pathname === "/account/usual-times" || location.pathname === "/account/details";
   const key = location.state.accountSettingsOrigin;
   const origin = settings && typeof key === "string" ? origins.get(key) : undefined;
   const membership = useLoad(async (signal) => {
