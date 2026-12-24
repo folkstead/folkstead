@@ -307,7 +307,7 @@ Rules:
 
 ### Slice 11 · Confirm creation and offer the next steps (S1 owner path, C3, C4)
 
-- **Status:** merged in #PR
+- **Status:** merged in #485
 - **Depends on:** Slice 8
 - **Merge:** on green
 
