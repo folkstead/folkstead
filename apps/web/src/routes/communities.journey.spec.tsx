@@ -3,7 +3,7 @@ import { expect, it, vi } from "vitest";
 import { currentTimeZoneName } from "@folkstead/contracts/community";
 import { container, visit, interact, element, write, submit, button, first, second, mockApi } from "../journey-harness";
 
-async function fillCreation() {
+async function fillDetailsAndChooseTheme() {
   await interact(() => {
     write("[name=name]", first.name);
     write("[name=purpose]", first.purpose);
@@ -15,7 +15,16 @@ async function fillCreation() {
   clay.focus();
   await interact(() => clay.click());
   expect(clay.checked).toBe(true);
+}
+
+async function fillGuidelines() {
+  await interact(() => button("Continue")?.click());
   await interact(() => write("[name=guidelines]", first.guidelines));
+}
+
+async function fillCreation() {
+  await fillDetailsAndChooseTheme();
+  await fillGuidelines();
 }
 
 it("offers the guided create flow from an empty communities list", async () => {
@@ -72,18 +81,24 @@ it("shows what waits in each community, or else its purpose, and one link a row"
         ...emptyWeek, needsReply: [weekMeetup(1, local(2026, 11, 13, 10, 0))], needsReplyTotal: 1, unreadCommunityChat: [
           { communityId: first.id, communityName: first.name, communitySlug: first.slug, communityTheme: "clay", communityHasLogo: false },
         ],
-        upcoming: [weekMeetup(2, local(2026, 11, 15, 7, 0)), weekMeetup(3, local(2026, 11, 16, 7, 0))], upcomingTotal: 2,
+        upcoming: [{
+          ...weekMeetup(2, local(2026, 11, 15, 7, 0)), viewerIsOrganizer: true, ownAnswer: null,
+          reply: { claim: "a".repeat(64), mode: "in-person", proposalRevision: 1, replyVersion: 0, canRsvp: true, namesOn: true },
+        }, weekMeetup(3, local(2026, 11, 16, 7, 0))], upcomingTotal: 2,
       },
     });
     await visit("/communities");
     expect(Array.from(container.querySelectorAll("h1"), ({ textContent }) => textContent)).toEqual(["Your Communities"]);
-    expect(container.querySelector("p.display")?.textContent).toBe("Good morning");
+    expect(container.querySelector("h1")?.hasAttribute("data-behind-headline")).toBe(false);
+    expect(container.querySelector(".intro .reading-text")?.textContent).toBe("Choose a community to open.");
     expect(sentence()).toBe("1 proposal needs your reply \u00b7 2 meetups coming up \u00b7 unread in 1 community");
     expect(Array.from(container.querySelectorAll(".your-week li .item-title"), ({ textContent }) => textContent)).toEqual(["Garden swap 1", "Garden swap 2"]);
+    expect(Array.from(container.querySelectorAll(".your-week li a .chip"), ({ textContent }) => textContent)).toEqual(["Reply", "Organizing"]);
     expect(Array.from(container.querySelectorAll("main a"), (link) => link.getAttribute("href")).filter((href) => href === "/communities/dashboard")).toHaveLength(1);
     expect(communityRows().map((row) => [row.getAttribute("href"), row.getAttribute("aria-label")])).toEqual([
-      ["/c/sunday-table/home", "Sunday Table, 120 unread"], ["/c/morning-grove/home", "Morning Grove"],
+      ["/c/sunday-table/home", "Open Sunday Table, 120 unread"], ["/c/morning-grove/home", null],
     ]);
+    expect(communityRows().map((row) => row.querySelector(".item-title")?.textContent)).toEqual(["Open Sunday Table", "Open Morning Grove"]);
     expect(rowLines()).toEqual([["1 proposal needs your reply \u00b7 Next: Tuesday, 7:00 AM"], ["Share food."]]);
     expect(communityRows().map((row) => row.querySelector(".unread-count")?.textContent ?? null)).toEqual(["99+", null]);
     expect(communityRows().map((row) => row.getAttribute("aria-describedby")?.split(" ").map((id) => document.getElementById(id)?.textContent))).toEqual(rowLines());
@@ -112,7 +127,7 @@ it("never says the member is caught up when the week failed, and keeps the count
   await visit("/communities");
   expect(rowLines()[0]?.[0]).toContain("Next: ");
   expect(container.querySelector(".your-week [role=alert]")).not.toBeNull();
-  expect(sentence()).toBe("Choose where you\u2019d like to spend time today.");
+  expect(sentence()).toBeUndefined();
   answers.overview = [{ ...quiet, unread: 3, needsReply: 2 }];
   await refocus();
   expect(sentence()).toBe("2 proposals need your reply \u00b7 unread in 1 community");
@@ -125,7 +140,7 @@ it("shows purposes and working links when the overview and the week fail, and tr
   const answers: Parameters<typeof servePage>[0] = { setupOpen: true };
   servePage(answers);
   await visit("/communities");
-  expect(sentence()).toBe("Choose where you\u2019d like to spend time today.");
+  expect(sentence()).toBeUndefined();
   expect(rowLines()).toEqual([["Share food."], ["Share food."]]);
   expect(communityRows().map((row) => row.getAttribute("href"))).toEqual(["/c/sunday-table/home", "/c/morning-grove/home"]);
   expect(container.querySelector("main .stack a")?.getAttribute("href")).toBe("/account/setup");
@@ -152,7 +167,7 @@ it("explains the first-run state with the one Create a community action beside i
   expect(container.querySelector(".page-header-actions")).toBeNull();
   expect(container.querySelector(".settings-list")).toBeNull();
   expect(container.querySelector(".your-week")).toBeNull();
-  expect(container.querySelector(".week-summary")?.textContent).toBe("Choose where you\u2019d like to spend time today.");
+  expect(container.querySelector(".intro .reading-text")).toBeNull();
   expect(container.querySelector(".empty h2")?.textContent).toBe("No communities yet");
   const links = Array.from(container.querySelectorAll("main a")).filter((link) => link.textContent === "Create a community");
   expect(links).toHaveLength(1);
@@ -162,9 +177,27 @@ it("explains the first-run state with the one Create a community action beside i
 it("reports a blank community name in plain words", async () => {
   mockApi(() => new Response(null, { status: 404 }));
   await visit("/communities/new");
-  await interact(submit);
+  await interact(() => button("Continue")?.click());
   expect(container.querySelector("#create-name-error")?.textContent).toBe("Enter a community name.");
   expect(container.querySelector("#create-name-error")?.textContent).not.toMatch(/too small|expected/i);
+  expect(document.activeElement).toBe(element("#create-name", HTMLInputElement));
+  expect(container.querySelector('[role="status"]')?.textContent).toBe("3 fields need attention");
+});
+
+it("offers editable suggested guidelines without replacing a draft", async () => {
+  mockApi(() => new Response(null, { status: 404 }));
+  await visit("/communities/new");
+  await fillDetailsAndChooseTheme();
+  await interact(() => button("Continue")?.click());
+  const guidelines = element("[name=guidelines]", HTMLTextAreaElement);
+  await interact(() => button("Start from suggested guidelines")?.click());
+  expect(guidelines.value).not.toBe("");
+  expect(document.activeElement).toBe(guidelines);
+  await interact(() => write("[name=guidelines]", first.guidelines));
+  expect(button("Start from suggested guidelines")?.disabled).toBe(true);
+  await interact(() => button("Back")?.click());
+  await interact(() => button("Continue")?.click());
+  expect(element("[name=guidelines]", HTMLTextAreaElement).value).toBe(first.guidelines);
 });
 
 it("keeps a creation draft and blocks duplicate submissions while a request is pending", async () => {
@@ -190,9 +223,11 @@ it("keeps a creation draft and blocks duplicate submissions while a request is p
   expect(element("[name=name]", HTMLInputElement).value).toBe(first.name);
   expect(element("[name=name]", HTMLInputElement).getAttribute("aria-invalid")).toBe("true");
   expect(container.querySelector("#create-name-error")?.textContent).toBe("Choose a different name.");
+  expect(document.activeElement).toBe(element("#create-name", HTMLInputElement));
+  await interact(() => button("Continue")?.click());
+  expect(element('input[value="clay"]', HTMLInputElement).checked).toBe(true);
   await interact(() => button("Continue")?.click());
   expect(element("[name=guidelines]", HTMLTextAreaElement).value).toBe(first.guidelines);
-  expect(element('input[value="clay"]', HTMLInputElement).checked).toBe(true);
 });
 
 it("creates a community under the current name of the device time zone", async () => {
@@ -229,13 +264,14 @@ it("retries a failed logo separately from creating the community", async () => {
     return Response.json([]);
   });
   await visit("/communities/new");
-  await fillCreation();
+  await fillDetailsAndChooseTheme();
   const logo = element('input[type="file"]', HTMLInputElement);
   const file = new File(["image"], "logo.png", { type: "image/png" });
   Object.defineProperty(logo, "files", { value: [file] });
   vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:test-logo");
   vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => undefined);
   await interact(() => logo.dispatchEvent(new Event("change", { bubbles: true })));
+  await fillGuidelines();
   await interact(submit);
   expect(container.querySelector('[role="alert"]')?.textContent ?? "").toMatch(/couldn't upload/i);
   await interact(() => button("Retry logo upload")?.click());

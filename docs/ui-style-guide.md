@@ -94,9 +94,9 @@ face for page titles, display lines, date tiles, and mark initials only. Use wei
 
 - Use one `h1` per page and choose subsequent heading levels for the document
   outline. Links inherit the heading's size and weight.
-- Choose the visual role for the content. A community's name on Your Communities
-  is an item title on one line, with an ellipsis when it is too long, and the
-  lines under it are metadata. On Home and Meetups, use a section label for
+- Choose the visual role for the content. The item title on a Your Communities
+  row reads “Open {community}” and wraps for long names. The lines under it
+  are metadata. On Home and Meetups, use a section label for
   the category `h2` and the event title for the `h3`. Home uses Display for
   the greeting. Use featured type for the first Meetup that needs a reply, or
   for Next Meetup on Home when it has the feature surface.
@@ -218,6 +218,8 @@ need the same thing.
   Keep guidance for the whole form in its introduction. A form that fills a
   page sits on the canvas, with a `SectionHeading` over each group and no card
   around it.
+  Create a Community also marks required fields in their labels so creators
+  can see what each step needs before continuing.
 - **Choosing in a form.** Use `Segmented` for two or three short choices that
   are always worth showing. Use pills for a few common values, with Other when
   any value is allowed; Other shows an ordinary field. Put a setting most
@@ -265,14 +267,20 @@ need the same thing.
   list of events gets day headings instead, never both.
 - **Agenda.** Use `Agenda` from `#platform/web` for a list of events. Each day
   has a heading, "Today", "Tomorrow", or a weekday, with the date and a
-  countdown beside it in muted text, over a card of rows. A row is one link
-  with a time gutter of fixed width, the title, one supporting line, and at
-  most one chip. Where rows come from several communities the supporting line
-  is the community's mark and name, which truncates; inside one community it is
-  text. With little room the chip moves under the words. A row never has a date
+  countdown beside it in muted text, over a card of rows. The row link has a
+  time gutter of fixed width, the title, and one supporting line. Where rows
+  come from several communities the supporting line is the community's mark
+  and name, which truncates. Inside one community it is text. Each row has at
+  most one chip. With little room the chip moves under the words. A row never has a date
   tile. Use `ReplyChip` for the member's reply: Reply, Organizing, Going, Maybe,
-  or Can’t go. A confirmed event without an answer has no chip. Where a server
-  limit cuts the list short, say so under it, and end a list merged from several
+  or Can’t go. In Your Week’s Agenda, an eligible confirmed Meetup has a reply
+  button beside the link. A saved answer opens Change Your Reply. An unanswered
+  confirmed Meetup, including one whose reply was removed, has a Reply button
+  that opens the answer sheet. In the preview on Your Communities, a chip is a
+  status inside the detail link. An unanswered host’s preview chip says
+  Organizing. An unanswered proposal’s Reply chip goes with its detail link in
+  Agenda. One-tap answers are available in Needs reply and on the Meetup page.
+  Where a server limit cuts the list short, say so under it, and end a list merged from several
   where the first of them was cut, so no day looks emptier than it is.
 - **Panels and rows.** Use `.panel` for groups and divided rows for lists.
   A row has a title, one line of supporting text or meta, and at most one
@@ -656,16 +664,22 @@ A failed, offline, or unavailable page goes back to Home in a community that
 loaded, or else to Your Communities, and names nothing that was there.
 
 The switcher shows the community's mark and name, and reads Communities on
-platform pages. Beside the brand it is a pill; in the place bar it has no
-border, and a long name truncates. It opens a menu under the header, or a
-bottom sheet on phones, that lists the member's communities with unread counts,
+platform pages. Use a bordered pill at least 44px tall. Truncate a long name
+before the chevron. The desktop chevron points down when closed and up when
+expanded. Use stacked up and down chevrons in the phone place bar and on
+More’s Switch Community row. Reserve room in the pill for the dot that
+signals unread items in another community, and describe it to assistive
+technology. Keep the last successful overview during refresh and omit the
+dot when the refresh fails or no totals are available.
+The pill opens a menu under the header or a bottom sheet on phones. Both
+list the member's communities with unread counts,
 then Your Week, Your Communities, and Create a community, each
 with a bare muted line icon and no tile.
 
 The account button shows the member's initials inside a community and a person
 icon elsewhere, and is always named "Account menu". The menu shows who is
 signed in, then Profile as the first link inside a community. It also offers
-Your Details, Usual Times, Notifications, Sign-in Methods, Help, the staff pages
+Your Communities, Your Details, Usual Times, Notifications, Sign-in Methods, Help, the staff pages
 for staff, Light and Dark, the Debug links in development builds and the hosted
 demo (Local Demo, Local Test Inbox), Sign out, and the version, which is a
 button that opens the changelog at every width. Signed-out pages show the
@@ -689,8 +703,10 @@ and an unread count on it has a ring in the same color. Enlarged text makes the
 bar taller. The first four eligible tabs appear before More. The default order
 starts with Home, Meetups, Chat, and Discussions. Put secondary destinations
 behind More, with the same role-based
-visibility as on desktop. More opens a sheet that ends with Help and marks the
-current page.
+visibility as on desktop. The More sheet starts with the current community
+and **Switch Community**, marks the current page, and ends with Help. Switch
+Community closes More and opens the same switcher as the place bar, including
+from detail pages. Closing that switcher returns focus to the More button.
 See the [reference decision](plans/reference-findings.md#mobile-community-navigation)
 for the Virtue Crew source and Folkstead's destination choices.
 

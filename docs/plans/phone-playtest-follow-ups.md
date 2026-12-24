@@ -52,9 +52,11 @@ in the PR that changes behavior.
 A gate holds only its slice and true dependents. Review the indicated phone
 mockups at 390px and 320px before implementation. Record approval, link the
 approved study in each affected slice and remove that gate in a reviewed PR.
-G1 remains open, so No replies stay unnamed. G2 keeps community profiles
-independent after the initial copy. G3 keeps recipient email required in
-communities that require verified email.
+G1 lets a member share the name they use in that community with the
+organizer alone for one No reply. All other No replies and unanswered
+invitations stay unnamed. G2 keeps community profiles independent after the
+initial copy. G3 keeps recipient email required in communities that require
+verified email.
 Feature PRs require hands-on testing and explicit merge approval.
 
 Keep route composition and account transitions in `apps/web`, authentication,
@@ -88,7 +90,7 @@ checks below cover both the carried behavior and each difference.
 | I, J | [Generate a link for one person and copy a message][invite], [create an account from an invitation][auth] | The admin form asks for a name. Neither file has Web Share or SMS. Add phone handoff, keep recipient verification where required and confirm guidelines at Join because one login serves many communities. |
 | S | [Count steps, resume, save and skip][setup], [private free time with a setup return][times] | Fold account and community steps together once. Keep the simpler account-wide day parts and an owner path. |
 | C | [Welcome and Crew Code][code] | No community creation flow in [the router][routes] or [administration][invite]. Owners choose their own identity and guidelines before inviting. |
-| M1, M2 | [Three replies with toggle-off][reply] and [response groups including No][attendees] | Use explicit removal for discoverability. Keep Folkstead’s stricter naming rules pending G1. |
+| M1, M2 | [Three replies with toggle-off][reply] and [response groups including No][attendees] | Use explicit removal for discoverability. Keep response counts, but show No names only to the organizer with separate consent for that reply. |
 | M3, M5 | [Counted suggestions with a proposal action][slots] and [organizer rescheduling][move] | Day parts limit precision. A member can offer a time separately while the organizer retains scheduling and voting. |
 | M4 | [Repeat][repeat] and [review dates and clock changes][dates] | Extend daily and weekly rules to calendar months for standing groups. |
 | H | [Hold, scroll cancellation and separate photo gestures][hold] | Add ordinary touch taps for discovery while preserving the photo target. |
@@ -98,162 +100,105 @@ checks below cover both the carried behavior and each difference.
 
 ### Slice 1 · Make switching visible and reachable (N1, N2)
 
-- **Status:** in progress
+- **Status:** merged in #468
 - **Parity:** X1
 - **Merge:** after testing
 
-Picked for a build by the user on 2026-12-20.
+The phone place bar uses a bordered switcher with an accessible unread dot.
+More opens the same switcher from every community page, including details.
+The account menu links directly to Your Communities.
 
-Mockup: [Community switcher and More at 390px and 320px](mockups/phone-playtest-follow-ups/1.html)
+Rules:
 
-The user approved this study on Dec 20, 2026.
-
-**Outcome** One switcher works from the place bar and More (Decision 1).
-
-**Changes for members** A bordered pill at least 44px tall shows the mark,
-name and up/down chevron. A dot with an accessible description means unread
-items in another community. More starts with the current community and
-**Switch Community**. The account menu gains **Your Communities** to open
-the list, intentionally reversing its single-entry policy.
-
-Share the account-keyed choices and sheet in `community-switcher.tsx` between
-`top-bar.tsx` and `community-frame.tsx`. Detail bars lack a trigger. Close More
-before opening the sheet, restore focus to a live opener and retain destination
-fallbacks, refresh, retry and role filtering. Use fresh overview totals and omit
-the dot on failure. Revise the style guide’s header and navigation rules.
-
-**Verify** Switch from Home, a detail page and the account menu without the
-brand. Try one membership, then two with long names and unread items. Check
-dot and chevron together at 320px, Help last, unchanged tabs and no stale
-content. Extend `community-switcher`, `mobile-nav` and `page-bars`.
+- The place bar and More share account-scoped choices. More closes first
+  and its bottom-bar button receives focus when the switcher is dismissed.
+- Use fresh account overview totals for unread items in other communities.
+  Include no dot if that read fails. Membership-list failure has its own retry.
+- Switch to the matching section when available and to Home otherwise.
+  Preserve the four eligible tabs, role filtering, and Help as the last row.
 
 ### Slice 2 · Tell the destinations apart (N3)
 
-- **Status:** in progress
+- **Status:** merged in #457
 - **Merge:** after testing
 
-Picked for a build from merged Plan PR https://github.com/folkstead/folkstead/pull/452 (8e71ee25700ca61934ab89ef47e9a7ca6ee45f87) on 2026-12-21.
+Your Communities has a visible title, a short explanation and “Open
+{community}” rows. Your Week links to the list and can return to the last
+community. Home identifies the current community and links separately to About.
 
-**Outcome** Members can tell which community or list they are opening.
+Rules:
 
-**Changes for members** Show **Your Communities** as a visible heading above
-one line explaining the list. Label each whole-row action “Open {community}”.
-**Your Week** keeps its list back link and offers a return to the last active
-community. **Home** belongs to one community, with its name in the place bar
-and a distinct **About** link for community information. Keep “dashboard”
-out of visible copy. This covers both plausible sources of confusion.
-
-**Verify** In `communities-dashboard`, `community-home` and `last-community`,
-open a row, read About, then return via Your Week. Resolve the remembered ID
-against this account’s active list as launch does. Omit the link if missing,
-stale or inaccessible. Keep unread summaries and launch behavior.
+- Resolve the remembered community through the launch resolver and a fresh
+  active membership list for the current account. Omit the return link if
+  the membership cannot be confirmed.
+- Reserve room for the return link during membership checks so Your Week
+  stays in place.
+- Keep the whole row clickable and retain its unread and activity summaries.
 
 ### Slice 3 · Explain switching once (N4)
 
-- **Status:** in progress
+- **Status:** merged in #460
 - **Merge:** after testing
 
-Picked for a build from merged Plan PR https://github.com/folkstead/folkstead/pull/452 (8e71ee25700ca61934ab89ef47e9a7ca6ee45f87) on 2026-12-21.
+On the first visit to their second active community with its name visible,
+members see a brief hint explaining where to switch. The hint waits for them
+to leave setup.
 
-**Outcome** A second active membership teaches switching at the point of use.
+Rules:
 
-**Changes for members** On the first arrival with the name visible, show
-“You’re now in {community}. Switch communities from its name at the top.”
-
-Record a one-time prompt privately for the account on its first transition
-from one to two active memberships. Cover join, creation and reactivation.
-Consume it once on arrival in that community, after setup if necessary.
-Never expose a membership count to the other community.
-
-**Verify** Extend `community-switcher` and `first-community`. Test a second
-join, repeat navigation, competing tabs, a revoked target, a third community
-and sign-out. No stale name, repeated toast or hint on a detail bar.
+- Record the target privately in the membership activation transaction for
+  invitations, creation, and restored access.
+- Retire the hint at upgrade for active accounts already in two or more
+  active memberships.
+- Recheck active membership when claiming the hint. Only a focused, visible
+  tab can attempt the claim, only one tab can win it, and removing the target
+  retires it for the account. Pause the hint during Home's access checks and
+  resume it only when the same arrival is eligible again.
+- Use the current community name and clear the hint when its account or
+  community changes.
 
 ### Slice 4 · Choose delivery and text an invitation (I1, I2)
 
-- **Status:** in progress
+- **Status:** merged in #464
 - **Parity:** J1
 - **Merge:** after testing
 
-Picked for a build by the user on 2026-12-20.
+Inviters choose **Text or copy it myself** to create a link for their own
+message, or **Email it for me** to request delivery. On a phone, **Text
+invitation** opens sharing or a Messages draft on a separate tap. Desktop
+and phone have **Copy invitation** with a full-message selection fallback.
 
-Mockup: [Invitation delivery at 390px and 320px](mockups/phone-playtest-follow-ups/4.html)
+Rules:
 
-The user approved this study on Dec 20, 2026.
-
-**Outcome** An inviter can generate once, then send the complete invitation
-from their own phone (Decision 2).
-
-**Changes for members** Ask for “Their email address” with “The person
-you’re inviting, not you.” Reject the inviter’s own normalized address on
-both paths with “That’s your email. Enter theirs.” Explain the choice before
-submission. **Text or copy it myself** creates a link without delivery.
-**Email it for me** asks Folkstead to email it.
-
-In `libs/invitations`, preserve admin permissions, delivery retries, recipient
-binding, expiry, revocation and existing no-email and direct-member rules.
-Reuse `invitationMessage` and `shareInvitationUrl` for every generated result.
-Never place admin-only labels in the message.
-
-- Show a non-selectable preview block with “Not sent yet. Text it to them
-  yourself.” and primary **Text invitation** where available. For Copy alone
-  explain how to paste the invitation. Keep **Link generated** with
-  “Folkstead didn’t send this one.” in the list. Never claim delivery after
-  handoff. The member chooses Messages, contact and Send.
-- Offer Text in the phone layout (`usePhone`) and native phone shell.
-  On a **fresh tap** after creation call `navigator.share({ text })` with
-  the join URL inside the text. Silently handle `AbortError`. Never open
-  another app after cancellation. Without Web Share use `sms:&body=` on iOS
-  and `sms:?body=` on Android, appending `encodeURIComponent(text)`.
-- In the Android Capacitor shell (`apps/native`) verify the SMS draft opens
-  outside the WebView. If needed, use a narrowly scoped native draft intent.
-  Preserve origin restrictions, handle a missing handler and never send.
-- On desktop offer **Copy invitation** even when Web Share exists. Keep
-  Copy as the phone fallback, alone if neither handoff is available. Offer
-  inline retry on failure. If clipboard access fails, offer
-  **Select full message** to focus and select the message in a temporary
-  read-only field for system Copy. Keep the preview non-selectable. Never
-  regenerate on retry or offer a known expired, accepted or revoked link.
-
-**Verify** Extend `copyable-invitations`. Stub Web Share to resolve, reject
-with AbortError and fail. Check self-address, both paths, exact SMS forms with
-Unicode, newlines and URL punctuation, Copy alone on desktop with and without
-Web Share, full selection after clipboard denial, and revocation. On a phone
-and in the Android app inspect the full message and working public join URL,
-cancel and return without error or another invite.
+- Both email-addressed options reject the inviter’s own normalized address.
+  Verified-email communities still require the recipient’s address.
+- The complete message carries the join URL, recipient restriction and
+  expiry. Private admin labels stay out of the message. Existing no-email
+  and direct-member permissions apply.
+- Sharing cancellation is silent. A failed handoff can be retried with the same
+  link. Folkstead sends email only on the email path. Drafts leave contact
+  selection and sending to the inviter.
 
 ### Slice 5 · Start at account creation from a link (J1)
 
-- **Status:** in progress
-- **Merge:** after testing
+- **Status:** merged in #461
+- **Merge:** on green
 
-Picked for a build from merged Plan PR https://github.com/folkstead/folkstead/pull/452 (8e71ee25700ca61934ab89ef47e9a7ca6ee45f87) on 2026-12-21.
+Signed-out invitation recipients land on account creation when the enrollment
+preview is unavailable. The page explains which email to use and offers
+existing members a direct Sign in link.
 
-**Outcome** A signed-out person knows why Folkstead is asking for an account.
+Rules:
 
-**Changes for members** Lead with “You’re invited to a community on Folkstead.”
-and the create-account form, then “Already have an account? Sign in”.
-Omit the community creation pitch in this context.
-
-In `router.tsx` use `/sign-up` with a validated invitation `next` only for
-the initial signed-out redirect when enrollment preview is unavailable.
-In `routes/auth.tsx` preserve `/sign-in` for explicit sign-in, changing
-accounts, Join session expiry and verification callbacks. Each keeps the
-same safe return destination. Preserve age checks, permitted signed-out
-enrollment and separate Join confirmation with current guidelines.
-
-At entry and recovery, say “If the invitation message names an email
-address, use that address. If it came by email, use the address that
-received it.” Keep the same generic
-unavailable response for a mismatch, expiry, use or revocation. In
-`InvitationUnavailable` offer verification, switching accounts or requesting
-a fresh link without displaying an expected address, community or membership.
-
-**Verify** Extend `auth.journey.spec.tsx`, `first-community` and
-`username-sign-in`. Try a first visit, explicit sign-in, verification return,
-Join 401, unbound enrollment, a hostile return URL and ordinary sign-in.
-Compare unavailable cases. Open both texted and emailed invitations with
-the wrong account, switch to the right account and reach Join.
+- Preserve a validated invitation return throughout account creation,
+  explicit sign-in, account switching, Join session expiry and verification.
+  Explicit sign-in, account switching, Join session expiry and verification
+  callbacks go through Sign in.
+- Keep the age requirement, eligible signed-out username enrollment and the
+  separate Join confirmation with current community guidelines.
+- Use the same unavailable page for mismatched, expired, used and revoked
+  invitations. Offer verification, switching accounts and requesting a new
+  link without disclosing the recipient, community or membership.
 
 ### Slice 6 · Make the inbox step clear (J2)
 
@@ -305,8 +250,11 @@ and changed guidelines. Recheck the full Slice 4–7 path together.
 
 ### Slice 8 · Walk through setup (S1)
 
-- **Status:** proposed
+- **Status:** in progress
 - **Parity:** J3
+- **Merge:** after testing
+
+Picked for a build by the user on 2026-12-20.
 
 Mockup: [Member and owner setup at 390px and 320px](mockups/phone-playtest-follow-ups/8.html)
 
@@ -340,52 +288,46 @@ Standalone editors keep their existing destinations.
 
 ### Slice 9 · Explain Usual Times (S2)
 
-- **Status:** in progress
+- **Status:** merged in #462
 - **Parity:** P1
-- **Merge:** after testing
+- **Merge:** on green
 
-Picked for a build from merged Plan PR https://github.com/folkstead/folkstead/pull/452 (8e71ee25700ca61934ab89ef47e9a7ca6ee45f87) on 2026-12-21.
+The account editor and the existing setup checklist lead to the same grid.
+It asks when members are available for group meetups and explains that they
+can include time kept for other groups without committing to attend.
 
-**Outcome** Members understand which blocks to include.
+Rules:
 
-**Changes for members** In `libs/usual-times`, keep **Usual Times** as the
-destination. Head the grid “When are you available for group meetups?” Add
-“Include times you already keep for other groups. These are times you could
-meet, not a promise to come.” Keep “Organizers see how many members a time
-suits, never who.” Preserve the account scope, carried Yes and call badge notes.
-
-**Verify** In `usual-times`, save and confirm a block outside setup and stay
-on the page. Check the same guidance during setup and the advance with Slice 8.
+- Save and confirm in the everyday editor stay on Usual Times.
+- Usual Times applies across the account. Organizers see totals only. The
+  carried Yes and Available to call notes explain where those times are used.
+- The existing setup checklist uses the same editor and retains its Back
+  link. Slice 8 owns the wizard and advancement.
 
 ### Slice 10 · Step through community creation (C1, C2)
 
-- **Status:** in progress
+- **Status:** merged in #470
 - **Merge:** after testing
 
-Picked for a build from merged Plan PR https://github.com/folkstead/folkstead/pull/452 (8e71ee25700ca61934ab89ef47e9a7ca6ee45f87) on 2026-12-21.
+Community creation now moves through details, appearance, and guidelines. Grove
+is selected by default, the logo is optional, and creators can edit suggested
+guidelines before submitting.
 
-**Outcome** A missed field cannot look like successful creation (Decision 1).
+Rules:
 
-**Changes for members** In `libs/communities/web`, go from details to theme
-and optional logo, then guidelines. Preselect a theme. Keep **Continue** or
-**Create community** in view in the tray. Offer **Start from suggested
-guidelines** with editable text, preserving any draft.
-
-Add a scoped exception to the style guide to mark required fields explicitly
-on this form. Keep semantic required attributes and use `noValidate`. Let
-people submit incomplete steps. Show associated inline errors, focus the first,
-and announce a count such as “2 fields need attention” beside the action.
-Return to the affected step on server errors. Keep inputs through Back and
-retry. Retain duplicate protection and separate recovery for a failed logo.
-
-**Verify** Extend `first-community`, `community-themes` and
-`communities.journey.spec.tsx`. Continue with the default theme, submit empty
-guidelines, correct them and retry a failed logo. Only one community exists.
+- Keep the current action in the tray and mark required fields on this form.
+- Associate errors with their fields, count them beside the action, and focus
+  the first field that needs attention on the affected step.
+- Preserve the draft through Back and retry. Reuse the creation operation for
+  the same request, and retry a failed logo separately.
 
 ### Slice 11 · Confirm creation and offer the next steps (S1 owner path, C3, C4)
 
-- **Status:** proposed
+- **Status:** in progress
 - **Depends on:** Slice 8
+- **Merge:** after testing
+
+Picked for a build by the user on 2026-12-20.
 
 Mockup: [Member and owner setup at 390px and 320px](mockups/phone-playtest-follow-ups/8.html)
 
@@ -409,85 +351,63 @@ off and integration with Slices 4 and 10.
 
 ### Slice 12 · Find, change and remove a reply (M1)
 
-- **Status:** in progress
+- **Status:** merged in #472
 - **Parity:** M1
-- **Merge:** after testing
+- **Merge:** on green
 
-Picked for a build from merged Plan PR https://github.com/folkstead/folkstead/pull/452 (8e71ee25700ca61934ab89ef47e9a7ca6ee45f87) on 2026-12-21.
+One-off organizers see “You’re hosting” in the reply tray. **Change** on
+Meetup details and the separate reply chip in Your Week’s Agenda open the
+same sheet with **Yes**, **Maybe**, **No**, and **Remove my reply**.
 
-**Outcome** Everyone can see why they can or cannot reply.
+Rules:
 
-**Changes for members** Show “You’re hosting” at the reply position for a
-one-off organizer. For eligible members, **Change** and a saved agenda reply
-chip open the same sheet with equal rows for **Yes**, **Maybe**, **No** and
-**Remove my reply**. Keep the three existing answers.
-
-Use `reply-control.tsx` and the server’s eligibility rule. Keep one-tap first
-answers, hybrid mode selection, series organizer replies, private reasons
-and revision checks. Separate the chip from the row link.
-
-**Verify** Extend `meetup-reply`, `communities-dashboard` and
-`attendance-privacy`. Host, reply, change, remove and reply again on a
-Meetup and from Your Week. Try a stale revision, cancelled date and failed
-read after save. Check that private names stay hidden.
+- Keep the **Reply** button available for eligible confirmed Meetups without an
+  answer. Show a focused message in Your Week when a reschedule moves a reply’s
+  original row.
+- Keep one-tap first answers on Meetup details and in **Needs reply**, hybrid
+  mode selection, and replies for eligible series organizers.
+- Use server eligibility, the proposal revision, and the viewer’s reply
+  version for writes. Keep decline reasons private and preserve attendance
+  naming rules.
 
 ### Slice 13 · Pick and refine a time (M3)
 
-- **Status:** proposed
+- **Status:** merged in #477
 - **Parity:** M7
+- **Merge:** after testing
 
-Mockup: [Choose and refine a Meetup time at 390px and 320px](mockups/phone-playtest-follow-ups/13.html)
+Organizers can pick a day part, refine its start or type a time. Whole
+Meetup checks the entire window and explains whose availability is unknown.
 
-The user approved this study on Dec 20, 2026.
+Rules:
 
-**Outcome** Organizers see the fit of the whole proposed window.
-
-**Changes for members** In **When**, say “Pick a time. Suggestions come from
-the usual times {x} of {y} members shared.” Give each card a radio-style
-selection and **Use this time**. Offer start chips within that day part.
-Keep the [day-part cards](meeting-slot-discovery.md) counting all x sharers
-among y active members. After a valid date, start and duration, picked or
-typed, show “Suits {n} of {z} members” for that window. Explain that z
-counts only sharers with a usable saved time zone. Others have unknown
-availability. Omit the window count when nobody qualifies.
-
-In `libs/usual-times` add a community-scoped, count-only endpoint over
-`usuallyFreeMembers`. Derive the active cohort on the server. Accept only
-a validated instant and duration, never member filters. Count the whole
-window in each member’s saved zone. Day parts mean nearby times may tie.
-`meetup-form.tsx` resolves clock ambiguities, refreshes on every relevant
-change and discards superseded counts. Leave manual entry usable on failure
-or no data. Keep Find a Time’s separate ballot controls.
-
-**Verify** Extend `suggested-times` and API tests. Pick, refine and type the
-same time, then cross noon or a zone boundary and vary duration. Check no
-sharers, late responses, no identifiers and identical counts for equivalent
-windows. A legacy grid missing a zone counts only on the broad cards. Retain
-Partial parity for finer-grained schedules.
+- Day-part counts include every sharer in the active community. Whole-meetup
+  counts include only sharers with a usable saved zone, evaluated in that zone.
+- The server accepts a resolved instant and duration only and returns totals.
+  Discard superseded results and keep manual entry available without a count.
+- Keep Find a Time’s ballot separate. Usual times use day parts, so nearby
+  starts may tie.
 
 ### Slice 14 · Project monthly dates safely (M4)
 
-- **Status:** in progress
+- **Status:** merged in #466
 - **Parity:** M9
-- **Merge:** after testing
+- **Merge:** on green
 
-Picked for a build from merged Plan PR https://github.com/folkstead/folkstead/pull/452 (8e71ee25700ca61934ab89ef47e9a7ca6ee45f87) on 2026-12-21.
+The Meetup engine projects monthly weekdays and applies calendar changes to
+following dates. Daily and weekly schedules keep their original dates and
+precision. Monthly proposals remain in Slice 15.
 
-**Outcome** The series engine can compute monthly dates without changing
-existing schedules or enabling new proposals yet (Decision 3).
+Rules:
 
-Extend the Drizzle rule constraint in `libs/meetups/api` and migrate existing
-rows unchanged. Store monthly weekday and position (first through fourth or
-last) with each monthly rule. Replace fixed-interval assumptions in
-`meetup-series.ts`, lookup, rollover and following-date edits with calendar
-math in the planning zone. Keep stable ordinals, inclusive end dates, clock
-rules, saved exceptions, cancellations and the eight-week browse window.
-Do not reinterpret legacy imports.
-
-**Verify** Migrate daily and weekly fixtures and compare projections. In
-`meetup-series.spec.ts` and persistence tests advance the clock through a
-year of third and last Thursdays, including five-Thursday months, leap day,
-clock changes, skipped dates, exact lookup and concurrent materialization.
+- A monthly rule stores the weekday (Sunday is 0) and position (1 through 4
+  or -1 for last). Daily and weekly rules leave both fields empty.
+- Count one ordinal per calendar month in the planning zone. A fourth weekday
+  and the last weekday can differ. Preserve the chosen pattern across shorter
+  months, clock changes and edits to unrelated fields.
+- Keep the eight-week browse window, inclusive local end date and existing
+  clock rules. Saved dates and cancellations reserve their ordinals. Exact
+  lookup and rollover can reach dates beyond the window.
 
 ### Slice 15 · Review and create a monthly series (M4)
 
@@ -515,9 +435,12 @@ to saved dates, reject stale reviews and recheck daily and weekly creation.
 
 ### Slice 16 · Suggest another time privately (M5)
 
-- **Status:** proposed
+- **Status:** in progress
 - **Depends on:** Slice 13
 - **Parity:** M7, M8
+- **Merge:** after testing
+
+Picked for a build by the user on 2026-12-20.
 
 Mockup: [Suggest another Meetup time at 390px and 320px](mockups/phone-playtest-follow-ups/16.html)
 
@@ -543,7 +466,7 @@ suggestion. Expire it on rescheduling, cancellation or lost access. Keep it
 out of broadcasts and check membership and organizer authority on every read.
 Use the visibility check from private Meetup feedback. A block in either
 direction prevents sending or editing and hides prior suggestions from the
-organizer. Keep withdrawal possible. This works with G1 unanswered.
+organizer. Keep withdrawal possible. Sharing a name on a No reply neither grants nor requires consent to a suggestion.
 
 **Verify** Extend `meetup-decline-reasons`, `meetup-reply` and
 `attendance-privacy`. Compare only the organizer’s suggestion fields for
@@ -554,30 +477,24 @@ prefill without saving. Retest carry-over of eligible Yes replies.
 
 ### Slice 17 · Tap a Chat bubble for actions (H1)
 
-- **Status:** in progress
+- **Status:** merged in #459
 - **Merge:** after testing
 
-Picked for a build from merged Plan PR https://github.com/folkstead/folkstead/pull/452 (8e71ee25700ca61934ab89ef47e9a7ca6ee45f87) on 2026-12-21.
+Touch taps on Chat bubble content and 500 ms holds open one Message Actions
+sheet. Removed the one-time gesture hint.
 
-**Outcome** Touch users can discover Message actions without a tutorial.
+Rules:
 
-**Changes for members** Tap ordinary bubble content or hold for 500ms to
-open the sheet once. Remove the one-time hint. Keep links, cards, buttons,
-reactions, photos, selection, keyboard access and mouse controls independent.
-
-In `libs/chat/web/src/chat-message.tsx` distinguish a tap from scrolling,
-movement, cancellation, another finger and the click after a hold. This
-extends [Community Chat](community-chat.md). Reserve photo gestures for the
-[separate double-tap heart](chat-follow-ups.md).
-
-**Verify** In `chat-conversation`, `chat` and `chat-photos`, tap, hold, scroll
-and follow a link. Check focus return, unchanged reading position, no repeat
-sheet and no bubble action on a photo tap or double tap.
+- Cancel a bubble gesture on scrolling, movement, pointer cancellation, or a
+  second finger. Keep the reading position and return focus on close.
+- Give embedded links, cards, buttons, reactions, and photos their own tap
+  targets. Preserve selection and mouse and keyboard actions.
+- Reserve the photo double tap for the [separate Chat follow-up](chat-follow-ups.md#slice-8--three-more-reactions).
 
 ### Slice 18 · Keep private account details (P1)
 
 - **Status:** merged in #476
-- **Merge:** after testing
+- **Merge:** on green
 
 **Your Details** saves an optional preferred display name, About Me,
 Interests, Town or Region, Website and a month-and-day Birthday. Each
@@ -667,55 +584,108 @@ photos after replacing the original. Recheck both setup paths.
 
 ### Slice 21 · Override a community profile (P3)
 
-- **Status:** in progress
+- **Status:** merged in #474
 - **Parity:** J6, D2, D5
+- **Merge:** on green
+
+Members can rename their profile in Edit Profile and see the fixed audience
+for their name and photo. They can edit, share, or clear optional details in
+the current community.
+
+Rules:
+
+- Name edits use community-local uniqueness and retain historical create retries.
+- Editing a shared value requires choosing its audience again. Sensitive dates
+  start private, and celebration consent is a separate choice.
+- Verify renaming, name conflicts, and sharing in `member-names`,
+  `profile-dates`, and `isolation`. Repeat on a copied profile with Slice 20.
+
+### Slice 22 · Choose whether to share a name on a No reply (M2, G1)
+
+- **Status:** in progress
+- **Depends on:** Slice 12
+- **Parity:** M6
 - **Merge:** after testing
 
 Picked for a build by the user on 2026-12-20.
 
-Mockup: [Private details and community profiles at 390px and 320px](mockups/phone-playtest-follow-ups/18.html)
+**Decision G1 · Dec 20, 2026.** The user chose “Let each member opt in
+to showing their name on a No reply.”
 
-**Outcome** Members can change a community value, its audience or both.
+**Outcome** A member can tell the organizer alone that they cannot come.
+A No reply starts unnamed. Unanswered invitations stay unnamed.
 
-**Changes for members** Edit Profile makes local scope clear. Add a local
-display-name edit. Today creation and Join accept a name but the profile
-editor only reads it. Keep fixed visibility explicit, allow removing optional
-values and offer only policy-permitted audiences.
+**Changes for members** Keep Slice 12’s one-tap No. Before answering,
+explain that No saves without a name and sharing is optional. After saving
+No, offer **Show my name to the organizer** alongside the optional reasons
+and in **Change** for eligible No replies. Explain in Change when someone
+needs to remove an older reply and answer again before they can share.
+The organizer cannot share a name with themselves. Identify the organizer by
+the name they use in the community. Explain
+that only this organizer will see the member’s name on this reply and
+that reason totals can let someone guess a reason in a small group. Keep
+this warning beside the reasons while the member is sharing their name.
 
-Use the existing profile editor, sharing confirmations and transaction-level
-display-name uniqueness rule. Preserve historical create retries and never
-update account defaults or another membership. This works on a profile made
-from scratch, so it can start independently of copy review.
+Sharing takes a separate, explicit action. Show the saved choice and
+offer **Hide my name** without changing the answer or reason. Skipping,
+closing the sheet or choosing a reason never grants consent. Use the same
+reply control on the Meetup, in Your Week and on shared Chat cards.
 
-**Verify** In `member-names`, `profile-dates` and `isolation`, rename,
-change only an audience, edit a shared value and remove a field. Check
-reconfirmation, concurrent name conflicts and unchanged other profiles.
-Repeat on a copied profile with Slice 20.
+On the Meetup detail page, show the organizer a separate **Who Said No**
+list of volunteered community names only. Keep the existing counts and
+Yes and Maybe list. Give no name access by owner or admin role. Keep
+names out of shared cards, Chat notices, alerts and broadcasts. Keep
+reason totals separate, available only to the organizer and owners, with
+no member identifiers or links to names. Slice 16’s suggestions and their
+consent remain independent in both directions.
 
-### Slice 22 · Decide whether to name No replies (M2, G1)
+**Privacy and saving** The profile setting **Show my name on Meetups
+I’m attending** continues to govern Yes and Maybe. Neither setting it
+nor clearing it changes a No reply’s separate choice. With Attendee Names
+off, suppress all No names and new sharing. Keep withdrawal available
+while replies are open. Re-enabling the switch can show only an existing,
+unwithdrawn choice for the same reply and organizer.
 
-- **Status:** proposed
-- **Gates:** G1 requires the user’s explicit decision to change the No privacy rule.
-- **Parity:** M6
+Store affirmative consent on the current No reply, scoped to the
+community, responding membership, Meetup date, proposal revision and
+organizer membership. Record whether the choice was available when the No was first saved.
+Reject sharing on legacy replies without that record. Writes from older
+clients that omit the choice clear any consent, including reason edits.
+Keep legacy replies unnamed. A member can remove a legacy No and submit a
+new No to make a fresh choice. A current client can preserve the saved choice when editing only a reason. Changing away from No or removing the reply
+clears it. A later No starts unnamed. Never carry consent to a new
+proposal, another series date or a replacement organizer.
 
-**Outcome** The default remains no names for No or unanswered invitations.
+Check the proposal revision, expected RSVP version and intended organizer
+on save. Include the choice in retry and read-back checks. A stale or
+replayed request cannot restore withdrawn consent. Recheck Meetups,
+Attendee Names, active memberships and organizer identity on the server.
+Use private feedback’s visibility check for both block directions. A
+block or lost access hides names and prevents new sharing without
+preventing an otherwise eligible member from declining anonymously or
+withdrawing consent. Stop showing names when replies close or the Meetup
+is cancelled. Preserve ordinary RSVP eligibility, including series hosts.
 
-**Changes for members** Alternatives are a separate opt-in per reply or,
-as proposed, naming only future No replies to the organizer alone after
-advance disclosure. Even anonymous reason totals may allow inference in
-small groups. Settle the interaction with attendance privacy and the Attendee
-Names switch explicitly in G1. Until settled, show no additional names.
+In the behavior PR, update [Meetups and Chat](meetups-and-chat.md),
+[Meetup follow-ups](meetup-follow-ups.md), the [M6 parity row](virtue-crew-parity.md),
+Help and the public Privacy Policy to describe the separate choice and
+its limits. Follow the existing review rules for public policy wording.
 
-If approved, record the selected policy in [Meetups and Chat](meetups-and-chat.md)
-and [Meetup follow-ups](meetup-follow-ups.md) in the same PR. Update the
-reply notice before answering. Require evidence of the new disclosure or
-consent on the actual reply. Older clients, existing No replies and unanswered
-members stay anonymous. Keep reason totals unlinked and retain current access
-to those totals. Never grant name access by admin or owner role.
+**Verify** Extend `attendance-privacy`, `meetup-reply`,
+`communities-dashboard` and `meetup-decline-reasons`, with focused API
+and reply-control tests. At 390px and 320px, decline, skip, share, edit
+a reason, hide, remove and reply again from each entry point. Compare
+saved state and server responses for the author, organizer, non-organizing
+owner, admin and ordinary member. Only the organizer gets volunteered
+names. Counts stay correct and no reason is linked to a name.
 
-**Verify** Extend `attendance-privacy` and `meetup-decline-reasons`. Compare
-organizer, non-organizing owner and ordinary member reads across old, new,
-changed and cleared replies, opt-outs, switches and stale clients.
+Check existing and older-client replies, unanswered invitations, both
+profile setting values, switches off and back on, blocks in either
+direction, inactive memberships, wrong community, organizer mismatch,
+series dates, rescheduling, cancellation and closing time. Retry after
+a failed read and race a stale save against withdrawal. Confirm Yes and
+Maybe sharing, attendance notices and independent suggestions keep their
+existing rules.
 
 ### Slice 23 · Decide what later account edits do (P4, G2)
 

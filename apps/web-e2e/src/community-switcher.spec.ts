@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
 import { communitiesSchema } from "../../../libs/contracts/src/community.js";
 import { communitiesOverviewSchema } from "#communities/contracts";
-import { communitySwitcherButton, createCommunity, createCommunityWithApi, expectUnclippedFocusRing, goToYourCommunities, invite, inviteWithApi, join, joinWithApi, openAccountMenu, openCommunitySwitcher, openMore, signIn, signUp } from "./fixtures.js";
+import { communitySwitcherButton, createCommunity, createCommunityWithApi, expectUnclippedFocusRing, goToYourCommunities, invite, inviteWithApi, join, joinWithApi, openAccountMenu, openCommunitySwitcher, openMore, signIn, signOut, signUp, skipSetup } from "./fixtures.js";
 
 const north = "Switch North";
 const south = "Extraordinarily Long Neighborhood Gardening And Potluck Society";
@@ -87,7 +87,7 @@ async function fitsHorizontally(page: Page) {
 async function switcherRoom(page: Page) {
   return page.evaluate(() => {
     const button = document.querySelector(".community-switcher-trigger");
-    const chevron = document.querySelector(".community-switcher-trigger .chevron");
+    const chevron = document.querySelector(".community-switcher-trigger :is(.chevron, .community-switcher-chevron)");
     const actions = document.querySelector(".topbar > .bar-button") ?? document.querySelector(".topbar-actions");
     if (!button || !chevron || !actions) throw new Error("Expected the switcher and the header actions");
     const box = button.getBoundingClientRect();
@@ -156,6 +156,13 @@ test("a member of two communities switches between them from the header on deskt
     const southInvitation = await invite(page, memberEmail);
     await signUp(member, memberEmail, new URL(northInvitation).pathname);
     await join(member, north, "North member");
+    await member.setViewportSize({ width: 320, height: 740 });
+    const one = await openCommunitySwitcher(member);
+    await expect(one.getByRole("list").getByRole("link")).toHaveCount(1);
+    await expect(one.getByRole("link", { name: north, exact: true })).toHaveAttribute("aria-current", "true");
+    await expect(communitySwitcherButton(member)).not.toHaveAttribute("aria-describedby");
+    await member.keyboard.press("Escape");
+    await member.setViewportSize({ width: 1280, height: 800 });
     await member.goto(southInvitation);
     await join(member, south, "South member");
 
@@ -178,6 +185,26 @@ test("a member of two communities switches between them from the header on deskt
     expect(posted.status()).toBe(201);
 
     const trigger = communitySwitcherButton(member);
+    for (const width of [320, 390]) {
+      await member.setViewportSize({ width, height: 844 });
+      await expect(trigger).toHaveAccessibleDescription("Unread items in another community");
+      await expect(trigger.locator(".community-switcher-unread")).toBeVisible();
+      await expect(trigger.locator(".community-switcher-chevron")).toBeVisible();
+      const inside = await trigger.evaluate((button) => {
+        const box = button.getBoundingClientRect();
+        return [".community-switcher-unread", ".community-switcher-chevron"].every((selector) => {
+          const indicator = button.querySelector(selector)?.getBoundingClientRect();
+          return indicator !== undefined && indicator.width > 0 && indicator.left >= box.left && indicator.right <= box.right;
+        });
+      });
+      expect(inside, `both indicators fit at ${width}px`).toBe(true);
+      expect(await fitsHorizontally(member)).toBe(true);
+      await openCommunitySwitcher(member);
+      await expect(trigger).toHaveAttribute("aria-expanded", "true");
+      await member.keyboard.press("Escape");
+      await expect(trigger).toBeFocused();
+    }
+    await member.setViewportSize({ width: 1280, height: 800 });
     await expect(trigger).toHaveAccessibleName(`${south}, switch community`);
     expect((await trigger.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
     const menu = await openCommunitySwitcher(member);
@@ -228,13 +255,17 @@ test("a member of two communities switches between them from the header on deskt
     await expect(member).toHaveURL(new RegExp(`/c/${southSlug}/chat$`));
     await expect(composer).toHaveValue("");
 
-    // The account menu keeps identity and sign out; communities moved to the switcher.
+    // The account menu opens the list directly, including when the brand is hidden on a phone.
+    await member.setViewportSize({ width: 390, height: 844 });
     const accountMenu = await openAccountMenu(member);
     await expect(accountMenu).toContainText(memberEmail);
-    await expect(accountMenu.getByRole("link", { name: "Your Communities", exact: true })).toHaveCount(0);
     await expect(accountMenu.getByRole("link", { name: "Your Week", exact: true })).toHaveCount(0);
     await expect(accountMenu.getByRole("button", { name: "Sign out", exact: true })).toBeVisible();
-    await member.keyboard.press("Escape");
+    await accountMenu.getByRole("link", { name: "Your Communities", exact: true }).click();
+    await expect(member).toHaveURL(/\/communities$/);
+    await expect(accountMenu).toHaveCount(0);
+    await member.goBack();
+    await expect(member).toHaveURL(new RegExp(`/c/${southSlug}/chat$`));
 
     // Just above the phone breakpoint the pill gives way before the header overflows.
     for (const width of [621, 700, 800]) {
@@ -319,6 +350,29 @@ test("a member of two communities switches between them from the header on deskt
     expect(room.chevronInset, `at 390px the chevron is not at the trigger's right end (${JSON.stringify(room)})`).toBeLessThanOrEqual(12);
     expect(await fitsHorizontally(member)).toBe(true);
 
+    const southPost = await page.request.post(`/api/communities/${southCommunity.id}/chat/community/messages`, {
+      headers: { origin, "idempotency-key": randomUUID() },
+      data: { body: "Fresh news from the south." },
+    });
+    expect(southPost.status()).toBe(201);
+    const overview = "**/api/me/communities/overview";
+    for (const width of [320, 390]) {
+      await member.setViewportSize({ width, height: 844 });
+      await member.evaluate(() => window.dispatchEvent(new Event("focus")));
+      await expect(trigger).toHaveAccessibleDescription("Unread items in another community");
+      const measure = () => trigger.evaluate((button) => ({
+        pill: button.getBoundingClientRect().width,
+        chevron: button.querySelector(".community-switcher-chevron")?.getBoundingClientRect().left,
+      }));
+      const before = await measure();
+      await member.route(overview, (route) => route.fulfill({ status: 500 }));
+      await member.evaluate(() => window.dispatchEvent(new Event("focus")));
+      await expect(trigger.locator(".community-switcher-unread")).toHaveCount(0);
+      await expect(trigger).not.toHaveAttribute("aria-describedby");
+      expect(await measure()).toEqual(before);
+      await member.unroute(overview);
+    }
+
     // Another account sees none of these communities, and no counts for them.
     await signUp(outsider, "switcher-outsider@example.test");
     const outsiderMenu = await openCommunitySwitcher(outsider);
@@ -332,12 +386,130 @@ test("a member of two communities switches between them from the header on deskt
   }
 });
 
+test("the second community shows the switching hint at 320 pixels after leaving a detail page", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 700 });
+  await signUp(page, "switcher-prompt-owner@example.test");
+  await createCommunityWithApi(page, "First Prompt Community", "First owner");
+  const second = await createCommunityWithApi(page, "Second Prompt Community", "Second owner");
+  await page.goto(`/c/${second.slug}/setup`);
+  await expect(page.getByRole("heading", { name: "Community Setup", exact: true })).toBeVisible();
+  const hint = page.getByText("You’re now in Second Prompt Community. Switch communities from its name at the top.", { exact: true });
+  await expect(hint).toHaveCount(0);
+  await page.getByRole("link", { name: "Go to Home" }).click();
+  await expect(hint).toBeVisible();
+  expect(await hint.evaluate((toast) => {
+    const bounds = toast.getBoundingClientRect();
+    return bounds.left >= 0 && bounds.right <= window.innerWidth && toast.scrollWidth <= toast.clientWidth;
+  })).toBe(true);
+});
+
+test("Home keeps the switching hint across focus and access checks", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signUp(page, "switcher-focus-owner@example.test");
+  await createCommunityWithApi(page, "First Focus Garden", "First owner");
+  const second = await createCommunityWithApi(page, "Second Focus Garden", "Second owner");
+  await page.addInitScript(() => {
+    let focused = false;
+    let hidden = false;
+    document.hasFocus = () => focused;
+    Object.defineProperty(document, "visibilityState", { get: () => hidden ? "hidden" : "visible" });
+    window.addEventListener("test-home-focus", () => {
+      hidden = false;
+      focused = true;
+      document.dispatchEvent(new Event("visibilitychange"));
+      window.dispatchEvent(new Event("focus"));
+    });
+    window.addEventListener("test-home-hide", () => {
+      hidden = true;
+      focused = false;
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+    window.addEventListener("test-home-blur", () => {
+      focused = false;
+      window.dispatchEvent(new Event("blur"));
+    });
+  });
+  const consumed = Promise.withResolvers<boolean>();
+  const allowReply = Promise.withResolvers<void>();
+  let claims = 0;
+  await page.route(`**/api/me/communities/${second.id}/switching-prompt`, async (route) => {
+    claims++;
+    const response = await route.fetch();
+    consumed.resolve(response.ok());
+    await allowReply.promise;
+    await route.fulfill({ response });
+  });
+  try {
+    await page.goto(`/c/${second.slug}/home`);
+    await expect(page.locator(".home-greeting")).toBeVisible();
+    expect(claims).toBe(0);
+    const hint = page.getByText("You’re now in Second Focus Garden. Switch communities from its name at the top.", { exact: true });
+    const post = page.waitForRequest((request) => request.url().endsWith("/switching-prompt"));
+    const changeFocus = (event: string) => page.evaluate((name) => window.dispatchEvent(new Event(name)), event);
+    await changeFocus("test-home-focus");
+    await post;
+    expect(await consumed.promise).toBe(true);
+
+    await changeFocus("test-home-hide");
+    const checking = page.getByRole("status").filter({ hasText: "Checking community access" });
+    await expect(checking).toBeVisible();
+    await expect(hint).toHaveCount(0);
+    allowReply.resolve();
+    await changeFocus("test-home-focus");
+    await expect(hint).toBeVisible();
+    expect(claims).toBe(1);
+
+    await changeFocus("test-home-blur");
+    await expect(checking).toBeVisible();
+    await expect(hint).toHaveCount(0);
+    await changeFocus("test-home-focus");
+    await expect(hint).toBeVisible();
+  } finally {
+    allowReply.resolve();
+  }
+});
+
+test("a second invitation saves the switching hint until setup ends and shows it once", async ({ page, browser }) => {
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  try {
+    const member = await context.newPage();
+    const email = "switch-second-invitation@example.test";
+    await signUp(page, "switch-second-invitation-owner@example.test");
+    const first = await createCommunityWithApi(page, "First Invitation Garden", "First owner");
+    const second = await createCommunityWithApi(page, "Second Invitation Garden", "Second owner");
+    await signUp(member, email);
+    await joinWithApi(member, await inviteWithApi(page, first.id, email), "First member");
+    await member.goto(await inviteWithApi(page, second.id, email));
+    await member.getByLabel(/Your name here/).fill("Second member");
+    await member.getByRole("checkbox", { name: "I agree to these community guidelines." }).check();
+    await member.getByRole("button", { name: "Join community" }).click();
+    await expect(member.getByRole("heading", { name: "Community Setup", exact: true })).toBeVisible();
+    const hint = member.getByText("You’re now in Second Invitation Garden. Switch communities from its name at the top.", { exact: true });
+    await expect(hint).toHaveCount(0);
+    await skipSetup(member);
+    await expect(hint).toBeVisible();
+    await expect(communitySwitcherButton(member)).toHaveAccessibleName("Second Invitation Garden, switch community");
+    const homeUrl = member.url();
+    await signOut(member);
+    await expect(member.getByRole("button", { name: "Sign in", exact: true })).toBeVisible();
+    await expect(hint).toHaveCount(0);
+    await member.goto(homeUrl);
+    await signIn(member, email);
+    await expect(member).toHaveURL(homeUrl);
+    await expect(member.locator(".home-greeting")).toBeVisible();
+    await expect(hint).toHaveCount(0);
+  } finally {
+    await context.close();
+  }
+});
+
 test("an owner keeps Admin when switching between communities they own", async ({ page }) => {
   await signUp(page, "switcher-admin-owner@example.test");
   await createCommunity(page, "Admin First", "First owner");
   await goToYourCommunities(page);
   await createCommunity(page, "Admin Second", "Second owner");
   await expect(page).toHaveURL(/\/c\/admin-second\/admin\/members-and-invitations$/);
+  await expect(page.getByText("You’re now in Admin Second. Switch communities from its name at the top.", { exact: true })).toBeVisible();
   const menu = await openCommunitySwitcher(page);
   await expect(menu.getByRole("link", { name: "Admin Second", exact: true })).toHaveAttribute("aria-current", "true");
   await menu.getByRole("link", { name: "Admin First", exact: true }).click();
@@ -368,9 +540,9 @@ test("replies needed agree on Your Communities, in the switcher, and on the dash
     await member.goto("/communities");
     await expect(member.getByText("22 proposals need your reply", { exact: true })).toBeVisible();
     const rows = member.getByRole("region", { name: "Your Communities", exact: true });
-    await expect(rows.getByRole("link", { name: "Replies Busy", exact: true })).toHaveAccessibleDescription("21 proposals need your reply");
-    await expect(rows.getByRole("link", { name: "Replies Calm", exact: true })).toHaveAccessibleDescription("1 proposal needs your reply");
-    await expect(rows.getByRole("link", { name: "Replies Quiet", exact: true })).not.toHaveAccessibleDescription(/proposals? needs? your reply/);
+    await expect(rows.getByRole("link", { name: "Open Replies Busy", exact: true })).toHaveAccessibleDescription("21 proposals need your reply");
+    await expect(rows.getByRole("link", { name: "Open Replies Calm", exact: true })).toHaveAccessibleDescription("1 proposal needs your reply");
+    await expect(rows.getByRole("link", { name: "Open Replies Quiet", exact: true })).not.toHaveAccessibleDescription(/proposals? needs? your reply/);
     await expect(member.getByRole("region", { name: "Your Week", exact: true }).getByRole("listitem")).toHaveCount(2);
     await member.getByRole("link", { name: "Open Your Week", exact: true }).click();
     await expect(member.getByRole("button", { name: /^Needs reply/ })).toContainText("22");
@@ -417,7 +589,9 @@ test("replies needed agree on Your Communities, in the switcher, and on the dash
     await expect(rows.getByRole("link")).toHaveCount(10);
     expect(await fitsHorizontally(member)).toBe(true);
     const title = rows.locator(".item-title").nth(1);
-    expect(await title.evaluate((element) => element.scrollWidth > element.clientWidth), "a long name is cut with an ellipsis").toBe(true);
+    await expect(title).toHaveText("Open Neighborhood gardeners and bakers society 0");
+    expect(await title.evaluate((element) => element.scrollWidth <= element.clientWidth
+      && element.clientHeight > parseFloat(getComputedStyle(element).lineHeight)), "a long name wraps without clipping").toBe(true);
     await rows.getByRole("link", { name: "Create a community", exact: true }).scrollIntoViewIfNeeded();
     await expect(rows.getByRole("link", { name: "Create a community", exact: true })).toBeInViewport();
     await member.goto("/c/replies-calm/home");

@@ -13,7 +13,7 @@ import { Avatar, InlineError, Segmented } from "@folkstead/ui/controls";
 
 const displayModeOptions = [{ value: "light", label: "Light" }, { value: "dark", label: "Dark" }] as const;
 
-/** Who is signed in, and the account actions that do not belong in the page header. Communities live in the switcher. */
+/** Who is signed in, and the account actions that do not belong in the page header. */
 export function AccountMenu({ email, accountId, name, slug }: {
   email: string | null;
   accountId: string;
@@ -65,6 +65,7 @@ export function AccountMenu({ email, accountId, name, slug }: {
           <p className="account-identity"><span className="meta">{email === null ? "Signed in" : "Signed in as"}</span>{email !== null && <span>{email}</span>}</p>
           {slug !== undefined && <Link to="/c/$slug/profile/view" params={{ slug }} activeOptions={{ exact: true }}
             onClick={() => setOpen(false)}>Profile</Link>}
+          <Link to="/communities" activeOptions={{ exact: true }} onClick={() => setOpen(false)}>Your Communities</Link>
           {setup?.accountId === accountId && setup.open && <Link to="/account/setup">Account Setup</Link>}
           <AccountSettingsLink to="/account/details">Your Details</AccountSettingsLink>
           <AccountSettingsLink to="/account/usual-times">Usual Times</AccountSettingsLink>

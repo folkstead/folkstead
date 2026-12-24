@@ -7,6 +7,8 @@ import { expect, it } from "vitest";
 import { z } from "zod";
 import { comparableDisplayName, openDatabase } from "#platform/api";
 import { loadMeetupSeriesSchedule, projectMeetupSeries } from "./meetup-series.js";
+import { refillMeetupSeries } from "./meetup-series-dates.js";
+import { meetup, meetupSeries, meetupSeriesRule } from "./schema.js";
 
 function seedCommunities(sqlite: Sqlite.Database) {
   sqlite.exec(`
@@ -171,6 +173,60 @@ it("upgrades populated Meetup history and related records with access triggers i
     }
   } finally {
     rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+it("stores only complete monthly patterns and keeps other frequencies free of monthly fields", () => {
+  const fresh = openDatabase(":memory:", {});
+  try {
+    const sqlite = fresh.db.$client;
+    seedCommunities(sqlite);
+    sqlite.exec(`INSERT INTO meetup_series (id, community_id, organizer_id, planning_zone)
+      VALUES ('monthly', 'first', 'first-owner', 'America/New_York')`);
+    const insert = sqlite.prepare(`INSERT INTO meetup_series_rule
+      (community_id, series_id, from_ordinal, local_start, frequency, duration_minutes, monthly_weekday, monthly_position)
+      VALUES ('first', 'monthly', 0, '2024-01-25T18:00', ?, 60, ?, ?)`);
+    for (const args of [["daily", 4, null], ["weekly", null, -1], ["monthly", 4, null], ["monthly", null, 2],
+      ["monthly", 7, 1], ["monthly", 1.5, 1], ["monthly", 4, 5], ["monthly", 4, 0]]) {
+      expect(() => insert.run(...args)).toThrow(/CHECK/);
+    }
+    insert.run("monthly", 4, -1);
+    const schedule = loadMeetupSeriesSchedule(fresh.db, "first", "monthly");
+    if (!schedule) throw new Error("Missing monthly schedule");
+    expect(projectMeetupSeries(schedule, new Date("2024-02-01T12:00Z"))[0])
+      .toMatchObject({ ordinal: 1, startAt: new Date("2024-02-29T23:00Z") });
+  } finally {
+    fresh.close();
+  }
+});
+
+it.each([
+  { position: 3, dates: [18, 15, 21, 18, 16, 20, 18, 15, 19, 17, 21, 19] },
+  { position: -1, dates: [25, 29, 28, 25, 30, 27, 25, 29, 26, 31, 28, 26] },
+])("saves one monthly Thursday at position $position per rollover through 2024", ({ position, dates }) => {
+  const { db, close } = openDatabase(":memory:", {});
+  try {
+    seedCommunities(db.$client);
+    db.$client.exec("UPDATE user SET email_verified = 1 WHERE id = 'account'");
+    db.insert(meetupSeries).values({ id: "series", communityId: "first", organizerId: "first-owner", planningZone: "America/New_York" }).run();
+    db.insert(meetupSeriesRule).values({
+      communityId: "first", seriesId: "series", fromOrdinal: 0, frequency: "monthly", monthlyWeekday: 4, monthlyPosition: position,
+      localStart: `2024-01-${dates[0]}T18:00`, durationMinutes: 45, endDate: "2024-12-31",
+      template: { title: "Walk", description: "", mode: "in-person", location: "Park", meetingUrl: "", arrivalNote: "" },
+    }).run();
+    for (let month = 0; month <= 12; month++) {
+      const now = new Date(Date.UTC(2024, month, 1, 12));
+      const refill = () => db.transaction((tx) => refillMeetupSeries(tx, "first", "series", now), { behavior: "immediate" });
+      refill();
+      refill();
+      expect(db.select().from(meetup).orderBy(meetup.seriesOrdinal).all()).toMatchObject(
+        dates.slice(0, month + 1).map((date, ordinal) => ({
+          seriesOrdinal: ordinal, startAt: new Date(Date.UTC(2024, ordinal, date, ordinal >= 2 && ordinal <= 9 ? 22 : 23)),
+        })),
+      );
+    }
+  } finally {
+    close();
   }
 });
 

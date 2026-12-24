@@ -6,6 +6,7 @@ import { createOperationHeader, createOperationSchema } from "#contracts/create-
 import { updateNavigationSchema } from "#contracts/areas";
 import { updateFeatureSchema } from "#contracts/features";
 import { updateEmailPolicySchema } from "#contracts/community";
+import { updateDisplayNameSchema } from "#contracts/community";
 import type { CommunityLiveEvent } from "#contracts/community-live";
 import { communityLiveTopicSchema } from "#contracts/community-live";
 import { streamWakeups } from "#messaging/api";
@@ -46,6 +47,13 @@ export class CommunitiesController implements OnModuleDestroy {
   @Get("me/communities")
   list(@Req() request: Request) {
     return this.communities.list(platformAccount(request).id);
+  }
+
+  @Post("me/communities/:id/switching-prompt")
+  @HttpCode(200)
+  @Header("Cache-Control", "no-store")
+  claimSwitchingPrompt(@Req() request: Request, @Param("id") id: string) {
+    return this.communities.claimSwitchingPrompt(platformAccount(request).id, id);
   }
 
   @Get("me/communities/overview")
@@ -93,6 +101,11 @@ export class CommunitiesController implements OnModuleDestroy {
   create(@Req() request: Request, @Body() body: unknown) {
     const { operationKey } = validation(createOperationSchema, { operationKey: request.get(createOperationHeader) });
     return this.communities.create(platformAccount(request).id, operationKey, validation(createCommunitySchema, body));
+  }
+
+  @Put("communities/:id/display-name/me")
+  updateDisplayName(@Req() request: Request, @Param("id") id: string, @Body() body: unknown) {
+    return this.communities.updateDisplayName(platformAccount(request).id, id, validation(updateDisplayNameSchema, body));
   }
 
   @Get("communities/:id/settings/admin-permissions")

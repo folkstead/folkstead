@@ -83,8 +83,8 @@ test("two memberships use independent names and an unrelated account gets no com
     const overview = communitiesOverviewSchema.parse(await (await member.request.get("/api/me/communities/overview")).json());
     expect(overview.map(({ communityId }) => communityId).sort()).toEqual([north.id, south.id].sort());
     await member.goto("/communities");
-    await expect(member.getByRole("link", { name: first, exact: true })).toHaveAccessibleDescription(/Your name here is North member\.$/);
-    await expect(member.getByRole("link", { name: second, exact: true })).toHaveAccessibleDescription(/Your name here is South member\.$/);
+    await expect(member.getByRole("link", { name: `Open ${first}`, exact: true })).toHaveAccessibleDescription(/Your name here is North member\.$/);
+    await expect(member.getByRole("link", { name: `Open ${second}`, exact: true })).toHaveAccessibleDescription(/Your name here is South member\.$/);
     expect(communitiesOverviewSchema.parse(await (await outsider.request.get("/api/me/communities/overview")).json())).toEqual([]);
     const threadId = firstThread.split("/").at(-1);
     if (!threadId) throw new Error("Expected a private thread ID");

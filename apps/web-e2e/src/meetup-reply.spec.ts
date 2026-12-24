@@ -37,6 +37,12 @@ test("a one-tap reply is sent once, retried as itself, and never resent over a c
     await mae.goto(`/c/${community.slug}/meetups/${id}`);
     const reply = mae.getByRole("region", { name: "Your reply", exact: true });
     const button = (name: string) => reply.getByRole("button", { name, exact: true });
+    const sheet = mae.getByRole("dialog", { name: "Change Your Reply", exact: true });
+    const choice = (name: string) => sheet.getByRole("button", { name, exact: true });
+    await page.goto(`/c/${community.slug}/meetups/${id}`);
+    const hosting = page.getByRole("region", { name: "Confirm meetup", exact: true });
+    await expect(hosting.getByText("You’re hosting", { exact: true })).toBeVisible();
+    await expect(hosting.getByRole("button")).toHaveText("Confirm meetup");
 
     // A double tap sends one reply, and its second tap does not reach Change.
     await button("Yes").dblclick();
@@ -56,14 +62,14 @@ test("a one-tap reply is sent once, retried as itself, and never resent over a c
     // The server saves the next reply, but its answer never arrives: not shown as saved, and Try again sends the same operation.
     await button("Change").click();
     await mae.emulateMedia({ forcedColors: "active" });
-    await expect(button("Yes")).toHaveCSS("border-top-style", "double");
-    await expect(button("Maybe")).toHaveCSS("border-top-style", "solid");
+    await expect(choice("Yes")).toHaveCSS("border-top-style", "double");
+    await expect(choice("Maybe")).toHaveCSS("border-top-style", "solid");
     await mae.emulateMedia({ forcedColors: "none" });
     await mae.route("**/rsvp", async (route) => {
       await route.fetch();
       await route.abort("connectionreset");
     }, { times: 1 });
-    await button("Maybe").click();
+    await choice("Maybe").click();
     await expect(reply.getByText("Your reply may not have been saved.", { exact: true })).toBeVisible();
     await expect(reply.getByText(/^(You’re going|You said maybe)$/)).toHaveCount(0);
     await expect(button("Try again")).toBeFocused();
@@ -79,7 +85,7 @@ test("a one-tap reply is sent once, retried as itself, and never resent over a c
     // Offline, a reply that never left is also only uncertain.
     await button("Change").click();
     await other.setOffline(true);
-    await button("Yes").click();
+    await choice("Yes").click();
     await expect(button("Try again")).toBeVisible();
     await expect(reply.getByText("You’re going", { exact: true })).toHaveCount(0);
     await other.setOffline(false);
@@ -95,7 +101,7 @@ test("a one-tap reply is sent once, retried as itself, and never resent over a c
       expect((await page.request.patch(`${api}/${id}`, { headers: headers(page), data: { ...plan, localStart: "2040-06-08T10:00", expectedVersion: version } })).status()).toBe(200);
       await route.continue();
     }, { times: 1 });
-    await button("No").click();
+    await choice("No").click();
     await expect(reply.getByText("This meetup changed. Check the details, then reply.", { exact: true })).toBeVisible();
     await expect(reply.getByText("Can you make it?", { exact: true })).toBeVisible();
     await expect(mae.getByRole("region", { name: "Meetup details", exact: true }).locator("time")).toHaveAttribute("datetime", "2040-06-08T10:00:00.000Z");
@@ -116,6 +122,12 @@ test("a one-tap reply is sent once, retried as itself, and never resent over a c
     await expect(reply.getByText("You said maybe", { exact: true })).toBeVisible();
     expect(sent).toHaveLength(7);
     expect((await read()).ownRsvp.answer).toBe("maybe");
+    await button("Change").click();
+    await choice("Remove my reply").click();
+    await expect(button("Yes")).toBeVisible();
+    expect((await read()).ownRsvp.answer).toBeNull();
+    await button("Yes").click();
+    await expect(reply.getByText("You’re going", { exact: true })).toBeVisible();
     // The dashboard also writes against both versions, and never sends a stale answer over a moved proposal.
     const next = await page.request.post(api, { headers: headers(page), data: { ...plan, title: "Garden walk" } });
     const walk = meetupWriteResultSchema.parse(await next.json());

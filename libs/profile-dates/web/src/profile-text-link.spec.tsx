@@ -38,6 +38,8 @@ let notices: string[];
 
 beforeEach(() => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  HTMLDialogElement.prototype.showModal = function showModal(this: HTMLDialogElement) { this.setAttribute("open", ""); };
+  HTMLDialogElement.prototype.close = function close(this: HTMLDialogElement) { this.removeAttribute("open"); };
   container = document.createElement("div");
   document.body.append(container);
   root = createRoot(container);
@@ -99,6 +101,48 @@ const type = (field: HTMLInputElement | HTMLTextAreaElement, value: string) => a
 const press = (label: string) => act(() => { button(label).click(); return Promise.resolve(); });
 const describedBy = (field: HTMLElement) => (field.getAttribute("aria-describedby") ?? "").split(" ")
   .map((id) => document.getElementById(id)?.textContent ?? "");
+
+it("reviews a competing display name and uses the server's name after Refresh", async () => {
+  let stored = profile([]);
+  render(stored);
+  const writes: unknown[] = [];
+  vi.stubGlobal("fetch", vi.fn<typeof fetch>((_path, init) => {
+    if (init?.method !== "PUT") return Promise.resolve(Response.json(stored));
+    const body: unknown = JSON.parse(typeof init.body === "string" ? init.body : "{}");
+    writes.push(body);
+    return Promise.resolve(Response.json({ code: "DISPLAY_NAME_CHANGED" }, { status: 409 }));
+  }));
+  const nameRow = container.querySelector<HTMLButtonElement>('button[aria-haspopup="dialog"]');
+  if (!nameRow) throw new Error("Missing display name editor");
+  const save = () => {
+    const submit = container.querySelector<HTMLButtonElement>('dialog button[type="submit"]');
+    if (!submit) throw new Error("Missing display name save");
+    return act(() => { submit.click(); return Promise.resolve(); });
+  };
+  act(() => nameRow.click());
+  const input = container.querySelector<HTMLInputElement>("dialog input");
+  if (!input) throw new Error("Missing display name input");
+  type(input, "My edit");
+  stored = { ...stored, displayName: "Elsewhere" };
+  await save();
+  expect(container.textContent).toContain("Your saved display name changed to Elsewhere.");
+  expect(input.disabled).toBe(true);
+  await press("Keep my edit");
+  expect(input.value).toBe("My edit");
+  stored = { ...stored, displayName: "Newer name" };
+  await save();
+  expect(writes).toEqual([
+    { displayName: "My edit", expectedDisplayName: "Rae" },
+    { displayName: "My edit", expectedDisplayName: "Elsewhere" },
+  ]);
+  await press("Cancel");
+  expect(nameRow.textContent).toContain("Newer name");
+
+  stored = { ...stored, displayName: "Rae" };
+  await press("Refresh");
+  expect(nameRow.textContent).toContain("Rae");
+  expect(nameRow.textContent).not.toContain("Newer name");
+});
 
 it("labels a short Text field's audience before the input, limits it to 100 characters, and counts them", async () => {
   let stored = profile([textField()]);

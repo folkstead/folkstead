@@ -26,7 +26,10 @@ export const meetupSeriesRule = sqliteTable("meetup_series_rule", {
   seriesId: text("series_id").notNull(),
   fromOrdinal: integer("from_ordinal").notNull(),
   localStart: text("local_start").notNull(),
-  frequency: text("frequency", { enum: ["daily", "weekly"] }).notNull(),
+  frequency: text("frequency", { enum: ["daily", "weekly", "monthly"] }).notNull(),
+  // Sunday = 0. Positions 1–4 count from the start of the month, -1 means last.
+  monthlyWeekday: integer("monthly_weekday"),
+  monthlyPosition: integer("monthly_position"),
   durationMinutes: integer("duration_minutes").notNull(),
   endDate: text("end_date"),
   // Rules created before date persistence can remain without a proposal template.
@@ -35,7 +38,11 @@ export const meetupSeriesRule = sqliteTable("meetup_series_rule", {
   primaryKey({ columns: [table.communityId, table.seriesId, table.fromOrdinal] }),
   foreignKey({ columns: [table.communityId, table.seriesId], foreignColumns: [meetupSeries.communityId, meetupSeries.id] }),
   check("meetup_series_rule_ordinal", sql`${table.fromOrdinal} >= 0 and ${table.fromOrdinal} = cast(${table.fromOrdinal} as integer)`),
-  check("meetup_series_rule_frequency", sql`${table.frequency} in ('daily', 'weekly')`),
+  check("meetup_series_rule_frequency", sql`
+    (${table.frequency} in ('daily', 'weekly') and ${table.monthlyWeekday} is null and ${table.monthlyPosition} is null)
+    or (${table.frequency} = 'monthly'
+      and ${table.monthlyWeekday} is not null and ${table.monthlyWeekday} in (0, 1, 2, 3, 4, 5, 6)
+      and ${table.monthlyPosition} is not null and ${table.monthlyPosition} in (1, 2, 3, 4, -1))`),
   check("meetup_series_rule_duration", sql`${table.durationMinutes} between 1 and 1440 and ${table.durationMinutes} = cast(${table.durationMinutes} as integer)`),
 ]);
 

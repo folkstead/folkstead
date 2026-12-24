@@ -3,7 +3,7 @@ import { usualTimeSlotsSchema } from "#usual-times/contracts";
 import type { UsualTimeSlot } from "#usual-times/contracts";
 import type { Database } from "#platform/api";
 import { membership } from "#platform/api/schema";
-import { usualSlotAt } from "./available-to-call.js";
+import { usualSlotReader } from "./available-to-call.js";
 import { accountUsualTimes } from "./schema.js";
 
 const minuteMs = 60_000;
@@ -21,8 +21,9 @@ export function usualCellsIn({ startAt, durationMinutes }: UsualTimesWindow, tim
   const start = startAt.getTime();
   const end = start + durationMinutes * minuteMs;
   const cells = new Set<string>();
+  const slotAt = usualSlotReader(timeZone);
   for (let at = start; at < end; at = (Math.floor(at / stepMs) + 1) * stepMs) {
-    const slot = usualSlotAt(new Date(at), timeZone);
+    const slot = slotAt(new Date(at));
     if (slot === null) return new Set<string>();
     cells.add(cell(slot));
   }
@@ -41,14 +42,28 @@ export function usuallyFreeMembers(
   const rows = db.select({ id: membership.id, slots: accountUsualTimes.slots, timeZone: accountUsualTimes.timeZone }).from(membership)
     .innerJoin(accountUsualTimes, eq(accountUsualTimes.accountId, membership.accountId))
     .where(and(eq(membership.communityId, communityId), inArray(membership.id, [...membershipIds]), isNotNull(accountUsualTimes.timeZone))).all();
+  return matchUsualWindow(rows, window).free;
+}
+
+/** Both reply carry-over and anonymous counts use the same test for a complete match. */
+export function matchUsualWindow(
+  rows: readonly { id: string; slots: string | null; timeZone: string | null }[], window: UsualTimesWindow,
+) {
+  let membersShared = 0;
+  let membersKnown = 0;
   const cellsByZone = new Map<string, ReadonlySet<string>>();
   const free = new Set<string>();
   for (const { id, slots, timeZone } of rows) {
+    if (slots === null) continue;
+    const saved = new Set(usualTimeSlotsSchema.parse(JSON.parse(slots)).map(cell));
+    if (!saved.size) continue;
+    membersShared += 1;
     if (timeZone === null) continue;
     const touched = cellsByZone.get(timeZone) ?? usualCellsIn(window, timeZone);
     cellsByZone.set(timeZone, touched);
-    const saved = new Set(usualTimeSlotsSchema.parse(JSON.parse(slots)).map(cell));
-    if (touched.size > 0 && [...touched].every((part) => saved.has(part))) free.add(id);
+    if (!touched.size) continue;
+    membersKnown += 1;
+    if ([...touched].every((part) => saved.has(part))) free.add(id);
   }
-  return free;
+  return { free, membersShared, membersKnown };
 }

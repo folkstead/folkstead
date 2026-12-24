@@ -20,7 +20,7 @@ function validated(value: unknown) {
 const accepted: readonly string[] = [
   // Core
   "/communities", "/communities/new", "/communities/dashboard", "/invitations/abc-DEF_123",
-  c + "/home", c + "/welcome", c + "/invitations", "/account/setup", c + "/setup",
+  c + "/home", c + "/welcome", c + "/invitations", "/account/setup", "/account/notifications", c + "/setup",
   // Staff and admin reports
   "/staff/reports", "/staff/reports/" + id, "/staff/communities", "/staff/communities/" + id, c + "/admin/reports", c + "/admin/reports/" + id, c + "/chat/reports/mine",
   // Admin
@@ -93,6 +93,7 @@ describe("the query kept when a session expires on a page", () => {
 
   // Each row is the address visited signed out and the destination the sign-in page is given.
   const rows: readonly (readonly [visited: string, kept: string | null])[] = [
+    ["/account/notifications", "/account/notifications"],
     [c + "/meetups", c + "/meetups"],
     [c + "/meetups?view=past", c + "/meetups?view=past"],
     [c + "/meetups?view=upcoming", c + "/meetups?view=upcoming"],

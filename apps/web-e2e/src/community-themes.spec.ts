@@ -11,6 +11,56 @@ const darkAmber = "rgb(233, 164, 95)";
 const darkGrove = "rgb(159, 204, 163)";
 const themeNames = ["Grove", "Clay", "Ink", "Tide", "Plum", "Berry", "Ochre", "Amber", "Olive", "Slate"];
 
+test("creation keeps the current action visible and accepts the default theme", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 680 });
+  await signUp(page, "creation-default-theme@example.test");
+  await page.getByRole("link", { name: "Create a community", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Create a Community", exact: true })).toBeVisible({ timeout: 15_000 });
+  const next = page.getByRole("button", { name: "Continue", exact: true });
+  for (const width of [390, 320]) {
+    await page.setViewportSize({ width, height: 680 });
+    await expect(next).toBeInViewport();
+  }
+  await page.getByLabel("Community name (required)").fill("Default Theme Room");
+  await page.getByLabel("What brings you together?").fill("Making things together.");
+  await page.getByLabel(/Your name in this community/).fill("Owner");
+  await next.click();
+  await expect(page.getByRole("radio", { name: "Grove", exact: true })).toBeChecked();
+  for (const width of [390, 320]) {
+    await page.setViewportSize({ width, height: 680 });
+    await expect(next).toBeInViewport();
+  }
+  await next.click();
+  const create = page.getByRole("button", { name: "Create community", exact: true });
+  await page.setViewportSize({ width: 1280, height: 680 });
+  await expect(page.getByRole("region", { name: "Community creation actions" })).toHaveCSS("position", "static");
+  const guidelines = page.getByLabel(/Community guidelines/);
+  const back = page.getByRole("button", { name: "Back", exact: true });
+  const count = page.getByRole("status").filter({ hasText: "1 field needs attention" });
+  const position = async () => Promise.all([back.boundingBox(), create.boundingBox()]);
+  const draft = "Ask permission before sharing anyone's story.";
+  for (const width of [320, 390]) {
+    await page.setViewportSize({ width, height: 680 });
+    await expect(create).toBeInViewport();
+    const before = await position();
+    await create.click();
+    await expect(guidelines).toBeFocused();
+    await expect(count).toBeVisible();
+    await expect.poll(position).toEqual(before);
+    await guidelines.fill(draft);
+    await expect(count).toBeHidden();
+    await expect.poll(position).toEqual(before);
+    await guidelines.clear();
+  }
+  await guidelines.fill(draft);
+  await back.click();
+  await next.click();
+  await expect(guidelines).toHaveValue(draft);
+  await create.click();
+  await expect(page.getByRole("heading", { name: "Members & Invitations", exact: true })).toBeVisible();
+  await expect(page.locator(".community-view")).toHaveAttribute("data-theme", "grove");
+});
+
 function root(page: Page) {
   return page.locator("html");
 }

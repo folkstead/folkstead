@@ -122,9 +122,9 @@ test("owners manage community settings without publishing drafts or changing com
   await main.getByRole("link", { name: "Privacy & Access", exact: true }).click();
   await expect(page.getByText(/archiving a field clears its existing sharing choices/i)).toBeVisible();
   await main.getByRole("link", { name: "Members & Invitations", exact: true }).click();
-  await page.getByLabel("Member’s email address", { exact: true }).fill("new-neighbor@example.test");
-  await page.getByRole("button", { name: "Generate invite", exact: true }).click();
-  await expect(page.getByLabel("Invitation message", { exact: true })).toHaveValue(new RegExp("join New " + name));
+  await page.getByLabel("Their email address", { exact: true }).fill("new-neighbor@example.test");
+  await page.getByRole("button", { name: "Create invitation link", exact: true }).click();
+  await expect(page.getByRole("region", { name: "Invitation message", exact: true })).toContainText(new RegExp("join New " + name));
   await page.goto(community + "/invitations");
   await expect(page).toHaveURL(new RegExp(admin + "/members-and-invitations$"));
   const invitation = main.getByText("new-neighbor@example.test", { exact: true });

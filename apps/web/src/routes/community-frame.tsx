@@ -14,6 +14,7 @@ import { ChatCommunityScope } from "#messaging/web/shell";
 import { areaWeb } from "../areas";
 import { useOpen } from "../menu";
 import { CommunityTabsRefContext } from "../sticky-height";
+import { CommunitySwitcherFromMore } from "./community-switcher";
 
 const moreId = "community-more";
 const countLimit = 99;
@@ -94,6 +95,7 @@ export function CommunityFrame({ community, areas = communityAreas }: { communit
         </button>
         {moreOpen && <Sheet title="More" id={moreId} opener={moreButtonRef} onClose={closeMore}>
           <ul className="sheet-rows">
+            <CommunitySwitcherFromMore community={community} opener={moreButtonRef} closeMore={closeMore} />
             {moreTabs.map((tab) => <li key={tab.area}><TabLink tab={tab} params={params} onClick={closeMore}><TabIcon tab={tab} /><span>{tab.label}</span></TabLink></li>)}
             <li><Link to="/c/$slug/help" params={params} onClick={closeMore}><Icon name="help" size={19} /> <span>Help</span></Link></li>
           </ul>

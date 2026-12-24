@@ -12,6 +12,8 @@ import { api, ApiError, CommunityPreview, flushSession, forgetAccount, jsonPost,
 
 const admittedSchema = z.object({ slug: z.string() });
 
+export const invitationEmailHint = "If the invitation message names an email address, use that address. If it came by email, use the address that received it.";
+
 function enrollmentKey(token: string) {
   const storageKey = "folkstead:invitation-enrollment:" + token;
   const saved = sessionStorage.getItem(storageKey);
@@ -27,7 +29,8 @@ export function InvitationUnavailable({ token }: { token: string }) {
     <div className="status-page account-page">
       <PageHeader plain title="This invitation is unavailable.">It may have expired, been used, or been sent to a different email address.</PageHeader>
       <div className="stack">
-        <p>Sign in with the verified email that received the invitation, or ask the sender for a new link.</p>
+        <p>{invitationEmailHint}</p>
+        <p>Ask the sender for a new link if you still can’t open the invitation.</p>
         <p><Link to="/account/sign-in">Add or verify an email for your account</Link></p>
         <div className="row">
           <SignOut next={"/invitations/" + encodeURIComponent(token)} label="Sign in with a different account" variant="secondary" />
