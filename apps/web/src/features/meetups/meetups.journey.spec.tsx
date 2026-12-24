@@ -230,8 +230,8 @@ it("keeps the page, its focus and the offered reasons when a reply gives a serie
   expect(button("The time doesn’t work")).toBeDefined();
   await interact(() => button("The time doesn’t work")?.click());
   expect(bodies).toEqual([
-    { answer: "no", participationMode: null, declineReason: null, proposalRevision: 1, expectedRsvpVersion: 0 },
-    { answer: "no", participationMode: null, declineReason: "time", proposalRevision: 1, expectedRsvpVersion: 1 },
+    { answer: "no", participationMode: null, declineReason: null, shareNameWith: null, proposalRevision: 1, expectedRsvpVersion: 0 },
+    { answer: "no", participationMode: null, declineReason: "time", shareNameWith: null, proposalRevision: 1, expectedRsvpVersion: 1 },
   ]);
 });
 

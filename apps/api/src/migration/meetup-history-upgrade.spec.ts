@@ -2,6 +2,7 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { preChatAlertDeviceColumns } from "../testing/pre-chat-alert-device.js";
+import { preNameSharingRsvpColumns } from "../testing/pre-name-sharing-rsvp.js";
 import { seedPreActivityIdentities, seedPreActivityMembership, preSetupUserColumns, seedPreSetupUser } from "../testing/pre-activity-membership.js";
 import Sqlite from "better-sqlite3";
 import { eq, sql } from "drizzle-orm";
@@ -57,7 +58,7 @@ function existingRows(db: AppDatabase) {
     meetup: db.get(sql`SELECT id, community_id, organizer_id, create_operation_key, create_fingerprint, title, description,
       start_at, planning_zone, duration_minutes, mode, location, meeting_url, arrival_note, status, version, proposal_revision,
       created_at, updated_at FROM meetup WHERE id = 'garden-meetup'`),
-    replies: db.select().from(meetupRsvp).where(eq(meetupRsvp.communityId, "garden")).all(),
+    replies: db.select(preNameSharingRsvpColumns).from(meetupRsvp).where(eq(meetupRsvp.communityId, "garden")).all(),
     offers: db.select().from(meetupWelcomeOffer).all(), greetings: db.select().from(meetupWelcomeRequest).all(),
     activity: db.select().from(communityActivity).all(), devices: db.select(preChatAlertDeviceColumns).from(pushDevice).all(),
     jobs: db.select().from(pushJob).all(), inviteEvents: db.select().from(quickInvitePushEvent).all(),
@@ -91,7 +92,8 @@ function seedExistingRows(db: AppDatabase) {
     title, description, start_at, planning_zone, duration_minutes, mode, location, meeting_url, status, proposal_revision, created_at, updated_at)
     VALUES (${meetupId}, ${communityId}, ${organizerId}, 'existing-meetup', 'synthetic', 'Garden Meetup', '', ${expiresAt.getTime()},
       'UTC', 45, 'in-person', 'Garden', '', 'confirmed', 4, ${fixtureInstant.getTime()}, ${fixtureInstant.getTime()})`);
-  db.insert(meetupRsvp).values({ communityId, meetupId, memberId, proposalRevision: 4, answer: "yes", participationMode: "in-person", version: 1 }).run();
+  db.run(sql`INSERT INTO meetup_rsvp (community_id, meetup_id, member_id, proposal_revision, answer, participation_mode, version)
+    VALUES (${communityId}, ${meetupId}, ${memberId}, 4, 'yes', 'in-person', 1)`);
   db.insert(meetupWelcomeOffer).values({ id: "garden-offer", communityId, meetupId, memberId, proposalRevision: 4 }).run();
   db.insert(meetupWelcomeRequest).values({ id: "garden-greeting", communityId, meetupId, requesterId: organizerId, volunteerId: memberId,
     proposalRevision: 4, status: "accepted", createdAt: fixtureInstant,

@@ -2,6 +2,7 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { preChatAlertDeviceColumns } from "../testing/pre-chat-alert-device.js";
+import { preNameSharingRsvpColumns } from "../testing/pre-name-sharing-rsvp.js";
 import { seedPreActivityIdentities, seedPreActivityMembership, seedPreSetupUser } from "../testing/pre-activity-membership.js";
 import Sqlite from "better-sqlite3";
 import { and, eq, exists, sql } from "drizzle-orm";
@@ -52,9 +53,10 @@ function seedLegacyMeetups(db: Database, communityId: string, history: Synthetic
     const memberId = members.get(reply.memberId);
     const current = meetups.get(reply.meetupId);
     if (!memberId || !current) throw new Error("Expected a legacy Meetup reply reference");
-    db.insert(meetupRsvp).values({ communityId, meetupId: `legacy-meetup-${reply.meetupId}`, memberId, answer: reply.answer,
-      proposalRevision: reply.proposalVersion + 1, participationMode: reply.answer === "no" ? null : current.details.mode, version: 1,
-    }).run();
+    // Raw SQL, because this older database has no columns added since.
+    db.run(sql`INSERT INTO meetup_rsvp (community_id, meetup_id, member_id, answer, proposal_revision, participation_mode, version)
+      VALUES (${communityId}, ${`legacy-meetup-${reply.meetupId}`}, ${memberId}, ${reply.answer}, ${reply.proposalVersion + 1},
+        ${reply.answer === "no" ? null : current.details.mode}, 1)`);
   }
 }
 
@@ -99,7 +101,7 @@ function existingRows(db: Database, communityId: string) {
     activity: db.select().from(communityActivity).all(),
     meetups: db.select({ sourceId: virtueCrewMeetup.sourceId, meetupId: virtueCrewMeetup.meetupId })
       .from(virtueCrewMeetup).where(eq(virtueCrewMeetup.communityId, communityId)).all(),
-    replies: db.select().from(meetupRsvp).where(eq(meetupRsvp.communityId, communityId)).all(),
+    replies: db.select(preNameSharingRsvpColumns).from(meetupRsvp).where(eq(meetupRsvp.communityId, communityId)).all(),
   };
 }
 

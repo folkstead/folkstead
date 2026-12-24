@@ -61,7 +61,11 @@ async function put(path: string, init: RequestInit) {
     }
     stored += 1;
     done.set(key ?? "", server.id);
-    server = { ...server, ownRsvp: { answer: body.answer, participationMode: body.participationMode, declineReason: body.declineReason, version: server.ownRsvp.version + 1 } };
+    const { nameSharing } = server.ownRsvp;
+    server = { ...server, ownRsvp: {
+      answer: body.answer, participationMode: body.participationMode, declineReason: body.declineReason, version: server.ownRsvp.version + 1,
+      ...(nameSharing ? { nameSharing: { ...nameSharing, shared: !!body.shareNameWith } } : {}),
+    } };
   }
   if (problem === "lost") throw new TypeError("Failed to fetch");
   return Response.json({ id: repeated ?? server.id });
@@ -671,5 +675,78 @@ describe("how the member's name appears", () => {
     expect(text()).toContain("You’re going");
     expect(text()).not.toContain("attendee list");
     expect(privacy()).toBeNull();
+  });
+});
+
+describe("sharing a name on a No", () => {
+  const organizerId = "2c9d2a6e-7f57-4d0e-9a53-4f9b6c1f2a11";
+  const naming = { organizerId, organizerName: "Olive", available: true, shared: false, needsNewReply: false };
+  const unanswered = { ownRsvp: { ...meetup.ownRsvp, nameSharing: naming } };
+  const declined = (nameSharing: Partial<typeof naming> = {}) =>
+    ({ ownRsvp: { answer: "no" as const, participationMode: null, declineReason: null, version: 1, nameSharing: { ...naming, ...nameSharing } } });
+  const warning = "Only Olive will see your name on this reply. In a small group, reason totals can let someone guess your reason.";
+
+  it("explains before answering, saves No unnamed, and shares only on the separate button", async () => {
+    await show(unanswered);
+    expect(text()).toContain("No saves without your name. Sharing it is optional.");
+    await tap("No");
+    expect(sent[0]?.body.shareNameWith).toBeNull();
+    expect(text()).toContain(warning);
+    await tap(labels.time);
+    expect(sent[1]?.body.shareNameWith).toBeNull();
+    expect(text()).not.toContain("Name shared with Olive.");
+
+    await tap("Change");
+    await tap("Show my name to the organizer");
+    expect(sent[2]?.body).toMatchObject({ answer: "no", declineReason: "time", shareNameWith: organizerId });
+    expect(button("Hide my name")).toBeDefined();
+    expect(text()).toContain("Your name is shared with Olive.");
+    expect(text()).toContain("In a small group, reason totals can let someone guess your reason.");
+    expect(onAnswered).toHaveBeenCalledTimes(1);
+
+    // A reason edit keeps the saved choice, and Hide keeps the answer and reason.
+    await tap(labels["not-this-time"]);
+    expect(sent[3]?.body.shareNameWith).toBe(organizerId);
+    await tap("Change");
+    await tap("Hide my name");
+    expect(sent[4]?.body).toMatchObject({ answer: "no", declineReason: "not-this-time", shareNameWith: null });
+    expect(button("Show my name to the organizer")).toBeDefined();
+    expect(server.ownRsvp.nameSharing?.shared).toBe(false);
+  });
+
+  it.each([false, true])("offers the choice in Change and never grants it by closing or skipping (compact: %s)", async (compact) => {
+    await show(declined(), true, compact);
+    await tap("Change");
+    expect(button("Show my name to the organizer")).toBeDefined();
+    await tap("Close");
+    expect(sent).toHaveLength(0);
+    await tap("Change");
+    await tap("Show my name to the organizer");
+    expect(sent).toHaveLength(1);
+    expect(button("Hide my name")).toBeDefined();
+  });
+
+  it("asks for a fresh No before an older reply can share", async () => {
+    await show(declined({ needsNewReply: true }));
+    await tap("Change");
+    expect(text()).toContain("To share your name with Olive, remove this reply and answer No again.");
+    expect(button("Show my name to the organizer")).toBeUndefined();
+  });
+
+  it("keeps Hide, and offers no new sharing, while names are unavailable", async () => {
+    await show(declined({ available: false, shared: true }), false);
+    await tap("Change");
+    expect(text()).toContain("You chose to show Olive your name. It isn’t shown right now.");
+    await tap("Hide my name");
+    expect(sent[0]?.body.shareNameWith).toBeNull();
+    await tap("Change");
+    expect(button("Show my name to the organizer")).toBeUndefined();
+  });
+
+  it("says nothing about the name to the organizer, or when sharing is not on offer", async () => {
+    await show({ viewerIsOrganizer: true }, true);
+    expect(text()).not.toContain("No saves without your name");
+    act(() => refresh({ ...server, ...{ ownRsvp: { ...meetup.ownRsvp, nameSharing: { ...naming, available: false } } } }));
+    expect(text()).not.toContain("No saves without your name");
   });
 });

@@ -25,7 +25,7 @@ import { MeetupWelcomePanel } from "./meetup-welcome";
 import type { MeetupMessageAction } from "./meetup-welcome";
 import { ReplyControl } from "./reply-control";
 import { MeetupDetailChangeNotice } from "./meetup-change-notice";
-import { DeclineTotals, WhosComing } from "./whos-coming";
+import { DeclineTotals, WhoSaidNo, WhosComing } from "./whos-coming";
 import { meetupAncestors } from "./meetup-ancestors";
 
 type Transition = "confirm" | "cancel";
@@ -299,6 +299,7 @@ export function MeetupDetails({ community, initial, account, messageAction, onMo
           <UsualTimesReminderLine check={answeredRsvps} />
           {onPhone && about}
           <WhosComing meetup={meetup} namesOn={namesOn} />
+          <WhoSaidNo meetup={meetup} />
           <DeclineTotals meetup={meetup} slug={community.slug} />
         </div>
         <div className="stack meetup-more">

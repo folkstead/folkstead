@@ -1,6 +1,8 @@
+import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
-import { chooseZone, createCommunity, fillStart, invite, join, signUp } from "./fixtures.js";
+import { meetupWriteResultSchema } from "../../../libs/contracts/src/meetup.js";
+import { chooseZone, createCommunity, createCommunityWithApi, fillStart, invite, inviteWithApi, join, joinWithApi, signUp } from "./fixtures.js";
 
 const reasonLabel = "The time doesn’t work";
 
@@ -85,6 +87,120 @@ for (const [name, viewport] of [["320px", { width: 320, height: 700 }], ["deskto
       expect(errors).toEqual([]);
     } finally {
       await memberContext.close();
+    }
+  });
+}
+
+for (const width of [320, 390]) {
+  test(`a member names themselves on a No only when they choose, from every reply control at ${width}px`, async ({ page, browser, baseURL }) => {
+    if (!baseURL) throw new Error("Expected an application URL");
+    test.setTimeout(150_000);
+    const viewport = { width, height: 740 };
+    const context = await browser.newContext({ viewport, baseURL });
+    try {
+      await page.setViewportSize(viewport);
+      const member = await context.newPage();
+      const errors: string[] = [];
+      for (const current of [page, member]) current.on("pageerror", (error) => errors.push(error.message));
+      await signUp(page, `name-owner-${width}@example.test`);
+      const community = await createCommunityWithApi(page, `Name Garden ${width}`, "Organizer Olive");
+      const invitation = await inviteWithApi(page, community.id, `name-mae-${width}@example.test`);
+      await signUp(member, `name-mae-${width}@example.test`);
+      await joinWithApi(member, invitation, "Mae in the garden");
+
+      const api = `/api/communities/${community.id}/meetups`;
+      const ids: string[] = [];
+      for (const [index, title] of ["Seed swap", "Garden walk", "Chat supper"].entries()) {
+        const created = await page.request.post(api, {
+          headers: { origin: new URL(page.url()).origin, "idempotency-key": randomUUID() },
+          data: {
+            title, description: "", localStart: `2040-06-0${index + 1}T10:00`, planningZone: "UTC", utcOffsetMinutes: 0,
+            durationMinutes: 60, mode: "in-person", location: "Library",
+          },
+        });
+        expect(created.status()).toBe(201);
+        ids.push(meetupWriteResultSchema.parse(await created.json()).id);
+      }
+      const [seed, walk, supper] = ids;
+      const named = page.getByRole("region", { name: "Who said no", exact: true });
+      const show = member.getByRole("button", { name: "Show my name to the organizer", exact: true });
+      const hide = member.getByRole("button", { name: "Hide my name", exact: true });
+      const shared = member.getByText("Your name is shared with Organizer Olive.", { exact: true });
+      const hint = "No saves without your name. Sharing it is optional.";
+      async function organizerSees(id: string | undefined, names: boolean) {
+        await page.goto(`/c/${community.slug}/meetups/${id}`);
+        await expect(page.getByRole("region", { name: "Who’s coming", exact: true })).toContainText("1 can’t");
+        await expect(named.getByText("Mae in the garden", { exact: true })).toHaveCount(names ? 1 : 0);
+        expect(await overflows(page)).toBe(false);
+      }
+
+      // The Meetup page: No first saves without a name, and a reason never adds one.
+      await member.goto(`/c/${community.slug}/meetups/${seed}`);
+      const reply = member.getByRole("region", { name: "Your reply", exact: true });
+      await expect(reply.getByText(hint, { exact: true })).toBeVisible();
+      await reply.getByRole("button", { name: "No", exact: true }).click();
+      await expect(show).toBeVisible();
+      await expect(reply.getByText("Only Organizer Olive will see your name on this reply. In a small group, reason totals can let someone guess your reason.", { exact: true })).toBeVisible();
+      expect(await overflows(member)).toBe(false);
+      await organizerSees(seed, false);
+      await show.click();
+      await expect(shared.first()).toBeVisible();
+      await expect(hide).toBeVisible();
+      await organizerSees(seed, true);
+      // A reason edit keeps the choice, and Hide takes it back without changing the answer or reason.
+      await reply.getByRole("button", { name: reasonLabel, exact: true }).click();
+      await expect(reply.getByText("Name shared with Organizer Olive.", { exact: true })).toBeVisible();
+      await member.reload();
+      await reply.getByRole("button", { name: "Change", exact: true }).click();
+      const sheet = member.getByRole("dialog", { name: "Change Your Reply", exact: true });
+      await expect(sheet.getByRole("button", { name: reasonLabel, exact: true })).toHaveAttribute("aria-pressed", "true");
+      await sheet.getByRole("button", { name: "Hide my name", exact: true }).click();
+      await expect(show).toBeVisible();
+      await expect(reply.getByText(reasonLabel, { exact: true }).first()).toBeVisible();
+      await organizerSees(seed, false);
+
+      // Removing the reply and answering No again starts unnamed.
+      await member.reload();
+      await reply.getByRole("button", { name: "Change", exact: true }).click();
+      await sheet.getByRole("button", { name: "Show my name to the organizer", exact: true }).click();
+      await expect(hide).toBeVisible();
+      await reply.getByRole("button", { name: "Change", exact: true }).click();
+      await sheet.getByRole("button", { name: "Remove my reply", exact: true }).click();
+      await reply.getByRole("button", { name: "No", exact: true }).click();
+      await expect(show).toBeVisible();
+      await organizerSees(seed, false);
+
+      // Your Week uses the same control.
+      await member.goto("/communities/dashboard");
+      await member.getByRole("button", { name: /^Needs reply/ }).click();
+      const row = member.getByRole("group", { name: `Reply to Garden walk in Name Garden ${width}` });
+      await expect(row.getByText(hint, { exact: true })).toBeVisible();
+      await row.getByRole("button", { name: "No", exact: true }).click();
+      await row.getByRole("button", { name: "Show my name to the organizer", exact: true }).click();
+      await expect(row.getByRole("button", { name: "Hide my name", exact: true })).toBeVisible();
+      expect(await overflows(member)).toBe(false);
+      await organizerSees(walk, true);
+
+      // A shared card in Chat opens the same choice in its sheet, and the card itself names nobody.
+      await page.goto(`/c/${community.slug}/meetups/${supper}`);
+      await page.getByRole("button", { name: "Share in Community Chat", exact: true }).click();
+      await page.getByRole("button", { name: "Send", exact: true }).click();
+      await expect(page.getByRole("link", { name: "Chat supper", exact: true })).toBeVisible();
+      await member.goto(`/c/${community.slug}/chat`);
+      const card = member.locator(".chat-meetup-reply");
+      await expect(card.getByText("No is unnamed unless you share.", { exact: true })).toBeVisible();
+      expect(await overflows(member)).toBe(false);
+      await card.getByRole("button", { name: "No", exact: true }).click();
+      const declined = member.getByRole("dialog", { name: "Can’t Go", exact: true });
+      await declined.getByRole("button", { name: "Show my name to the organizer", exact: true }).click();
+      await expect(declined.getByText("Your name is shared with Organizer Olive.", { exact: true })).toBeVisible();
+      expect(await overflows(member)).toBe(false);
+      await declined.getByRole("button", { name: "Close", exact: true }).click();
+      await expect(card.getByText("Mae in the garden")).toHaveCount(0);
+      await organizerSees(supper, true);
+      expect(errors).toEqual([]);
+    } finally {
+      await context.close();
     }
   });
 }
