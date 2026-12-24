@@ -2,7 +2,7 @@ import { createHash, randomBytes } from "node:crypto";
 import type { BetterAuthPlugin } from "better-auth";
 import { createAuthMiddleware } from "better-auth/api";
 import { setSessionCookie } from "better-auth/cookies";
-import { verifyJWT } from "better-auth/crypto";
+import { symmetricDecrypt, symmetricEncrypt, verifyJWT } from "better-auth/crypto";
 import { and, eq, like, lte } from "drizzle-orm";
 import { z } from "zod";
 import { findActivePlatformAccount } from "#platform/api";
@@ -23,17 +23,32 @@ const cookieName = "signup_continuation";
 // The lifetime of the verification link sent at signup.
 const lifetimeSeconds = 60 * 60;
 
-const signupBody = z.object({ email: z.string(), callbackURL: z.string() });
+const signupBody = z.object({ email: z.string(), password: z.string(), callbackURL: z.string().optional() });
 const signupResult = z.object({ user: z.object({ id: z.string() }) });
 const linkToken = z.object({ token: z.string() });
 // An address-change link carries `updateTo`; only the link for the address given at signup continues it.
 const signupClaims = z.object({ updateTo: z.never().optional() });
-const proofSchema = z.object({ secret: z.string(), password: z.string(), next: z.string().regex(invitationReturn) });
+const proofSchema = z.object({ secret: z.string(), password: z.string(), next: z.string() });
 
 const digest = (value: string) => createHash("sha256").update(value).digest("hex");
 
+// The invitation path carries a bearer token that the database otherwise holds only as a hash, so it is stored sealed
+// under a key only the cookie can rebuild. The prefix keeps that key apart from the secret's stored digest.
+const sealingKey = (secret: string) => "signup-continuation-next:" + secret;
+const sealNext = (secret: string, next: string) => symmetricEncrypt({ key: sealingKey(secret), data: next });
+
+/** The invitation path sealed in a proof whose secret already matched. */
+async function openNext(secret: string, sealed: string) {
+  const next = await symmetricDecrypt({ key: sealingKey(secret), data: sealed });
+  return invitationReturn.test(next) ? next : undefined;
+}
+
+export function purgeSignupContinuations(db: AppDatabase) {
+  db.delete(verification).where(and(like(verification.identifier, recordPrefix + "%"), lte(verification.expiresAt, new Date()))).run();
+}
+
 /** The invitation a signup asked to come back to, from the sign-in callback the sign-up page builds. */
-function invitationFrom(callbackURL: string) {
+function invitationFrom(callbackURL = "") {
   const query = /^\/sign-in\?(.*)$/.exec(callbackURL)?.[1];
   const next = new URLSearchParams(query).get("next");
   return next !== null && invitationReturn.test(next) ? next : undefined;
@@ -43,10 +58,14 @@ export function signupContinuation(db: AppDatabase) {
   // The request in which Better Auth moved an account from unverified to verified, and that account.
   const verifying = new WeakMap<Request, string>();
 
+  function passwordHash(accountId: string) {
+    return db.select({ password: account.password }).from(account)
+      .where(and(eq(account.userId, accountId), eq(account.providerId, "credential"))).get()?.password;
+  }
+
   function passwordDigest(accountId: string) {
-    const found = db.select({ password: account.password }).from(account)
-      .where(and(eq(account.userId, accountId), eq(account.providerId, "credential"))).get();
-    return found?.password ? digest(found.password) : undefined;
+    const hash = passwordHash(accountId);
+    return hash ? digest(hash) : undefined;
   }
 
   const recordFor = (accountId: string) => eq(verification.identifier, recordPrefix + accountId);
@@ -66,30 +85,39 @@ export function signupContinuation(db: AppDatabase) {
     }, { behavior: "immediate" });
   }
 
-  function saveProof(accountId: string, secret: string, next: string) {
+  async function saveProof(accountId: string, secret: string, next: string) {
     const password = passwordDigest(accountId);
     if (!password) return;
+    const sealed = await sealNext(secret, next);
     const now = new Date();
-    db.delete(verification).where(and(like(verification.identifier, recordPrefix + "%"), lte(verification.expiresAt, now))).run();
     db.insert(verification).values({
       id: randomBytes(16).toString("hex"), identifier: recordPrefix + accountId,
-      value: JSON.stringify({ secret: digest(secret), password, next }),
+      value: JSON.stringify({ secret: digest(secret), password, next: sealed }),
       createdAt: now, updatedAt: now, expiresAt: new Date(now.getTime() + lifetimeSeconds * 1_000),
     }).run();
   }
 
-  /** Hands the browser that made an account a new secret for it, keeping its expiry and where it returns to. */
-  function renewProof(email: string, held: string, secret: string) {
+  type HookContext = Parameters<Parameters<typeof createAuthMiddleware>[0]>[0];
+
+  /**
+   * Hands the browser that made an account a new secret for it, keeping its expiry, when it submits the same password
+   * and invitation again. Only a browser holding the record's secret gets as far as the password check.
+   */
+  async function renewProof(ctx: HookContext, submitted: { email: string; password: string; next: string }, held: string, secret: string) {
+    const existing = db.select({ id: user.id }).from(user).where(eq(user.email, submitted.email)).get();
+    const proof = existing && readProof(db, existing.id);
+    if (!existing || proof?.secret !== digest(held)) return;
+    const hash = passwordHash(existing.id);
+    if (!hash || await openNext(held, proof.next) !== submitted.next) return;
+    if (!await ctx.context.password.verify({ hash, password: submitted.password })) return;
+    const sealed = await sealNext(secret, submitted.next);
+    // The record can be used or renewed while the password is checked.
     db.transaction((tx) => {
-      const existing = tx.select({ id: user.id }).from(user).where(eq(user.email, email)).get();
-      const proof = existing && readProof(tx, existing.id);
-      if (!existing || proof?.secret !== digest(held)) return;
-      tx.update(verification).set({ value: JSON.stringify({ ...proof, secret: digest(secret) }), updatedAt: new Date() })
+      if (readProof(tx, existing.id)?.secret !== proof.secret) return;
+      tx.update(verification).set({ value: JSON.stringify({ ...proof, secret: digest(secret), next: sealed }), updatedAt: new Date() })
         .where(recordFor(existing.id)).run();
     }, { behavior: "immediate" });
   }
-
-  type HookContext = Parameters<Parameters<typeof createAuthMiddleware>[0]>[0];
 
   function browserCookie(ctx: HookContext) {
     const { name, attributes } = ctx.context.createAuthCookie(cookieName, { maxAge: lifetimeSeconds, path: "/api/auth" });
@@ -106,25 +134,25 @@ export function signupContinuation(db: AppDatabase) {
     hooks: {
       after: [{
         matcher: (ctx) => ctx.path === "/sign-up/email",
-        handler: createAuthMiddleware((ctx) => {
+        handler: createAuthMiddleware(async (ctx) => {
           const result = signupResult.safeParse(ctx.context.returned);
           const body = signupBody.safeParse(ctx.body);
-          if (!result.success || !body.success) return Promise.resolve();
+          if (!result.success || !body.success) return;
           const cookie = browserCookie(ctx);
           const next = invitationFrom(body.data.callbackURL);
           if (!next) {
             cookie.forget();
-            return Promise.resolve();
+            return;
           }
           // A signup for an address that already has an account returns an invented user. Every invitation signup gets
           // a new cookie of the same shape, so the response says nothing about whether the address was taken.
           const created = db.select({ id: user.id }).from(user).where(eq(user.id, result.data.user.id)).get();
           const secret = randomBytes(32).toString("base64url");
-          if (created) saveProof(created.id, secret, next);
-          // This browser made that account itself and submitted the form again.
-          else if (cookie.held) renewProof(body.data.email.toLowerCase(), cookie.held, secret);
+          if (created) await saveProof(created.id, secret, next);
+          // This browser may have made that account itself and submitted the form again. If not, the new cookie
+          // matches nothing.
+          else if (cookie.held) await renewProof(ctx, { email: body.data.email.toLowerCase(), password: body.data.password, next }, cookie.held, secret);
           cookie.set(secret);
-          return Promise.resolve();
         }),
       }, {
         matcher: (ctx) => ctx.path === "/verify-email",
@@ -138,6 +166,8 @@ export function signupContinuation(db: AppDatabase) {
           const cookie = browserCookie(ctx);
           if (!proof || !cookie.held || proof.secret !== digest(cookie.held)) return;
           cookie.forget();
+          const next = await openNext(cookie.held, proof.next);
+          if (!next) return;
           if (!findActivePlatformAccount(db, accountId) || passwordDigest(accountId) !== proof.password) return;
           // Never replace a session the browser already has.
           const token = await ctx.getSignedCookie(ctx.context.authCookies.sessionToken.name, ctx.context.secret);
@@ -153,7 +183,7 @@ export function signupContinuation(db: AppDatabase) {
             return;
           }
           await setSessionCookie(ctx, { session, user: found });
-          throw ctx.redirect(proof.next);
+          throw ctx.redirect(next);
         }),
       }, {
         // Signing in or out after the signup drops the proof, so an earlier link cannot sign anyone back in.

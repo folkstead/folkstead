@@ -239,9 +239,13 @@ Rules:
   is single use.
 - A recovery, address-change or already used link never signs anyone in, and
   neither does a signup for an address that already has an account.
+- A repeat signup from the same browser keeps the continuation only with the
+  same password and invitation.
+- The continuation never stores an invitation token in the clear. The return path
+  is sealed under the browser’s secret, and expired records are swept hourly.
 - Never replace a session. Signing in or out, or changing the password, ends
   the continuation.
-- Return only to the invitation path the signup gave, stored on the server.
+- Return only to the invitation path the signup gave, held on the server.
   Verification grants no community access, and Join checks eligibility again.
 
 ### Slice 8 · Walk through setup (S1)

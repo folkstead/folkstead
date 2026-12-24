@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { createEmailVerificationToken } from "better-auth/api";
 import { eq, like } from "drizzle-orm";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { generatedInvitationSchema } from "#invitations/contracts";
 import { mailedLink } from "#platform/api-testing";
 import { community, user } from "#platform/api/schema";
@@ -55,10 +55,10 @@ describe("continuing to Join after verification", () => {
   const signInReturn = (next?: string) => next === undefined ? "/sign-in" : "/sign-in?next=" + encodeURIComponent(next);
 
   /** Signs up as a browser holding `cookie`, and returns the continuation cookie it is left with. */
-  async function signUp(email: string, next?: string, cookie?: string) {
+  async function signUp(email: string, next?: string, cookie?: string, chosen = password) {
     const response = await app.request("/api/auth/sign-up/email", {
       ...(cookie ? { cookie } : {}),
-      json: { email, password, name: "Invited person", ageConfirmed: true, callbackURL: signInReturn(next) },
+      json: { email, password: chosen, name: "Invited person", ageConfirmed: true, callbackURL: signInReturn(next) },
     });
     expect(response.status).toBe(200);
     expect(setCookie(response, sessionName)).toBeUndefined();
@@ -79,6 +79,12 @@ describe("continuing to Join after verification", () => {
     if (!found) throw new Error("Expected an account");
     return found.id;
   }
+
+  const recordOf = (email: string) => app.db.select().from(verification)
+    .where(eq(verification.identifier, "signup-continuation:" + accountId(email))).get();
+
+  /** The bearer token in an invitation path, which the database otherwise holds only as a hash. */
+  const tokenIn = (path: string) => required(path.split("/").at(-1));
 
   const sessionsFor = (email: string) => app.db.select().from(session).where(eq(session.userId, accountId(email))).all().length;
 
@@ -217,6 +223,43 @@ describe("continuing to Join after verification", () => {
     expect((await open(link, again)).headers.get("location")).toBe(invitation.path);
   });
 
+  it("never writes the invitation token to the database, at signup or on a repeat", async () => {
+    const { email, invitation, proof } = await invited();
+    expect(JSON.stringify(recordOf(email))).not.toContain(tokenIn(invitation.path));
+    const before = recordOf(email)?.value;
+    await signUp(email, invitation.path, proof);
+    expect(recordOf(email)?.value).not.toBe(before);
+    expect(JSON.stringify(recordOf(email))).not.toContain(tokenIn(invitation.path));
+  });
+
+  // On a shared browser, whoever signed an address up first must not get its owner signed in to their password.
+  it("drops the continuation when a repeat signup brings a different password", async () => {
+    const { email, invitation, proof, link } = await invited();
+    const before = recordOf(email)?.value;
+    const again = required((await signUp(email, invitation.path, proof, "someone-elses-password")).proof);
+    expect(again).not.toBe(proof);
+    expect(recordOf(email)?.value).toBe(before);
+    expectNoSession(await open(link, again), email, invitation.path);
+  });
+
+  it("drops the continuation when a repeat signup asks for a different invitation", async () => {
+    const { email, invitation, proof, link } = await invited();
+    const before = recordOf(email)?.value;
+    const elsewhere = await invite(address());
+    const again = required((await signUp(email, elsewhere.path, proof)).proof);
+    expect(recordOf(email)?.value).toBe(before);
+    expectNoSession(await open(link, again), email, invitation.path);
+  });
+
+  it("forgets the proof on a signup that names no page to return to", async () => {
+    const { proof } = await invited();
+    const response = await app.request("/api/auth/sign-up/email", {
+      cookie: proof, json: { email: address(), password, name: "Another person", ageConfirmed: true },
+    });
+    expect(response.status).toBe(200);
+    expect(setCookie(response, continuationName)).toMatch(/Max-Age=0/);
+  });
+
   it("continues only the latest signup after a wrong address is corrected", async () => {
     const email = address();
     const invitation = await invite(email);
@@ -284,6 +327,31 @@ describe("continuing to Join after verification", () => {
     expect(await stale.json()).toMatchObject({ code: "INVITATION_GUIDELINES_CHANGED" });
     const joined = await app.request("/api" + invitation.path + "/accept", { cookie: signedIn, json: { displayName: "Jamie", guidelinesAccepted: true, guidelines: "Ask before sharing a story." } });
     expect(joined.status).toBe(201);
+  });
+});
+
+describe("expired continuation records", () => {
+  let app: TestApp;
+
+  beforeAll(async () => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    app = await openTestApp();
+  });
+  afterAll(async () => {
+    await app?.close();
+    vi.useRealTimers();
+  });
+
+  it("are removed by the hourly cleanup, leaving live ones", () => {
+    const record = (identifier: string, expiresAt: Date) => ({ id: randomUUID(), identifier, value: "{}", expiresAt, createdAt: new Date(), updatedAt: new Date() });
+    app.db.insert(verification).values([
+      record("signup-continuation:gone", new Date(0)),
+      record("signup-continuation:live", new Date(Date.now() + 60_000)),
+      record("another-purpose:gone", new Date(0)),
+    ]).run();
+    vi.advanceTimersByTime(60 * 60 * 1_000);
+    expect(app.db.select({ identifier: verification.identifier }).from(verification).all().map((row) => row.identifier).sort())
+      .toEqual(["another-purpose:gone", "signup-continuation:live"]);
   });
 });
 
