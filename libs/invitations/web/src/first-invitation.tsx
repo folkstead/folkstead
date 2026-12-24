@@ -76,11 +76,11 @@ export function FirstInvitation({ accountId, community, actions, onAccessDenied 
     const controller = new AbortController();
     api(path, invitationsSchema, { signal: controller.signal, cache: "no-store" }).then((rows) => {
       if (controller.signal.aborted || rows.some((row) => row.id === restored && row.status === "pending")) return;
-      sessionStorage.removeItem(key);
+      clearSetupInvitation(accountId, community.id);
       setGenerated(undefined);
     }, () => undefined);
     return () => controller.abort();
-  }, [key, path, restored]);
+  }, [accountId, community.id, path, restored]);
 
   function create(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();

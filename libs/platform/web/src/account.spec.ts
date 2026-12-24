@@ -1,7 +1,7 @@
 // @vitest-environment-options {"url": "http://localhost"}
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
-import { accountChange, forgetAccount } from "./account";
+import { accountChange, accountScopedStorageKey, forgetAccount } from "./account";
 import { ApiError, api, apiAction } from "./api";
 import { openEventStream } from "./native";
 
@@ -90,5 +90,55 @@ describe("account claim", () => {
     openEventStream("/api/x/events");
     openEventStream("/api/x/events?after=3");
     expect(created).toEqual(["/api/x/events", `/api/x/events?account=${id}`, `/api/x/events?after=3&account=${id}`]);
+  });
+});
+
+describe("account-scoped tab storage", () => {
+  const fetchMock = vi.fn<(path: string, init?: RequestInit) => Promise<Response>>();
+  const answer = (account: string) => Response.json({ ok: true }, { headers: { "x-folkstead-account": account } });
+  const own = accountScopedStorageKey(id, "kept");
+  const other = accountScopedStorageKey("someone-else", "gone");
+  const legacy = 'folkstead:account:setup-invitation:["a","b"]';
+
+  beforeEach(() => {
+    forgetAccount();
+    sessionStorage.clear();
+    fetchMock.mockReset();
+    vi.stubGlobal("fetch", fetchMock);
+  });
+  afterEach(() => { vi.unstubAllGlobals(); });
+
+  it("keeps the answering account's keys and removes another account's and legacy ones", async () => {
+    for (const key of [own, other, legacy, "unrelated"]) sessionStorage.setItem(key, "x");
+    fetchMock.mockResolvedValueOnce(answer(id));
+    await api("/api/one", schema);
+    expect(Object.keys(sessionStorage).sort()).toEqual([own, "unrelated"].sort());
+  });
+
+  it("ignores a response sent before the tab forgot its account", async () => {
+    let arrive: (response: Response) => void = () => {};
+    fetchMock.mockReturnValueOnce(new Promise((resolve) => { arrive = resolve; }));
+    fetchMock.mockImplementation(() => Promise.resolve(answer("someone-else")));
+    const late = api("/api/late", schema);
+    forgetAccount();
+    // It neither pins the earlier account nor touches what the next one stores.
+    sessionStorage.setItem(other, "x");
+    arrive(answer(id));
+    await late;
+    expect(sessionStorage.getItem(other)).toBe("x");
+    await api("/api/next", schema);
+    await api("/api/after", schema);
+    expect(headerSent(fetchMock.mock.calls[1])).toBeNull();
+    expect(headerSent(fetchMock.mock.calls[2])).toBe("someone-else");
+    expect(sessionStorage.getItem(other)).toBe("x");
+  });
+
+  it("removes every account's keys when answers disagree", async () => {
+    fetchMock.mockResolvedValueOnce(answer(id));
+    fetchMock.mockResolvedValueOnce(answer("someone-else"));
+    await api("/api/one", schema);
+    for (const key of [own, other, "unrelated"]) sessionStorage.setItem(key, "x");
+    await api("/api/two", schema);
+    expect(Object.keys(sessionStorage)).toEqual(["unrelated"]);
   });
 });

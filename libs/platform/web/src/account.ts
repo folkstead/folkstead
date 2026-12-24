@@ -1,6 +1,13 @@
 import { accountChangedCode, accountHeader, accountQuery } from "@folkstead/contracts/account";
 
 let account: string | undefined;
+// Counts the times the tab forgot its account, so a late answer to an earlier request changes nothing.
+let generation = 0;
+
+/** Read before a request is sent, and given back with its answer. */
+export function accountGeneration() {
+  return generation;
+}
 
 /** Reloads the tab as whoever is signed in now. Tests spy on this instead of navigating. */
 export const accountChange = { reload: () => { window.location.reload(); } };
@@ -25,18 +32,19 @@ function clearAccountScopedStorage(keepAccountId?: string) {
 }
 
 /**
- * Remembers the first account this tab is told it is acting as; later answers never replace it. Every answer for an
- * account also removes what other accounts left in this tab.
+ * Remembers the first account this tab is told it is acting as; later answers never replace it. An answer for that
+ * account also removes what other accounts left in this tab, and one that disagrees removes every account's.
  */
-export function rememberAccount(response: Response) {
+export function rememberAccount(response: Response, sentIn: number) {
   const answered = response.headers.get(accountHeader) ?? undefined;
-  if (answered === undefined) return;
+  if (answered === undefined || sentIn !== generation) return;
   account ??= answered;
-  clearAccountScopedStorage(answered);
+  clearAccountScopedStorage(answered === account ? account : undefined);
 }
 
 /** Forgets the account when this tab signs out or opens Sign in or Sign up. Never call it on a 401. */
 export function forgetAccount() {
+  generation += 1;
   account = undefined;
   clearAccountScopedStorage();
 }

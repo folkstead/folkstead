@@ -62,7 +62,10 @@ const without = (features: typeof first.features) =>
   features.filter((feature) => !["meetups", "find-a-time", "meetup-feedback", "attendee-names"].includes(feature));
 const storedInvitations = () => Object.keys(sessionStorage).filter((key) => (sessionStorage.getItem(key) ?? "").includes(generated.url));
 
-beforeEach(() => sessionStorage.clear());
+beforeEach(() => {
+  forgetAccount();
+  sessionStorage.clear();
+});
 
 const heading = () => container.querySelector("h1")?.textContent;
 const link = (name: string) => Array.from(container.querySelectorAll("a")).find((item) => item.textContent === name);
