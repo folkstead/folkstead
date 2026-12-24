@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
 import { communitiesSchema } from "../../../libs/contracts/src/community.js";
 import { communitiesOverviewSchema } from "#communities/contracts";
-import { communitySwitcherButton, createCommunity, createCommunityWithApi, expectUnclippedFocusRing, goToYourCommunities, invite, inviteWithApi, join, joinWithApi, openAccountMenu, openCommunitySwitcher, openMore, signIn, signOut, signUp, skipSetup } from "./fixtures.js";
+import { communitySwitcherButton, createCommunity, createCommunityWithApi, expectUnclippedFocusRing, goToYourCommunities, invite, inviteWithApi, join, joinWithApi, openAccountMenu, openCommunitySwitcher, openMore, signIn, signOut, signUp } from "./fixtures.js";
 
 const north = "Switch North";
 const south = "Extraordinarily Long Neighborhood Gardening And Potluck Society";
@@ -391,11 +391,14 @@ test("the second community shows the switching hint at 320 pixels after leaving 
   await signUp(page, "switcher-prompt-owner@example.test");
   await createCommunityWithApi(page, "First Prompt Community", "First owner");
   const second = await createCommunityWithApi(page, "Second Prompt Community", "Second owner");
+  let claims = 0;
+  page.on("request", (request) => { if (request.url().endsWith("/switching-prompt")) claims++; });
   await page.goto(`/c/${second.slug}/setup`);
-  await expect(page.getByRole("heading", { name: "Community Setup", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "You’re all set.", level: 1 })).toBeVisible();
   const hint = page.getByText("You’re now in Second Prompt Community. Switch communities from its name at the top.", { exact: true });
   await expect(hint).toHaveCount(0);
-  await page.getByRole("link", { name: "Go to Home" }).click();
+  expect(claims).toBe(0);
+  await page.getByRole("link", { name: "Go to Home", exact: true }).click();
   await expect(hint).toBeVisible();
   expect(await hint.evaluate((toast) => {
     const bounds = toast.getBoundingClientRect();
@@ -483,11 +486,23 @@ test("a second invitation saves the switching hint until setup ends and shows it
     await member.getByLabel(/Your name here/).fill("Second member");
     await member.getByRole("checkbox", { name: "I agree to these community guidelines." }).check();
     await member.getByRole("button", { name: "Join community" }).click();
-    await expect(member.getByRole("heading", { name: "Community Setup", exact: true })).toBeVisible();
+    await expect(member).toHaveURL(/\/c\/second-invitation-garden\/setup$/);
+    let claims = 0;
+    member.on("request", (request) => { if (request.url().endsWith("/switching-prompt")) claims++; });
     const hint = member.getByText("You’re now in Second Invitation Garden. Switch communities from its name at the top.", { exact: true });
     await expect(hint).toHaveCount(0);
-    await skipSetup(member);
+    // Walk the steps in the app, so the hint has to last from the first step to Home without a reload.
+    for (const title of ["Profile Photo", "Profile Details", "Usual Times", "Notifications"]) {
+      await expect(member.getByRole("heading", { name: title, level: 1 })).toBeVisible();
+      await expect(hint).toHaveCount(0);
+      await member.getByRole("button", { name: "Skip", exact: true }).click();
+    }
+    await expect(member.getByRole("heading", { name: "You’re all set.", level: 1 })).toBeVisible();
+    await expect(hint).toHaveCount(0);
+    expect(claims).toBe(0);
+    await member.getByRole("link", { name: "Go to Home", exact: true }).click();
     await expect(hint).toBeVisible();
+    expect(claims).toBe(1);
     await expect(communitySwitcherButton(member)).toHaveAccessibleName("Second Invitation Garden, switch community");
     const homeUrl = member.url();
     await signOut(member);

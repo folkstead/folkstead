@@ -53,6 +53,21 @@ test("one step at a time, members can save, pause, resume and finish on a phone"
     await expect(member.getByText("Profile photo saved.", { exact: true })).toBeVisible();
     await save.click();
     await expect(heading).toHaveText("Profile Details");
+    let reads = 0;
+    const countReads = (request: { method: () => string; url: () => string }) => {
+      if (request.method() === "GET" && request.url().endsWith(`/api/communities/${community.id}/setup`)) reads++;
+    };
+    member.on("request", countReads);
+    await member.getByRole("button", { name: /^Display name/ }).click();
+    const nameDialog = member.getByRole("dialog", { name: "Display Name" });
+    await nameDialog.getByLabel("Display name").fill("Riley Reed");
+    const renamed = member.waitForResponse((response) => new URL(response.url()).pathname === `/api/communities/${community.slug}`);
+    await nameDialog.getByRole("button", { name: "Save display name", exact: true }).click();
+    expect((await renamed).ok()).toBe(true);
+    await expect(nameDialog).toHaveCount(0);
+    await expect(member.getByRole("button", { name: /^Display name Riley Reed/ })).toBeVisible();
+    expect(reads, "a new name refreshes the community, not setup").toBe(0);
+    member.off("request", countReads);
     const about = member.getByRole("form", { name: "About Me" });
     await about.getByRole("button", { expanded: false }).click();
     await about.getByRole("textbox", { name: "About Me", exact: true }).fill("I like morning walks and good coffee.");
@@ -91,6 +106,7 @@ test("one step at a time, members can save, pause, resume and finish on a phone"
     await member.getByRole("link", { name: "Do this later", exact: true }).click();
     await expect(member).toHaveURL(new RegExp(`/c/${community.slug}/home$`));
     await expect(setupCard(member, "Finish Setup")).toBeVisible();
+    await expect(member.getByText(/Good (?:morning|afternoon|evening), Riley Reed$/)).toBeVisible();
     expect(prompts, "Home asks only for setup while it is open").toEqual([]);
     await setupCard(member, "Finish Setup").getByRole("link", { name: "Finish setup", exact: true }).click();
     await member.reload();
@@ -179,6 +195,47 @@ test("an admin asks a member to repeat setup in one community only", async ({ pa
     await member.getByRole("link", { name: "Go to Home", exact: true }).click();
     await expect(member).toHaveURL(new RegExp(`/c/${asking.slug}/home$`));
     await expect(setupCard(member, "Repeat Setup")).toHaveCount(0);
+  } finally {
+    await memberContext.close();
+  }
+});
+
+test("removing the only new photo leaves setup open", async ({ page: owner, browser }) => {
+  const memberContext = await browser.newContext(phone);
+  try {
+    const email = "removed-photo-member@example.test";
+    await signUp(owner, "removed-photo-owner@example.test");
+    const community = await createCommunityWithApi(owner, "Photo Garden", "Garden owner");
+    const member = await memberContext.newPage();
+    await signUp(member, email);
+    await joinWithApi(member, await inviteWithApi(owner, community.id, email), "Riley");
+    // A new membership in a second community, where the photo is the only step left open.
+    const second = await createCommunityWithApi(owner, "Second Photo Garden", "Garden owner");
+    await member.goto(new URL(await inviteWithApi(owner, second.id, email)).pathname);
+    await member.getByLabel(/Your name here/).fill("Riley");
+    await member.getByRole("checkbox", { name: "I agree to these community guidelines." }).check();
+    await member.getByRole("button", { name: "Join community", exact: true }).click();
+    await expect(member.getByRole("heading", { name: "Profile Photo", level: 1 })).toBeVisible();
+    const path = `/api/communities/${second.id}/setup`;
+    const headers = { origin: new URL(member.url()).origin };
+    for (const step of ["profile-fields", "usual-times", "notifications"]) {
+      expect((await member.request.post(path + "/skip", { headers, data: { step } })).status(), step).toBe(200);
+    }
+    await member.reload();
+    await expect(member.getByRole("heading", { name: "Profile Photo", level: 1 })).toBeVisible();
+    let reads = 0;
+    member.on("request", (request) => { if (request.method() === "GET" && new URL(request.url()).pathname === path) reads++; });
+
+    const image = await sharp({ create: { width: 320, height: 320, channels: 3, background: "#7b9380" } }).png().toBuffer();
+    await member.getByLabel("Choose a profile photo").setInputFiles({ name: "sample.png", mimeType: "image/png", buffer: image });
+    await member.getByRole("dialog", { name: "Profile photo" }).getByRole("button", { name: "Save photo", exact: true }).click();
+    await expect(member.getByText("Profile photo saved.", { exact: true })).toBeVisible();
+    await member.getByRole("button", { name: "Remove photo", exact: true }).click();
+    await expect(member.getByText("Profile photo removed.", { exact: true })).toBeVisible();
+    expect.soft(reads, "a photo change does not read setup, which would record it as finished").toBe(0);
+
+    await member.getByRole("link", { name: "Do this later", exact: true }).click();
+    await expect(setupCard(member, "Finish Setup")).toBeVisible();
   } finally {
     await memberContext.close();
   }

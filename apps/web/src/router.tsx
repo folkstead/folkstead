@@ -409,6 +409,9 @@ const home = createRoute({
 const communitySetup = createRoute({
   getParentRoute: () => community,
   path: "/setup",
+  // Reading setup records it as finished once every step is settled, and a new repeat request restarts the steps. So
+  // only arriving here or invalidating this page reads it again, not a refresh of the community around it.
+  shouldReload: false,
   loader: async ({ context, abortController }) => (await setupPages.load()).loadSetup(context.community.id, abortController.signal),
   component: function CommunitySetup() {
     const { SetupPage } = setupPages.loaded();

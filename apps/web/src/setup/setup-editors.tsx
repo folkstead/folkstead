@@ -57,11 +57,12 @@ function SetupProfile({ community, photo, actions, onAccessDenied }: EditorProps
   return photo ? <>
       <p>Help people in {community.name} recognize you. This photo appears only in this community.</p>
       <editors.ProfilePhotoEditor communityId={community.id} membershipId={details.data.membershipId}
-        displayName={details.data.displayName} photoVersion={details.data.photoVersion}
-        onChanged={() => router.invalidate()} onAccessDenied={() => void onAccessDenied()} />
+        displayName={details.data.displayName} photoVersion={details.data.photoVersion} onAccessDenied={() => void onAccessDenied()} />
       {actions({})}
     </> : <editors.ProfileDateEditor community={community} initial={details.data} onAccessDenied={onAccessDenied}
-      onIdentityChanged={() => router.invalidate()} setupActions={(state) => actions({ ...state, guardChanges: true })} />;
+      // A new name shows in the community around this step. Setup itself must not be read again mid-step.
+      onIdentityChanged={() => router.invalidate({ filter: (match) => match.fullPath === "/c/$slug" })}
+      setupActions={(state) => actions({ ...state, guardChanges: true })} />;
 }
 
 function SetupRecovery({ actions }: EditorProps) {
