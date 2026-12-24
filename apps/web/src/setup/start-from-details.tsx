@@ -164,7 +164,8 @@ export function StartFromDetailsPage({ community, initial }: { community: Commun
           await reconcile(isCurrent);
         } else if (saved) {
           setProblem("Your details were copied, but your photo wasn’t. Try again.");
-        } else if (error instanceof ApiError) {
+        } else if (error instanceof ApiError && error.status <= 500) {
+          // A gateway error (above 500) would say nothing about whether the copy was saved.
           setProblem("We couldn’t copy your details. You’re already in. Your choices are here and nothing else was shared.");
         } else {
           setProblem("We couldn’t confirm the copy. You’re already in and your choices are here. Try again.");
@@ -174,15 +175,17 @@ export function StartFromDetailsPage({ community, initial }: { community: Commun
   }
 
   const startFresh = copied ? "Finish without the photo" : "Start fresh with just my name";
+  // With rows already saved there is nothing to confirm: only the photo is left behind.
+  const skip = () => { if (copied) void proceed(); else setFresh(true); };
   return <div className="account-page wrap-anywhere">
     <PageHeader plain eyebrow={community.name} title="Start from your details" />
-    <div className="stack">
-      <p>You’re in as <strong>{community.membership.displayName}</strong>.{!copied && " Only your name is visible so far."}</p>
+    <div className="stack" data-release-editing={offered || undefined}>
+      <p>You’re in as <strong>{community.membership.displayName}</strong>.{!copied && " Nothing from your details is here yet."}</p>
       {offered ? <>
         <div className="stack-tight">
           <p>Choose what to copy. Changes here apply only to this profile.</p>
           {!warned && <p className="reuse-note">{detailsReuseWarning}</p>}
-          <div><Button type="button" variant="secondary" disabled={pending} onClick={() => setFresh(true)}>{startFresh}</Button></div>
+          <div><Button type="button" variant="secondary" disabled={pending} onClick={skip}>{startFresh}</Button></div>
         </div>
         <div className="panel settings-list">
           <ul className="item-rows details-review">
@@ -226,7 +229,7 @@ export function StartFromDetailsPage({ community, initial }: { community: Commun
         <InlineError>{problem || action.status.message}</InlineError>
         {offered ? <>
           <Button type="button" pending={pending} disabled={!count} onClick={copy}>{problem || action.status.message ? "Try again" : "Copy selected details"}</Button>
-          <Button type="button" variant="quiet" disabled={pending} onClick={() => setFresh(true)}>{startFresh}</Button>
+          <Button type="button" variant="quiet" disabled={pending} onClick={skip}>{startFresh}</Button>
         </> : <Button type="button" disabled={pending} onClick={() => void proceed()}>{copied ? "Continue" : "Continue with just my name"}</Button>}
       </div>
     </div>
