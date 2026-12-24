@@ -3,6 +3,7 @@ import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import sharp from "sharp";
 import { communitySchema } from "../../../libs/contracts/src/community.js";
+import { profileDateSettingsSchema } from "#profile-dates/contracts";
 import { createCommunityWithApi, guidelines, inviteWithApi, signUp } from "./fixtures.js";
 
 const origin = () => ({ origin: new URL(test.info().project.use.baseURL ?? "").origin });
@@ -76,9 +77,8 @@ for (const width of [390, 320]) {
       await expect(page.getByText("4 to copy · 2 visible to members")).toBeVisible();
 
       // The owner changes a field during the review: it is left out and nothing is saved.
-      const settings = await (await owner.request.get(`/api/communities/${room.id}/profile-dates/settings`)).json() as {
-        revision: number; fields: { name: string; helpText: string }[]; layout: object;
-      };
+      const settings = profileDateSettingsSchema.parse(
+        await (await owner.request.get(`/api/communities/${room.id}/profile-dates/settings`)).json());
       expect((await owner.request.put(`/api/communities/${room.id}/profile-dates/settings`, { headers: origin(), data: {
         expectedRevision: settings.revision, layout: settings.layout,
         fields: settings.fields.map((field) => field.name === "Interests" ? { ...field, helpText: "What do you sell?" } : field),

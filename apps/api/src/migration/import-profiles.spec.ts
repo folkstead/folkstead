@@ -104,11 +104,15 @@ async function seedBeforeUpgrade(path: string, jpeg: Buffer) {
   }
 }
 
+/** Every column the old schema already had. */
+function columnsBeforeUpgrade() {
+  const { id, communityId, sectionId, name, helpText, type, format, archived, required, sharing, position } = getTableColumns(profileDateField);
+  return { id, communityId, sectionId, name, helpText, type, format, archived, required, sharing, position };
+}
+
 function priorRows(db: Database, communityId: string) {
-  // Every column the old schema already had.
-  const { defaultKey: _later, ...columns } = getTableColumns(profileDateField);
   return {
-    fields: db.select(columns).from(profileDateField).where(eq(profileDateField.communityId, communityId)).all(),
+    fields: db.select(columnsBeforeUpgrade()).from(profileDateField).where(eq(profileDateField.communityId, communityId)).all(),
     values: storedProfiles(db, communityId),
     grants: db.select().from(profileDateGrant).where(eq(profileDateGrant.communityId, communityId)).all(),
     photos: photos(db, communityId),
