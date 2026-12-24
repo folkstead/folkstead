@@ -1,13 +1,12 @@
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
-import { backLink, createCommunityWithApi, inviteWithApi, joinWithApi, openAccountMenu, signUp, stubBrowserPush } from "./fixtures.js";
+import sharp from "sharp";
+import { createCommunityWithApi, inviteWithApi, joinWithApi, openAccountMenu, signUp, stubBrowserPush } from "./fixtures.js";
 
 const phone = { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true };
 
-const step = (page: Page, title: string) => page.getByRole("region", { name: "Setup steps", exact: true }).getByRole("listitem")
-  .filter({ has: page.getByRole("heading", { name: title, exact: true }) });
 const setupCard = (page: Page, title: "Finish Setup" | "Repeat Setup") => page.getByRole("region", { name: title, exact: true });
-const fitsPhone = async (page: Page) => expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+const fitsScreen = async (page: Page) => expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 
 /** Opens a community's Home and waits until it knows whether setup is open. */
 async function openHome(page: Page, slug: string) {
@@ -16,8 +15,8 @@ async function openHome(page: Page, slug: string) {
   expect((await answered).ok()).toBe(true);
 }
 
-test("a new member sets up their account and a community on a phone, resumes after a reload, and sees one prompt on Home", async ({ page: owner, browser }) => {
-  test.setTimeout(90_000);
+test("one step at a time, members can save, pause, resume and finish on a phone", async ({ page: owner, browser }) => {
+  test.setTimeout(120_000);
   const memberContext = await browser.newContext(phone);
   try {
     const email = "guided-setup-member@example.test";
@@ -31,22 +30,10 @@ test("a new member sets up their account and a community on a phone, resumes aft
     await expect((await openAccountMenu(member)).getByRole("link", { name: "Account Setup", exact: true })).toBeVisible();
     await member.keyboard.press("Escape");
     await member.getByRole("link", { name: "Finish Account Setup", exact: true }).click();
-    await expect(member.getByRole("heading", { name: "Account Setup", exact: true })).toBeVisible();
-    await expect(step(member, "Account Recovery")).toContainText("Done");
-    await expect(step(member, "Notifications")).not.toContainText("Done");
-    await fitsPhone(member);
-
-    // A step opens its own page, whose way back survives a reload.
-    await step(member, "Usual Times").getByRole("link", { name: "Set usual times", exact: true }).click();
     await expect(member.getByRole("heading", { name: "Usual Times", exact: true })).toBeVisible();
+    await expect(member.getByText("Step 1 of 3", { exact: true })).toBeVisible();
     await expect(member.getByRole("region", { name: "When are you available for group meetups?", exact: true }))
       .toHaveAccessibleDescription("Include times you already keep for other groups. These are times you could meet, not a promise to come.");
-    await member.reload();
-    await member.getByRole("button", { name: "Monday evening", exact: true }).click();
-    await member.getByRole("button", { name: "Save times", exact: true }).click();
-    await expect(member.getByText("Usual times saved.", { exact: true })).toBeVisible();
-    await (await backLink(member, "Back to Account Setup")).click();
-    await expect(step(member, "Usual Times")).toContainText("Done");
     await member.getByRole("link", { name: "Do this later", exact: true }).click();
     await expect(member).toHaveURL(/\/communities$/);
 
@@ -55,42 +42,98 @@ test("a new member sets up their account and a community on a phone, resumes aft
     await member.getByRole("checkbox", { name: "I agree to these community guidelines." }).check();
     await member.getByRole("button", { name: "Join community", exact: true }).click();
     await expect(member).toHaveURL(new RegExp(`/c/${community.slug}/setup$`));
-    await expect(member.getByRole("heading", { name: "Community Setup", exact: true })).toBeVisible();
-    // The unfinished account steps are on the same list, each once.
-    for (const title of ["Profile Photo", "Profile Details", "Usual Times", "Notifications", "Account Recovery"]) await expect(step(member, title)).toHaveCount(1);
-    await fitsPhone(member);
-    await step(member, "Profile Photo").getByRole("button", { name: "Skip Profile Photo", exact: true }).click();
-    await expect(step(member, "Profile Photo")).toContainText("Skipped");
-    await member.reload();
-    await expect(step(member, "Profile Photo")).toContainText("Skipped");
-    await expect(step(member, "Usual Times")).toContainText("Done");
+    const heading = member.getByRole("heading", { level: 1 });
+    const save = member.getByRole("button", { name: "Save and continue", exact: true });
+    const skip = member.getByRole("button", { name: "Skip", exact: true });
+    const image = await sharp({ create: { width: 320, height: 320, channels: 3, background: "#7b9380" } }).png().toBuffer();
+    await expect(heading).toHaveText("Profile Photo");
+    await expect(member.getByText("Step 1 of 5", { exact: false })).toBeVisible();
+    await member.getByLabel("Choose a profile photo").setInputFiles({ name: "sample.png", mimeType: "image/png", buffer: image });
+    await member.getByRole("dialog", { name: "Profile photo" }).getByRole("button", { name: "Save photo", exact: true }).click();
+    await expect(member.getByText("Profile photo saved.", { exact: true })).toBeVisible();
+    await save.click();
+    await expect(heading).toHaveText("Profile Details");
+    let reads = 0;
+    const countReads = (request: { method: () => string; url: () => string }) => {
+      if (request.method() === "GET" && request.url().endsWith(`/api/communities/${community.id}/setup`)) reads++;
+    };
+    member.on("request", countReads);
+    await member.getByRole("button", { name: /^Display name/ }).click();
+    const nameDialog = member.getByRole("dialog", { name: "Display Name" });
+    await nameDialog.getByLabel("Display name").fill("Riley Reed");
+    const renamed = member.waitForResponse((response) => new URL(response.url()).pathname === `/api/communities/${community.slug}`);
+    await nameDialog.getByRole("button", { name: "Save display name", exact: true }).click();
+    expect((await renamed).ok()).toBe(true);
+    await expect(nameDialog).toHaveCount(0);
+    await expect(member.getByRole("button", { name: /^Display name Riley Reed/ })).toBeVisible();
+    expect(reads, "a new name refreshes the community, not setup").toBe(0);
+    member.off("request", countReads);
+    const about = member.getByRole("form", { name: "About Me" });
+    await about.getByRole("button", { expanded: false }).click();
+    await about.getByRole("textbox", { name: "About Me", exact: true }).fill("I like morning walks and good coffee.");
+    await about.getByRole("button", { name: "Save draft", exact: true }).click();
+    await expect(about.getByRole("button", { name: /About Me I like morning walks/ })).toBeVisible();
+    await save.click();
+    await expect(heading).toHaveText("Usual Times");
+    await expect(member.getByText("Step 3 of 5", { exact: false })).toBeVisible();
+    for (const width of [390, 320, 1280]) {
+      await member.setViewportSize({ width, height: 844 });
+      await fitsScreen(member);
+      await expect(save).toBeVisible();
+      await expect(skip).toBeVisible();
+    }
+    await member.setViewportSize(phone.viewport);
 
-    await step(member, "Profile Details").getByRole("link", { name: "Edit profile", exact: true }).click();
-    await expect(member.getByRole("heading", { name: "Edit Profile", exact: true })).toBeVisible();
-    await (await backLink(member, "Back to Community Setup")).click();
-    await expect(member.getByRole("heading", { name: "Community Setup", exact: true })).toBeVisible();
+    const slot = member.getByRole("button", { name: "Monday evening", exact: true });
+    await slot.click();
+    await member.route("**/api/account/usual-times", (route) =>
+      route.request().method() === "PUT" ? route.fulfill({ status: 503, json: {} }) : route.continue());
+    await save.click();
+    await expect(member.getByText("We couldn’t save your usual times. Try again.", { exact: true })).toBeVisible();
+    await expect(heading).toHaveText("Usual Times");
+    await expect(slot).toHaveAttribute("aria-pressed", "true");
+    await member.unroute("**/api/account/usual-times");
 
-    await step(member, "Notifications").getByRole("link", { name: "Choose notifications", exact: true }).click();
-    await expect(await backLink(member, "Back to Community Setup")).toHaveAttribute("href", `/c/${community.slug}/setup`);
-    await member.reload();
-    await expect(await backLink(member, "Back to Your Communities")).toHaveAttribute("href", "/communities");
-
+    await member.evaluate(() => localStorage.setItem("synthetic-push-permission", "denied"));
+    await save.click();
+    await expect(heading).toHaveText("Notifications");
+    await expect(member.getByText("Step 4 of 5", { exact: false })).toBeVisible();
+    await expect(member.getByText("Notifications are blocked", { exact: true })).toBeVisible();
     const prompts: string[] = [];
     member.on("request", (request) => {
       if (/\/notifications\/prompt$|\/profile-dates\/me\/required$/.test(request.url())) prompts.push(request.url());
     });
-    await openHome(member, community.slug);
+    await member.getByRole("link", { name: "Do this later", exact: true }).click();
+    await expect(member).toHaveURL(new RegExp(`/c/${community.slug}/home$`));
     await expect(setupCard(member, "Finish Setup")).toBeVisible();
-    await expect(member.getByRole("group", { name: "Turn on notifications" })).toHaveCount(0);
-    await fitsPhone(member);
+    await expect(member.getByText(/Good (?:morning|afternoon|evening), Riley Reed$/)).toBeVisible();
     expect(prompts, "Home asks only for setup while it is open").toEqual([]);
-
     await setupCard(member, "Finish Setup").getByRole("link", { name: "Finish setup", exact: true }).click();
-    await member.getByRole("button", { name: "Skip remaining steps", exact: true }).click();
+    await member.reload();
+    await expect(heading).toHaveText("Notifications");
+    await expect(member.getByText("Step 4 of 5", { exact: false })).toBeVisible();
+    await member.evaluate(() => localStorage.removeItem("synthetic-push-permission"));
+    await member.reload();
+    const directMessages = member.getByRole("switch", { name: "Direct messages", exact: true });
+    await directMessages.click({ timeout: 10_000 });
+    await expect(directMessages).toBeChecked();
+    const quietHours = member.getByRole("switch", { name: "Quiet hours", exact: true });
+    await quietHours.click();
+    await expect(quietHours).toBeChecked();
+    const from = member.getByLabel("From", { exact: true });
+    await from.fill("08:00");
+    await expect(member.getByText(/Choose two different times/)).toBeVisible();
+    await expect(save).toBeDisabled();
+    await expect(skip).toBeEnabled();
+    await from.fill("21:00");
+    await expect(member.getByText("Quiet hours saved.", { exact: true })).toBeVisible();
+    await expect(save).toBeEnabled();
+    await skip.click();
+    await expect(heading).toHaveText("You’re all set.");
+    await expect(member.getByText("Profile Photo", { exact: true })).toBeVisible();
+    await member.getByRole("link", { name: "Go to Home", exact: true }).click();
     await expect(member).toHaveURL(new RegExp(`/c/${community.slug}/home$`));
     await expect(setupCard(member, "Finish Setup")).toHaveCount(0);
-    // The notification prompt was held back, not used up.
-    await expect(member.getByRole("group", { name: "Turn on notifications" })).toBeVisible();
     await member.goto("/communities");
     await expect(member.getByRole("link", { name: "Open Your Week", exact: true })).toBeVisible();
     await expect(member.getByRole("link", { name: "Finish Account Setup", exact: true })).toHaveCount(0);
@@ -130,7 +173,7 @@ test("an admin asks a member to repeat setup in one community only", async ({ pa
     await expect(setupCard(member, "Repeat Setup")).toHaveCount(0);
     await openHome(member, asking.slug);
     await expect(setupCard(member, "Repeat Setup")).toBeVisible();
-    await fitsPhone(member);
+    await fitsScreen(member);
     const dismiss = setupCard(member, "Repeat Setup").getByRole("button", { name: "Dismiss", exact: true });
     await dismiss.focus();
     await dismiss.press("Enter");
@@ -145,13 +188,54 @@ test("an admin asks a member to repeat setup in one community only", async ({ pa
     await setupCard(member, "Repeat Setup").getByRole("link", { name: "Repeat setup", exact: true }).click();
     await expect(member.getByText("An admin asked you to go through setup again.", { exact: false })).toBeVisible();
     for (const title of ["Profile Photo", "Profile Details", "Usual Times", "Notifications"]) {
-      const skip = step(member, title).getByRole("button", { name: "Skip " + title, exact: true });
-      await skip.click();
-      await expect(step(member, title)).toContainText("Skipped");
+      await expect(member.getByRole("heading", { name: title, level: 1 })).toBeVisible();
+      await member.getByRole("button", { name: "Skip", exact: true }).click();
     }
+    await expect(member.getByRole("heading", { name: "You’re all set.", level: 1 })).toBeVisible();
     await member.getByRole("link", { name: "Go to Home", exact: true }).click();
     await expect(member).toHaveURL(new RegExp(`/c/${asking.slug}/home$`));
     await expect(setupCard(member, "Repeat Setup")).toHaveCount(0);
+  } finally {
+    await memberContext.close();
+  }
+});
+
+test("removing the only new photo leaves setup open", async ({ page: owner, browser }) => {
+  const memberContext = await browser.newContext(phone);
+  try {
+    const email = "removed-photo-member@example.test";
+    await signUp(owner, "removed-photo-owner@example.test");
+    const community = await createCommunityWithApi(owner, "Photo Garden", "Garden owner");
+    const member = await memberContext.newPage();
+    await signUp(member, email);
+    await joinWithApi(member, await inviteWithApi(owner, community.id, email), "Riley");
+    // A new membership in a second community, where the photo is the only step left open.
+    const second = await createCommunityWithApi(owner, "Second Photo Garden", "Garden owner");
+    await member.goto(new URL(await inviteWithApi(owner, second.id, email)).pathname);
+    await member.getByLabel(/Your name here/).fill("Riley");
+    await member.getByRole("checkbox", { name: "I agree to these community guidelines." }).check();
+    await member.getByRole("button", { name: "Join community", exact: true }).click();
+    await expect(member.getByRole("heading", { name: "Profile Photo", level: 1 })).toBeVisible();
+    const path = `/api/communities/${second.id}/setup`;
+    const headers = { origin: new URL(member.url()).origin };
+    for (const step of ["profile-fields", "usual-times", "notifications"]) {
+      expect((await member.request.post(path + "/skip", { headers, data: { step } })).status(), step).toBe(200);
+    }
+    await member.reload();
+    await expect(member.getByRole("heading", { name: "Profile Photo", level: 1 })).toBeVisible();
+    let reads = 0;
+    member.on("request", (request) => { if (request.method() === "GET" && new URL(request.url()).pathname === path) reads++; });
+
+    const image = await sharp({ create: { width: 320, height: 320, channels: 3, background: "#7b9380" } }).png().toBuffer();
+    await member.getByLabel("Choose a profile photo").setInputFiles({ name: "sample.png", mimeType: "image/png", buffer: image });
+    await member.getByRole("dialog", { name: "Profile photo" }).getByRole("button", { name: "Save photo", exact: true }).click();
+    await expect(member.getByText("Profile photo saved.", { exact: true })).toBeVisible();
+    await member.getByRole("button", { name: "Remove photo", exact: true }).click();
+    await expect(member.getByText("Profile photo removed.", { exact: true })).toBeVisible();
+    expect.soft(reads, "a photo change does not read setup, which would record it as finished").toBe(0);
+
+    await member.getByRole("link", { name: "Do this later", exact: true }).click();
+    await expect(setupCard(member, "Finish Setup")).toBeVisible();
   } finally {
     await memberContext.close();
   }

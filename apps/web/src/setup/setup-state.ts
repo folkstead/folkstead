@@ -1,5 +1,6 @@
-import { communitySetupSchema } from "@folkstead/contracts/setup";
+import { accountSetupSchema, communitySetupSchema } from "@folkstead/contracts/setup";
 import { api, communityPath } from "#platform/web";
+import { readProgress, setupProgressKey } from "./setup-progress";
 
 declare module "@tanstack/react-router" {
   interface HistoryState {
@@ -13,4 +14,16 @@ export const communitySetupPath = (communityId: string) => communityPath(communi
 
 export function loadCommunitySetup(communityId: string, signal: AbortSignal) {
   return api(communitySetupPath(communityId), communitySetupSchema, { signal, cache: "no-store" });
+}
+
+export function loadAccountSetupState(signal: AbortSignal) {
+  return api(accountSetupPath, accountSetupSchema, { signal, cache: "no-store" });
+}
+
+export async function loadHomeSetup(accountId: string, communityId: string, signal: AbortSignal) {
+  const community = await loadCommunitySetup(communityId, signal);
+  // A paused combined walk-through may have finished its membership steps before its account steps.
+  if (!community.complete || !readProgress(setupProgressKey(accountId, communityId, community)).active) return community;
+  const account = await loadAccountSetupState(signal);
+  return { ...community, complete: account.complete };
 }

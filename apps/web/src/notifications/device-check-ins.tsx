@@ -1,13 +1,14 @@
-import { useId, useState } from "react";
+import { useId, useLayoutEffect, useState } from "react";
 import { checkInTimesSchema } from "@folkstead/contracts/notifications";
 import type { CheckInTimes } from "@folkstead/contracts/notifications";
 import { Button, Field, InlineError } from "@folkstead/ui/controls";
 
-export function DeviceCheckIns({ initial, busy, pending, save }: {
+export function DeviceCheckIns({ initial, busy, pending, save, onDirty }: {
   initial: CheckInTimes | null;
   busy: boolean;
   pending: boolean;
   save: (times: CheckInTimes | null) => void;
+  onDirty?: ((dirty: boolean) => void) | undefined;
 }) {
   const title = useId();
   const help = useId();
@@ -18,6 +19,10 @@ export function DeviceCheckIns({ initial, busy, pending, save }: {
   const times = checkInTimesSchema.safeParse([first, second]);
   const error = on && !times.success ? first === second && first !== "" ? "Choose two different times." : "Enter both times." : undefined;
   const changed = on ? first !== initial?.[0] || second !== initial?.[1] : initial !== null;
+  useLayoutEffect(() => {
+    onDirty?.(changed);
+  }, [changed, onDirty]);
+  useLayoutEffect(() => () => onDirty?.(false), [onDirty]);
 
   return <form className="notification-timing stack-tight" aria-labelledby={title} onSubmit={(event) => {
     event.preventDefault();

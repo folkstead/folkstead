@@ -24,9 +24,12 @@ export const communitySetupSchema = z.object({
   complete: z.boolean(),
   /** An admin of this community asked the member to go through setup again. */
   repeat: z.boolean(),
+  /** Identifies the membership and the current repeat request, when offered by the server. */
+  sequence: z.object({ membershipId: z.uuid(), repeatId: z.uuid().nullable() }).optional(),
   steps: z.array(z.object({ id: communitySetupStepSchema, status: setupStepStatusSchema })),
 });
 export type CommunitySetup = z.infer<typeof communitySetupSchema>;
 
 export const skipAccountSetupStepSchema = z.strictObject({ step: accountSetupStepSchema });
-export const skipCommunitySetupStepSchema = z.strictObject({ step: communitySetupStepSchema });
+export const finishCommunitySetupSchema = z.strictObject({ sequence: communitySetupSchema.shape.sequence });
+export const skipCommunitySetupStepSchema = finishCommunitySetupSchema.extend({ step: communitySetupStepSchema });

@@ -206,10 +206,17 @@ export async function join(page: Page, name: string, displayName: string) {
   await expect(page.locator(".home-greeting").filter({ hasText: ", " + displayName })).toBeVisible();
 }
 
-/** On the setup page that joining opens, skips what is left and lands on Home. */
+/** Finishes setup through the API for journeys whose focus begins after joining. */
 export async function skipSetup(page: Page) {
   await expect(page).toHaveURL(/\/c\/[^/]+\/setup$/);
-  await page.getByRole("button", { name: "Skip remaining steps", exact: true }).click();
+  const slug = new URL(page.url()).pathname.split("/")[2];
+  const communities = communitySchema.array().parse(await (await page.request.get("/api/me/communities")).json());
+  const community = communities.find((item) => item.slug === slug);
+  if (!community) throw new Error("Expected the community that the member just joined");
+  const headers = originHeader();
+  expect((await page.request.post("/api/account/setup/complete", { headers })).status(), "account setup").toBe(200);
+  expect((await page.request.post(`/api/communities/${community.id}/setup/complete`, { headers })).status(), "community setup").toBe(200);
+  await page.goto(`/c/${community.slug}/home`);
   await expect(page).toHaveURL(/\/c\/[^/]+\/home$/);
 }
 

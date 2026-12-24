@@ -248,6 +248,16 @@ it("lets an admin ask one member of one community to repeat setup until they fin
   expect(await communitySetup(cookie, first)).toMatchObject({ complete: true, repeat: false });
 
   expect((await remind(admin.cookie, first, here)).status).toBe(204);
+  const newer = await communitySetup(cookie, first);
+  expect(newer.sequence?.membershipId).toBe(here);
+  expect(newer.sequence?.repeatId).not.toBe(asked.sequence?.repeatId);
+  for (const [endpoint, body] of [
+    ["skip", { step: "profile-basics", sequence: asked.sequence }],
+    ["complete", { sequence: asked.sequence }],
+  ] as const) {
+    expect((await app.request(path(first) + "/setup/" + endpoint, { cookie, json: body })).status).toBe(409);
+  }
+  expect(await communitySetup(cookie, first)).toEqual(newer);
   for (const step of ["profile-basics", "profile-fields", "usual-times"]) expect(await communitySetup(cookie, first, { step })).toMatchObject({ complete: false, repeat: true });
   expect(await communitySetup(cookie, first, { step: "notifications" })).toMatchObject({ complete: true, repeat: false });
   expect(pendingSetup(here)).toEqual([]);

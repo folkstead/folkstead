@@ -340,7 +340,7 @@ const accountSetup = createRoute({
   loader: async ({ abortController }) => (await setupPages.load()).loadAccountSetup(abortController.signal),
   component: function AccountSetup() {
     const { SetupPage } = setupPages.loaded();
-    return <SetupPage key={accountSetup.useRouteContext().session.id} initial={accountSetup.useLoaderData()} />;
+    return <SetupPage accountId={accountSetup.useRouteContext().session.id} initial={accountSetup.useLoaderData()} />;
   },
 });
 
@@ -409,11 +409,14 @@ const home = createRoute({
 const communitySetup = createRoute({
   getParentRoute: () => community,
   path: "/setup",
+  // Reading setup records it as finished once every step is settled, and a new repeat request restarts the steps. So
+  // only arriving here or invalidating this page reads it again, not a refresh of the community around it.
+  shouldReload: false,
   loader: async ({ context, abortController }) => (await setupPages.load()).loadSetup(context.community.id, abortController.signal),
   component: function CommunitySetup() {
     const { SetupPage } = setupPages.loaded();
     const { community: current, session } = communitySetup.useRouteContext();
-    return <SetupPage key={session.id + "/" + current.id} community={current} initial={communitySetup.useLoaderData()} />;
+    return <SetupPage accountId={session.id} community={current} initial={communitySetup.useLoaderData()} />;
   },
 });
 

@@ -330,10 +330,13 @@ main { --main-start: 16px; padding-top: var(--main-start); }
 @import "../../../libs/profile-dates/web/src/profile.css";
 
 /* Guided setup's steps: the status chip sits beside the step's title and wraps under a long one. */
-.setup-steps > li { padding-block: var(--space-4); }
-.setup-steps > li:first-child { padding-top: 0; }
-.setup-steps > li:last-child { padding-bottom: 0; }
-.setup-steps .row { margin-top: var(--space-2); }
+.setup-walk-through { display: grid; gap: var(--space-4); }
+.setup-progress p { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--space-1) var(--space-3); }
+.setup-community { overflow-wrap: anywhere; }
+.setup-progress progress { width: 100%; height: var(--space-2); accent-color: var(--primary); }
+.setup-editor { margin: 0; padding: 0; border: 0; min-inline-size: 0; }
+.setup-actions .row { flex-wrap: wrap; }
+.setup-summary > li { padding-block: var(--space-2); }
 /* A step title names the step; the button under it is the link. */
 .setup-step-title { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-1) var(--space-3); }
 
