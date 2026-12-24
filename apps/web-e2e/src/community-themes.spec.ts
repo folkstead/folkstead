@@ -57,7 +57,7 @@ test("creation keeps the current action visible and accepts the default theme", 
   await next.click();
   await expect(guidelines).toHaveValue(draft);
   await create.click();
-  await expect(page.getByRole("heading", { name: "Members & Invitations", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Default Theme Room is ready.", exact: true })).toBeVisible();
   await expect(page.locator(".community-view")).toHaveAttribute("data-theme", "grove");
 });
 

@@ -12,13 +12,16 @@ export function invitationTextHandoff(phone: boolean): TextHandoff {
   });
 }
 
-export function InvitationHandoff({ message, expiresAt, handoff, disabled, dismiss, setNotice }: {
+export function InvitationHandoff({ message, expiresAt, handoff, disabled, dismiss, setNotice, heading: Heading = "h3" }: {
   message: string;
   expiresAt: string;
   handoff: TextHandoff;
   disabled: boolean;
-  dismiss: () => void;
+  /** Left out where the link stays until the member moves on. */
+  dismiss?: () => void;
   setNotice: (notice: string) => void;
+  /** Right under a page title it is a second-level heading. */
+  heading?: "h2" | "h3";
 }) {
   const [expired, setExpired] = useState(false);
   const [opening, setOpening] = useState(false);
@@ -84,7 +87,7 @@ export function InvitationHandoff({ message, expiresAt, handoff, disabled, dismi
   if (expired || Date.parse(expiresAt) <= Date.now()) return <p>This invitation has expired.</p>;
 
   return <section className="form-stack" aria-label="Invitation message">
-    <h3>Invitation Message</h3>
+    <Heading tabIndex={-1}>Invitation Message</Heading>
     <div className="stack-tight">
       <p><strong>{handedOff ? "Folkstead didn’t send this one." : handoff
         ? "Not sent yet. Text it to them yourself." : "Not sent yet. Copy it and send it yourself."}</strong></p>
@@ -97,7 +100,7 @@ export function InvitationHandoff({ message, expiresAt, handoff, disabled, dismi
       {handoff && <Button ref={textButton} type="button" aria-disabled={textUnavailable || undefined}
         onClick={(event) => void text(event.currentTarget)}>Text invitation</Button>}
       <Button type="button" variant={handoff ? "secondary" : "primary"} disabled={disabled} onClick={() => void copy()}>Copy invitation</Button>
-      <Button type="button" variant="quiet" onClick={dismiss}>Dismiss</Button>
+      {dismiss && <Button type="button" variant="quiet" onClick={dismiss}>Dismiss</Button>}
     </div>
     {shareFailed && <div className="stack-tight">
       <InlineError>We couldn’t open sharing. Try again or copy the invitation.</InlineError>

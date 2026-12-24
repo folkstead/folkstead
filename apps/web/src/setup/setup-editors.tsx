@@ -1,8 +1,10 @@
 import { useRouter } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import type { Community } from "@folkstead/contracts/community";
-import type { SetupStepId } from "@folkstead/contracts/setup";
 import { Button, InlineError, Spinner } from "@folkstead/ui/controls";
+import { FirstInvitation } from "#invitations/web";
+import { PlanFirstMeetup } from "./plan-first-meetup";
+import type { WalkStepId } from "./setup-progress";
 import { useLoad } from "#platform/web";
 import { profilePages } from "#profile-dates/web/shell";
 import { usualTimesPages } from "#usual-times/web/shell";
@@ -17,6 +19,10 @@ export interface EditorActions {
   submit?: boolean;
   guardChanges?: boolean;
   requiredProfileFields?: boolean;
+  /** Replaces "Save and continue" while the step's own action comes first. */
+  primary?: ReactNode;
+  /** The step's work is confirmed: only Continue is left, quieter when the step has its own main action. */
+  ready?: "primary" | "secondary";
 }
 
 interface EditorProps {
@@ -78,7 +84,11 @@ function SetupRecovery({ actions }: EditorProps) {
   </>;
 }
 
-export function SetupEditor({ step, community, ...props }: EditorProps & { step: SetupStepId; community: Community | null }) {
+export function SetupEditor({ step, accountId, community, ...props }: EditorProps & { step: WalkStepId; accountId: string; community: Community | null }) {
+  if (step === "invite") return community && <FirstInvitation accountId={accountId} community={community} actions={props.actions}
+    onAccessDenied={props.onAccessDenied} />;
+  if (step === "plan") return community && <PlanFirstMeetup community={community} actions={props.actions}
+    onAccessDenied={props.onAccessDenied} />;
   if (step === "usual-times") return <SetupTimes {...props} />;
   if (step === "recovery") return <SetupRecovery {...props} />;
   if (step === "notifications") return <NotificationSettings setup={{

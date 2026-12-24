@@ -2,7 +2,7 @@ import { useContext, useEffect, useState } from "react";
 import { z } from "zod";
 import { demoPersonas } from "@folkstead/contracts/demo";
 import { Button, Field, InlineError, PageHeader } from "@folkstead/ui/controls";
-import { api, apiAction, flushSession, NoticeContext, useAction } from "#platform/web";
+import { api, apiAction, flushSession, forgetAccount, NoticeContext, useAction } from "#platform/web";
 import { hostedBuild } from "../hosted-demo";
 
 
@@ -34,6 +34,7 @@ export function DevDemoPage() {
       await apiAction("/api/dev/demo/enter/" + persona, { method: "POST" });
       // The native app saves the new session cookie to disk before the page reloads.
       await flushSession();
+      forgetAccount();
       // Reload clears all client state belonging to the previous demo session. Like any sign-in without a destination, it is a launch.
       window.location.assign("/");
     });

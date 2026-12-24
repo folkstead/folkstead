@@ -19,6 +19,13 @@ const detailsSchema = createCommunitySchema.pick({ name: true, purpose: true, di
 const steps = ["details", "appearance", "guidelines"] as const;
 type Step = typeof steps[number];
 type TextField = "name" | "purpose" | "displayName" | "guidelines";
+
+declare module "@tanstack/react-router" {
+  interface HistoryState {
+    /** The community this visit to setup follows creating, so setup offers its owner the next steps. */
+    createdCommunity?: string;
+  }
+}
 const stepFields = {
   details: ["name", "purpose", "displayName"],
   appearance: ["logo", "theme"],
@@ -101,7 +108,7 @@ export function CreateCommunityPage({ onCreated }: { onCreated: () => void }) {
 
   async function finish(community: Community) {
     onCreated();
-    await navigate({ to: "/c/$slug/invitations", params: { slug: community.slug } });
+    await navigate({ to: "/c/$slug/setup", params: { slug: community.slug }, state: { createdCommunity: community.id } });
   }
 
   function submit(event: FormEvent<HTMLFormElement>) {
@@ -184,7 +191,7 @@ export function CreateCommunityPage({ onCreated }: { onCreated: () => void }) {
           <form ref={form} noValidate className="form-stack min-w-0 wrap-anywhere" aria-busy={pending} data-release-editing={editing || pending || undefined} onSubmit={submit}>
             {step === "details" && <>
               <Field label="Community name (required)" error={fieldError("name")} controlProps={{ id: "create-name", name: "name", value: data.name.get(), onChange: (event) => edit("name", event.target.value), required: true, maxLength: 70 }} />
-              <Field as="textarea" label="What brings you together? (required)" error={fieldError("purpose")} controlProps={{ name: "purpose", value: data.purpose.get(), onChange: (event) => edit("purpose", event.target.value), required: true, maxLength: 300 }} />
+              <Field as="textarea" label="What brings you together? (required)" hint="You can set up a regular meetup next." error={fieldError("purpose")} controlProps={{ name: "purpose", value: data.purpose.get(), onChange: (event) => edit("purpose", event.target.value), required: true, maxLength: 300 }} />
               <Field label="Your name in this community (required)" hint="This name belongs to this community. Your other profiles stay separate."
                 error={fieldError("displayName")} controlProps={{ name: "displayName", value: data.displayName.get(), onChange: (event) => edit("displayName", event.target.value), required: true, maxLength: 60 }} />
             </>}
