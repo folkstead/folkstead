@@ -11,7 +11,6 @@ import { Icon } from "@folkstead/ui/icons";
 import { usePhone } from "@folkstead/ui/media-query";
 import type { PageAction, PageAncestor } from "@folkstead/ui/page-title";
 import { api, ApiError, communityPath, formatFullTime, formatNearDay, localZone, NoticeContext, openEventStream, useNow } from "#platform/web";
-import { ChatActionsHint } from "./chat-message";
 import { clientLink, feedUrl } from "./chat-links";
 import { ChatCommunityScope, chatAttachment, chatOutbound, chatReply, chatScopeGeneration, isActiveChatCommunity, MessageText, photoRefusal, releaseAttachment, saveChatAttachment, saveChatDraft, saveChatOutbound, subscribeChatAttempt } from "#messaging/web";
 import { ChatRail, NewMessageLink, shownCount } from "./chat-rail";
@@ -334,7 +333,6 @@ function ScopedChatThread({ community, source, initial, contextMessageId, naviga
           <ChevronIcon />{unreadAhead > 0 && <UnreadCount>{shownCount(unreadAhead)}</UnreadCount>}
         </Button>}
         </div>
-        <ChatActionsHint messages={shown.some((message) => !message.notice)} />
         {!canPost && !contextMessageId && source.composerNotice}
         {canPost && !contextMessageId && <ChatComposer composer={composer} community={community} source={source} replySource={replySource} outbound={outbound} navigate={navigate} onSubmit={send} onCreatePoll={createPoll} />}
       </div>

@@ -3,7 +3,7 @@ import { expect, it, vi } from "vitest";
 import { currentTimeZoneName } from "@folkstead/contracts/community";
 import { container, visit, interact, element, write, submit, button, first, second, mockApi } from "../journey-harness";
 
-async function fillCreation() {
+async function fillDetailsAndChooseTheme() {
   await interact(() => {
     write("[name=name]", first.name);
     write("[name=purpose]", first.purpose);
@@ -15,7 +15,16 @@ async function fillCreation() {
   clay.focus();
   await interact(() => clay.click());
   expect(clay.checked).toBe(true);
+}
+
+async function fillGuidelines() {
+  await interact(() => button("Continue")?.click());
   await interact(() => write("[name=guidelines]", first.guidelines));
+}
+
+async function fillCreation() {
+  await fillDetailsAndChooseTheme();
+  await fillGuidelines();
 }
 
 it("offers the guided create flow from an empty communities list", async () => {
@@ -164,9 +173,27 @@ it("explains the first-run state with the one Create a community action beside i
 it("reports a blank community name in plain words", async () => {
   mockApi(() => new Response(null, { status: 404 }));
   await visit("/communities/new");
-  await interact(submit);
+  await interact(() => button("Continue")?.click());
   expect(container.querySelector("#create-name-error")?.textContent).toBe("Enter a community name.");
   expect(container.querySelector("#create-name-error")?.textContent).not.toMatch(/too small|expected/i);
+  expect(document.activeElement).toBe(element("#create-name", HTMLInputElement));
+  expect(container.querySelector('[role="status"]')?.textContent).toBe("3 fields need attention");
+});
+
+it("offers editable suggested guidelines without replacing a draft", async () => {
+  mockApi(() => new Response(null, { status: 404 }));
+  await visit("/communities/new");
+  await fillDetailsAndChooseTheme();
+  await interact(() => button("Continue")?.click());
+  const guidelines = element("[name=guidelines]", HTMLTextAreaElement);
+  await interact(() => button("Start from suggested guidelines")?.click());
+  expect(guidelines.value).not.toBe("");
+  expect(document.activeElement).toBe(guidelines);
+  await interact(() => write("[name=guidelines]", first.guidelines));
+  expect(button("Start from suggested guidelines")?.disabled).toBe(true);
+  await interact(() => button("Back")?.click());
+  await interact(() => button("Continue")?.click());
+  expect(element("[name=guidelines]", HTMLTextAreaElement).value).toBe(first.guidelines);
 });
 
 it("keeps a creation draft and blocks duplicate submissions while a request is pending", async () => {
@@ -192,9 +219,11 @@ it("keeps a creation draft and blocks duplicate submissions while a request is p
   expect(element("[name=name]", HTMLInputElement).value).toBe(first.name);
   expect(element("[name=name]", HTMLInputElement).getAttribute("aria-invalid")).toBe("true");
   expect(container.querySelector("#create-name-error")?.textContent).toBe("Choose a different name.");
+  expect(document.activeElement).toBe(element("#create-name", HTMLInputElement));
+  await interact(() => button("Continue")?.click());
+  expect(element('input[value="clay"]', HTMLInputElement).checked).toBe(true);
   await interact(() => button("Continue")?.click());
   expect(element("[name=guidelines]", HTMLTextAreaElement).value).toBe(first.guidelines);
-  expect(element('input[value="clay"]', HTMLInputElement).checked).toBe(true);
 });
 
 it("creates a community under the current name of the device time zone", async () => {
@@ -231,13 +260,14 @@ it("retries a failed logo separately from creating the community", async () => {
     return Response.json([]);
   });
   await visit("/communities/new");
-  await fillCreation();
+  await fillDetailsAndChooseTheme();
   const logo = element('input[type="file"]', HTMLInputElement);
   const file = new File(["image"], "logo.png", { type: "image/png" });
   Object.defineProperty(logo, "files", { value: [file] });
   vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:test-logo");
   vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => undefined);
   await interact(() => logo.dispatchEvent(new Event("change", { bubbles: true })));
+  await fillGuidelines();
   await interact(submit);
   expect(container.querySelector('[role="alert"]')?.textContent ?? "").toMatch(/couldn't upload/i);
   await interact(() => button("Retry logo upload")?.click());

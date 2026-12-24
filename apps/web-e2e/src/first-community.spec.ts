@@ -84,7 +84,7 @@ test("a verified owner invites a member who joins and persists a conversation", 
     await enlargedHeader.evaluate((style) => { if (style instanceof Element) style.remove(); });
     const createLink = page.getByRole("link", { name: "Create a community", exact: true });
     expect(await createLink.evaluate((element) => getComputedStyle(element).textDecorationLine), "buttons rendered as links are not underlined").toBe("none");
-    await createCommunity(page, community, "Alex", { logo: true, retryCreation: true });
+    await createCommunity(page, community, "Alex", { logo: true, retryCreation: true, retryLogo: true });
     const created = await page.request.get("/api/me/communities");
     expect(communitiesSchema.parse(await created.json()).filter(({ name }) => name === community)).toHaveLength(1);
     const invitation = await invite(page, memberEmail);
