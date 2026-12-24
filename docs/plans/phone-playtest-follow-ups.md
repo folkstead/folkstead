@@ -589,90 +589,30 @@ Rules:
 
 ### Slice 22 · Choose whether to share a name on a No reply (M2, G1)
 
-- **Status:** in progress
+- **Status:** merged in #483
 - **Depends on:** Slice 12
 - **Parity:** M6
 - **Merge:** on green
 
-Picked for a build by the user on 2026-12-20.
+A No still saves with one tap and unnamed. Where a community shows attendee
+names, the member can then choose **Show my name to the organizer** and later
+**Hide my name**, on the Meetup, in Your Week and on shared Chat cards. The
+organizer sees those names in a separate **Who Said No** list.
 
-**Decision G1 · Dec 20, 2026.** The user chose “Let each member opt in
-to showing their name on a No reply.”
+Rules:
 
-**Outcome** A member can tell the organizer alone that they cannot come.
-A No reply starts unnamed. Unanswered invitations stay unnamed.
-
-**Changes for members** Keep Slice 12’s one-tap No. Before answering,
-explain that No saves without a name and sharing is optional. After saving
-No, offer **Show my name to the organizer** alongside the optional reasons
-and in **Change** for eligible No replies. Explain in Change when someone
-needs to remove an older reply and answer again before they can share.
-The organizer cannot share a name with themselves. Identify the organizer by
-the name they use in the community. Explain
-that only this organizer will see the member’s name on this reply and
-that reason totals can let someone guess a reason in a small group. Keep
-this warning beside the reasons while the member is sharing their name.
-
-Sharing takes a separate, explicit action. Show the saved choice and
-offer **Hide my name** without changing the answer or reason. Skipping,
-closing the sheet or choosing a reason never grants consent. Use the same
-reply control on the Meetup, in Your Week and on shared Chat cards.
-
-On the Meetup detail page, show the organizer a separate **Who Said No**
-list of volunteered community names only. Keep the existing counts and
-Yes and Maybe list. Give no name access by owner or admin role. Keep
-names out of shared cards, Chat notices, alerts and broadcasts. Keep
-reason totals separate, available only to the organizer and owners, with
-no member identifiers or links to names. Slice 16’s suggestions and their
-consent remain independent in both directions.
-
-**Privacy and saving** The profile setting **Show my name on Meetups
-I’m attending** continues to govern Yes and Maybe. Neither setting it
-nor clearing it changes a No reply’s separate choice. With Attendee Names
-off, suppress all No names and new sharing. Keep withdrawal available
-while replies are open. Re-enabling the switch can show only an existing,
-unwithdrawn choice for the same reply and organizer.
-
-Store affirmative consent on the current No reply, scoped to the
-community, responding membership, Meetup date, proposal revision and
-organizer membership. Record whether the choice was available when the No was first saved.
-Reject sharing on legacy replies without that record. Writes from older
-clients that omit the choice clear any consent, including reason edits.
-Keep legacy replies unnamed. A member can remove a legacy No and submit a
-new No to make a fresh choice. A current client can preserve the saved choice when editing only a reason. Changing away from No or removing the reply
-clears it. A later No starts unnamed. Never carry consent to a new
-proposal, another series date or a replacement organizer.
-
-Check the proposal revision, expected RSVP version and intended organizer
-on save. Include the choice in retry and read-back checks. A stale or
-replayed request cannot restore withdrawn consent. Recheck Meetups,
-Attendee Names, active memberships and organizer identity on the server.
-Use private feedback’s visibility check for both block directions. A
-block or lost access hides names and prevents new sharing without
-preventing an otherwise eligible member from declining anonymously or
-withdrawing consent. Stop showing names when replies close or the Meetup
-is cancelled. Preserve ordinary RSVP eligibility, including series hosts.
-
-In the behavior PR, update [Meetups and Chat](meetups-and-chat.md),
-[Meetup follow-ups](meetup-follow-ups.md), the [M6 parity row](virtue-crew-parity.md),
-Help and the public Privacy Policy to describe the separate choice and
-its limits. Follow the existing review rules for public policy wording.
-
-**Verify** Extend `attendance-privacy`, `meetup-reply`,
-`communities-dashboard` and `meetup-decline-reasons`, with focused API
-and reply-control tests. At 390px and 320px, decline, skip, share, edit
-a reason, hide, remove and reply again from each entry point. Compare
-saved state and server responses for the author, organizer, non-organizing
-owner, admin and ordinary member. Only the organizer gets volunteered
-names. Counts stay correct and no reason is linked to a name.
-
-Check existing and older-client replies, unanswered invitations, both
-profile setting values, switches off and back on, blocks in either
-direction, inactive memberships, wrong community, organizer mismatch,
-series dates, rescheduling, cancellation and closing time. Retry after
-a failed read and race a stale save against withdrawal. Confirm Yes and
-Maybe sharing, attendance notices and independent suggestions keep their
-existing rules.
+- Sharing is a separate, explicit choice for one reply and one organizer.
+  Saving No, skipping, closing the sheet and choosing a reason never grant it,
+  and neither do older replies or older clients.
+- Changing or removing the answer, a new proposal revision, or removing the
+  member or organizer ends the choice. A block in either direction, closed
+  replies or cancellation hide the name.
+- Owner and admin roles give no access to names. Keep them out of shared cards,
+  Chat notices, alerts and broadcasts, and apart from decline-reason totals and
+  date suggestions.
+- With Attendee Names off, show no No names and accept no new sharing, but keep
+  withdrawal available while replies are open. The attendee-name profile
+  setting does not change this choice.
 
 ### Slice 23 · Decide what later account edits do (P4, G2)
 
