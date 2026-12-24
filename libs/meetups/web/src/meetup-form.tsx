@@ -157,7 +157,7 @@ export function MeetupForm({ community, latest, source, idea, refresh, refreshin
   const disabled = !canEdit || !!saved || pending;
   const unsaved = !saved && (pending || endChanged || standing || scheduleChanged(draft, base.draft) || arrivalNoteChanged(draft, base.draft) || draft.title !== base.draft.title || draft.description !== base.draft.description);
   const localStart = joinStart(draft);
-  const monthlyPositions = z.iso.date().safeParse(draft.date).success ? meetupMonthlyPositions(draft.date) : [];
+  const monthlyPositions = meetupMonthlyPositions(draft.date);
   const monthlyPosition = monthlyLast && monthlyPositions.includes(-1) ? -1 : monthlyPositions[0];
   const weekday = new Date(draft.date + "T00:00Z").getUTCDay();
   const monthlyLabel = monthlyPosition === undefined ? repeatLabels.monthly : monthlyRuleLabel(weekday, monthlyPosition);

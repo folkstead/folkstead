@@ -75,7 +75,9 @@ export const meetupSeriesFrequencySchema = z.enum(["daily", "weekly", "monthly"]
 export const meetupMonthlyPositionSchema = z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4), z.literal(-1)]);
 /** The positions a monthly rule can take from this local date. A fifth weekday can only be the last. */
 export function meetupMonthlyPositions(localStart: string): MeetupMonthlyPosition[] {
-  const date = new Date(localStart.slice(0, 10) + "T00:00Z");
+  const day = localStart.slice(0, 10);
+  if (!z.iso.date().safeParse(day).success) return [];
+  const date = new Date(day + "T00:00Z");
   const month = date.getUTCMonth();
   const numbered = meetupMonthlyPositionSchema.safeParse(Math.ceil(date.getUTCDate() / 7));
   date.setUTCDate(date.getUTCDate() + 7);

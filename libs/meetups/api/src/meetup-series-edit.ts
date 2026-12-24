@@ -128,6 +128,8 @@ function rulesWithEdit(schedule: Schedule, selectedOrdinal: number, selectedRule
   }
 
   const changedRanges = new Set<number>();
+  // Whether any replaced monthly rule, including a later split, took another weekday or position.
+  let patternReplaced = false;
   const rules = schedule.rules.flatMap((rule, index) => {
     const before = Math.min(schedule.rules[index + 1]?.fromOrdinal ?? Infinity, schedule.stopBeforeOrdinal ?? Infinity);
     // Keep nominally elapsed dates in their original rule even when a later ordinal was moved across them.
@@ -143,11 +145,13 @@ function rulesWithEdit(schedule: Schedule, selectedOrdinal: number, selectedRule
       invalid("localStart", "Choose future times for all affected meetups.");
     }
     changedRanges.add(boundary);
+    if (rule.frequency === "monthly") {
+      patternReplaced ||= next.monthlyWeekday !== rule.monthlyWeekday || next.monthlyPosition !== rule.monthlyPosition;
+    }
     return boundary === rule.fromOrdinal ? [next] : [rule, next];
   });
   // Only a new weekday or position is worth naming in the review.
-  const monthlyRule = monthly && changedRanges.size && (monthly.monthlyWeekday !== selectedRule.monthlyWeekday
-    || monthly.monthlyPosition !== selectedRule.monthlyPosition) && monthly.monthlyWeekday != null && monthly.monthlyPosition !== undefined
+  const monthlyRule = patternReplaced && monthly?.monthlyWeekday != null && monthly.monthlyPosition !== undefined
     ? { weekday: monthly.monthlyWeekday, position: meetupMonthlyPositionSchema.parse(monthly.monthlyPosition) } : undefined;
   return { rules, change, changedRanges, monthlyRule };
 }

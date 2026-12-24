@@ -744,3 +744,18 @@ it("names the new monthly rule when following dates move to another day", () => 
   expect(review({ title: "New title" }).monthlyRule).toBeUndefined();
   expect(review({ localStart: "2031-01-16T08:37" }).monthlyRule).toBeUndefined();
 });
+
+it("names the monthly rule when the change replaces a later rule that differs", () => {
+  const { seriesId, input } = createSeries(new Date("2031-01-16T09:13Z"));
+  const scope = eq(meetupSeriesRule.seriesId, seriesId);
+  app.db.update(meetupSeriesRule).set({ frequency: "monthly", monthlyWeekday: 4, monthlyPosition: 3 }).where(scope).run();
+  const original = app.db.select().from(meetupSeriesRule).where(scope).get();
+  const first = app.db.select().from(meetup).where(eq(meetup.seriesId, seriesId)).get();
+  if (!original || !first) throw new Error("Expected the first date and its rule");
+  // A later split repeats on the second Tuesday.
+  app.db.insert(meetupSeriesRule).values({ ...original, fromOrdinal: 1, localStart: "2031-02-11T09:13", monthlyWeekday: 2, monthlyPosition: 2 }).run();
+  // The next third Thursday keeps the selected rule, and still replaces the Tuesdays.
+  const review = app.meetups().seriesEditPreview(account("owner").id, communityId, first.id,
+    { scope: "future", edit: { ...input, localStart: "2031-02-20T09:13", expectedVersion: 1 } });
+  expect(review.monthlyRule).toEqual({ weekday: 4, position: 3 });
+});
