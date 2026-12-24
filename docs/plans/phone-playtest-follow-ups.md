@@ -390,27 +390,24 @@ Rules:
 
 ### Slice 14 · Project monthly dates safely (M4)
 
-- **Status:** in progress
+- **Status:** merged in #466
 - **Parity:** M9
-- **Merge:** after testing
+- **Merge:** on green
 
-Picked for a build from merged Plan PR https://github.com/folkstead/folkstead/pull/452 (8e71ee25700ca61934ab89ef47e9a7ca6ee45f87) on 2026-12-21.
+The Meetup engine projects monthly weekdays and applies calendar changes to
+following dates. Daily and weekly schedules keep their original dates and
+precision. Monthly proposals remain in Slice 15.
 
-**Outcome** The series engine can compute monthly dates without changing
-existing schedules or enabling new proposals yet (Decision 3).
+Rules:
 
-Extend the Drizzle rule constraint in `libs/meetups/api` and migrate existing
-rows unchanged. Store monthly weekday and position (first through fourth or
-last) with each monthly rule. Replace fixed-interval assumptions in
-`meetup-series.ts`, lookup, rollover and following-date edits with calendar
-math in the planning zone. Keep stable ordinals, inclusive end dates, clock
-rules, saved exceptions, cancellations and the eight-week browse window.
-Do not reinterpret legacy imports.
-
-**Verify** Migrate daily and weekly fixtures and compare projections. In
-`meetup-series.spec.ts` and persistence tests advance the clock through a
-year of third and last Thursdays, including five-Thursday months, leap day,
-clock changes, skipped dates, exact lookup and concurrent materialization.
+- A monthly rule stores the weekday (Sunday is 0) and position (1 through 4
+  or -1 for last). Daily and weekly rules leave both fields empty.
+- Count one ordinal per calendar month in the planning zone. A fourth weekday
+  and the last weekday can differ. Preserve the chosen pattern across shorter
+  months, clock changes and edits to unrelated fields.
+- Keep the eight-week browse window, inclusive local end date and existing
+  clock rules. Saved dates and cancellations reserve their ordinals. Exact
+  lookup and rollover can reach dates beyond the window.
 
 ### Slice 15 · Review and create a monthly series (M4)
 

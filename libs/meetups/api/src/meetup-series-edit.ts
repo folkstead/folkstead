@@ -19,7 +19,7 @@ type ProjectedDate = ReturnType<typeof projectedMeetupSeriesDates>[number];
 type SeriesDate = SavedDate | ProjectedDate;
 type DateImpact = MeetupSeriesEditPreview["dates"][number];
 
-function invalid(field: string, message: string) {
+function invalid(field: string, message: string): never {
   throw new BadRequestException({ code: "INVALID_INPUT", fieldErrors: { [field]: [message] } });
 }
 
@@ -81,6 +81,17 @@ function dateScope(schedule: Schedule, ordinal: number) {
   return ordinal < (schedule.stopBeforeOrdinal ?? Infinity);
 }
 
+function monthlyAnchor(rule: Rule, fromOrdinal: number, localStart: string) {
+  const date = new Date(seriesLocalEpoch(localStart));
+  const monthlyWeekday = date.getUTCDay();
+  const position = Math.ceil(date.getUTCDate() / 7);
+  const month = date.getUTCMonth();
+  date.setUTCDate(date.getUTCDate() + 7);
+  // A fourth occurrence may also be last. Preserve an explicit last rule.
+  const last = position === 5 || (rule.monthlyPosition === -1 && date.getUTCMonth() !== month);
+  return { ...rule, fromOrdinal, localStart, monthlyWeekday, monthlyPosition: last ? -1 : position };
+}
+
 function rulesWithEdit(schedule: Schedule, selectedOrdinal: number, selectedRule: Rule, details: ProposalDetails, patch: Partial<MeetupSeriesTemplate>,
   { startChanged, durationChanged, endDate, now }: { startChanged: boolean; durationChanged: boolean; endDate?: string | null | undefined; now: Date }) {
   const zone = schedule.planningZone;
@@ -92,13 +103,27 @@ function rulesWithEdit(schedule: Schedule, selectedOrdinal: number, selectedRule
     invalid("localStart", "Choose the earlier occurrence of this repeated time for a series.");
   }
 
+  // Recompute dates from the selected ordinal across subsequent template or
+  // duration splits. A fixed day shift can skip February after a January edit.
+  const monthly = startChanged && selectedRule.frequency === "monthly" && firstOldStart.slice(0, 10) !== newLocalStart.slice(0, 10)
+    ? monthlyAnchor(selectedRule, selectedOrdinal, newLocalStart) : undefined;
+  const clockChanged = firstOldStart.slice(10) !== newLocalStart.slice(10);
+
   function change(rule: Rule, ordinal: number): Rule {
-    const previous = seriesWallStart(rule, ordinal);
-    if (!previous) throw new RangeError("Invalid Meetup series edit date");
-    const next = startChanged ? formatSeriesLocalStart(seriesLocalEpoch(previous) + shift) : previous;
+    const pattern = rule.frequency === "monthly" ? monthly : undefined;
+    const previous = seriesWallStart(pattern ?? rule, ordinal);
+    if (!previous) invalid("localStart", "Choose a date supported by the series calendar.");
+    let next = previous;
+    if (startChanged) {
+      next = rule.frequency === "monthly"
+        ? previous.slice(0, 10) + (clockChanged ? newLocalStart : rule.localStart).slice(10)
+        : formatSeriesLocalStart(seriesLocalEpoch(previous) + shift);
+    }
     if (!/^\d{4}-/.test(next)) invalid("localStart", "Choose a date supported by the series calendar.");
     return {
       ...rule, fromOrdinal: ordinal, localStart: next,
+      monthlyWeekday: pattern?.monthlyWeekday ?? rule.monthlyWeekday,
+      monthlyPosition: pattern?.monthlyPosition ?? rule.monthlyPosition,
       durationMinutes: durationChanged ? details.durationMinutes : rule.durationMinutes,
       endDate: endDate === undefined ? rule.endDate : endDate,
       template: rule.template && applyTemplate(rule.template, patch),
@@ -113,7 +138,8 @@ function rulesWithEdit(schedule: Schedule, selectedOrdinal: number, selectedRule
     if (boundary >= before) return [rule];
     const next = change(rule, boundary);
     const originalAtBoundary = seriesWallStart(rule, boundary);
-    if (next.localStart === originalAtBoundary && next.durationMinutes === rule.durationMinutes && next.endDate === rule.endDate
+    if (next.localStart === originalAtBoundary && next.monthlyPosition === rule.monthlyPosition && next.monthlyWeekday === rule.monthlyWeekday
+      && next.durationMinutes === rule.durationMinutes && next.endDate === rule.endDate
       && JSON.stringify(next.template) === JSON.stringify(rule.template)) return [rule];
     const first = startChanged ? slotTime(next, boundary, zone) : undefined;
     if (first && first.startAt <= now) {

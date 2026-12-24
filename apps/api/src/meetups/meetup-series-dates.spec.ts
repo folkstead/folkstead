@@ -332,6 +332,39 @@ it("finds a projected collision when the edited dates move beyond the browse win
   expect(await response.json()).toMatchObject({ code: "MEETUP_SERIES_COLLISION" });
 });
 
+it("materializes a monthly ordinal once and moves following saved dates by calendar position", async () => {
+  const { first, seriesId, dates, input } = createSeries(new Date("2030-01-17T18:00Z"));
+  // Seed an internal rule without permitting monthly proposals.
+  const scope = eq(meetupSeriesRule.seriesId, seriesId);
+  app.db.update(meetupSeriesRule).set({ frequency: "monthly", monthlyWeekday: 4, monthlyPosition: 3 }).where(scope).run();
+  const original = app.db.select().from(meetupSeriesRule).where(scope).get();
+  if (!original) throw new Error("Missing monthly rule");
+  // A previous duration edit split the rule, but did not change the pattern.
+  app.db.insert(meetupSeriesRule).values({ ...original, fromOrdinal: 1, localStart: "2030-02-21T18:00", durationMinutes: 45 }).run();
+  const projected = future(seriesId, 1, new Date("2030-02-21T18:00Z"), 45);
+  const path = meetupsPath() + "/" + projected;
+  const [reply, confirmation] = await Promise.all([
+    send("member", path + "/rsvp", no, "PUT"),
+    send("owner", path + "/confirm", { expectedVersion: 1 }),
+  ]);
+  expect([reply.status, confirmation.status]).toEqual([200, 200]);
+  const { id } = meetupWriteResultSchema.parse(await reply.json());
+  expect(await confirmation.json()).toEqual({ id });
+  expect(dates().map(({ seriesOrdinal }) => seriesOrdinal)).toEqual([0, 1]);
+
+  const draft = { scope: "future", edit: { ...input, localStart: "2030-01-31T18:00", expectedVersion: 1 } } as const;
+  const owner = account("owner").id;
+  const review = app.meetups().seriesEditPreview(owner, communityId, first.id, draft);
+  expect(review.dates.map(({ after }) => after?.startAt)).toEqual(["2030-01-31T18:00:00.000Z", "2030-02-28T18:00:00.000Z"]);
+  app.meetups().change(owner, communityId, first.id, randomUUID(), {
+    action: "series-edit", input: { ...draft, revision: review.revision },
+  });
+  expect(dates()).toMatchObject([{ id: first.id }, { id, startAt: new Date("2030-02-28T18:00Z"), durationMinutes: 45 }]);
+  expect(app.db.select().from(meetupSeriesRule).where(scope).all()).toMatchObject([
+    { monthlyPosition: -1, monthlyWeekday: 4 }, { monthlyPosition: -1, monthlyWeekday: 4 },
+  ]);
+});
+
 it("shows generated clock-gap adjustments and keeps later occurrences at the requested wall time", () => {
   vi.useFakeTimers({ toFake: ["Date"] });
   try {
@@ -600,6 +633,8 @@ it("reviews a scoped standing schedule and creates just its first date on concur
   ]);
   const skippedFirst = await send("owner", previewPath, { ...input, localStart: "2030-03-10T02:30" });
   expect(skippedFirst.status).toBe(400);
+  expect((await send("owner", previewPath, { ...input, frequency: "monthly" })).status).toBe(400);
+  expect((await send("owner", path, { ...input, frequency: "monthly", revision })).status).toBe(400);
   const fold = await send("owner", previewPath, {
     ...input, localStart: "2030-11-03T01:30", utcOffsetMinutes: -480, endDate: "2030-11-03",
   });
