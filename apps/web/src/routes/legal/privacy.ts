@@ -26,8 +26,10 @@ reports.
   Google provides an account identifier for sign-in. A Google-verified email
   can meet a community’s verified-email requirement. Google handles its part of
   the sign-in under the [Google Privacy Policy](https://policies.google.com/privacy).
-- **Sessions and IP addresses.** A session cookie keeps you signed in. We use the
-  client IP address Cloudflare passes to us to limit repeated sign-in attempts.
+- **Sessions and IP addresses.** A session cookie keeps you signed in. Creating an
+  account from an invitation also sets a one-hour cookie, so that verifying your
+  email in the same browser can sign you in. We use the client IP address
+  Cloudflare passes to us to limit repeated sign-in attempts.
   Sign-in session records can also include an IP address and browser information.
 
 ## Information in Each Community

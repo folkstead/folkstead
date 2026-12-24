@@ -23,3 +23,6 @@ export const accountSessionSchema = z.object({
   useAccountIdForStorage: z.literal(true).optional(),
   passwordResetNotice: z.uuid().optional(),
 });
+
+/** An invitation to come back to after signing up or in. */
+export const invitationReturn = /^\/invitations\/[\w-]+$/;

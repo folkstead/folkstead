@@ -17,6 +17,7 @@ import { demoPasskeyOrigin } from "./config.js";
 import { accountChangedCode, accountHeader, passwordResetNoticeSchema } from "../../../libs/contracts/src/account.js";
 import { cloudflareClientAddressHeader, createAuth } from "./auth/auth.js";
 import type { PlatformAuth } from "./auth/auth.js";
+import { purgeSignupContinuations } from "./auth/signup-continuation.js";
 import { InvitationEnrollment } from "./auth/invitation-enrollment.js";
 import { InvitationEnrollmentController } from "./auth/invitation-enrollment.controller.js";
 import { CommunityPasswordResetController } from "./auth/community-password-reset.controller.js";
@@ -257,6 +258,7 @@ export async function createApp(config: AppConfig, mail: MailService, inbox?: Te
     // Report evidence that expired while the app was down, or that a restore brought back, goes before any request is served.
     purgeExpiredChatReports(database.db);
     purgeCommunityActivity(database.db);
+    purgeSignupContinuations(database.db);
     const auth = createAuth(config, database.db, mail, (task) => {
       backgroundMail.add(task);
       void task.then(
@@ -325,6 +327,11 @@ export async function createApp(config: AppConfig, mail: MailService, inbox?: Te
         purgeCommunityActivity(database.db);
       } catch {
         console.error("Folkstead could not prune expired community activity.");
+      }
+      try {
+        purgeSignupContinuations(database.db);
+      } catch {
+        console.error("Folkstead could not prune expired signup continuations.");
       }
       photoCleanup = photoCleanup.then(async () => { await sweepPhotos(); }).catch(() => {
         console.error("Folkstead could not check for photo files awaiting removal.");
