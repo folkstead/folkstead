@@ -499,7 +499,7 @@ Rules:
 
 ### Slice 20 · Review a copy at join or creation (P2)
 
-- **Status:** in progress
+- **Status:** merged in #489
 - **Depends on:** Slice 19
 - **Parity:** D2, D5
 - **Merge:** after testing
