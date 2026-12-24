@@ -71,6 +71,7 @@ it("registers every route under its id and path", () => {
     "/secure/c/$slug/profile/view /c/$slug/profile/view",
     "/secure/c/$slug/settings/profile-dates /c/$slug/settings/profile-dates",
     "/secure/c/$slug/setup /c/$slug/setup",
+    "/secure/c/$slug/start /c/$slug/start",
     "/secure/c/$slug/welcome /c/$slug/welcome",
     "/secure/communities /communities",
     "/secure/communities/dashboard /communities/dashboard",

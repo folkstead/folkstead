@@ -70,7 +70,8 @@ it("marks existing people as set up and keeps their reminders, while new ones st
         { id: "done", kind: "usual-times", pending: 0 }, { id: "photo", kind: "profile-photo", pending: 1 }, { id: "times", kind: "usual-times", pending: 1 },
       ]);
       expect(schemaOf(db.$client, "trigger")).toEqual(priorTriggers);
-      expect(schemaOf(db.$client, "index")).toEqual(priorIndexes);
+      // Default profile field keys came later, with their own index.
+      expect(schemaOf(db.$client, "index").filter((index) => !JSON.stringify(index).includes("profile_date_field_default_key"))).toEqual(priorIndexes);
       const row = { communityId: "garden", membershipId: "garden-bea", pending: true } as const;
       db.insert(memberReminder).values({ ...row, id: "setup", kind: "setup" }).run();
       expect(() => db.insert(memberReminder).values({ ...row, id: "again", kind: "setup" }).run()).toThrow(/UNIQUE/);
