@@ -1,6 +1,46 @@
 import { expect, it } from "vitest";
 import { signup, verification, container, visit, interact, element, write, submit, button, mockApi } from "../journey-harness";
 
+it("starts a signed-out invitation at account creation and preserves the return on explicit sign-in", async () => {
+  const next = "/invitations/invited-recipient";
+  mockApi((path) => new Response(null, { status: path.endsWith("/enrollment") ? 404 : 401 }));
+  const app = await visit(next);
+  expect(app.state.location.pathname).toBe("/sign-up");
+  expect(app.state.location.search).toEqual({ next });
+  expect(container.querySelector("h1")?.textContent).toBe("You’re invited to a community on Folkstead.");
+  expect(button("Create account")).toBeDefined();
+  expect(container.textContent).toContain("Already have an account?");
+  const signIn = element('.auth-links a[href^="/sign-in"]', HTMLAnchorElement);
+  await interact(() => signIn.click());
+  expect(app.state.location.pathname).toBe("/sign-in");
+  expect(app.state.location.search).toEqual({ next });
+  expect(container.textContent).not.toContain("A Community of Your Own");
+  expect(container.textContent).toContain("If the invitation message names an email address, use that address.");
+});
+
+it("uses ordinary account creation when the supplied return is outside Folkstead", async () => {
+  mockApi(() => new Response(null, { status: 401 }));
+  await visit("/sign-up?next=https%3A%2F%2Fexample.test%2Finvitations%2Finvited-recipient");
+  expect(container.querySelector("h1")?.textContent).toBe("Create Your Account");
+  expect(element('.auth-links a[href^="/sign-in"]', HTMLAnchorElement).getAttribute("href")).toBe("/sign-in");
+});
+
+it("returns to explicit sign-in if the session expires while joining", async () => {
+  const next = "/invitations/invited-recipient";
+  const guidelines = "Make room for everyone.";
+  mockApi((path) => path === "/api" + next
+    ? Response.json({ name: "Sunday Table", purpose: "Share food.", guidelines })
+    : new Response(null, { status: 401 }));
+  const app = await visit(next);
+  await interact(() => {
+    write("[name=displayName]", "Jamie");
+    element("[name=guidelinesAccepted]", HTMLInputElement).click();
+  });
+  await interact(submit);
+  expect(app.state.location.pathname).toBe("/sign-in");
+  expect(app.state.location.search).toEqual({ next });
+});
+
 it("requires age confirmation and passes it to email signup", async () => {
   signup.mockResolvedValue({ error: null });
   verification.mockResolvedValue({ error: null });

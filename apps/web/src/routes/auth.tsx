@@ -5,10 +5,13 @@ import { Button, Field, InlineError, Notice, PageHeader, SectionHeading } from "
 import { api, ApiError, auth, browserPasskeys, flushSession, formText, jsonPost, useAction } from "#platform/web";
 import { signInStatusSchema } from "@folkstead/contracts/account";
 import { ageConfirmationError, ageConfirmationLabel, legalPages } from "@folkstead/contracts/legal";
+import { invitationEmailHint } from "#invitations/web";
 import { passkeyAuth } from "../passkey-client";
 import { verifyEmailFragment } from "./sign-in-settings";
 
 type Mode = "signin" | "signup" | "recover" | "reset";
+
+export const invitationReturn = /^\/invitations\/[\w-]+$/;
 
 const titles = {
   signin: "Your people are here.",
@@ -39,9 +42,10 @@ export function AuthPage({ mode, next, token, communityToken }: AuthPageProps) {
   const [signupComplete, setSignupComplete] = useState(false);
   const [resending, setResending] = useState(false);
   const [usingPasskey, setUsingPasskey] = useState(false);
+  const fromInvitation = next !== undefined && invitationReturn.test(next);
   const hash = useRouterState({ select: (state) => state.location.hash });
   const signedInDestination = next === "/account/sign-in" && verifyEmailFragment.test(hash) ? next + "#" + hash : next ?? "/";
-  const nextSearch = next ? { next } : {};
+  const nextSearch = { next };
   // A new account starts with its own setup unless something else, such as an invitation, brought the person here.
   const firstStop = next ?? (mode === "signup" ? "/account/setup" : undefined);
   const callbackURL = firstStop ? "/sign-in?next=" + encodeURIComponent(firstStop) : "/sign-in";
@@ -179,7 +183,9 @@ export function AuthPage({ mode, next, token, communityToken }: AuthPageProps) {
 
   return (
     <div className="account-page">
-      <PageHeader plain title={signupComplete ? "Check Your Email" : titles[mode]}>{signupComplete ? undefined : descriptions[mode]}</PageHeader>
+      <PageHeader plain title={signupComplete ? "Check Your Email" : mode === "signup" && fromInvitation
+        ? "You’re invited to a community on Folkstead."
+        : titles[mode]}>{signupComplete ? undefined : fromInvitation ? invitationEmailHint : descriptions[mode]}</PageHeader>
       <div className="auth-layout">
         <form className="form-stack min-w-0 wrap-anywhere" onSubmit={submit} aria-busy={pending} data-release-editing={pending || undefined}>
           {!invalidReset && !signupComplete && <>
@@ -223,7 +229,9 @@ export function AuthPage({ mode, next, token, communityToken }: AuthPageProps) {
             })}>Resend verification email</Button>
           )}
           <div className="auth-links">
-            {mode !== "signin" && <Link to="/sign-in" search={signupComplete && firstStop ? { next: firstStop } : nextSearch}>Sign in</Link>}
+            {mode === "signup" && fromInvitation && !signupComplete
+              ? <p>Already have an account? <Link to="/sign-in" search={nextSearch}>Sign in</Link></p>
+              : mode !== "signin" && <Link to="/sign-in" search={signupComplete && firstStop ? { next: firstStop } : nextSearch}>Sign in</Link>}
             {mode === "signin" && <Link to="/sign-up" search={nextSearch}>Create an account</Link>}
             {(mode === "signin" || mode === "reset") && <Link to="/forgot-password">Forgot your password?</Link>}
           </div>
@@ -232,7 +240,7 @@ export function AuthPage({ mode, next, token, communityToken }: AuthPageProps) {
           </nav>}
           {mode === "recover" && <p className="hint">If you joined without email, sign in with a passkey if you have one, or ask your community’s owner or an admin for help.</p>}
         </form>
-        {mode === "signin" && <aside className="preview">
+        {mode === "signin" && !fromInvitation && <aside className="preview">
           <SectionHeading><h2>A Community of Your Own</h2></SectionHeading>
           <p>Bring people together around something that matters to you.</p>
           <p>Anyone with a Folkstead account can create a community. You decide whom to invite.</p>

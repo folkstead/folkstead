@@ -580,12 +580,13 @@ Carry forward:
   and a tight lower-right corner. The author line (avatar and name) sits at the
   top of the bubble and a small muted time sits at the bottom. A linked
   message keeps a primary ring instead of a filled background.
-- **Press and hold.** On touch, holding a message for 500 ms opens its action
-  sheet. Moving more than 10 px, scrolling the timeline, a second finger, or
-  starting on a link or button cancels the hold. Mouse presses never start it.
-  The held message shows a ring while its sheet is open, the long-press
-  callout is suppressed on actionable messages, and a release click on the
-  new backdrop does not close the sheet.
+- **Touch actions.** Tap ordinary bubble content or hold for 500 ms to open
+  Message Actions. Moving more than 10 px, scrolling the timeline, pointer
+  cancellation, or a second finger cancels the gesture. Links, photos, and
+  other embedded controls keep their own targets. The selected message shows
+  a ring while the sheet is open. Releasing the opening gesture leaves the
+  sheet open until the member chooses an action or dismisses it. Mouse and
+  keyboard users can use the Message actions button.
 - **Action sheet.** A modal sheet anchored to the bottom of the screen with a
   **Message actions** heading and a Close icon button. A row of reaction
   buttons comes first, then a grid of icon-over-label tiles: Reply, Edit, Copy
@@ -631,8 +632,6 @@ Carry forward:
   the feed's order and arrive live like messages, but they have no actions or
   reactions, never count as unread, and are excluded from search, pins,
   reports, quotes, and dashboard previews. Announcements has no notices.
-- **Hint.** On touch devices, a one-time "Press and hold a message for
-  actions." line with **Got it** sits above the composer until dismissed.
 
 Intentional differences: Folkstead keeps "Remove" wording and requires an
 owner's reason when removing another member's message, keeps versioned edits
@@ -654,5 +653,5 @@ member".
 Verify with `apps/web/src/features/chat/chat.spec.tsx` (alignment classes,
 hold timing and cancellation, following and smooth scroll, jump to bottom, sheet contents and focus return, keyboard
 access) and the Chat e2e journeys at 320px and 1024px. By hand at phone width:
-own messages sit right and tinted, holding a message opens the sheet, and
+own messages sit right and tinted, tapping or holding a message opens the sheet, and
 scrolling while touching a message does not.

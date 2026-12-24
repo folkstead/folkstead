@@ -14,7 +14,7 @@ async function inviteWithoutEmail(owner: Page, slug: string) {
   await owner.getByRole("link", { name: "Members & Invitations", exact: true }).click();
   await owner.getByLabel("Private recipient label (optional)").fill("Invitation for a neighbor");
   await owner.getByRole("button", { name: "Generate link without email" }).click();
-  const message = await owner.getByLabel("Invitation message").inputValue();
+  const message = await owner.getByRole("region", { name: "Invitation message" }).locator(".invitation-message").innerText();
   const link = message.match(/Join: (\S+)/)?.[1];
   if (!link) throw new Error("Expected a copyable invitation link.");
   return link;
@@ -143,7 +143,7 @@ test("joins with a username and later verifies an email for a second community",
 
     await signOut(member);
     await signIn(member, "ＧＡＲＤＥＮＥＲ-private");
-    await member.getByRole("link", { name: "Username Garden", exact: true }).click();
+    await member.getByRole("link", { name: "Open Username Garden", exact: true }).click();
     await expect(member).toHaveURL(/\/c\/username-garden\/home$/);
     await member.getByRole("link", { name: "Meetups", exact: true }).click();
     await expect(member.getByRole("heading", { name: "Meetups", exact: true, level: 1 })).toBeVisible();
@@ -177,7 +177,16 @@ test("joins with a username and later verifies an email for a second community",
     await member.getByRole("button", { name: "Verify email", exact: true }).click();
     await expect(member.getByText("Email verified.", { exact: true })).toBeVisible();
     expect(accountSessionSchema.parse(await (await memberContext.request.get("/api/session")).json())).toMatchObject({ id: original.id, email });
+    await signOut(member);
+    await signIn(member, "username-journey-owner@example.test");
+    await expect(member.getByRole("button", { name: "Account menu" })).toBeVisible();
     await member.goto(boundLink);
+    await expect(member.getByRole("heading", { name: "This invitation is unavailable." })).toBeVisible();
+    await expect(member.getByRole("main")).not.toContainText(email);
+    await member.getByRole("button", { name: "Sign in with a different account" }).click();
+    await expect(member).toHaveURL((url) => url.pathname === "/sign-in"
+      && url.searchParams.get("next") === new URL(boundLink).pathname);
+    await signIn(member, "gardener-private");
     await join(member, "Verified Garden", "Fern");
 
     await owner.goto("/c/username-garden/members");

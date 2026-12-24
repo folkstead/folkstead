@@ -12,7 +12,7 @@ import { daysFromToday, formatCountdown, formatFullTime } from "./near-time";
 import { localZone } from "./time-zone";
 import { useNow } from "./use-now";
 
-/** One event in an agenda. The whole row is its link, so nothing in it may be a link or a button of its own. */
+/** One event in an agenda. Interactive controls are siblings of the detail link. */
 export interface AgendaRow {
   id: string;
   startAt: string;
@@ -25,6 +25,8 @@ export interface AgendaRow {
   detail?: ReactNode;
   /** One status at the end: a `ReplyChip`, or a `Chip` for something else. */
   chip?: ReactNode;
+  /** An interactive status next to the link. */
+  chipAction?: ReactNode;
   /** A sibling of the detail link, outside its hit area. */
   actions?: ReactNode;
 }
@@ -53,9 +55,9 @@ function DayAndTime({ at, zone, now }: { at: string; zone: string; now: number }
   );
 }
 
-function AgendaItem({ row: { title, link, community, detail, chip, actions }, time }: { row: AgendaRow; time: ReactNode }) {
+function AgendaItem({ row: { title, link, community, detail, chip, chipAction, actions }, time }: { row: AgendaRow; time: ReactNode }) {
   return (
-    <li>{drawLink(link, {}, <>
+    <li className={chipAction ? "agenda-interactive" : undefined}>{drawLink(link, {}, <>
       {time}
       <span className="agenda-body">
         <span className="item-title">{title}</span>
@@ -65,7 +67,7 @@ function AgendaItem({ row: { title, link, community, detail, chip, actions }, ti
         </span> : detail && <span className="agenda-support">{detail}</span>}
       </span>
       {chip}
-    </>)}{actions}</li>
+    </>)}{chipAction && <div className="agenda-chip-action">{chipAction}</div>}{actions}</li>
   );
 }
 

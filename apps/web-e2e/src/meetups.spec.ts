@@ -57,7 +57,7 @@ test("members propose, reply, confirm, revise and cancel a scoped hybrid meetup"
     if (!meetupId) throw new Error("Expected a persisted meetup ID");
     await expect(member.getByText("Proposed", { exact: true })).toBeVisible();
     await expect(member.getByRole("button", { name: calendarLabel, exact: true })).toHaveCount(0);
-    await expect(member.getByRole("region", { name: "Your reply", exact: true })).toHaveCount(0);
+    await expect(member.getByRole("region", { name: "Confirm meetup", exact: true })).toContainText("You’re hosting");
     await member.setViewportSize({ width: 320, height: 720 });
     await expect(member.getByText(meetupLocation, { exact: true })).toBeVisible();
     expect(await member.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
@@ -82,7 +82,7 @@ test("members propose, reply, confirm, revise and cancel a scoped hybrid meetup"
     await expect(page.getByRole("heading", { name: "Needs Your Reply", exact: true })).toHaveCount(0);
     await expect(page.getByRole("link", { name: "Hybrid garden planning", exact: true })).toHaveCount(0);
     await goToYourCommunities(page);
-    await page.getByRole("link", { name: communityName, exact: true }).click();
+    await page.getByRole("link", { name: `Open ${communityName}`, exact: true }).click();
     await expect(page).toHaveURL(/\/c\/meetup-garden\/home$/);
     const homeReplies = page.getByRole("region", { name: "Needs Your Reply", exact: true });
     await expect(homeReplies.getByRole("button", { name: "Yes", exact: true })).toHaveClass(/button--secondary/);
@@ -102,16 +102,6 @@ test("members propose, reply, confirm, revise and cancel a scoped hybrid meetup"
     await expect(joinSheet).toHaveCount(0);
     await expect(answer("Yes")).toBeFocused();
     await expect(reply.getByText("Can you make it?", { exact: true })).toBeVisible();
-    await answer("Yes").click();
-    await joinMeetup(page, "Online");
-    const saved = reply.getByText("You’re going", { exact: true });
-    await expect(saved).toBeVisible();
-    await expect(saved).toBeFocused();
-    await expect(reply.getByText("Online", { exact: true })).toBeVisible();
-    await answer("Change").click();
-    await expect(reply.getByText("Saved reply: Yes", { exact: true })).toBeVisible();
-    await expect(answer("Yes")).toHaveAttribute("aria-pressed", "true");
-
     async function expectOneRowOfAnswers() {
       const boxes = await Promise.all(["Yes", "Maybe", "No"].map((name) => answer(name).boundingBox()));
       const [yes, maybe, no] = boxes;
@@ -125,6 +115,17 @@ test("members propose, reply, confirm, revise and cancel a scoped hybrid meetup"
     await expectOneRowOfAnswers();
     await page.setViewportSize({ width: 1280, height: 720 });
     await expectOneRowOfAnswers();
+    await answer("Yes").click();
+    await joinMeetup(page, "Online");
+    const saved = reply.getByText("You’re going", { exact: true });
+    await expect(saved).toBeVisible();
+    await expect(saved).toBeFocused();
+    await expect(reply.getByText("Online", { exact: true })).toBeVisible();
+    await answer("Change").click();
+    const change = page.getByRole("dialog", { name: "Change Your Reply" });
+    await expect(change.getByText("Saved reply: Yes", { exact: true })).toBeVisible();
+    await expect(change.getByRole("button", { name: "Yes", exact: true })).toHaveAttribute("aria-pressed", "true");
+    await change.getByRole("button", { name: "Close" }).click();
 
     await page.getByRole("link", { name: "Home", exact: true }).click();
     await expect(page.locator(".home-about")).toBeVisible();
@@ -136,7 +137,7 @@ test("members propose, reply, confirm, revise and cancel a scoped hybrid meetup"
     await expect(savedRow).toContainText("Going");
     await savedRow.click();
     await answer("Change").click();
-    await answer("Clear my reply").click();
+    await page.getByRole("dialog", { name: "Change Your Reply" }).getByRole("button", { name: "Remove my reply" }).click();
     await expect(page.getByText("Reply cleared.", { exact: true })).toBeVisible();
     await page.getByRole("link", { name: "Home", exact: true }).click();
     await expect(homeReplies.getByRole("link", { name: /^Hybrid garden planning/ })).toBeVisible();

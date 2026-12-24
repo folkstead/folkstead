@@ -117,6 +117,25 @@ test("member names are unique within a community, reusable across communities, a
     await createCommunity(page, "Name Garden", "Olive Owner");
     await second.goto(await invite(page, secondEmail));
     await join(second, "Name Garden", "Pat Fisher");
+    await second.goto("/c/name-table/profile");
+    await expect(second.getByText("Changes here apply to your profile in Name Table.")).toBeVisible();
+    const nameRow = second.getByRole("button", { name: /^Display name/ });
+    await nameRow.click();
+    await expect(second.getByText("Everyone in this community can see this name.")).toBeVisible();
+    const editName = second.getByRole("textbox", { name: "Display name" });
+    await editName.fill("pat   FISHER");
+    await second.getByRole("button", { name: "Save display name" }).click();
+    await expect(second.getByText(taken, { exact: true })).toBeVisible();
+    await expect(editName).toHaveValue("pat   FISHER");
+    await editName.fill("Robin in Name Table");
+    await second.getByRole("button", { name: "Save display name" }).click();
+    await expect(second.getByText("Display name saved.", { exact: true })).toBeVisible();
+    await expect(nameRow).toContainText("Robin in Name Table");
+    await expect(nameRow).toBeFocused();
+    await second.getByRole("link", { name: "View profile", exact: true }).click();
+    await expect(second.getByRole("heading", { name: "Robin in Name Table" })).toBeVisible();
+    await second.goto("/c/name-garden/profile/view");
+    await expect(second.getByRole("heading", { name: "Pat Fisher", exact: true })).toBeVisible();
   } finally {
     await firstContext.close();
     await secondContext.close();

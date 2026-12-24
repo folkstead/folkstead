@@ -91,9 +91,9 @@ export async function signUpWithForm(page: Page, email: string, next?: string) {
   await signIn(page, email);
 }
 
-export async function createCommunity(page: Page, name: string, displayName: string, options: { logo?: boolean; retryCreation?: boolean } = {}) {
+export async function createCommunity(page: Page, name: string, displayName: string, options: { logo?: boolean; retryCreation?: boolean; retryLogo?: boolean } = {}) {
   await page.getByRole("link", { name: "Create a community", exact: true }).click();
-  await page.getByLabel("Community name", { exact: true }).fill(name);
+  await page.getByLabel("Community name (required)", { exact: true }).fill(name);
   await page.getByLabel("What brings you together?").fill("Neighbors sharing food and stories.");
   await page.getByLabel(/Your name in this community/).fill(displayName);
   await page.getByRole("button", { name: "Continue", exact: true }).press("Enter");
@@ -102,12 +102,17 @@ export async function createCommunity(page: Page, name: string, displayName: str
   await expect(heading).toBeFocused();
   await page.getByRole("radio", { name: "Clay" }).check();
   await expect(page.getByRole("radio", { name: "Clay" })).toBeChecked();
-  await page.getByLabel(/Community guidelines/).fill(guidelines);
   if (options.logo) {
     const image = await sharp({ create: { width: 12, height: 12, channels: 3, background: "#38563c" } }).png().toBuffer();
     await page.getByLabel(/Community logo/).setInputFiles({ name: "community.png", mimeType: "image/png", buffer: image });
   }
+  const next = page.getByRole("button", { name: "Continue", exact: true });
+  await next.click();
+  await page.getByLabel(/Community guidelines/).fill(guidelines);
   const submit = page.getByRole("button", { name: "Create community", exact: true });
+  if (options.retryLogo) {
+    await page.route("**/api/communities/*/logo", (route) => route.fulfill({ status: 500 }), { times: 1 });
+  }
   if (options.retryCreation) {
     await page.route("**/api/communities", async (route) => {
       const committed = await route.fetch();
@@ -119,8 +124,15 @@ export async function createCommunity(page: Page, name: string, displayName: str
   if (options.retryCreation) {
     await expect(page.getByRole("alert")).toBeVisible();
     await expect(page.getByLabel(/Community guidelines/)).toHaveValue(guidelines);
+    await page.getByRole("button", { name: "Back", exact: true }).click();
     await expect(page.getByRole("radio", { name: "Clay" })).toBeChecked();
+    await next.click();
+    await expect(page.getByLabel(/Community guidelines/)).toHaveValue(guidelines);
     await submit.click();
+  }
+  if (options.retryLogo) {
+    await expect(page.getByRole("heading", { name: "Community Logo", exact: true })).toBeFocused();
+    await page.getByRole("button", { name: "Retry logo upload" }).click();
   }
   await expect(page.getByRole("heading", { name: "Members & Invitations", exact: true })).toBeVisible();
   await finishCommunitySetup(page, name);
@@ -177,8 +189,9 @@ export async function joinWithApi(page: Page, invitation: string, displayName: s
 }
 
 export async function invite(page: Page, email: string) {
-  await page.getByLabel(/Member’s email address/).fill(email);
-  await page.getByRole("button", { name: "Send invitation" }).click();
+  await page.getByLabel(/Their email address/).fill(email);
+  await page.getByRole("radio", { name: /Email it for me/ }).check();
+  await page.getByRole("button", { name: "Send email invitation" }).click();
   await expect(page.getByText(email, { exact: true })).toBeVisible();
   return emailLink(page, email, "Your Folkstead invitation");
 }

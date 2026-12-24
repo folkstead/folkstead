@@ -1,6 +1,6 @@
 import { and, eq, inArray } from "drizzle-orm";
-import { usualTimeSlotsSchema } from "#usual-times/contracts";
-import type { UsualDay, UsualPart, UsualTimeSlot } from "#usual-times/contracts";
+import { usualPartAt, usualTimeSlotsSchema } from "#usual-times/contracts";
+import type { UsualDay, UsualTimeSlot } from "#usual-times/contracts";
 import type { MemberBadgeSource, MemberLifecycleSource } from "#platform/api";
 import { membership } from "#platform/api/schema";
 import { accountUsualTimes, availableToCall } from "./schema.js";
@@ -9,17 +9,25 @@ const weekdays: Record<string, UsualDay> = { Mon: "mon", Tue: "tue", Wed: "wed",
 
 /** The usual-times cell that contains `now` in the zone: before noon, noon to 5, and after 5. An invalid zone has none. */
 export function usualSlotAt(now: Date, timeZone: string): UsualTimeSlot | null {
-  let parts: Intl.DateTimeFormatPart[];
+  return usualSlotReader(timeZone)(now);
+}
+
+/** Reuse the zone's formatter across a window, while resolving the offset at each instant. */
+export function usualSlotReader(timeZone: string): (instant: Date) => UsualTimeSlot | null {
+  let formatter: Intl.DateTimeFormat;
   try {
-    parts = new Intl.DateTimeFormat("en-US", { timeZone, weekday: "short", hour: "numeric", hourCycle: "h23" }).formatToParts(now);
+    formatter = new Intl.DateTimeFormat("en-US", { timeZone, weekday: "short", hour: "numeric", hourCycle: "h23" });
   } catch {
-    return null;
+    return () => null;
   }
-  const day = weekdays[parts.find(({ type }) => type === "weekday")?.value ?? ""];
-  const hour = Number(parts.find(({ type }) => type === "hour")?.value);
-  if (day === undefined || !Number.isInteger(hour)) return null;
-  const part: UsualPart = hour < 12 ? "morning" : hour < 17 ? "afternoon" : "evening";
-  return { day, part };
+  return (instant) => {
+    if (!Number.isFinite(instant.getTime())) return null;
+    const parts = formatter.formatToParts(instant);
+    const day = weekdays[parts.find(({ type }) => type === "weekday")?.value ?? ""];
+    const hour = Number(parts.find(({ type }) => type === "hour")?.value);
+    if (day === undefined || !Number.isInteger(hour)) return null;
+    return { day, part: usualPartAt(hour) };
+  };
 }
 
 /**

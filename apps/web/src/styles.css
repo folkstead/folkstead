@@ -282,9 +282,14 @@ main { --main-start: 16px; padding-top: var(--main-start); }
   .header-brand { flex: 1 1 0; }
   .brand { gap: 8px; padding-inline-start: 6px; }
   .community-switcher { width: auto; max-width: 100%; }
-  .community-switcher-trigger, .community-switcher[data-current-community] .community-switcher-trigger { padding-inline: 6px; border: 0; border-radius: 12px; background: transparent; font-size: 1.0625rem; font-weight: 700; }
-  .community-switcher-trigger:is(:hover, [aria-expanded="true"]), .topbar-back:hover, .bar-button:is(:hover, [aria-expanded="true"]), .topbar .account-trigger:is(:hover, [aria-expanded="true"]) { background: color-mix(in srgb, var(--foreground) 8%, transparent); }
+  .community-switcher-trigger { font-size: 1rem; }
+  .community-switcher-chevron { flex: none; color: var(--primary); }
+  .community-switcher-unread-slot { flex: 0 0 8px; }
+  .community-switcher-unread { display: block; width: 8px; height: 8px; border-radius: 50%; background: var(--primary); }
+  .topbar-back:hover, .bar-button:is(:hover, [aria-expanded="true"]), .topbar .account-trigger:is(:hover, [aria-expanded="true"]) { background: color-mix(in srgb, var(--foreground) 8%, transparent); }
   .community-switcher-trigger .community-mark .mark { width: 30px; height: 30px; border-radius: 9px; font-size: 15px; }
+  .community-switcher-more { padding-bottom: 6px; margin-bottom: 4px; border-bottom: 1px solid var(--border); }
+  .community-switcher-more .community-switcher-row { color: var(--primary); }
   .topbar-way-back { display: flex; flex: 0 1 auto; min-width: 0; }
   .topbar-back { display: flex; align-items: center; gap: 4px; min-width: 44px; min-height: 44px; padding-inline: 6px 8px; border-radius: 12px; color: var(--primary); font: 600 .9375rem/1.2 var(--font-sans); text-align: start; text-decoration: none; cursor: pointer; }
   .topbar-back > span { min-width: 0; overflow-wrap: anywhere; }

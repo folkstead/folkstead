@@ -22,11 +22,12 @@ const draft = {
 let app: FeatureTestApp;
 let ownerCookie: string;
 let outsiderCookie: string;
+let outsiderId: string;
 
 beforeAll(async () => {
   app = await openFeatureTestApp((db, auth) => [CommunitiesModule.register(db, auth, join(tmpdir(), "folkstead-logos-" + randomUUID()))]);
   app.register("owner@example.test");
-  app.register("outsider@example.test");
+  outsiderId = app.register("outsider@example.test");
   ownerCookie = app.signIn("owner@example.test");
   outsiderCookie = app.signIn("outsider@example.test");
 });
@@ -36,6 +37,27 @@ afterAll(async () => app?.close());
 function create(json: object = draft, cookie = ownerCookie) {
   return app.request("/api/communities", { cookie, json, headers: { "idempotency-key": randomUUID() } });
 }
+
+it("lets only the account claim the second-community prompt, once even across concurrent arrivals", async () => {
+  app.register("switch-prompt@example.test");
+  const cookie = app.signIn("switch-prompt@example.test");
+  const make = async (name: string) => communitySchema.parse(await (await create({ ...draft, name }, cookie)).json());
+  const claim = (id: string, as = cookie) => app.request(`/api/me/communities/${id}/switching-prompt`, { method: "POST", cookie: as });
+  const first = await make("First switch prompt");
+  expect(await (await claim(first.id)).json()).toEqual({ show: false });
+  const second = await make("Second switch prompt");
+  const third = await make("Third switch prompt");
+  expect((await claim(second.id, outsiderCookie)).status).toBe(404);
+  expect(await (await claim(first.id)).json()).toEqual({ show: false });
+  expect(await (await claim(third.id)).json()).toEqual({ show: false });
+  const arrivals = await Promise.all([claim(second.id), claim(second.id)]);
+  expect(await Promise.all(arrivals.map((response) => response.json()))).toEqual(
+    expect.arrayContaining([{ show: true }, { show: false }]),
+  );
+  expect(await (await claim(second.id)).json()).toEqual({ show: false });
+  app.db.update(membership).set({ status: "suspended" }).where(eq(membership.communityId, second.id)).run();
+  expect((await claim(second.id)).status).toBe(404);
+});
 
 it("creates an owner profile and returns only the caller's communities", async () => {
   const created = await create();
@@ -251,4 +273,43 @@ it("no longer serves the settings the Features page replaced, and keeps Chat his
     expect((await app.request(path, { method: "PATCH", cookie: ownerCookie, json: {} })).status).toBe(404);
   }
   expect((await app.request("/api/communities/" + created.id + "/settings/chat-history", { cookie: ownerCookie })).status).toBe(200);
+});
+
+it("renames only the active community profile and preserves a legacy create retry", async () => {
+  const key = randomUUID();
+  const request = (json = draft) => app.request("/api/communities", {
+    cookie: ownerCookie, json, headers: { "idempotency-key": key },
+  });
+  const first = communitySchema.parse(await (await request()).json());
+  const other = communitySchema.parse(await (await create({ ...draft, displayName: "Other Alex" })).json());
+  app.db.update(membership).set({ createRequestFingerprint: null }).where(eq(membership.communityId, first.id)).run();
+  const path = "/api/communities/" + first.id + "/display-name/me";
+  const rename = (displayName: string, expectedDisplayName = draft.displayName, cookie = ownerCookie) =>
+    app.request(path, { cookie, method: "PUT", json: { displayName, expectedDisplayName } });
+
+  expect((await rename("A new name", draft.displayName, outsiderCookie)).status).toBe(404);
+  expect((await rename("A new name")).status).toBe(200);
+  expect((await rename("A new name")).status).toBe(200);
+  expect((await rename("Stale draft")).status).toBe(409);
+  const replay = await request();
+  expect(replay.status).toBe(201);
+  expect(communitySchema.parse(await replay.json())).toMatchObject({ id: first.id, membership: { displayName: "A new name" } });
+  expect((await request({ ...draft, displayName: "A new name" })).status).toBe(409);
+  const list = communitiesSchema.parse(await (await app.request("/api/me/communities", { cookie: ownerCookie })).json());
+  expect(list.find(({ id }) => id === other.id)?.membership.displayName).toBe("Other Alex");
+});
+
+it("rejects competing normalized display-name edits in the same community", async () => {
+  const first = communitySchema.parse(await (await create()).json());
+  app.join(first.id, outsiderId, "Robin");
+  const path = "/api/communities/" + first.id + "/display-name/me";
+  const responses = await Promise.all([
+    app.request(path, { cookie: ownerCookie, method: "PUT", json: { displayName: "Pat Fisher", expectedDisplayName: "Alex" } }),
+    app.request(path, { cookie: outsiderCookie, method: "PUT", json: { displayName: "pat   FISHER", expectedDisplayName: "Robin" } }),
+  ]);
+  expect(responses.map(({ status }) => status).sort()).toEqual([200, 400]);
+  const conflict = responses.find(({ status }) => status === 400);
+  expect(await conflict?.json()).toHaveProperty("fieldErrors.displayName", [
+    "That name is already used in this community. Choose a different one.",
+  ]);
 });

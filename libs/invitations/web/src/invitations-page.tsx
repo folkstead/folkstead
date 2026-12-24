@@ -14,7 +14,9 @@ import type { BoundInvitation, Invitation } from "#invitations/contracts";
 import { hasAdminPermission } from "@folkstead/contracts/community";
 import type { Community } from "@folkstead/contracts/community";
 import { Button, Chip, Field, InlineError, SectionHeading } from "@folkstead/ui/controls";
+import { usePhone } from "@folkstead/ui/media-query";
 import { accessDenied, api, apiAction, ApiError, communityLogo, communityPath, CommunityPreview, isNative, jsonPost, urls, useAction } from "#platform/web";
+import { InvitationHandoff, invitationTextHandoff } from "./invitation-handoff";
 
 function tone(invitation: Invitation) {
   if (invitation.status === "accepted") return "success";
@@ -74,6 +76,8 @@ export function InvitationsPage({ community, initial, setNotice }: {
   const router = useRouter();
   const path = communityPath(community.id) + "/invitations";
   const [email, setEmail] = useState("");
+  const [delivery, setDelivery] = useState<"self" | "email">("self");
+  const handoff = invitationTextHandoff(usePhone());
   const [refreshed, setRefreshed] = useState<InvitationList>();
   const [failedRead, setFailedRead] = useState(0);
   const [generated, setGenerated] = useState<{ invitation: Invitation; url: string; readAt: number; direct?: { displayName: string; nameTaken: boolean } }>();
@@ -94,7 +98,6 @@ export function InvitationsPage({ community, initial, setNotice }: {
   const shareable = generated && (current.sequence <= generated.readAt || invitations.some(
     (row) => row.id === generated.invitation.id && row.status === "pending",
   ));
-  const message = shareable ? invitationMessage(community, generated) : "";
   let recovery = "";
   if (unconfirmedEmail) {
     if (stale) recovery = "We couldn't confirm the invitation. Refresh invitations to check whether it was created.";
@@ -125,6 +128,10 @@ export function InvitationsPage({ community, initial, setNotice }: {
     } catch (error) {
       if (accessDenied(error)) await router.invalidate();
       if (!(error instanceof ApiError)) throw error;
+      if (error.fieldErrors.email?.length) {
+        setStatus({ message: "", fields: error.fieldErrors });
+        return;
+      }
       const message = error.code === "INVITATION_DELIVERY_FAILED"
         ? "We couldn't deliver the invitation. Retry delivery from the invitations list."
         : error.code === "INVITATION_ALREADY_PENDING"
@@ -138,40 +145,31 @@ export function InvitationsPage({ community, initial, setNotice }: {
     }
   }
 
-  async function generate() {
+  async function generate(input: { email: string }) {
     if (stale) return;
     setUnconfirmedEmail(undefined);
     setNotice("");
-    const result = issueInvitationSchema.safeParse({ email: email.trim() });
-    if (!result.success) {
-      setStatus({ message: "Check the email address.", fields: { email: ["Enter a valid email address."] } });
-      return;
-    }
     try {
-      const created = await api(path + "/generate", generatedInvitationSchema, jsonPost(result.data));
+      const created = await api(path + "/generate", generatedInvitationSchema, jsonPost(input));
       setGenerated({ ...created, readAt: invitationRead });
       setEmail("");
       setNotice("Invitation link generated.");
       await refresh();
     } catch (error) {
+      if (accessDenied(error)) {
+        await router.invalidate();
+        throw error;
+      }
+      if (error instanceof ApiError && error.fieldErrors.email?.length) {
+        setStatus({ message: "", fields: error.fieldErrors });
+        return;
+      }
       if (error instanceof ApiError && error.code === "ALREADY_MEMBER") {
         setStatus({ message: "This person already belongs to the community.", fields: {} });
         return;
       }
-      setUnconfirmedEmail(result.data.email);
+      setUnconfirmedEmail(input.email);
       await refresh();
-    }
-  }
-
-  async function copy() {
-    if (!message) return;
-    setNotice("");
-    setStatus({ message: "", fields: {} });
-    try {
-      await navigator.clipboard.writeText(message);
-      setNotice("Invitation copied.");
-    } catch {
-      setStatus({ message: "Copy failed. Select the invitation message and copy it manually.", fields: {} });
     }
   }
 
@@ -242,6 +240,10 @@ export function InvitationsPage({ community, initial, setNotice }: {
       setStatus({ message: "Check the email address.", fields: { email: ["Enter a valid email address."] } });
       return;
     }
+    if (delivery === "self") {
+      void run(() => generate(result.data));
+      return;
+    }
     void run(() => send(
       () => api(path, boundInvitationSchema, jsonPost(result.data)),
       () => setEmail(""),
@@ -277,10 +279,11 @@ export function InvitationsPage({ community, initial, setNotice }: {
   }
 
   const emailError = status.fields.email?.[0];
-  const shareLink = message && <div className="form-stack" aria-live="polite">
-    {generated?.direct?.nameTaken && <p>Someone in this community already uses the name “{generated.direct.displayName}”. The person you’re adding will need to choose a different name to join.</p>}
-    <Field as="textarea" label="Invitation message" controlProps={{ readOnly: true, value: message, rows: 5 }} />
-    <div className="row"><Button type="button" variant="secondary" onClick={() => void copy()}>Copy invitation</Button><Button type="button" variant="quiet" onClick={() => setGenerated(undefined)}>Dismiss</Button></div>
+  const shareLink = shareable && <div className="form-stack">
+    {generated.direct?.nameTaken && <p>Someone in this community already uses the name “{generated.direct.displayName}”. The person you’re adding will need to choose a different name to join.</p>}
+    <InvitationHandoff key={generated.invitation.id} message={invitationMessage(community, generated)}
+      expiresAt={generated.invitation.expiresAt} handoff={handoff} disabled={pending || stale}
+      dismiss={() => setGenerated(undefined)} setNotice={setNotice} />
   </div>;
   const errorMessage = status.message || recovery || (stale ? "We couldn't refresh invitations. Please try again." : "");
   return (
@@ -289,8 +292,26 @@ export function InvitationsPage({ community, initial, setNotice }: {
         <section className="panel form-stack" aria-busy={pending}>
           <SectionHeading><h2>Invite People</h2></SectionHeading>
           <form className="form-stack" data-release-editing={email !== "" || pending || undefined} onSubmit={issue}>
-            <Field label="Member’s email address" error={emailError} controlProps={{ name: "email", type: "email", autoComplete: "off", maxLength: 254, required: true, value: email, disabled: pending || stale, onChange: (event) => { setEmail(event.target.value); setUnconfirmedEmail(undefined); } }} />
-            <div className="row"><Button type="submit" disabled={pending || stale}>Send invitation</Button><Button type="button" variant="secondary" disabled={pending || stale} onClick={() => void run(generate)}>Generate invite</Button></div>
+            <Field label="Their email address" hint="The person you’re inviting, not you." error={emailError}
+              controlProps={{ name: "email", type: "email", autoComplete: "off", maxLength: 254, required: true, value: email,
+                disabled: pending || stale, onChange: (event) => {
+                  setEmail(event.target.value);
+                  setUnconfirmedEmail(undefined);
+                  if (emailError) setStatus({ message: "", fields: {} });
+                } }} />
+            <fieldset className="invitation-delivery form-stack" disabled={pending || stale}>
+              <legend>How should they get it?</legend>
+              <label>
+                <input type="radio" name="delivery" value="self" checked={delivery === "self"} onChange={() => setDelivery("self")} />
+                <span><strong>Text or copy it myself</strong><span className="meta">{handoff
+                  ? "Create a link. You send it from your phone." : "Create a link. You copy and send it."}</span></span>
+              </label>
+              <label>
+                <input type="radio" name="delivery" value="email" checked={delivery === "email"} onChange={() => setDelivery("email")} />
+                <span><strong>Email it for me</strong><span className="meta">Folkstead emails the invitation to them.</span></span>
+              </label>
+            </fieldset>
+            <div><Button type="submit" disabled={pending || stale}>{delivery === "self" ? "Create invitation link" : "Send email invitation"}</Button></div>
           </form>
           {community.emailPolicy === "no-email-required" && <form className="form-stack" onSubmit={generateWithoutEmail}
             data-release-editing={recipientLabel !== "" || pending || undefined}>
@@ -327,6 +348,7 @@ export function InvitationsPage({ community, initial, setNotice }: {
                       <div className="member-row-identity"><div className="stack-tight">
                         <strong className="item-title">{recipient ?? "Invitation link"}</strong>
                         {invitation.status === "pending" && <span className="meta">Expires <time dateTime={invitation.expiresAt}>{new Date(invitation.expiresAt).toLocaleDateString(undefined, { dateStyle: "medium" })}</time></span>}
+                        {invitation.status === "pending" && invitation.deliveryStatus === "not_requested" && <span className="meta">Folkstead didn’t send this one.</span>}
                       </div></div>
                       <div className="member-row-actions">
                         <Chip tone={tone(invitation)}>{label(invitation)}</Chip>

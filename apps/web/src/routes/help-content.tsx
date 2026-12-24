@@ -44,7 +44,7 @@ export const helpTopics: readonly HelpTopic[] = [
         id: "how-do-i-reply-to-a-meetup",
         question: "How do I reply to a meetup?",
         answer: <>
-          <p>Open <strong>Meetups</strong> and choose the meetup. When replies are open, select <strong>Yes</strong>, <strong>Maybe</strong> or <strong>No</strong>. Your reply saves right away. If the meetup is both in person and online, choose how you’ll join and select <strong>Save</strong>. While replies are open, choose <strong>Change</strong> to pick another answer or <strong>Clear my reply</strong>.</p>
+          <p>Open <strong>Meetups</strong> and choose the meetup. When replies are open, select <strong>Yes</strong>, <strong>Maybe</strong> or <strong>No</strong>. Your reply saves right away. If the meetup is both in person and online, choose how you’ll join and select <strong>Save</strong>. While replies are open, choose <strong>Change</strong> to pick another answer or <strong>Remove my reply</strong>.</p>
         </>,
       },
       {

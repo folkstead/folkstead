@@ -96,6 +96,7 @@ export function MeetupDetails({ community, initial, account, messageAction, onMo
   const confirmRefused = confirming && !unresolved && !meetup.canConfirm;
   const inPills = meetup.canConfirm ? meetup.canRsvp : attempt?.inPills === true;
   const confirmTray = !meetup.canRsvp && (meetup.canConfirm || (unresolved && !inPills));
+  const hosting = meetup.viewerIsOrganizer && !meetup.seriesId && meetup.canReschedule;
 
   const move = async (id: string) => {
     setMoving(true);
@@ -287,10 +288,11 @@ export function MeetupDetails({ community, initial, account, messageAction, onMo
                 resource.replace(() => detail);
                 if (detail.id !== initial.id) void move(detail.id);
               }} />
-          </Tray> : confirmTray ? <Tray label="Confirm meetup">
+          </Tray> : confirmTray || hosting ? <Tray label={confirmTray ? "Confirm meetup" : "Your reply"}>
             <div className="stack-tight" aria-busy={action.pending}>
-              {confirming && !inPills && outcome}
-              {confirmButton}
+              {hosting && <p className="item-title">You’re hosting</p>}
+              {confirmTray && confirming && !inPills && outcome}
+              {confirmTray && confirmButton}
             </div>
           </Tray> : closed && <p className="hint" tabIndex={-1} ref={closedLine}>This meetup no longer takes replies.</p>}
           {confirming && !inPills && !confirmTray && <div className="stack-tight">{outcome}</div>}

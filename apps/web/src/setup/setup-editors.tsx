@@ -1,3 +1,4 @@
+import { useRouter } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import type { Community } from "@folkstead/contracts/community";
 import type { SetupStepId } from "@folkstead/contracts/setup";
@@ -48,6 +49,7 @@ function SetupTimes({ actions, onSaved, onAccessDenied }: EditorProps) {
 function SetupProfile({ community, photo, actions, onAccessDenied }: EditorProps & { community: Community; photo: boolean }) {
   const details = useLoad(async (signal) => (await profilePages.load()).loadOwnProfileDetails(community.id, signal), { key: community.id });
   const editors = details.data && profilePages.loaded();
+  const router = useRouter();
   if (!details.data || !editors) return <>
     <EditorLoad retry={details.reload} error={details.state.status === "error"}>{null}</EditorLoad>
     {actions({ waitingForEditor: true })}
@@ -55,10 +57,11 @@ function SetupProfile({ community, photo, actions, onAccessDenied }: EditorProps
   return photo ? <>
       <p>Help people in {community.name} recognize you. This photo appears only in this community.</p>
       <editors.ProfilePhotoEditor communityId={community.id} membershipId={details.data.membershipId}
-        displayName={details.data.displayName} photoVersion={details.data.photoVersion} onAccessDenied={() => void onAccessDenied()} />
+        displayName={details.data.displayName} photoVersion={details.data.photoVersion}
+        onChanged={() => router.invalidate()} onAccessDenied={() => void onAccessDenied()} />
       {actions({})}
     </> : <editors.ProfileDateEditor community={community} initial={details.data} onAccessDenied={onAccessDenied}
-      setupActions={(state) => actions({ ...state, guardChanges: true })} />;
+      onIdentityChanged={() => router.invalidate()} setupActions={(state) => actions({ ...state, guardChanges: true })} />;
 }
 
 function SetupRecovery({ actions }: EditorProps) {

@@ -64,6 +64,18 @@ const accept = (token: string, displayName = "Local profile", guidelinesAccepted
   cookie: recipient, json: { displayName, guidelinesAccepted, guidelines },
 });
 
+it("rejects the inviter's own normalized address for both delivery choices", async () => {
+  const created = await community("Self invitation");
+  const before = messages.length;
+  for (const request of [generate, issue]) {
+    const response = await request(created.id, " " + ownerEmail.toUpperCase() + " ");
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({ code: "INVITATION_SELF_EMAIL" });
+  }
+  expect(await (await app.request(path(created.id), { cookie: owner })).json()).toEqual([]);
+  expect(messages).toHaveLength(before);
+});
+
 it("generates a copyable invitation without sending mail and keeps the link out of history", async () => {
   const created = await community("Copyable invitation");
   const other = await community("Other invitation owner", unrelated);

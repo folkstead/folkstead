@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { useState } from "react";
+import { useId, useState } from "react";
 import type { ReactNode } from "react";
 import type { SelfUsualTimes } from "#usual-times/contracts";
 import { Button, InlineError, PageHeader } from "@folkstead/ui/controls";
@@ -24,6 +24,8 @@ export function UsualTimesEditor({ initial, onSignedOut, setup }: {
   onSignedOut: () => void | Promise<void>;
   setup?: UsualTimesSetup;
 }) {
+  const gridHeadingId = useId();
+  const gridGuidanceId = useId();
   const [saved, setSaved] = useState(initial.slots);
   const [draft, setDraft] = useState(initial.slots);
   const writes = useSaveUsualTimes(onSignedOut);
@@ -51,12 +53,16 @@ export function UsualTimesEditor({ initial, onSignedOut, setup }: {
             setup?.onSaved();
           });
         }}>
+        <section className="stack-tight" aria-labelledby={gridHeadingId} aria-describedby={gridGuidanceId}>
+          <h2 id={gridHeadingId}>When are you available for group meetups?</h2>
+          <p id={gridGuidanceId}>Include times you already keep for other groups. These are times you could meet, not a promise to come.</p>
+          <UsualTimesGrid value={draft} onChange={(slots) => { setDraft(slots); setEmpty(false); }} disabled={writes.pending} />
+        </section>
         <div className="stack-tight">
           <p>{usualTimesCopy.scope} {usualTimesCopy.privacy}</p>
           <p className="hint">{usualTimesCopy.carriedYes}</p>
           <p className="hint">{usualTimesCopy.availableToCall}</p>
         </div>
-        <UsualTimesGrid value={draft} onChange={(slots) => { setDraft(slots); setEmpty(false); }} disabled={writes.pending} />
         {setup ? <>
           <InlineError>{empty ? "Choose at least one time, or skip this step." : writes.error}</InlineError>
           {setup.actions({ pending: writes.pending, dirty: changed })}

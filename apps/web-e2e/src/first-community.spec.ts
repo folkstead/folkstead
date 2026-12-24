@@ -72,16 +72,23 @@ test("a verified owner invites a member who joins and persists a conversation", 
     }
     const community = "The Sunday Table";
     const memberEmail = "member-journey@example.test";
-    await signUpWithForm(page, "owner-journey@example.test");
+    const ownerEmail = "owner-journey@example.test";
+    await signUpWithForm(page, ownerEmail);
     await expect(page.getByRole("heading", { name: "Usual Times", level: 1 })).toBeVisible();
     await page.getByRole("button", { name: "Skip", exact: true }).click();
     await expect(page.getByRole("heading", { name: "Notifications", level: 1 })).toBeVisible();
     await page.getByRole("button", { name: "Skip", exact: true }).click();
     await page.getByRole("link", { name: "Go to Your Communities", exact: true }).click();
     await expect(page.getByRole("heading", { name: "No communities yet" })).toBeVisible();
+    const enlargedHeader = await page.addStyleTag({ content: ".topbar { min-height: 96px !important; }" });
+    await expect.poll(() => page.getByRole("banner").evaluate((header) => ({
+      clearance: document.documentElement.style.getPropertyValue("--sticky-clearance"),
+      expected: `${(header instanceof HTMLElement ? header.offsetHeight : 0) + 8}px`,
+    }))).toMatchObject({ clearance: "104px", expected: "104px" });
+    await enlargedHeader.evaluate((style) => { if (style instanceof Element) style.remove(); });
     const createLink = page.getByRole("link", { name: "Create a community", exact: true });
     expect(await createLink.evaluate((element) => getComputedStyle(element).textDecorationLine), "buttons rendered as links are not underlined").toBe("none");
-    await createCommunity(page, community, "Alex", { logo: true, retryCreation: true });
+    await createCommunity(page, community, "Alex", { logo: true, retryCreation: true, retryLogo: true });
     const created = await page.request.get("/api/me/communities");
     expect(communitiesSchema.parse(await created.json()).filter(({ name }) => name === community)).toHaveLength(1);
     const invitation = await invite(page, memberEmail);
@@ -91,16 +98,31 @@ test("a verified owner invites a member who joins and persists a conversation", 
     await expect(platform.getByRole("link", { name: "Open Your Week", exact: true })).toHaveAttribute("href", "/communities/dashboard");
     const ownerCard = page.locator(".community-rows > li").filter({ hasText: community });
     // The whole row is the target: its centre is not the title.
-    await ownerCard.getByRole("link", { name: community, exact: true }).focus();
+    await ownerCard.getByRole("link", { name: `Open ${community}`, exact: true }).focus();
     await page.keyboard.press("Shift+Tab");
     await page.keyboard.press("Tab");
-    expect(await ownerCard.getByRole("link", { name: community, exact: true }).evaluate((link) => getComputedStyle(link).outlineStyle), "a focused row shows the ring").toBe("solid");
+    expect(await ownerCard.getByRole("link", { name: `Open ${community}`, exact: true }).evaluate((link) => getComputedStyle(link).outlineStyle), "a focused row shows the ring").toBe("solid");
     await ownerCard.click();
     await expect(page).toHaveURL(/\/c\/the-sunday-table\/home$/);
     await page.getByRole("link", { name: "Discussions", exact: true }).click();
     await page.getByLabel("Topic", { exact: true }).fill("Keep this draft on refresh");
     await member.goto(invitation);
-    await expect(member.getByRole("heading", { name: "Your people are here." })).toBeVisible();
+    await expect(member).toHaveURL((url) => url.pathname === "/sign-up"
+      && url.searchParams.get("next") === new URL(invitation).pathname);
+    await expect(member.getByRole("heading", { name: "You’re invited to a community on Folkstead." })).toBeVisible();
+    await member.getByRole("link", { name: "Sign in", exact: true }).click();
+    await expect(member).toHaveURL((url) => url.pathname === "/sign-in"
+      && url.searchParams.get("next") === new URL(invitation).pathname);
+    await expect(member.getByRole("heading", { name: "A Community of Your Own" })).toHaveCount(0);
+    await signIn(member, ownerEmail);
+    const unavailable = member.getByRole("main");
+    await expect(unavailable.getByRole("heading", { name: "This invitation is unavailable." })).toBeVisible();
+    await expect(unavailable).not.toContainText(community);
+    await expect(unavailable).not.toContainText(memberEmail);
+    const unavailableText = await unavailable.innerText();
+    await unavailable.getByRole("button", { name: "Sign in with a different account" }).click();
+    await expect(member).toHaveURL((url) => url.pathname === "/sign-in"
+      && url.searchParams.get("next") === new URL(invitation).pathname);
     await signUpWithForm(member, memberEmail, new URL(invitation).pathname);
     await expect(member.getByRole("heading", { name: "A seat at " + community + "." })).toBeVisible();
     await expect(member.getByText(guidelines, { exact: true })).toBeVisible();
@@ -130,10 +152,11 @@ test("a verified owner invites a member who joins and persists a conversation", 
     await joinButton.click();
     await skipSetup(member);
     await expect(member.getByText(/Good (?:morning|afternoon|evening), Jamie$/)).toBeVisible();
+    await expect(member.getByText("Switch communities from its name at the top.", { exact: false })).toHaveCount(0);
     await expect(member.getByRole("link", { name: "Invite someone", exact: true })).toHaveCount(0);
     await expect(member.getByRole("link", { name: /^About / })).toBeVisible();
     const header = member.getByRole("banner");
-    // Communities live in the header switcher, not the account menu; the header stays on one row.
+    // The closed account menu keeps the header on one row.
     await expect(header.getByRole("link", { name: "Your Communities", exact: true })).toHaveCount(0);
     await expect(communitySwitcherButton(member)).toBeVisible();
     await expect(header.getByRole("button", { name: "Sign out", exact: true })).toHaveCount(0);
@@ -144,7 +167,7 @@ test("a verified owner invites a member who joins and persists a conversation", 
     await expect(accountMenu).toHaveAttribute("aria-expanded", "true");
     const menu = member.locator("#account-menu");
     await expect(menu).toContainText(memberEmail);
-    await expect(menu.getByRole("link", { name: "Your Communities", exact: true })).toHaveCount(0);
+    await expect(menu.getByRole("link", { name: "Your Communities", exact: true })).toHaveAttribute("href", "/communities");
     await expect(menu.getByRole("link", { name: "Your Week", exact: true })).toHaveCount(0);
     await expect(menu.getByRole("button", { name: "Sign out", exact: true })).toBeVisible();
     expect(await member.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
@@ -171,12 +194,12 @@ test("a verified owner invites a member who joins and persists a conversation", 
     });
     expect(topbarButtons).toEqual(["Account menu"]);
 
-    // Desktop has the same switcher in the header, so the account menu does not repeat its links.
+    // Desktop keeps the header switcher and offers the list from the account menu.
     const desktopHeader = page.getByRole("banner");
     await expect(desktopHeader.getByRole("link", { name: "Your Communities", exact: true })).toHaveCount(0);
     await expect(communitySwitcherButton(page)).toBeVisible();
     await desktopHeader.getByRole("button", { name: "Account menu", exact: true }).click();
-    await expect(page.locator("#account-menu").getByRole("link", { name: "Your Communities", exact: true })).toHaveCount(0);
+    await expect(page.locator("#account-menu").getByRole("link", { name: "Your Communities", exact: true })).toHaveAttribute("href", "/communities");
     await expect(page.locator("#account-menu").getByRole("link", { name: "Your Week", exact: true })).toHaveCount(0);
     // The debug links live in the account menu while signed in.
     await expect(page.locator("#account-menu").getByRole("link", { name: "Local Test Inbox", exact: true })).toBeVisible();
@@ -216,6 +239,7 @@ test("a verified owner invites a member who joins and persists a conversation", 
 
     await member.goto(invitation);
     await expect(member.getByRole("heading", { name: "This invitation is unavailable." })).toBeVisible();
+    await expect(member.getByRole("main")).toHaveText(unavailableText, { useInnerText: true });
     await member.getByRole("main").getByRole("link", { name: "Your Communities", exact: true }).click();
     await signOut(member);
     await expect(member.getByRole("heading", { name: "Your people are here." })).toBeVisible();

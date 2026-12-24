@@ -32,6 +32,8 @@ test("one step at a time, members can save, pause, resume and finish on a phone"
     await member.getByRole("link", { name: "Finish Account Setup", exact: true }).click();
     await expect(member.getByRole("heading", { name: "Usual Times", exact: true })).toBeVisible();
     await expect(member.getByText("Step 1 of 3", { exact: true })).toBeVisible();
+    await expect(member.getByRole("region", { name: "When are you available for group meetups?", exact: true }))
+      .toHaveAccessibleDescription("Include times you already keep for other groups. These are times you could meet, not a promise to come.");
     await member.getByRole("link", { name: "Do this later", exact: true }).click();
     await expect(member).toHaveURL(/\/communities$/);
 
