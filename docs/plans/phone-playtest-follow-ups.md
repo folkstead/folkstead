@@ -601,30 +601,21 @@ photos after replacing the original. Recheck both setup paths.
 
 ### Slice 21 · Override a community profile (P3)
 
-- **Status:** in progress
+- **Status:** merged in #474
 - **Parity:** J6, D2, D5
-- **Merge:** after testing
+- **Merge:** on green
 
-Picked for a build by the user on 2026-12-20.
+Members can rename their profile in Edit Profile and see the fixed audience
+for their name and photo. They can edit, share, or clear optional details in
+the current community.
 
-Mockup: [Private details and community profiles at 390px and 320px](mockups/phone-playtest-follow-ups/18.html)
+Rules:
 
-**Outcome** Members can change a community value, its audience or both.
-
-**Changes for members** Edit Profile makes local scope clear. Add a local
-display-name edit. Today creation and Join accept a name but the profile
-editor only reads it. Keep fixed visibility explicit, allow removing optional
-values and offer only policy-permitted audiences.
-
-Use the existing profile editor, sharing confirmations and transaction-level
-display-name uniqueness rule. Preserve historical create retries and never
-update account defaults or another membership. This works on a profile made
-from scratch, so it can start independently of copy review.
-
-**Verify** In `member-names`, `profile-dates` and `isolation`, rename,
-change only an audience, edit a shared value and remove a field. Check
-reconfirmation, concurrent name conflicts and unchanged other profiles.
-Repeat on a copied profile with Slice 20.
+- Name edits use community-local uniqueness and retain historical create retries.
+- Editing a shared value requires choosing its audience again. Sensitive dates
+  start private, and celebration consent is a separate choice.
+- Verify renaming, name conflicts, and sharing in `member-names`,
+  `profile-dates`, and `isolation`. Repeat on a copied profile with Slice 20.
 
 ### Slice 22 · Choose whether to share a name on a No reply (M2, G1)
 

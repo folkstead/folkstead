@@ -14,6 +14,7 @@ import { usePhone } from "@folkstead/ui/media-query";
 import { Sheet } from "@folkstead/ui/sheet";
 import { PageSampleContext } from "@folkstead/ui/page-title";
 import { ProfilePhotoEditor } from "./profile-photo-editor";
+import { ProfileDisplayName } from "./profile-display-name";
 import { ProfileDateLayout, ProfileDateValue } from "./member-profile-layout";
 import { ProfileChoiceField, sameChoices, savedChoice } from "./profile-choice-field";
 import type { ChoiceDraft, ChoiceEntry } from "./profile-choice-field";
@@ -31,8 +32,8 @@ type ProfileDateEditorProps = {
   community: Community;
   initial: SelfProfileDates;
   onAccessDenied?: () => void | Promise<void>;
-  /** Runs after the photo changes, so the pages that show it can reload. */
-  onPhotoChanged?: () => void | Promise<void>;
+  /** Reloads routes that show the member's name or photo. */
+  onIdentityChanged?: () => void | Promise<void>;
   /** Another feature's settings panel, shown after the profile fields. */
   settings?: ReactNode;
   navigation?: (dirty: boolean) => ReactNode;
@@ -95,10 +96,11 @@ export function ProfileDateEditor(props: ProfileDateEditorProps) {
   return <MemberDateEditor key={props.community.id + "/" + props.initial.membershipId} {...props} />;
 }
 
-function MemberDateEditor({ community, initial, onAccessDenied, onPhotoChanged, settings, navigation }: ProfileDateEditorProps) {
+function MemberDateEditor({ community, initial, onAccessDenied, onIdentityChanged, settings, navigation }: ProfileDateEditorProps) {
   const sample = useContext(PageSampleContext);
   const phone = usePhone();
   const [actionsOpen, setActionsOpen] = useState(false);
+  const [nameDirty, setNameDirty] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const path = communityPath(community.id) + "/profile-dates/me";
   const [snapshot, setSnapshot] = useState<{ base: SelfProfileDates; data: SelfProfileDates }>();
@@ -476,9 +478,15 @@ function MemberDateEditor({ community, initial, onAccessDenied, onPhotoChanged, 
       </div>
     </Sheet>}
     <div className="stack">
-      <ProfilePhotoEditor navigation={navigation?.(profile.fields.some(({ id }) => !!draftFor(id)))}
+      <p className="hint">Changes here apply to your profile in {community.name}.</p>
+      <ProfilePhotoEditor navigation={navigation?.(nameDirty || profile.fields.some(({ id }) => !!draftFor(id)))}
         communityId={community.id} membershipId={profile.membershipId} displayName={profile.displayName}
-        photoVersion={profile.photoVersion} onChanged={onPhotoChanged} onAccessDenied={() => void loseAccess()} />
+        photoVersion={profile.photoVersion} onChanged={onIdentityChanged} onAccessDenied={() => void loseAccess()} />
+      {!sample && <ProfileDisplayName communityId={community.id} displayName={profile.displayName} onDirty={setNameDirty}
+        onAccessDenied={() => void loseAccess()} onSaved={onIdentityChanged}
+        onNameObserved={(displayName) =>
+          setSnapshot((current) => ({ base: initial, data: { ...(current?.base === initial ? current.data : initial), displayName } }))
+        } />}
       <RequiredPrompt names={required.map(({ name }) => name)}>
         <p>You can keep these details private.</p>
         <div className="row">{required.map(({ id, name }) => <Button key={id} type="button" variant="quiet"

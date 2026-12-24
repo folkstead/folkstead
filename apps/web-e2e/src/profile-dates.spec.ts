@@ -282,6 +282,20 @@ test("owners arrange profile dates and members share them independently within e
     await page.reload();
     await expect(page.getByText("Sober Date", { exact: true })).toBeVisible();
 
+    await birthdayForm.getByRole("button", { expanded: false }).first().click();
+    await birthdayDay.selectOption("28");
+    await expect(birthdaySharing).toBeChecked();
+    await birthdayForm.getByRole("radio", { name: "Community members" }).check();
+    await birthdayForm.getByRole("button", { name: "Save and share", exact: true }).click();
+    await expect(birthdayForm.getByRole("button", { expanded: false }).first()).toContainText("February 28");
+    await page.reload();
+    await expect(page.getByText("February 28", { exact: true })).toBeVisible();
+    await birthdayForm.getByRole("button", { expanded: false }).first().click();
+    await birthdayDay.selectOption("29");
+    await birthdayForm.getByRole("radio", { name: "Community members" }).check();
+    await birthdayForm.getByRole("button", { name: "Save and share", exact: true }).click();
+    await expect(birthdayForm.getByRole("button", { expanded: false }).first()).toContainText("February 29");
+
     await page.goto(settingsPath);
     await page.setViewportSize({ width: 390, height: 844 });
     const sharingOptions = inspector.getByLabel("Sharing options", { exact: true });

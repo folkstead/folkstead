@@ -22,11 +22,12 @@ const draft = {
 let app: FeatureTestApp;
 let ownerCookie: string;
 let outsiderCookie: string;
+let outsiderId: string;
 
 beforeAll(async () => {
   app = await openFeatureTestApp((db, auth) => [CommunitiesModule.register(db, auth, join(tmpdir(), "folkstead-logos-" + randomUUID()))]);
   app.register("owner@example.test");
-  app.register("outsider@example.test");
+  outsiderId = app.register("outsider@example.test");
   ownerCookie = app.signIn("owner@example.test");
   outsiderCookie = app.signIn("outsider@example.test");
 });
@@ -272,4 +273,43 @@ it("no longer serves the settings the Features page replaced, and keeps Chat his
     expect((await app.request(path, { method: "PATCH", cookie: ownerCookie, json: {} })).status).toBe(404);
   }
   expect((await app.request("/api/communities/" + created.id + "/settings/chat-history", { cookie: ownerCookie })).status).toBe(200);
+});
+
+it("renames only the active community profile and preserves a legacy create retry", async () => {
+  const key = randomUUID();
+  const request = (json = draft) => app.request("/api/communities", {
+    cookie: ownerCookie, json, headers: { "idempotency-key": key },
+  });
+  const first = communitySchema.parse(await (await request()).json());
+  const other = communitySchema.parse(await (await create({ ...draft, displayName: "Other Alex" })).json());
+  app.db.update(membership).set({ createRequestFingerprint: null }).where(eq(membership.communityId, first.id)).run();
+  const path = "/api/communities/" + first.id + "/display-name/me";
+  const rename = (displayName: string, expectedDisplayName = draft.displayName, cookie = ownerCookie) =>
+    app.request(path, { cookie, method: "PUT", json: { displayName, expectedDisplayName } });
+
+  expect((await rename("A new name", draft.displayName, outsiderCookie)).status).toBe(404);
+  expect((await rename("A new name")).status).toBe(200);
+  expect((await rename("A new name")).status).toBe(200);
+  expect((await rename("Stale draft")).status).toBe(409);
+  const replay = await request();
+  expect(replay.status).toBe(201);
+  expect(communitySchema.parse(await replay.json())).toMatchObject({ id: first.id, membership: { displayName: "A new name" } });
+  expect((await request({ ...draft, displayName: "A new name" })).status).toBe(409);
+  const list = communitiesSchema.parse(await (await app.request("/api/me/communities", { cookie: ownerCookie })).json());
+  expect(list.find(({ id }) => id === other.id)?.membership.displayName).toBe("Other Alex");
+});
+
+it("rejects competing normalized display-name edits in the same community", async () => {
+  const first = communitySchema.parse(await (await create()).json());
+  app.join(first.id, outsiderId, "Robin");
+  const path = "/api/communities/" + first.id + "/display-name/me";
+  const responses = await Promise.all([
+    app.request(path, { cookie: ownerCookie, method: "PUT", json: { displayName: "Pat Fisher", expectedDisplayName: "Alex" } }),
+    app.request(path, { cookie: outsiderCookie, method: "PUT", json: { displayName: "pat   FISHER", expectedDisplayName: "Robin" } }),
+  ]);
+  expect(responses.map(({ status }) => status).sort()).toEqual([200, 400]);
+  const conflict = responses.find(({ status }) => status === 400);
+  expect(await conflict?.json()).toHaveProperty("fieldErrors.displayName", [
+    "That name is already used in this community. Choose a different one.",
+  ]);
 });
