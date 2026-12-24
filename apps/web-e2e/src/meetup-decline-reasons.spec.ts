@@ -186,9 +186,38 @@ for (const width of [320, 390]) {
       await page.getByRole("button", { name: "Share in Community Chat", exact: true }).click();
       await page.getByRole("button", { name: "Send", exact: true }).click();
       await expect(page.getByRole("link", { name: "Chat supper", exact: true })).toBeVisible();
-      await member.goto(`/c/${community.slug}/chat`);
       const card = member.locator(".chat-meetup-reply");
-      await expect(card.getByText("No is unnamed unless you share.", { exact: true })).toBeVisible();
+      const shortHint = card.getByText("No is unnamed unless you share.", { exact: true });
+      const chatCard = member.locator(".chat-card");
+      let controls = Promise.withResolvers<void>();
+      await member.route(/\/shared-meetup-reply(?:\.tsx|-)/, async (route) => {
+        await controls.promise;
+        await route.continue();
+      });
+      // Wider text wraps the name line with any font, so the card has to reserve its room rather than happen to fit it.
+      async function openChat() {
+        controls = Promise.withResolvers<void>();
+        await member.goto(`/c/${community.slug}/chat`);
+        await member.addStyleTag({ content: ".chat-meetup-reply .meta { letter-spacing: 2px; }" });
+        await expect(chatCard.getByRole("status").filter({ hasText: "Loading reply controls" })).toBeVisible();
+        const loading = await chatCard.boundingBox();
+        controls.resolve();
+        await expect(card.getByRole("button", { name: "No", exact: true })).toBeVisible();
+        await expect.poll(() => chatCard.boundingBox()).toEqual(loading);
+        return loading;
+      }
+      async function attendeeNames(mode: "on" | "off", expectedMode: "on" | "off") {
+        const response = await page.request.patch(`/api/communities/${community.id}/features/attendee-names`, {
+          headers: { origin: new URL(page.url()).origin }, data: { mode, expectedMode },
+        });
+        expect(response.ok()).toBe(true);
+      }
+      await attendeeNames("off", "on");
+      await openChat();
+      await expect(shortHint).toHaveCount(0);
+      await attendeeNames("on", "off");
+      const loading = await openChat();
+      await expect(shortHint).toBeVisible();
       expect(await overflows(member)).toBe(false);
       await card.getByRole("button", { name: "No", exact: true }).click();
       const declined = member.getByRole("dialog", { name: "Can’t Go", exact: true });
@@ -196,6 +225,8 @@ for (const width of [320, 390]) {
       await expect(declined.getByText("Your name is shared with Organizer Olive.", { exact: true })).toBeVisible();
       expect(await overflows(member)).toBe(false);
       await declined.getByRole("button", { name: "Close", exact: true }).click();
+      await expect(card.getByText("You can’t go", { exact: true })).toBeVisible();
+      await expect.poll(() => chatCard.boundingBox()).toEqual(loading);
       await expect(card.getByText("Mae in the garden")).toHaveCount(0);
       await organizerSees(supper, true);
       expect(errors).toEqual([]);

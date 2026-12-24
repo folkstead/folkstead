@@ -9,6 +9,7 @@ import { Icon } from "@folkstead/ui/icons";
 import type { IconName } from "@folkstead/ui/icons";
 import { Sheet } from "@folkstead/ui/sheet";
 import { accessDenied, api, NoticeContext, ReplyChip, replyStateLabel, useAction, useUnsaved } from "#platform/web";
+import { compactNameHint } from "./reply-naming";
 import { answerLabels, declineReasonLabels, modeLabels } from "./meetup-labels";
 import { meetupPath, useMeetupWrite } from "./resource";
 
@@ -349,7 +350,7 @@ export function ReplyControl({ meetup, community, namesOn, offersName, compact, 
     <div className="reply-question">
       <p id={questionId} tabIndex={-1} ref={(node) => { if (node && !message) outcome.current = node; }}>Can you make it?</p>
       {reply.answer !== null && <span className="meta">Saved reply: {answerLabels[reply.answer]}</span>}
-      {nameHint && shortNameHint && <span className="meta" id={nameHintId}>No is unnamed unless you share.</span>}
+      {nameHint && shortNameHint && <span className="meta" id={nameHintId}>{compactNameHint}</span>}
     </div>
     {nameHint && !shortNameHint && <p className="hint" id={nameHintId}>No saves without your name. Sharing it is optional.</p>}
     <div className={changing ? "reply-options sheet-rows" : "reply-answers"} role="group" aria-labelledby={questionId}
