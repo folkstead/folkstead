@@ -141,6 +141,8 @@ it("names the address to check and returns to registration to correct it", async
   expect(container.querySelector("h1")?.textContent).toBe("Check Your Email");
   expect(container.textContent).toContain("nroth@example.test");
   expect(container.textContent).toContain(inboxStep);
+  // The submit button is gone and the address is the same, so the step takes focus to be announced.
+  expect(document.activeElement).toBe(element("h1", HTMLElement));
   expect(button("Resend verification email")?.disabled).toBe(false);
   await interact(() => button("Wrong address?")?.click());
   expect(app.state.location.pathname).toBe("/sign-up");
@@ -165,6 +167,7 @@ it("claims no mail was sent until a resend succeeds", async () => {
   await visit("/sign-up");
   await signUpThroughForm("north@example.test");
   const failure = () => container.querySelector('[role="alert"]')?.textContent ?? "";
+  expect(document.activeElement).toBe(element("h1", HTMLElement));
   expect(failure()).toMatch(/couldn't send verification/i);
   expect(container.textContent).not.toContain(inboxStep);
   await interact(() => button("Resend verification email")?.click());

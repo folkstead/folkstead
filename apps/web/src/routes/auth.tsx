@@ -38,6 +38,7 @@ export function AuthPage({ mode, next, token, communityToken }: AuthPageProps) {
   const { pending, status, setStatus, run } = useAction();
   const signInError = useRef<HTMLDivElement>(null);
   const form = useRef<HTMLFormElement>(null);
+  const page = useRef<HTMLDivElement>(null);
   const [notice, setNotice] = useState("");
   const [unverifiedEmail, setUnverifiedEmail] = useState("");
   const [signupComplete, setSignupComplete] = useState(false);
@@ -69,6 +70,11 @@ export function AuthPage({ mode, next, token, communityToken }: AuthPageProps) {
       error.scrollIntoView({ block: "nearest", behavior: "instant" });
     }
   }, [mode, status.message]);
+
+  useEffect(() => {
+    // The focused button is gone and the address has not changed, so move focus to the title to announce the step.
+    if (signupComplete) page.current?.querySelector("h1")?.focus({ preventScroll: true });
+  }, [signupComplete]);
 
   useEffect(() => {
     if (signupComplete || !entered) return;
@@ -216,7 +222,7 @@ export function AuthPage({ mode, next, token, communityToken }: AuthPageProps) {
   }[mode];
 
   return (
-    <div className="account-page">
+    <div ref={page} className="account-page">
       <PageHeader plain title={signupComplete ? "Check Your Email" : mode === "signup" && fromInvitation
         ? "You’re invited to a community on Folkstead."
         : titles[mode]}>{signupComplete ? undefined : fromInvitation ? invitationEmailHint : descriptions[mode]}</PageHeader>

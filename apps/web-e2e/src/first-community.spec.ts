@@ -265,7 +265,7 @@ test("a new account can correct its address and retry a failed resend at 320px",
     await page.getByLabel("Password").fill("long-test-password");
     await page.getByRole("checkbox", { name: "I’m 18 or older" }).check();
     await page.getByRole("button", { name: "Create account" }).click();
-    await expect(page.getByRole("heading", { name: "Check Your Email", level: 1 })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Check Your Email", level: 1 })).toBeFocused();
     await expect(page.getByText(email, { exact: true })).toBeVisible();
     await expect(step).toBeVisible();
   }
