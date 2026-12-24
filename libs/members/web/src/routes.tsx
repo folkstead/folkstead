@@ -12,11 +12,16 @@ export function accountDetailsRoute(secure: SecureParent) {
   const details = createRoute({
     getParentRoute: () => secure,
     path: "/account/details",
-    loader: async ({ abortController }) => (await accountPages.load()).loadAccountDetails(abortController.signal),
+    loader: async ({ abortController }) => {
+      const pages = await accountPages.load();
+      const [fields, photo] = await Promise.all([pages.loadAccountDetails(abortController.signal), pages.loadAccountPhoto(abortController.signal)]);
+      return { fields, photo };
+    },
     component: function YourDetails() {
       const { AccountDetailsPage } = accountPages.loaded();
       const { session } = details.useRouteContext<OwnRouter<typeof details>>();
-      return <AccountDetailsPage key={session.id} initial={details.useLoaderData<OwnRouter<typeof details>>()} />;
+      const { fields, photo } = details.useLoaderData<OwnRouter<typeof details>>();
+      return <AccountDetailsPage key={session.id} initial={fields} initialPhoto={photo} />;
     },
   });
   return details;

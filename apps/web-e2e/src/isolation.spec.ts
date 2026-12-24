@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
+import sharp from "sharp";
 import { communitiesSchema } from "../../../libs/contracts/src/community.js";
 import { communitiesOverviewSchema } from "#communities/contracts";
 import { createCommunity, invite, join, post, signOut, signUp } from "./fixtures.js";
@@ -31,12 +32,24 @@ test("Your Details starts blank and never follows a different account on the sam
   await expect(page.getByRole("button", { name: "Keep editing" })).toBeFocused();
   await page.getByRole("button", { name: "Discard changes" }).click();
   await expect(website).toBeFocused();
+  const png = await sharp({ create: { width: 40, height: 40, channels: 3, background: { r: 56, g: 86, b: 60 } } }).png().toBuffer();
+  await page.getByRole("button", { name: /Photo\s+Leave out/ }).click();
+  await sheet.getByLabel("Choose a private photo").setInputFiles({ name: "me.png", mimeType: "image/png", buffer: png });
+  await sheet.getByRole("button", { name: "Save private photo" }).click();
+  const photo = page.getByRole("img", { name: "Your private photo" });
+  await expect(photo).toBeVisible();
+  const address = await photo.getAttribute("src");
+  if (!address) throw new Error("Expected the private photo's address");
+  expect((await page.request.get(address)).status()).toBe(200);
   await signOut(page);
   await expect(page).toHaveURL(/\/sign-in/);
+  expect((await page.request.get(address)).status()).toBe(401);
   await signUp(page, "next-details@example.test");
   await open();
   await expect(name).toContainText("Not added");
   await expect(page.getByText("Private nickname")).toHaveCount(0);
+  await expect(photo).toHaveCount(0);
+  expect((await page.request.get(address)).status()).toBe(404);
 });
 
 test("two memberships use independent names and an unrelated account gets no community access", async ({ page, browser }) => {

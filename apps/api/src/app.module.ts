@@ -32,7 +32,7 @@ import { InvitationsModule } from "#invitations/api";
 import { activityIdeasLifecycle, meetupMemberLifecycle, MeetupsAreaSource, MeetupsModule, MeetupPhotosShareable, MeetupsShareable, quickInviteLifecycle, QuickInviteShareable } from "#meetups/api";
 import { profileDatesLifecycle, ProfileDatesModule, seedDefaultProfileFields } from "#profile-dates/api";
 import { availableToCallBadge, availableToCallLifecycle, usualTimesAccessStatus, UsualTimesModule } from "#usual-times/api";
-import { accountDetailsLifecycle, MembersModule, ProfilePhotoService } from "#members/api";
+import { accountDetailsLifecycle, accountPhotoLifecycle, AccountPhotoService, MembersModule, ProfilePhotoService } from "#members/api";
 import { memberRemovalLifecycle } from "./members/member-removal-lifecycle.js";
 import type { TestInbox } from "./mail/mail.service.js";
 import { ChatAreaSource, ChatFeedWakeupsModule, chatLifecycle, ChatModule, ChatPhotoFiles, ChatPostsModule, MessagePhotosModule, purgeExpiredChatReports } from "#chat/api";
@@ -105,7 +105,8 @@ class AppModule {
       blocks: directMessageBlocks, badges: [availableToCallBadge],
       accessStatus: [usualTimesAccessStatus, notificationsAccessStatus(pushDevices)],
       lifecycle: [profileDatesLifecycle, availableToCallLifecycle, chatLifecycle, directMessageLifecycle, activityIdeasLifecycle,
-        meetupMemberLifecycle, quickInviteLifecycle, memberRemovalLifecycle, accountDetailsLifecycle],
+        meetupMemberLifecycle, quickInviteLifecycle, memberRemovalLifecycle, accountDetailsLifecycle,
+        accountPhotoLifecycle],
     });
     // Chat implements the automatic posts (join notices, attendance notices, celebrations) and MEETUP_CHAT. The one scheduled-posts
     // timer brings the automatic posts with it to the features whose posts come due later.
@@ -240,7 +241,7 @@ export async function createApp(config: AppConfig, mail: MailService, inbox?: Te
   server.post(["/api/communities/:id/chat/:feed/photos", "/api/communities/:id/direct-messages/:conversationId/photos", "/api/communities/:id/threads/photos", "/api/communities/:id/meetups/:meetupId/photos"], photoUpload);
 
   const rawProfilePhoto = express.raw({ type: () => true, limit: profilePhotoMaxBytes, inflate: false });
-  server.put("/api/communities/:id/members/me/photo", (request, response, next) => {
+  server.put(["/api/communities/:id/members/me/photo", "/api/account/photo"], (request, response, next) => {
     rawProfilePhoto(request, response, (error?: unknown) => {
       if (!error) {
         next();
@@ -315,7 +316,8 @@ export async function createApp(config: AppConfig, mail: MailService, inbox?: Te
     // Photo files that a restart or restore left behind after their photos were discarded.
     const sharedPhotoFiles = app.get(ChatPhotoFiles, { strict: false });
     const profilePhotos = app.get(ProfilePhotoService, { strict: false });
-    const sweepPhotos = () => Promise.all([sharedPhotoFiles.sweep(), profilePhotos.sweepRemoved()]);
+    const accountPhotos = app.get(AccountPhotoService, { strict: false });
+    const sweepPhotos = () => Promise.all([sharedPhotoFiles.sweep(), profilePhotos.sweepRemoved(), accountPhotos.sweep()]);
     await sweepPhotos();
     let photoCleanup = Promise.resolve();
     const activityCleanup = setInterval(() => {

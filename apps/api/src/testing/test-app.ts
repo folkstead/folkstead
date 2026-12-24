@@ -11,6 +11,7 @@ import { InvitationsService } from "#invitations/api";
 import { AREA_SOURCES, CommunitiesService } from "#communities/api";
 import type { AreaSource } from "#communities/api";
 import { AttendanceNotices, MeetupsService } from "#meetups/api";
+import { AccountPhotoService } from "#members/api";
 import { AUTH, MemberLifecycle, ScheduledPosts } from "#platform/api";
 import { CelebrationPosts } from "#profile-dates/api";
 import { user } from "#platform/api/schema";
@@ -99,6 +100,7 @@ export async function openTestApp(options: { demo?: boolean; local?: boolean; pu
     areaSources() { return runtime.app.get<symbol, readonly AreaSource[]>(AREA_SOURCES, { strict: false }); },
     // What features do when a member leaves, is suspended, or deletes their account; the callers of those flows do not exist yet.
     memberLifecycle() { return runtime.app.get(MemberLifecycle, { strict: false }); },
+    accountPhotos() { return runtime.app.get(AccountPhotoService, { strict: false }); },
     scheduledPosts() { return runtime.app.get(ScheduledPosts, { strict: false }); },
     // The celebration source, for reading its next due time at a chosen `now`.
     celebrationPosts() { return runtime.app.get(CelebrationPosts, { strict: false }); },

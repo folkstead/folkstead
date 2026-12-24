@@ -41,10 +41,6 @@
 .photo-dialog { position: fixed; inset: 0; margin: auto; width: min(100% - 2rem, 26rem); max-height: 90dvh; padding: var(--space-4); overflow-y: auto; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--card); color: var(--foreground); box-shadow: var(--elevation-3); overscroll-behavior: contain; }
 .photo-dialog[open] { display: grid; gap: var(--space-3); align-content: start; }
 .photo-dialog::backdrop { background: rgb(0 0 0 / 55%); }
-.photo-crop-frame { position: relative; overflow: hidden; width: min(100%, 18rem); aspect-ratio: 1; margin-inline: auto; border-radius: var(--radius-md); background: var(--muted); touch-action: none; cursor: grab; user-select: none; }
-.photo-crop-frame > img { position: absolute; max-width: none; pointer-events: none; }
-.photo-slider { display: grid; gap: var(--space-1); }
-.photo-slider > input { width: 100%; min-height: 44px; accent-color: var(--primary); }
 
 /* Edit Profile */
 .profile-heading { display: flex; align-items: start; }
