@@ -574,7 +574,7 @@ it("keeps private time suggestions working across sub-feature switches and enfor
   // Suspending Alice in community A expires her suggestion there permanently (even after restore), while leaving B intact.
   const suspendRes = await call("owner", {
     method: "PATCH", path: `/api/communities/${a}/members/${f.member("alice", a).id}/access`,
-    json: { status: "suspended", expectedVersion: 0 },
+    json: { status: "suspended", expectedAccessVersion: 0 },
   });
   expect(suspendRes.status).toBe(200);
   expect((await detailOf(a, inA, "owner")).timeSuggestions).toEqual({ role: "organizer", suggestions: [] });
@@ -583,7 +583,7 @@ it("keeps private time suggestions working across sub-feature switches and enfor
   });
   const restoreRes = await call("owner", {
     method: "PATCH", path: `/api/communities/${a}/members/${f.member("alice", a).id}/access`,
-    json: { status: "active", expectedVersion: 1 },
+    json: { status: "active", expectedAccessVersion: 1 },
   });
   expect(restoreRes.status).toBe(200);
   expect((await detailOf(a, inA, "owner")).timeSuggestions).toEqual({ role: "organizer", suggestions: [] });

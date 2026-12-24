@@ -1002,64 +1002,6 @@ export class MeetupsService {
     return { id };
   }
 
-  saveTimeSuggestion(accountId: string, communityId: string, targetId: string, operationKey: string, input: SaveMeetupTimeSuggestion) {
-    const currentFingerprint = fingerprint({ timeSuggestion: input });
-    const target = parseProjectedMeetupDate(targetId);
-    const id = this.db.transaction((tx) => {
-      const { membership: actor } = this.access(accountId, communityId);
-      const now = new Date();
-      const saved = target ? savedMeetupSeriesDate(tx, communityId, target) : undefined;
-      const row = target ? saved ?? useMeetupSeriesDate(tx, communityId, target, now) : this.find(tx, communityId, targetId);
-      const { id } = row;
-      const receipt = { communityId, meetupId: id, memberId: actor.id, operationKey };
-      const previous = tx.select({ fingerprint: meetupMutation.fingerprint }).from(meetupMutation).where(and(
-        eq(meetupMutation.communityId, communityId), eq(meetupMutation.meetupId, id),
-        eq(meetupMutation.memberId, actor.id), eq(meetupMutation.operationKey, operationKey),
-      )).get();
-      if (previous) {
-        if (previous.fingerprint !== currentFingerprint) throw operationConflict();
-        return id;
-      }
-      if (target && saved) useMeetupSeriesDate(tx, communityId, target, now, saved);
-      if (input.proposalRevision !== row.proposalRevision) throw stale();
-      const current = memberTimeSuggestion(tx, row, actor.id);
-      if (input.action === "withdraw") {
-        if (!timeSuggestionsOpen(row, now) || actor.id === row.organizerId) throw unavailable();
-        if (!current || current.startAt === null) {
-          if (current && input.expectedVersion !== current.version) throw stale();
-          throw unavailable();
-        }
-        if (input.expectedVersion !== current.version) throw stale();
-        tx.update(meetupTimeSuggestion).set({ startAt: null, version: current.version + 1 }).where(and(
-          eq(meetupTimeSuggestion.communityId, communityId), eq(meetupTimeSuggestion.meetupId, id),
-          eq(meetupTimeSuggestion.proposalRevision, row.proposalRevision), eq(meetupTimeSuggestion.memberId, actor.id),
-        )).run();
-      } else {
-        if (!canWriteTimeSuggestion(tx, this.visibility, row, actor.id, now)) throw unavailable();
-        if (input.expectedVersion !== (current?.version ?? 0)) throw stale();
-        const choice = timeChoice({ localStart: input.localStart, planningZone: row.planningZone, utcOffsetMinutes: input.utcOffsetMinutes });
-        if (!choice) throw inputError("localStart", "Choose an existing date and time for this planning zone.");
-        const startAt = new Date(choice.startAt);
-        if (startAt <= now) throw inputError("localStart", "Choose a future start time.");
-        if (startAt.getTime() === row.startAt.getTime()) throw inputError("localStart", "Choose a different date or start time.");
-        if (current) {
-          tx.update(meetupTimeSuggestion).set({ startAt, version: current.version + 1 }).where(and(
-            eq(meetupTimeSuggestion.communityId, communityId), eq(meetupTimeSuggestion.meetupId, id),
-            eq(meetupTimeSuggestion.proposalRevision, row.proposalRevision), eq(meetupTimeSuggestion.memberId, actor.id),
-          )).run();
-        } else {
-          tx.insert(meetupTimeSuggestion).values({
-            communityId, meetupId: id, proposalRevision: row.proposalRevision, memberId: actor.id, startAt, version: 1,
-          }).run();
-        }
-      }
-      tx.insert(meetupMutation).values({ ...receipt, fingerprint: currentFingerprint }).run();
-      // Private suggestions never emit broadcasts, alerts, chat messages, or reply-linked wakeups.
-      return id;
-    }, { behavior: "immediate" });
-    return { id };
-  }
-
   private recordNotices(
     tx: Transaction, row: MeetupRow, change: MeetupNoticeChange, { version, updatedAt }: Pick<MeetupRow, "version" | "updatedAt">,
     carriedIds: readonly string[] = [],
