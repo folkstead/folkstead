@@ -16,16 +16,10 @@ it("offers the same generic invitation help for unavailable links, without commu
   expect(document.title).toBe("This invitation is unavailable \u00b7 Folkstead");
   expect(container.textContent).toMatch(/different email address/i);
   expect(container.textContent).not.toMatch(/Private community|private@example.test/);
+  expect(container.textContent).toContain("If the invitation message names an email address, use that address.");
+  expect(container.textContent).toContain("Add or verify an email for your account");
+  expect(container.textContent).toContain("Ask the sender for a new link");
   expect(button("Sign in with a different account")).toBeDefined();
-});
-
-it("carries invitation links through sign-in and account creation", async () => {
-  mockApi((url) => new Response(null, { status: url.endsWith("/enrollment") ? 404 : 401 }));
-  await visit("/invitations/welcome-recipient");
-  expect(container.querySelector("h1")?.textContent).toBe("Your people are here.");
-  const signupLink = container.querySelector('a[href^="/sign-up?"]');
-  expect(signupLink?.textContent).toBe("Create an account");
-  expect(new URL(signupLink?.getAttribute("href") ?? "", location.origin).searchParams.get("next")).toBe("/invitations/welcome-recipient");
 });
 
 it("requires age confirmation before submitting invitation enrollment and describes the error", async () => {

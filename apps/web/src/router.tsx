@@ -26,7 +26,7 @@ import { HelpPage } from "./routes/help";
 import { NotificationsPage } from "./routes/notifications";
 import { watchBrowserPush } from "./notifications/browser-push";
 import { usePushFocus } from "./notifications/push-focus";
-import { AuthPage, PasswordResetNotice } from "./routes/auth";
+import { AuthPage, invitationReturn, PasswordResetNotice } from "./routes/auth";
 import { loadSignInSettings, SignInSettings, verifyEmailFragment } from "./routes/sign-in-settings";
 import { CommunityFrame } from "./routes/community-frame";
 import { CommunitySwitcherProvider } from "./routes/community-switcher";
@@ -171,7 +171,8 @@ const coreReturns: readonly SignInReturn[] = [
     const about = /^\/c\/[\w-]+\/about(?:\/([a-f0-9-]+))?$/.exec(destination);
     return about !== null && (about[1] === undefined || communityPageIdSchema.safeParse(about[1]).success);
   } },
-  { accepts: (destination) => /^\/(?:communities(?:\/(?:new|dashboard))?|invitations\/[\w-]+|c\/[\w-]+\/(?:home|welcome|invitations|setup)|account\/setup|staff\/(?:reports|communities))$/.test(destination) },
+  { accepts: (destination) => invitationReturn.test(destination) },
+  { accepts: (destination) => /^\/(?:communities(?:\/(?:new|dashboard))?|c\/[\w-]+\/(?:home|welcome|invitations|setup)|account\/(?:setup|notifications|sign-in)|staff\/(?:reports|communities))$/.test(destination) },
   { accepts: (destination) => {
     const report = /^\/staff\/(?:reports|communities)\/([\w-]+)$/.exec(destination);
     return report !== null && idSearch(report[1]);
@@ -179,11 +180,12 @@ const coreReturns: readonly SignInReturn[] = [
 ];
 
 /** Every page sign-in may return to: the core pages and each area's own, whatever any community has switched off. */
-const signInReturns: readonly SignInReturn[] = [...coreReturns, { accepts: (destination) => destination === "/account/sign-in" }, ...areaSignInReturns];
+const signInReturns: readonly SignInReturn[] = [...coreReturns, ...areaSignInReturns];
 
-function nextSearch(search: Record<string, unknown>): { next?: string } {
+function nextSearch(search: Record<string, unknown>): { next?: string | undefined } {
   const next = search.next;
-  return typeof next === "string" && signInReturns.some((page) => page.accepts(next)) ? { next } : {};
+  // An omitted key leaves the unvalidated value in the router's merged search.
+  return { next: typeof next === "string" && signInReturns.some((page) => page.accepts(next)) ? next : undefined };
 }
 
 /** The query a page keeps when the session expires on it, for the page that owns it. */
@@ -496,7 +498,7 @@ const invitation = createRoute({
         } catch (previewError) {
           if (!(previewError instanceof ApiError) || previewError.status !== 404) throw previewError;
         }
-        redirect({ to: "/sign-in", search: { next: "/invitations/" + params.token }, throw: true });
+        redirect({ to: "/sign-up", search: nextSearch({ next: "/invitations/" + params.token }), throw: true });
       }
       if (error instanceof ApiError && error.status === 404) return null;
       throw error;
