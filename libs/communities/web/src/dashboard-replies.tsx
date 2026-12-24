@@ -9,22 +9,25 @@ import { byStart } from "./your-week";
 
 type Reply = Pick<MeetupDetail, "id" | "mode" | "proposalRevision" | "canRsvp" | "ownRsvp" | "ownAttendanceShown">;
 interface Attempt { key: string; control: string; input: MeetupRsvp }
-interface Target { communityId: string; claim: string; id: string }
+interface Target { communityId: string; claim: string; id: string; agenda: boolean }
 interface Entry extends Target { attempt?: Attempt }
+type VisitDetail = DashboardReplyDetail & { agenda: boolean };
 
 interface ControlProps {
   community: { id: string; slug: string };
   meetup: Reply;
   namesOn: boolean;
   held: boolean;
+  agendaTitle?: string | undefined;
   onDenied: () => Promise<void>;
   inline: {
     path: string;
-    read: () => Promise<Reply>;
+    read: (refreshPage?: boolean) => Promise<Reply>;
     start: (attempt: Attempt) => void;
     settled: (attempt: Attempt, detached: boolean) => void;
     message: string;
     setMessage: (message: string) => void;
+    proposalChanged?: (message: string, refreshPage: boolean) => void;
     retry: Attempt | undefined;
     editing: (open: boolean) => void;
   };
@@ -53,7 +56,8 @@ export function useDashboardReplies() {
   const editing = useRef(new Map<string, Target>());
   const visit = useRef(new AbortController());
   const [messages, setMessages] = useState(new Map<string, string>());
-  const [details, setDetails] = useState(new Map<string, DashboardReplyDetail>());
+  const [agendaMessage, setAgendaMessage] = useState("");
+  const [details, setDetails] = useState(new Map<string, VisitDetail>());
   const [attempts, setAttempts] = useState(new Map<string, Attempt>());
 
   const hide = useCallback((forget = false) => {
@@ -62,6 +66,7 @@ export function useDashboardReplies() {
     editing.current.clear();
     if (forget) entries.current.clear();
     setMessages(new Map());
+    setAgendaMessage("");
     setDetails(new Map());
     setAttempts(new Map());
   }, []);
@@ -82,7 +87,7 @@ export function useDashboardReplies() {
       }
     }));
     return (waiting: DashboardMeetup[]) => {
-      const fresh = new Map<string, DashboardReplyDetail>();
+      const fresh = new Map<string, VisitDetail>();
       const retries = new Map<string, Attempt>();
       const denied = new Set<string>();
       for (const { key, target, detail } of reads) {
@@ -94,9 +99,11 @@ export function useDashboardReplies() {
         // A response can settle the exact attempt while these private reads are in flight.
         if (attempt && entries.current.get(key)?.attempt === attempt && attempt.input.proposalRevision === detail.row.reply.proposalRevision &&
           attempt.input.expectedRsvpVersion === detail.ownRsvp.version) retries.set(key, attempt);
-        else if (detail.ownRsvp.answer) entries.current.set(key, { communityId: target.communityId, id: target.id, claim: target.claim });
+        else if (detail.ownRsvp.answer && !target.agenda) {
+          entries.current.set(key, { communityId: target.communityId, id: target.id, claim: target.claim, agenda: false });
+        }
         else entries.current.delete(key);
-        if (detail.ownRsvp.answer || retries.has(key) || editing.current.has(key)) fresh.set(key, detail);
+        if (detail.ownRsvp.answer || retries.has(key) || editing.current.has(key)) fresh.set(key, { ...detail, agenda: target.agenda });
       }
       setAttempts(retries);
       setDetails(fresh);
@@ -106,23 +113,23 @@ export function useDashboardReplies() {
 
   const rows = (waiting: DashboardMeetup[]) => {
     const all = new Map(waiting.map((row) => [keyOf(row), row]));
-    for (const [key, detail] of details) all.set(key, detail.row);
+    for (const [key, detail] of details) if (!detail.agenda) all.set(key, detail.row);
     return [...all.values()].sort(byStart);
   };
 
   function actions(row: DashboardMeetup, Control: ComponentType<ControlProps> | undefined, held: boolean,
-    refresh: () => void, denied: () => Promise<void>) {
+    refresh: () => void, denied: () => Promise<void>, agenda = false) {
     if (!Control || !row.reply?.canRsvp) return null;
     const { communityId, id, reply: { claim, mode, proposalRevision, namesOn, replyVersion } } = row;
-    const target = { communityId, id, claim };
+    const target = { communityId, id, claim, agenda };
     const key = keyOf(target);
     const path = pathOf(target);
     const detail = details.get(key);
     const signal = visit.current.signal;
-    return <div className="dashboard-reply" role="group" aria-label={`Reply to ${row.title} in ${row.communityName}`}>
-      <Control key={claim} community={{ id: communityId, slug: row.communitySlug }} held={held}
+    return <div className={agenda ? "dashboard-agenda-reply" : "dashboard-reply"} role="group" aria-label={`Reply to ${row.title} in ${row.communityName}`}>
+      <Control key={claim} community={{ id: communityId, slug: row.communitySlug }} held={held} agendaTitle={agenda ? row.title : undefined}
         meetup={detail ? currentReply(detail) : { id, mode, proposalRevision, canRsvp: true, ownAttendanceShown: false,
-          ownRsvp: { answer: null, version: replyVersion, participationMode: null, declineReason: null } }}
+          ownRsvp: { answer: row.ownAnswer ?? null, version: replyVersion, participationMode: null, declineReason: null } }}
         namesOn={namesOn && detail?.ownAttendanceShown !== undefined}
         onDenied={async () => {
           if (signal.aborted) return;
@@ -133,6 +140,7 @@ export function useDashboardReplies() {
           path, retry: attempts.get(key), message: messages.get(path) ?? "",
           setMessage(message) {
             if (signal.aborted) return;
+            if (agenda && !message) setAgendaMessage("");
             setMessages((previous) => {
               const next = new Map(previous);
               if (message) next.set(path, message);
@@ -140,6 +148,11 @@ export function useDashboardReplies() {
               return next;
             });
           },
+          ...(agenda && { proposalChanged(message: string, refreshPage: boolean) {
+            if (signal.aborted) return;
+            setAgendaMessage(message);
+            if (refreshPage) refresh();
+          } }),
           editing(open) {
             if (open) editing.current.set(key, target);
             else editing.current.delete(key);
@@ -154,17 +167,17 @@ export function useDashboardReplies() {
             setAttempts((previous) => { const next = new Map(previous); next.delete(key); return next; });
             if (detached) refresh();
           },
-          async read() {
+          async read(refreshPage = true) {
             const latest = await readReply(target, signal);
             signal.throwIfAborted();
-            if (latest.ownRsvp.answer) entries.current.set(key, target);
+            if (latest.ownRsvp.answer && !agenda) entries.current.set(key, target);
             else entries.current.delete(key);
-            setDetails((previous) => new Map(previous).set(key, latest));
-            refresh();
+            setDetails((previous) => new Map(previous).set(key, { ...latest, agenda }));
+            if (refreshPage) refresh();
             return currentReply(latest);
           },
         }} />
     </div>;
   }
-  return { hide, recheck, rows, actions };
+  return { hide, recheck, rows, actions, agendaMessage };
 }

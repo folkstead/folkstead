@@ -81,7 +81,10 @@ it("shows what waits in each community, or else its purpose, and one link a row"
         ...emptyWeek, needsReply: [weekMeetup(1, local(2026, 11, 13, 10, 0))], needsReplyTotal: 1, unreadCommunityChat: [
           { communityId: first.id, communityName: first.name, communitySlug: first.slug, communityTheme: "clay", communityHasLogo: false },
         ],
-        upcoming: [weekMeetup(2, local(2026, 11, 15, 7, 0)), weekMeetup(3, local(2026, 11, 16, 7, 0))], upcomingTotal: 2,
+        upcoming: [{
+          ...weekMeetup(2, local(2026, 11, 15, 7, 0)), viewerIsOrganizer: true, ownAnswer: null,
+          reply: { claim: "a".repeat(64), mode: "in-person", proposalRevision: 1, replyVersion: 0, canRsvp: true, namesOn: true },
+        }, weekMeetup(3, local(2026, 11, 16, 7, 0))], upcomingTotal: 2,
       },
     });
     await visit("/communities");
@@ -90,6 +93,7 @@ it("shows what waits in each community, or else its purpose, and one link a row"
     expect(container.querySelector(".intro .reading-text")?.textContent).toBe("Choose a community to open.");
     expect(sentence()).toBe("1 proposal needs your reply \u00b7 2 meetups coming up \u00b7 unread in 1 community");
     expect(Array.from(container.querySelectorAll(".your-week li .item-title"), ({ textContent }) => textContent)).toEqual(["Garden swap 1", "Garden swap 2"]);
+    expect(Array.from(container.querySelectorAll(".your-week li a .chip"), ({ textContent }) => textContent)).toEqual(["Reply", "Organizing"]);
     expect(Array.from(container.querySelectorAll("main a"), (link) => link.getAttribute("href")).filter((href) => href === "/communities/dashboard")).toHaveLength(1);
     expect(communityRows().map((row) => [row.getAttribute("href"), row.getAttribute("aria-label")])).toEqual([
       ["/c/sunday-table/home", "Open Sunday Table, 120 unread"], ["/c/morning-grove/home", null],

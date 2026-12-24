@@ -190,7 +190,7 @@ Source: `server/src/meetups.ts`, `server/src/meetup-series.ts`, `client/src/meet
 
 | ID | Virtue Crew capability | Folkstead today | State | Gap or next step |
 | --- | --- | --- | --- | --- |
-| M1 | Propose, reply Yes, Maybe, or No, and confirm; replies bound to the proposal revision | Same, also from Your Week | Done | [Meetups and Chat](meetups-and-chat.md), [Reply from Your Week](mobile-follow-ups.md#slice-10-reply-from-your-week) |
+| M1 | Propose, reply Yes, Maybe, or No, and confirm; replies bound to the proposal revision | Reply from Your Week, with a shared sheet for changing or explicitly removing a reply | Done | [Meetups and Chat](meetups-and-chat.md), [Reply from Your Week](mobile-follow-ups.md#slice-10-reply-from-your-week), [Find, change and remove a reply](phone-playtest-follow-ups.md#slice-12--find-change-and-remove-a-reply-m1) |
 | M2 | Organizer or admin edits and removes a Meetup | Organizers, owners, and admins can edit and cancel. Only organizers can reschedule | Done | [Community Admin](community-admin.md#slice-10--admin-role) Slice 10 |
 | M3 | In person or virtual | In person, online, or hybrid | Done | |
 | M4 | A private video room per Meetup that opens 15 minutes early | Organizer pastes a meeting link | Missing | [Meetup follow-ups](meetup-follow-ups.md) Slice 14 (decisions 2, 25, 41, and 55) |

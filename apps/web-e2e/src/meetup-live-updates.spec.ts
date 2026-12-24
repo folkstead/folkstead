@@ -61,7 +61,8 @@ test("two phones with Meetups open see each other's changes without reloading, a
     await expect(priority.getByText("You’re going", { exact: true })).toBeVisible();
     await expect(mae.getByRole("link", { name: /Seed swap/ })).toHaveCount(1);
     await priority.getByRole("button", { name: "Change", exact: true }).click();
-    await priority.getByRole("button", { name: "Clear my reply", exact: true }).click();
+    const change = mae.getByRole("dialog", { name: "Change Your Reply" });
+    await change.getByRole("button", { name: "Remove my reply", exact: true }).click();
     await expect(mae.getByText("Reply cleared.", { exact: true })).toBeVisible();
 
     // Both open it. A reply on one phone reaches the other.
@@ -80,7 +81,7 @@ test("two phones with Meetups open see each other's changes without reloading, a
     // Mae's next reply may not have arrived; the organizer confirms and then renames the Meetup meanwhile.
     await reply.getByRole("button", { name: "Change", exact: true }).click();
     await mae.route("**/rsvp", (route) => route.abort("connectionreset"), { times: 1 });
-    await reply.getByRole("button", { name: "Maybe", exact: true }).click();
+    await change.getByRole("button", { name: "Maybe", exact: true }).click();
     const again = reply.getByRole("button", { name: "Try again", exact: true });
     await expect(again).toBeVisible();
     const before = await again.boundingBox();

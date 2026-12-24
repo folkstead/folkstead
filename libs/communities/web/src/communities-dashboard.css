@@ -31,3 +31,7 @@
 .dashboard-row .chevron { flex: none; color: var(--muted-foreground); }
 
 .dashboard-reply { padding: 0 14px var(--space-4); }
+.agenda-chip-action:has(> .dashboard-agenda-reply > .reply > :is(.error, .reply-message, .reply-row)) {
+  grid-column: 1 / -1;
+  margin-inline-start: 14px;
+}
