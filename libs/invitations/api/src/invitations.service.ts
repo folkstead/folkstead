@@ -320,7 +320,7 @@ export class InvitationsService {
       await this.mail.send({
         to: email,
         subject: "Your Folkstead invitation",
-        text: this.linkUrl(token),
+        text: "You’re invited to a community on Folkstead. Open this link to join, using this email address:\n\n" + this.linkUrl(token),
       });
     } catch {
       this.db.update(invitation).set({ deliveryStatus: "failed" }).where(where).run();

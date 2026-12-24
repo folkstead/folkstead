@@ -7,6 +7,7 @@ import { openDirectFixture } from "../testing/direct-messages.js";
 import type { DirectFixture, DirectName } from "../testing/direct-messages.js";
 import { connected, eventsPath, hears, listening, quiet, reading } from "../testing/live-stream.js";
 import type { LiveStream } from "../testing/live-stream.js";
+import { mailedLink } from "#platform/api-testing";
 
 let f: DirectFixture;
 
@@ -164,7 +165,7 @@ it("wakes Home when someone joins, and not for a refused acceptance", async () =
     const cookie = await f.app.signIn(email);
     expect((await f.app.request(path("invitations"), { cookie: f.cookies.owner, json: { email } })).status).toBe(201);
     const mail = f.app.inbox.messages.findLast(({ to }) => to === email);
-    const token = new URL(mail?.text.trim() ?? "").pathname.split("/").at(-1);
+    const token = mailedLink(mail?.text ?? "").pathname.split("/").at(-1);
     const accept = (guidelines: string) => f.app.request(`/api/invitations/${token}/accept`, { cookie, json: { displayName: "Newcomer", guidelinesAccepted: true, guidelines } });
     expect((await accept("Something else")).ok).toBe(false);
     expect(await stream("dave").next(quiet)).toBe("timeout");

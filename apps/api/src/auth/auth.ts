@@ -124,7 +124,8 @@ export function createAuth(
       async sendVerificationEmail({ user: account, url }) {
         if (isPlaceholderEmail(account.email) || accountStatus(account.id) === "staged") return;
         try {
-          await mail.send({ to: account.email, subject: "Verify your Folkstead email", text: url });
+          await mail.send({ to: account.email, subject: "Verify your Folkstead email",
+            text: "Open this link to verify your email for Folkstead:\n\n" + url });
         } catch {
           throw new APIError("SERVICE_UNAVAILABLE", {
             code: "VERIFICATION_DELIVERY_FAILED",

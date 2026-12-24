@@ -34,7 +34,7 @@ export async function openDirectFixture(prefix: string, options: { staff?: boole
     const address = email(name);
     expect((await app.request(`/api/communities/${id}/invitations`, { cookie: inviter, json: { email: address } })).status).toBe(201);
     const mail = app.inbox.messages.findLast((item) => item.to === address);
-    const token = mail ? new URL(mail.text.trim()).pathname.split("/").at(-1) : undefined;
+    const token = mail ? new URL(/^https?:\/\/\S+$/m.exec(mail.text)?.[0] ?? "").pathname.split("/").at(-1) : undefined;
     if (!token) throw new Error("Missing invitation token");
     const accepted = await app.request(`/api/invitations/${token}/accept`, {
       cookie: cookies[name], json: { displayName, guidelinesAccepted: true, guidelines: "Be kind." },
