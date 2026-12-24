@@ -193,8 +193,7 @@ export function TimeSuggestionForm({ community, own, meetup, path, refreshing, r
     <form ref={form} className="form-stack meetup-form time-suggestion-form" onSubmit={submit} aria-busy={action.pending} noValidate>
       <div>
         <p className="item-title">{meetup.title}</p>
-        <p className="hint">Now planned for {current.day}, {current.time}
-          {!sameTimeZone(meetup.planningZone, localZone()) && ` (${timeZoneCity(meetup.planningZone)} time)`}</p>
+        <p className="hint">Now planned for {current.day}, {current.time}</p>
       </div>
       <div className="stack-tight">
         <div className="meetup-start">
@@ -204,6 +203,7 @@ export function TimeSuggestionForm({ community, own, meetup, path, refreshing, r
             ...startError, onChange: (event) => change({ time: event.target.value }) }} />
         </div>
         <InlineError id={startErrorId}>{fieldError("localStart")}</InlineError>
+        {!sameTimeZone(meetup.planningZone, localZone()) && <p className="hint">These times are in {timeZoneCity(meetup.planningZone)} time.</p>}
       </div>
       <WhichTimeField options={options} value={offset} error={fieldError("utcOffsetMinutes")} disabled={action.uncertain} name="utcOffsetMinutes"
         onChange={(chosen) => { setFields({}); setOffset(chosen); }} />
