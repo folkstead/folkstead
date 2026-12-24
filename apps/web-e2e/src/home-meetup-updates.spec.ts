@@ -397,6 +397,8 @@ test("Meetups screens hold their layout at desktop and phone widths", async ({ p
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto(base + "/new");
   await expect(page.getByRole("heading", { name: "Propose a Meetup", exact: true })).toBeVisible();
+  // Suggested times load above these fields and push them down, so wait before comparing positions.
+  await expect(page.getByText("Pick a time. Nobody has shared usual times yet.", { exact: true })).toBeVisible();
   const date = await page.getByLabel("Date", { exact: true }).boundingBox();
   const starts = await page.getByLabel("Starts", { exact: true }).boundingBox();
   const duration = await page.getByRole("button", { name: "1 hr", exact: true }).boundingBox();
