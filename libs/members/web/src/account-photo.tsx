@@ -68,7 +68,7 @@ function PhotoEditor({ saved, onClose, onSaved }: {
   const { run, pending, status } = useAction();
   const notify = useContext(NoticeContext);
   const router = useRouter();
-  const crop = usePhotoCrop(file, { disabled: pending, onEdit: () => setInvalid(undefined), onInvalid: () => setInvalid(notAPhoto) });
+  const crop = usePhotoCrop(file, { disabled: pending || conflict, onEdit: () => setInvalid(undefined), onInvalid: () => setInvalid(notAPhoto) });
   const has = saved.photoVersion !== null;
   const dirty = file !== undefined || preference !== saved.preference;
   const disabled = pending || conflict;
@@ -89,7 +89,7 @@ function PhotoEditor({ saved, onClose, onSaved }: {
     setFile(chosen);
   }
 
-  function send(request: () => Promise<AccountPhoto>, success: string) {
+  function send(request: () => Promise<AccountPhoto>, success: string, failure: string) {
     void run(async (current) => {
       try {
         const next = await request();
@@ -108,7 +108,7 @@ function PhotoEditor({ saved, onClose, onSaved }: {
           setInvalid(notAPhoto);
         } else throw error;
       }
-    }, saveFailed);
+    }, failure);
   }
 
   function save() {
@@ -120,12 +120,12 @@ function PhotoEditor({ saved, onClose, onSaved }: {
       // A retry of the same upload repeats it under the same key; any change makes it a different request.
       if (attempt.current?.query !== query || attempt.current.file !== file) attempt.current = { query, file, key: crypto.randomUUID() };
       const headers = { "Content-Type": file.type, [createOperationHeader]: attempt.current.key };
-      send(() => api(path + "?" + query, accountPhotoSchema, { method: "PUT", headers, body: file }), "Private photo saved.");
+      send(() => api(path + "?" + query, accountPhotoSchema, { method: "PUT", headers, body: file }), "Private photo saved.", saveFailed);
     } else if (preference !== saved.preference) {
       send(() => api(path, accountPhotoSchema, {
         method: "PATCH", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ expectedRevision: saved.revision, preference }),
-      }), "Private details saved.");
+      }), "Private details saved.", "We couldn’t confirm the save. Please try again.");
     } else onClose();
   }
 
@@ -174,7 +174,7 @@ function PhotoEditor({ saved, onClose, onSaved }: {
       <div className="dialog-actions stack-tight">
         <Button type="button" variant="danger" onClick={() => {
           setConfirm(undefined);
-          send(() => api(path + "?expectedRevision=" + saved.revision, accountPhotoSchema, { method: "DELETE" }), "Photo removed.");
+          send(() => api(path + "?expectedRevision=" + saved.revision, accountPhotoSchema, { method: "DELETE" }), "Photo removed.", "We couldn’t remove your photo. Please try again.");
         }}>Remove photo</Button>
         <Button type="button" variant="quiet" onClick={() => setConfirm(undefined)}>Cancel</Button>
       </div>

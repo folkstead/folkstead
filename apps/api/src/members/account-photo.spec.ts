@@ -84,6 +84,8 @@ it("replaces, keeps a preference change, rejects a stale device, and removes the
   // A retry of the same request answers as the first did.
   expect(await (await upload(person, 0, data, key)).json()).toEqual(first);
   expect((await upload(person, 0, await image(10), key)).status).toBe(409);
+  // The revision is part of the request: the same key cannot be reused for a later one.
+  expect((await upload(person, 1, data, key)).status).toBe(409);
   const preferred = accountPhotoSchema.parse(await (await prefer(person, 1, "community")).json());
   expect(preferred).toEqual({ revision: 2, photoVersion: first.photoVersion, preference: "community" });
 
@@ -102,6 +104,19 @@ it("replaces, keeps a preference change, rejects a stale device, and removes the
   // The revision survives removal, so a stale device cannot put a photo back.
   expect((await upload(person, 0, data)).status).toBe(409);
   expect((await prefer(person, 4, "community")).status).toBe(409);
+});
+
+it("answers concurrent retries of one upload alike and keeps one file", async () => {
+  const person = await createPerson(app, "photo-retries@example.test");
+  const before = files().length;
+  const key = randomUUID();
+  const data = await image();
+  const results = await Promise.all([upload(person, 0, data, key), upload(person, 0, data, key)]);
+  expect(results.map((response) => response.status)).toEqual([200, 200]);
+  const [first, second] = await Promise.all(results.map(async (response) => accountPhotoSchema.parse(await response.json())));
+  expect(second).toEqual(first);
+  expect(first).toMatchObject({ revision: 1 });
+  expect(files()).toHaveLength(before + 1);
 });
 
 it("leaves the previous photo and no file when an upload is refused", async () => {

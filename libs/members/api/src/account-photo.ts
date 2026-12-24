@@ -76,7 +76,7 @@ export class AccountPhotoService {
     if (!Buffer.isBuffer(data) || data.length === 0) throw invalidPhoto();
     if (data.length > profilePhotoMaxBytes) throw new PayloadTooLargeException({ code: "PROFILE_PHOTO_TOO_LARGE" });
     const { expectedRevision, preference, ...crop } = query;
-    const fingerprint = createHash("sha256").update(data).update(JSON.stringify([crop.x, crop.y, crop.size, preference])).digest("hex");
+    const fingerprint = createHash("sha256").update(data).update(JSON.stringify([crop.x, crop.y, crop.size, preference, expectedRevision])).digest("hex");
     const original = this.replay(this.row(this.db, accountId), operationKey, fingerprint);
     if (original) return original;
     this.expect(this.row(this.db, accountId), expectedRevision);
