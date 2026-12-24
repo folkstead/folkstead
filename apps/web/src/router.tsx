@@ -1,13 +1,14 @@
 import { Outlet, createRootRoute, createRoute, createRouter, lazyRouteComponent, notFound, redirect, useMatch, useRouter, useRouterState } from "@tanstack/react-router";
 import type { ParsedLocation } from "@tanstack/react-router";
 import { useContext, useEffect, useMemo, useRef, useState } from "react";
+import type { ReactElement } from "react";
 import { communitiesSchema, communityViewSchema } from "@folkstead/contracts/community";
 import type { CommunityView } from "@folkstead/contracts/community";
 import { communityHelpSchema } from "@folkstead/contracts/community-help";
 import { communityPageIdSchema } from "@folkstead/contracts/community-pages";
 import { hasFeature } from "@folkstead/contracts/features";
 import { legalPages } from "@folkstead/contracts/legal";
-import { invitationPreviewSchema } from "#invitations/contracts";
+import { invitationPreviewSchema, type InvitationPreview } from "#invitations/contracts";
 import { staffSessionSchema } from "@folkstead/contracts/chat-reports";
 import { PageReturnContext, PageTitleContext, StickyHeightContext, createPageTitleStore } from "@folkstead/ui/page-title";
 import { accessDenied, AccountSettingsOriginContext, accountStorageKey, api, ApiError, communityPath, forgetAccount, launchSlug, onDemand, rememberedCommunityId, rememberLastCommunity, PageUnavailable, RouteFailure, NoticeContext, sessionSchema, useNotice, idSearch, routeResourceError } from "#platform/web";
@@ -38,6 +39,7 @@ import { DevDemoPage } from "./routes/dev-demo";
 import { DevInboxPage } from "./routes/dev-inbox";
 import { clearOtherSetupInvitations, InvitationUnavailable, JoinPage } from "#invitations/web";
 import { CommunityHomePage } from "./routes/community-home";
+import type { StartReview } from "./setup/start-from-details";
 import { accountDetailsRoute, loadSuggestedName, membersRoutes } from "#members/web/shell";
 import { hostedBuild, hostedDemo } from "./hosted-demo";
 import { TopBar } from "./top-bar";
@@ -434,16 +436,19 @@ const communityStart = createRoute({
   getParentRoute: () => community,
   path: "/start",
   shouldReload: false,
-  loader: async ({ context, location, params, abortController }) => {
-    const skip = () => redirect({ to: "/c/$slug/setup", params, replace: true, throw: true,
-      state: { ...(location.state.createdCommunity ? { createdCommunity: location.state.createdCommunity } : {}) } });
-    // Only admission offers it. A visit any other way goes to setup.
-    if (!location.state.detailsReview) skip();
-    const review = await (await startPages.load()).loadStartFromDetails(context.community.id, abortController.signal);
-    if (!review) skip();
+  loader: async ({ context, location, params, abortController }): Promise<StartReview | null> => {
+    // Only admission offers it. A visit any other way, or with nothing saved, goes to setup.
+    const review = location.state.detailsReview
+      ? await (await startPages.load()).loadStartFromDetails(context.community.id, abortController.signal)
+      : null;
+    if (!review) {
+      const created = location.state.createdCommunity;
+      redirect({ to: "/c/$slug/setup", params, replace: true, throw: true, state: created ? { createdCommunity: created } : {} });
+    }
     return review;
   },
-  component: function StartFromDetails() {
+  // The explicit return type keeps this component out of the router's own type, which it reads.
+  component: function StartFromDetails(): ReactElement | null {
     const { StartFromDetailsPage } = startPages.loaded();
     const { community: current, session } = communityStart.useRouteContext();
     const review = communityStart.useLoaderData();
@@ -519,7 +524,7 @@ const staffCommunity = createRoute({
 const invitation = createRoute({
   getParentRoute: () => root,
   path: "/invitations/$token",
-  loader: async ({ params, abortController }) => {
+  loader: async ({ params, abortController }): Promise<{ enrollment: boolean; preview: InvitationPreview; suggestedName?: string | undefined } | null> => {
     if (!/^[\w-]+$/.test(params.token)) return null;
     const path = "/api/invitations/" + encodeURIComponent(params.token);
     const options = { signal: abortController.signal };

@@ -40,7 +40,7 @@ interface Row {
 /** The private account photo, or another chosen for this community alone. */
 type Picture = { use: boolean } & ({ version: string; file?: undefined } | { file: File; query: string; style: CSSProperties | undefined });
 
-interface Review {
+export interface StartReview {
   details: AccountDetails;
   photo: AccountPhoto;
   destination: ProfileDefaults;
@@ -51,13 +51,13 @@ const loadDestination = (communityId: string, signal?: AbortSignal) =>
   api(defaultsPath(communityId), profileDefaultsSchema, { cache: "no-store", signal: signal ?? null });
 
 /** Null when Your Details holds nothing to copy. Only the account's own private reads happen then. */
-export async function loadStartFromDetails(communityId: string, signal: AbortSignal): Promise<Review | null> {
+export async function loadStartFromDetails(communityId: string, signal: AbortSignal): Promise<StartReview | null> {
   const [details, photo] = await Promise.all([loadAccountDetails(signal), loadAccountPhoto(signal)]);
   if (!photo.photoVersion && detailKeys.every((key) => !details.details[key])) return null;
   return { details, photo, destination: await loadDestination(communityId, signal) };
 }
 
-function startingRows({ details, destination }: Review): Row[] {
+function startingRows({ details, destination }: StartReview): Row[] {
   return detailKeys.flatMap((key) => {
     const entry = details.details[key];
     const field = destination.fields.find((candidate) => candidate.key === destinationKeys[key]);
@@ -74,7 +74,7 @@ function display(key: DetailKey, value: string) {
 
 const list = new Intl.ListFormat("en-US");
 
-export function StartFromDetailsPage({ community, initial }: { community: Community; initial: Review }) {
+export function StartFromDetailsPage({ community, initial }: { community: Community; initial: StartReview }) {
   const [rows, setRows] = useState(() => startingRows(initial));
   const [picture, setPicture] = useState<Picture | undefined>(() =>
     initial.photo.photoVersion && !initial.destination.photoVersion
