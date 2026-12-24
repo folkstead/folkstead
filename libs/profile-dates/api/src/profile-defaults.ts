@@ -1,6 +1,6 @@
 import { BadRequestException, ConflictException, Inject, Injectable } from "@nestjs/common";
-import { and, asc, eq, isNotNull } from "drizzle-orm";
-import { copyProfileDefaultsSchema, isProfileDateValue, profileLinkSchema, profileTextValueSchema } from "#profile-dates/contracts";
+import { and, eq, isNotNull } from "drizzle-orm";
+import { copyProfileDefaultsSchema, isProfileDateValue, profileDefaultKeys, profileLinkSchema, profileTextValueSchema } from "#profile-dates/contracts";
 import type { CopyProfileDefaults, ProfileDefaultKey, ProfileDefaults } from "#profile-dates/contracts";
 import { DATABASE, MembershipGuard, photoVersion, validation } from "#platform/api";
 import type { Database } from "#platform/api";
@@ -100,10 +100,10 @@ export class ProfileDefaultsService {
   private fields(tx: Transaction, communityId: string) {
     return tx.select().from(profileDateField).where(and(
       eq(profileDateField.communityId, communityId), eq(profileDateField.archived, false), isNotNull(profileDateField.defaultKey),
-    )).orderBy(asc(profileDateField.position), asc(profileDateField.id)).all().flatMap((row) => {
+    )).all().flatMap((row) => {
       const key = row.defaultKey;
       if (!key || row.type !== kinds[key].type || row.format !== kinds[key].format) return [];
       return [{ id: row.id, key, name: row.name, helpText: row.helpText }];
-    });
+    }).sort((a, b) => profileDefaultKeys.indexOf(a.key) - profileDefaultKeys.indexOf(b.key));
   }
 }
