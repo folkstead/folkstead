@@ -25,7 +25,7 @@ import { MeetupWelcomePanel } from "./meetup-welcome";
 import type { MeetupMessageAction } from "./meetup-welcome";
 import { ReplyControl } from "./reply-control";
 import { MeetupDetailChangeNotice } from "./meetup-change-notice";
-import { DeclineTotals, WhosComing } from "./whos-coming";
+import { DeclineTotals, WhoSaidNo, WhosComing } from "./whos-coming";
 import { TimeSuggestionForm, TimeSuggestionPanel } from "./meetup-time-suggestion";
 import { meetupAncestors } from "./meetup-ancestors";
 
@@ -323,6 +323,7 @@ export function MeetupDetails({ community, initial, account, messageAction, onMo
             onSuggest={() => { setSuggesting(true); window.scrollTo(0, 0); }} {...suggestionProps} />}
           {onPhone && about}
           <WhosComing meetup={meetup} namesOn={namesOn} />
+          <WhoSaidNo meetup={meetup} />
           <DeclineTotals meetup={meetup} slug={community.slug} />
         </div>
         <div className="stack meetup-more">

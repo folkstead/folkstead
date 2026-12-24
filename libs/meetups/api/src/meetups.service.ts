@@ -27,6 +27,7 @@ import { activeSeries, projectedMeetupSeriesDate, projectedMeetupSeriesDates, re
 import { loadMeetupSeriesSchedule, previewNewMeetupSeries } from "./meetup-series.js";
 import { planSeriesEdit } from "./meetup-series-edit.js";
 import { attendanceShown } from "./attendance-sharing.js";
+import { canShareName, nameSharingFor, volunteeredNames } from "./no-name-sharing.js";
 import { AttendanceNotices } from "./attendance-notices.js";
 import { MeetupPhotosService } from "./meetup-photos.service.js";
 import { MEETUP_CHAT } from "./meetup-chat.js";
@@ -389,12 +390,17 @@ export class MeetupsService {
       const access = this.access(accountId, communityId);
       const memberId = access.membership.id;
       const row = this.dashboardRow(tx, { ...access.membership, community: access.community }, id, scope, new Date());
-      const own = tx.select({ participationMode: meetupRsvp.participationMode, declineReason: meetupRsvp.declineReason })
-        .from(meetupRsvp).where(and(eq(meetupRsvp.communityId, communityId), eq(meetupRsvp.meetupId, id),
-          eq(meetupRsvp.memberId, memberId), eq(meetupRsvp.proposalRevision, row.reply.proposalRevision))).get();
+      const own = tx.select().from(meetupRsvp).where(and(eq(meetupRsvp.communityId, communityId), eq(meetupRsvp.meetupId, id),
+        eq(meetupRsvp.memberId, memberId), eq(meetupRsvp.proposalRevision, row.reply.proposalRevision))).get();
+      const { organizerId } = this.find(tx, communityId, id);
+      const nameSharing = nameSharingFor(tx, this.visibility, access.community, { communityId, organizerId }, memberId,
+        this.organizerName(tx, communityId, organizerId), own);
       return {
         row, ownAttendanceShown: attendanceShown(tx, communityId, memberId),
-        ownRsvp: { answer: row.ownAnswer, version: row.reply.replyVersion, participationMode: own?.participationMode ?? null, declineReason: own?.declineReason ?? null },
+        ownRsvp: {
+          answer: row.ownAnswer, version: row.reply.replyVersion, participationMode: own?.participationMode ?? null,
+          declineReason: own?.declineReason ?? null, ...(nameSharing ? { nameSharing } : {}),
+        },
       };
     });
   }
@@ -428,8 +434,10 @@ export class MeetupsService {
         ...(next.row.organizerId === actor.id ? { viewerIsOrganizer: true as const } : {}),
       } : null,
       needsReplyTotal: replies[0]?.total ?? 0,
-      needsReply: replies.map(({ row, reply }) =>
-        replyPriority(row, this.organizerName(tx, actor.communityId, row.organizerId), reply?.version ?? null, ownAttendanceShown)),
+      needsReply: replies.map(({ row, reply }) => ({
+        ...replyPriority(row, this.organizerName(tx, actor.communityId, row.organizerId), reply?.version ?? null, ownAttendanceShown),
+        ...(row.organizerId === actor.id ? { viewerIsOrganizer: true as const } : {}),
+      })),
       // Home and the agenda read the same member-scoped notices.
       changeNotices: this.listNotices(tx, actor, now),
       ...(gainingInterest.length ? { gainingInterest } : {}),
@@ -552,6 +560,7 @@ export class MeetupsService {
         memberId: membership.id, displayName: membership.displayName, answer: meetupRsvp.answer,
         participationMode: meetupRsvp.participationMode, shown: meetupAttendanceSharing.shown,
         declineReason: meetupRsvp.declineReason, version: meetupRsvp.version,
+        nameShareOffered: meetupRsvp.nameShareOffered, nameSharedWith: meetupRsvp.nameSharedWith,
       }).from(meetupRsvp)
         .innerJoin(membership, and(eq(meetupRsvp.communityId, membership.communityId), eq(meetupRsvp.memberId, membership.id)))
         .innerJoin(user, eq(user.id, membership.accountId))
@@ -581,6 +590,9 @@ export class MeetupsService {
           .where(and(eq(membership.communityId, communityId), eligibleToReply, activeCommunityMember())).get()?.total
         : undefined;
       const own = responses.find(({ memberId }) => memberId === actor.id);
+      const organizerName = this.organizerName(tx, communityId, row.organizerId);
+      const nameSharing = nameSharingFor(tx, this.visibility, access, row, actor.id, organizerName, own);
+      const volunteeredNoNames = volunteeredNames(tx, this.visibility, access, row, actor.id, now, responses);
       const notice = saved && this.listNotices(tx, actor, now, saved.id)[0];
       const sourceIdea = saved && this.ideas.source(tx, actor, saved.id);
       const allowed = permissions(row, actor, now);
@@ -589,7 +601,7 @@ export class MeetupsService {
       const ordinal = row.seriesOrdinal;
       const rule = ordinal === null ? undefined : series?.rules.findLast(({ fromOrdinal }) => fromOrdinal <= ordinal);
       return {
-        ...summary(row, this.organizerName(tx, communityId, row.organizerId)),
+        ...summary(row, organizerName),
         ...(sourceIdea ? { sourceIdea } : {}),
         ...(viewerIsOrganizer ? { viewerIsOrganizer: true } : {}),
         description: row.description,
@@ -608,7 +620,9 @@ export class MeetupsService {
           participationMode: own?.participationMode ?? null,
           declineReason: own?.declineReason ?? null,
           version: own?.version ?? 0,
+          ...(nameSharing ? { nameSharing } : {}),
         },
+        ...(volunteeredNoNames ? { volunteeredNoNames } : {}),
         ...(notice ? { ownChangeNotice: {
           change: notice.change, currentTime: notice.currentTime, needsReply: notice.needsReply,
           ...(notice.currentDurationMinutes !== undefined ? { currentDurationMinutes: notice.currentDurationMinutes } : {}),
@@ -732,7 +746,7 @@ export class MeetupsService {
       )).get();
       if (previous) {
         if (previous.fingerprint !== currentFingerprint) throw operationConflict();
-        return { id, changed: false, pending: false, replayed: true };
+        return { id, changed: false, pending: false, replayed: true, audience: undefined };
       }
       if (target && saved) useMeetupSeriesDate(tx, communityId, target, now, saved);
       const allowed = permissions(row, actor, now);
@@ -741,15 +755,23 @@ export class MeetupsService {
       let withdrawn = false;
       let pending = false;
       let cancelled = false;
+      /** Set when only the name choice on a No was saved: that is private, so nobody else is woken. */
+      let audience: string[] | undefined;
       let changedMeetups = [row];
       if (change.action === "rsvp") {
         if (row.proposalRevision !== change.input.proposalRevision) throw stale();
         if (!allowed.canRsvp) throw unavailable();
-        const previous = tx.select({ answer: meetupRsvp.answer }).from(meetupRsvp).where(and(
+        const previous = tx.select({
+          answer: meetupRsvp.answer, participationMode: meetupRsvp.participationMode, declineReason: meetupRsvp.declineReason,
+        }).from(meetupRsvp).where(and(
           eq(meetupRsvp.communityId, communityId), eq(meetupRsvp.meetupId, id),
           eq(meetupRsvp.proposalRevision, change.input.proposalRevision), eq(meetupRsvp.memberId, actor.id),
         )).get();
-        this.recordRsvp(tx, row, actor.id, change.input);
+        this.recordRsvp(tx, group, row, actor.id, change.input);
+        if (previous?.answer === "no" && change.input.answer === "no" && previous.participationMode === change.input.participationMode
+          && previous.declineReason === change.input.declineReason) {
+          audience = canShareName(tx, this.visibility, group, row, actor.id) ? [actor.id, row.organizerId] : [actor.id];
+        }
         if (previous?.answer === "yes" && change.input.answer !== "yes") endWelcome(tx, row, actor.id);
         // A Yes becomes an attendance notice after a short delay; leaving Yes withdraws it. Same transaction as the RSVP.
         notice = this.attendance.settle(tx, {
@@ -816,14 +838,15 @@ export class MeetupsService {
         }
       }
       tx.insert(meetupMutation).values({ ...receipt, fingerprint: currentFingerprint }).run();
-      if (change.action === "rsvp") return { id, ...notice, replayed: false };
+      if (change.action === "rsvp") return { id, ...notice, replayed: false, audience };
       let changed = withdrawn;
       for (const date of changedMeetups) changed = this.chat.meetupChanged(tx, communityId, date.id, now) || changed;
-      return { id, changed, pending, cancelled, replayed: false };
+      return { id, changed, pending, cancelled, replayed: false, audience };
     }, { behavior: "immediate" });
     if (result.changed) this.chat.wake(communityId);
     if (result.pending) this.attendance.arm();
-    if (!result.replayed) this.wakeups.notify(communityId, "meetups", "home");
+    if (result.audience) this.wakeups.notifyMembers(communityId, result.audience, "meetups");
+    else if (!result.replayed) this.wakeups.notify(communityId, "meetups", "home");
     if (change.action === "cancel" || result.cancelled) void this.photos.sweep();
     return { id: result.id };
   }
@@ -1030,14 +1053,14 @@ export class MeetupsService {
     }
   }
 
-  private recordRsvp(tx: Transaction, row: MeetupRow, memberId: string, input: MeetupRsvp) {
-    const { answer, expectedRsvpVersion, proposalRevision } = input;
+  private recordRsvp(tx: Transaction, group: typeof community.$inferSelect, row: MeetupRow, memberId: string, input: MeetupRsvp) {
+    const { answer, expectedRsvpVersion, proposalRevision, shareNameWith } = input;
     const scope = { communityId: row.communityId, meetupId: row.id, memberId, proposalRevision };
     const condition = and(
       eq(meetupRsvp.communityId, scope.communityId), eq(meetupRsvp.meetupId, scope.meetupId),
       eq(meetupRsvp.proposalRevision, proposalRevision), eq(meetupRsvp.memberId, memberId),
     );
-    const current = tx.select({ version: meetupRsvp.version }).from(meetupRsvp).where(condition).get();
+    const current = tx.select().from(meetupRsvp).where(condition).get();
     if (expectedRsvpVersion !== (current?.version ?? 0)) throw stale();
     let participationMode = input.participationMode;
     if (answer === "yes" || answer === "maybe") {
@@ -1054,7 +1077,22 @@ export class MeetupsService {
     if (declineReason === "place" && row.mode === "online") {
       throw inputError("declineReason", "Online meetups have no place to change.");
     }
-    const values = { answer, participationMode, declineReason, version: expectedRsvpVersion + 1 };
+    // Sharing belongs to this No alone, and only an explicit choice keeps or makes it.
+    let nameShareOffered = false;
+    let nameSharedWith: string | null = null;
+    if (answer === "no") {
+      const declined = current?.answer === "no";
+      const available = canShareName(tx, this.visibility, group, row, memberId);
+      // A first No from a client that never offered the choice can never be shared.
+      nameShareOffered = declined ? current.nameShareOffered : shareNameWith !== undefined && available;
+      if (shareNameWith) {
+        if (shareNameWith !== row.organizerId) throw stale();
+        // A choice already saved can stay through a reason edit, even while names are hidden. A new one needs all of it.
+        if (!(declined && (current.nameSharedWith === shareNameWith || (nameShareOffered && available)))) throw unavailable();
+        nameSharedWith = shareNameWith;
+      }
+    }
+    const values = { answer, participationMode, declineReason, nameShareOffered, nameSharedWith, version: expectedRsvpVersion + 1 };
     // A cleared response keeps its version so a stale first reply cannot be applied a second time.
     if (current) tx.update(meetupRsvp).set(values).where(condition).run();
     else tx.insert(meetupRsvp).values({ ...scope, ...values }).run();

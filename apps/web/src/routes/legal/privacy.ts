@@ -51,6 +51,19 @@ reports.
   across your communities to help plan meetups. Organizers can see counts of
   people a time suits. If you opt in to call availability in a community,
   members there can see a badge during the times you’re available.
+- **No replies.** A No is unnamed unless you choose otherwise. Where a community
+  shows attendee names, after answering No you can choose to show your
+  community display name on that reply to the Meetup’s organizer alone. Being
+  an owner or admin gives no access to it. You can hide it while replies are
+  open. Changing or removing your answer ends the choice. So does a change to
+  the Meetup’s time, time zone, length, attendance mode, location or meeting
+  link, or you or the organizer leaving the community. A block between you and
+  the organizer hides your name, and it stops showing when replies close or the
+  Meetup is cancelled. Turning attendee names off also hides it. It can show
+  again if they are turned back on, unless you hid it while replies were open.
+  We store your choice with your reply. Totals of decline reasons are shown
+  separately, but in a small group the organizer may be able to guess your
+  reason.
 - **Profile Dates.** Saving a milestone date is optional, and it is private by
   default. You choose whether to share it and, separately, whether to allow
   milestone celebrations. A celebration can let other members work out the

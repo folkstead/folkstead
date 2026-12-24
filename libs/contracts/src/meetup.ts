@@ -136,13 +136,36 @@ export const meetupRsvpSchema = rsvpFields.extend({
   declineReason: meetupDeclineReasonSchema.nullable().default(null),
   proposalRevision: versionSchema,
   expectedRsvpVersion: rsvpVersionSchema,
+  /**
+   * A current client's explicit choice about its own No: the organizer membership to share the member's community name
+   * with, or null to keep it unnamed. Older clients omit it, which never gives consent and clears any.
+   */
+  shareNameWith: z.uuid().nullable().optional(),
 }).strict().refine(
   ({ answer, participationMode }) => answer === "yes" || answer === "maybe" || participationMode === null,
   { path: ["answer"], message: "Only Yes and Maybe can select a participation mode." },
 ).refine(
   ({ answer, declineReason }) => declineReason === null || answer === "no",
   { path: ["declineReason"], message: "Only No can have a reason." },
+).refine(
+  ({ answer, shareNameWith }) => shareNameWith === undefined || shareNameWith === null || answer === "no",
+  { path: ["shareNameWith"], message: "Only No can share your name this way." },
 );
+
+/** The viewer's own choice about naming themselves on a No. Never sent to the organizer about themselves. */
+export const meetupNameSharingSchema = z.strictObject({
+  organizerId: z.uuid(),
+  organizerName: z.string().nullable(),
+  /** Whether a new share can be made: Attendee Names is on and neither member has blocked the other. */
+  available: z.boolean(),
+  /** The viewer chose to show their name on this No. It stays hidden while unavailable. */
+  shared: z.boolean(),
+  /** This No was saved without the choice, so it must be removed and answered again before sharing. */
+  needsNewReply: z.boolean(),
+});
+export type MeetupNameSharing = z.infer<typeof meetupNameSharingSchema>;
+/** The viewer's saved reply. Older clients drop what they do not know inside it. */
+const ownRsvpSchema = rsvpFields.extend({ version: rsvpVersionSchema, nameSharing: meetupNameSharingSchema.optional() });
 
 export const saveMeetupFeedbackSchema = z.strictObject({
   /** Null deletes the author's note. */
@@ -278,7 +301,12 @@ export const meetupDetailSchema = meetupSummarySchema.extend({
   declineReasons: z.strictObject({
     time: z.int().nonnegative(), place: z.int().nonnegative(), notThisTime: z.int().nonnegative(), none: z.int().nonnegative(),
   }).nullable(),
-  ownRsvp: rsvpFields.extend({ version: rsvpVersionSchema }),
+  ownRsvp: ownRsvpSchema,
+  /**
+   * Who volunteered their community name with a No. Present only for the organizer while replies are open and
+   * Attendee Names is on. Never linked to reasons.
+   */
+  volunteeredNoNames: z.array(z.string()).optional(),
   /** Present only for this viewer's active, undismissed change notice. */
   ownChangeNotice: ownMeetupChangeNoticeSchema.optional(),
   /** The viewer's own "Show my name on Meetups I'm attending" setting, so the reply form can say whether their name appears. */
@@ -353,6 +381,7 @@ export const meetupReplyPrioritySchema = meetupPrioritySchema.extend({
   proposalRevision: versionSchema.optional(),
   ownRsvp: meetupDetailSchema.shape.ownRsvp.optional(),
   ownAttendanceShown: z.boolean().optional(),
+  viewerIsOrganizer: z.literal(true).optional(),
 });
 export type MeetupReplyPriority = z.infer<typeof meetupReplyPrioritySchema>;
 export const meetupChangeNoticeSchema = ownMeetupChangeNoticeSchema.extend({

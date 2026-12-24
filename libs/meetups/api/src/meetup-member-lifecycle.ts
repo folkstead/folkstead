@@ -30,8 +30,11 @@ export const meetupMemberLifecycle: MemberLifecycleSource = {
     for (const table of [meetupAttendanceSharing, meetupChangeNotice]) {
       tx.delete(table).where(and(eq(table.communityId, communityId), eq(table.memberId, membershipId))).run();
     }
-    tx.update(meetupRsvp).set({ chatNoticeDueAt: null })
+    tx.update(meetupRsvp).set({ chatNoticeDueAt: null, nameSharedWith: null })
       .where(and(eq(meetupRsvp.communityId, communityId), eq(meetupRsvp.memberId, membershipId))).run();
+    // Names volunteered to a departing organizer do not return if they rejoin.
+    tx.update(meetupRsvp).set({ nameSharedWith: null })
+      .where(and(eq(meetupRsvp.communityId, communityId), eq(meetupRsvp.nameSharedWith, membershipId))).run();
     // The existing access trigger ends private welcomes. Ordinary Meetups and replies keep their history.
   },
 };

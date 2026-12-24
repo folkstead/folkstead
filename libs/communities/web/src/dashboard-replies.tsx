@@ -17,6 +17,7 @@ interface ControlProps {
   community: { id: string; slug: string };
   meetup: Reply;
   namesOn: boolean;
+  offersName: boolean;
   held: boolean;
   agendaTitle?: string | undefined;
   onDenied: () => Promise<void>;
@@ -131,6 +132,7 @@ export function useDashboardReplies() {
         meetup={detail ? currentReply(detail) : { id, mode, proposalRevision, canRsvp: true, ownAttendanceShown: false,
           ownRsvp: { answer: row.ownAnswer ?? null, version: replyVersion, participationMode: null, declineReason: null } }}
         namesOn={namesOn && detail?.ownAttendanceShown !== undefined}
+        offersName={namesOn && !row.viewerIsOrganizer}
         onDenied={async () => {
           if (signal.aborted) return;
           entries.current.delete(key);

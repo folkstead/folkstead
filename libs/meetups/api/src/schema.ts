@@ -115,6 +115,10 @@ export const meetupRsvp = sqliteTable("meetup_rsvp", {
   // Why a No was given. Only counted for the organizer and owners, never shown with a name.
   declineReason: text("decline_reason", { enum: ["time", "place", "not-this-time"] }),
   version: integer("version").notNull(),
+  // Whether the choice to share a name was available when this No was first saved. Older replies never have it.
+  nameShareOffered: integer("name_share_offered", { mode: "boolean" }).notNull().default(false),
+  // The organizer membership the member chose to show their name to, on this No only. Null is unnamed.
+  nameSharedWith: text("name_shared_with"),
   // When a Yes becomes a Community Chat attendance notice; cleared if the answer leaves Yes first, or once handled.
   chatNoticeDueAt: integer("chat_notice_due_at", { mode: "timestamp_ms" }),
 }, (table) => [

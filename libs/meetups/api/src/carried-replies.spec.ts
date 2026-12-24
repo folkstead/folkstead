@@ -112,7 +112,7 @@ it("carries a Yes that usual times cover to a new time on the same day, and rese
   // Only the matching Yes moved, with its mode and its pending attendance notice.
   expect(replies(id, 2)).toEqual([{
     communityId, meetupId: id, memberId: account("fits").memberId, proposalRevision: 2, answer: "yes", participationMode: "online",
-    declineReason: null, version: 1, chatNoticeDueAt: before?.chatNoticeDueAt,
+    declineReason: null, version: 1, chatNoticeDueAt: before?.chatNoticeDueAt, nameShareOffered: false, nameSharedWith: null,
   }]);
   expect(replies(id, 1).every(({ chatNoticeDueAt }) => chatNoticeDueAt === null)).toBe(true);
   expect(withdrawn).toEqual([{ kind: "meetup-attendance", meetupId: id, exceptMemberIds: [account("fits").memberId] }]);
