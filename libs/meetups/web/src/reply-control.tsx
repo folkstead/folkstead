@@ -9,15 +9,16 @@ import { Icon } from "@folkstead/ui/icons";
 import type { IconName } from "@folkstead/ui/icons";
 import { Sheet } from "@folkstead/ui/sheet";
 import { accessDenied, api, NoticeContext, ReplyChip, replyStateLabel, useAction, useUnsaved } from "#platform/web";
+import { compactNameHint } from "./reply-naming";
 import { answerLabels, declineReasonLabels, modeLabels } from "./meetup-labels";
 import { meetupPath, useMeetupWrite } from "./resource";
 
 type Answer = NonNullable<MeetupRsvp["answer"]>;
 type Joining = Exclude<Answer, "no">;
-type Reply = Pick<MeetupRsvp, "answer" | "participationMode" | "declineReason">;
+type Reply = Pick<MeetupRsvp, "answer" | "participationMode" | "declineReason" | "shareNameWith">;
 
 /** What a reply needs to know about its Meetup. */
-export type ReplyMeetup = Pick<MeetupDetail, "id" | "mode" | "proposalRevision" | "ownRsvp" | "canRsvp" | "ownAttendanceShown">;
+export type ReplyMeetup = Pick<MeetupDetail, "id" | "mode" | "proposalRevision" | "ownRsvp" | "canRsvp" | "ownAttendanceShown" | "viewerIsOrganizer">;
 
 const answerIcons: Record<Answer, IconName> = { yes: "check", maybe: "help", no: "x" };
 const savedWords: Record<Answer, string> = { yes: "You’re going", maybe: "You said maybe", no: "You can’t go" };
@@ -35,8 +36,10 @@ function useSettling(view: string, start = view) {
   return settled !== view;
 }
 
-function sameReply(one: Reply, other: Reply) {
-  return one.answer === other.answer && one.participationMode === other.participationMode && one.declineReason === other.declineReason;
+/** Whether the Meetup, read back, holds what was sent, the choice about the member's name included. */
+function savedAs(saved: ReplyMeetup["ownRsvp"], sent: Reply) {
+  return saved.answer === sent.answer && saved.participationMode === sent.participationMode && saved.declineReason === sent.declineReason
+    && (sent.shareNameWith === undefined || (saved.nameSharing?.shared ?? false) === (sent.shareNameWith !== null));
 }
 
 interface ReplyAttempt { key: string; control: string; input: MeetupRsvp }
@@ -60,11 +63,13 @@ interface InlineReply {
  * the next reply is sent against it. It keeps state for one Meetup, so each card in a list needs its own instance, keyed by its
  * Meetup. A series date's change of id is still the same Meetup and must not remount it.
  */
-export function ReplyControl({ meetup, community, namesOn, compact, agendaTitle, held = false, holdUnread = false, onBusy, onRead, inline, onDenied, onClosed, onAnswered }: {
+export function ReplyControl({ meetup, community, namesOn, offersName, compact, agendaTitle, held = false, holdUnread = false, onBusy, onRead, inline, onDenied, onClosed, onAnswered }: {
   meetup: ReplyMeetup;
   community: Pick<Community, "id" | "slug">;
   /** Whether Attendee Names is on; off, nothing is said about the member's name. */
   namesOn: boolean;
+  /** Whether a No could be named to the organizer afterwards, where the Meetup read does not say yet. */
+  offersName?: boolean | undefined;
   /** A Chat card keeps one row in place and opens longer questions in a sheet. */
   compact?: { title: string; othersGoing: number } | undefined;
   /** An agenda row opens the reply sheet from its status chip. */
@@ -105,6 +110,7 @@ export function ReplyControl({ meetup, community, namesOn, compact, agendaTitle,
   const questionId = useId();
   const reasonsId = useId();
   const hintId = useId();
+  const nameHintId = useId();
   const root = useRef<HTMLDivElement>(null);
   const outcome = useRef<HTMLElement | null>(null);
   const changeButton = useRef<HTMLButtonElement>(null);
@@ -121,6 +127,9 @@ export function ReplyControl({ meetup, community, namesOn, compact, agendaTitle,
   const behind = unread && unread.input.proposalRevision === meetup.proposalRevision && meetup.ownRsvp.version <= unread.input.expectedRsvpVersion
     ? unread : undefined;
   const reply: Reply = behind?.input ?? meetup.ownRsvp;
+  const naming = behind ? undefined : meetup.ownRsvp.nameSharing;
+  const shared = reply.answer === "no" && naming?.shared === true;
+  const couldName = meetup.ownRsvp.nameSharing?.available ?? offersName ?? (namesOn && !meetup.viewerIsOrganizer);
   const working = action.pending || reading.pending;
   const sameSheetVersion = sheetVersion?.proposalRevision === meetup.proposalRevision && sheetVersion.version === meetup.ownRsvp.version;
   const sheetChanged = changing && !working && !sameSheetVersion;
@@ -135,7 +144,7 @@ export function ReplyControl({ meetup, community, namesOn, compact, agendaTitle,
   const reasonsInSheet = !!(compact || agendaTitle);
   const reasonsOpen = !behind && reply.answer === "no" && (changing || (offering && (!reasonsInSheet || sameSheetVersion)));
   const optionsSheet = changing || (reasonsInSheet && reasonsOpen);
-  const settling = useSettling(uncertain ? "uncertain" : behind ? "unread" : changing ? "change" : asking ? "ask" : reasonsOpen ? "reasons" : "saved");
+  const settling = useSettling(uncertain ? "uncertain" : behind ? "unread" : changing ? "change" : asking ? "ask" : reasonsOpen ? (shared ? "reasons-shared" : "reasons") : "saved");
   useUnsaved(joining !== undefined || uncertain || changing || (holdUnread && behind !== undefined), working);
   useEffect(() => {
     onBusy?.(working);
@@ -159,7 +168,12 @@ export function ReplyControl({ meetup, community, namesOn, compact, agendaTitle,
 
   function send(control: string, next: Reply, against = { proposalRevision: meetup.proposalRevision, version: meetup.ownRsvp.version }) {
     if (busy || inFlight.current) return;
-    const input = meetupRsvpSchema.parse({ ...next, proposalRevision: against.proposalRevision, expectedRsvpVersion: against.version });
+    const { shareNameWith, ...answered } = next;
+    // Every No states its choice about the name; leaving it out is what an older client does, and never gives consent.
+    const input = meetupRsvpSchema.parse({
+      ...answered, ...(next.answer === "no" ? { shareNameWith: shareNameWith ?? null } : {}),
+      proposalRevision: against.proposalRevision, expectedRsvpVersion: against.version,
+    });
     sent.current = { control, input };
     setSending(control);
     setRetrying(false);
@@ -224,11 +238,11 @@ export function ReplyControl({ meetup, community, namesOn, compact, agendaTitle,
     } else if (detail.proposalRevision !== input.proposalRevision) {
       proposalChanged();
       return;
-    } else if (!sameReply(detail.ownRsvp, input)) {
+    } else if (!savedAs(detail.ownRsvp, input)) {
       setMessage(replyChangedWords);
       return;
     }
-    if (sent.current?.control === "no") {
+    if (["no", "share", "hide"].includes(sent.current?.control ?? "")) {
       setOffering(true);
       if (reasonsInSheet) setSheetVersion({ proposalRevision: detail.proposalRevision, version: detail.ownRsvp.version });
     }
@@ -237,7 +251,7 @@ export function ReplyControl({ meetup, community, namesOn, compact, agendaTitle,
 
   function confirm(input: MeetupRsvp) {
     notice(input.answer === null ? "Reply cleared." : "Reply saved.");
-    if (input.answer !== null && !sent.current?.control.startsWith("reason")) onAnswered?.();
+    if (input.answer !== null && !/^(reason|share|hide)/.test(sent.current?.control ?? "")) onAnswered?.();
   }
 
   function close() {
@@ -263,8 +277,9 @@ export function ReplyControl({ meetup, community, namesOn, compact, agendaTitle,
     if (!mounted.current) return;
     close();
     if (!detail.canRsvp) onClosed?.();
-    else if (detail.proposalRevision === input?.proposalRevision) setMessage(replyChangedWords);
-    else proposalChanged();
+    else if (detail.proposalRevision !== input?.proposalRevision) proposalChanged();
+    else if (input.shareNameWith && detail.ownRsvp.version === input.expectedRsvpVersion) setMessage("Your name wasn’t shared. Sharing isn’t available for this reply.");
+    else setMessage(replyChangedWords);
   }
 
   function choose(answer: Answer, button: HTMLButtonElement) {
@@ -317,15 +332,29 @@ export function ReplyControl({ meetup, community, namesOn, compact, agendaTitle,
 
   if (!meetup.canRsvp) return null;
   const going = reply.answer === "yes" || reply.answer === "maybe";
+  const organizer = naming?.organizerName ?? "the organizer";
+  const keptName = shared ? naming.organizerId : null;
+  function chooseName(control: "share" | "hide", shareNameWith: string | null) {
+    send(control, { answer: "no", participationMode: null, declineReason: reply.declineReason, shareNameWith });
+  }
+  const sharingSaid = (node: HTMLElement | null) => {
+    if (node && !message && /^(share|hide)$/.test(sent.current?.control ?? "")) outcome.current = node;
+  };
   // An online Meetup has no place to change.
   const reasons = meetupDeclineReasonSchema.options.filter((reason) => reason !== "place" || meetup.mode !== "online");
   const error = inline && action.uncertain && !inline.retry ? "" : Object.values(action.status.fields)[0]?.[0] ?? action.status.message;
+  const nameHint = couldName && reply.answer !== "no";
+  // A Chat card reserves one height while its controls load, so its copy stays short enough to fit inside it.
+  const shortNameHint = compact && !optionsSheet;
   const answers = <>
     <div className="reply-question">
       <p id={questionId} tabIndex={-1} ref={(node) => { if (node && !message) outcome.current = node; }}>Can you make it?</p>
       {reply.answer !== null && <span className="meta">Saved reply: {answerLabels[reply.answer]}</span>}
+      {nameHint && shortNameHint && <span className="meta" id={nameHintId}>{compactNameHint}</span>}
     </div>
-    <div className={changing ? "reply-options sheet-rows" : "reply-answers"} role="group" aria-labelledby={questionId}>
+    {nameHint && !shortNameHint && <p className="hint" id={nameHintId}>No saves without your name. Sharing it is optional.</p>}
+    <div className={changing ? "reply-options sheet-rows" : "reply-answers"} role="group" aria-labelledby={questionId}
+      aria-describedby={nameHint ? nameHintId : undefined}>
       {meetupAnswerSchema.options.map((answer) =>
         <Button key={answer} type="button" variant="secondary" autoFocus={changing && answer === reply.answer}
           aria-pressed={changing ? answer === reply.answer : undefined} pending={action.pending && sending === answer} aria-disabled={busy || undefined}
@@ -339,18 +368,32 @@ export function ReplyControl({ meetup, community, namesOn, compact, agendaTitle,
   const reasonsPanel = reasonsOpen && <div className="reply-reasons" role="group" aria-labelledby={reasonsId} aria-describedby={hintId}>
     <div className="reply-question">
       <p id={reasonsId}>What’s in the way? <span className="meta">(optional)</span></p>
-      {!changing && <Button type="button" variant="quiet" aria-disabled={busy || undefined} onClick={() => { if (!busy) keep(); }}>Skip</Button>}
+      {!changing && <Button type="button" variant="quiet" aria-disabled={busy || undefined} onClick={() => { if (!busy) keep(); }}>{shared ? "Done" : "Skip"}</Button>}
     </div>
     <div className="reply-chips">
       {reasons.map((reason) => {
         const pressed = reply.declineReason === reason;
         return <Button key={reason} type="button" variant="secondary" aria-pressed={pressed} pending={action.pending && sending === "reason:" + reason}
-          aria-disabled={busy || undefined} onClick={() => send("reason:" + reason, { answer: "no", participationMode: null, declineReason: pressed ? null : reason })}>
+          aria-disabled={busy || undefined}
+          onClick={() => send("reason:" + reason, { answer: "no", participationMode: null, declineReason: pressed ? null : reason, shareNameWith: keptName })}>
           {pressed && <Icon name="check" size={16} />}{declineReasonLabels[reason]}
         </Button>;
       })}
     </div>
     <p className="hint" id={hintId}>The organizer sees how many chose each reason, never who.</p>
+    {naming && (shared || naming.available) && !naming.needsNewReply && <div className="reply-naming">
+      {shared && <p className="reply-message" tabIndex={-1} ref={sharingSaid}>
+        {naming.available ? `Your name is shared with ${organizer}.` : `You chose to show ${organizer} your name. It isn’t shown right now.`}
+      </p>}
+      {naming.available && <p className="hint" tabIndex={-1} ref={shared ? undefined : sharingSaid}>
+        Only {organizer} {shared ? "sees" : "will see"} your name on this reply. In a small group, reason totals can let someone guess your reason.
+      </p>}
+      <div><Button type="button" variant="secondary" pending={action.pending && (sending === "share" || sending === "hide")} aria-disabled={busy || undefined}
+        onClick={() => shared ? chooseName("hide", null) : chooseName("share", naming.organizerId)}>
+        {shared ? "Hide my name" : "Show my name to the organizer"}
+      </Button></div>
+    </div>}
+    {naming?.needsNewReply && <p className="hint">To share your name with {organizer}, remove this reply and answer No again.</p>}
   </div>;
   const retry = <div className="reply-row">
       <InlineError key={retrying && action.pending ? retries - 1 : retries} className="reply-said">Your reply may not have been saved.</InlineError>
@@ -386,6 +429,7 @@ export function ReplyControl({ meetup, community, namesOn, compact, agendaTitle,
                 <Link to="/c/$slug/profile" params={{ slug: community.slug }} hash="privacy">Privacy settings</Link>
               </span>}
               {!compact && reply.declineReason && <span>{declineReasonLabels[reply.declineReason]}</span>}
+              {shared && naming.available && <span>Name shared with {organizer}.</span>}
             </p>
           </div>
           {!behind && <Button type="button" variant="quiet" ref={changeButton} aria-haspopup="dialog" aria-disabled={busy || undefined}

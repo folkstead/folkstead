@@ -730,6 +730,10 @@ Requested by the user on Dec 12, 2026, after using a Meetup's page, and built in
   carries a sharing choice. Attendee lists name Yes and Maybe respondents whose
   setting is on, and never No or unanswered replies. Consent is never inferred
   from another community.
+- **Names on a No.** The setting above neither grants nor withdraws this. A No
+  starts unnamed. A separate choice on that one reply shows the member's name to
+  the organizer alone, on the Meetup page, while replies are open and Attendee
+  Names is on ([Phone playtest follow-ups](phone-playtest-follow-ups.md) Slice 22).
 - **Saving the setting.** `GET` and `PUT /api/communities/:id/attendance-sharing/me`
   act on the caller's own active membership. The `PUT` carries `expectedShown`
   and is refused as stale when the saved value has moved.

@@ -37,6 +37,24 @@ export function WhosComing({ meetup, namesOn }: { meetup: MeetupDetail; namesOn:
   </section>;
 }
 
+/** The members who chose to show their name with a No. Only the organizer receives them, and no reason goes with a name. */
+export function WhoSaidNo({ meetup }: { meetup: MeetupDetail }) {
+  const names = meetup.volunteeredNoNames;
+  if (!names?.length) return null;
+  return <section aria-label="Who said no">
+    <SectionHeading><h2>Who Said No</h2></SectionHeading>
+    <div className="panel meetup-coming">
+      <div className="meetup-tally"><p className="hint">These members chose to show you their name. Only you see this list.</p></div>
+      <ul className="meetup-attendees">{names.map((name, index) => (
+        <li key={index}>
+          <Avatar name={name} />
+          <span className="meetup-attendee"><span className="item-title">{name}</span></span>
+        </li>
+      ))}</ul>
+    </div>
+  </section>;
+}
+
 /** Why members said No, for the organizer and owners. Totals only: the API never says who gave which reason. */
 export function DeclineTotals({ meetup, slug }: { meetup: MeetupDetail; slug: string }) {
   const reasons = meetup.declineReasons;

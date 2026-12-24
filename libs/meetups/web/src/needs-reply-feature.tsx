@@ -26,9 +26,9 @@ export function MeetupStartSummary({ at, durationMinutes, modeLabel, location }:
 }
 
 function replyTarget(entry: MeetupReplyPriority): ReplyMeetup | undefined {
-  const { id, mode, proposalRevision, ownRsvp, ownAttendanceShown } = entry;
+  const { id, mode, proposalRevision, ownRsvp, ownAttendanceShown, viewerIsOrganizer } = entry;
   if (!mode || !proposalRevision || !ownRsvp) return undefined;
-  return { id, mode, proposalRevision, ownRsvp, ownAttendanceShown: ownAttendanceShown ?? false, canRsvp: true };
+  return { id, mode, proposalRevision, ownRsvp, ownAttendanceShown: ownAttendanceShown ?? false, canRsvp: true, ...(viewerIsOrganizer ? { viewerIsOrganizer } : {}) };
 }
 
 export function MeetupDateTile({ at }: { at: string }) {
