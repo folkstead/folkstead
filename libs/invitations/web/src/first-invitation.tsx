@@ -5,15 +5,15 @@ import type { Community } from "@folkstead/contracts/community";
 import { Button, Field, InlineError } from "@folkstead/ui/controls";
 import { usePhone } from "@folkstead/ui/media-query";
 import { generatedInvitationSchema, invitationsSchema, issueInvitationSchema } from "#invitations/contracts";
-import { accessDenied, accountScopedStoragePrefix, api, ApiError, communityPath, jsonPost, NoticeContext, useAction } from "#platform/web";
+import { accessDenied, accountScopedStorageKey, api, ApiError, communityPath, jsonPost, NoticeContext, useAction } from "#platform/web";
 import { InvitationHandoff, invitationTextHandoff } from "./invitation-handoff";
 import { invitationMessage } from "./invitations-page";
 
 // The link is shown only when it is made, so this tab keeps it until the owner moves on, leaves the community or signs out.
-const prefix = accountScopedStoragePrefix + "setup-invitation:";
+const name = "setup-invitation:";
 type Generated = z.infer<typeof generatedInvitationSchema>;
 
-const storageKey = (accountId: string, communityId: string) => prefix + JSON.stringify([accountId, communityId]);
+const storageKey = (accountId: string, communityId: string) => accountScopedStorageKey(accountId, name + communityId);
 
 function readGenerated(key: string): Generated | undefined {
   try {
@@ -32,11 +32,14 @@ export function clearSetupInvitation(accountId: string, communityId: string) {
   }
 }
 
-/** Keeps only the links that belong to this account and, when one is open, this community. */
+/** Keeps only this account's link for the open community. Other accounts' keys go with any answer from the server. */
 export function clearOtherSetupInvitations(accountId: string, communityId: string | undefined) {
-  const kept = communityId === undefined ? prefix + "[" + JSON.stringify(accountId) + "," : storageKey(accountId, communityId);
+  if (communityId === undefined) return;
+  const all = storageKey(accountId, "");
   try {
-    for (const key of Object.keys(sessionStorage)) if (key.startsWith(prefix) && !key.startsWith(kept)) sessionStorage.removeItem(key);
+    for (const key of Object.keys(sessionStorage)) {
+      if (key.startsWith(all) && key !== storageKey(accountId, communityId)) sessionStorage.removeItem(key);
+    }
   } catch {
     // Without storage there was nothing to keep.
   }

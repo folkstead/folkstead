@@ -162,7 +162,8 @@ export function CommunityHomePage({ community, accountId, areas = communityAreas
       // Setup is the member's own, so a change in the community never alters it.
       const settingUp = live ? undefined : loadHomeSetup(accountId, id, signal).then((current) => {
         if (!isCurrent()) return;
-        if (current.complete) clearSetupInvitation(accountId, id);
+        // Only the owner’s first setup has a use for the invitation link this tab may hold.
+        if (current.complete || current.repeat || role !== "owner") clearSetupInvitation(accountId, id);
         setSetup(current);
       }, () => {
         if (isCurrent()) setSetup((current) => current ?? "failed");

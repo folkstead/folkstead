@@ -248,3 +248,38 @@ it.each([
 
   await vi.waitFor(() => expect(app.state.location.pathname).toBe("/c/" + first.slug + (returns ? "/setup" : page)));
 });
+
+const preview = { name: "Elsewhere", purpose: "Walks.", guidelines: "Be kind." };
+
+it.each([
+  ["another account opens an invitation here", () => Response.json(preview, { headers: { "x-folkstead-account": "south" } })],
+  ["the invitation opens signed out", (path: string) => path.endsWith("/enrollment") ? Response.json(preview) : new Response(null, { status: 401 })],
+])("forgets the invitation link when %s", async (_, answer) => {
+  mockOwner();
+  await create();
+  await invite();
+  remountRoot();
+  mockApi(answer);
+  await visit("/invitations/another-link");
+
+  await vi.waitFor(() => expect(container.textContent).toContain("Elsewhere"));
+  expect(storedInvitations()).toEqual([]);
+});
+
+const demoted = { membership: { ...first.membership, role: "member" as const } };
+
+it.each([
+  ["Home", "/home", demoted, openSetup],
+  ["Home", "/home", {}, { ...openSetup, repeat: true }],
+  ["setup", "/setup", demoted, openSetup],
+  ["setup", "/setup", {}, { ...openSetup, repeat: true }],
+])("forgets the invitation link when %s finds it is no longer the owner's first setup (%#)", async (_, page, over, setup) => {
+  mockOwner();
+  await create();
+  await invite();
+  remountRoot();
+  mockOwner(over, setup);
+  await visit("/c/" + first.slug + page);
+
+  await vi.waitFor(() => expect(storedInvitations()).toEqual([]));
+});

@@ -6,19 +6,33 @@ let account: string | undefined;
 export const accountChange = { reload: () => { window.location.reload(); } };
 
 /** Tab storage under this prefix belongs to the account that wrote it, and goes when the tab stops acting as it. */
-export const accountScopedStoragePrefix = "folkstead:account:";
+const scopedPrefix = "folkstead:account:";
 
-function clearAccountScopedStorage() {
+/** The start of every key an account keeps in this tab: the account comes first, so others' keys can be told apart. */
+export function accountScopedStorageKey(accountId: string, name: string) {
+  return scopedPrefix + encodeURIComponent(accountId) + ":" + name;
+}
+
+function clearAccountScopedStorage(keepAccountId?: string) {
+  const kept = keepAccountId === undefined ? undefined : accountScopedStorageKey(keepAccountId, "");
   try {
-    for (const key of Object.keys(sessionStorage)) if (key.startsWith(accountScopedStoragePrefix)) sessionStorage.removeItem(key);
+    for (const key of Object.keys(sessionStorage)) {
+      if (key.startsWith(scopedPrefix) && (kept === undefined || !key.startsWith(kept))) sessionStorage.removeItem(key);
+    }
   } catch {
     // Without storage there was nothing to keep.
   }
 }
 
-/** Remembers the first account this tab is told it is acting as; later answers never replace it. */
+/**
+ * Remembers the first account this tab is told it is acting as; later answers never replace it. Every answer for an
+ * account also removes what other accounts left in this tab.
+ */
 export function rememberAccount(response: Response) {
-  if (account === undefined) account = response.headers.get(accountHeader) ?? undefined;
+  const answered = response.headers.get(accountHeader) ?? undefined;
+  if (answered === undefined) return;
+  account ??= answered;
+  clearAccountScopedStorage(answered);
 }
 
 /** Forgets the account when this tab signs out or opens Sign in or Sign up. Never call it on a 401. */

@@ -109,11 +109,11 @@ function WalkThrough({ accountId, progressKey, community, initial }: {
     saveProgress(progressKey, { ...progress, active: !complete });
   }, [progressKey, progress, complete]);
 
-  // Once community setup is finished, however that happened, the owner's link has no step left to show it.
-  const communityDone = setup.community?.complete === true;
+  // Finished setup, a demotion or a repeat leaves no owner step to show the link.
+  const linkOver = !!community && !ownsFirstSetup(community, setup);
   useEffect(() => {
-    if (communityId && communityDone) clearSetupInvitation(accountId, communityId);
-  }, [accountId, communityId, communityDone]);
+    if (communityId && linkOver) clearSetupInvitation(accountId, communityId);
+  }, [accountId, communityId, linkOver]);
 
   useLayoutEffect(() => {
     if (previousStep.current === screen) return;
