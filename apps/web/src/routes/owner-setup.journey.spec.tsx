@@ -1,6 +1,7 @@
-import { beforeEach, expect, it } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
 import type { CommunitySetup } from "@folkstead/contracts/setup";
-import { button, container, emptyPage, first, home, interact, listItem, meetupId, meetupsBase, mockApi, remountRoot, submit, visit, write } from "../journey-harness";
+import { accountChange, forgetAccount, reloadOnAccountChange } from "#platform/web";
+import { button, container, emptyPage, first, home, interact, listItem, meetupId, second, meetupsBase, mockApi, remountRoot, submit, visit, write } from "../journey-harness";
 
 const invitationsPath = "/api/communities/" + first.id + "/invitations";
 const setupPath = "/api/communities/" + first.id + "/setup";
@@ -16,24 +17,50 @@ const openSetup: CommunitySetup = {
   steps: [{ id: "profile-basics", status: "open" }],
 };
 
-function mockOwner(over: Partial<typeof first> = {}) {
-  const community = { ...first, ...over };
-  let meetups: unknown[] = [];
+function mockOwner(over: Partial<typeof first> = {}, setup: CommunitySetup = openSetup) {
+  let community = { ...first, ...over };
+  let meetups: unknown[] | undefined = [];
+  let current = setup;
+  let generating: Promise<Response> | undefined;
   const fetcher = mockApi((path, options) => {
     if (path === "/api/communities" && options?.method === "POST") return Response.json(community, { status: 201 });
     if (path === "/api/communities/" + community.slug) return Response.json(community);
-    if (path === invitationsPath + "/generate") return Response.json(generated, { status: 201 });
+    if (path === "/api/communities/" + second.slug) return Response.json(second);
+    if (path === invitationsPath + "/generate") return generating ?? Response.json(generated, { status: 201 });
     if (path === invitationsPath) return Response.json([invitation]);
-    if (path.startsWith(meetupsBase + "?")) return Response.json({ ...emptyPage, items: meetups });
+    if (path.startsWith(meetupsBase + "?")) {
+      return meetups ? Response.json({ ...emptyPage, items: meetups }) : Response.json({ code: "NOT_FOUND" }, { status: 404 });
+    }
     return Response.json(home());
   });
   const base = fetcher.getMockImplementation();
   fetcher.mockImplementation((path, options) => {
-    if (path === setupPath && options?.method !== "POST") return Promise.resolve(Response.json(openSetup));
+    if (path === setupPath && options?.method !== "POST") return Promise.resolve(Response.json(current));
+    if (path === setupPath + "/complete") {
+      current = { ...current, complete: true };
+      return Promise.resolve(Response.json(current));
+    }
     return base ? base(path, options) : Promise.reject(new Error("Expected the harness API"));
   });
-  return { fetcher, schedule: () => { meetups = [listItem(meetupId, "Weekly walk", { seriesId: meetupId })]; } };
+  return {
+    fetcher,
+    schedule: () => { meetups = [listItem(meetupId, "Weekly walk", { seriesId: meetupId })]; },
+    turnMeetupsOff: () => {
+      meetups = undefined;
+      community = { ...community, features: without(community.features) };
+    },
+    completeElsewhere: () => { current = { ...current, complete: true }; },
+    hold: () => {
+      let release = () => {};
+      generating = new Promise((resolve) => { release = () => resolve(Response.json(generated, { status: 201 })); });
+      return () => release();
+    },
+  };
 }
+
+const without = (features: typeof first.features) =>
+  features.filter((feature) => !["meetups", "find-a-time", "meetup-feedback", "attendee-names"].includes(feature));
+const storedInvitations = () => Object.keys(sessionStorage).filter((key) => (sessionStorage.getItem(key) ?? "").includes(generated.url));
 
 beforeEach(() => sessionStorage.clear());
 
@@ -88,7 +115,7 @@ it("says the community is ready and walks the owner through an invitation and a 
 });
 
 it("skips the meetup step when Meetups are off", async () => {
-  mockOwner({ features: first.features.filter((feature) => !["meetups", "find-a-time", "meetup-feedback", "attendee-names"].includes(feature)) });
+  mockOwner({ features: without(first.features) });
   await create();
 
   expect(container.textContent).toContain("Meetups are off in this community.");
@@ -102,4 +129,122 @@ it("leaves setup without owner steps when someone else opens it", async () => {
   mockOwner();
   await visit("/c/sunday-table/setup");
   expect(heading()).toBe("Profile Photo");
+});
+
+async function invite() {
+  await interact(() => button("Get started")?.click());
+  await interact(() => write("input[type=email]", address));
+  await interact(submit);
+}
+
+it("moves focus to the new invitation message under the page title", async () => {
+  mockOwner();
+  await create();
+  await invite();
+
+  expect(document.activeElement?.tagName).toBe("H2");
+  expect(document.activeElement?.textContent).toBe("Invitation Message");
+});
+
+it("drops the meetup step when Meetups are turned off meanwhile", async () => {
+  const { turnMeetupsOff } = mockOwner();
+  await create();
+  await interact(() => button("Get started")?.click());
+  turnMeetupsOff();
+  await interact(() => button("Skip")?.click());
+
+  await vi.waitFor(() => expect(heading()).toBe("Profile Photo"));
+  expect(container.textContent).toContain("Step 2 of");
+});
+
+it.each([
+  ["this tab forgets its account", () => { forgetAccount(); }],
+  ["the session now belongs to someone else", () => {
+    vi.spyOn(accountChange, "reload").mockImplementation(() => {});
+    reloadOnAccountChange(409, "ACCOUNT_CHANGED");
+  }],
+])("forgets the invitation link when %s", async (_, change) => {
+  mockOwner();
+  await create();
+  await invite();
+  expect(storedInvitations()).toHaveLength(1);
+
+  change();
+
+  expect(storedInvitations()).toEqual([]);
+});
+
+it("forgets the invitation link when another community opens", async () => {
+  mockOwner();
+  await create();
+  await invite();
+  remountRoot();
+  await visit("/c/" + first.slug + "/home");
+  expect(storedInvitations(), "its own community keeps it").toHaveLength(1);
+
+  remountRoot();
+  await visit("/c/" + second.slug + "/home");
+
+  expect(storedInvitations()).toEqual([]);
+});
+
+it("forgets the invitation link when setup is dismissed on Home", async () => {
+  mockOwner();
+  await create();
+  await invite();
+  remountRoot();
+  await visit("/c/" + first.slug + "/home");
+  await interact(() => button("Dismiss")?.click());
+
+  expect(storedInvitations()).toEqual([]);
+});
+
+it("forgets the invitation link when Home finds setup finished elsewhere", async () => {
+  const { completeElsewhere } = mockOwner();
+  await create();
+  await invite();
+  completeElsewhere();
+  remountRoot();
+  await visit("/c/" + first.slug + "/home");
+
+  expect(storedInvitations()).toEqual([]);
+});
+
+it("keeps nothing from an invitation that finishes after the owner left", async () => {
+  const { hold } = mockOwner();
+  const release = hold();
+  await create();
+  await invite();
+  expect(button("Skip")?.disabled).toBe(true);
+  await interact(() => link("Home")?.click());
+  await interact(release);
+
+  expect(storedInvitations()).toEqual([]);
+  expect(container.textContent).not.toContain("Invitation link generated.");
+});
+
+it.each([
+  ["a member", { membership: { ...first.membership, role: "member" as const } }, openSetup],
+  ["a repeat of setup", {}, { ...openSetup, repeat: true }],
+])("shows no owner steps to %s whose history still says they created it", async (_, over, setup) => {
+  mockOwner(over, setup);
+  const app = await visit("/c/" + first.slug + "/home");
+  await interact(() => void app.navigate({ to: "/c/$slug/setup", params: { slug: first.slug }, state: { createdCommunity: first.id } }));
+
+  await vi.waitFor(() => expect(heading()).toBe("Profile Photo"));
+  expect(container.textContent).not.toContain("Community created");
+  expect(container.textContent).not.toContain("Plan your first meetup");
+});
+
+it.each([
+  ["/meetups/series/" + meetupId, false],
+  ["/meetups/quick-invites", false],
+  ["/meetups/" + meetupId, true],
+])("returns to setup after %s only for a saved proposal", async (page, returns) => {
+  mockOwner();
+  const app = await visit("/c/" + first.slug + "/home");
+  await interact(() => void app.navigate({ to: "/c/$slug/meetups/new", params: { slug: first.slug }, state: { setupReturn: { slug: first.slug } } }));
+  await interact(() => app.history.push("/c/" + first.slug + page));
+
+  await vi.waitFor(() => expect(app.state.location.pathname).toBe("/c/" + first.slug + (returns ? "/setup" : page)));
 });

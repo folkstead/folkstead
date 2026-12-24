@@ -36,7 +36,7 @@ import { useCommunityActivity } from "./routes/community-activity";
 import { discussionRoutes } from "#discussions/web/shell";
 import { DevDemoPage } from "./routes/dev-demo";
 import { DevInboxPage } from "./routes/dev-inbox";
-import { clearSetupInvitations, InvitationUnavailable, JoinPage } from "#invitations/web";
+import { clearOtherSetupInvitations, InvitationUnavailable, JoinPage } from "#invitations/web";
 import { CommunityHomePage } from "./routes/community-home";
 import { accountDetailsRoute, membersRoutes } from "#members/web/shell";
 import { hostedBuild, hostedDemo } from "./hosted-demo";
@@ -73,6 +73,10 @@ function Shell() {
   const signedIn = session !== undefined;
   const accountId = session?.id;
   usePushFocus(pathname, accountId);
+  const communityId = currentCommunity?.id;
+  useEffect(() => {
+    if (accountId !== undefined) clearOtherSetupInvitations(accountId, communityId);
+  }, [accountId, communityId]);
   useEffect(() => {
     if (accountId === undefined) return;
     const controller = new AbortController();
@@ -86,10 +90,7 @@ function Shell() {
   useReturnAfterProposing();
   const inCommunitySetup = useMatch({ from: communitySetup.id, shouldThrow: false }) !== undefined;
   useEffect(() => {
-    if (!signedIn && pathname === "/sign-in") {
-      clearChatDrafts();
-      clearSetupInvitations();
-    }
+    if (!signedIn && pathname === "/sign-in") clearChatDrafts();
     // A tab that opens Sign in or Sign up while signed out acts as whoever signs in next.
     if (!signedIn && (pathname === "/sign-in" || pathname === "/sign-up")) forgetAccount();
   }, [pathname, signedIn]);

@@ -1,6 +1,7 @@
 import { Link, useRouter, useRouterState } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef } from "react";
 import type { PageBack } from "@folkstead/ui/page-title";
+import { idSearch } from "#platform/web";
 import "./setup-state";
 
 /**
@@ -14,8 +15,8 @@ export function useReturnAfterProposing() {
     if (!slug) return;
     const meetups = "/c/" + encodeURIComponent(slug) + "/meetups/";
     if (fromLocation.pathname !== meetups + "new" || !toLocation.pathname.startsWith(meetups)) return;
-    // Meetups' other pages under this path are ways around the form, not a saved proposal.
-    if (/^(new|ideas|ballots|find-a-time)(\/|$)/.test(toLocation.pathname.slice(meetups.length))) return;
+    // A saved proposal opens its Meetup. Meetups' other pages under this path are ways around the form.
+    if (!idSearch(toLocation.pathname.slice(meetups.length))) return;
     void router.navigate({ to: "/c/$slug/setup", params: { slug }, replace: true });
   }), [router]);
 }

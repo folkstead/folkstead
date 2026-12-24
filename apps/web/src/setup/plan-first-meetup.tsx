@@ -10,12 +10,17 @@ import type { EditorActions } from "./setup-editors";
  * The owner's first Meetup. It opens Meetups' own form, where Repeat is chosen, and reads what the server saved, so
  * coming back never proposes a second one.
  */
-export function PlanFirstMeetup({ community, actions }: { community: Community; actions: (state: EditorActions) => ReactNode }) {
+export function PlanFirstMeetup({ community, actions, onAccessDenied }: {
+  community: Community;
+  actions: (state: EditorActions) => ReactNode;
+  onAccessDenied: () => Promise<void>;
+}) {
   const upcoming = useLoad(async (signal) => {
     try {
       return await api(communityPath(community.id) + "/meetups?view=upcoming", meetupPageSchema, { signal, cache: "no-store" });
     } catch (error) {
-      if (accessDenied(error)) return null;
+      // Meetups turned off, a lost membership or an ended session: reading the page again drops the step or leaves it.
+      if (accessDenied(error) && !signal.aborted) await onAccessDenied();
       throw error;
     }
   }, { key: community.id });

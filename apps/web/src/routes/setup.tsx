@@ -1,7 +1,6 @@
 import { Link, useRouter } from "@tanstack/react-router";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
-import { canAdminister } from "@folkstead/contracts/community";
 import type { Community } from "@folkstead/contracts/community";
 import { hasFeature } from "@folkstead/contracts/features";
 import { accountSetupSchema, accountSetupStepSchema, communitySetupSchema, communitySetupStepSchema } from "@folkstead/contracts/setup";
@@ -69,10 +68,15 @@ export function SetupPage({ accountId, community = null, initial }: {
   return <WalkThrough key={progressKey} accountId={accountId} progressKey={progressKey} community={community} initial={initial} />;
 }
 
+/** The owner's steps belong to the owner's first setup, never to a member's or to a repeat an admin asked for. */
+function ownsFirstSetup(community: Community, { community: setup }: Setup) {
+  return community.membership.role === "owner" && setup?.complete === false && !setup.repeat;
+}
+
 /** Creating a community opens its setup with a note of it, which starts the owner's steps once. */
 function startingProgress(progressKey: string, community: Community | null, initial: Setup, created: string | undefined) {
   const stored = readProgress(progressKey);
-  if (!community || created !== community.id || initial.community?.complete !== false || stored.order.includes("invite")) return stored;
+  if (!community || created !== community.id || !ownsFirstSetup(community, initial) || stored.order.includes("invite")) return stored;
   return ownerProgress(hasFeature(community, "meetups"));
 }
 
@@ -88,11 +92,11 @@ function WalkThrough({ accountId, progressKey, community, initial }: {
   const deviceSupported = browserAvailability === "available" || browserAvailability === "blocked";
   const communityId = community?.id;
   const meetups = !!community && hasFeature(community, "meetups");
-  const invites = !!community && canAdminister(community.membership.role);
-  const offered = useMemo(() => new Set<OwnerSetupStep>([...(invites ? ["invite" as const] : []), ...(meetups ? ["plan" as const] : [])]), [invites, meetups]);
+  const owner = community?.membership.role === "owner" && !setup.community?.repeat;
+  const offered = useMemo(() => new Set<OwnerSetupStep>(owner ? meetups ? ["invite", "plan"] : ["invite"] : []), [owner, meetups]);
   const progress = useMemo(() => reconcileOrder(setup, stored, deviceSupported, offered), [setup, stored, deviceSupported, offered]);
   const step = nextSetupStep(setup, progress, deviceSupported);
-  const intro = !!community && !!step && !!progress.intro && setup.community?.complete === false;
+  const intro = !!community && !!step && !!progress.intro && ownsFirstSetup(community, setup);
   const title = intro ? community.name + " is ready." : step ? copy[step].title : "You’re all set.";
   const group = community ? "Community Setup" : "Account Setup";
   const complete = setup.account.complete && setup.community?.complete !== false;
@@ -104,6 +108,12 @@ function WalkThrough({ accountId, progressKey, community, initial }: {
   useEffect(() => {
     saveProgress(progressKey, { ...progress, active: !complete });
   }, [progressKey, progress, complete]);
+
+  // Once community setup is finished, however that happened, the owner's link has no step left to show it.
+  const communityDone = setup.community?.complete === true;
+  useEffect(() => {
+    if (communityId && communityDone) clearSetupInvitation(accountId, communityId);
+  }, [accountId, communityId, communityDone]);
 
   useLayoutEffect(() => {
     if (previousStep.current === screen) return;
@@ -138,7 +148,7 @@ function WalkThrough({ accountId, progressKey, community, initial }: {
         }
         let nextProgress: SetupProgress = progress;
         if (step && isOwnerStep(step)) {
-          if (step === "invite" && community) clearSetupInvitation(accountId, community);
+          if (step === "invite" && community) clearSetupInvitation(accountId, community.id);
           nextProgress = { ...progress, reviewed: { ...progress.reviewed, [step]: skip ? "skipped" : "done" } };
         } else if (step) {
           if (skip) {
@@ -187,7 +197,7 @@ function WalkThrough({ accountId, progressKey, community, initial }: {
 
   return <div className="account-page setup-walk-through" ref={page}>
     <PageHeader plain eyebrow={intro ? "Community created" : group} title={title} back={{ label: parent, link: leave(parent) }} />
-    {intro ? <OwnerIntro community={community} meetups={meetups} invites={invites}
+    {intro ? <OwnerIntro community={community} meetups={meetups}
       later={leave("Do this later")} onStart={() => setProgress({ ...progress, intro: false })} />
     : step ? <>
       <div className="setup-progress stack-tight">
@@ -223,8 +233,8 @@ function WalkThrough({ accountId, progressKey, community, initial }: {
   </div>;
 }
 
-function OwnerIntro({ community, meetups, invites, later, onStart }: {
-  community: Community; meetups: boolean; invites: boolean; later: ReactNode; onStart: () => void;
+function OwnerIntro({ community, meetups, later, onStart }: {
+  community: Community; meetups: boolean; later: ReactNode; onStart: () => void;
 }) {
   return <div className="stack">
     <section className="panel stack-tight" aria-labelledby="setup-purpose">
@@ -235,7 +245,7 @@ function OwnerIntro({ community, meetups, invites, later, onStart }: {
     <section className="stack-tight" aria-labelledby="setup-next">
       <SectionHeading><h2 id="setup-next">Next Steps</h2></SectionHeading>
       <ul className="item-rows panel">
-        {invites && <li>Invite people</li>}
+        <li>Invite people</li>
         {meetups && <li>Plan your first meetup</li>}
         <li>Set up your profile</li>
       </ul>

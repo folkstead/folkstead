@@ -15,6 +15,7 @@ import { HomeReplyVisitContext } from "#meetups/web/shell";
 import type { HomeReplyMemory } from "#meetups/web/shell";
 import { accessDenied, api, communityPath, formatNearDay, greeting, localZone, UnsavedContext, useCommunityLiveTopic, useNow } from "#platform/web";
 import type { HomeEntry, HomeLoad } from "#platform/web";
+import { clearSetupInvitation } from "#invitations/web";
 import { requiredProfileCard } from "#profile-dates/web/shell";
 import { areaWeb, homeDownloads, homeParts } from "../areas";
 import { HomeNotificationPrompts } from "../notifications/home-notification-prompts";
@@ -160,7 +161,9 @@ export function CommunityHomePage({ community, accountId, areas = communityAreas
       }
       // Setup is the member's own, so a change in the community never alters it.
       const settingUp = live ? undefined : loadHomeSetup(accountId, id, signal).then((current) => {
-        if (isCurrent()) setSetup(current);
+        if (!isCurrent()) return;
+        if (current.complete) clearSetupInvitation(accountId, id);
+        setSetup(current);
       }, () => {
         if (isCurrent()) setSetup((current) => current ?? "failed");
       });
@@ -336,6 +339,7 @@ export function CommunityHomePage({ community, accountId, areas = communityAreas
               onStale={() => setRetry({ recheckAccess: false })} onFinished={(finished) => {
               const key = setupProgressKey(accountId, id, visibleSetup);
               saveProgress(key, { ...readProgress(key), active: false });
+              clearSetupInvitation(accountId, id);
               setPreviousSetup(openSetup);
               setSetup(finished);
               focusTitle();

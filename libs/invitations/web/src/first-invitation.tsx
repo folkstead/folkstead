@@ -1,19 +1,19 @@
-import { useContext, useEffect, useState } from "react";
+import { useContext, useEffect, useRef, useState } from "react";
 import type { FormEvent, ReactNode } from "react";
 import type { z } from "zod";
 import type { Community } from "@folkstead/contracts/community";
 import { Button, Field, InlineError } from "@folkstead/ui/controls";
 import { usePhone } from "@folkstead/ui/media-query";
 import { generatedInvitationSchema, invitationsSchema, issueInvitationSchema } from "#invitations/contracts";
-import { accessDenied, api, ApiError, communityPath, jsonPost, NoticeContext, useAction } from "#platform/web";
+import { accessDenied, accountScopedStoragePrefix, api, ApiError, communityPath, jsonPost, NoticeContext, useAction } from "#platform/web";
 import { InvitationHandoff, invitationTextHandoff } from "./invitation-handoff";
 import { invitationMessage } from "./invitations-page";
 
-// The link is shown only when it is made, so this tab keeps it until the owner moves on or signs out.
-const prefix = "folkstead:setup-invitation:";
+// The link is shown only when it is made, so this tab keeps it until the owner moves on, leaves the community or signs out.
+const prefix = accountScopedStoragePrefix + "setup-invitation:";
 type Generated = z.infer<typeof generatedInvitationSchema>;
 
-const storageKey = (accountId: string, community: Community) => prefix + JSON.stringify([accountId, community.id]);
+const storageKey = (accountId: string, communityId: string) => prefix + JSON.stringify([accountId, communityId]);
 
 function readGenerated(key: string): Generated | undefined {
   try {
@@ -24,17 +24,19 @@ function readGenerated(key: string): Generated | undefined {
   }
 }
 
-export function clearSetupInvitation(accountId: string, community: Community) {
+export function clearSetupInvitation(accountId: string, communityId: string) {
   try {
-    sessionStorage.removeItem(storageKey(accountId, community));
+    sessionStorage.removeItem(storageKey(accountId, communityId));
   } catch {
     // Without storage there was nothing to keep.
   }
 }
 
-export function clearSetupInvitations() {
+/** Keeps only the links that belong to this account and, when one is open, this community. */
+export function clearOtherSetupInvitations(accountId: string, communityId: string | undefined) {
+  const kept = communityId === undefined ? prefix + "[" + JSON.stringify(accountId) + "," : storageKey(accountId, communityId);
   try {
-    for (const key of Object.keys(sessionStorage)) if (key.startsWith(prefix)) sessionStorage.removeItem(key);
+    for (const key of Object.keys(sessionStorage)) if (key.startsWith(prefix) && !key.startsWith(kept)) sessionStorage.removeItem(key);
   } catch {
     // Without storage there was nothing to keep.
   }
@@ -44,10 +46,10 @@ export function clearSetupInvitations() {
 export function FirstInvitation({ accountId, community, actions, onAccessDenied }: {
   accountId: string;
   community: Community;
-  actions: (state: { primary?: ReactNode; ready?: "secondary"; dirty?: boolean }) => ReactNode;
+  actions: (state: { primary?: ReactNode; ready?: "secondary"; dirty?: boolean; pending?: boolean }) => ReactNode;
   onAccessDenied: () => Promise<void>;
 }) {
-  const key = storageKey(accountId, community);
+  const key = storageKey(accountId, community.id);
   const path = communityPath(community.id) + "/invitations";
   const [generated, setGenerated] = useState(() => readGenerated(key));
   const [email, setEmail] = useState("");
@@ -55,6 +57,15 @@ export function FirstInvitation({ accountId, community, actions, onAccessDenied 
   const notice = useContext(NoticeContext);
   const handoff = invitationTextHandoff(usePhone());
   const restored = generated?.invitation.id;
+  const result = useRef<HTMLDivElement>(null);
+  const justMade = useRef(false);
+
+  // The form and its button go away with a new link, so its heading takes the focus.
+  useEffect(() => {
+    if (!generated || !justMade.current) return;
+    justMade.current = false;
+    result.current?.querySelector("h2")?.focus();
+  }, [generated]);
 
   // A link revoked or used since it was made is no longer worth offering. A failed check leaves it in place.
   useEffect(() => {
@@ -71,19 +82,22 @@ export function FirstInvitation({ accountId, community, actions, onAccessDenied 
   function create(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (pending) return;
-    const result = issueInvitationSchema.safeParse({ email: email.trim() });
-    if (!result.success) {
+    const input = issueInvitationSchema.safeParse({ email: email.trim() });
+    if (!input.success) {
       setStatus({ message: "", fields: { email: ["Enter a valid email address."] } });
       return;
     }
-    void run(async () => {
+    void run(async (isCurrent) => {
       try {
-        const created = await api(path + "/generate", generatedInvitationSchema, jsonPost(result.data));
+        const created = await api(path + "/generate", generatedInvitationSchema, jsonPost(input.data));
+        // Leaving or signing out while the link was made: nothing is kept or announced.
+        if (!isCurrent()) return;
         try {
           sessionStorage.setItem(key, JSON.stringify(created));
         } catch {
           // The link stays on this page.
         }
+        justMade.current = true;
         setGenerated(created);
         notice("Invitation link generated.");
       } catch (error) {
@@ -99,8 +113,10 @@ export function FirstInvitation({ accountId, community, actions, onAccessDenied 
   }
 
   if (generated) return <>
-    <InvitationHandoff message={invitationMessage(community, generated)} expiresAt={generated.invitation.expiresAt}
-      handoff={handoff} disabled={false} setNotice={notice} />
+    <div ref={result}>
+      <InvitationHandoff message={invitationMessage(community, generated)} expiresAt={generated.invitation.expiresAt}
+        handoff={handoff} disabled={false} setNotice={notice} heading="h2" />
+    </div>
     <p className="hint">Continue when you’re done with the link.</p>
     {actions({ ready: "secondary" })}
   </>;
@@ -114,6 +130,6 @@ export function FirstInvitation({ accountId, community, actions, onAccessDenied 
         } }} />
     <p><strong>Text or copy it myself</strong><br /><span className="hint">Create a link and send it from your phone. Folkstead won’t send an email.</span></p>
     <InlineError>{status.message}</InlineError>
-    {actions({ dirty: email !== "", primary: <Button type="submit" pending={pending} disabled={pending}>Create invitation link</Button> })}
+    {actions({ pending, dirty: email !== "", primary: <Button type="submit" pending={pending} disabled={pending}>Create invitation link</Button> })}
   </form>;
 }

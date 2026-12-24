@@ -87,7 +87,8 @@ function SetupRecovery({ actions }: EditorProps) {
 export function SetupEditor({ step, accountId, community, ...props }: EditorProps & { step: WalkStepId; accountId: string; community: Community | null }) {
   if (step === "invite") return community && <FirstInvitation accountId={accountId} community={community} actions={props.actions}
     onAccessDenied={props.onAccessDenied} />;
-  if (step === "plan") return community && <PlanFirstMeetup community={community} actions={props.actions} />;
+  if (step === "plan") return community && <PlanFirstMeetup community={community} actions={props.actions}
+    onAccessDenied={props.onAccessDenied} />;
   if (step === "usual-times") return <SetupTimes {...props} />;
   if (step === "recovery") return <SetupRecovery {...props} />;
   if (step === "notifications") return <NotificationSettings setup={{
