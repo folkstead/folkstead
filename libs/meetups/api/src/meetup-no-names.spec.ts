@@ -1,8 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { and, eq } from "drizzle-orm";
-import { afterAll, beforeAll, beforeEach, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { meetupDetailSchema, meetupSeriesProposalPreviewSchema, meetupWriteResultSchema } from "#contracts/meetup";
-import { memberExtensions } from "#platform/api";
+import { CommunityWakeups, memberExtensions } from "#platform/api";
 import type { MemberBlocks } from "#platform/api";
 import { openFeatureTestApp } from "#platform/api-testing";
 import type { FeatureTestApp } from "#platform/api-testing";
@@ -66,6 +66,7 @@ beforeAll(async () => {
 });
 afterAll(async () => app?.close());
 beforeEach(() => blocks.clear());
+afterEach(() => vi.restoreAllMocks());
 
 function send(method: string, url: string, json: object, person: Person, key: string = randomUUID()) {
   return app.request(url, { method, json, cookie: cookie(person), headers: { "idempotency-key": key } });
@@ -313,4 +314,33 @@ it("stops showing names once the Meetup is cancelled or has started", async () =
   app.db.update(meetup).set({ startAt: new Date(Date.now() - 1_000) }).where(eq(meetup.id, started.split("/").pop() ?? "")).run();
   expect(await volunteered(started)).toBeUndefined();
   expect(await reply(started, "alice", { expectedRsvpVersion: 2 })).toBe(409);
+});
+
+it("tells only the member, and an organizer who can see them, when nothing but the name choice changes", async () => {
+  const url = await propose();
+  expect(await reply(url, "alice")).toBe(200);
+  const everyone = vi.spyOn(CommunityWakeups.prototype, "notify");
+  const some = vi.spyOn(CommunityWakeups.prototype, "notifyMembers");
+  const share = async (version: number, shareNameWith: string | null) => {
+    some.mockClear();
+    expect(await reply(url, "alice", { expectedRsvpVersion: version, shareNameWith })).toBe(200);
+    return some.mock.calls;
+  };
+  const both = [[communityId, [idOf("alice"), idOf("host")], "meetups"]];
+  const alone = [[communityId, [idOf("alice")], "meetups"]];
+  expect(await share(1, idOf("host"))).toEqual(both);
+  expect(await share(2, null)).toEqual(both);
+  expect(await share(3, idOf("host"))).toEqual(both);
+  // A blocked organizer, or one with names switched off, hears nothing of a withdrawal.
+  blocks.add(idOf("host") + ">" + idOf("alice"));
+  expect(await share(4, null)).toEqual(alone);
+  blocks.clear();
+  expect(await share(5, idOf("host"))).toEqual(both);
+  namesSwitch(false);
+  expect(await share(6, null)).toEqual(alone);
+  namesSwitch(true);
+  expect(everyone).not.toHaveBeenCalled();
+  // A new reason changes the totals, so the community is told as before.
+  expect(await reply(url, "alice", { expectedRsvpVersion: 7, declineReason: "time" })).toBe(200);
+  expect(everyone).toHaveBeenCalledWith(communityId, "meetups", "home");
 });

@@ -736,7 +736,7 @@ export class MeetupsService {
       )).get();
       if (previous) {
         if (previous.fingerprint !== currentFingerprint) throw operationConflict();
-        return { id, changed: false, pending: false, replayed: true };
+        return { id, changed: false, pending: false, replayed: true, audience: undefined };
       }
       if (target && saved) useMeetupSeriesDate(tx, communityId, target, now, saved);
       const allowed = permissions(row, actor, now);
@@ -745,15 +745,23 @@ export class MeetupsService {
       let withdrawn = false;
       let pending = false;
       let cancelled = false;
+      /** Set when only the name choice on a No was saved: that is private, so nobody else is woken. */
+      let audience: string[] | undefined;
       let changedMeetups = [row];
       if (change.action === "rsvp") {
         if (row.proposalRevision !== change.input.proposalRevision) throw stale();
         if (!allowed.canRsvp) throw unavailable();
-        const previous = tx.select({ answer: meetupRsvp.answer }).from(meetupRsvp).where(and(
+        const previous = tx.select({
+          answer: meetupRsvp.answer, participationMode: meetupRsvp.participationMode, declineReason: meetupRsvp.declineReason,
+        }).from(meetupRsvp).where(and(
           eq(meetupRsvp.communityId, communityId), eq(meetupRsvp.meetupId, id),
           eq(meetupRsvp.proposalRevision, change.input.proposalRevision), eq(meetupRsvp.memberId, actor.id),
         )).get();
         this.recordRsvp(tx, group, row, actor.id, change.input);
+        if (previous?.answer === "no" && change.input.answer === "no" && previous.participationMode === change.input.participationMode
+          && previous.declineReason === change.input.declineReason) {
+          audience = canShareName(tx, this.visibility, group, row, actor.id) ? [actor.id, row.organizerId] : [actor.id];
+        }
         if (previous?.answer === "yes" && change.input.answer !== "yes") endWelcome(tx, row, actor.id);
         // A Yes becomes an attendance notice after a short delay; leaving Yes withdraws it. Same transaction as the RSVP.
         notice = this.attendance.settle(tx, {
@@ -820,14 +828,15 @@ export class MeetupsService {
         }
       }
       tx.insert(meetupMutation).values({ ...receipt, fingerprint: currentFingerprint }).run();
-      if (change.action === "rsvp") return { id, ...notice, replayed: false };
+      if (change.action === "rsvp") return { id, ...notice, replayed: false, audience };
       let changed = withdrawn;
       for (const date of changedMeetups) changed = this.chat.meetupChanged(tx, communityId, date.id, now) || changed;
-      return { id, changed, pending, cancelled, replayed: false };
+      return { id, changed, pending, cancelled, replayed: false, audience };
     }, { behavior: "immediate" });
     if (result.changed) this.chat.wake(communityId);
     if (result.pending) this.attendance.arm();
-    if (!result.replayed) this.wakeups.notify(communityId, "meetups", "home");
+    if (result.audience) this.wakeups.notifyMembers(communityId, result.audience, "meetups");
+    else if (!result.replayed) this.wakeups.notify(communityId, "meetups", "home");
     if (change.action === "cancel" || result.cancelled) void this.photos.sweep();
     return { id: result.id };
   }

@@ -55,11 +55,15 @@ reports.
   shows attendee names, after answering No you can choose to show your
   community display name on that reply to the Meetup’s organizer alone. Being
   an owner or admin gives no access to it. You can hide it while replies are
-  open. Changing or removing your answer, or a new proposed time, ends the
-  choice. A block between you and the organizer hides your name, and it stops
-  showing when replies close or the Meetup is cancelled. We store your choice
-  with your reply. Totals of decline reasons are shown separately, but in a
-  small group the organizer may be able to guess your reason.
+  open. Changing or removing your answer ends the choice. So does a change to
+  the Meetup’s time, time zone, length, attendance mode, location or meeting
+  link, or you or the organizer leaving the community. A block between you and
+  the organizer hides your name, and it stops showing when replies close or the
+  Meetup is cancelled. Turning attendee names off also hides it. It can show
+  again if they are turned back on, unless you hid it while replies were open.
+  We store your choice with your reply. Totals of decline reasons are shown
+  separately, but in a small group the organizer may be able to guess your
+  reason.
 - **Profile Dates.** Saving a milestone date is optional, and it is private by
   default. You choose whether to share it and, separately, whether to allow
   milestone celebrations. A celebration can let other members work out the
