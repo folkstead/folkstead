@@ -7,7 +7,7 @@ import { communitySchema } from "#contracts/community";
 import { CommunitiesModule } from "#communities/api";
 import { generatedInvitationSchema, invitationPreviewSchema, invitationSchema, invitationsSchema } from "#invitations/contracts";
 import { community as communityTable, membership, user } from "#platform/api/schema";
-import { openFeatureTestApp } from "#platform/api-testing";
+import { mailedLink, openFeatureTestApp } from "#platform/api-testing";
 import type { FeatureTestApp } from "#platform/api-testing";
 import type { MailService, Message } from "#platform/api";
 import { InvitationsModule } from "./invitations.module.js";
@@ -115,7 +115,8 @@ it("leaves one pending invitation when manual generation and email delivery comp
 function lastToken(email = recipientEmail) {
   const message = messages.findLast((item) => item.to === email && item.subject === "Your Folkstead invitation");
   if (!message) throw new Error("Expected local invitation mail");
-  const address = new URL(message.text.trim());
+  expect(message.text).toMatch(/^[^\n]+invited[^\n]+\n\nhttps?:\/\/\S+\n?$/);
+  const address = mailedLink(message.text);
   const token = address.pathname.split("/").at(-1);
   if (!token) throw new Error("Expected an invitation token");
   return token;

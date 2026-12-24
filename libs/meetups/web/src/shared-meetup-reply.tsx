@@ -2,6 +2,7 @@ import { useCallback, useEffect, useId, useState, useSyncExternalStore } from "r
 import type { Community } from "@folkstead/contracts/community";
 import { hasFeature } from "@folkstead/contracts/features";
 import type { SharedMeetup, SharedMeetupViewer } from "@folkstead/contracts/meetup";
+import { offersName } from "./reply-naming";
 import { ReplyControl } from "./reply-control";
 import type { ReplyMeetup } from "./reply-control";
 import "./shared-meetup-reply.css";
@@ -46,7 +47,8 @@ export function SharedMeetupReply({ meetup, viewer, community, onRefresh, onClos
   // A title or confirmation can advance the Meetup version without changing the proposal or reply.
   // Keep private details for those same revisions, using the latest Meetup facts and eligibility.
   const latestFacts = detail && detail.version >= meetup.version ? detail : { ...meetup, canRsvp: viewer.canRsvp };
-  return <ReplyControl community={community} held={held} onBusy={onBusy} meetup={{
+  return <ReplyControl community={community} held={held} onBusy={onBusy}
+    offersName={offersName(community, viewer)} meetup={{
     id: detail?.id ?? meetup.id, mode: latestFacts.mode, proposalRevision: detail?.proposalRevision ?? viewer.proposalRevision,
     canRsvp: latestFacts.canRsvp,
     ownRsvp: detail?.ownRsvp ?? { answer: viewer.ownAnswer, version: viewer.replyVersion, participationMode: null, declineReason: null },

@@ -70,11 +70,31 @@ function validateMeetupDetails(details: JoinDetails, ctx: z.RefinementCtx) {
 export const meetupJoinFieldsSchema = meetupFields.pick({ location: true, meetingUrl: true });
 export const meetupJoinDetailsSchema = meetupFields.pick({ mode: true, location: true, meetingUrl: true }).superRefine(validateMeetupDetails);
 export const createMeetupSchema = meetupFields.superRefine(validateMeetupDetails);
-export const meetupSeriesFrequencySchema = z.enum(["daily", "weekly"]);
+export const meetupSeriesFrequencySchema = z.enum(["daily", "weekly", "monthly"]);
+/** Which weekday of the month a monthly series repeats on; -1 is the last. */
+export const meetupMonthlyPositionSchema = z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4), z.literal(-1)]);
+/** The positions a monthly rule can take from this local date. A fifth weekday can only be the last. */
+export function meetupMonthlyPositions(localStart: string): MeetupMonthlyPosition[] {
+  const day = localStart.slice(0, 10);
+  if (!z.iso.date().safeParse(day).success) return [];
+  const date = new Date(day + "T00:00Z");
+  const month = date.getUTCMonth();
+  const numbered = meetupMonthlyPositionSchema.safeParse(Math.ceil(date.getUTCDate() / 7));
+  date.setUTCDate(date.getUTCDate() + 7);
+  const last: MeetupMonthlyPosition[] = date.getUTCMonth() === month ? [] : [-1];
+  return numbered.success ? [numbered.data, ...last] : last;
+}
 const seriesEndDateSchema = z.iso.date({ error: ({ input }) => input === "" ? "Enter an end date." : "Enter a valid end date." });
 export const meetupSeriesProposalSchema = createMeetupSchema.safeExtend({
   frequency: meetupSeriesFrequencySchema,
+  /** Required for monthly, where it must fit the first date. The weekday is the first date's. */
+  monthlyPosition: meetupMonthlyPositionSchema.optional(),
   endDate: seriesEndDateSchema.nullable(),
+}).superRefine(({ frequency, monthlyPosition, localStart }, ctx) => {
+  const valid = frequency === "monthly"
+    ? monthlyPosition !== undefined && meetupMonthlyPositions(localStart).includes(monthlyPosition)
+    : monthlyPosition === undefined;
+  if (!valid) ctx.addIssue({ code: "custom", path: ["monthlyPosition"], message: "Choose a monthly repeat that matches the first date." });
 }).refine(({ localStart, endDate }) => !seriesEndDateSchema.safeParse(endDate).success || endDate === null || endDate >= localStart.slice(0, 10), {
   path: ["endDate"], message: "Choose the first Meetup date or a later date.",
 });
@@ -116,13 +136,36 @@ export const meetupRsvpSchema = rsvpFields.extend({
   declineReason: meetupDeclineReasonSchema.nullable().default(null),
   proposalRevision: versionSchema,
   expectedRsvpVersion: rsvpVersionSchema,
+  /**
+   * A current client's explicit choice about its own No: the organizer membership to share the member's community name
+   * with, or null to keep it unnamed. Older clients omit it, which never gives consent and clears any.
+   */
+  shareNameWith: z.uuid().nullable().optional(),
 }).strict().refine(
   ({ answer, participationMode }) => answer === "yes" || answer === "maybe" || participationMode === null,
   { path: ["answer"], message: "Only Yes and Maybe can select a participation mode." },
 ).refine(
   ({ answer, declineReason }) => declineReason === null || answer === "no",
   { path: ["declineReason"], message: "Only No can have a reason." },
+).refine(
+  ({ answer, shareNameWith }) => shareNameWith === undefined || shareNameWith === null || answer === "no",
+  { path: ["shareNameWith"], message: "Only No can share your name this way." },
 );
+
+/** The viewer's own choice about naming themselves on a No. Never sent to the organizer about themselves. */
+export const meetupNameSharingSchema = z.strictObject({
+  organizerId: z.uuid(),
+  organizerName: z.string().nullable(),
+  /** Whether a new share can be made: Attendee Names is on and neither member has blocked the other. */
+  available: z.boolean(),
+  /** The viewer chose to show their name on this No. It stays hidden while unavailable. */
+  shared: z.boolean(),
+  /** This No was saved without the choice, so it must be removed and answered again before sharing. */
+  needsNewReply: z.boolean(),
+});
+export type MeetupNameSharing = z.infer<typeof meetupNameSharingSchema>;
+/** The viewer's saved reply. Older clients drop what they do not know inside it. */
+const ownRsvpSchema = rsvpFields.extend({ version: rsvpVersionSchema, nameSharing: meetupNameSharingSchema.optional() });
 
 export const saveMeetupFeedbackSchema = z.strictObject({
   /** Null deletes the author's note. */
@@ -224,7 +267,12 @@ export const meetupDetailSchema = meetupSummarySchema.extend({
   declineReasons: z.strictObject({
     time: z.int().nonnegative(), place: z.int().nonnegative(), notThisTime: z.int().nonnegative(), none: z.int().nonnegative(),
   }).nullable(),
-  ownRsvp: rsvpFields.extend({ version: rsvpVersionSchema }),
+  ownRsvp: ownRsvpSchema,
+  /**
+   * Who volunteered their community name with a No. Present only for the organizer while replies are open and
+   * Attendee Names is on. Never linked to reasons.
+   */
+  volunteeredNoNames: z.array(z.string()).optional(),
   /** Present only for this viewer's active, undismissed change notice. */
   ownChangeNotice: ownMeetupChangeNoticeSchema.optional(),
   /** The viewer's own "Show my name on Meetups I'm attending" setting, so the reply form can say whether their name appears. */
@@ -280,6 +328,8 @@ export const meetupSeriesEditPreviewSchema = z.object({
     replyCount: z.int().nonnegative(),
   })),
   ruleChanged: z.boolean(),
+  /** The monthly rule that following dates take when the change moves them to another day. */
+  monthlyRule: z.object({ weekday: z.int().min(0).max(6), position: meetupMonthlyPositionSchema }).optional(),
 });
 const meetupPrioritySchema = z.strictObject({ id: z.uuid(), title: z.string(), startAt: z.iso.datetime() });
 const homeNextMeetupSchema = meetupPrioritySchema.extend({
@@ -296,6 +346,7 @@ export const meetupReplyPrioritySchema = meetupPrioritySchema.extend({
   proposalRevision: versionSchema.optional(),
   ownRsvp: meetupDetailSchema.shape.ownRsvp.optional(),
   ownAttendanceShown: z.boolean().optional(),
+  viewerIsOrganizer: z.literal(true).optional(),
 });
 export type MeetupReplyPriority = z.infer<typeof meetupReplyPrioritySchema>;
 export const meetupChangeNoticeSchema = ownMeetupChangeNoticeSchema.extend({
@@ -321,6 +372,7 @@ export const meetupPageSchema = z.object({
 export const meetupWriteResultSchema = z.object({ id: z.uuid() });
 
 export type CreateMeetup = z.infer<typeof createMeetupSchema>;
+export type MeetupMonthlyPosition = z.infer<typeof meetupMonthlyPositionSchema>;
 export type MeetupSeriesProposal = z.infer<typeof meetupSeriesProposalSchema>;
 export type MeetupSeriesProposalPreview = z.infer<typeof meetupSeriesProposalPreviewSchema>;
 export type UpdateMeetup = z.infer<typeof updateMeetupSchema>;

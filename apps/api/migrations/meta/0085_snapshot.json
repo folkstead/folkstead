@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "acc65b91-edbf-4341-807e-c65bcd39557e",
+  "id": "a631cbaf-20e2-41c3-9868-4c0f104ad694",
   "prevId": "01c16e5a-30ff-4caf-a225-8d5022a36292",
   "tables": {
     "community_activity": {
@@ -1125,72 +1125,6 @@
         "account_details_account_id_user_id_fk": {
           "name": "account_details_account_id_user_id_fk",
           "tableFrom": "account_details",
-          "tableTo": "user",
-          "columnsFrom": [
-            "account_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "checkConstraints": {}
-    },
-    "account_photo": {
-      "name": "account_photo",
-      "columns": {
-        "account_id": {
-          "name": "account_id",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "revision": {
-          "name": "revision",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "storage_key": {
-          "name": "storage_key",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "preference": {
-          "name": "preference",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "operation_key": {
-          "name": "operation_key",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "fingerprint": {
-          "name": "fingerprint",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "account_photo_account_id_user_id_fk": {
-          "name": "account_photo_account_id_user_id_fk",
-          "tableFrom": "account_photo",
           "tableTo": "user",
           "columnsFrom": [
             "account_id"
@@ -5604,6 +5538,21 @@
           "type": "integer",
           "primaryKey": false,
           "notNull": true,
+          "autoincrement": false
+        },
+        "name_share_offered": {
+          "name": "name_share_offered",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": false
+        },
+        "name_shared_with": {
+          "name": "name_shared_with",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
           "autoincrement": false
         },
         "chat_notice_due_at": {

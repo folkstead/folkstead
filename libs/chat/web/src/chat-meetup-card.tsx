@@ -4,7 +4,7 @@ import type { ChatMeetupCard } from "@folkstead/contracts/chat";
 import type { Community } from "@folkstead/contracts/community";
 import type { MeetupShareDraft } from "@folkstead/contracts/meetup";
 import { Button, InlineError, Skeleton, SkeletonRegion } from "@folkstead/ui/controls";
-import { MeetupStatusChip, sharedMeetupReply, useSharedMeetupReplyOpen } from "#meetups/web/shell";
+import { compactNameHint, MeetupStatusChip, offersName, sharedMeetupReply, useSharedMeetupReplyOpen } from "#meetups/web/shell";
 import type { SharedMeetupReplyClosure } from "#meetups/web/shell";
 import { formatNearStart, localZone, NearTime, ReplyChip, useLoad } from "#platform/web";
 import { clientLink } from "./chat-links";
@@ -74,6 +74,17 @@ export function ChatMessageMeetup({ meetup, community, navigate, onRefresh }: {
   </ChatMeetupPreview>;
 }
 
+/**
+ * An unseen copy of the unanswered control with its name line, under whatever the card shows. It keeps one height while
+ * the control downloads and after a reply, however the line wraps. Its words are drawn by CSS, so none are read or found.
+ */
+function NameHintRoom() {
+  return <div className="chat-meetup-reply-room" aria-hidden="true">
+    <div className="reply-question"><p data-words="Can you make it?" /><span className="meta" data-words={compactNameHint} /></div>
+    <span className="chat-meetup-reply-skeleton" />
+  </div>;
+}
+
 function CardReply(props: ComponentProps<ReturnType<typeof sharedMeetupReply.loaded>>) {
   const arrived = sharedMeetupReply.peek();
   const { state, reloading, reload } = useLoad(() => sharedMeetupReply.load(), { key: "shared-meetup-reply", enabled: !arrived });
@@ -85,9 +96,12 @@ function CardReply(props: ComponentProps<ReturnType<typeof sharedMeetupReply.loa
     if (Control && focusWhenReady.current && document.activeElement === document.body) slot.current?.querySelector("button")?.focus({ preventScroll: true });
   }, [Control]);
   return <div className="chat-meetup-reply" ref={slot} data-no-message-hold>
-    {Control ? <Control {...props} /> : state.status === "error" ? <>
-      <InlineError>We couldn’t load the reply controls.</InlineError>
-      <Button ref={retry} variant="secondary" pending={reloading} onClick={() => { focusWhenReady.current = document.activeElement === retry.current; reload(); }}>Try again</Button>
-    </> : <SkeletonRegion label="Loading reply controls"><Skeleton className="chat-meetup-reply-skeleton" /></SkeletonRegion>}
+    {offersName(props.community, props.viewer) && <NameHintRoom />}
+    <div className="chat-meetup-reply-content">
+      {Control ? <Control {...props} /> : state.status === "error" ? <>
+        <InlineError>We couldn’t load the reply controls.</InlineError>
+        <Button ref={retry} variant="secondary" pending={reloading} onClick={() => { focusWhenReady.current = document.activeElement === retry.current; reload(); }}>Try again</Button>
+      </> : <SkeletonRegion label="Loading reply controls"><Skeleton className="chat-meetup-reply-skeleton" /></SkeletonRegion>}
+    </div>
   </div>;
 }

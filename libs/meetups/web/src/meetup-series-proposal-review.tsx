@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import type { MeetupSeriesProposal, MeetupSeriesProposalPreview } from "@folkstead/contracts/meetup";
 import { Button, SectionHeading } from "@folkstead/ui/controls";
 import { timeZoneCity } from "#platform/web";
+import { monthlyRuleLabel } from "./meetup-labels";
 
 const dayOptions: Intl.DateTimeFormatOptions = { weekday: "short", month: "short", day: "numeric", year: "numeric" };
 const clockOptions: Intl.DateTimeFormatOptions = { hour: "numeric", minute: "2-digit" };
@@ -15,7 +16,7 @@ export function MeetupSeriesProposalReview({ input, review, disabled }: {
   const [expanded, setExpanded] = useState(false);
   useEffect(() => { heading.current?.focus(); }, [review]);
 
-  const { endDate, frequency, localStart, planningZone, durationMinutes } = input;
+  const { endDate, frequency, localStart, monthlyPosition, planningZone, durationMinutes } = input;
   const firstWallTime = new Date(localStart + ":00.000Z");
   const localWeekday = new Intl.DateTimeFormat(undefined, { weekday: "long", timeZone: "UTC" });
   const wallClock = new Intl.DateTimeFormat(undefined, { ...clockOptions, timeZone: "UTC" });
@@ -48,7 +49,8 @@ export function MeetupSeriesProposalReview({ input, review, disabled }: {
 
   return <section className="panel stack-tight meetup-review" aria-labelledby={headingId}>
     <SectionHeading><h2 id={headingId} ref={heading} tabIndex={-1}>Review Meetup Dates</h2></SectionHeading>
-    <p><strong>Every {frequency === "daily" ? "day" : localWeekday.format(firstWallTime)} at {wallClock.format(firstWallTime)} · {timeZoneCity(planningZone)} time</strong></p>
+    <p><strong>{monthlyPosition !== undefined ? monthlyRuleLabel(firstWallTime.getUTCDay(), monthlyPosition)
+      : `Every ${frequency === "daily" ? "day" : localWeekday.format(firstWallTime)}`} at {wallClock.format(firstWallTime)} · {timeZoneCity(planningZone)} time</strong></p>
     <p className="hint">{endDate ? "Ends on " + endDay.format(new Date(endDate + "T00:00Z")) : "No end date"} · {review.dates.length} {review.dates.length === 1 ? "date" : "dates"} in the first eight weeks</p>
     {hiddenClockChanges.length > 0 && <p className="hint">
       Clock {hiddenClockChanges.length === 1 ? "change" : "changes"} on {hiddenClockChanges.map(({ startAt }) => day.format(new Date(startAt))).join("; ")}.

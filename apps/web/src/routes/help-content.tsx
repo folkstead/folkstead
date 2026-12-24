@@ -45,6 +45,7 @@ export const helpTopics: readonly HelpTopic[] = [
         question: "How do I reply to a meetup?",
         answer: <>
           <p>Open <strong>Meetups</strong> and choose the meetup. When replies are open, select <strong>Yes</strong>, <strong>Maybe</strong> or <strong>No</strong>. Your reply saves right away. If the meetup is both in person and online, choose how you’ll join and select <strong>Save</strong>. While replies are open, choose <strong>Change</strong> to pick another answer or <strong>Remove my reply</strong>.</p>
+          <p><strong>No</strong> saves without your name. Where the community shows attendee names, you can then choose <strong>Show my name to the organizer</strong> for that one reply. Only the organizer sees it, and <strong>Hide my name</strong> takes it back without changing your answer. The organizer also sees how many chose each reason, so in a small group your reason can be guessed. For an older No, remove your reply and answer No again to get the choice.</p>
         </>,
       },
       {
@@ -148,6 +149,7 @@ export const helpTopics: readonly HelpTopic[] = [
         question: "How do I hide my name on the attendee list?",
         answer: <>
           <p>Open <strong>Profile</strong> and find <strong>Privacy</strong>. Clear <strong>Show my name on Meetups I’m attending</strong>. This changes name sharing for your <strong>Yes</strong> and <strong>Maybe</strong> replies and Chat attendance notices in that community. Your RSVP still counts.</p>
+          <p>A <strong>No</strong> is separate. It has your name only if you choose <strong>Show my name to the organizer</strong> on that reply.</p>
         </>,
       },
       {

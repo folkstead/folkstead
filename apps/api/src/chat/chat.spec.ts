@@ -10,6 +10,7 @@ import { chatChange, chatFeedHead, chatMessage, chatReadPosition, session } from
 import { openTestApp } from "../testing/test-app.js";
 import { membership, user } from "#platform/api/schema";
 import type { TestApp } from "../testing/test-app.js";
+import { mailedLink } from "#platform/api-testing";
 
 let app: TestApp;
 let owner: string;
@@ -430,7 +431,7 @@ it("initializes an invited member at both feed tails while keeping retained hist
   expect(issued.status).toBe(201);
   const invitationMail = app.inbox.messages.findLast((item) => item.to === email);
   if (!invitationMail) throw new Error("Missing newcomer invitation mail");
-  const token = new URL(invitationMail.text.trim()).pathname.split("/").at(-1);
+  const token = mailedLink(invitationMail.text).pathname.split("/").at(-1);
   if (!token) throw new Error("Missing invitation token");
   const accepted = await app.request(`/api/invitations/${token}/accept`, {
     cookie: newcomer, json: { displayName: "Newcomer", guidelinesAccepted: true, guidelines: "Be kind." },

@@ -82,7 +82,7 @@ it("keeps the invitation destination when verification mail fails and signup nee
   const resend = button("Resend verification email");
   expect(resend?.disabled).toBe(false);
   await interact(() => resend?.click());
-  expect(container.querySelector('[role="status"]')?.textContent).toMatch(/check your email/i);
+  expect(container.querySelector('[role="status"]')?.textContent).toContain("We sent another verification email.");
   expect(signup).toHaveBeenCalledTimes(1);
   expect(verification).toHaveBeenLastCalledWith({
     email: "north@example.test",
@@ -119,4 +119,63 @@ it("starts a new account at its own setup when nothing else brought the person h
   });
   expect(verification).toHaveBeenLastCalledWith({ email: "north@example.test", callbackURL: "/sign-in?next=%2Faccount%2Fsetup" });
   expect(container.querySelector('.auth-links a[href^="/sign-in"]')?.getAttribute("href")).toBe("/sign-in?next=%2Faccount%2Fsetup");
+});
+
+const inboxStep = "Open the link we sent to finish, on this phone if you can.";
+
+async function signUpThroughForm(email: string) {
+  await interact(() => {
+    write("[name=name]", "North");
+    write("[name=email]", email);
+    write("[name=password]", "local-test-password");
+    element('[name="ageConfirmed"]', HTMLInputElement).click();
+    submit();
+  });
+}
+
+it("names the address to check and returns to registration to correct it", async () => {
+  signup.mockResolvedValue({ error: null });
+  verification.mockResolvedValue({ error: null });
+  const app = await visit("/sign-up?next=%2Finvitations%2Finvited-recipient");
+  await signUpThroughForm("nroth@example.test");
+  expect(container.querySelector("h1")?.textContent).toBe("Check Your Email");
+  expect(container.textContent).toContain("nroth@example.test");
+  expect(container.textContent).toContain(inboxStep);
+  // The submit button is gone and the address is the same, so the step takes focus to be announced.
+  expect(document.activeElement).toBe(element("h1", HTMLElement));
+  expect(button("Resend verification email")?.disabled).toBe(false);
+  await interact(() => button("Wrong address?")?.click());
+  expect(app.state.location.pathname).toBe("/sign-up");
+  expect(app.state.location.search).toEqual({ next: "/invitations/invited-recipient" });
+  const email = element("[name=email]", HTMLInputElement);
+  expect(email.value).toBe("nroth@example.test");
+  expect(document.activeElement).toBe(email);
+  expect(element("[name=name]", HTMLInputElement).value).toBe("North");
+  expect(container.textContent).not.toContain(inboxStep);
+  await signUpThroughForm("north@example.test");
+  expect(container.textContent).toContain("north@example.test");
+  expect(container.textContent).not.toContain("nroth@example.test");
+  expect(verification).toHaveBeenLastCalledWith({
+    email: "north@example.test",
+    callbackURL: "/sign-in?next=%2Finvitations%2Finvited-recipient",
+  });
+});
+
+it("claims no mail was sent until a resend succeeds", async () => {
+  signup.mockResolvedValue({ error: null });
+  verification.mockResolvedValue({ error: { code: "DELIVERY_FAILED" } });
+  await visit("/sign-up");
+  await signUpThroughForm("north@example.test");
+  const failure = () => container.querySelector('[role="alert"]')?.textContent ?? "";
+  expect(document.activeElement).toBe(element("h1", HTMLElement));
+  expect(failure()).toMatch(/couldn't send verification/i);
+  expect(container.textContent).not.toContain(inboxStep);
+  await interact(() => button("Resend verification email")?.click());
+  expect(failure()).toMatch(/couldn't send verification/i);
+  expect(container.textContent).not.toContain(inboxStep);
+  verification.mockResolvedValue({ error: null });
+  await interact(() => button("Resend verification email")?.click());
+  expect(failure()).toBe("");
+  expect(container.textContent).toContain(inboxStep);
+  expect(container.querySelector('[role="status"]')?.textContent).toContain("We sent another verification email.");
 });

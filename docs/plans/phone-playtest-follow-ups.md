@@ -202,24 +202,24 @@ Rules:
 
 ### Slice 6 · Make the inbox step clear (J2)
 
-- **Status:** in progress
-- **Merge:** after testing
+- **Status:** merged in #479
+- **Merge:** on green
 
-Picked for a build from merged Plan PR https://github.com/folkstead/folkstead/pull/452 (8e71ee25700ca61934ab89ef47e9a7ca6ee45f87) on 2026-12-21.
+After signup, **Check Your Email** shows the entered address, the instruction
+to open the link, **Resend verification email** and **Wrong address?**.
+Verification and invitation emails explain themselves before the link.
 
-**Outcome** People can find, retry or correct their verification request.
+Rules:
 
-**Changes for members** Show the entered address, “Open the link we sent to
-finish, on this phone if you can.”, **Resend verification email** and **Wrong
-address?** back to registration with the invitation preserved.
-
-Give verification and invitation emails a short explanation and a URL on its
-own line. Update mail fixtures and helpers that parse the entire body as a
-URL. Keep responses neutral about account existence and memberships.
-
-**Verify** Extend `auth.journey.spec.tsx` and `first-community`. Follow both
-emails through the test inbox, change the address and retry a failed resend.
-Check generic recovery and duplicate sign-up responses.
+- Say a verification email was sent only after a send succeeds. A failed send
+  keeps the address and the retry, with the error inline.
+- **Wrong address?** stays on the same registration address, so an invitation
+  return is preserved. Keep the name and email for correction and ask for the
+  password and age confirmation again.
+- A duplicate signup gets the same step as a new one.
+- A mail with a link states the link alone on its own line. Read it from that
+  line, never by parsing the whole body. Password recovery mail is the link
+  alone.
 
 ### Slice 7 · Continue to Join after verification (J2)
 
@@ -398,27 +398,22 @@ Rules:
 
 ### Slice 15 · Review and create a monthly series (M4)
 
-- **Status:** in progress
+- **Status:** merged in #480
 - **Depends on:** Slice 14
 - **Parity:** M9
-- **Merge:** after testing
+- **Merge:** on green
 
-Picked for a build from merged Plan PR https://github.com/folkstead/folkstead/pull/452 (8e71ee25700ca61934ab89ef47e9a7ca6ee45f87) on 2026-12-21.
+Organizers can propose a series that repeats monthly, such as on the third
+Thursday, and see the rule and dates before saving.
 
-**Outcome** Members can propose a standing monthly meetup (Decision 3).
+Rules:
 
-**Changes for members** **Repeat** offers “Monthly on the third Thursday”
-from the selected date. Offer **Last** for a fifth occurrence and allow last
-when a fourth is also last. Show the exact rule and dates in **Review dates**.
-
-Expose monthly proposals only with Slice 14’s persisted rule and calendar
-projection. Validate the rule against the anchor in the contract and server,
-include it in retry and revision checks, and review date changes before saving.
-Keep individual exceptions separate from changes to following dates.
-
-**Verify** In `meetup-series`, review and save, browse across clock changes,
-reply, change one date and following dates, cancel and reopen. Compare preview
-to saved dates, reject stale reviews and recheck daily and weekly creation.
+- The first date sets the weekday and position. A fifth weekday repeats on the
+  last; a fourth that is also last offers both.
+- The server checks the position against the first date. It is part of the
+  preview revision and the retry fingerprint.
+- A change to following meetups that moves a monthly series to another day
+  names the new rule in its review. A change to one date leaves the rule.
 
 ### Slice 16 · Suggest another time privately (M5)
 
@@ -582,90 +577,30 @@ Rules:
 
 ### Slice 22 · Choose whether to share a name on a No reply (M2, G1)
 
-- **Status:** in progress
+- **Status:** merged in #483
 - **Depends on:** Slice 12
 - **Parity:** M6
-- **Merge:** after testing
+- **Merge:** on green
 
-Picked for a build by the user on 2026-12-20.
+A No still saves with one tap and unnamed. Where a community shows attendee
+names, the member can then choose **Show my name to the organizer** and later
+**Hide my name**, on the Meetup, in Your Week and on shared Chat cards. The
+organizer sees those names in a separate **Who Said No** list.
 
-**Decision G1 · Dec 20, 2026.** The user chose “Let each member opt in
-to showing their name on a No reply.”
+Rules:
 
-**Outcome** A member can tell the organizer alone that they cannot come.
-A No reply starts unnamed. Unanswered invitations stay unnamed.
-
-**Changes for members** Keep Slice 12’s one-tap No. Before answering,
-explain that No saves without a name and sharing is optional. After saving
-No, offer **Show my name to the organizer** alongside the optional reasons
-and in **Change** for eligible No replies. Explain in Change when someone
-needs to remove an older reply and answer again before they can share.
-The organizer cannot share a name with themselves. Identify the organizer by
-the name they use in the community. Explain
-that only this organizer will see the member’s name on this reply and
-that reason totals can let someone guess a reason in a small group. Keep
-this warning beside the reasons while the member is sharing their name.
-
-Sharing takes a separate, explicit action. Show the saved choice and
-offer **Hide my name** without changing the answer or reason. Skipping,
-closing the sheet or choosing a reason never grants consent. Use the same
-reply control on the Meetup, in Your Week and on shared Chat cards.
-
-On the Meetup detail page, show the organizer a separate **Who Said No**
-list of volunteered community names only. Keep the existing counts and
-Yes and Maybe list. Give no name access by owner or admin role. Keep
-names out of shared cards, Chat notices, alerts and broadcasts. Keep
-reason totals separate, available only to the organizer and owners, with
-no member identifiers or links to names. Slice 16’s suggestions and their
-consent remain independent in both directions.
-
-**Privacy and saving** The profile setting **Show my name on Meetups
-I’m attending** continues to govern Yes and Maybe. Neither setting it
-nor clearing it changes a No reply’s separate choice. With Attendee Names
-off, suppress all No names and new sharing. Keep withdrawal available
-while replies are open. Re-enabling the switch can show only an existing,
-unwithdrawn choice for the same reply and organizer.
-
-Store affirmative consent on the current No reply, scoped to the
-community, responding membership, Meetup date, proposal revision and
-organizer membership. Record whether the choice was available when the No was first saved.
-Reject sharing on legacy replies without that record. Writes from older
-clients that omit the choice clear any consent, including reason edits.
-Keep legacy replies unnamed. A member can remove a legacy No and submit a
-new No to make a fresh choice. A current client can preserve the saved choice when editing only a reason. Changing away from No or removing the reply
-clears it. A later No starts unnamed. Never carry consent to a new
-proposal, another series date or a replacement organizer.
-
-Check the proposal revision, expected RSVP version and intended organizer
-on save. Include the choice in retry and read-back checks. A stale or
-replayed request cannot restore withdrawn consent. Recheck Meetups,
-Attendee Names, active memberships and organizer identity on the server.
-Use private feedback’s visibility check for both block directions. A
-block or lost access hides names and prevents new sharing without
-preventing an otherwise eligible member from declining anonymously or
-withdrawing consent. Stop showing names when replies close or the Meetup
-is cancelled. Preserve ordinary RSVP eligibility, including series hosts.
-
-In the behavior PR, update [Meetups and Chat](meetups-and-chat.md),
-[Meetup follow-ups](meetup-follow-ups.md), the [M6 parity row](virtue-crew-parity.md),
-Help and the public Privacy Policy to describe the separate choice and
-its limits. Follow the existing review rules for public policy wording.
-
-**Verify** Extend `attendance-privacy`, `meetup-reply`,
-`communities-dashboard` and `meetup-decline-reasons`, with focused API
-and reply-control tests. At 390px and 320px, decline, skip, share, edit
-a reason, hide, remove and reply again from each entry point. Compare
-saved state and server responses for the author, organizer, non-organizing
-owner, admin and ordinary member. Only the organizer gets volunteered
-names. Counts stay correct and no reason is linked to a name.
-
-Check existing and older-client replies, unanswered invitations, both
-profile setting values, switches off and back on, blocks in either
-direction, inactive memberships, wrong community, organizer mismatch,
-series dates, rescheduling, cancellation and closing time. Retry after
-a failed read and race a stale save against withdrawal. Confirm Yes and
-Maybe sharing, attendance notices and independent suggestions keep their
-existing rules.
+- Sharing is a separate, explicit choice for one reply and one organizer.
+  Saving No, skipping, closing the sheet and choosing a reason never grant it,
+  and neither do older replies or older clients.
+- Changing or removing the answer, a new proposal revision, or removing the
+  member or organizer ends the choice. A block in either direction, closed
+  replies or cancellation hide the name.
+- Owner and admin roles give no access to names. Keep them out of shared cards,
+  Chat notices, alerts and broadcasts, and apart from decline-reason totals and
+  date suggestions.
+- With Attendee Names off, show no No names and accept no new sharing, but keep
+  withdrawal available while replies are open. The attendee-name profile
+  setting does not change this choice.
 
 ### Slice 23 · Decide what later account edits do (P4, G2)
 

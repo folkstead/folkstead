@@ -58,8 +58,10 @@ Approved product defaults:
   default, decides whether their Yes/Maybe name and participation mode are shown;
   otherwise they count anonymously. It applies to every reply when attendance is
   read ([Meetup follow-ups](meetup-follow-ups.md#17-attendance-sharing-from-privacy-settings)
-  Slice 17 replaced the original per-reply choice, which defaulted off). Do not expose a No/unanswered
-  roster. The organizer sees an awaiting-reply count. Always use community names,
+  Slice 17 replaced the original per-reply choice, which defaulted off). Do not expose an unanswered
+  roster. A No is unnamed unless that member separately chooses to show their
+  name to the organizer alone on that reply
+  ([Phone playtest follow-ups](phone-playtest-follow-ups.md) Slice 22). The organizer sees an awaiting-reply count. Always use community names,
   never platform identity; no inferred reuse of consent from another community.
   Counts and named attendance exclude inactive memberships and suspended platform
   accounts even when a stored RSVP exists. Show the active organizer separately
