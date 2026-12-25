@@ -27,7 +27,7 @@ const meetup: MeetupDetail = {
   canEdit: false, canReschedule: false, canConfirm: false, canCancel: false, canRsvp: true, canJoin: false, feedback: null,
   timeSuggestions: { role: "member", suggestion: null, version: 0, canWrite: true },
 };
-const server = { detail: meetup };
+const server = { detail: meetup, hung: false };
 const requests: { method: string | undefined; url: string; body: unknown }[] = [];
 const container = document.createElement("div");
 let root: ReturnType<typeof createRoot>;
@@ -42,12 +42,14 @@ beforeEach(() => {
   document.body.append(container);
   root = createRoot(container);
   requests.length = 0;
+  server.hung = false;
   vi.stubGlobal("fetch", vi.fn<typeof fetch>((input, init) => {
     const url = typeof input === "string" ? input : "";
     if (init?.method && init.method !== "GET") {
       requests.push({ method: init.method, url, body: typeof init.body === "string" ? JSON.parse(init.body) : undefined });
       return Promise.resolve(Response.json({ id: meetup.id }));
     }
+    if (server.hung && url !== "/api/session") return new Promise<Response>(() => undefined);
     return Promise.resolve(url === "/api/session" ? Response.json({ id: "account-a", email: "a@x.com" }) : Response.json(server.detail));
   }));
 });
@@ -79,6 +81,9 @@ async function tap(label: string) {
   const control = button(label);
   if (!control) throw new Error("Missing button: " + label);
   await act(async () => { control.click(); await new Promise((done) => setTimeout(done, 0)); });
+}
+async function refocus() {
+  await act(async () => { window.dispatchEvent(new Event("focus")); await new Promise((done) => setTimeout(done, 0)); });
 }
 async function fill(name: string, value: string) {
   const input = container.querySelector<HTMLInputElement>(`input[name="${name}"]`);
@@ -160,6 +165,28 @@ describe("member", () => {
     expect(document.activeElement?.tagName).toBe("H1");
     await tap("Cancel");
     expect(document.activeElement).toBe(button("Suggest another time"));
+  });
+
+  it("focuses the page title while a refresh holds the suggest button on the way back", async () => {
+    await show();
+    await tap("Suggest another time");
+    server.hung = true;
+    await refocus();
+    await tap("Cancel");
+    expect(button("Suggest another time")?.disabled).toBe(true);
+    expect(document.activeElement).toBe(container.querySelector("h1"));
+  });
+
+  it("drops the time reason once the member leaves Maybe", async () => {
+    const maybe = { answer: "maybe" as const, participationMode: "in-person" as const, declineReason: null, version: 1 };
+    await show({ ownRsvp: maybe });
+    await tap("The time doesn’t work");
+    server.detail = { ...meetup, ownRsvp: { ...maybe, answer: "yes", version: 2 } };
+    await refocus();
+    expect(button("The time doesn’t work")).toBeUndefined();
+    server.detail = { ...meetup, ownRsvp: { ...maybe, version: 3 } };
+    await refocus();
+    expect(button("The time doesn’t work")?.getAttribute("aria-pressed")).toBe("false");
   });
 
   it.each([

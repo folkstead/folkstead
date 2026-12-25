@@ -20,7 +20,7 @@ import {
   accessDenied, api, ApiError, jsonPost, knowsTimeZone, NoticeContext, PageUnavailable, sameTimeZone, timeZoneCity, timeZoneNote, TimeZoneSheet, UnsavedContext,
   UpdateNotice, useAction, useLivePage, useNow, useUnsaved,
 } from "#platform/web";
-import { SuggestedTimeCards, useWindowFit, WholeMeetup, windowSummary } from "#usual-times/web";
+import { SuggestedTimeCards, type loadSuggestedTimes, useWindowFit, WholeMeetup, windowSummary } from "#usual-times/web";
 import { DurationField, joinStart, SheetRow, splitStart } from "./form-parts";
 import { monthlyRuleLabel } from "./meetup-labels";
 import { MeetupStatus, MeetupTime, modeLabels, nextMeetupTime, plannedTime } from "./meetup-time";
@@ -105,12 +105,14 @@ export function EditMeetup({ community, initial, suggestedStart }: { community: 
   </UnsavedContext.Provider>;
 }
 
-export function MeetupForm({ community, latest, source, idea, suggestedStart, refresh, refreshing = false, refreshError = "", denyAccess }: {
+export function MeetupForm({ community, latest, source, idea, suggestedTimes, suggestedStart, refresh, refreshing = false, refreshError = "", denyAccess }: {
   community: Community;
   latest?: MeetupDetail;
   /** A completed Meetup that seeds a new proposal. */
   source?: MeetupDetail;
   idea?: ActivityIdea;
+  /** Read with the route, so the cards do not push the fields down when they arrive. */
+  suggestedTimes?: Awaited<ReturnType<typeof loadSuggestedTimes>>;
   /** Fills the start of an edit with a member's suggestion. */
   suggestedStart?: string;
   refresh?: () => Promise<void>;
@@ -394,7 +396,7 @@ export function MeetupForm({ community, latest, source, idea, suggestedStart, re
         {canReschedule && <>
           <section className="form-stack" aria-labelledby="meetup-when-heading">
             <SectionHeading><h2 id="meetup-when-heading">When</h2></SectionHeading>
-            <SuggestedTimeCards communityId={community.id} planningZone={draft.planningZone} disabled={disabled} start={localStart}
+            <SuggestedTimeCards communityId={community.id} initial={suggestedTimes} planningZone={draft.planningZone} disabled={disabled} start={localStart}
               onChoose={(suggested) => changeStart(splitStart(suggested))} />
             <div className="stack-tight">
               <div className="meetup-start">

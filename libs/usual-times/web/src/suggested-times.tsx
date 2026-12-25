@@ -1,7 +1,10 @@
 import { useId, useState } from "react";
+import type { z } from "zod";
 import { suggestedTimesSchema, usualDays, usualPartAt, usualPartDefaultStart } from "#usual-times/contracts";
 import type { UsualDay, UsualPart } from "#usual-times/contracts";
 import { api, communityPath, useLoad } from "#platform/web";
+
+type SuggestedTimesData = z.infer<typeof suggestedTimesSchema>;
 
 const dayNames: Record<UsualDay, string> = {
   mon: "Monday", tue: "Tuesday", wed: "Wednesday", thu: "Thursday", fri: "Friday", sat: "Saturday", sun: "Sunday",
@@ -35,9 +38,17 @@ export function suggestedLocalStart(day: UsualDay, part: UsualPart, planningZone
   return new Date(base + ahead * 86_400_000).toISOString().slice(0, 10) + "T" + usualPartDefaultStart[part];
 }
 
-function useSuggestedTimes(communityId: string) {
-  const path = communityPath(communityId) + "/suggested-times";
-  return useLoad((signal) => api(path, suggestedTimesSchema, { cache: "no-store", signal }), { key: path }).data;
+const suggestedTimesPath = (communityId: string) => communityPath(communityId) + "/suggested-times";
+
+/** For a route that shows the cards with its first render. A failed read is left to the cards. */
+export function loadSuggestedTimes(communityId: string, signal: AbortSignal) {
+  return api(suggestedTimesPath(communityId), suggestedTimesSchema, { cache: "no-store", signal }).catch(() => undefined);
+}
+
+function useSuggestedTimes(communityId: string, initial?: SuggestedTimesData) {
+  const path = suggestedTimesPath(communityId);
+  const loaded = useLoad((signal) => api(path, suggestedTimesSchema, { cache: "no-store", signal }), { key: path, enabled: !initial });
+  return initial ?? loaded.data;
 }
 
 /**
@@ -101,7 +112,8 @@ function clockLabel(time: string) {
   return clock.format(new Date("2000-01-01T" + time + "Z"));
 }
 
-export function SuggestedTimeCards({ communityId, planningZone, disabled, start, onChoose }: {
+export function SuggestedTimeCards({ communityId, initial, planningZone, disabled, start, onChoose }: {
+  initial?: SuggestedTimesData | undefined;
   communityId: string;
   planningZone: string;
   disabled: boolean;
@@ -109,7 +121,7 @@ export function SuggestedTimeCards({ communityId, planningZone, disabled, start,
   start: string;
   onChoose: (localStart: string) => void;
 }) {
-  const data = useSuggestedTimes(communityId);
+  const data = useSuggestedTimes(communityId, initial);
   const name = useId();
   if (!data) return null;
   if (!data.suggestions.length) return <p className="hint">Pick a time. Nobody has shared usual times yet.</p>;

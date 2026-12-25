@@ -118,8 +118,15 @@ export function MeetupDetails({ community, initial, account, messageAction, onMo
   useEffect(() => {
     if (!returning) return;
     setReturning(false);
-    (suggestButton.current ?? header.current?.querySelector("h1"))?.focus({ preventScroll: true });
+    // A refresh can hold the button disabled, and a disabled button takes no focus.
+    const button = suggestButton.current;
+    (button && !button.disabled ? button : header.current?.querySelector("h1"))?.focus({ preventScroll: true });
   }, [returning]);
+
+  // The reason belongs to the Maybe it was chosen under, and a later Maybe starts without it.
+  useEffect(() => {
+    if (meetup.ownRsvp.answer !== "maybe") setTimeReason(false);
+  }, [meetup.ownRsvp.answer]);
 
   useEffect(() => {
     // A write in flight or a draft keeps the address it began at, and moves on itself once it is saved.
