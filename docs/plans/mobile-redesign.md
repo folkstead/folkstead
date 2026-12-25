@@ -1,8 +1,8 @@
 # Mobile redesign
 
-**Status:** active
+**Status:** complete
 
-Slices 1–24 shipped. Slice 25 is a proposal for review.
+Slices 1–25 shipped.
 
 Proposed on Dec 19, 2026, from a design study the user approved that day over three rounds. The mockups linked from the slices come from that study.
 
@@ -656,21 +656,21 @@ Rules:
 
 ### Slice 25: Chat stops updating while a request hangs
 
-- **Status:** authorized on Dec 25, 2026
+- **Status:** merged in #511
 - **Merge:** after testing
 
-Picked for a build by the user on Dec 25, 2026.
+Each request made for catch-up is cancelled after 30 seconds, its body included. Chat then tries again when anything asked meanwhile, or shows the
+existing retry, which stays until something arrives or the member presses it. A return after longer than that starts over at once. Messages, the
+draft, and the reading position hold.
 
-Found while building Slice 24 in [#506](https://github.com/folkstead/folkstead/pull/506), and there before it. Read in the code, not reproduced. When
-a catch-up request neither answers nor fails, `catchUp` in `use-thread-sync.ts` stays busy, because requests have no time limit. New messages, live
-updates, and returning to the tab then only queue another catch-up behind it. Nothing appears and no retry is offered until the browser reports that
-it is back online or the conversation is reopened. Community Chat, Announcements, and direct conversations share this code.
+Rules:
 
-Give up on a catch-up request that takes too long, then try again or show the existing retry. Keep the messages, draft, and reading position. A slow
-request that is still going to answer should not be cut off too early.
-
-**Verify** Hold a catch-up request open in each kind of conversation, then send messages from another member. They appear, or the retry does, without
-reopening the conversation. The draft and reading position hold.
+- Make requests for catch-up through `ask` in `use-thread-sync.ts`, which gives each its own deadline. Never put one deadline on a whole catch-up,
+  because each page that arrives is progress to keep.
+- Take the catch-up error away only after changes are in place, after a reset's reload succeeds, or when the member presses the retry. Never when an
+  automatic try starts.
+- Give no deadline to a send or an upload. The server can have accepted it.
+- Timers can stand still in the background. Compare the clock as well when the page returns.
 
 ## Considered and set aside
 
