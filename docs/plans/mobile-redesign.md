@@ -656,7 +656,10 @@ Rules:
 
 ### Slice 25: Chat stops updating while a request hangs
 
-- **Status:** proposed
+- **Status:** authorized on Dec 25, 2026
+- **Merge:** after testing
+
+Picked for a build by the user on Dec 25, 2026.
 
 Found while building Slice 24 in [#506](https://github.com/folkstead/folkstead/pull/506), and there before it. Read in the code, not reproduced. When
 a catch-up request neither answers nor fails, `catchUp` in `use-thread-sync.ts` stays busy, because requests have no time limit. New messages, live
