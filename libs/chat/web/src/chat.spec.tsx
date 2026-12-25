@@ -4043,13 +4043,15 @@ describe("a conversation that falls far behind", () => {
       thread.arrive(25);
       if (load === "earlier") thread.server.readSequence = 25;
       await thread.refresh();
-      const release = thread.hold(part);
-      await press(name);
       thread.hold("/changes");
       thread.arrive(1);
       await thread.wake();
-      await pass(deadline);
+      await pass(deadline / 2);
+      const release = thread.hold(part);
+      await press(name);
+      await pass(deadline / 2);
       expect(status()).toContain(failed);
+      // It has its own deadline.
       expect(thread.signalOf(part)?.aborted).toBe(false);
       await release();
       await press("Retry catch-up");
@@ -4074,6 +4076,227 @@ describe("a conversation that falls far behind", () => {
       await release();
       expect(listed()).toEqual(run(16, 26));
       expect(status()).toContain("We couldn’t load earlier messages. Try again.");
+    });
+  });
+
+  describe("while loading earlier or newer messages hangs", () => {
+    const earlierFailed = "We couldn’t load earlier messages. Try again.";
+    const newerFailed = "We couldn’t load newer messages. Try again.";
+    const catchupFailed = "We couldn’t catch up. Try again.";
+    const deadline = 30_000;
+    beforeEach(() => { vi.useFakeTimers(); });
+
+    const pass = (time: number) => act(async () => { await vi.advanceTimersByTimeAsync(time); });
+    const draft = () => container.querySelector<HTMLTextAreaElement>("textarea[name=message]")?.value;
+    const suspend = async () => {
+      // The clock moves on while the timers do not, as on a phone that suspended the page.
+      vi.setSystemTime(Date.now() + 10 * deadline);
+      await interact(() => document.dispatchEvent(new Event("visibilitychange")));
+      await settle();
+    };
+
+    /** Opens at the newest ten of 25, all read. */
+    async function openWithEarlier(feed: "community" | "announcements" = "community") {
+      const thread = startThread(feed);
+      thread.arrive(25);
+      thread.server.readSequence = 25;
+      await thread.refresh();
+      return thread;
+    }
+    /** Announcements that show 1 to 3 while a refresh found many more. */
+    async function openWithGap() {
+      const thread = startThread("announcements");
+      thread.arrive(3);
+      thread.server.readSequence = 3;
+      await thread.refresh();
+      thread.arrive(22);
+      await thread.refresh();
+      expect(listed()).toEqual(run(1, 3).reverse());
+      return thread;
+    }
+    /** Community Chat that opens at the first unread message, with 11 to 40 still to load. */
+    async function openUnread() {
+      const thread = startThread();
+      thread.arrive(40);
+      await thread.refresh();
+      expect(listed()).toEqual(run(1, 10));
+      return thread;
+    }
+
+    it.each([
+      { name: "Load earlier messages", part: "beforeSequence=", failed: earlierFailed, open: () => openWithEarlier(), before: run(16, 25), after: run(6, 25) },
+      { name: "Load earlier announcements", part: "beforeSequence=", failed: earlierFailed, open: () => openWithEarlier("announcements"), before: run(16, 25).reverse(), after: run(6, 25).reverse() },
+      { name: "Load newer announcements", part: "afterSequence=", failed: newerFailed, open: openWithGap, before: run(1, 3).reverse(), after: run(1, 13).reverse() },
+    ])("gives $name back with an error, and loads when pressed again", async ({ name, part, failed, open, before, after }) => {
+      const thread = await open();
+      await interact(() => write("On my way"));
+      await scrollTo(450);
+      const release = thread.hold(part);
+      await press(name);
+      const [asked, top_, read] = [thread.asked(part), top, thread.server.readSequence];
+      expect(button(name).disabled).toBe(true);
+      await pass(deadline - 20);
+      expect(button(name).disabled).toBe(true);
+      expect(status()).not.toContain(failed);
+      await pass(20);
+      expect(button(name).disabled).toBe(false);
+      expect(status()).toContain(failed);
+      expect(thread.signalOf(part)?.aborted).toBe(true);
+      // An answer after that changes nothing, and nothing asks again by itself.
+      await release();
+      await pass(2 * deadline);
+      expect(thread.asked(part)).toBe(asked);
+      expect(listed()).toEqual(before);
+      expect([draft(), top, thread.server.readSequence]).toEqual(["On my way", top_, read]);
+      await press(name);
+      expect(listed()).toEqual(after);
+      expect(status()).not.toContain(failed);
+      expect(draft()).toBe("On my way");
+    });
+
+    it("waits for a slow page that still comes", async () => {
+      const thread = await openWithEarlier();
+      const release = thread.hold("beforeSequence=");
+      await press("Load earlier messages");
+      await pass(deadline - 1_000);
+      await release();
+      expect(listed()).toEqual(run(6, 25));
+      await pass(deadline);
+      expect(status()).not.toContain(earlierFailed);
+    });
+
+    it("gives a jump back with an error, keeps the pages that came, and jumps when pressed again", async () => {
+      const thread = await openUnread();
+      const release = thread.hold("afterSequence=20");
+      await press("Jump to bottom");
+      expect(listed()).toEqual(run(1, 20));
+      await pass(deadline);
+      expect(status()).toContain(newerFailed);
+      expect(jump()).not.toBeNull();
+      await release();
+      expect(listed()).toEqual(run(1, 20));
+      await press("Jump to bottom");
+      expect(listed()).toEqual(run(1, 40));
+      expect(atBottom()).toBe(0);
+      expect(jump()).toBeNull();
+      expect(status()).not.toContain(newerFailed);
+      thread.arrive(1);
+      await thread.wake();
+      expect(listed()).toEqual(run(1, 41));
+      expect(atBottom()).toBe(0);
+    });
+
+    it("says nothing of a newer page that hangs once a jump has loaded everything", async () => {
+      const thread = await openWithGap();
+      thread.hold("afterSequence=3");
+      await press("Load newer announcements");
+      await press("Jump to newest");
+      expect(listed()).toEqual(run(1, 25).reverse());
+      await pass(deadline);
+      expect(status()).not.toContain(newerFailed);
+    });
+
+    it("keeps the member's own announcement and offers the ones before it", async () => {
+      const thread = await openWithGap();
+      thread.hold("afterSequence=3");
+      await send();
+      expect(listed()).toEqual(["From me", ...run(1, 3).reverse()]);
+      await pass(deadline);
+      expect(status()).toContain(newerFailed);
+      await press("Jump to newest");
+      expect(listed()).toEqual(["From me", ...run(1, 25).reverse()]);
+      expect(status()).not.toContain(newerFailed);
+    });
+
+    it.each([
+      { where: "a conversation", open: () => openWithEarlier(), before: run(16, 25), after: run(6, 25) },
+      { where: "a linked message", open: async () => {
+        const thread = startThread();
+        thread.arrive(25);
+        await thread.refresh(at(20).id);
+        return thread;
+      }, before: run(16, 25), after: run(6, 25) },
+    ])("gives the button back at once on return to $where whose timers stood still past the deadline", async ({ open, before, after }) => {
+      const thread = await open();
+      expect(listed()).toEqual(before);
+      thread.hold("beforeSequence=");
+      await press("Load earlier messages");
+      await suspend();
+      expect(button("Load earlier messages").disabled).toBe(false);
+      expect(status()).toContain(earlierFailed);
+      await press("Load earlier messages");
+      expect(listed()).toEqual(after);
+    });
+
+    it("leaves a request alone on return within the deadline", async () => {
+      const thread = await openWithEarlier();
+      const release = thread.hold("beforeSequence=");
+      await press("Load earlier messages");
+      await pass(deadline / 2);
+      await interact(() => window.dispatchEvent(new Event("focus")));
+      expect(thread.signalOf("beforeSequence=")?.aborted).toBe(false);
+      await release();
+      expect(listed()).toEqual(run(6, 25));
+    });
+
+    it("gives the button back without an error when the connection returns", async () => {
+      const thread = await openWithEarlier();
+      thread.hold("beforeSequence=");
+      await press("Load earlier messages");
+      await interact(() => window.dispatchEvent(new Event("online")));
+      await settle();
+      expect(button("Load earlier messages").disabled).toBe(false);
+      await pass(deadline);
+      expect(status()).not.toContain(earlierFailed);
+    });
+
+    it("drops a page asked for before a reset without an error", async () => {
+      const thread = await openWithEarlier();
+      thread.hold("beforeSequence=16");
+      await press("Load earlier messages");
+      thread.arrive(1);
+      thread.server.reset = true;
+      await thread.wake();
+      const shown = listed();
+      await pass(deadline);
+      expect(button("Load earlier messages").disabled).toBe(false);
+      expect(status()).not.toContain(earlierFailed);
+      expect(listed()).toEqual(shown);
+    });
+
+    it("keeps the catch-up retry in sight after the member loads earlier messages again", async () => {
+      const thread = await openWithEarlier();
+      thread.fail("/changes");
+      thread.arrive(1);
+      await thread.wake();
+      expect(status()).toContain(catchupFailed);
+      thread.hold("beforeSequence=");
+      await press("Load earlier messages");
+      await pass(deadline);
+      expect(status()).toContain(earlierFailed);
+      await press("Load earlier messages");
+      expect(listed()).toEqual(run(6, 25));
+      expect(status()).toContain(catchupFailed);
+      await press("Retry catch-up");
+      expect(listed()).toEqual(run(6, 26));
+      expect(status()).toBe("");
+    });
+
+    it.each([
+      { name: "Load earlier messages", part: "beforeSequence=", open: () => openWithEarlier() },
+      { name: "Load newer announcements", part: "afterSequence=", open: openWithGap },
+      { name: "Jump to bottom", part: "afterSequence=", open: openUnread },
+    ])("leaves no timer and no request behind when the conversation closes during $name", async ({ name, part, open }) => {
+      const idle = vi.getTimerCount();
+      const thread = await open();
+      thread.hold(part);
+      await press(name);
+      await interact(() => root.render(null));
+      expect(thread.signalOf(part)?.aborted).toBe(true);
+      expect(vi.getTimerCount()).toBe(idle);
+      const asked = thread.asked(part);
+      await pass(2 * deadline);
+      expect(thread.asked(part)).toBe(asked);
     });
   });
 

@@ -275,6 +275,72 @@ describe("the Chat rail and conversation list", () => {
     expect(alerts()).toEqual([]);
     expect(container.querySelectorAll(".chat-dm-list a")).toHaveLength(2);
   });
+
+  describe("while a request for the list hangs", () => {
+    beforeEach(() => { vi.useFakeTimers(); });
+    afterEach(() => { vi.useRealTimers(); });
+
+    const deadline = 30_000;
+    const pass = (time: number) => act(async () => { await vi.advanceTimersByTimeAsync(time); });
+    const rows = () => container.querySelectorAll(".chat-dm-list a").length;
+    /** Opens the list while the first `count` requests for it, or for its unread total, get no answer. */
+    async function openHanging(count: number, part: "?limit=50" | "/summary" = "?limit=50") {
+      const hanging = { count };
+      const { calls } = mockApi({ ["GET " + base + part]: ({ signal }: Call) => {
+        if (hanging.count === 0) return Response.json(part === "/summary" ? { unread: 3 } : { items: listed, nextCursor: null });
+        hanging.count--;
+        return new Promise((_resolve, reject) => { signal?.addEventListener("abort", () => reject(new DOMException("Aborted", "AbortError"))); });
+      }, ...(part === "/summary" ? { ["GET " + base + "?limit=50"]: { items: listed, nextCursor: null } } : { ["GET " + base + "/summary"]: { unread: 3 } }) });
+      await visit("/c/sunday-table/chat/messages");
+      return { hanging, asked: () => calls.filter((call) => call.path === base + part).length };
+    }
+
+    it.each([{ screen: "a phone", phone: true }, { screen: "a wide screen", phone: false }])("offers the retry on $screen, and shows that it is trying again", async ({ phone }) => {
+      vi.stubGlobal("matchMedia", (query: string) => ({ matches: phone && query.includes("max-width"), media: query, addEventListener() {}, removeEventListener() {} }));
+      await openHanging(2);
+      expect(container.querySelector(".chat-dm-list")?.getAttribute("aria-busy")).toBe("true");
+      await pass(deadline);
+      expect(alerts()).toEqual(["We couldn’t load your direct messages."]);
+      requiredButton("Try again").focus();
+      await interact(() => requiredButton("Try again").click());
+      expect(requiredButton("Try again").getAttribute("aria-busy")).toBe("true");
+      await pass(deadline);
+      expect(alerts()).toEqual(["We couldn’t load your direct messages."]);
+      expect(requiredButton("Try again").getAttribute("aria-busy")).toBeNull();
+      expect(document.activeElement).toBe(requiredButton("Try again"));
+      await interact(() => requiredButton("Try again").click());
+      expect(alerts()).toEqual([]);
+      expect(rows()).toBe(2);
+      expect(rail()?.querySelector(".chat-messages-tab")?.getAttribute("aria-label")).toBe("Direct Messages, 3 unread");
+    });
+
+    it("asks at once when the member presses it during a try that hangs, and only once", async () => {
+      const { hanging, asked } = await openHanging(2);
+      await interact(() => window.dispatchEvent(new Event("focus")));
+      await pass(deadline);
+      // The focus asked for this second try.
+      expect(asked()).toBe(2);
+      expect(alerts()).toEqual(["We couldn’t load your direct messages."]);
+      hanging.count = 1;
+      await interact(() => requiredButton("Try again").click());
+      await interact(() => requiredButton("Try again").click());
+      expect(asked()).toBe(3);
+      await interact(() => window.dispatchEvent(new Event("online")));
+      expect(asked()).toBe(4);
+      expect(alerts()).toEqual([]);
+      expect(rows()).toBe(2);
+    });
+
+    it("keeps the list and the navigation badge until the unread total answers again", async () => {
+      const { hanging } = await openHanging(0, "/summary");
+      const badge = () => container.querySelector("nav[aria-label='Community'] .unread-count")?.textContent;
+      expect([rows(), badge()]).toEqual([2, "3"]);
+      hanging.count = 1;
+      await interact(() => streams.find((stream) => stream.url === base + "/events")?.dispatchEvent(new MessageEvent("wakeup", { data: "{}" })));
+      await pass(deadline);
+      expect([rows(), badge(), alerts()]).toEqual([2, "3", []]);
+    });
+  });
 });
 
 describe("the other member's photo", () => {

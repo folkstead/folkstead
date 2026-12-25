@@ -1,10 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import type { MutableRefObject } from "react";
-import type { ZodType } from "zod";
 import type { ChatMessage, ChatPage } from "@folkstead/contracts/chat";
-import { api } from "#platform/web";
 import type { ThreadSource } from "./chat";
 import { mergeMessages, newerMessage } from "./thread-messages";
+import { timedRequests, wasCancelled } from "./timed-requests";
 
 /**
  * What the sync needs from the timeline and the read position. `ChatThread` fills it in after `useChatScroll` and
@@ -24,12 +23,9 @@ export type ThreadSyncLinks = {
   advanceRead: () => Promise<void>;
 };
 
-/**
- * How long one catch-up request may take, its body included, before it counts as hung. The longest answer is 100 changes,
- * usually under 100 KB, which takes about 16 seconds on a 50 kbps phone connection.
- */
-const requestDeadline = 30_000;
 const catchupFailed = "We couldn’t catch up. Try again.";
+const olderFailed = "We couldn’t load earlier messages. Try again.";
+const newerFailed = "We couldn’t load newer messages. Try again.";
 
 /**
  * The messages of one thread and how they stay current: the newest version of each message, the change cursor, older and
@@ -50,12 +46,16 @@ export function useThreadSync({ source, initial, contextMessageId, links }: {
   const [hasNewer, setHasNewer] = useState(initial.hasNewer);
   const [cursor, setCursor] = useState(initial.changeCursor);
   const [catchupError, setCatchupError] = useState("");
+  /** From loading earlier or newer messages. It is kept apart, so that taking it away never hides that catch-up failed. */
+  const [loadError, setLoadError] = useState("");
   const [pinRefresh, setPinRefresh] = useState(0);
   const mounted = useRef(true);
   const catching = useRef(false);
   const catchAgain = useRef(false);
-  /** The catch-up request waiting for its answer. */
-  const asking = useRef<{ since: number; cancel: () => void }>();
+  /** What catch-up waits for, one request at a time. */
+  const [asking] = useState(timedRequests);
+  /** What the load buttons and the jump wait for. */
+  const [loading] = useState(timedRequests);
   const cursorRef = useRef(cursor);
   const hasNewerRef = useRef(hasNewer);
   const messagesRef = useRef(messages);
@@ -171,26 +171,8 @@ export function useThreadSync({ source, initial, contextMessageId, links }: {
     setPinRefresh((value) => value + 1);
   }
 
-  /** A request made for catch-up. Unlike other requests it has a deadline, because catch-up runs one at a time and would wait forever. */
-  async function ask<T>(path: string, schema: ZodType<T>) {
-    const { signal } = reads.current;
-    const request = new AbortController();
-    const cancel = () => request.abort();
-    let late = false;
-    const timer = setTimeout(() => { late = true; cancel(); }, requestDeadline);
-    signal.addEventListener("abort", cancel);
-    if (signal.aborted) cancel();
-    asking.current = { since: Date.now(), cancel };
-    try {
-      return await api(path, schema, { signal: request.signal });
-    } catch (error) {
-      throw late ? new DOMException("The request passed its deadline", "TimeoutError") : error;
-    } finally {
-      clearTimeout(timer);
-      signal.removeEventListener("abort", cancel);
-      asking.current = undefined;
-    }
-  }
+  const ask: typeof asking.ask = (path, schema) => asking.ask(path, schema, { signal: reads.current.signal });
+  const askToLoad: typeof loading.ask = (path, schema) => loading.ask(path, schema, { signal: reads.current.signal });
 
   async function reloadWindow() {
     const end = windowEnd.current;
@@ -232,21 +214,15 @@ export function useThreadSync({ source, initial, contextMessageId, links }: {
     refreshPins();
   }
 
-  /** Catch-up brought something, so its own error is over. One from loading other messages meanwhile stays. */
-  function noteCaughtUp() {
-    setCatchupError((current) => current === catchupFailed ? "" : current);
-  }
-
   async function catchUp() {
     if (catching.current) {
       catchAgain.current = true;
-      // Timers can stand still while the page is in the background, so on return the clock decides.
-      if (asking.current && Date.now() - asking.current.since >= requestDeadline) asking.current.cancel();
+      asking.cancelOverdue();
       return;
     }
     catching.current = true;
-    // This try can hang or fail as well, so the retry stays in sight until it brings something.
-    setCatchupError((current) => current === catchupFailed ? current : "");
+    // This try can hang or fail as well, so its own error and the retry stay in sight until it brings something.
+    setLoadError("");
     let after = cursorRef.current;
     let through: number | undefined;
     try {
@@ -258,7 +234,7 @@ export function useThreadSync({ source, initial, contextMessageId, links }: {
         if (!mounted.current) return;
         if (page.resetRequired) {
           await reloadWindow();
-          noteCaughtUp();
+          setCatchupError("");
           return;
         }
         const changes = page.changes;
@@ -274,11 +250,14 @@ export function useThreadSync({ source, initial, contextMessageId, links }: {
         after = page.nextCursor;
         cursorRef.current = after;
         setCursor(after);
-        noteCaughtUp();
+        setCatchupError("");
         if (!page.hasMore) break;
       } while (mounted.current);
     } catch (error) {
-      if (mounted.current && !(error instanceof DOMException && error.name === "AbortError")) setCatchupError(catchupFailed);
+      if (mounted.current && !wasCancelled(error)) {
+        setLoadError("");
+        setCatchupError(catchupFailed);
+      }
     } finally {
       catching.current = false;
       if (catchAgain.current && mounted.current) {
@@ -292,7 +271,8 @@ export function useThreadSync({ source, initial, contextMessageId, links }: {
   /** The member asks again. A try that is already under way can be hung as well, so a new one takes its place. */
   function retryCatchUp() {
     setCatchupError("");
-    asking.current?.cancel();
+    setLoadError("");
+    asking.cancel();
     void catchUp();
   }
 
@@ -310,7 +290,10 @@ export function useThreadSync({ source, initial, contextMessageId, links }: {
       close = connectRef.current({ wake, opened, failed });
     };
     connect();
-    const focus = () => { if (!contextRef.current) { void catchUpRef.current(); readAgain(); } };
+    const focus = () => {
+      loading.timeOutOverdue();
+      if (!contextRef.current) { void catchUpRef.current(); readAgain(); }
+    };
     const online = () => {
       reads.current.abort();
       reads.current = new AbortController();
@@ -331,13 +314,15 @@ export function useThreadSync({ source, initial, contextMessageId, links }: {
     // The reader keeps their place instead of following new messages.
     links.current?.followLatest(false);
     setOlderPending(true);
+    setLoadError("");
     try {
-      const page = await api(base + "/messages?" + new URLSearchParams({ beforeSequence: String(first.sequence) }).toString(), source.parse.page, { signal: reads.current.signal });
+      const page = await askToLoad(base + "/messages?" + new URLSearchParams({ beforeSequence: String(first.sequence) }).toString(), source.parse.page);
       if (!mounted.current || window !== windows.current) return;
       updateMessages((current) => safeMerge(current, page.items));
       setHasOlder(page.hasOlder);
     } catch (error) {
-      if (mounted.current && !(error instanceof DOMException && error.name === "AbortError")) setCatchupError("We couldn’t load earlier messages. Try again.");
+      // A window replaced meanwhile has its own beginning, which nobody has asked to go past.
+      if (mounted.current && window === windows.current && !wasCancelled(error)) setLoadError(olderFailed);
     } finally {
       if (mounted.current) setOlderPending(false);
     }
@@ -349,11 +334,12 @@ export function useThreadSync({ source, initial, contextMessageId, links }: {
       links.current?.followLatest(false);
       setNewerPending(true);
     }
+    setLoadError("");
     try {
       while (hasNewerRef.current && mounted.current) {
         const window = windows.current;
         const asked = cursorRef.current;
-        const page = await api(base + "/messages?" + new URLSearchParams({ afterSequence: String(windowEnd.current) }).toString(), source.parse.page, { signal: reads.current.signal });
+        const page = await askToLoad(base + "/messages?" + new URLSearchParams({ afterSequence: String(windowEnd.current) }).toString(), source.parse.page);
         if (!mounted.current) return;
         if (window !== windows.current) continue;
         const newest = page.items.at(-1)?.sequence;
@@ -367,14 +353,15 @@ export function useThreadSync({ source, initial, contextMessageId, links }: {
         if (page.changeCursor < asked) break;
       }
     } catch (error) {
-      if (mounted.current && !(error instanceof DOMException && error.name === "AbortError")) setCatchupError("We couldn’t load newer messages. Try again.");
+      // Another request can have reached the newest message while this one hung.
+      if (mounted.current && hasNewerRef.current && !wasCancelled(error)) setLoadError(newerFailed);
     } finally {
       if (mounted.current) setNewerPending(false);
     }
   }
 
   return {
-    messages, hasOlder, hasNewer, olderPending, newerPending, cursor, catchupError, pinRefresh,
+    messages, hasOlder, hasNewer, olderPending, newerPending, cursor, catchupError: loadError || catchupError, pinRefresh,
     /** False once the thread unmounts or changes base. */
     mounted,
     /** Aborted on unmount and when the connection comes back online. */

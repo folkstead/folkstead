@@ -19,7 +19,7 @@ import { ConversationRow, NewMessageLink, conversationName, useCanMessage } from
 import { ChatRail } from "./chat-rail";
 import { ChatThread } from "./chat";
 import type { ThreadSource } from "./chat";
-import { loadDirectInbox, subscribeDirectWakeups, useDirectInbox, useLiveDirectInbox } from "./direct-inbox";
+import { loadDirectInbox, retryDirectInbox, subscribeDirectWakeups, useDirectInbox, useLiveDirectInbox } from "./direct-inbox";
 
 type Navigate = ((url: string) => void) | undefined;
 
@@ -309,7 +309,7 @@ export function DirectMessagesPage({ community, navigate, startFromEmpty, clearR
         <div className={empty ? "chat-dm-list chat-dm-empty" : "chat-dm-list"} aria-busy={inbox.status === "loading"}>
           {inbox.status === "error" && <div className="row">
             <InlineError>We couldn’t load your direct messages.</InlineError>
-            <Button variant="secondary" onClick={() => void loadDirectInbox(community.id)}>Try again</Button>
+            <Button variant="secondary" pending={inbox.retrying === true} aria-disabled={inbox.retrying === true} onClick={() => { if (!inbox.retrying) retryDirectInbox(community.id); }}>Try again</Button>
           </div>}
           {inbox.status === "loading" && <SkeletonList label="Loading conversations" count={skeletonCount("direct-conversations", community.id)} className="chat-dm-items">
             {(row) => <span className="chat-dm-row" aria-hidden="true"><Skeleton shape="round" width="36px" height="36px" />
