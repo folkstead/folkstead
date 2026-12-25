@@ -38,6 +38,11 @@ export const cannotSendNotice = "You can’t send messages in this conversation.
 const rateLimitNotice = "You’ve started the most new conversations allowed for today. Try again tomorrow.";
 const memberGoneNotice = "That member is no longer available.";
 
+/** The author of the other member's messages, as the conversation describes them. */
+function otherAuthor({ otherMember }: DirectConversation, displayName: string): ChatMessage["author"] {
+  return { id: otherMember.membershipId, displayName, photoVersion: otherMember.photoVersion };
+}
+
 /**
  * A direct message as the shared timeline reads it: the author is the viewer or the other member, and nothing is
  * pinned or shared. "viewer" stands in for the viewer's own membership id, which only needs to differ from the other's.
@@ -45,7 +50,7 @@ const memberGoneNotice = "That member is no longer available.";
 function toChatMessage(message: DirectMessage, community: Community, conversation: DirectConversation): ChatMessage {
   const author = message.isOwn
     ? { id: "viewer", displayName: community.membership.displayName }
-    : { id: conversation.otherMember.membershipId, displayName: conversationName(conversation), photoVersion: conversation.otherMember.photoVersion };
+    : otherAuthor(conversation, conversationName(conversation));
   return {
     id: message.id, feed: "community", sequence: message.sequence, version: message.version, body: message.body,
     createdAt: message.createdAt, updatedAt: message.updatedAt, author, isOwn: message.isOwn, edited: message.edited,
@@ -245,6 +250,8 @@ export function DirectConversationPage({ community, initial, contextMessageId, n
     active: { conversationId: conversation.id },
     messageUrl: (messageId) => conversationUrl(community.slug, conversation.id, messageId),
     parse: directParse(community, conversation),
+    // Loaded messages follow the latest header, not the one they arrived under.
+    present: (message) => message.isOwn ? message : { ...message, author: otherAuthor(conversation, name) },
     canPost: canSend,
     canReact: canSend,
     pins: false,

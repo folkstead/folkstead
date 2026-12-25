@@ -48,6 +48,8 @@ export type ThreadSource = {
   /** The client address of the thread, or of one message in it. */
   messageUrl: (messageId?: string) => string;
   parse: { page: ZodType<ChatPage>; message: ZodType<ChatMessage>; changes: ZodType<ChatChanges> };
+  /** Brings a loaded message up to date, when it is drawn, with what the thread has learned since. */
+  present?: (message: ChatMessage) => ChatMessage;
   /** The member may compose: send, reply, and edit. */
   canPost: boolean;
   canReact: boolean;
@@ -257,9 +259,10 @@ function ScopedChatThread({ community, source, initial, contextMessageId, naviga
   }
   const { canPost } = source;
   const { reply } = composer;
-  const replySource = reply && (known.current.get(reply.id) ?? reply);
+  const present = source.present ?? ((message: ChatMessage) => message);
+  const replySource = reply && present(known.current.get(reply.id) ?? reply);
   // Notices belong to the community feed only; a removed notice disappears with no tombstone.
-  const shown = messages.filter((message) => !message.notice || (source.active === "community" && !message.removed));
+  const shown = messages.filter((message) => !message.notice || (source.active === "community" && !message.removed)).map(present);
   const unreadAhead = shown.filter((message) => !message.isOwn && !message.removed && !message.notice && message.sequence > read.readSequence).length;
   const unreadPost = (message: ChatMessage) => newestFirst && !message.isOwn && !message.removed && message.sequence > openedAt.current;
   // The first post below the unread ones.
