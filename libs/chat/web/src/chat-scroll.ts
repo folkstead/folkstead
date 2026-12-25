@@ -9,8 +9,9 @@ type Anchor = { id?: string; offset: number };
 /**
  * Scroll behavior of a chat timeline, after Virtue Crew's `useChatScroll`.
  *
- * The timeline follows the latest message while the reader is within 2 px of the bottom. One new message while following
- * scrolls smoothly (instantly under reduced motion); a reader who scrolls up stops following and keeps their place when
+ * The timeline follows the latest message while the reader is within 2 px of the bottom and nothing newer is left to
+ * load. One new message while following scrolls smoothly (instantly under reduced motion); a reader who scrolls up, or
+ * who is at the end of a window that stops short of the newest message, does not follow and keeps their place when
  * messages arrive, load, or resize. Attach `timeline` to the scrolling element and `content` to its single child, spread
  * `handlers` on the scroller, and call `captureAnchor()` just before every change to the rendered messages.
  *
@@ -54,10 +55,11 @@ export function useChatScroll({ newestFirst, messages, pending, contextMessageId
 
   const atLatest = (host: HTMLElement) => (newestFirst ? host.scrollTop : host.scrollHeight - host.clientHeight - host.scrollTop) <= 2;
 
-  /** After the reader or a change moved the timeline: whether they are at its latest end. */
+  /** After the reader or a change moved the timeline: whether they are at the latest message, not just the last one loaded. */
   function noticePlace(host: HTMLElement) {
-    follow.current = !newestFirst && atLatest(host);
-    setFollowing(atLatest(host));
+    const latest = atLatest(host) && (newestFirst || !hasNewer());
+    follow.current = !newestFirst && latest;
+    setFollowing(latest);
   }
 
   /** What stays still in a row: its body, because the name line above that comes and goes as the row joins or leaves a group. */
@@ -96,6 +98,7 @@ export function useChatScroll({ newestFirst, messages, pending, contextMessageId
   }
 
   function restoreOffset(host: HTMLElement, anchor: Anchor) {
+    smoothTarget.current = null;
     const row = anchor.id === undefined ? null : document.getElementById(anchor.id);
     if (row) host.scrollTop += steady(row).getBoundingClientRect().top - host.getBoundingClientRect().top - anchor.offset;
     recordScroll(host);
@@ -139,11 +142,16 @@ export function useChatScroll({ newestFirst, messages, pending, contextMessageId
     previousMessages.current = messages;
     const anchor = pendingAnchor.current;
     const host = timeline.current;
-    if (!anchor || !host) return;
+    // Short of the newest message, the bottom is held only until the member's own message is in place.
+    const release = () => { if (!newestFirst && !pending && hasNewer()) followLatest(false); };
+    if (!anchor || !host) {
+      release();
+      return;
+    }
     pendingAnchor.current = undefined;
     if (anchor.bottom) {
       const oneNew = messages.length === before.length + 1 && messages.at(-1)?.id !== before.at(-1)?.id;
-      scrollToLatest(host, oneNew);
+      scrollToLatest(host, oneNew && !hasNewer());
     } else {
       restoreOffset(host, anchor);
       // Content that doesn't overflow leaves the reader at the latest end, so they are still following.
@@ -151,6 +159,7 @@ export function useChatScroll({ newestFirst, messages, pending, contextMessageId
     }
     // Newest first, the top is held only until the member's own post is in place.
     if (newestFirst && !pending) follow.current = false;
+    release();
     rememberView(host);
   }, [messages, pending]);
 
