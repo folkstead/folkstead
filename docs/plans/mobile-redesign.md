@@ -1,8 +1,8 @@
 # Mobile redesign
 
-**Status:** complete
+**Status:** active
 
-Slices 1–24 shipped.
+Slices 1–24 shipped. Slice 25 is a proposal for review.
 
 Proposed on Dec 19, 2026, from a design study the user approved that day over three rounds. The mockups linked from the slices come from that study.
 
@@ -653,6 +653,21 @@ Rules:
 - Change `hasNewer` only through `noteNewer`, after setting `windowEnd` and the cursor and before changing the messages. Close it only from a page at
   least as recent as the change cursor, because catch-up holds back new messages while it is set.
 - Follow the bottom only when `hasNewer` is false. The end of a short window is a reading position.
+
+### Slice 25: Chat stops updating while a request hangs
+
+- **Status:** proposed
+
+Found while building Slice 24 in [#506](https://github.com/folkstead/folkstead/pull/506), and there before it. Read in the code, not reproduced. When
+a catch-up request neither answers nor fails, `catchUp` in `use-thread-sync.ts` stays busy, because requests have no time limit. New messages, live
+updates, and returning to the tab then only queue another catch-up behind it. Nothing appears and no retry is offered until the browser reports that
+it is back online or the conversation is reopened. Community Chat, Announcements, and direct conversations share this code.
+
+Give up on a catch-up request that takes too long, then try again or show the existing retry. Keep the messages, draft, and reading position. A slow
+request that is still going to answer should not be cut off too early.
+
+**Verify** Hold a catch-up request open in each kind of conversation, then send messages from another member. They appear, or the retry does, without
+reopening the conversation. The draft and reading position hold.
 
 ## Considered and set aside
 
