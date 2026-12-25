@@ -125,7 +125,7 @@ it("offers Add a photo alone in Announcements for the owner, uploads it there, a
   const announcements = "/api/communities/" + community.id + "/chat/announcements";
   const calls = stubFetch((url) => Promise.resolve(url.endsWith("/photos")
     ? Response.json(uploaded, { status: 201 })
-    : Response.json({ ...own("Dinner is on"), feed: "announcements" })));
+    : Response.json({ ...own("Dinner is on"), feed: "announcements", sequence: 1 })));
   await render({}, "announcements", "owner");
   await interact(() => button("Chat actions").click());
   expect([...container.querySelectorAll(".chat-composer-menu > *")].map((entry) => entry.textContent)).toEqual(["Add a photo", "Create a poll"]);
@@ -249,7 +249,7 @@ it("retries a failed message without uploading the photo again or duplicating th
   const calls = stubFetch((url) => {
     if (url.endsWith("/photos")) return Promise.resolve(Response.json(uploaded, { status: 201 }));
     messages += 1;
-    return messages === 1 ? Promise.reject(new TypeError("Lost response")) : Promise.resolve(Response.json(own(null)));
+    return messages === 1 ? Promise.reject(new TypeError("Lost response")) : Promise.resolve(Response.json({ ...own(null), sequence: 1 }));
   });
   await render();
   await choose(photoFile());

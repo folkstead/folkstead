@@ -13,7 +13,8 @@ export type ThreadSyncLinks = {
   /** Remembers the reader's place; called just before every change to the messages. */
   captureAnchor: () => void;
   followLatest: (value: boolean) => void;
-  timeline: () => HTMLElement | null;
+  /** Whether the reader is at the latest message and moves with it. */
+  isFollowing: () => boolean;
   /** The message at the top of the view. */
   visibleMessageId: () => string | undefined;
   /** Raises the read position to a sequence the server reported. */
@@ -48,8 +49,15 @@ export function useThreadSync({ source, initial, contextMessageId, links }: {
   const cursorRef = useRef(cursor);
   const hasNewerRef = useRef(hasNewer);
   const messagesRef = useRef(messages);
-  /** Where the loaded window ends, while the viewer's own later message is shown past newer ones that are not loaded. */
-  const gapStart = useRef<number>();
+  /**
+   * Where the loaded window ends: nothing up to here is missing from it. Only the viewer's own sent messages are shown
+   * past it. While `hasNewer` is false, catch-up brings everything after it. While it is true, `loadNewer` does.
+   */
+  const windowEnd = useRef(initial.items.at(-1)?.sequence ?? 0);
+  /** The latest message the viewer sent here. */
+  const lastSent = useRef(0);
+  /** Counts replaced windows, so a page asked for before one is not joined to another. */
+  const windows = useRef(0);
   const contextRef = useRef(contextMessageId);
   const reads = useRef(new AbortController());
   const catchUpRef = useRef<() => Promise<void>>(() => Promise.resolve());
@@ -57,8 +65,6 @@ export function useThreadSync({ source, initial, contextMessageId, links }: {
   connectRef.current = source.connect;
   const quoteSources = useRef(new Map<string, ChatMessage>());
   const known = useRef(new Map(initial.items.map((message) => [message.id, message])));
-  cursorRef.current = cursor;
-  hasNewerRef.current = hasNewer;
   messagesRef.current = messages;
   contextRef.current = contextMessageId;
   const captureAnchor = () => { links.current?.captureAnchor(); };
@@ -70,24 +76,35 @@ export function useThreadSync({ source, initial, contextMessageId, links }: {
   }, [base]);
   useEffect(() => {
     remember(initial.items);
-    const oldest = messagesRef.current[0]?.sequence;
-    const newest = windowEnd();
+    const end = windowEnd.current;
+    const start = messagesRef.current.find((message) => message.sequence <= end)?.sequence;
     const first = initial.items[0]?.sequence;
     const last = initial.items.at(-1)?.sequence;
-    // A fresh newest page can start past the end of what is loaded. The reader keeps their window, with newer posts to load.
-    const gap = source.newestFirst && initial.hasOlder && newest !== undefined && first !== undefined && first > newest;
-    // A page's flags describe its own ends, and a linked post's page can stop short of what the reader has loaded. "More"
-    // counts only when the page reaches that end. "Nothing more" also holds from further in, except that a page older than
-    // the changes already caught up may predate newer messages that were held back.
-    if (!gap) {
+    const newerChanges = initial.changeCursor > cursorRef.current;
+    // A page older than the changes can still list what was taken away since, so it opens neither end.
+    const outdated = initial.changeCursor < cursorRef.current;
+    // When the window had reached the newest message, catch-up brings everything after it in order, however much that is.
+    // In Announcements and around a linked message, a page that shows there is more leaves it for the reader to load.
+    const catchesUp = newerChanges && !hasNewerRef.current && !source.newestFirst && !contextRef.current;
+    // A fresh page can start past the loaded window or end before it. The reader keeps their window, and what is between
+    // comes with catch-up or stays to load.
+    const beyond = start !== undefined && first !== undefined && first > end && initial.hasOlder;
+    const before = start !== undefined && last !== undefined && last < start && (initial.hasNewer || outdated);
+    if (beyond) {
+      if (!catchesUp && !outdated) noteNewer(true);
+    } else if (before) {
+      if (!outdated) setHasOlder(true);
+    } else {
+      if (last !== undefined) windowEnd.current = Math.max(end, last);
+      // A page's flags describe its own ends, and a linked post's page can stop short of what the reader has loaded. "More"
+      // counts only when the page reaches that end. "Nothing more" also holds from further in, except that an outdated page
+      // may predate newer messages that were held back.
+      if (!initial.hasOlder || (!outdated && (start === undefined || first === undefined || first <= start))) setHasOlder(initial.hasOlder);
+      if (!outdated && (!initial.hasNewer || (!catchesUp && (last === undefined || last >= end)))) noteNewer(initial.hasNewer);
       updateMessages((current) => safeMerge(current, initial.items));
-      if (!initial.hasOlder || oldest === undefined || first === undefined || first <= oldest) setHasOlder(initial.hasOlder);
     }
-    if (gap) noteNewer(true);
-    else if (initial.hasNewer ? newest === undefined || last === undefined || last >= newest
-      : initial.changeCursor >= cursorRef.current) noteNewer(initial.hasNewer);
     // A bounded snapshot cannot account for missed changes to retained history.
-    if (initial.changeCursor > cursorRef.current) void catchUpRef.current();
+    if (newerChanges) void catchUpRef.current();
   }, [initial]);
 
   function remember(incoming: ChatMessage[]) {
@@ -113,23 +130,31 @@ export function useThreadSync({ source, initial, contextMessageId, links }: {
     });
   }
 
-  /** The last sequence loaded without a gap before it. */
-  function windowEnd() {
-    return gapStart.current ?? messagesRef.current.at(-1)?.sequence;
-  }
-
+  /** Opens or closes the end of the window. Call it once `windowEnd` and the cursor are set, and before the messages change. */
   function noteNewer(more: boolean) {
+    // The end of a window that stops short is not the latest message, so a reader there keeps their place.
+    if (more && !hasNewerRef.current && !source.newestFirst) links.current?.followLatest(false);
     hasNewerRef.current = more;
-    if (!more) gapStart.current = undefined;
     setHasNewer(more);
+    if (!more) fillBeforeSent();
   }
 
-  /** Shows a message the viewer just sent. Past newer messages that are not loaded, loading still starts before those. */
+  /** Others can have written before the viewer's own message without a wakeup yet, and nothing else offers those. */
+  function fillBeforeSent() {
+    if (lastSent.current > windowEnd.current) void catchUpRef.current();
+  }
+
+  /** Shows a message the viewer just sent. The window ends before it until everything between them is loaded. */
   function addSent(message: ChatMessage) {
-    if (hasNewerRef.current) gapStart.current ??= messagesRef.current.at(-1)?.sequence;
+    lastSent.current = Math.max(lastSent.current, message.sequence);
     updateMessages((current) => safeMerge(current, [message]));
-    // Newest first, the missing posts would sit unmarked right under this one.
-    if (hasNewerRef.current && source.newestFirst) void loadNewer();
+    if (hasNewerRef.current) {
+      // Newest first, the missing posts would sit unmarked right under this one.
+      if (source.newestFirst) void loadNewer();
+    } else {
+      if (message.sequence === windowEnd.current + 1) windowEnd.current = message.sequence;
+      fillBeforeSent();
+    }
   }
 
   function refreshPins() {
@@ -137,20 +162,40 @@ export function useThreadSync({ source, initial, contextMessageId, links }: {
   }
 
   async function reloadWindow() {
-    const firstId = () => links.current?.timeline()?.querySelector<HTMLElement>("article[id]")?.id.replace(/^message-/, "");
-    const around = contextRef.current ?? (source.newestFirst ? links.current?.visibleMessageId() : firstId());
-    const query = around ? "?around=" + encodeURIComponent(around) : source.newestFirst ? "?newest=true" : "";
-    const page = await api(base + "/messages" + query, source.parse.page, { signal: reads.current.signal });
+    const end = windowEnd.current;
+    // A reader who has everything and is at the newest message goes on to it, in one step so they never stop short of it.
+    const atNewest = () => !hasNewerRef.current && !contextRef.current && !!links.current?.isFollowing();
+    let around = contextRef.current ?? links.current?.visibleMessageId();
+    let page: ChatPage;
+    let items: ChatMessage[];
+    let hasNewer: boolean;
+    let attempts = 0;
+    for (;;) {
+      const query = around ? "?around=" + encodeURIComponent(around) : source.newestFirst ? "?newest=true" : "";
+      page = await api(base + "/messages" + query, source.parse.page, { signal: reads.current.signal });
+      items = [...page.items];
+      hasNewer = page.hasNewer;
+      while (hasNewer && atNewest() && mounted.current) {
+        const next = await api(base + "/messages?" + new URLSearchParams({ afterSequence: String(items.at(-1)?.sequence ?? 0) }).toString(), source.parse.page, { signal: reads.current.signal });
+        items.push(...next.items);
+        hasNewer = next.hasNewer && next.items.length > 0;
+      }
+      // Everyone else keeps their place, which can have moved out of what was loaded meanwhile.
+      const place = links.current?.visibleMessageId();
+      if (!mounted.current || !place || items.some((message) => message.id === place)) break;
+      if (++attempts === 3) throw new Error("The reader kept moving while the messages loaded");
+      around = place;
+    }
     if (!mounted.current) return;
-    captureAnchor();
-    remember(page.items);
+    windows.current += 1;
+    // The first page's cursor: catch-up then also brings what changed in it while the others loaded.
     cursorRef.current = page.changeCursor;
     setCursor(page.changeCursor);
-    const next = safeMerge([], page.items);
-    setMessages(next);
-    messagesRef.current = next;
-    gapStart.current = undefined;
-    noteNewer(page.hasNewer);
+    const last = items.at(-1)?.sequence ?? 0;
+    windowEnd.current = last;
+    noteNewer(hasNewer);
+    // The viewer's own message can be ahead of the window, or sent while this one was on its way.
+    updateMessages((current) => safeMerge(current.filter((message) => message.isOwn && message.sequence > Math.max(end, last)), items));
     setHasOlder(page.hasOlder);
     links.current?.raiseRead(page.readSequence);
     refreshPins();
@@ -180,12 +225,10 @@ export function useThreadSync({ source, initial, contextMessageId, links }: {
         if (changes.some((change) => change.kind === "pin-updated" || change.kind === "edited" || change.kind === "removed")) refreshPins();
         remember(changes.map((change) => change.message));
         // Arrivals join the window when it reaches the newest message. Short of that they stay out until the rest loads.
-        const hadGap = hasNewerRef.current;
+        const arrivals = hasNewerRef.current ? [] : changes.filter((change) => change.kind === "created" && change.message.sequence > windowEnd.current);
+        windowEnd.current = Math.max(windowEnd.current, ...arrivals.map((change) => change.message.sequence));
         updateMessages((current) => {
-          const allowed = new Set(current.map((message) => message.id));
-          for (const change of changes) if (
-            change.kind === "created" && !hadGap && change.message.sequence > (current.at(-1)?.sequence ?? 0)
-          ) allowed.add(change.message.id);
+          const allowed = new Set([...current, ...arrivals.map((change) => change.message)].map((message) => message.id));
           return safeMerge(current, changes.map((change) => change.message)).filter((message) => allowed.has(message.id));
         });
         after = page.nextCursor;
@@ -236,12 +279,13 @@ export function useThreadSync({ source, initial, contextMessageId, links }: {
   async function loadOlder() {
     const first = messages[0];
     if (!first) return;
+    const window = windows.current;
     // The reader keeps their place instead of following new messages.
     links.current?.followLatest(false);
     setOlderPending(true);
     try {
       const page = await api(base + "/messages?" + new URLSearchParams({ beforeSequence: String(first.sequence) }).toString(), source.parse.page, { signal: reads.current.signal });
-      if (!mounted.current) return;
+      if (!mounted.current || window !== windows.current) return;
       updateMessages((current) => safeMerge(current, page.items));
       setHasOlder(page.hasOlder);
     } catch (error) {
@@ -253,24 +297,26 @@ export function useThreadSync({ source, initial, contextMessageId, links }: {
 
   /** Loads the next newer page, or every one through the newest message. */
   async function loadNewer(pages: "one" | "all" = "all") {
-    let after = windowEnd();
-    if (after === undefined) return;
     if (pages === "one") {
       links.current?.followLatest(false);
       setNewerPending(true);
     }
-    let more = true;
     try {
-      while (more && mounted.current) {
-        const page: ChatPage = await api(base + "/messages?" + new URLSearchParams({ afterSequence: String(after) }).toString(), source.parse.page, { signal: reads.current.signal });
+      while (hasNewerRef.current && mounted.current) {
+        const window = windows.current;
+        const asked = cursorRef.current;
+        const page = await api(base + "/messages?" + new URLSearchParams({ afterSequence: String(windowEnd.current) }).toString(), source.parse.page, { signal: reads.current.signal });
         if (!mounted.current) return;
+        if (window !== windows.current) continue;
+        const newest = page.items.at(-1)?.sequence;
+        if (newest !== undefined) windowEnd.current = Math.max(windowEnd.current, newest);
+        // Catch-up may have held back a message newer than this page, so only a page as recent as the changes closes the end.
+        // An older one is asked for again.
+        if (!page.hasNewer && page.changeCursor >= cursorRef.current) noteNewer(false);
         updateMessages((current) => safeMerge(current, page.items));
-        const newest = page.items.at(-1);
-        if (newest) after = newest.sequence;
-        if (gapStart.current !== undefined) gapStart.current = after;
-        more = page.hasNewer && !!newest;
-        noteNewer(more);
-        if (pages === "one") break;
+        if (page.hasNewer && (newest === undefined || pages === "one")) break;
+        // Asking cannot help when the server is behind what it already said, as after restoring a backup.
+        if (page.changeCursor < asked) break;
       }
     } catch (error) {
       if (mounted.current && !(error instanceof DOMException && error.name === "AbortError")) setCatchupError("We couldn’t load newer messages. Try again.");

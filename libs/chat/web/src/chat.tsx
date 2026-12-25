@@ -117,7 +117,7 @@ function ScopedChatThread({ community, source, initial, contextMessageId, naviga
   });
   const sync = useThreadSync({ source, initial, contextMessageId, links });
   const { messages, hasOlder, hasNewer, olderPending, newerPending, cursor, catchupError, pinRefresh, mounted, known } = sync;
-  const { timeline, content, following, followLatest, captureAnchor, jumpToLatest, visibleMessageId, handlers: scrollHandlers } = useChatScroll({
+  const { timeline, content, following, followLatest, isFollowing, captureAnchor, jumpToLatest, visibleMessageId, handlers: scrollHandlers } = useChatScroll({
     newestFirst, messages, pending: outbound, contextMessageId, firstUnreadSequence: initial.firstUnreadSequence,
     hasNewer: sync.hasNewerNow, loadNewer: () => sync.loadNewer(),
   });
@@ -125,7 +125,7 @@ function ScopedChatThread({ community, source, initial, contextMessageId, naviga
     base, initial, contextMessageId, messages, currentMessages: sync.currentMessages, timeline, mounted, reads: sync.reads,
   });
   links.current = {
-    captureAnchor, followLatest, visibleMessageId, timeline: () => timeline.current,
+    captureAnchor, followLatest, isFollowing, visibleMessageId,
     raiseRead: read.raiseRead, refreshRead: read.refreshRead, advanceRead: read.advanceRead,
   };
   function setOutbound(value: ReturnType<typeof chatOutbound>) {

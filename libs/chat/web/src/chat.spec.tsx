@@ -2289,7 +2289,7 @@ describe("announcements", () => {
       { reach: "stops short of it", to: 4 },
     ])("keeps newer posts to load when a stale page that $reach says there are none", async ({ to }) => {
       const wakeup = captureWakeups();
-      serve((url) => url.includes("afterSequence=5") ? pageOf(through(6, 8)) : url.includes("/changes") ? changesUpTo(8) : undefined);
+      serve((url) => url.includes("afterSequence=5") ? pageOf(through(6, 8), { changeCursor: 8 }) : url.includes("/changes") ? changesUpTo(8) : undefined);
       const linked = (end: number, hasNewer: boolean) => show({ items: through(3, end), readSequence: 8, hasNewer, changeCursor: 7 }, { message: post(4).id });
       await linked(5, true);
       // Catch-up leaves post 8 out, since posts before it are not loaded.
@@ -2454,5 +2454,753 @@ describe("announcements", () => {
     await show({ items: [] }, { as: member });
     expect(container.querySelector(".empty")?.textContent).toBe("No announcements yetOwners, and admins they choose, post here. Everyone can react.");
     expect(container.querySelector(".chat-foot")).toBeNull();
+  });
+});
+
+describe("a conversation that falls far behind", () => {
+  const pageSize = 10;
+  const at = (sequence: number, extra: Partial<ChatMessage> = {}): ChatMessage => ({
+    ...firstMessage, id: `00000000-0000-4000-8000-${String(sequence).padStart(12, "0")}`, sequence, body: `Message ${sequence}`, ...extra,
+  });
+  const run = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, index) => `Message ${from + index}`);
+  let top = 0;
+  let viewport = 400;
+  let resized: () => void = () => undefined;
+
+  /** Each message is 300 px tall in a 400 px viewport. A failed send adds a 50 px row to its own. */
+  beforeEach(() => {
+    top = 0;
+    viewport = 400;
+    vi.stubGlobal("ResizeObserver", class {
+      constructor(callback: () => void) { resized = callback; }
+      observe() {}
+      disconnect() {}
+    });
+    const isTimeline = (node: Element) => node.classList.contains("chat-timeline");
+    const heightOf = (node: Element) => isTimeline(node) ? Math.max(viewport, node.querySelectorAll("article").length * 300 + node.querySelectorAll(".chat-outbound[aria-busy=false]").length * 50) : 0;
+    vi.spyOn(Element.prototype, "scrollHeight", "get").mockImplementation(function (this: Element) { return heightOf(this); });
+    vi.spyOn(Element.prototype, "clientHeight", "get").mockImplementation(function (this: Element) { return isTimeline(this) ? viewport : 0; });
+    vi.spyOn(Element.prototype, "scrollTop", "get").mockImplementation(function (this: Element) { return isTimeline(this) ? top : 0; });
+    vi.spyOn(Element.prototype, "scrollTop", "set").mockImplementation(function (this: Element, value: number) {
+      if (isTimeline(this)) top = Math.max(0, Math.min(value, heightOf(this) - viewport));
+    });
+    vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
+      const article = this.closest("article");
+      return article ? new DOMRect(0, [...container.querySelectorAll("article")].indexOf(article) * 300 - top, 300, 300) : new DOMRect(0, 0, 300, 400);
+    });
+    vi.stubGlobal("matchMedia", (query: string) => ({ matches: query.includes("reduce"), media: query, addEventListener() {}, removeEventListener() {} }));
+  });
+
+  /**
+   * A thread that answers as the server does. Each answer is worked out when its request arrives, so one that is held
+   * back until later can be older than what the reader has by then.
+   */
+  function startThread(feed: "community" | "announcements" = "community") {
+    const wakeup = captureWakeups();
+    const rows: ChatMessage[] = [];
+    const calls: string[] = [];
+    const interruptions: Array<{ part: string; gate?: Promise<void>; answer?: Response }> = [];
+    const hidden = new Set<number>();
+    const server = { readSequence: 0, reset: false };
+    const listed = () => rows.filter((row) => !hidden.has(row.sequence));
+    function page(query: URLSearchParams): ChatPage {
+      const all = listed();
+      const unread = all.find((row) => !row.isOwn && row.sequence > server.readSequence);
+      const around = query.has("around") ? all.findIndex((row) => row.id === query.get("around")) : query.size === 0 && unread ? all.indexOf(unread) : -1;
+      const after = query.get("afterSequence");
+      const before = query.get("beforeSequence");
+      const items = around >= 0 ? all.slice(Math.max(0, around - 4), Math.max(0, around - 4) + pageSize)
+        : after !== null ? all.filter((row) => row.sequence > Number(after)).slice(0, pageSize)
+        : all.filter((row) => before === null || row.sequence < Number(before)).slice(-pageSize);
+      const first = items[0];
+      const last = items.at(-1);
+      return { ...initial, items, changeCursor: rows.length, feedHead: rows.length, readSequence: server.readSequence,
+        firstUnreadSequence: unread?.sequence ?? null, unreadCount: 0, hasOlder: first !== undefined && all[0] !== first, hasNewer: last !== undefined && all.at(-1) !== last };
+    }
+    function changes(query: URLSearchParams) {
+      const after = Number(query.get("after"));
+      const captured = Number(query.get("through") ?? rows.length);
+      const reset = server.reset && after < captured;
+      const next = reset ? after : Math.min(captured, after + pageSize);
+      return { changes: reset ? [] : rows.slice(after, next).filter((row) => !hidden.has(row.sequence)).map((message) => ({ cursor: message.sequence, kind: "created", message })),
+        nextCursor: next, capturedCursor: captured, hasMore: !reset && next < captured, feedHead: rows.length, resetRequired: reset };
+    }
+    function answer(url: URL, init?: RequestInit) {
+      if (init?.method === "POST") {
+        const own = at(rows.length + 1, { feed, isOwn: true, body: "From me" });
+        rows.push(own);
+        return Response.json(own);
+      }
+      if (url.pathname.endsWith("/read")) {
+        const saved: unknown = typeof init?.body === "string" ? JSON.parse(init.body) : undefined;
+        if (saved && typeof saved === "object" && "sequence" in saved) server.readSequence = Number(saved.sequence);
+        return Response.json({ sequence: server.readSequence });
+      }
+      return Response.json(url.pathname.endsWith("/changes") ? changes(url.searchParams) : page(url.searchParams));
+    }
+    vi.stubGlobal("fetch", withPins(vi.fn(async (input: string, init?: RequestInit) => {
+      calls.push((init?.method ?? "GET") + " " + input);
+      const index = interruptions.findIndex((item) => input.includes(item.part));
+      const [interruption] = index < 0 ? [] : interruptions.splice(index, 1);
+      if (interruption?.answer) return interruption.answer;
+      const response = answer(new URL(input, "https://folkstead.test"), init);
+      if (interruption?.gate) await Promise.race([interruption.gate, new Promise((_resolve, reject) => {
+        init?.signal?.addEventListener("abort", () => reject(new DOMException("Aborted", "AbortError")));
+      })]);
+      return response;
+    })));
+    const arrive = (count: number) => { for (let index = 0; index < count; index++) rows.push(at(rows.length + 1, { feed })); };
+    const show = async (opened: ChatPage, message?: string) => {
+      await act(() => Promise.resolve(root.render(<ChatPageView community={community} feed={feed} initial={opened} contextMessageId={message} />)));
+      await settle();
+    };
+    return {
+      server, hidden, calls, arrive, show, page,
+      wake: async () => { await interact(wakeup); await settle(); },
+      /** Renders the page the route would load now, as opening or refreshing the conversation does. */
+      refresh: (message?: string) => show(page(new URLSearchParams(message ? { around: message } : feed === "announcements" ? { newest: "true" } : {})), message),
+      /** Holds back the next answer whose address includes `part`, until the returned function is called. */
+      hold: (part: string) => {
+        const gate = Promise.withResolvers<void>();
+        interruptions.push({ part, gate: gate.promise });
+        return async () => { await act(() => { gate.resolve(); return Promise.resolve(); }); await settle(); };
+      },
+      fail: (part: string) => { interruptions.push({ part, answer: new Response(null, { status: 500 }) }); },
+      asked: (part: string) => calls.filter((call) => call.includes(part)).length,
+    };
+  }
+
+  const timeline = () => {
+    const found = container.querySelector<HTMLElement>(".chat-timeline");
+    if (!found) throw new Error("Missing timeline");
+    return found;
+  };
+  /** Every message on the page, oldest first in Chat and newest first in Announcements. */
+  const listed = () => [...container.querySelectorAll(".chat-messages > article .chat-bubble")].map((bubble) => bubble.textContent);
+  const jump = () => container.querySelector<HTMLButtonElement>("[data-testid=chat-jump]");
+  const status = () => container.querySelector("[data-testid=chat-status]")?.textContent;
+  const atBottom = () => timeline().scrollHeight - timeline().clientHeight - top;
+  const scrollTo = (value: number) => interact(() => { top = value; timeline().dispatchEvent(new Event("scroll")); });
+  const press = async (name: string) => { await interact(() => button(name).click()); await settle(); };
+  const send = async () => { await interact(() => write("From me")); await press("Send"); };
+
+  /** Opens with 1 to 3 loaded and read, then lets `count` more arrive with no wakeup, read on another device. */
+  async function openBehind(count: number) {
+    const thread = startThread();
+    thread.arrive(3);
+    thread.server.readSequence = 3;
+    await thread.refresh();
+    expect(listed()).toEqual(run(1, 3));
+    thread.arrive(count);
+    thread.server.readSequence = 3 + count;
+    return thread;
+  }
+
+  it("brings every message to a reader at the bottom, who stays at the newest", async () => {
+    const thread = await openBehind(37);
+    await thread.refresh();
+    expect(listed()).toEqual(run(1, 40));
+    expect(atBottom()).toBe(0);
+    expect(jump()).toBeNull();
+  });
+
+  it("brings every message below a reader who scrolled up, without moving them", async () => {
+    const thread = await openBehind(37);
+    await scrollTo(150);
+    await thread.refresh();
+    expect(listed()).toEqual(run(1, 40));
+    expect(top).toBe(150);
+    await press("Jump to bottom");
+    expect(atBottom()).toBe(0);
+    expect(jump()).toBeNull();
+  });
+
+  it("follows to the newest when the page opens at the first unread message and stops short", async () => {
+    const thread = await openBehind(37);
+    thread.server.readSequence = 3;
+    await thread.refresh();
+    expect(listed()).toEqual(run(1, 40));
+    expect(atBottom()).toBe(0);
+    expect(jump()).toBeNull();
+  });
+
+  it("shows no message ahead of the missing ones while catch-up is already running", async () => {
+    const thread = await openBehind(17);
+    const release = thread.hold("/changes");
+    await thread.wake();
+    thread.arrive(20);
+    await thread.refresh();
+    expect(listed()).toEqual(run(1, 3));
+    await release();
+    expect(listed()).toEqual(run(1, 40));
+    expect(atBottom()).toBe(0);
+  });
+
+  it("offers a retry that brings the rest when catch-up fails part way", async () => {
+    const thread = await openBehind(37);
+    thread.fail("through=40");
+    await thread.refresh();
+    expect(listed()).toEqual(run(1, 13));
+    expect(status()).toContain("We couldn’t catch up. Try again.");
+    await press("Retry catch-up");
+    expect(listed()).toEqual(run(1, 40));
+    expect(status()).not.toContain("We couldn’t catch up");
+  });
+
+  it("brings the rest once the connection returns", async () => {
+    const thread = await openBehind(37);
+    thread.hold("through=40");
+    await thread.refresh();
+    expect(listed()).toEqual(run(1, 13));
+    await interact(() => window.dispatchEvent(new Event("online")));
+    await settle();
+    expect(listed()).toEqual(run(1, 40));
+  });
+
+  it("keeps a sent message and the next draft, and brings the messages before it", async () => {
+    const thread = await openBehind(17);
+    const release = thread.hold("/changes");
+    await send();
+    expect(listed()).toEqual([...run(1, 3), "From me"]);
+    await interact(() => write("Something else"));
+    // A page of the newest messages reaches the sent one, but not the messages it is waiting for.
+    await thread.refresh();
+    expect(listed()).toEqual([...run(1, 3), "From me"]);
+    await release();
+    expect(listed()).toEqual([...run(1, 20), "From me"]);
+    expect(atBottom()).toBe(0);
+    expect(container.querySelector<HTMLTextAreaElement>("textarea[name=message]")?.value).toBe("Something else");
+  });
+
+  it("asks for nothing more after sending the very next message", async () => {
+    const thread = await openBehind(0);
+    await send();
+    expect(listed()).toEqual([...run(1, 3), "From me"]);
+    expect(thread.asked("/changes")).toBe(0);
+  });
+
+  it("brings the posts before an owner's own announcement when they were not known yet", async () => {
+    const thread = startThread("announcements");
+    thread.arrive(3);
+    thread.server.readSequence = 3;
+    await thread.refresh();
+    thread.arrive(4);
+    await send();
+    expect(listed()).toEqual(["From me", ...run(1, 7).reverse()]);
+    expect(top).toBe(0);
+  });
+
+  it("closes over messages the reader may not see, with nothing left to load", async () => {
+    const thread = await openBehind(17);
+    for (let sequence = 4; sequence <= 10; sequence++) thread.hidden.add(sequence);
+    await scrollTo(150);
+    await thread.refresh();
+    expect(listed()).toEqual([...run(1, 3), ...run(11, 20)]);
+    await press("Jump to bottom");
+    expect(jump()).toBeNull();
+    expect(thread.asked("afterSequence")).toBe(0);
+  });
+
+  it("leaves messages to load when a refreshed page starts past an end that was already short", async () => {
+    const thread = startThread();
+    thread.arrive(20);
+    await thread.refresh();
+    expect(listed()).toEqual(run(1, 10));
+    thread.arrive(20);
+    thread.server.readSequence = 40;
+    await scrollTo(150);
+    await thread.refresh();
+    expect(listed()).toEqual(run(1, 10));
+    expect(top).toBe(150);
+    await press("Jump to bottom");
+    expect(listed()).toEqual(run(1, 40));
+    expect(jump()).toBeNull();
+  });
+
+  it.each([
+    { end: "reaches the newest message", arrived: 10, first: 11 },
+    { end: "stops short of it", arrived: 20, first: 11 },
+  ])("does not lose a message that arrives while the page that $end is on its way", async ({ arrived, first }) => {
+    const thread = startThread();
+    thread.arrive(arrived + 5);
+    await thread.refresh();
+    expect(listed()).toEqual(run(1, 10));
+    const release = thread.hold("afterSequence=" + (first - 1));
+    await press("Jump to bottom");
+    // Catch-up leaves this one out, since the messages before it are not loaded yet.
+    thread.arrive(1);
+    await thread.wake();
+    expect(listed()).toEqual(run(1, 10));
+    await release();
+    expect(listed()).toEqual(run(1, arrived + 6));
+    expect(atBottom()).toBe(0);
+    expect(jump()).toBeNull();
+  });
+
+  it("asks again when an empty page is older than the changes, instead of leaving a button that loads nothing", async () => {
+    const thread = startThread();
+    thread.arrive(12);
+    await thread.refresh();
+    for (const sequence of [11, 12, 13]) thread.hidden.add(sequence);
+    const release = thread.hold("afterSequence=10");
+    await press("Jump to bottom");
+    thread.arrive(1);
+    await thread.wake();
+    await release();
+    expect(thread.asked("afterSequence=10")).toBe(2);
+    expect(jump()).toBeNull();
+    thread.arrive(1);
+    await thread.wake();
+    expect(listed()).toEqual([...run(1, 10), "Message 14"]);
+  });
+
+  it("stops asking a server that has gone back behind its own changes", async () => {
+    const thread = startThread();
+    thread.arrive(12);
+    await thread.show({ ...thread.page(new URLSearchParams()), changeCursor: 20 });
+    await press("Jump to bottom");
+    expect(listed()).toEqual(run(1, 12));
+    expect(thread.asked("afterSequence")).toBe(1);
+  });
+
+  describe("a page from before messages were taken away", () => {
+    /** Takes messages away with one more change that shows nothing, which the reader catches up on. */
+    async function takeAway(thread: ReturnType<typeof startThread>, from: number, to: number) {
+      for (let sequence = from; sequence <= to; sequence++) thread.hidden.add(sequence);
+      thread.arrive(1);
+      thread.hidden.add(thread.page(new URLSearchParams()).feedHead);
+      await thread.wake();
+    }
+    async function expectArrival(thread: ReturnType<typeof startThread>, before: string[]) {
+      expect(jump()).toBeNull();
+      thread.arrive(1);
+      const { feedHead } = thread.page(new URLSearchParams());
+      await thread.wake();
+      expect(listed()).toEqual([...before, `Message ${feedHead}`]);
+    }
+
+    it("does not reopen the end it reaches", async () => {
+      const thread = startThread();
+      thread.arrive(12);
+      await thread.refresh();
+      const stale = thread.page(new URLSearchParams());
+      await takeAway(thread, 11, 12);
+      await press("Jump to bottom");
+      await thread.show(stale);
+      await expectArrival(thread, run(1, 10));
+    });
+
+    it("does not reopen an end it starts past", async () => {
+      const thread = startThread();
+      thread.arrive(3);
+      await thread.refresh();
+      thread.arrive(12);
+      const stale = thread.page(new URLSearchParams({ newest: "true" }));
+      await takeAway(thread, 4, 15);
+      await thread.show(stale);
+      await expectArrival(thread, run(1, 3));
+    });
+
+    it("does not reopen the beginning", async () => {
+      const thread = startThread();
+      thread.arrive(12);
+      thread.server.readSequence = 12;
+      await thread.refresh();
+      const stale = thread.page(new URLSearchParams());
+      await takeAway(thread, 1, 2);
+      await press("Load earlier messages");
+      await thread.show(stale);
+      expect(container.textContent).not.toContain("Load earlier messages");
+    });
+  });
+
+  describe("a message sent while newer ones are not loaded", () => {
+    /** Opens at 1 to 10 of 15. Someone's 16 arrives with no wakeup, just before the member's own message. */
+    async function openShort() {
+      const thread = startThread();
+      thread.arrive(15);
+      await thread.refresh();
+      expect(listed()).toEqual(run(1, 10));
+      return { thread, sendAfterAnother: async () => { thread.arrive(1); await send(); } };
+    }
+
+    it("does not hide the one before it when a newer page closes the end", async () => {
+      const { thread, sendAfterAnother } = await openShort();
+      const release = thread.hold("afterSequence=10");
+      await press("Jump to bottom");
+      await sendAfterAnother();
+      await release();
+      expect(listed()).toEqual([...run(1, 16), "From me"]);
+      expect(jump()).toBeNull();
+    });
+
+    it("does not hide the one before it when a refreshed page closes the end", async () => {
+      const { thread, sendAfterAnother } = await openShort();
+      thread.server.readSequence = 10;
+      const refreshed = thread.page(new URLSearchParams());
+      await sendAfterAnother();
+      await thread.show(refreshed);
+      expect(listed()).toEqual([...run(1, 16), "From me"]);
+    });
+
+    it("does not hide the one before it when a reset closes the end", async () => {
+      const { thread, sendAfterAnother } = await openShort();
+      thread.hidden.add(14).add(15);
+      thread.arrive(1);
+      thread.hidden.add(16);
+      thread.server.reset = true;
+      await scrollTo(2600);
+      const release = thread.hold("around=");
+      await thread.wake();
+      await sendAfterAnother();
+      thread.server.reset = false;
+      await release();
+      expect(listed()).toEqual([...run(5, 13), "Message 17", "From me"]);
+    });
+
+    it("comes into view, and then holds the reader's place", async () => {
+      const { thread } = await openShort();
+      await scrollTo(600);
+      await send();
+      expect(listed()).toEqual([...run(1, 10), "From me"]);
+      expect(atBottom()).toBe(0);
+      const place = top;
+      thread.server.readSequence = 9;
+      await thread.refresh();
+      expect(listed()).toEqual([...run(1, 15), "From me"]);
+      expect(top).toBe(place);
+    });
+  });
+
+  describe("at the end of a window that stops short of the newest message", () => {
+    /** Opens at 1 to 10 of 40, with the reader at message 10. */
+    async function openAtShortEnd() {
+      const thread = startThread();
+      thread.arrive(40);
+      await thread.refresh();
+      expect(listed()).toEqual(run(1, 10));
+      await scrollTo(2600);
+      expect(atBottom()).toBe(0);
+      thread.server.readSequence = 10;
+      return thread;
+    }
+
+    it("keeps the reader in place when a refresh brings more", async () => {
+      const thread = await openAtShortEnd();
+      await thread.refresh();
+      expect(listed()).toEqual(run(1, 16));
+      expect(top).toBe(2600);
+      expect(jump()).not.toBeNull();
+    });
+
+    it("keeps the reader in place when a refresh reaches the newest message", async () => {
+      const thread = await openAtShortEnd();
+      for (let sequence = 15; sequence <= 40; sequence++) thread.hidden.add(sequence);
+      await thread.refresh();
+      expect(listed()).toEqual(run(1, 14));
+      expect(top).toBe(2600);
+      expect(jump()).not.toBeNull();
+    });
+
+    it("keeps the reader in place after a reset", async () => {
+      const thread = await openAtShortEnd();
+      thread.arrive(1);
+      thread.server.reset = true;
+      await thread.wake();
+      expect(listed()).toEqual(run(5, 14));
+      // Message 9 is still the first one in view, 200 px in.
+      expect(top).toBe(4 * 300 + 200);
+      expect(jump()).not.toBeNull();
+    });
+
+    it("keeps the reader in place when the keyboard opens and closes", async () => {
+      await openAtShortEnd();
+      viewport = 200;
+      await interact(() => resized());
+      expect(top).toBe(2600);
+      viewport = 400;
+      await interact(() => resized());
+      expect(top).toBe(2600);
+    });
+
+    describe.each([
+      { sending: "waiting", interrupt: (thread: Awaited<ReturnType<typeof openAtShortEnd>>) => { thread.hold("/messages"); } },
+      { sending: "failed", interrupt: (thread: Awaited<ReturnType<typeof openAtShortEnd>>) => { thread.fail("/messages"); } },
+    ])("with a $sending send", ({ sending, interrupt }) => {
+      /** Reports what is on the screen to the read position, as the browser does after each change. */
+      let look: () => Promise<void> = () => Promise.resolve();
+      beforeEach(() => {
+        vi.spyOn(document, "hasFocus").mockReturnValue(true);
+        vi.stubGlobal("IntersectionObserver", class {
+          nodes: Element[] = [];
+          constructor(callback: (entries: object[]) => void) {
+            look = async () => {
+              await interact(() => callback(this.nodes.map((target) => {
+                const box = target.getBoundingClientRect();
+                const height = Math.max(0, Math.min(box.bottom, viewport) - Math.max(box.top, 0));
+                return { target, isIntersecting: height > 0, boundingClientRect: box, intersectionRect: new DOMRect(0, 0, 300, height) };
+              })));
+              await settle();
+            };
+          }
+          observe(node: Element) { this.nodes.push(node); }
+          disconnect() {}
+        });
+      });
+
+      async function openAndSend() {
+        const thread = await openAtShortEnd();
+        interrupt(thread);
+        await send();
+        // The message they are sending comes into view, under message 10.
+        expect(container.querySelector(".chat-outbound")?.getAttribute("aria-busy")).toBe(String(sending === "waiting"));
+        expect(atBottom()).toBe(0);
+        await look();
+        expect(thread.server.readSequence).toBe(10);
+        return { thread, place: top };
+      }
+
+      it("keeps the reader in place when a refresh brings more, and marks only what they see read", async () => {
+        const { thread, place } = await openAndSend();
+        await thread.refresh();
+        expect(listed()).toEqual([...run(1, 16), "From me"]);
+        expect(top).toBe(place);
+        await look();
+        expect(thread.server.readSequence).toBe(11);
+      });
+
+      it("keeps the reader in place after a reset, and marks only what they see read", async () => {
+        const { thread, place } = await openAndSend();
+        thread.arrive(1);
+        thread.server.reset = true;
+        await thread.wake();
+        expect(listed()).toEqual([...run(6, 15), "From me"]);
+        // The five messages above the new window are gone.
+        expect(top).toBe(place - 5 * 300);
+        await look();
+        expect(thread.server.readSequence).toBe(11);
+      });
+    });
+
+    it("still follows with a failed send when everything is loaded", async () => {
+      const thread = startThread();
+      thread.arrive(5);
+      await thread.refresh();
+      thread.fail("/messages");
+      await send();
+      thread.arrive(20);
+      await thread.wake();
+      expect(listed()).toEqual([...run(1, 25), "From me"]);
+      expect(atBottom()).toBe(0);
+    });
+
+    it("jumps to the newest message and follows from there", async () => {
+      const thread = await openAtShortEnd();
+      await press("Jump to bottom");
+      expect(listed()).toEqual(run(1, 40));
+      expect(atBottom()).toBe(0);
+      thread.arrive(2);
+      await thread.wake();
+      expect(listed()).toEqual(run(1, 42));
+      expect(atBottom()).toBe(0);
+    });
+
+    it("follows once nothing newer is left", async () => {
+      const thread = await openAtShortEnd();
+      for (let sequence = 11; sequence <= 40; sequence++) thread.hidden.add(sequence);
+      await thread.refresh();
+      expect(jump()).toBeNull();
+      thread.arrive(2);
+      await thread.wake();
+      expect(listed()).toEqual([...run(1, 10), ...run(41, 42)]);
+      expect(atBottom()).toBe(0);
+    });
+
+    it("keeps a linked message in place when its refreshed page no longer reaches the newest", async () => {
+      const thread = startThread();
+      thread.arrive(8);
+      await thread.refresh(at(7).id);
+      expect(listed()).toEqual(run(3, 8));
+      await scrollTo(1400);
+      expect(atBottom()).toBe(0);
+      thread.arrive(30);
+      await thread.refresh(at(7).id);
+      expect(top).toBe(1400);
+      expect(jump()).not.toBeNull();
+    });
+  });
+
+  it("does not reopen a closed end when a slower page answers last", async () => {
+    const thread = startThread("announcements");
+    thread.arrive(25);
+    await thread.refresh(at(4).id);
+    const release = thread.hold("afterSequence=10");
+    await press("Load newer announcements");
+    await press("Jump to newest");
+    expect(listed()).toEqual(run(1, 25).reverse());
+    await release();
+    expect(container.textContent).not.toContain("Load newer announcements");
+  });
+
+  describe("after a reset", () => {
+    /** Opens at 1 to 10 and loads the rest up to 40, then lets 15 more arrive on a server that no longer has their changes. */
+    async function openBeforeReset() {
+      const thread = startThread();
+      thread.arrive(40);
+      await thread.refresh();
+      await press("Jump to bottom");
+      expect(listed()).toEqual(run(1, 40));
+      thread.arrive(15);
+      thread.server.reset = true;
+      return thread;
+    }
+
+    it("takes a reader at the bottom through to the newest message", async () => {
+      const thread = await openBeforeReset();
+      await thread.wake();
+      expect(listed()).toEqual(run(35, 55));
+      expect(atBottom()).toBe(0);
+      expect(jump()).toBeNull();
+      expect(button("Load earlier messages")).toBeDefined();
+    });
+
+    it("starts over, still at the newest, when the way there fails", async () => {
+      const thread = await openBeforeReset();
+      thread.fail("afterSequence=44");
+      await thread.wake();
+      expect(listed()).toEqual(run(1, 40));
+      expect(status()).toContain("We couldn’t catch up. Try again.");
+      await press("Retry catch-up");
+      expect(listed()).toEqual(run(35, 55));
+      expect(atBottom()).toBe(0);
+      expect(jump()).toBeNull();
+    });
+
+    it.each([
+      { request: "first", part: "around=" },
+      { request: "later", part: "afterSequence=44" },
+    ])("keeps the place of a reader who scrolls away during a $request request", async ({ part }) => {
+      const thread = await openBeforeReset();
+      const release = thread.hold(part);
+      await thread.wake();
+      await scrollTo(14 * 300 + 50);
+      await release();
+      expect(listed()).toEqual(run(11, 20));
+      // Message 15 is still the first one in view, 50 px in.
+      expect(top).toBe(4 * 300 + 50);
+      await press("Jump to bottom");
+      expect(listed()).toEqual(run(11, 55));
+    });
+
+    it("goes on to the newest message with a reader who returns there while it loads", async () => {
+      const thread = await openBeforeReset();
+      await scrollTo(20 * 300 + 50);
+      const release = thread.hold("around=");
+      await thread.wake();
+      await scrollTo(40 * 300 - 400);
+      await release();
+      expect(listed()).toEqual(run(17, 55));
+      expect(atBottom()).toBe(0);
+      expect(jump()).toBeNull();
+    });
+
+    it("gives up with a retry when the reader keeps scrolling away", async () => {
+      const thread = await openBeforeReset();
+      let release = thread.hold("around=");
+      await thread.wake();
+      for (const [index, message] of [15, 30, 5].entries()) {
+        const next = index < 2 ? thread.hold("around=") : undefined;
+        await scrollTo((message - 1) * 300 + 50);
+        await release();
+        if (next) release = next;
+      }
+      expect(thread.asked("around=")).toBe(3);
+      expect(listed()).toEqual(run(1, 40));
+      expect(top).toBe(4 * 300 + 50);
+      expect(status()).toContain("We couldn’t catch up. Try again.");
+      await press("Retry catch-up");
+      expect(listed()).toEqual(run(1, 10));
+      expect(top).toBe(4 * 300 + 50);
+    });
+
+    it("keeps a reader who scrolled up on the same message, with both ends to load", async () => {
+      const thread = await openBeforeReset();
+      await scrollTo(20 * 300 + 50);
+      await thread.wake();
+      expect(listed()).toEqual(run(17, 26));
+      // Message 21 is still the first one in view, 50 px in.
+      expect(top).toBe(4 * 300 + 50);
+      await press("Jump to bottom");
+      expect(listed()).toEqual(run(17, 55));
+    });
+
+    it("keeps a message sent while the new window loads", async () => {
+      const thread = await openBeforeReset();
+      await scrollTo(20 * 300 + 50);
+      const release = thread.hold("around=");
+      await thread.wake();
+      await send();
+      await scrollTo(20 * 300 + 50);
+      await release();
+      expect(listed()).toEqual([...run(17, 26), "From me"]);
+      expect(jump()).not.toBeNull();
+      await press("Jump to bottom");
+      expect(listed()).toEqual([...run(17, 55), "From me"]);
+    });
+
+    it("drops an earlier page that was asked for before the new window", async () => {
+      const thread = startThread();
+      thread.arrive(40);
+      thread.server.readSequence = 40;
+      await thread.refresh();
+      expect(listed()).toEqual(run(31, 40));
+      await press("Load earlier messages");
+      await press("Load earlier messages");
+      const release = thread.hold("beforeSequence=11");
+      await press("Load earlier messages");
+      thread.arrive(1);
+      thread.server.reset = true;
+      await scrollTo(25 * 300 + 50);
+      await thread.wake();
+      expect(listed()).toEqual(run(32, 41));
+      await release();
+      expect(listed()).toEqual(run(32, 41));
+      await press("Load earlier messages");
+      expect(listed()).toEqual(run(22, 41));
+    });
+  });
+
+  it("offers the messages between when a refreshed page ends before the window", async () => {
+    const thread = startThread();
+    thread.arrive(40);
+    await thread.show(thread.page(new URLSearchParams({ around: at(30).id })));
+    expect(listed()).toEqual(run(26, 35));
+    await scrollTo(3 * 300);
+    // Nothing was marked read, so this page opens at the first message and has nothing older.
+    await thread.refresh();
+    expect(listed()).toEqual(run(26, 35));
+    expect(top).toBe(3 * 300);
+    for (let count = 0; count < 3; count++) await press("Load earlier messages");
+    expect(listed()).toEqual(run(1, 35));
+    expect(container.textContent).not.toContain("Load earlier messages");
+  });
+
+  it.each([
+    { end: "stops short of the loaded end", loaded: 12 },
+    { end: "reaches past it", loaded: 8 },
+  ])("keeps a linked message highlighted and in place when its refreshed page $end", async ({ loaded }) => {
+    const thread = startThread();
+    thread.arrive(loaded);
+    await thread.refresh(at(5).id);
+    if (loaded > pageSize) await press("Jump to bottom");
+    expect(listed()).toEqual(run(1, loaded));
+    await scrollTo(3 * 300);
+    thread.arrive(30);
+    await thread.refresh(at(5).id);
+    expect(top).toBe(3 * 300);
+    expect(container.querySelector("[data-highlighted]")?.id).toBe("message-" + at(5).id);
+    await press("Jump to bottom");
+    expect(listed()).toEqual(run(1, loaded + 30));
+    expect(jump()).toBeNull();
   });
 });
