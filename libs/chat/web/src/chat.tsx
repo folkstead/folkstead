@@ -316,8 +316,10 @@ function ScopedChatThread({ community, source, initial, contextMessageId, naviga
     {outbound.status !== "sending" && <div className="row chat-outbound-choice">
       {outbound.status === "slow" ? <p className="hint">This is taking longer than usual.</p>
         : <InlineError>{outbound.unanswered ? "This may not have been sent." : "Failed to send"}</InlineError>}
-      <Button variant="secondary" onClick={() => retry(outbound)}>Retry</Button>
-      <Button variant="quiet" onClick={() => discard(outbound)}>Discard</Button>
+      <div className="row">
+        <Button variant="secondary" onClick={() => retry(outbound)}>Retry</Button>
+        <Button variant="quiet" onClick={() => discard(outbound)}>Discard</Button>
+      </div>
     </div>}
   </article>;
   const row = (message: ChatMessage, place: { grouped: boolean; last: boolean }) => <ChatMessageRow message={message} community={community} source={source} navigate={navigate}
