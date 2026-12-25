@@ -546,6 +546,52 @@ async function expectClear(page: Page, size: string, controls: Record<string, Lo
   }).toPass({ timeout: 2_000 });
 }
 
+test("a hung request for new messages offers a retry that nothing in the timeline covers at 320px", async ({ page, browser }) => {
+  const context = await browser.newContext({ viewport: { width: 320, height: 740 }, isMobile: true, hasTouch: true, reducedMotion: "reduce" });
+  try {
+    const member = await context.newPage();
+    await signUp(page, "hung-owner@example.test");
+    const community = await createCommunityWithApi(page, "Hung Garden", "Olive");
+    await signUp(member, "hung-member@example.test");
+    await joinWithApi(member, await inviteWithApi(page, community.id, "hung-member@example.test"), "Birch");
+    const owner = chatApi(page, community.id);
+    for (let count = 1; count <= 12; count++) await owner.say(`Earlier ${count}\n\nwith more to say`);
+
+    await member.clock.install();
+    await member.goto(`/c/${community.slug}/chat`);
+    await expect(timeline(member)).toBeVisible();
+    await member.getByRole("textbox", { name: "Message" }).fill("On my way");
+    // The first request gets no answer. The next ones do.
+    const held = member.waitForRequest(/\/changes\?/);
+    await member.route(/\/changes\?/, () => undefined, { times: 1 });
+    await owner.say("Late news");
+    await held;
+    await member.clock.fastForward(30_000);
+    const retry = member.getByRole("button", { name: "Retry catch-up" });
+    await expect(retry).toBeVisible();
+
+    // The line with a sender's name comes in front of its own bubble, but not of the retry.
+    const covered = await retry.evaluate((button) => {
+      const name = document.querySelector(".chat-message-meta");
+      const scroller = name?.closest(".chat-timeline");
+      if (!name || !scroller) throw new Error("Expected a sender's name");
+      const box = button.getBoundingClientRect();
+      const line = name.getBoundingClientRect();
+      scroller.scrollTop += line.y + line.height / 2 - box.y - box.height / 2;
+      const moved = name.getBoundingClientRect();
+      if (moved.bottom < box.top || moved.top > box.bottom) throw new Error("Expected the name behind the retry");
+      return [.1, .3, .5, .7, .9].filter((part) => !button.contains(document.elementFromPoint(box.x + box.width * part, moved.y + moved.height / 2)));
+    });
+    expect(covered).toEqual([]);
+    await retry.tap();
+    await expect(row(member, "Late news")).toHaveCount(1);
+    await expect(retry).toHaveCount(0);
+    await expect(member.getByRole("textbox", { name: "Message" })).toHaveValue("On my way");
+  } finally {
+    await context.close();
+  }
+});
+
 test("a confirmation stays clear of the composer while a member writes, and goes back after Chat", async ({ browser }) => {
   test.setTimeout(90_000);
   const context = await browser.newContext({ viewport: { width: 320, height: 740 }, isMobile: true, hasTouch: true, reducedMotion: "reduce", permissions: ["clipboard-read", "clipboard-write"] });

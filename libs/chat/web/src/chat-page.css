@@ -24,7 +24,7 @@
 /* Status floats over the top of the timeline: no row when empty, no shift when it appears. */
 .chat-timeline-frame { position: relative; flex: 1 1 6rem; min-height: 6rem; display: flex; flex-direction: column; }
 .chat-timeline-frame > .chat-timeline { flex: 1; min-height: 0; }
-.chat-status { position: absolute; z-index: 1; top: var(--space-2); left: 50%; transform: translateX(-50%); display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: var(--space-2); width: max-content; max-width: calc(100% - 24px); padding: 6px var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--popover); box-shadow: var(--elevation-2); font-size: .875rem; }
+.chat-status { position: absolute; z-index: 2; top: var(--space-2); left: 50%; transform: translateX(-50%); display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: var(--space-2); width: max-content; max-width: calc(100% - 24px); padding: 6px var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--popover); box-shadow: var(--elevation-2); font-size: .875rem; }
 .chat-status:empty { display: none; }
 /* A status that only shows a spinner appears with it, after the loading delay. */
 .chat-status[data-loading] { animation: loading-reveal 0s linear var(--loading-delay) both; }
