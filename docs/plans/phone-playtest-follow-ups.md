@@ -223,30 +223,30 @@ Rules:
 
 ### Slice 7 · Continue to Join after verification (J2)
 
-- **Status:** in progress
+- **Status:** merged in #486
 - **Parity:** A8
-- **Merge:** after testing
+- **Merge:** on green
 
-Picked for a build from merged Plan PR https://github.com/folkstead/folkstead/pull/452 (8e71ee25700ca61934ab89ef47e9a7ca6ee45f87) on 2026-12-21.
+Verify a signup from an invitation on the same phone and arrive signed in at
+Join. Another device or browser asks for one sign-in first.
 
-**Outcome** Successful invitation signup returns to the pending invitation.
+Rules:
 
-**Changes for members** Verify on the same phone and arrive signed in at
-Join. Changing devices or losing the original session can require one sign-in.
-
-Require security review for this change. Check Better Auth’s auto sign-in and callback
-behavior against `apps/api/src/auth/auth.ts` before enabling it. Bind session
-creation to a fresh, single-use signup verification in the initiating browser
-and intended account. Preserve the validated local return path through
-resend. If the built-in switch cannot enforce this, scope continuation to
-that signup in the app. Never silently replace a different session or turn
-an old link, recovery or address change into a login. Refresh session state
-and recheck eligibility at Join. Verification grants no community access.
-
-**Verify** In API auth tests, `auth.journey.spec.tsx`, `first-community` and
-`username-sign-in`, exercise same-phone success, another device, link replay,
-expired proof, a stale tab, a different signed-in account, revoked invitation
-and changed guidelines. Recheck the full Slice 4–7 path together.
+- Better Auth’s `autoSignInAfterVerification` stays off. It signs in whichever
+  browser opens the link and replaces a different session.
+- Sign in only from the link that first verifies an account created from an
+  invitation, opened within an hour in the browser that created it. The proof
+  is single use.
+- A recovery, address-change or already used link never signs anyone in, and
+  neither does a signup for an address that already has an account.
+- A repeat signup from the same browser keeps the continuation only with the
+  same password and invitation.
+- The continuation never stores an invitation token in the clear. The return path
+  is sealed under the browser’s secret, and expired records are swept hourly.
+- Never replace a session. Signing in or out, or changing the password, ends
+  the continuation.
+- Return only to the invitation path the signup gave, held on the server.
+  Verification grants no community access, and Join checks eligibility again.
 
 ### Slice 8 · Walk through setup (S1)
 

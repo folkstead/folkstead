@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { Button, Field, InlineError, Notice, PageHeader, SectionHeading } from "@folkstead/ui/controls";
 import { api, ApiError, auth, browserPasskeys, flushSession, formText, jsonPost, useAction } from "#platform/web";
-import { signInStatusSchema } from "@folkstead/contracts/account";
+import { invitationReturn, signInStatusSchema } from "@folkstead/contracts/account";
 import { ageConfirmationError, ageConfirmationLabel, legalPages } from "@folkstead/contracts/legal";
 import { invitationEmailHint } from "#invitations/web";
 import { passkeyAuth } from "../passkey-client";
@@ -11,7 +11,7 @@ import { verifyEmailFragment } from "./sign-in-settings";
 
 type Mode = "signin" | "signup" | "recover" | "reset";
 
-export const invitationReturn = /^\/invitations\/[\w-]+$/;
+export { invitationReturn };
 
 const titles = {
   signin: "Your people are here.",
@@ -89,6 +89,11 @@ export function AuthPage({ mode, next, token, communityToken }: AuthPageProps) {
   async function sendVerification(email: string) {
     try {
       const result = await auth.sendVerificationEmail({ email, callbackURL });
+      // A tab left behind after the link signed this browser in moves on instead of reporting a failure.
+      if (result.error?.code === "EMAIL_ALREADY_VERIFIED") {
+        location.assign(firstStop ?? "/");
+        return false;
+      }
       if (result.error) throw new Error("Verification mail failed");
       return true;
     } catch {

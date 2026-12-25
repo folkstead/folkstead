@@ -1,4 +1,4 @@
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import { signup, verification, container, visit, interact, element, write, submit, button, mockApi } from "../journey-harness";
 
 it("starts a signed-out invitation at account creation and preserves the return on explicit sign-in", async () => {
@@ -178,4 +178,18 @@ it("claims no mail was sent until a resend succeeds", async () => {
   expect(failure()).toBe("");
   expect(container.textContent).toContain(inboxStep);
   expect(container.querySelector('[role="status"]')?.textContent).toContain("We sent another verification email.");
+});
+
+it("moves a tab left on the inbox step to its invitation once this browser is signed in", async () => {
+  const assign = vi.fn<(url: string) => void>();
+  signup.mockResolvedValue({ error: null });
+  verification.mockResolvedValue({ error: null });
+  await visit("/sign-up?next=%2Finvitations%2Finvited-recipient");
+  await signUpThroughForm("north@example.test");
+  // The link, opened in another tab, verified the address and signed this browser in.
+  verification.mockResolvedValue({ error: { code: "EMAIL_ALREADY_VERIFIED" } });
+  vi.stubGlobal("location", { ...window.location, assign });
+  await interact(() => button("Resend verification email")?.click());
+  expect(assign).toHaveBeenCalledWith("/invitations/invited-recipient");
+  expect(container.querySelector('[role="alert"]')).toBeNull();
 });
