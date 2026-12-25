@@ -394,11 +394,22 @@ test("Meetups screens hold their layout at desktop and phone widths", async ({ p
   const layout = await resolve(page, "Updates Layout");
   const base = `/c/${layout.slug}/meetups`;
 
-  await page.setViewportSize({ width: 1280, height: 800 });
-  await page.goto(base + "/new");
-  await expect(page.getByRole("heading", { name: "Propose a Meetup", exact: true })).toBeVisible();
-  // Suggested times load above these fields and push them down, so wait before comparing positions.
-  await expect(page.getByText("Pick a time. Nobody has shared usual times yet.", { exact: true })).toBeVisible();
+  // Late suggested times must not move the fields below them.
+  await page.route("**/suggested-times", async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 1_000));
+    await route.fallback();
+  });
+  for (const viewport of [{ width: 390, height: 800 }, { width: 1280, height: 800 }]) {
+    await page.setViewportSize(viewport);
+    await page.goto(base + "/new");
+    const field = page.getByLabel("Date", { exact: true });
+    await expect(field).toBeVisible();
+    const before = await field.boundingBox();
+    expect(before).not.toBeNull();
+    await expect(page.getByText("Pick a time. Nobody has shared usual times yet.", { exact: true })).toBeVisible();
+    expect((await field.boundingBox())?.y).toBe(before?.y);
+  }
+  await page.unroute("**/suggested-times");
   const date = await page.getByLabel("Date", { exact: true }).boundingBox();
   const starts = await page.getByLabel("Starts", { exact: true }).boundingBox();
   const duration = await page.getByRole("button", { name: "1 hr", exact: true }).boundingBox();

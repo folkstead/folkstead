@@ -53,6 +53,7 @@ test("Your Details starts blank and never follows a different account on the sam
 });
 
 test("two memberships use independent names and an unrelated account gets no community access", async ({ page, browser }) => {
+  test.setTimeout(90_000);
   const memberContext = await browser.newContext();
   const outsiderContext = await browser.newContext();
   try {

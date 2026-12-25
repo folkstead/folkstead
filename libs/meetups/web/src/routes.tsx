@@ -85,19 +85,23 @@ export function meetupRoutes(community: CommunityParent, messageAction?: OnDeman
     loader: async ({ context, deps, abortController }) => {
       const current = context.community;
       const pages = await areaPages(current, "meetups", meetupsPages);
-      if (!deps.idea) return { source: await pages.loadMeetupSource(current.id, deps.from, abortController.signal) };
+      const times = pages.loadSuggestedTimes(current.id, abortController.signal);
+      if (!deps.idea) {
+        const [source, suggestedTimes] = await Promise.all([pages.loadMeetupSource(current.id, deps.from, abortController.signal), times]);
+        return { source, suggestedTimes };
+      }
       const { loadIdea } = await ideaPages.load();
       const idea = await loadIdea(current.id, deps.idea, abortController.signal);
       if (idea.meetupId) redirect({ throw: true, to: "/c/$slug/meetups/$meetupId", params: { slug: current.slug, meetupId: idea.meetupId } });
       if (!idea.canConvert) notFound({ throw: true });
-      return { idea };
+      return { idea, suggestedTimes: await times };
     },
     component: function NewMeetup() {
       const { MeetupForm } = meetupsPages.loaded();
-      const { source, idea } = newMeetup.useLoaderData<OwnRouter<typeof newMeetup>>();
+      const { source, idea, suggestedTimes } = newMeetup.useLoaderData<OwnRouter<typeof newMeetup>>();
       const current = newMeetup.useRouteContext<OwnRouter<typeof newMeetup>>().community;
       return <MeetupForm key={current.id + ":" + (idea?.id ?? source?.id ?? "new")} community={current}
-        {...(source ? { source } : {})} {...(idea ? { idea } : {})} />;
+        {...(source ? { source } : {})} {...(idea ? { idea } : {})} suggestedTimes={suggestedTimes} />;
     },
   });
 

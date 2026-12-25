@@ -616,63 +616,36 @@ current owner’s link through pausing and returning.
 
 ### Slice 26 · Say what an unconfirmed copy did
 
-- **Status:** in progress
+- **Status:** merged in #495
 - **Merge:** on green
 
 Picked for a build by the user on 2026-12-24.
 
-Found in the review of [#489](https://github.com/folkstead/folkstead/pull/489), in **Start from your details**:
-
-- A lost response on the photo upload after the fields were copied says the
-  photo wasn’t copied, although it may have been.
-- When the recheck before a retry fails with a server answer, the message
-  says nothing else was shared, although the earlier copy is unconfirmed.
-
-**Outcome** A failure message claims only what is known.
-
-**Verify** Extend the unit tests and `details-copy`. Lose the upload response
-with and without copied fields, then fail the recheck.
+A failed copy in **Start from your details** now claims only what is known: a
+lost photo upload is unconfirmed, not failed, and a failed recheck before a
+retry never says nothing was shared.
 
 ### Slice 27 · Keep Meetup suggestion steps steady
 
-- **Status:** in progress
+- **Status:** merged in #495
 - **Merge:** on green
 
 Picked for a build by the user on 2026-12-24.
 
-Found in the review of [#487](https://github.com/folkstead/folkstead/pull/487), and the last item in [#482](https://github.com/folkstead/folkstead/pull/482):
-
-- Returning from the suggestion step while a refresh has the suggest button
-  disabled loses keyboard focus.
-- **The time doesn’t work** stays on after the member leaves Maybe and
-  returns to it.
-- On Propose a Meetup, suggested times load above the schedule fields and
-  push them down (37px in the empty state).
-
-**Outcome** Focus, the unsaved choice and the fields stay where a member
-expects them.
-
-**Verify** Add failing unit cases for focus and the toggle. Extend
-`home-meetup-updates` to compare the Date position before and after delayed
-suggested times, at 390px and desktop.
+- Coming back from the suggestion step while its button is disabled focuses
+  the page title.
+- **The time doesn’t work** resets once the member leaves Maybe.
+- Propose a Meetup reads suggested times with the route, so they never push
+  the fields down.
 
 ### Slice 28 · Give two long journeys more time
 
-- **Status:** in progress
+- **Status:** merged in #495
 - **Merge:** on green
 
 Picked for a build by the user on 2026-12-24.
 
-Found in [#488](https://github.com/folkstead/folkstead/pull/488), which left other journeys close to the default 45s budget.
-Its CI runs show two without a longer budget passing just under it:
-
-- `community-admin.spec.ts`, “owners manage community settings…”: 43.5s.
-- `isolation.spec.ts`, “two memberships use independent names…”: 44.7s.
-
-**Outcome** A slow runner does not fail either journey on time alone.
-
-**Verify** Raise only their budgets, as other long journeys do. Both specs
-pass with no step or assertion changed.
+The community settings and two memberships journeys have a 90-second budget.
 
 ## Considered and set aside
 

@@ -149,22 +149,50 @@ test("a lost response or a changed photo is reported, never copied twice or unse
     await expect(page.getByRole("heading", { name: "Start from your details" })).toBeVisible();
     const path = new URL(page.url()).pathname;
 
+    const nothingHere = page.getByText("Nothing from your details is here yet.");
+    await expect(nothingHere).toBeVisible();
+    const alert = page.getByRole("alert");
+    const failRecheck = () => page.route("**/profile-defaults", (route) =>
+      route.request().method() === "GET" ? route.fulfill({ status: 500, json: {} }) : route.fallback(), { times: 1 });
+
+    // A lost photo upload with no fields to copy, then a failed recheck: neither says what was saved.
+    const fields = ["About Me", "Interests", "Birthday"].map((label) => page.getByRole("checkbox", { name: label, exact: true }));
+    for (const field of fields) await field.uncheck();
+    await page.route("**/members/me/photo?*", (route) => route.abort(), { times: 1 });
+    await page.getByRole("button", { name: "Copy selected details" }).click();
+    await expect(alert).toContainText("We couldn’t confirm the copy.");
+    await failRecheck();
+    await page.getByRole("button", { name: "Try again" }).click();
+    await expect(alert).toContainText("We couldn’t confirm the copy.");
+    await expect(alert).not.toContainText("nothing else was shared");
+    for (const field of fields) await field.check();
+
     // The fields are saved, but the answer never arrives.
+    // No use count: the recheck before this retry passes through the same route.
     await page.route("**/profile-defaults", async (route) => {
       if (route.request().method() !== "POST") return route.fallback();
       await route.fetch();
       await route.abort();
-    }, { times: 1 });
-    const nothingHere = page.getByText("Nothing from your details is here yet.");
-    await expect(nothingHere).toBeVisible();
-    await page.getByRole("button", { name: "Copy selected details" }).click();
+    });
+    await page.getByRole("button", { name: "Try again" }).click();
     await expect(page.getByRole("alert")).toContainText("We couldn’t confirm the copy.");
     // The answer was lost, so the page cannot say what is there.
     await expect(nothingHere).toHaveCount(0);
+    await page.unroute("**/profile-defaults");
     await page.getByRole("button", { name: "Try again" }).click();
     await expect(page.getByRole("alert")).toContainText("Already on your profile: About Me, Interests, and Birthday.");
     await expect(page.getByRole("alert")).toContainText("in Edit Profile.");
     await expect(page.getByRole("alert")).not.toContainText("The owner changed");
+
+    // The same with the fields already copied.
+    await page.route("**/members/me/photo?*", (route) => route.abort(), { times: 1 });
+    await page.getByRole("button", { name: "Try again" }).click();
+    await expect(alert).toContainText("We couldn’t confirm your photo.");
+    await expect(alert).not.toContainText("wasn’t");
+    await failRecheck();
+    await page.getByRole("button", { name: "Try again" }).click();
+    await expect(alert).toContainText("We couldn’t confirm the copy.");
+    await expect(alert).not.toContainText("wasn’t");
 
     const replace = async (revision: number) => expect((await page.request.put(
       `/api/account/photo?x=0&y=0&size=1&preference=community&expectedRevision=${revision}`,

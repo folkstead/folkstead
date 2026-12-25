@@ -178,6 +178,8 @@ export function StartFromDetailsPage({ community, initial }: { community: Commun
     setProblem("");
     void action.run(async (isCurrent) => {
       let saved = copied;
+      // The request a failure belongs to: only it says what a failure can claim.
+      let step: "check" | "fields" | "photo" = "check";
       try {
         if (attempted) {
           const latest = await loadDestination(community.id);
@@ -186,6 +188,7 @@ export function StartFromDetailsPage({ community, initial }: { community: Commun
           if (rows.some((row) => latest.filled.includes(row.field.id)) || (picture && latest.photoVersion)) return reconcile(latest);
         }
         if (included.length) {
+          step = "fields";
           await apiAction(defaultsPath(community.id), jsonPost({
             expectedRevision: revision,
             entries: included.map((row) => ({ fieldId: row.field.id, value: row.value, shared: row.shared })),
@@ -195,7 +198,10 @@ export function StartFromDetailsPage({ community, initial }: { community: Commun
           setCopied(true);
           setRows([]);
         }
-        if (picture?.use && !await copyPhoto(picture)) return await reviewPhotoAgain(saved, isCurrent);
+        if (picture?.use) {
+          step = "photo";
+          if (!await copyPhoto(picture)) return await reviewPhotoAgain(saved, isCurrent);
+        }
         if (!isCurrent()) return;
         notify("Details copied.");
         await proceed();
@@ -215,10 +221,12 @@ export function StartFromDetailsPage({ community, initial }: { community: Commun
           return;
         }
         setAttempted(true);
-        if (saved) {
-          setProblem("Your details were copied, but your photo wasn’t. Try again.");
-        } else if (error instanceof ApiError && error.status <= 500) {
-          // A gateway error (above 500) would say nothing about whether the copy was saved.
+        // A lost or gateway answer (above 500) says nothing about what was saved, and neither does a failed recheck.
+        const refused = step !== "check" && error instanceof ApiError && error.status <= 500;
+        if (step === "photo" && saved) {
+          setProblem(refused ? "Your details were copied, but your photo wasn’t. Try again."
+            : "Your details were copied. We couldn’t confirm your photo. Try again.");
+        } else if (refused) {
           setProblem("We couldn’t copy your details. You’re already in. Your choices are here and nothing else was shared.");
         } else {
           setProblem(unconfirmed);

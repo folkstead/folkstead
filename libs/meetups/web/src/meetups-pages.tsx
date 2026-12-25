@@ -26,6 +26,8 @@ export async function loadMeetups(communityId: string, view: MeetupView, signal:
   return { page, ballots };
 }
 
+export { loadSuggestedTimes } from "#usual-times/web";
+
 /** The completed Meetup that "Plan again" starts from, or nothing for a new Meetup. */
 export async function loadMeetupSource(communityId: string, from: string | undefined, signal: AbortSignal) {
   if (!from) return undefined;
