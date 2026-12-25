@@ -3,13 +3,13 @@ import type { ReactNode } from "react";
 import type { DirectConversation, DirectLastMessage } from "#direct-messages/contracts";
 import type { Community } from "@folkstead/contracts/community";
 import { hasFeature } from "@folkstead/contracts/features";
-import { Avatar, UnreadCount } from "@folkstead/ui/controls";
+import { Avatar, Button, InlineError, UnreadCount } from "@folkstead/ui/controls";
 import { Icon } from "@folkstead/ui/icons";
 import { formatFullTime, formatNearPosted, localZone, memberPhoto, useNow } from "#platform/web";
 import type { ChatFeed } from "@folkstead/contracts/chat";
 import { clientLink, conversationUrl, feedUrl, messagesUrl, newMessageUrl } from "./chat-links";
 import { useFeedUnread } from "./chat-nav-unread";
-import { useDirectInbox } from "./direct-inbox";
+import { retryDirectInbox, useDirectInbox } from "./direct-inbox";
 import { photoGone } from "./thread-messages";
 
 /** The rail entry that is current: a shared feed, the conversation list, or one conversation. */
@@ -73,6 +73,15 @@ export function ConversationLink({ community, conversation, current, navigate }:
   </a>;
 }
 
+/** The conversations could not be loaded, with a retry. Phones show it on the Messages page and wider screens in the rail. */
+export function InboxError({ communityId }: { communityId: string }) {
+  const { retrying = false } = useDirectInbox(communityId);
+  return <div className="row">
+    <InlineError>We couldn’t load your direct messages.</InlineError>
+    <Button variant="secondary" pending={retrying} aria-disabled={retrying} onClick={() => { if (!retrying) retryDirectInbox(communityId); }}>Try again</Button>
+  </div>;
+}
+
 /** Whether the member can start a conversation: Direct Messages is on and its list has loaded. */
 export function useCanMessage(community: Community) {
   const { status } = useDirectInbox(community.id);
@@ -90,7 +99,7 @@ export function NewMessageLink({ community, navigate }: { community: Community; 
 /**
  * The Chat feed list: the shared feeds that are on, then direct messages. Phones show it as tabs in the band under the
  * place bar, with a shorter name for Community Chat. Direct messages show only while that feature is on and once their
- * list has loaded, as a group of conversations on desktop and as one Messages tab on phones.
+ * list has loaded or failed to, as a group of conversations on desktop and as one Messages tab on phones.
  */
 export function ChatRail({ community, active, navigate }: {
   community: Community;
@@ -115,7 +124,7 @@ export function ChatRail({ community, active, navigate }: {
     <p className="chat-community-name">{community.name}</p>
     {feedLink("community", <>Community<span className="chat-feed-rest"> Chat</span></>)}
     {hasFeature(community, "announcements") && feedLink("announcements", "Announcements")}
-    {hasFeature(community, "direct-messages") && inbox.status === "ready" && <>
+    {hasFeature(community, "direct-messages") && (inbox.status === "ready" || inbox.status === "error") && <>
       <a className="chat-messages-tab" href={messagesUrl(community.slug)} onClick={link} aria-label={"Direct Messages" + (unread > 0 ? ", " + unread + " unread" : "")} aria-current={active === "messages" || open ? "page" : undefined}>
         <span className="chat-feed-name">Messages</span>{unread > 0 && <UnreadCount>{shownCount(unread)}</UnreadCount>}
       </a>
@@ -123,7 +132,8 @@ export function ChatRail({ community, active, navigate }: {
         <p className="chat-community-name" id={headingId}>Direct Messages</p>
         {inbox.items.map((conversation) => <ConversationLink key={conversation.id} community={community} conversation={conversation}
           current={conversation.id === open} navigate={navigate} />)}
-        {inbox.items.length === 0 && <p className="hint chat-dm-note">No conversations yet.</p>}
+        {inbox.status === "error" && <div className="chat-dm-note"><InboxError communityId={community.id} /></div>}
+        {inbox.status === "ready" && inbox.items.length === 0 && <p className="hint chat-dm-note">No conversations yet.</p>}
       </div>
     </>}
   </nav>;

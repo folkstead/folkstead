@@ -270,10 +270,25 @@ describe("the Chat rail and conversation list", () => {
     let attempts = 0;
     mockApi({ ["GET " + base + "?limit=50"]: () => ++attempts === 1 ? new Response(null, { status: 500 }) : Response.json({ items: listed, nextCursor: null }) });
     await visit("/c/sunday-table/chat/messages");
-    expect(alerts()).toEqual(["We couldn’t load your direct messages."]);
-    await interact(() => requiredButton("Try again").click());
+    expect(container.querySelector(".chat-dm-list [role=alert]")?.textContent).toBe("We couldn’t load your direct messages.");
+    await interact(() => container.querySelector<HTMLButtonElement>(".chat-dm-list button")?.click());
     expect(alerts()).toEqual([]);
     expect(container.querySelectorAll(".chat-dm-list a")).toHaveLength(2);
+  });
+
+  it("offers the retry in the rail beside Community Chat, and the way to it on phones", async () => {
+    let attempts = 0;
+    mockApi({ ["GET " + base + "?limit=50"]: () => ++attempts === 1 ? new Response(null, { status: 500 }) : Response.json({ items: listed, nextCursor: null }),
+      "GET /api/communities/635e6d96-edfa-417a-976d-5e7df718e19f/chat/community/messages": page([]),
+      "GET /api/communities/635e6d96-edfa-417a-976d-5e7df718e19f/chat/community/pins": { items: [], nextCursor: null, changeCursor: 0 } });
+    await visit("/c/sunday-table/chat");
+    // Phones hide the group and show the tab, which opens the page with the retry.
+    expect(rail()?.querySelector(".chat-messages-tab")?.getAttribute("href")).toBe("/c/sunday-table/chat/messages");
+    expect(rail()?.querySelector(".chat-dm-group [role=alert]")?.textContent).toBe("We couldn’t load your direct messages.");
+    expect(rail()?.textContent).not.toContain("No conversations yet.");
+    await interact(() => requiredButton("Try again").click());
+    expect(alerts()).toEqual([]);
+    expect(rail()?.querySelectorAll(".chat-dm-group a")).toHaveLength(2);
   });
 
   describe("while a request for the list hangs", () => {
@@ -295,20 +310,22 @@ describe("the Chat rail and conversation list", () => {
       return { hanging, asked: () => calls.filter((call) => call.path === base + part).length };
     }
 
-    it.each([{ screen: "a phone", phone: true }, { screen: "a wide screen", phone: false }])("offers the retry on $screen, and shows that it is trying again", async ({ phone }) => {
-      vi.stubGlobal("matchMedia", (query: string) => ({ matches: phone && query.includes("max-width"), media: query, addEventListener() {}, removeEventListener() {} }));
+    it.each([{ place: "the page, as phones show it", within: ".chat-dm-list" }, { place: "the rail, as wide screens show it", within: ".chat-dm-group" }])("offers the retry in $place, and shows that it is trying again", async ({ within }) => {
       await openHanging(2);
+      const retry = () => container.querySelector<HTMLButtonElement>(within + " button");
+      const error = () => container.querySelector(within + " [role=alert]")?.textContent;
       expect(container.querySelector(".chat-dm-list")?.getAttribute("aria-busy")).toBe("true");
       await pass(deadline);
-      expect(alerts()).toEqual(["We couldn’t load your direct messages."]);
-      requiredButton("Try again").focus();
-      await interact(() => requiredButton("Try again").click());
-      expect(requiredButton("Try again").getAttribute("aria-busy")).toBe("true");
+      expect(error()).toBe("We couldn’t load your direct messages.");
+      expect(retry()?.textContent).toBe("Try again");
+      retry()?.focus();
+      await interact(() => retry()?.click());
+      expect(retry()?.getAttribute("aria-busy")).toBe("true");
       await pass(deadline);
-      expect(alerts()).toEqual(["We couldn’t load your direct messages."]);
-      expect(requiredButton("Try again").getAttribute("aria-busy")).toBeNull();
-      expect(document.activeElement).toBe(requiredButton("Try again"));
-      await interact(() => requiredButton("Try again").click());
+      expect(error()).toBe("We couldn’t load your direct messages.");
+      expect(retry()?.getAttribute("aria-busy")).toBeNull();
+      expect(document.activeElement).toBe(retry());
+      await interact(() => retry()?.click());
       expect(alerts()).toEqual([]);
       expect(rows()).toBe(2);
       expect(rail()?.querySelector(".chat-messages-tab")?.getAttribute("aria-label")).toBe("Direct Messages, 3 unread");
@@ -320,7 +337,7 @@ describe("the Chat rail and conversation list", () => {
       await pass(deadline);
       // The focus asked for this second try.
       expect(asked()).toBe(2);
-      expect(alerts()).toEqual(["We couldn’t load your direct messages."]);
+      expect(alerts()).toContain("We couldn’t load your direct messages.");
       hanging.count = 1;
       await interact(() => requiredButton("Try again").click());
       await interact(() => requiredButton("Try again").click());

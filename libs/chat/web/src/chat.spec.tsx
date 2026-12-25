@@ -4154,6 +4154,29 @@ describe("a conversation that falls far behind", () => {
       expect(draft()).toBe("On my way");
     });
 
+    // The error floats over the top of the timeline, where it can cover the load button.
+    it.each([
+      { name: "Load earlier messages", part: "beforeSequence=", failed: earlierFailed, open: () => openWithEarlier(), after: run(6, 25) },
+      { name: "Load earlier announcements", part: "beforeSequence=", failed: earlierFailed, open: () => openWithEarlier("announcements"), after: run(6, 25).reverse() },
+      { name: "Load newer announcements", part: "afterSequence=", failed: newerFailed, open: openWithGap, after: run(1, 13).reverse() },
+      { name: "Jump to bottom", part: "afterSequence=", failed: newerFailed, open: openUnread, after: run(1, 40) },
+      { name: "Jump to newest", part: "afterSequence=", failed: newerFailed, open: openWithGap, after: run(1, 25).reverse() },
+    ])("repeats $name from its error, as often as it takes", async ({ name, part, failed, open, after }) => {
+      const thread = await open();
+      thread.hold(part);
+      thread.fail(part);
+      await press(name);
+      await pass(deadline);
+      expect(status()).toContain(failed);
+      expect(status()).not.toContain("Retry catch-up");
+      await press("Try again");
+      expect(status()).toContain(failed);
+      await press("Try again");
+      expect(listed()).toEqual(after);
+      expect(status()).toBe("");
+      if (name.startsWith("Jump")) expect(name === "Jump to newest" ? top : atBottom()).toBe(0);
+    });
+
     it("waits for a slow page that still comes", async () => {
       const thread = await openWithEarlier();
       const release = thread.hold("beforeSequence=");

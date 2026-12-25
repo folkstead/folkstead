@@ -24,8 +24,6 @@ export type ThreadSyncLinks = {
 };
 
 const catchupFailed = "We couldn’t catch up. Try again.";
-const olderFailed = "We couldn’t load earlier messages. Try again.";
-const newerFailed = "We couldn’t load newer messages. Try again.";
 
 /**
  * The messages of one thread and how they stay current: the newest version of each message, the change cursor, older and
@@ -46,8 +44,11 @@ export function useThreadSync({ source, initial, contextMessageId, links }: {
   const [hasNewer, setHasNewer] = useState(initial.hasNewer);
   const [cursor, setCursor] = useState(initial.changeCursor);
   const [catchupError, setCatchupError] = useState("");
-  /** From loading earlier or newer messages. It is kept apart, so that taking it away never hides that catch-up failed. */
-  const [loadError, setLoadError] = useState("");
+  /**
+   * The load that failed: earlier messages, the next newer page, or everything through the newest. It is kept apart from
+   * catch-up's error, so that taking it away never hides that catch-up failed.
+   */
+  const [loadFailed, setLoadFailed] = useState<"older" | "newer" | "newest">();
   const [pinRefresh, setPinRefresh] = useState(0);
   const mounted = useRef(true);
   const catching = useRef(false);
@@ -222,7 +223,7 @@ export function useThreadSync({ source, initial, contextMessageId, links }: {
     }
     catching.current = true;
     // This try can hang or fail as well, so its own error and the retry stay in sight until it brings something.
-    setLoadError("");
+    setLoadFailed(undefined);
     let after = cursorRef.current;
     let through: number | undefined;
     try {
@@ -255,7 +256,7 @@ export function useThreadSync({ source, initial, contextMessageId, links }: {
       } while (mounted.current);
     } catch (error) {
       if (mounted.current && !wasCancelled(error)) {
-        setLoadError("");
+        setLoadFailed(undefined);
         setCatchupError(catchupFailed);
       }
     } finally {
@@ -271,7 +272,6 @@ export function useThreadSync({ source, initial, contextMessageId, links }: {
   /** The member asks again. A try that is already under way can be hung as well, so a new one takes its place. */
   function retryCatchUp() {
     setCatchupError("");
-    setLoadError("");
     asking.cancel();
     void catchUp();
   }
@@ -314,7 +314,7 @@ export function useThreadSync({ source, initial, contextMessageId, links }: {
     // The reader keeps their place instead of following new messages.
     links.current?.followLatest(false);
     setOlderPending(true);
-    setLoadError("");
+    setLoadFailed(undefined);
     try {
       const page = await askToLoad(base + "/messages?" + new URLSearchParams({ beforeSequence: String(first.sequence) }).toString(), source.parse.page);
       if (!mounted.current || window !== windows.current) return;
@@ -322,7 +322,7 @@ export function useThreadSync({ source, initial, contextMessageId, links }: {
       setHasOlder(page.hasOlder);
     } catch (error) {
       // A window replaced meanwhile has its own beginning, which nobody has asked to go past.
-      if (mounted.current && window === windows.current && !wasCancelled(error)) setLoadError(olderFailed);
+      if (mounted.current && window === windows.current && !wasCancelled(error)) setLoadFailed("older");
     } finally {
       if (mounted.current) setOlderPending(false);
     }
@@ -334,7 +334,7 @@ export function useThreadSync({ source, initial, contextMessageId, links }: {
       links.current?.followLatest(false);
       setNewerPending(true);
     }
-    setLoadError("");
+    setLoadFailed(undefined);
     try {
       while (hasNewerRef.current && mounted.current) {
         const window = windows.current;
@@ -354,14 +354,14 @@ export function useThreadSync({ source, initial, contextMessageId, links }: {
       }
     } catch (error) {
       // Another request can have reached the newest message while this one hung.
-      if (mounted.current && hasNewerRef.current && !wasCancelled(error)) setLoadError(newerFailed);
+      if (mounted.current && hasNewerRef.current && !wasCancelled(error)) setLoadFailed(pages === "one" ? "newer" : "newest");
     } finally {
       if (mounted.current) setNewerPending(false);
     }
   }
 
   return {
-    messages, hasOlder, hasNewer, olderPending, newerPending, cursor, catchupError: loadError || catchupError, pinRefresh,
+    messages, hasOlder, hasNewer, olderPending, newerPending, cursor, catchupError, loadFailed, pinRefresh,
     /** False once the thread unmounts or changes base. */
     mounted,
     /** Aborted on unmount and when the connection comes back online. */
