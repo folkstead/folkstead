@@ -565,7 +565,10 @@ Rules:
 
 ### Slice 18: Demo Login
 
-- **Status:** proposed
+- **Status:** authorized on Dec 24, 2026
+- **Merge:** after testing
+
+Picked for a build by the user on Dec 24, 2026.
 
 Add a **Demo Login** button to the signed-out experience, similar to Medspread’s. It opens the
 [development demo](https://dev.folkstead.app/dev/demo) with sample communities and demo accounts already loaded. Visitors can explore without
@@ -576,7 +579,10 @@ open a populated community, and the original site's session stays unchanged.
 
 ### Slice 19: Photos in direct conversations
 
-- **Status:** proposed
+- **Status:** authorized on Dec 24, 2026
+- **Merge:** after testing
+
+Picked for a build by the user on Dec 24, 2026.
 
 In [#403](https://github.com/folkstead/folkstead/pull/403), direct conversations showed initials even for members with a community photo.
 The conversation response lacked the photo version. Use the sender's photo for the current community when available.
@@ -586,7 +592,10 @@ only the current community's photo or the correct initials.
 
 ### Slice 20: Editing a Meetup with an unsupported time zone
 
-- **Status:** proposed
+- **Status:** authorized on Dec 24, 2026
+- **Merge:** after testing
+
+Picked for a build by the user on Dec 24, 2026.
 
 Investigate a possible failure reported in [#415](https://github.com/folkstead/folkstead/pull/415). A browser that cannot interpret the saved
 time zone may fail to open the editor. Reproduce the problem before changing how the editor handles the zone.
@@ -596,7 +605,10 @@ the scheduled instant and zone, and any required time correction is explained be
 
 ### Slice 21: Refreshing a link to a Chat post
 
-- **Status:** proposed
+- **Status:** authorized on Dec 24, 2026
+- **Merge:** after testing
+
+Picked for a build by the user on Dec 24, 2026.
 
 Review of [#417](https://github.com/folkstead/folkstead/pull/417) found that “a refresh of a linked view offers newer or earlier posts again”.
 This also happened before the redesign. Loading again could return no posts. Keep the reader at the linked post and offer paging only where
@@ -607,7 +619,10 @@ Then add a new post and confirm it remains reachable.
 
 ### Slice 22: Keep Chat confirmations clear of the composer
 
-- **Status:** proposed
+- **Status:** authorized on Dec 24, 2026
+- **Merge:** after testing
+
+Picked for a build by the user on Dec 24, 2026.
 
 Phone checks during [#402](https://github.com/folkstead/folkstead/pull/402) and [#403](https://github.com/folkstead/folkstead/pull/403) found
 that a transient confirmation can cover the draft and the edge of Send at 320px. Place the confirmation where it leaves both controls visible.
