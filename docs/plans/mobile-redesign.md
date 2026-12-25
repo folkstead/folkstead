@@ -674,7 +674,10 @@ Rules:
 
 ### Slice 26: Message lists that stay stuck on a hung request
 
-- **Status:** proposed
+- **Status:** authorized on Dec 25, 2026
+- **Merge:** after testing
+
+Picked for a build by the user on Dec 25, 2026.
 
 Found while building Slice 25 in [#511](https://github.com/folkstead/folkstead/pull/511), and there before it. Read in the code, not reproduced. Two
 more places in Chat wait forever for a request that neither answers nor fails:
@@ -693,7 +696,10 @@ pressed again and loads the messages. The draft and reading position hold.
 
 ### Slice 27: A message that hangs while sending
 
-- **Status:** proposed
+- **Status:** authorized on Dec 25, 2026
+- **Merge:** after testing
+
+Picked for a build by the user on Dec 25, 2026.
 
 Found while building Slice 25 in [#511](https://github.com/folkstead/folkstead/pull/511), and there before it. Read in the code, not reproduced. When
 a send or a photo upload neither answers nor fails, the message keeps showing "Sending message". The member cannot retry or discard it, or send
