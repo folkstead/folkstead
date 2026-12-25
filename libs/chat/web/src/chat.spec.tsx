@@ -2267,6 +2267,43 @@ describe("announcements", () => {
       expect(controls()).toEqual([]);
     });
 
+    it("believes a page that stops short when it says nothing more exists", async () => {
+      const chat = (sequence: number, extra: Partial<ChatMessage> = {}) => post(sequence, { feed: "community", ...extra });
+      const attendance = (sequence: number) => chat(sequence, { notice: { kind: "meetup-attendance", meetup: { id: meetup.id, title: meetup.title }, attendanceShared: true } });
+      const between = Array.from({ length: 48 }, (_, index) => chat(index + 3));
+      const linked = (items: ChatMessage[], more: boolean, changeCursor: number) => act(() => Promise.resolve(root.render(
+        <ChatPageView community={community} feed="community" contextMessageId={chat(26).id}
+          initial={{ ...initial, items, hasOlder: more, hasNewer: more, changeCursor, readSequence: 51, firstUnreadSequence: null, unreadCount: 0 }} />)));
+      await linked([attendance(2), ...between, attendance(51)], true, 7);
+      await scrollTo(timeline().scrollHeight - 400);
+      expect(controls()).toEqual(["Load earlier messages"]);
+      expect(jump()).not.toBeNull();
+      await linked(between, false, 8);
+      await settle();
+      expect(controls()).toEqual([]);
+      expect(jump()).toBeNull();
+    });
+
+    it.each([
+      { reach: "reaches the loaded end", to: 5 },
+      { reach: "stops short of it", to: 4 },
+    ])("keeps newer posts to load when a stale page that $reach says there are none", async ({ to }) => {
+      const wakeup = captureWakeups();
+      serve((url) => url.includes("afterSequence=5") ? pageOf(through(6, 8)) : url.includes("/changes") ? changesUpTo(8) : undefined);
+      const linked = (end: number, hasNewer: boolean) => show({ items: through(3, end), readSequence: 8, hasNewer, changeCursor: 7 }, { message: post(4).id });
+      await linked(5, true);
+      // Catch-up leaves post 8 out, since posts before it are not loaded.
+      await interact(wakeup);
+      await settle();
+      expect(board()[0]).toBe("Notice 5");
+      await linked(to, false);
+      await settle();
+      expect(controls()).toEqual(["Load newer announcements"]);
+      await press("Load newer announcements");
+      expect(board()[0]).toBe("Notice 8");
+      expect(controls()).toEqual([]);
+    });
+
     it("shows no jump button for newer messages after a Community Chat link has reached the newest one", async () => {
       const chat = (sequence: number) => post(sequence, { feed: "community" });
       serve((url) => url.includes("afterSequence=5") ? pageOf([chat(6), chat(7)]) : url.includes("beforeSequence=3") ? pageOf([chat(1), chat(2)]) : undefined);
