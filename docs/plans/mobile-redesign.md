@@ -1,8 +1,8 @@
 # Mobile redesign
 
-**Status:** active
+**Status:** complete
 
-Slices 1–22 shipped. Slices 23 and 24 are proposals for review.
+Slices 1–24 shipped.
 
 Proposed on Dec 19, 2026, from a design study the user approved that day over three rounds. The mockups linked from the slices come from that study.
 
@@ -95,6 +95,7 @@ The user confirmed all of these on Dec 19, 2026.
   Supply community summaries through `AreaSource.overview` using the queries behind the lists. [#416](https://github.com/folkstead/folkstead/pull/416)
 - Keep ballot choices, errors and retries together with one save tray. Count only choices the save will send. Give each series link its full
   date and show cancellation ahead of a saved reply. Keep full dates in reviews. [#423](https://github.com/folkstead/folkstead/pull/423)
+- A screen that uses a zone sent by the server must work when the browser does not know it. [#507](https://github.com/folkstead/folkstead/pull/507)
 
 **Conversations and profiles**
 
@@ -627,37 +628,31 @@ Rules:
 
 ### Slice 23: Community pages when the browser lacks the time zone
 
-- **Status:** authorized on Dec 25, 2026
-- **Merge:** after testing
+- **Status:** merged in #507
+- **Merge:** on green
 
-Picked for a build by the user on Dec 25, 2026.
+A browser that lacks a saved time zone can use community pages, Meet Again, new meetups and ballots, time suggestions and the daily roundup.
 
-Found while building Slice 20 in [#498](https://github.com/folkstead/folkstead/pull/498). When the browser does not know the community's own time
-zone, every community page shows "We couldn’t load this page." `useCommunityActivity` builds an `Intl.DateTimeFormat` with the zone, which throws.
-Two more forms fail for a Meetup's unknown planning zone: Meet Again on a finished Meetup (`nextMeetupTime`), and Suggest Another Time
-(`plannedTime`). All three were reproduced with the zone removed from the browser.
+Rules:
 
-Keep each page usable. Show times in a zone the browser knows and name that zone, and explain any correction a form needs.
-
-**Verify** With the community's zone and then only the Meetup's zone unknown, open Home, a Meetup, Meet Again, and Suggest Another Time at 320px.
-Each opens, labels its times correctly, and keeps the saved zone. Known zones behave as before.
+- Never format or compute with a zone from the server without first checking that the browser knows it. Show the device's zone and name it, or ask for
+  another; never guess a saved value.
 
 ### Slice 24: Messages skipped when a conversation refreshes far behind
 
-- **Status:** authorized on Dec 25, 2026
-- **Merge:** after testing
+- **Status:** merged in #506
+- **Merge:** on green
 
-Picked for a build by the user on Dec 25, 2026.
+A conversation tracks where its loaded messages end without a gap. Refreshes, catch-up, sends, resets, and late pages never join messages across a
+hole. Community Chat and direct conversations fill what they missed through catch-up. Announcements still offer it.
 
-Found while building Slice 21 in [#501](https://github.com/folkstead/folkstead/pull/501), and confirmed for Community Chat in a component test.
-With messages 1 to 3 loaded, a refreshed page of 10 to 12 joins straight onto them. Catch-up then ignores 4 to 9, because they are older than
-the newest message shown, and nothing offers to load them. Reopening the conversation should show them. Only Announcements notices such a gap. Direct
-conversations share this code (`use-thread-sync.ts`) but were not tried.
+Rules:
 
-Close the gap in Community Chat and direct conversations, or offer the missing messages, without moving the reader.
-
-**Verify** Leave each kind of conversation open while more than two pages of messages arrive, then refresh it. No message is skipped without a way
-to load it, and the reading position holds.
+- Join a page to a loaded thread only when it meets the window. Record the new end in `windowEnd`, never from the last message shown, which can be the
+  member's own.
+- Change `hasNewer` only through `noteNewer`, after setting `windowEnd` and the cursor and before changing the messages. Close it only from a page at
+  least as recent as the change cursor, because catch-up holds back new messages while it is set.
+- Follow the bottom only when `hasNewer` is false. The end of a short window is a reading position.
 
 ## Considered and set aside
 
