@@ -408,45 +408,25 @@ Rules:
 
 ### Slice 16 · Suggest another time privately (M5)
 
-- **Status:** in progress
+- **Status:** merged in #487
 - **Depends on:** Slice 13
 - **Parity:** M7, M8
-- **Merge:** after testing
+- **Merge:** on green
 
-Picked for a build by the user on 2026-12-20.
+Members can privately suggest another date and start, with or without a
+reply, and the organizer can open the edit form with it.
 
-Mockup: [Suggest another Meetup time at 390px and 320px](mockups/phone-playtest-follow-ups/16.html)
+Rules:
 
-The user approved this study on Dec 20, 2026.
-
-**Outcome** A member can volunteer a named alternative without linking
-it to an answer. The organizer reviews its fit before changing the time.
-
-**Changes for members** Offer **Suggest another time** for “The time doesn’t
-work” after No or Maybe. Make the identical action available independently
-of any reply, including Yes or no answer. Explain before explicit submission
-that the organizer will see the sender’s name, date and start. Warn that
-in a small group reply and reason totals may help them guess the sender’s
-answer. **Change the time** opens Slice 13’s form prefilled with the proposal
-and its live count. Find a Time remains the organizer’s vote.
-
-Keep suggestions separate from RSVP writes, lists and reason totals.
-Maybe gets no stored decline reason. Never infer consent from a reply.
-Store one replaceable, withdrawable suggestion per member and current Meetup
-revision. Give the organizer only the volunteered suggestion, with no answer,
-reason, origin or reply-linked timing. Changing a reply cannot change the
-suggestion. Expire it on rescheduling, cancellation or lost access. Keep it
-out of broadcasts and check membership and organizer authority on every read.
-Use the visibility check from private Meetup feedback. A block in either
-direction prevents sending or editing and hides prior suggestions from the
-organizer. Keep withdrawal possible. Sharing a name on a No reply neither grants nor requires consent to a suggestion.
-
-**Verify** Extend `meetup-decline-reasons`, `meetup-reply` and
-`attendance-privacy`. Compare only the organizer’s suggestion fields for
-identical suggestions across answer states. Declining alone sends none.
-Check the small-group warning, both block directions before and after sending,
-withdrawal, stale submissions, a non-organizing owner, feature switches and
-prefill without saving. Retest carry-over of eligible Yes replies.
+- Keep suggestions apart from replies, lists, reason totals and broadcasts.
+  Never infer one, or consent to one, from a reply or a shared No name.
+- Show only the organizer the sender’s name and start. Say so before
+  sending, and warn that small-group totals can reveal an answer.
+- Keep one replaceable, withdrawable suggestion per member and Meetup
+  revision. Expire it on rescheduling, cancellation or lost access.
+- A block in either direction stops sending and hides suggestions from the
+  organizer. Withdrawal stays possible.
+- Filling the edit form from a suggestion saves nothing.
 
 ### Slice 17 · Tap a Chat bubble for actions (H1)
 

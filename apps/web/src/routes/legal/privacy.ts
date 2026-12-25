@@ -68,6 +68,19 @@ reports.
   We store your choice with your reply. Totals of decline reasons are shown
   separately, but in a small group the organizer may be able to guess your
   reason.
+- **Time suggestions.** If you suggest another time for a Meetup, we store the
+  date and start time you suggest. Besides you, only the Meetup's organizer
+  can see it, with your community display name. Being an owner or admin gives
+  no access to it. It is separate from your reply, and sending another
+  replaces it. You can edit or withdraw it before the Meetup starts, unless
+  the Meetup is cancelled. It is deleted if the Meetup is cancelled, if its
+  time, time zone, length, attendance mode, location or meeting link changes,
+  or if you or the organizer are suspended, leave, are removed or delete your
+  account. A block between you and the organizer hides it and stops you
+  sending or editing one, though you can still withdraw it. It can show again
+  if the block is lifted before the Meetup starts. Once the Meetup starts it
+  is no longer shown, but stays stored. In a small group, the organizer may be
+  able to compare it with replies and reason totals to guess your answer.
 - **Profile Dates.** Saving a milestone date is optional, and it is private by
   default. You choose whether to share it and, separately, whether to allow
   milestone celebrations. A celebration can let other members work out the
