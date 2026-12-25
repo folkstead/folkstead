@@ -627,7 +627,10 @@ Rules:
 
 ### Slice 23: Community pages when the browser lacks the time zone
 
-- **Status:** proposed
+- **Status:** authorized on Dec 25, 2026
+- **Merge:** after testing
+
+Picked for a build by the user on Dec 25, 2026.
 
 Found while building Slice 20 in [#498](https://github.com/folkstead/folkstead/pull/498). When the browser does not know the community's own time
 zone, every community page shows "We couldn’t load this page." `useCommunityActivity` builds an `Intl.DateTimeFormat` with the zone, which throws.
@@ -641,7 +644,10 @@ Each opens, labels its times correctly, and keeps the saved zone. Known zones be
 
 ### Slice 24: Messages skipped when a conversation refreshes far behind
 
-- **Status:** proposed
+- **Status:** authorized on Dec 25, 2026
+- **Merge:** after testing
+
+Picked for a build by the user on Dec 25, 2026.
 
 Found while building Slice 21 in [#501](https://github.com/folkstead/folkstead/pull/501), and confirmed for Community Chat in a component test.
 With messages 1 to 3 loaded, a refreshed page of 10 to 12 joins straight onto them. Catch-up then ignores 4 to 9, because they are older than
