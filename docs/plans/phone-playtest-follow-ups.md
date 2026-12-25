@@ -1,10 +1,10 @@
 # Phone playtest follow-ups
 
-**Status:** active
+**Status:** complete
 
 Proposed Dec 20, 2026, after a first-time member tried Folkstead on a phone.
-Slices 1–22 have merged and 23–24 are not kept. Slices 25–28, added
-Dec 24, 2026 from review and CI findings, were picked for a build that day.
+Every kept slice has merged, including Slices 25–28, added Dec 24, 2026
+from review and CI findings. Slices 23 and 24 are not kept.
 
 [Planning index](../plans.md) · [UI style guide](../ui-style-guide.md) · [Engineering principles](../engineering-principles.md)
 
