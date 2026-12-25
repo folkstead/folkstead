@@ -718,6 +718,75 @@ describe("a conversation", () => {
     expect(text()).toContain("Live from River");
   });
 
+  describe("falling far behind", () => {
+    const bodies = () => [...container.querySelectorAll(".chat-messages > article .chat-bubble")].map((bubble) => bubble.textContent);
+    const through = (count: number) => Array.from({ length: count }, (_, index) => `Note ${index + 1}`);
+
+    /** Opens a conversation of three messages, then lets `count` more arrive with no wakeup. Pages hold ten. */
+    async function openBehind(count: number) {
+      const rows: Array<ReturnType<typeof message>> = [];
+      const add = (isOwn: boolean) => {
+        const sequence = rows.length + 1;
+        const row = message({ sequence, body: `Note ${sequence}`, isOwn });
+        rows.push(row);
+        return row;
+      };
+      const arrive = (more: number) => { for (let index = 0; index < more; index++) add(false); };
+      const failures: string[] = [];
+      arrive(3);
+      mockApi(conversationRoutes(conversation(), [], {
+        ["GET " + conversationBase + "/messages"]: () => Response.json(page(rows.slice(-10), {
+          hasOlder: rows.length > 10, changeCursor: rows.length, feedHead: rows.length, readSequence: rows.length,
+        })),
+        ["POST " + conversationBase + "/messages"]: () => Response.json(add(true)),
+        ["GET " + conversationBase + "/changes"]: ({ path }) => {
+          const failing = failures.findIndex((part) => path.includes(part));
+          if (failing >= 0) {
+            failures.splice(failing, 1);
+            return new Response(null, { status: 500 });
+          }
+          const query = new URL(path, "https://folkstead.test").searchParams;
+          const after = Number(query.get("after"));
+          const captured = Number(query.get("through") ?? rows.length);
+          const next = Math.min(captured, after + 10);
+          return Response.json({
+            changes: rows.slice(after, next).map((row, index) => ({ cursor: after + index + 1, kind: "created", message: row })),
+            nextCursor: next, capturedCursor: captured, hasMore: next < captured, feedHead: rows.length, resetRequired: false,
+          });
+        },
+      }));
+      const app = await visit("/c/sunday-table/chat/messages/" + conversationId);
+      expect(bodies()).toEqual(through(3));
+      arrive(count);
+      return { failures, refresh: () => interact(() => { void app.invalidate(); }) };
+    }
+
+    it("brings every message when the conversation refreshes, and leaves the draft alone", async () => {
+      const { refresh } = await openBehind(37);
+      await interact(() => write("textarea[name=message]", "On my way"));
+      await refresh();
+      expect(bodies()).toEqual(through(40));
+      expect(container.querySelector("[data-testid=chat-jump]")).toBeNull();
+      expect(container.querySelector<HTMLTextAreaElement>("textarea[name=message]")?.value).toBe("On my way");
+    });
+
+    it("offers a retry that brings the rest when catch-up fails part way", async () => {
+      const { failures, refresh } = await openBehind(37);
+      failures.push("through=40");
+      await refresh();
+      expect(bodies()).toEqual(through(13));
+      await interact(() => requiredButton("Retry catch-up").click());
+      expect(bodies()).toEqual(through(40));
+    });
+
+    it("brings the messages written before the member's own", async () => {
+      await openBehind(5);
+      await interact(() => write("textarea[name=message]", "Note 9"));
+      await interact(() => requiredButton("Send").click());
+      expect(bodies()).toEqual(through(9));
+    });
+  });
+
   it("keeps each conversation's draft apart and clears it when the community changes", async () => {
     mockApi({
       ...conversationRoutes(conversation(), [theirs()]),

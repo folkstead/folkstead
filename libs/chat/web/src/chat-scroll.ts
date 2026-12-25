@@ -235,5 +235,5 @@ export function useChatScroll({ newestFirst, messages, pending, contextMessageId
     return timeline.current ? firstVisible(timeline.current).id?.replace(/^message-/, "") : undefined;
   }
 
-  return { timeline, content, following, followLatest, captureAnchor, jumpToLatest, visibleMessageId, handlers };
+  return { timeline, content, following, followLatest, isFollowing: () => follow.current, captureAnchor, jumpToLatest, visibleMessageId, handlers };
 }
