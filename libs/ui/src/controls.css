@@ -347,4 +347,5 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--primary); }
 .photo-crop-frame { position: relative; overflow: hidden; width: min(100%, 18rem); aspect-ratio: 1; margin-inline: auto; border-radius: var(--radius-md); background: var(--muted); touch-action: none; cursor: grab; user-select: none; }
 .photo-crop-frame > img { position: absolute; max-width: none; pointer-events: none; }
 .photo-slider { display: grid; gap: var(--space-1); }
+.reuse-note { padding: var(--space-2) var(--space-3); border-radius: var(--radius-md); background: var(--secondary); color: var(--primary); font-size: 0.875rem; }
 .photo-slider > input { width: 100%; min-height: 44px; accent-color: var(--primary); }

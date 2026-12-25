@@ -8,6 +8,19 @@ import type { CommunityParent, OnDemand, OwnRouter, SecureParent } from "#platfo
 
 const accountPages = onDemand(() => import("./account-details"));
 
+/**
+ * The name to prefill at Join or Create: only the preferred name the member asked to have suggested in Your Details.
+ * A failed read leaves the name blank rather than holding up either page.
+ */
+export async function loadSuggestedName(signal: AbortSignal): Promise<string | undefined> {
+  try {
+    const { details } = await (await accountPages.load()).loadAccountDetails(signal);
+    return details.displayName?.preference === "suggest" ? details.displayName.value : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 export function accountDetailsRoute(secure: SecureParent) {
   const details = createRoute({
     getParentRoute: () => secure,

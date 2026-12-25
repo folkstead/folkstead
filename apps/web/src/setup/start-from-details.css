@@ -1,0 +1,6 @@
+.details-review > li { display: grid; gap: var(--space-2); padding-block: 14px; }
+.details-review .check-row { padding-block: var(--space-2); font-weight: 600; }
+.details-review-value { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); overflow-wrap: anywhere; }
+.details-review-value > span:first-child { min-width: 0; }
+.account-portrait.cropped { position: relative; }
+.account-portrait.cropped img { position: absolute; max-width: none; object-fit: fill; }

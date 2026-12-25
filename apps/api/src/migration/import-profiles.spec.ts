@@ -3,7 +3,7 @@ import { mkdtemp, readFile, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import Sqlite from "better-sqlite3";
-import { and, eq } from "drizzle-orm";
+import { and, eq, getTableColumns } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/better-sqlite3";
 import { readMigrationFiles } from "drizzle-orm/migrator";
 import sharp from "sharp";
@@ -75,10 +75,9 @@ async function seedBeforeUpgrade(path: string, jpeg: Buffer) {
     const sectionId = randomUUID();
     db.insert(profileDateSettings).values({ communityId, revision: 3 }).run();
     db.insert(profileDateSection).values({ id: sectionId, communityId, name: "Prior profile", position: 0 }).run();
-    db.insert(profileDateField).values({
-      id: fieldId, communityId, sectionId, name: "Prior phone", helpText: "", type: "phone", format: "none",
-      sharing: "selected-or-community", position: 0, archived: false,
-    }).run();
+    // The old schema has no default key column, which a Drizzle insert would name.
+    prior.prepare(`INSERT INTO profile_date_field (id, community_id, section_id, name, help_text, type, format, sharing, position, archived)
+      VALUES (?, ?, ?, 'Prior phone', '', 'phone', 'none', 'selected-or-community', 0, 0)`).run(fieldId, communityId, sectionId);
     db.insert(profileDateEntry).values({
       communityId, membershipId: owner.id, fieldId, value: "+14155550199", shared: false, version: 2,
     }).run();
@@ -105,9 +104,15 @@ async function seedBeforeUpgrade(path: string, jpeg: Buffer) {
   }
 }
 
+/** Every column the old schema already had. */
+function columnsBeforeUpgrade() {
+  const { id, communityId, sectionId, name, helpText, type, format, archived, required, sharing, position } = getTableColumns(profileDateField);
+  return { id, communityId, sectionId, name, helpText, type, format, archived, required, sharing, position };
+}
+
 function priorRows(db: Database, communityId: string) {
   return {
-    fields: db.select().from(profileDateField).where(eq(profileDateField.communityId, communityId)).all(),
+    fields: db.select(columnsBeforeUpgrade()).from(profileDateField).where(eq(profileDateField.communityId, communityId)).all(),
     values: storedProfiles(db, communityId),
     grants: db.select().from(profileDateGrant).where(eq(profileDateGrant.communityId, communityId)).all(),
     photos: photos(db, communityId),

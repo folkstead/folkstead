@@ -17,8 +17,14 @@ reports.
   website, photo, and preferences you save there for future community profiles.
   Only you can view these details and this photo in Folkstead. We re-encode the
   photo and remove embedded metadata such as GPS coordinates. You can edit,
-  replace, or remove them at any time. Editing Your Details leaves existing
-  community profiles unchanged.
+  replace, or remove them at any time. When you join or create a
+  community, we may offer to copy these details into your new profile there.
+  Nothing is copied until you confirm it. Each copy becomes a separate community
+  profile entry or photo; members of that community always see a display name or
+  photo you copy, while other entries follow the sharing choices you make there
+  (a copied birthday starts as Only me). Changing or removing Your Details later
+  leaves existing community profiles unchanged. Using the same details in more
+  than one community can let people recognize you in both.
 - **Passwords and passkeys.** If you use a password, we store a password hash.
   For a passkey, we store its public key, credential ID, and information needed
   to recognize it. Your device or passkey provider keeps the private key.

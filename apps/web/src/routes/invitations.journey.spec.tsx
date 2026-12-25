@@ -235,7 +235,7 @@ it("fills in the suggested name, which the person can change before joining", as
   await visit("/invitations/abc");
   const form = element("form", HTMLFormElement);
   expect(element("[name=displayName]", HTMLInputElement).value).toBe("Willow");
-  expect(form.textContent).toContain("You can change this suggested name.");
+  expect(form.textContent).toContain("Your inviter suggested this name. You can change it.");
   // A suggestion nobody has touched is not a draft to protect.
   expect(form.hasAttribute("data-release-editing")).toBe(false);
   await interact(() => write("[name=displayName]", "Willow Two"));

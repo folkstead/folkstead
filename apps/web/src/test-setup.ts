@@ -25,6 +25,7 @@ beforeAll(async () => {
   const modules = import.meta.glob([
     "../../../libs/*/web/src/*-pages.tsx", "../../../libs/*/web/src/*-home.tsx", "../../../libs/chat/web/src/chat-frame.tsx",
     "../../../libs/chat/web/src/direct-messages.tsx", "../../../libs/meetups/web/src/attendance-privacy.tsx", "./routes/staff-*.tsx", "./routes/setup.tsx",
+    "../../../libs/members/web/src/account-details.tsx", "./setup/start-from-details.tsx",
     "../../../libs/profile-dates/web/src/required-profile.tsx", "../../../libs/usual-times/web/src/available-to-call.tsx",
   ]);
   await Promise.all(Object.values(modules).map((load) => load()));

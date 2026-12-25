@@ -459,7 +459,6 @@ Rules:
   the revision even after clearing and remove the draft on account deletion.
 - Preferences grant no visibility. Birthday stays private with celebrations
   off. Existing community profiles stay independent (Decision 4).
-- Keep the shared study until the last of Slices 19–21 ships.
 
 ### Slice 19 · Add a private account photo (P1)
 
@@ -480,53 +479,28 @@ Rules:
 
 ### Slice 20 · Review a copy at join or creation (P2)
 
-- **Status:** in progress
+- **Status:** merged in #489
 - **Depends on:** Slice 19
 - **Parity:** D2, D5
 - **Merge:** after testing
 
-Picked for a build by the user on 2026-12-20.
+Join and Create suggest the preferred name from **Your Details**. Right after
+admission, **Start from your details** offers the saved photo and matching
+fields, and copies only what the member confirms (Decision 4).
 
-Mockup: [Private details and community profiles at 390px and 320px](mockups/phone-playtest-follow-ups/18.html)
+Rules:
 
-**Outcome** A new membership can start with an independent, confirmed copy
-including Slice 19’s privately stored photo (Decision 4).
-
-**Changes for members** At Join or Create, prefill the editable membership
-name only from an explicit preferred display name in Your Details. Otherwise
-leave it blank. A direct invite keeps its editable suggested name first.
-Never substitute a signup or legal name or fill the community’s title.
-Explain name visibility before submission.
-Only the confirmed display name is needed to start the profile. Immediately
-after admission offer one optional **Start from your details** review before
-continuing setup. Show each matching value and effective audience, allow
-editing or omitting each, and allow starting fresh. Warn once, before reuse,
-“Using the same details in more than one community can let people recognize
-you in both.”
-
-- `default-profile-fields.ts` currently seeds random IDs. Introduce stable
-  default keys unique in each community. Skip legacy fields without proven
-  provenance, custom lookalikes, incompatible types, archived or disabled
-  fields. Never guess from labels or positions. Show the current destination
-  label and help. Retire the match if an owner edits either and recheck
-  the field revision on save so a repurposed field cannot receive a copy.
-- Compose self-only data with the destination schema in the app. Copy only
-  confirmed rows under current membership, policy and revision checks.
-  Never exceed the destination policy or silently widen a preferred audience.
-  Leave a value out if the preference cannot be met. Keep the existing
-  [Community Visible confirmation](community-admin.md#slice-9--community-visible-fields)
-  for text and links. Never import recipient IDs or grants.
-- Dates and milestones copy at most as **Only me**. Sharing and celebration
-  each require separate local consent later. Copy photo bytes to a new
-  community-owned asset. Never retain a source pointer or link identities.
-  Keep a failed copy safely retryable without rejoining or recreating.
-
-**Verify** In `member-names`, `isolation`, `profile-dates`, `profile-photos`
-and `first-community`, join one community and create another. Compare skipped
-and edited rows, blank preferences, direct invites, name collisions, changed
-policy mid-review, renamed or repurposed fields and same-label custom fields.
-Verify no pre-confirmation disclosure, no celebration, and independent
-photos after replacing the original. Recheck both setup paths.
+- A direct invite keeps the inviter’s suggestion. Signup names and the
+  community’s name are never filled in.
+- Only the default fields of a new community match, by a stable key. Older
+  and custom fields never match, and editing a field’s label or help retires
+  its match for good.
+- Text and links are shared only when ticked, and editing a value unticks it.
+  A Birthday copies as **Only me**, with no celebration.
+- The copy is atomic, checked against the field revision, and never replaces a
+  value. The photo is uploaded as the community’s own file, with no link back.
+- The review shows only after joining or creating, and only when Your Details
+  holds something to copy.
 
 ### Slice 21 · Override a community profile (P3)
 

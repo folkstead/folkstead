@@ -274,10 +274,13 @@ export class ProfileDatesService {
       for (const field of input.fields) {
         const { id, type, name, helpText, archived, required, sharing } = field;
         const format = storedFormat(field);
+        const saved = current.fields.find((other) => other.id === id);
+        // A field the owner relabels or re-explains may now ask for something else, so no copy may land in it again.
+        const retired = saved && (saved.name !== name || saved.helpText !== helpText) ? { defaultKey: null } : {};
         const { sectionId, position } = placements.get(field.id) ?? { sectionId: null, position: 0 };
         tx.insert(profileDateField).values({ id, type, format, name, helpText, archived, required, sharing, communityId, sectionId, position })
           .onConflictDoUpdate({
-            target: profileDateField.id, set: { name, helpText, archived, required, sharing, sectionId, position },
+            target: profileDateField.id, set: { name, helpText, archived, required, sharing, sectionId, position, ...retired },
           }).run();
         if (field.type === "choice") saveOptions(tx, communityId, field.id, field.options);
       }

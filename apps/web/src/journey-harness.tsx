@@ -174,6 +174,11 @@ export function mockApi(handler: Handler, unread?: Handler, { communities = fals
     // Guided setup has its own specs; here everyone has finished it.
     if (path === "/api/account/setup") return Promise.resolve(Response.json({ complete: true, steps: [] }));
     if (/^\/api\/communities\/[\w-]+\/setup$/.test(path)) return Promise.resolve(Response.json({ complete: true, repeat: false, steps: [] }));
+    // Join and Create read Your Details; here nobody has saved any.
+    if (path === "/api/account/details") {
+      return Promise.resolve(Response.json({ revision: 0, details: { displayName: null, aboutMe: null, interests: null, town: null, website: null, birthday: null } }));
+    }
+    if (path === "/api/account/photo") return Promise.resolve(Response.json({ revision: 0, photoVersion: null, preference: "skip" }));
     // Home's required-fields card has its own spec; here no member is missing a required field.
     if (/^\/api\/communities\/[\w-]+\/profile-dates\/me\/required$/.test(path)) return Promise.resolve(Response.json({ missing: [], dismissed: false }));
     if (/^\/api\/communities\/[\w-]+\/chat\/unread$/.test(path)) {

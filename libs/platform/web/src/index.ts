@@ -4,7 +4,7 @@
 // of the app that download on demand, the community's live stream and how an open page follows it, and what an area draws in the community frame and on Home.
 export { accountChange, accountHeaders, accountScopedStorageKey, forgetAccount, reloadOnAccountChange, rememberAccount, withAccountQuery } from "./account";
 export { AccountSettingsLink, AccountSettingsOriginContext } from "./account-settings-link";
-export { accountStorageKey, ApiError, api, apiAction, communityPath, jsonPost, sessionSchema } from "./api";
+export { accountStorageKey, ApiError, api, apiAction, apiBlob, communityPath, jsonPost, sessionSchema } from "./api";
 export type { AccountSession } from "./api";
 export { auth, authFetchOptions, browserPasskeys } from "./auth-client";
 export { displayModes, setDisplayMode, startDisplayMode, useDisplayMode } from "./display-mode";
@@ -27,6 +27,7 @@ export { chatSearch, chatSearchQuery, idSearch, routeResourceError } from "./rou
 export { accessDenied, formText, NoticeContext, useAction, useCreateOperation, useLoad, useNotice, useOlderPages, useRefreshedRead, useRefreshedResource } from "./state";
 export type { ActionStatus, LoadState } from "./state";
 export { MemberBadges } from "./member-badges";
+export { detailsReuseWarning } from "./details-reuse";
 export { PrivacySetting } from "./privacy-setting";
 export { onDemandMemberSetting } from "./member-settings";
 export type { MemberSetting, MemberSettingPart } from "./member-settings";

@@ -8,7 +8,7 @@ import { signInStatusSchema } from "@folkstead/contracts/account";
 import { ageConfirmationError, ageConfirmationLabel } from "@folkstead/contracts/legal";
 import type { InvitationPreview } from "#invitations/contracts";
 import { Button, Field, InlineError, PageHeader, SectionHeading } from "@folkstead/ui/controls";
-import { api, ApiError, CommunityPreview, flushSession, forgetAccount, jsonPost, SignOut, useAction } from "#platform/web";
+import { api, ApiError, CommunityPreview, detailsReuseWarning, flushSession, forgetAccount, jsonPost, SignOut, useAction } from "#platform/web";
 
 const admittedSchema = z.object({ slug: z.string() });
 
@@ -41,15 +41,19 @@ export function InvitationUnavailable({ token }: { token: string }) {
   );
 }
 
-export function JoinPage({ token, preview, onJoined, enrollment = false }: {
+export function JoinPage({ token, preview, suggestedName, onJoined, enrollment = false }: {
   token: string;
   preview: InvitationPreview;
+  /** The preferred name from the signed-in account's Your Details, when it asked to have it suggested. */
+  suggestedName?: string | undefined;
   onJoined: () => void;
   enrollment?: boolean;
 }) {
   const navigate = useNavigate();
   const destination = "/invitations/" + encodeURIComponent(token);
-  const [displayName, setDisplayName] = useState(preview.proposedDisplayName ?? "");
+  // The inviter's suggestion comes first. Held as it was when the page opened.
+  const [prefill] = useState(() => ({ name: preview.proposedDisplayName ?? suggestedName ?? "", fromDetails: !preview.proposedDisplayName && !!suggestedName }));
+  const [displayName, setDisplayName] = useState(prefill.name);
   const [username, setUsername] = useState("");
   const [consent, setConsent] = useState<string>();
   const [refreshed, setRefreshed] = useState<InvitationPreview>();
@@ -118,6 +122,7 @@ export function JoinPage({ token, preview, onJoined, enrollment = false }: {
           sessionStorage.removeItem("folkstead:invitation-enrollment:" + token);
           if (isCurrent()) {
             onJoined();
+            // A new account has nothing saved to copy.
             await navigate({ to: "/c/$slug/setup", params: { slug: joined.slug }, replace: true });
           }
           return;
@@ -125,7 +130,8 @@ export function JoinPage({ token, preview, onJoined, enrollment = false }: {
         const community = await api("/api" + destination + "/accept", communitySchema, jsonPost(parsed.data));
         if (isCurrent()) {
           onJoined();
-          await navigate({ to: "/c/$slug/setup", params: { slug: community.slug }, replace: true });
+          await navigate({ to: "/c/$slug/start", params: { slug: community.slug }, replace: true,
+            state: { detailsReview: prefill.fromDetails ? "warned" : "offer" } });
         }
       } catch (error) {
         if (error instanceof ApiError && error.code === "INVITATION_GUIDELINES_CHANGED") {
@@ -155,7 +161,7 @@ export function JoinPage({ token, preview, onJoined, enrollment = false }: {
     <div className="account-page wrap-anywhere">
       <PageHeader plain eyebrow="You’re invited" title={"A seat at " + current.name + "."}>{current.purpose}</PageHeader>
       <div className="layout">
-        <form className="form-stack min-w-0" onSubmit={join} aria-busy={pending} data-release-editing={displayName !== (preview.proposedDisplayName ?? "") || Boolean(username || consent) || pending || undefined}>
+        <form className="form-stack min-w-0" onSubmit={join} aria-busy={pending} data-release-editing={displayName !== prefill.name || Boolean(username || consent) || pending || undefined}>
           {enrollment && <>
             <p>Already have a Folkstead account? <Link to="/sign-in" search={{ next: destination }}>Sign in to join</Link>.</p>
             <Field label="Username" hint="Your sign-in name is private. Use 3–32 letters, numbers, dashes, or underscores." error={status.fields.username?.[0]}
@@ -173,8 +179,11 @@ export function JoinPage({ token, preview, onJoined, enrollment = false }: {
             </div>
             <hr className="rule" />
           </>}
-          <Field label="Your name here" hint={(preview.proposedDisplayName ? "You can change this suggested name. " : "") + "This profile is visible only within this community."} error={nameError}
+          <Field label="Your name here" error={nameError}
+            hint={(preview.proposedDisplayName ? "Your inviter suggested this name. You can change it. " : prefill.fromDetails ? "From Your Details. You can change it. " : "")
+              + "All members here will see this name." + (enrollment ? "" : " You can review other details after joining.")}
             controlProps={{ name: "displayName", value: displayName, onChange: (event) => setDisplayName(event.target.value), required: true, maxLength: 60, disabled: pending }} />
+          {prefill.fromDetails && <p className="reuse-note">{detailsReuseWarning}</p>}
           <hr className="rule" />
           <section className="join-guidelines">
             <SectionHeading><h2>Our Guidelines</h2></SectionHeading>

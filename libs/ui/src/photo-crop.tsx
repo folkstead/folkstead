@@ -75,6 +75,8 @@ export function usePhotoCrop(file: File | undefined, { disabled, onEdit, onInval
 
   return {
     query: crop ? "x=" + fixed(crop.x) + "&y=" + fixed(crop.y) + "&size=" + fixed(crop.size) : undefined,
+    /** How an image in a square frame shows the chosen crop, for a preview kept after the editor closes. */
+    style: image,
     controls: <>
       <div ref={frame} className="photo-crop-frame" role="img" aria-label="Photo preview. Drag to move it, or use the sliders."
         onPointerDown={startDrag} onPointerMove={moveDrag} onPointerUp={endDrag} onPointerCancel={endDrag}>
