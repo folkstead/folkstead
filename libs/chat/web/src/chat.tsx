@@ -1,4 +1,4 @@
-import { Fragment, useContext, useEffect, useRef, useState } from "react";
+import { Fragment, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { FormEvent, ReactNode } from "react";
 import type { ZodType } from "zod";
 import { chatChangesSchema, chatMessageSchema, chatPageSchema, chatPhotosOffCode, chatPhotoUploadSchema } from "@folkstead/contracts/chat";
@@ -10,16 +10,17 @@ import { Avatar, Button, ChevronIcon, EmptyState, InlineError, PageHeader, Spinn
 import { Icon } from "@folkstead/ui/icons";
 import { usePhone } from "@folkstead/ui/media-query";
 import type { PageAction, PageAncestor } from "@folkstead/ui/page-title";
-import { api, ApiError, communityPath, formatFullTime, formatNearDay, localZone, NoticeContext, openEventStream, useNow } from "#platform/web";
+import { api, ApiError, apiUpload, communityPath, formatFullTime, formatNearDay, localZone, NoticeContext, openEventStream, useNow } from "#platform/web";
 import { clientLink, feedUrl } from "./chat-links";
-import { ChatCommunityScope, chatAttachment, chatOutbound, chatReply, chatScopeGeneration, isActiveChatCommunity, MessageText, photoRefusal, releaseAttachment, saveChatAttachment, saveChatDraft, saveChatOutbound, subscribeChatAttempt } from "#messaging/web";
+import { ChatCommunityScope, chatAttachment, chatOutbound, chatReply, MessageText, photoRefusal, releaseAttachment, saveChatDraft, saveChatOutbound, subscribeChatAttempt } from "#messaging/web";
 import { ChatRail, NewMessageLink, shownCount } from "./chat-rail";
 import type { RailSelection } from "./chat-rail";
 import { useChatScroll } from "./chat-scroll";
-import type { ChatDraftPhoto, ChatSendAttempt } from "#messaging/web";
+import type { ChatDraftPhoto, ChatOutbound, ChatSendAttempt } from "#messaging/web";
 import { ChatAttachmentCard, ChatMessageRow, ChatNotice } from "./chat-message-row";
 import { PinnedMessages } from "./chat-pins";
 import { ChatComposer, useComposerDraft } from "./chat-composer";
+import { isSentMessage, messageWait, uploadWait, watchSend } from "./send-attempt";
 import { groupsWithPrevious, startsDay } from "./thread-messages";
 import { useThreadSync } from "./use-thread-sync";
 import type { ThreadSyncLinks } from "./use-thread-sync";
@@ -100,7 +101,6 @@ export function ChatThread(props: ChatThreadProps) {
 }
 
 function ScopedChatThread({ community, source, initial, contextMessageId, navigate }: ChatThreadProps) {
-  const scopeGeneration = chatScopeGeneration();
   const key = community.id + ":" + initial.viewerMembershipId + ":" + source.scope;
   const base = source.base;
   const [outbound, setOutboundState] = useState(() => chatOutbound(key));
@@ -108,7 +108,6 @@ function ScopedChatThread({ community, source, initial, contextMessageId, naviga
   // The unread dots hold from opening to leaving, while the read position itself moves on.
   const openedAt = useRef(initial.readSequence);
   const { newestFirst } = source;
-  const sending = useRef(false);
   const setNotice = useContext(NoticeContext);
   const links = useRef<ThreadSyncLinks>();
   const composer = useComposerDraft(key, {
@@ -128,31 +127,41 @@ function ScopedChatThread({ community, source, initial, contextMessageId, naviga
     captureAnchor, followLatest, isFollowing, visibleMessageId,
     raiseRead: read.raiseRead, refreshRead: read.refreshRead, advanceRead: read.advanceRead,
   };
-  function setOutbound(value: ReturnType<typeof chatOutbound>) {
-    saveChatOutbound(key, value);
-    if (mounted.current) {
+  const addSent = useRef(sync.addSent);
+  addSent.current = sync.addSent;
+
+  useEffect(() => {
+    setOutboundState(chatOutbound(key));
+    return subscribeChatAttempt(key, (sent) => {
+      if (!mounted.current) return;
+      const next = chatOutbound(key);
+      // Retry and Discard go away once pressed or settled, and the keyboard stays in the conversation.
+      if (next?.status !== "failed" && next?.status !== "slow" && document.activeElement?.closest(next ? ".chat-outbound-choice" : ".chat-outbound")) {
+        timeline.current?.focus({ preventScroll: true });
+      }
       captureAnchor();
-      setOutboundState(value);
-    }
-  }
-
-  useEffect(() => subscribeChatAttempt(key, () => {
-    if (mounted.current) {
-      setOutboundState(chatOutbound(key));
+      if (sent) addSent.current(sent);
+      setOutboundState(next);
       composer.setReplyState(chatReply(key));
-    }
-  }), [key]);
-
-  /** The photo goes up once, under its own key; a retry reuses the stored upload instead of sending it again. */
-  async function uploadPhoto(request: ChatSendAttempt, photo: ChatDraftPhoto) {
-    if (photo.uploaded) return request;
-    const uploaded = await api(base + "/photos", chatPhotoUploadSchema, {
-      method: "POST", headers: { "Content-Type": photo.file.type, "idempotency-key": photo.uploadKey }, body: photo.file,
     });
-    const next = { ...request, attachment: { ...photo, uploaded } };
-    setOutbound({ ...next, status: "sending" });
-    return next;
-  }
+  }, [key]);
+
+  useEffect(() => {
+    const noticeLate = () => chatOutbound(key)?.request.noticeLate();
+    noticeLate();
+    window.addEventListener("focus", noticeLate);
+    document.addEventListener("visibilitychange", noticeLate);
+    return () => { window.removeEventListener("focus", noticeLate); document.removeEventListener("visibilitychange", noticeLate); };
+  }, [key]);
+
+  // The message can arrive with the others while its own request still waits. It is posted then, so its row goes.
+  useLayoutEffect(() => {
+    if (!outbound || chatOutbound(key) !== outbound) return;
+    const arrived = [...known.current.values()].find((message) => isSentMessage(message, outbound));
+    if (!arrived) return;
+    releaseAttachment(outbound.attachment);
+    saveChatOutbound(key, undefined, arrived);
+  }, [key, messages, outbound]);
 
   /** The server refused the photo, so retrying cannot help: the caption and photo return to the composer with the reason. */
   function returnPhoto(request: ChatSendAttempt, photo: ChatDraftPhoto, reason: string, code: string | undefined) {
@@ -160,18 +169,12 @@ function ScopedChatThread({ community, source, initial, contextMessageId, naviga
     // A stored upload the server no longer knows is sent again from the file.
     const restored: ChatDraftPhoto = code === "CHAT_PHOTO_NOT_FOUND"
       ? { kind: "photo", file: photo.file, previewUrl: photo.previewUrl, uploadKey: crypto.randomUUID() } : photo;
-    if (!mounted.current) {
-      if (!chatAttachment(key)) saveChatAttachment(key, restored);
-      return;
-    }
-    setOutboundState(undefined);
     composer.setDraft((current) => current ? request.body + "\n" + current : request.body);
     if (request.quoteMessageId && !chatReply(key)) {
       const quoted = known.current.get(request.quoteMessageId);
       if (quoted) composer.setReply(quoted);
     }
-    if (chatAttachment(key)) releaseAttachment(photo);
-    else composer.attach(restored);
+    restorePhoto(restored);
     if (code === chatPhotosOffCode) composer.turnPhotosOff();
     composer.setPhotoError(reason);
     composer.setAnnouncement(reason);
@@ -180,61 +183,93 @@ function ScopedChatThread({ community, source, initial, contextMessageId, naviga
   /** Puts a photo that was not sent back in the composer, or frees it when the composer already holds another attachment. */
   function restorePhoto(photo: ChatDraftPhoto) {
     if (chatAttachment(key)) releaseAttachment(photo);
-    else if (mounted.current) composer.attach(photo);
-    else saveChatAttachment(key, photo);
+    else composer.attach(photo);
   }
 
-  async function sendRequest(first: ChatSendAttempt) {
-    if (sending.current) return;
-    sending.current = true;
-    let request = first;
-    setOutbound({ ...request, status: "sending" });
+  /**
+   * Makes one try. A retry repeats the same content under the same key, so the server keeps one message whichever try reaches
+   * it first. The photo goes up once, under its own key; a retry reuses the stored upload instead of sending it again.
+   */
+  async function sendRequest(first: ChatSendAttempt, unanswered?: ChatOutbound["unanswered"]) {
+    let attempt = first;
+    let asked = unanswered;
+    const request = watchSend(() => { if (current()) show("slow"); });
+    const current = () => chatOutbound(key)?.request === request;
+    const show = (status: ChatOutbound["status"]) => saveChatOutbound(key, { ...attempt, status, request, unanswered: asked });
+    show("sending");
     composer.setPhotoError("");
     try {
-      if (request.attachment?.kind === "photo") request = await uploadPhoto(request, request.attachment);
+      const { attachment } = attempt;
+      if (attachment?.kind === "photo" && !attachment.uploaded) {
+        request.allow(uploadWait);
+        const uploaded = await apiUpload(base + "/photos", chatPhotoUploadSchema, {
+          headers: { "Content-Type": attachment.file.type, "idempotency-key": attachment.uploadKey }, body: attachment.file, signal: request.signal,
+        }, () => {
+          request.allow(uploadWait);
+          if (current() && chatOutbound(key)?.status === "slow") show("sending");
+        });
+        attempt = { ...attempt, attachment: { ...attachment, uploaded } };
+      }
+      asked ??= { since: Date.now(), after: Math.max(initial.feedHead, ...[...known.current.values()].map(({ sequence }) => sequence)) };
+      if (current()) show("sending");
+      request.allow(messageWait);
       const created = await api(base + "/messages", source.parse.message, {
         method: "POST",
-        headers: { "Content-Type": "application/json", "idempotency-key": request.key },
+        headers: { "Content-Type": "application/json", "idempotency-key": attempt.key },
         body: JSON.stringify({
-          body: request.body,
-          ...(request.quoteMessageId ? { quoteMessageId: request.quoteMessageId } : {}),
-          ...(request.attachment?.kind === "meetup" ? { meetupId: request.attachment.meetup.id } : {}),
-          ...(request.attachment?.kind === "thread" ? { threadId: request.attachment.thread.id } : {}),
-          ...(request.attachment?.kind === "photo" && request.attachment.uploaded ? { photoId: request.attachment.uploaded.id } : {}),
+          body: attempt.body,
+          ...(attempt.quoteMessageId ? { quoteMessageId: attempt.quoteMessageId } : {}),
+          ...(attempt.attachment?.kind === "meetup" ? { meetupId: attempt.attachment.meetup.id } : {}),
+          ...(attempt.attachment?.kind === "thread" ? { threadId: attempt.attachment.thread.id } : {}),
+          ...(attempt.attachment?.kind === "photo" && attempt.attachment.uploaded ? { photoId: attempt.attachment.uploaded.id } : {}),
         }),
+        signal: request.signal,
       });
-      releaseAttachment(request.attachment);
-      if (isActiveChatCommunity(community.id) && chatScopeGeneration() === scopeGeneration) {
-        saveChatOutbound(key, undefined);
-      }
-      if (!mounted.current) return;
-      sync.addSent(created);
-      setOutboundState(undefined);
+      releaseAttachment(attempt.attachment);
+      if (current()) saveChatOutbound(key, undefined, created);
+      else if (mounted.current) sync.addSent(created);
     } catch (caught) {
+      if (!current()) return;
       const refused = caught instanceof ApiError ? caught.code : undefined;
-      const photoReason = request.attachment?.kind === "photo" ? photoRefusal(caught, source.kind === "direct" ? "direct" : "chat") : undefined;
-      if (request.attachment?.kind === "photo" && photoReason) {
-        if (isActiveChatCommunity(community.id) && chatScopeGeneration() === scopeGeneration) returnPhoto(request, request.attachment, photoReason, refused);
-      } else if (source.onSendRefused && refused === "DIRECT_CONVERSATION_UNAVAILABLE") {
+      const photo = attempt.attachment?.kind === "photo" ? attempt.attachment : undefined;
+      const photoReason = photo && photoRefusal(caught, source.kind === "direct" ? "direct" : "chat");
+      // The words go back only to the composer they came from. When the member has left it since, they stay in the row to retry.
+      if (mounted.current && photo && photoReason) returnPhoto(attempt, photo, photoReason, refused);
+      else if (mounted.current && source.onSendRefused && refused === "DIRECT_CONVERSATION_UNAVAILABLE") {
         // Retrying cannot help, so the words and any photo go back to the draft and the conversation says why it is closed.
         saveChatOutbound(key, undefined);
-        if (mounted.current) {
-          setOutboundState(undefined);
-          composer.setDraft((current) => current ? request.body + "\n" + current : request.body);
-          if (request.quoteMessageId) composer.setReplyState(chatReply(key));
-        }
-        if (request.attachment?.kind === "photo") restorePhoto(request.attachment);
+        composer.setDraft((current) => current ? attempt.body + "\n" + current : attempt.body);
+        if (photo) restorePhoto(photo);
         source.onSendRefused(refused);
-      } else if (isActiveChatCommunity(community.id) && chatScopeGeneration() === scopeGeneration) setOutbound({ ...request, status: "failed" });
+      } else {
+        // An earlier try that was given up may still have reached the server.
+        asked = unanswered;
+        show("failed");
+      }
     } finally {
-      sending.current = false;
+      request.stop();
     }
+  }
+
+  /** Only for the row as it is now: an answer can come just as the member presses. */
+  function retry(shown: ChatOutbound) {
+    if (chatOutbound(key) !== shown) return;
+    shown.request.cancel();
+    void sendRequest(shown, shown.unanswered);
+  }
+
+  function discard(shown: ChatOutbound) {
+    if (chatOutbound(key) !== shown) return;
+    shown.request.cancel();
+    releaseAttachment(shown.attachment);
+    saveChatOutbound(key, undefined);
+    if (shown.unanswered) setNotice("Discarded, but the message may still appear.");
   }
 
   function send(event: FormEvent) {
     event.preventDefault();
     const body = composer.draft.trim();
-    if ((!body && !composer.attachment) || composer.incoming || outbound || sending.current) return;
+    if ((!body && !composer.attachment) || composer.incoming || chatOutbound(key)) return;
     const request = { body, ...(composer.reply ? { quoteMessageId: composer.reply.id } : {}),
       ...(composer.attachment ? { attachment: composer.attachment } : {}), key: crypto.randomUUID() };
     composer.setDraft("");
@@ -278,7 +313,12 @@ function ScopedChatThread({ community, source, initial, contextMessageId, naviga
       </div>}
       {outbound.attachment && outbound.attachment.kind !== "photo" && <ChatAttachmentCard attachment={outbound.attachment} slug={community.slug} navigate={navigate} />}
     </div>
-    {outbound.status === "failed" && <div className="row"><InlineError>Failed to send</InlineError><Button variant="secondary" onClick={() => void sendRequest(outbound)}>Retry</Button><Button variant="quiet" onClick={() => { releaseAttachment(outbound.attachment); setOutbound(undefined); }}>Discard</Button></div>}
+    {outbound.status !== "sending" && <div className="row chat-outbound-choice">
+      {outbound.status === "slow" ? <p className="hint">This is taking longer than usual.</p>
+        : <InlineError>{outbound.unanswered ? "This may not have been sent." : "Failed to send"}</InlineError>}
+      <Button variant="secondary" onClick={() => retry(outbound)}>Retry</Button>
+      <Button variant="quiet" onClick={() => discard(outbound)}>Discard</Button>
+    </div>}
   </article>;
   const row = (message: ChatMessage, place: { grouped: boolean; last: boolean }) => <ChatMessageRow message={message} community={community} source={source} navigate={navigate}
     onRefresh={() => { void sync.catchUp(); }}
@@ -299,7 +339,7 @@ function ScopedChatThread({ community, source, initial, contextMessageId, naviga
         <div className="chat-status" data-testid="chat-status" data-loading={!catchupError || undefined} aria-live="polite">
           {olderPending && <Spinner label={newestFirst ? "Loading earlier announcements" : "Loading earlier messages"} />}
           {newerPending && <Spinner label="Loading newer announcements" />}
-          {outbound?.status === "sending" && <Spinner label="Sending message" />}
+          {outbound && outbound.status !== "failed" && <Spinner label={outbound.status === "slow" ? "Sending is taking longer than usual. You can retry or discard the message." : "Sending message"} />}
           {catchupError && <><span className="error">{catchupError}</span><Button variant="secondary" onClick={sync.retryCatchUp}>Retry catch-up</Button></>}
         </div>
         <div className="chat-timeline" ref={timeline} role="feed" aria-label="Chat messages" aria-busy={olderPending || newerPending} tabIndex={0} {...scrollHandlers}>

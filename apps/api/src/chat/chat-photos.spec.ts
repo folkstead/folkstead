@@ -183,6 +183,17 @@ it("returns the same photo and message when a send is retried", async () => {
   expect((await send({ body: "Twice", photoId: first.id })).status).toBe(404);
 });
 
+it("keeps one photo when a retry arrives while the first upload is still being stored", async () => {
+  const before = files().length;
+  const data = bytes(await jpeg(640, 480));
+  const key = randomUUID();
+  const answers = await Promise.all([upload(data, member, key), upload(data, member, key)]);
+  expect(answers.map(({ status }) => status)).toEqual([201, 201]);
+  const [first, second] = await Promise.all(answers.map(async (answer) => chatPhotoUploadSchema.parse(await answer.json())));
+  expect(second).toEqual(first);
+  expect(files()).toHaveLength(before + 1);
+});
+
 it("hides photos already sent while the owner has photos off, refuses new ones, and returns the same photos with the switch", async () => {
   const captioned = await sendPhoto("Stays as text");
   const alone = await sendPhoto();

@@ -23,13 +23,47 @@ export class ApiError extends Error {
   }
 }
 
-async function request(path: string, init?: RequestInit) {
+type Send = (path: string, init?: RequestInit) => Promise<Response>;
+
+const send: Send = (path, init) => isNative ? fetch(urls.api(path), { ...init, credentials: "include" }) : fetch(path, init);
+
+/** Sends `body` as `send` would, and calls `onProgress` each time more of it has gone out, which `fetch` cannot tell. */
+function sendWithProgress(body: Blob, onProgress: () => void): Send {
+  return (path, init) => new Promise((resolve, reject) => {
+    const upload = new XMLHttpRequest();
+    const signal = init?.signal;
+    const cancel = () => upload.abort();
+    const cancelled = () => reject(new DOMException("The upload was cancelled", "AbortError"));
+    if (signal?.aborted) {
+      cancelled();
+      return;
+    }
+    upload.open(init?.method ?? "POST", isNative ? urls.api(path) : path);
+    upload.withCredentials = isNative;
+    new Headers(init?.headers).forEach((value, name) => upload.setRequestHeader(name, value));
+    upload.upload.onprogress = onProgress;
+    upload.onload = () => {
+      const headers = new Headers();
+      for (const line of upload.getAllResponseHeaders().trim().split(/[\r\n]+/)) {
+        const colon = line.indexOf(":");
+        if (colon > 0) headers.append(line.slice(0, colon), line.slice(colon + 1).trim());
+      }
+      resolve(new Response(upload.responseText || null, { status: upload.status, headers }));
+    };
+    upload.onerror = () => reject(new TypeError("The upload failed"));
+    upload.onabort = cancelled;
+    upload.onloadend = () => signal?.removeEventListener("abort", cancel);
+    signal?.addEventListener("abort", cancel);
+    upload.send(body);
+  });
+}
+
+async function request(path: string, init?: RequestInit, sendRequest: Send = send) {
   const claim = Object.entries(accountHeaders());
   const headers = new Headers(init?.headers);
   for (const [name, value] of claim) headers.set(name, value);
   const sentIn = accountGeneration();
-  const sent = claim.length === 0 ? init : { ...init, headers };
-  const response = await (isNative ? fetch(urls.api(path), { ...sent, credentials: "include" }) : fetch(path, sent));
+  const response = await sendRequest(path, claim.length === 0 ? init : { ...init, headers });
   rememberAccount(response, sentIn);
   if (!response.ok) {
     const payload: unknown = await response.json().catch(() => null);
@@ -42,6 +76,13 @@ async function request(path: string, init?: RequestInit) {
 
 export async function api<T>(path: string, schema: ZodType<T>, init?: RequestInit): Promise<T> {
   const response = await request(path, init);
+  const data: unknown = await response.json();
+  return schema.parse(data);
+}
+
+/** Posts a file, calling `onProgress` while it still moves, so a slow upload can be told from one that hangs. */
+export async function apiUpload<T>(path: string, schema: ZodType<T>, { body, ...init }: { headers: Record<string, string>; body: Blob; signal: AbortSignal }, onProgress: () => void): Promise<T> {
+  const response = await request(path, { ...init, method: "POST" }, sendWithProgress(body, onProgress));
   const data: unknown = await response.json();
   return schema.parse(data);
 }

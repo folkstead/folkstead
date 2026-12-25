@@ -8,7 +8,7 @@ import { NoticeContext } from "#platform/web";
 import { ChatPageView } from "./chat";
 import { ChatMessageMeetup } from "./chat-meetup-card";
 import { groupsWithPrevious, mergeMessages } from "./thread-messages";
-import { clearChatDrafts, stageChatMeetup, stageChatThread } from "#messaging/web";
+import { ChatCommunityScope, clearChatDrafts, stageChatMeetup, stageChatThread } from "#messaging/web";
 
 const community: Community = {
   id: "635e6d96-edfa-417a-976d-5e7df718e19f",
@@ -192,7 +192,7 @@ it("retries the original Meetup share while preserving a later draft and attachm
   await interact(() => first.reject(new TypeError("Lost response")));
   await interact(() => button("Retry").click());
   expect(requests[0]?.body).toBe(JSON.stringify({ body: "", meetupId: meetup.id }));
-  expect(requests[1]).toEqual(requests[0]);
+  expect({ ...requests[1], signal: undefined }).toEqual({ ...requests[0], signal: undefined });
   expect(container.querySelector(".chat-composer a")?.textContent).toBe(later.title);
   expect(container.querySelector("textarea")?.value).toBe("New draft");
 });
@@ -412,6 +412,500 @@ it("unblocks a remounted feed when its pending send settles", async () => {
   expect(button("Send").disabled).toBe(false);
 });
 
+describe("a message that hangs while sending", () => {
+  const wait = 15_000;
+  const slow = "This is taking longer than usual.";
+  const unsure = "This may not have been sent.";
+  const discardedNotice = "Discarded, but the message may still appear.";
+  beforeEach(() => { vi.useFakeTimers(); });
+
+  const pass = (time: number) => act(async () => { await vi.advanceTimersByTimeAsync(time); });
+  const pending = () => container.querySelector(".chat-outbound");
+  /** The messages in the timeline, without the one that waits. */
+  const shown = () => [...container.querySelectorAll(".chat-messages > article:not(.chat-outbound) .chat-bubble")].map((bubble) => bubble.textContent);
+  const draft = () => container.querySelector<HTMLTextAreaElement>("textarea[name=message]")?.value;
+  const spoken = () => [...container.querySelectorAll("[role=status], [role=alert]")].map((region) => region.textContent).filter(Boolean);
+  const press = async (name: string) => { await interact(() => button(name).click()); await pass(0); };
+  const send = async (body: string) => { await interact(() => write(body)); await press("Send"); };
+
+  /** A feed that keeps each message once per idempotency key, as the server does, and can leave a send without an answer. */
+  function startServer(feed: "community" | "announcements" = "community") {
+    const wakeup = captureWakeups();
+    const rows: ChatMessage[] = [];
+    const keys = new Map<string, ChatMessage>();
+    const posts: Array<{ key: string; body: unknown; signal: AbortSignal | null | undefined }> = [];
+    const plans: Array<{ taken: boolean; answer: Promise<Response | undefined> }> = [];
+    const notices: string[] = [];
+    const server = { reset: false };
+    const post = (body: string, extra: Partial<ChatMessage> = {}) => {
+      const sequence = initial.feedHead + rows.length + 1;
+      const row: ChatMessage = { ...firstMessage, feed, id: `00000000-0000-4000-8000-${String(sequence).padStart(12, "0")}`, sequence, body, createdAt: new Date().toISOString(), ...extra };
+      rows.push(row);
+      return row;
+    };
+    const page = (): ChatPage => ({ ...initial, items: [{ ...firstMessage, feed }, ...rows], hasOlder: false, changeCursor: 7 + rows.length,
+      feedHead: 4 + rows.length, readSequence: 4 + rows.length, firstUnreadSequence: null });
+    async function create(init: RequestInit) {
+      const key = new Headers(init.headers).get("idempotency-key") ?? "";
+      const body: unknown = typeof init.body === "string" ? JSON.parse(init.body) : undefined;
+      const text = body instanceof Object && "body" in body && typeof body.body === "string" ? body.body : "";
+      const quoted = body instanceof Object && "quoteMessageId" in body && typeof body.quoteMessageId === "string" ? body.quoteMessageId : undefined;
+      posts.push({ key, body, signal: init.signal });
+      const take = () => {
+        const row = keys.get(key) ?? post(text, { isOwn: true, quote: quoted ? { messageId: quoted, version: 1, body: firstMessage.body, edited: false, unavailable: false } : null });
+        keys.set(key, row);
+        return Response.json(row);
+      };
+      const plan = plans.shift();
+      if (!plan) return take();
+      if (plan.taken) take();
+      const answer = await Promise.race([plan.answer, new Promise<never>((_resolve, reject) => {
+        init.signal?.addEventListener("abort", () => reject(new DOMException("Aborted", "AbortError")));
+      })]);
+      return answer ?? take();
+    }
+    vi.stubGlobal("fetch", withPins(vi.fn((input: string, init?: RequestInit) => {
+      if (init?.method === "POST" && input.endsWith("/messages")) return create(init);
+      const url = new URL(input, "https://folkstead.test");
+      if (url.pathname.endsWith("/read")) return Promise.resolve(Response.json({ sequence: 4 + rows.length }));
+      if (url.pathname.endsWith("/messages")) return Promise.resolve(Response.json(page()));
+      const after = Number(url.searchParams.get("after"));
+      const reset = server.reset && after < 7 + rows.length;
+      return Promise.resolve(Response.json({ changes: reset ? [] : rows.slice(after - 7).map((message, index) => ({ cursor: after + index + 1, kind: "created", message })),
+        nextCursor: 7 + rows.length, capturedCursor: 7 + rows.length, hasMore: false, feedHead: 4 + rows.length, resetRequired: reset }));
+    })));
+    const show = async (opened: ChatPage = page(), key = "first") => {
+      await act(() => Promise.resolve(root.render(<NoticeContext.Provider value={(text) => { notices.push(text); }}>
+        <ChatPageView key={key} community={community} feed={feed} initial={opened} contextMessageId={undefined} />
+      </NoticeContext.Provider>)));
+      await pass(0);
+    };
+    return {
+      server, rows, posts, notices, post, page, show,
+      wake: async () => { await interact(wakeup); await pass(0); },
+      leave: async () => { await interact(() => root.render(null)); },
+      /** The next send gets no answer until told. `taken`: the server already has the message. */
+      hang: (taken: "taken" | "not taken") => {
+        const { promise, resolve, reject } = Promise.withResolvers<Response | undefined>();
+        plans.push({ taken: taken === "taken", answer: promise });
+        return {
+          answer: async (response?: Response) => { await interact(() => resolve(response)); await pass(0); },
+          lose: async () => { await interact(() => reject(new TypeError("Failed to fetch"))); await pass(0); },
+        };
+      },
+    };
+  }
+
+  describe.each(["community", "announcements"] as const)("in %s", (feed) => {
+    const inOrder = (...later: string[]) => feed === "announcements" ? [...later].reverse().concat("Welcome to the table") : ["Welcome to the table", ...later];
+
+    it.each(["taken", "not taken"] as const)("offers Retry, which posts it once when the server had %s it", async (taken) => {
+      const feedServer = startServer(feed);
+      await feedServer.show();
+      feedServer.hang(taken);
+      await send("On my way");
+      await interact(() => write("Bringing soup"));
+      await pass(wait - 1);
+      expect(pending()?.textContent).not.toContain(slow);
+      expect(pending()?.getAttribute("aria-busy")).toBe("true");
+      await pass(1);
+      expect(pending()?.textContent).toContain("On my way");
+      expect(pending()?.textContent).toContain(slow);
+      expect(container.textContent).not.toContain("Failed to send");
+      expect(pending()?.getAttribute("aria-busy")).toBe("false");
+      expect(feedServer.posts[0]?.signal?.aborted).toBe(false);
+      await press("Retry");
+      expect(feedServer.posts[0]?.signal?.aborted).toBe(true);
+      expect(feedServer.posts).toHaveLength(2);
+      expect(feedServer.posts[1]?.key).toBe(feedServer.posts[0]?.key);
+      expect(feedServer.posts[1]?.body).toEqual(feedServer.posts[0]?.body);
+      expect(pending()).toBeNull();
+      expect(shown()).toEqual(inOrder("On my way"));
+      expect(draft()).toBe("Bringing soup");
+      await press("Send");
+      await feedServer.wake();
+      expect(shown()).toEqual(inOrder("On my way", "Bringing soup"));
+      expect(feedServer.rows.map((row) => row.body)).toEqual(["On my way", "Bringing soup"]);
+      expect(feedServer.notices).toEqual([]);
+    });
+
+    it("counts the original answer when it comes after the offer", async () => {
+      const feedServer = startServer(feed);
+      await feedServer.show();
+      const held = feedServer.hang("not taken");
+      await send("On my way");
+      await interact(() => write("Bringing soup"));
+      await pass(wait);
+      await held.answer();
+      expect(pending()).toBeNull();
+      expect(shown()).toEqual(inOrder("On my way"));
+      expect(draft()).toBe("Bringing soup");
+      expect(button("Send").disabled).toBe(false);
+      expect(feedServer.posts).toHaveLength(1);
+    });
+
+    it("stops waiting on Discard, says the message may still appear, and shows it once if it does", async () => {
+      const feedServer = startServer(feed);
+      await feedServer.show();
+      feedServer.hang("taken");
+      await send("On my way");
+      await interact(() => write("Bringing soup"));
+      await pass(wait);
+      await press("Discard");
+      expect(pending()).toBeNull();
+      expect(feedServer.posts[0]?.signal?.aborted).toBe(true);
+      expect(feedServer.notices).toEqual([discardedNotice]);
+      expect(shown()).toEqual(inOrder());
+      expect(draft()).toBe("Bringing soup");
+      await press("Send");
+      await feedServer.wake();
+      expect(shown()).toEqual(inOrder("On my way", "Bringing soup"));
+      expect(feedServer.posts).toHaveLength(2);
+    });
+
+    it("settles when the message arrives live while its own request still hangs", async () => {
+      const feedServer = startServer(feed);
+      await feedServer.show();
+      const held = feedServer.hang("taken");
+      await send("On my way");
+      await feedServer.wake();
+      expect(pending()).toBeNull();
+      expect(shown()).toEqual(inOrder("On my way"));
+      await send("Bringing soup");
+      await pass(2 * wait);
+      expect(shown()).toEqual(inOrder("On my way", "Bringing soup"));
+      expect(container.textContent).not.toContain(slow);
+      await held.answer();
+      expect(shown()).toEqual(inOrder("On my way", "Bringing soup"));
+      expect(pending()).toBeNull();
+    });
+  });
+
+  it("tells a screen reader once, and only then", async () => {
+    const feed = startServer();
+    await feed.show();
+    feed.hang("not taken");
+    await send("On my way");
+    expect(spoken()).toEqual(["Sending message"]);
+    const region = container.querySelector("[data-testid=chat-status] [role=status]");
+    await pass(wait);
+    expect(spoken()).toEqual(["Sending is taking longer than usual. You can retry or discard the message."]);
+    // The same region speaks, so nothing depends on a new one being noticed.
+    expect(container.querySelector("[data-testid=chat-status] [role=status]")).toBe(region);
+    await pass(10 * wait);
+    expect(spoken()).toHaveLength(1);
+  });
+
+  it("never cancels or sends again by itself, however long it takes", async () => {
+    const feed = startServer();
+    await feed.show();
+    const held = feed.hang("not taken");
+    await send("On my way");
+    await pass(60 * wait);
+    await interact(() => window.dispatchEvent(new Event("focus")));
+    await interact(() => window.dispatchEvent(new Event("online")));
+    await feed.wake();
+    expect(feed.posts).toHaveLength(1);
+    expect(feed.posts[0]?.signal?.aborted).toBe(false);
+    await held.answer();
+    expect(shown()).toEqual(["Welcome to the table", "On my way"]);
+  });
+
+  it("offers the choice again when the retry hangs too, and still posts it once", async () => {
+    const feed = startServer();
+    await feed.show();
+    feed.hang("taken");
+    feed.hang("taken");
+    await send("On my way");
+    await pass(wait);
+    await press("Retry");
+    expect(pending()?.textContent).not.toContain(slow);
+    expect(pending()?.getAttribute("aria-busy")).toBe("true");
+    await pass(wait - 1);
+    expect(pending()?.textContent).not.toContain(slow);
+    await pass(1);
+    expect(pending()?.textContent).toContain(slow);
+    await press("Retry");
+    expect(new Set(feed.posts.map(({ key }) => key)).size).toBe(1);
+    expect(feed.posts.map(({ signal }) => signal?.aborted)).toEqual([true, true, false]);
+    expect(shown()).toEqual(["Welcome to the table", "On my way"]);
+    expect(feed.rows).toHaveLength(1);
+  });
+
+  it.each([
+    ["the connection drops", (held: ReturnType<ReturnType<typeof startServer>["hang"]>) => held.lose()],
+    ["the server fails", (held: ReturnType<ReturnType<typeof startServer>["hang"]>) => held.answer(new Response(null, { status: 500 }))],
+  ])("does not claim it failed when a retry ends because %s, since the first may have arrived", async (_why, end) => {
+    const feed = startServer();
+    await feed.show();
+    feed.hang("taken");
+    const second = feed.hang("not taken");
+    await send("On my way");
+    await pass(wait);
+    await press("Retry");
+    await end(second);
+    expect(container.querySelector(".chat-outbound [role=alert]")?.textContent).toBe(unsure);
+    expect(container.textContent).not.toContain("Failed to send");
+    await press("Discard");
+    expect(feed.notices).toEqual([discardedNotice]);
+    await feed.wake();
+    expect(shown()).toEqual(["Welcome to the table", "On my way"]);
+  });
+
+  it("settles when the message arrives live after such a retry", async () => {
+    const feed = startServer();
+    await feed.show();
+    feed.hang("taken");
+    const second = feed.hang("not taken");
+    await send("On my way");
+    await pass(wait);
+    await press("Retry");
+    await second.lose();
+    await feed.wake();
+    expect(pending()).toBeNull();
+    expect(shown()).toEqual(["Welcome to the table", "On my way"]);
+  });
+
+  it("keeps an ordinary failure as it was, with nothing said on Discard", async () => {
+    const feed = startServer();
+    await feed.show();
+    const held = feed.hang("not taken");
+    await send("On my way");
+    await held.lose();
+    expect(pending()?.textContent).toContain("Failed to send");
+    // Its own timer is gone too.
+    await pass(2 * wait);
+    expect(pending()?.textContent).not.toContain(slow);
+    await press("Discard");
+    expect(pending()).toBeNull();
+    expect(feed.notices).toEqual([]);
+  });
+
+  it("reports a failure that comes after the offer", async () => {
+    const feed = startServer();
+    await feed.show();
+    const held = feed.hang("not taken");
+    await send("On my way");
+    await pass(wait);
+    await held.answer(new Response(null, { status: 500 }));
+    expect(pending()?.textContent).toContain("Failed to send");
+    expect(pending()?.textContent).not.toContain(slow);
+    await press("Retry");
+    expect(shown()).toEqual(["Welcome to the table", "On my way"]);
+  });
+
+  it("keeps the reply with the message", async () => {
+    const feed = startServer();
+    await feed.show();
+    feed.hang("taken");
+    await interact(() => button("Reply").click());
+    await send("Count me in");
+    await pass(wait);
+    await press("Retry");
+    expect(feed.posts[1]?.body).toEqual({ body: "Count me in", quoteMessageId: firstMessage.id });
+    expect(feed.rows).toHaveLength(1);
+    expect(container.querySelectorAll(".chat-quote")).toHaveLength(1);
+  });
+
+  it("knows a reply that arrives live from the same words without one", async () => {
+    const feed = startServer();
+    await feed.show();
+    feed.hang("not taken");
+    await interact(() => button("Reply").click());
+    await send("Count me in");
+    feed.post("Count me in", { isOwn: true });
+    await feed.wake();
+    expect(pending()?.textContent).toContain("Count me in");
+  });
+
+  it.each<[string, Partial<ChatMessage>]>([
+    ["another member's", { isOwn: false }],
+    ["the member's own from another device before this one,", { isOwn: true, createdAt: "2026-12-10T18:00:00.000Z" }],
+    ["a poll with the", { isOwn: true, poll: { options: ["Yes", "No"], selectedOptionIndex: null, totals: null, closed: false, canClose: true, revision: 0 } }],
+  ])("does not take %s same words for the message that hangs", async (_whose, extra) => {
+    const feed = startServer();
+    await feed.show();
+    feed.hang("not taken");
+    await send("On my way");
+    feed.post("On my way", extra);
+    await feed.wake();
+    expect(pending()?.textContent).toContain("On my way");
+    await pass(wait);
+    await press("Retry");
+    expect(pending()).toBeNull();
+    expect(feed.rows).toHaveLength(2);
+  });
+
+  it("does not take the same words sent just before for the message that hangs", async () => {
+    const feed = startServer();
+    await feed.show();
+    await send("Ha");
+    feed.hang("not taken");
+    await send("Ha");
+    await feed.wake();
+    expect(pending()?.textContent).toContain("Ha");
+    await pass(wait);
+    await press("Retry");
+    expect(shown()).toEqual(["Welcome to the table", "Ha", "Ha"]);
+  });
+
+  it("shows a message that arrives live while newer ones are not loaded", async () => {
+    const feed = startServer();
+    for (let count = 1; count <= 3; count++) feed.post("Earlier " + count);
+    await feed.show({ ...feed.page(), items: feed.page().items.slice(0, 2), hasNewer: true });
+    feed.hang("taken");
+    await send("On my way");
+    await feed.wake();
+    expect(pending()).toBeNull();
+    expect(shown()).toEqual(["Welcome to the table", "Earlier 1", "On my way"]);
+  });
+
+  describe("after leaving the conversation", () => {
+    it.each(["taken", "not taken"] as const)("offers the choice on return and retries once (%s)", async (taken) => {
+      const feed = startServer();
+      await feed.show();
+      const opened = feed.page();
+      feed.hang(taken);
+      await send("On my way");
+      await interact(() => write("Bringing soup"));
+      await feed.leave();
+      await pass(wait);
+      await feed.show(opened, "second");
+      expect(pending()?.textContent).toContain(slow);
+      expect(draft()).toBe("Bringing soup");
+      await press("Retry");
+      expect(feed.posts[0]?.signal?.aborted).toBe(true);
+      expect(feed.posts[1]?.key).toBe(feed.posts[0]?.key);
+      expect(shown()).toEqual(["Welcome to the table", "On my way"]);
+      expect(feed.rows).toHaveLength(1);
+      await press("Send");
+      expect(shown()).toEqual(["Welcome to the table", "On my way", "Bringing soup"]);
+    });
+
+    it("offers it in the new view when the wait ends there, and shows the original answer there", async () => {
+      const feed = startServer();
+      await feed.show();
+      const held = feed.hang("not taken");
+      await send("On my way");
+      await feed.leave();
+      await feed.show(undefined, "second");
+      expect(pending()?.textContent).not.toContain(slow);
+      await pass(wait);
+      expect(pending()?.textContent).toContain(slow);
+      await held.answer();
+      expect(pending()).toBeNull();
+      expect(shown()).toEqual(["Welcome to the table", "On my way"]);
+    });
+
+    it("settles at once when the page it returns to already has the message", async () => {
+      const feed = startServer();
+      await feed.show();
+      feed.hang("taken");
+      await send("On my way");
+      await feed.leave();
+      await pass(wait);
+      await feed.show(undefined, "second");
+      expect(pending()).toBeNull();
+      expect(shown()).toEqual(["Welcome to the table", "On my way"]);
+      expect(button("Send")).toBeDefined();
+    });
+  });
+
+  it.each([
+    ["changing community", () => root.render(<ChatCommunityScope communityId="1b0f5a52-5c0e-4c0c-8f0a-6a3f3f1c7a10">{null}</ChatCommunityScope>)],
+    ["signing out", () => clearChatDrafts()],
+  ])("leaves nothing of it after %s", async (_change, reset) => {
+    const feed = startServer();
+    await feed.show();
+    const held = feed.hang("not taken");
+    await send("On my way");
+    await feed.leave();
+    await interact(reset);
+    await pass(wait);
+    await feed.show(undefined, "second");
+    expect(pending()).toBeNull();
+    // The next message there is its own, and the old answer does not touch it.
+    const next = feed.hang("not taken");
+    await send("Hello again");
+    await held.lose();
+    expect(pending()?.textContent).toContain("Hello again");
+    expect(pending()?.getAttribute("aria-busy")).toBe("true");
+    await next.answer();
+    expect(pending()).toBeNull();
+    expect(feed.notices).toEqual([]);
+  });
+
+  it.each(["visibilitychange", "focus"])("offers it on return to a page whose timers stood still (%s)", async (type) => {
+    const feed = startServer();
+    await feed.show();
+    feed.hang("not taken");
+    await send("On my way");
+    await interact(() => (type === "focus" ? window : document).dispatchEvent(new Event(type)));
+    expect(pending()?.textContent).not.toContain(slow);
+    vi.setSystemTime(Date.now() + 10 * wait);
+    await interact(() => (type === "focus" ? window : document).dispatchEvent(new Event(type)));
+    expect(pending()?.textContent).toContain(slow);
+    expect(feed.posts).toHaveLength(1);
+  });
+
+  it("offers it when the conversation opens again after its timers stood still", async () => {
+    const feed = startServer();
+    await feed.show();
+    const opened = feed.page();
+    feed.hang("taken");
+    await send("On my way");
+    await feed.leave();
+    vi.setSystemTime(Date.now() + 10 * wait);
+    await feed.show(opened, "second");
+    expect(pending()?.textContent).toContain(slow);
+  });
+
+  it.each(["taken", "not taken"] as const)("survives a reload of the messages after a reset (%s)", async (taken) => {
+    const feed = startServer();
+    await feed.show();
+    feed.hang(taken);
+    await send("On my way");
+    await pass(wait);
+    feed.post("Meanwhile");
+    feed.server.reset = true;
+    await feed.wake();
+    if (taken === "not taken") {
+      expect(pending()?.textContent).toContain(slow);
+      expect(shown()).toEqual(["Welcome to the table", "Meanwhile"]);
+      await press("Retry");
+    }
+    expect(pending()).toBeNull();
+    expect(shown().toSorted()).toEqual(["Meanwhile", "On my way", "Welcome to the table"]);
+    expect(feed.rows).toHaveLength(2);
+  });
+
+  it.each(["Retry", "Discard"])("keeps the keyboard in the conversation after %s", async (name) => {
+    const feed = startServer();
+    await feed.show();
+    feed.hang("not taken");
+    feed.hang("not taken");
+    await send("On my way");
+    await pass(wait);
+    await interact(() => button(name).focus());
+    await press(name);
+    expect(document.activeElement).toBe(container.querySelector(".chat-timeline"));
+  });
+
+  it("ignores a second press that comes before the first has drawn", async () => {
+    const feed = startServer();
+    await feed.show();
+    feed.hang("not taken");
+    feed.hang("not taken");
+    await send("On my way");
+    await pass(wait);
+    const [retry, discard] = [button("Retry"), button("Discard")];
+    await interact(() => { retry.click(); retry.click(); discard.click(); });
+    expect(feed.posts).toHaveLength(2);
+    expect(pending()?.textContent).toContain("On my way");
+    expect(feed.notices).toEqual([]);
+  });
+});
+
 function pressEnter(init: KeyboardEventInit = {}) {
   const input = container.querySelector("textarea[name=message]");
   if (!(input instanceof HTMLTextAreaElement)) throw new Error("Missing message field");
@@ -627,7 +1121,7 @@ it("retries the original discussion share while a later draft and discussion sta
   expect(container.querySelector("[role=alert]")?.textContent).toBe("Failed to send");
   await interact(() => button("Retry").click());
   expect(requests[0]?.body).toBe(JSON.stringify({ body: "", threadId: topic.id }));
-  expect(requests[1]).toEqual(requests[0]);
+  expect({ ...requests[1], signal: undefined }).toEqual({ ...requests[0], signal: undefined });
   expect(container.querySelector(".chat-composer a")?.textContent).toBe(otherTopic.title);
   expect(container.querySelector("textarea")?.value).toBe("New draft");
 });
@@ -3453,7 +3947,8 @@ describe("a conversation that falls far behind", () => {
       const release = thread.hold("/messages");
       await send();
       await pass(2 * deadline);
-      expect(container.querySelector(".chat-outbound")?.getAttribute("aria-busy")).toBe("true");
+      expect(container.querySelector(".chat-outbound")?.textContent).toContain("From me");
+      expect(thread.signalOf("/messages")?.aborted).toBe(false);
       await release();
       expect(listed()).toEqual([...run(1, 4), "From me"]);
       expect(thread.asked("POST ")).toBe(1);

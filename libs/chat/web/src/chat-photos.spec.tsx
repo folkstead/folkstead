@@ -1,8 +1,9 @@
 import { act } from "react";
 import { createRoot } from "react-dom/client";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ChatMessage, ChatPage } from "@folkstead/contracts/chat";
 import type { Community } from "@folkstead/contracts/community";
+import { NoticeContext } from "#platform/web";
 import { ChatPageView } from "./chat";
 import { clearChatDrafts, stageChatMeetup } from "#messaging/web";
 
@@ -56,6 +57,37 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+/** An upload that answers from the stubbed `fetch`, as every other request does. */
+class UploadRequest {
+  static sent: UploadRequest[] = [];
+  upload: { onprogress?: () => void } = {};
+  onload?: () => void;
+  onerror?: () => void;
+  onabort?: () => void;
+  onloadend?: () => void;
+  status = 0;
+  responseText = "";
+  aborted = false;
+  private address = { method: "GET", url: "" };
+  private readonly headers = new Headers();
+  open(method: string, url: string) { this.address = { method, url }; }
+  setRequestHeader(name: string, value: string) { this.headers.set(name, value); }
+  getAllResponseHeaders() { return ""; }
+  abort() {
+    this.aborted = true;
+    this.onabort?.();
+    this.onloadend?.();
+  }
+  send(body: File) {
+    UploadRequest.sent.push(this);
+    void fetch(this.address.url, { method: this.address.method, headers: this.headers, body }).then(async (response) => {
+      this.responseText = await response.text();
+      this.status = response.status;
+      if (!this.aborted) this.onload?.();
+    }, () => this.onerror?.()).finally(() => this.onloadend?.());
+  }
+}
+
 type Handler = (input: string, init?: RequestInit) => Promise<Response>;
 function stubFetch(handler: Handler) {
   const calls: Array<{ url: string; init: RequestInit | undefined }> = [];
@@ -64,6 +96,8 @@ function stubFetch(handler: Handler) {
     calls.push({ url: input, init });
     return handler(input, init);
   }));
+  UploadRequest.sent = [];
+  vi.stubGlobal("XMLHttpRequest", UploadRequest);
   return calls;
 }
 
@@ -463,4 +497,184 @@ it("quotes a photo message as Photo when replying", async () => {
   await interact(() => button("Message actions", container.querySelector("#message-" + river.id) ?? container).click());
   await interact(() => button("Reply", container.querySelector("dialog") ?? container).click());
   expect(container.querySelector(".chat-replying")?.textContent).toContain("Replying to River: Photo");
+});
+
+describe("a photo message that hangs while sending", () => {
+  const uploadWait = 30_000;
+  const messageWait = 15_000;
+  const slow = "This is taking longer than usual.";
+  const upload = (index: number) => {
+    const found = UploadRequest.sent[index];
+    if (!found) throw new Error("Missing upload " + index);
+    return found;
+  };
+  const never = () => new Promise<Response>(() => undefined);
+  const pass = (time: number) => act(async () => { await vi.advanceTimersByTimeAsync(time); });
+  const pending = () => container.querySelector(".chat-outbound");
+  const press = async (name: string) => { await interact(() => button(name).click()); await pass(0); };
+  const posts = (calls: ReturnType<typeof stubFetch>) => calls.filter(({ init }) => init?.method === "POST");
+  const keyOf = (call: { init: RequestInit | undefined } | undefined) => new Headers(call?.init?.headers).get("idempotency-key");
+  const mine = () => ({ ...own("Soup night"), createdAt: new Date().toISOString() });
+  let notices: string[] = [];
+  let wake: () => void = () => undefined;
+  beforeEach(() => {
+    vi.useFakeTimers();
+    notices = [];
+    const stream = new EventTarget();
+    wake = () => { stream.dispatchEvent(new Event("wakeup")); };
+    vi.stubGlobal("EventSource", class { close() {} addEventListener(...args: Parameters<EventTarget["addEventListener"]>) { stream.addEventListener(...args); } });
+  });
+
+  async function show(feed: "community" | "announcements" = "community", key = "first") {
+    await act(() => Promise.resolve(root.render(<NoticeContext.Provider value={(text) => { notices.push(text); }}>
+      <ChatPageView key={key} community={{ ...community, membership: { displayName: "North", role: "owner" } }} feed={feed} initial={initial} contextMessageId={undefined} />
+    </NoticeContext.Provider>)));
+  }
+  async function sendPhoto() {
+    await choose(photoFile("image/jpeg", 6_000_000));
+    await interact(() => write("Soup night"));
+    await press("Send");
+    await interact(() => write("Bring a bowl"));
+  }
+
+  it("leaves a slow upload alone while it still moves, and offers the choice once it stands still", async () => {
+    const calls = stubFetch(never);
+    await show();
+    await sendPhoto();
+    for (let part = 0; part < 20; part++) {
+      await pass(uploadWait - 1);
+      expect(pending()?.textContent).not.toContain(slow);
+      upload(0).upload.onprogress?.();
+    }
+    await pass(uploadWait);
+    expect(pending()?.textContent).toContain(slow);
+    expect(pending()?.querySelector("img, .chat-photo-thumb")).not.toBeNull();
+    // It moves again, so there is nothing to choose.
+    await interact(() => upload(0).upload.onprogress?.());
+    expect(pending()?.textContent).not.toContain(slow);
+    expect(upload(0).aborted).toBe(false);
+    expect(calls).toHaveLength(1);
+  });
+
+  it.each(["community", "announcements"] as const)("retries an upload under its own key, then posts the message once (%s)", async (feed) => {
+    let uploads = 0;
+    const calls = stubFetch((url) => url.endsWith("/photos") ? ++uploads === 1 ? never() : Promise.resolve(Response.json(uploaded)) : Promise.resolve(Response.json({ ...mine(), feed })));
+    await show(feed);
+    await sendPhoto();
+    await pass(uploadWait);
+    await press("Retry");
+    expect(upload(0).aborted).toBe(true);
+    const [first, second, message] = posts(calls);
+    expect(posts(calls)).toHaveLength(3);
+    expect(keyOf(second)).toBe(keyOf(first));
+    expect(second?.init?.body).toBe(first?.init?.body);
+    expect(JSON.parse(typeof message?.init?.body === "string" ? message.init.body : "null")).toEqual({ body: "Soup night", photoId });
+    expect(pending()).toBeNull();
+    expect(container.querySelectorAll("button.chat-photo")).toHaveLength(1);
+    expect(textarea().value).toBe("Bring a bowl");
+    expect(button("Send").disabled).toBe(false);
+  });
+
+  it("goes on by itself when the upload finishes after the offer", async () => {
+    const first = Promise.withResolvers<Response>();
+    const calls = stubFetch((url) => url.endsWith("/photos") ? first.promise : Promise.resolve(Response.json(mine())));
+    await show();
+    await sendPhoto();
+    await pass(uploadWait);
+    await interact(() => first.resolve(Response.json(uploaded)));
+    await pass(0);
+    expect(posts(calls)).toHaveLength(2);
+    expect(pending()).toBeNull();
+    expect(container.querySelectorAll("button.chat-photo")).toHaveLength(1);
+  });
+
+  it("retries only the message when the photo is stored", async () => {
+    let messages = 0;
+    const calls = stubFetch((url) => url.endsWith("/photos") ? Promise.resolve(Response.json(uploaded)) : ++messages === 1 ? never() : Promise.resolve(Response.json(mine())));
+    await show();
+    await sendPhoto();
+    await pass(messageWait - 1);
+    expect(pending()?.textContent).not.toContain(slow);
+    await pass(1);
+    expect(pending()?.textContent).toContain(slow);
+    await press("Retry");
+    const [upload, first, second] = posts(calls);
+    expect(posts(calls).map(({ url }) => url)).toEqual([base + "/photos", base + "/messages", base + "/messages"]);
+    expect(upload?.init?.body).toBeInstanceOf(File);
+    expect(keyOf(second)).toBe(keyOf(first));
+    expect(second?.init?.body).toBe(first?.init?.body);
+    expect(pending()).toBeNull();
+    expect(container.querySelectorAll("button.chat-photo")).toHaveLength(1);
+  });
+
+  it("sends nothing after Discard during the upload, and says nothing, because the message was never sent", async () => {
+    const first = Promise.withResolvers<Response>();
+    const calls = stubFetch(() => first.promise);
+    await show();
+    await sendPhoto();
+    await pass(uploadWait);
+    await press("Discard");
+    expect(upload(0).aborted).toBe(true);
+    await interact(() => first.resolve(Response.json(uploaded)));
+    await pass(messageWait);
+    expect(calls).toHaveLength(1);
+    expect(pending()).toBeNull();
+    expect(notices).toEqual([]);
+    expect(textarea().value).toBe("Bring a bowl");
+  });
+
+  it("says the message may still appear after Discard while the message itself waits", async () => {
+    stubFetch((url) => url.endsWith("/photos") ? Promise.resolve(Response.json(uploaded)) : never());
+    await show();
+    await sendPhoto();
+    await pass(messageWait);
+    await press("Discard");
+    expect(notices).toEqual(["Discarded, but the message may still appear."]);
+  });
+
+  it("returns the caption and photo to the composer when the retry is refused", async () => {
+    let uploads = 0;
+    stubFetch(() => ++uploads === 1 ? never() : Promise.resolve(Response.json({ code: "CHAT_PHOTOS_DISABLED" }, { status: 404 })));
+    await show();
+    await sendPhoto();
+    await pass(uploadWait);
+    await press("Retry");
+    expect(pending()).toBeNull();
+    expect(container.querySelector(".chat-composer [role=alert]")?.textContent).toBe("Photos are turned off in Community Chat.");
+    expect(textarea().value).toBe("Soup night\nBring a bowl");
+    expect(container.querySelector(".chat-photo-draft")).not.toBeNull();
+  });
+
+  it("keeps the caption and photo in the row when the refusal comes after the member left, and explains it on a retry", async () => {
+    const first = Promise.withResolvers<Response>();
+    const refusal = () => Response.json({ code: "INVALID_CHAT_PHOTO" }, { status: 400 });
+    let uploads = 0;
+    stubFetch(() => ++uploads === 1 ? first.promise : Promise.resolve(refusal()));
+    await show();
+    await sendPhoto();
+    await show("community", "second");
+    await interact(() => first.resolve(refusal()));
+    await pass(0);
+    expect(pending()?.textContent).toContain("Soup night");
+    expect(pending()?.textContent).toContain("Failed to send");
+    await press("Retry");
+    expect(pending()).toBeNull();
+    expect(container.querySelector(".chat-composer [role=alert]")?.textContent).toContain("We couldn’t use this photo.");
+    expect(textarea().value).toBe("Soup night\nBring a bowl");
+  });
+
+  it.each([
+    { photo: { width: 400, height: 300 }, settled: true },
+    { photo: { width: 300, height: 400 }, settled: false },
+  ])("settles when the same photo arrives live, and not for another one ($photo.width wide)", async ({ photo, settled }) => {
+    stubFetch((url) => url.endsWith("/photos") ? Promise.resolve(Response.json(uploaded)) : url.includes("/changes") ? Promise.resolve(Response.json({
+      changes: [{ cursor: 8, kind: "created", message: { ...mine(), photo } }], nextCursor: 8, capturedCursor: 8, hasMore: false, feedHead: 5, resetRequired: false,
+    })) : never());
+    await show();
+    await sendPhoto();
+    await interact(wake);
+    await pass(0);
+    expect(container.querySelectorAll("button.chat-photo")).toHaveLength(1);
+    expect(pending() === null).toBe(settled);
+  });
 });

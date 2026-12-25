@@ -8,6 +8,15 @@ export type ChatDraftAttachment =
   | { kind: "thread"; thread: { id: string; title: string } }
   | ChatDraftPhoto;
 export type ChatSendAttempt = { body: string; quoteMessageId?: string; attachment?: ChatDraftAttachment; key: string };
+/** The message a conversation is sending. It outlives the view, so leaving and returning finds it as it is. */
+export type ChatOutbound = ChatSendAttempt & {
+  /** `slow`: it still waits for an answer, for so long that the member may retry or discard it. */
+  status: "sending" | "slow" | "failed";
+  /** The latest try. Each is its own, so the end of one that was given up or replaced changes nothing. */
+  request: { cancel: () => void; noticeLate: () => void };
+  /** Set when the server may have the message without having said so: when it was first asked, and the latest message known then. */
+  unanswered: { since: number; after: number } | undefined;
+};
 
 export function attachmentId(value: ChatDraftAttachment) {
   return value.kind === "meetup" ? value.meetup.id : value.kind === "thread" ? value.thread.id : value.uploadKey;
@@ -30,11 +39,11 @@ const drafts = new Map<string, string>();
 const replies = new Map<string, ChatMessage>();
 const attachments = new Map<string, ChatDraftAttachment>();
 const incoming = new Map<string, ChatDraftAttachment>();
-const outbound = new Map<string, ChatSendAttempt & { status: "sending" | "failed" }>();
-const attemptListeners = new Map<string, Set<() => void>>();
+const outbound = new Map<string, ChatOutbound>();
+type AttemptListener = (sent?: ChatMessage) => void;
+const attemptListeners = new Map<string, Set<AttemptListener>>();
 let staged: ChatDraftAttachment | undefined;
 let activeCommunity = "";
-let generation = 0;
 
 function clearPhotoPreviews() {
   for (const value of [...attachments.values(), ...incoming.values(), ...[...outbound.values()].map(({ attachment }) => attachment)]) releaseAttachment(value);
@@ -57,17 +66,12 @@ export function enterChatCommunity(communityId: string | undefined) {
     incoming.clear();
     outbound.clear();
     staged = undefined;
-    generation++;
   }
   activeCommunity = communityId ?? "";
 }
 
 export function isActiveChatCommunity(communityId: string) {
   return activeCommunity === communityId;
-}
-
-export function chatScopeGeneration() {
-  return generation;
 }
 
 export function chatDraft(key: string) {
@@ -130,14 +134,15 @@ export function saveChatIncoming(key: string, attachment: ChatDraftAttachment | 
   else incoming.delete(key);
 }
 
-export function saveChatOutbound(key: string, value: ReturnType<typeof chatOutbound>) {
+/** `sent` is the message the server has for it, for the view that shows the conversation now. */
+export function saveChatOutbound(key: string, value: ChatOutbound | undefined, sent?: ChatMessage) {
   if (value) outbound.set(key, value);
   else outbound.delete(key);
-  attemptListeners.get(key)?.forEach((listener) => listener());
+  attemptListeners.get(key)?.forEach((listener) => listener(sent));
 }
 
-export function subscribeChatAttempt(key: string, listener: () => void) {
-  const listeners = attemptListeners.get(key) ?? new Set<() => void>();
+export function subscribeChatAttempt(key: string, listener: AttemptListener) {
+  const listeners = attemptListeners.get(key) ?? new Set<AttemptListener>();
   listeners.add(listener);
   attemptListeners.set(key, listeners);
   return () => {
@@ -156,5 +161,4 @@ export function clearChatDrafts() {
   outbound.clear();
   staged = undefined;
   activeCommunity = "";
-  generation++;
 }
