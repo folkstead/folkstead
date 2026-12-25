@@ -19,6 +19,6 @@ export { MEETUP_CHAT } from "./meetup-chat.js";
 export type { MeetupChat } from "./meetup-chat.js";
 export {
   activityIdea, activityIdeaInterest, meetup, meetupAttendanceSharing, meetupBallot, meetupBallotMutation, meetupBallotOption, meetupBallotResponse, meetupBallotSelection, meetupChangeNotice,
-  meetupFeedback, meetupMutation, meetupPhoto, meetupRsvp, meetupWelcomeOffer, meetupWelcomeRequest, quickInvite, quickInviteInterest, quickInviteMutation,
+  meetupFeedback, meetupMutation, meetupPhoto, meetupRsvp, meetupTimeSuggestion, meetupWelcomeOffer, meetupWelcomeRequest, quickInvite, quickInviteInterest, quickInviteMutation,
   meetupSeries, meetupSeriesCancellation, meetupSeriesRule,
 } from "./schema.js";

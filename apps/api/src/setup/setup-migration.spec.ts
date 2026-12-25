@@ -8,7 +8,11 @@ import { z } from "zod";
 import { memberReminder, membership, user } from "#platform/api/schema";
 import { openDatabase } from "../db/database.js";
 
-const schemaOf = (db: Sqlite.Database, type: "trigger" | "index") => db.prepare("SELECT name, sql FROM sqlite_schema WHERE type = ? AND sql IS NOT NULL ORDER BY name").all(type);
+const schemaOf = (db: Sqlite.Database, type: "trigger") => db.prepare("SELECT name, sql FROM sqlite_schema WHERE type = ? AND sql IS NOT NULL ORDER BY name").all(type);
+
+/** The indexes on the named tables. A table a later migration creates brings its own. */
+const indexesOn = (db: Sqlite.Database, tables: readonly unknown[]) => db.prepare("SELECT name, sql, tbl_name FROM sqlite_schema WHERE type = 'index' AND sql IS NOT NULL ORDER BY name").all()
+  .filter((index) => tables.includes(z.object({ tbl_name: z.string() }).parse(index).tbl_name));
 
 it("marks existing people as set up and keeps their reminders, while new ones start open", () => {
   const directory = mkdtempSync(join(tmpdir(), "folkstead-setup-upgrade-"));
@@ -23,6 +27,7 @@ it("marks existing people as set up and keeps their reminders, while new ones st
     const sqlite = new Sqlite(path);
     const startedAt = Date.now();
     let priorTriggers: unknown[];
+    let priorTables: unknown[];
     let priorIndexes: unknown[];
     try {
       sqlite.pragma("foreign_keys = ON");
@@ -48,7 +53,8 @@ it("marks existing people as set up and keeps their reminders, while new ones st
           ('garden', 'garden-bea', 'times', 'usual-times', 1);
       `);
       priorTriggers = schemaOf(sqlite, "trigger");
-      priorIndexes = schemaOf(sqlite, "index");
+      priorTables = sqlite.prepare("SELECT name FROM sqlite_schema WHERE type = 'table'").pluck().all();
+      priorIndexes = indexesOn(sqlite, priorTables);
     } finally {
       sqlite.close();
     }
@@ -71,7 +77,7 @@ it("marks existing people as set up and keeps their reminders, while new ones st
       ]);
       expect(schemaOf(db.$client, "trigger")).toEqual(priorTriggers);
       // Default profile field keys came later, with their own index.
-      expect(schemaOf(db.$client, "index").filter((index) => !JSON.stringify(index).includes("profile_date_field_default_key"))).toEqual(priorIndexes);
+      expect(indexesOn(db.$client, priorTables).filter((index) => !JSON.stringify(index).includes("profile_date_field_default_key"))).toEqual(priorIndexes);
       const row = { communityId: "garden", membershipId: "garden-bea", pending: true } as const;
       db.insert(memberReminder).values({ ...row, id: "setup", kind: "setup" }).run();
       expect(() => db.insert(memberReminder).values({ ...row, id: "again", kind: "setup" }).run()).toThrow(/UNIQUE/);

@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { useContext, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
-import type { FormEvent } from "react";
+import type { FormEvent, ReactNode } from "react";
 import type { Community } from "@folkstead/contracts/community";
 import { meetupAnswerSchema, meetupDeclineReasonSchema, meetupDetailSchema, meetupRsvpSchema } from "@folkstead/contracts/meetup";
 import type { MeetupDetail, MeetupRsvp } from "@folkstead/contracts/meetup";
@@ -63,7 +63,7 @@ interface InlineReply {
  * the next reply is sent against it. It keeps state for one Meetup, so each card in a list needs its own instance, keyed by its
  * Meetup. A series date's change of id is still the same Meetup and must not remount it.
  */
-export function ReplyControl({ meetup, community, namesOn, offersName, compact, agendaTitle, held = false, holdUnread = false, onBusy, onRead, inline, onDenied, onClosed, onAnswered }: {
+export function ReplyControl({ meetup, community, namesOn, offersName, compact, agendaTitle, maybeNote, held = false, holdUnread = false, onBusy, onRead, inline, onDenied, onClosed, onAnswered }: {
   meetup: ReplyMeetup;
   community: Pick<Community, "id" | "slug">;
   /** Whether Attendee Names is on; off, nothing is said about the member's name. */
@@ -74,6 +74,8 @@ export function ReplyControl({ meetup, community, namesOn, offersName, compact, 
   compact?: { title: string; othersGoing: number } | undefined;
   /** An agenda row opens the reply sheet from its status chip. */
   agendaTitle?: string | undefined;
+  /** Follows a saved Maybe. */
+  maybeNote?: ReactNode;
   /** Something else is changing this Meetup, or its page is moving to another address, so no reply can be sent yet. */
   held?: boolean | undefined;
   /** A list may lose the card when a saved reply removes it from its priorities. */
@@ -443,6 +445,7 @@ export function ReplyControl({ meetup, community, namesOn, offersName, compact, 
           void reading.run(() => readBack(behind.id, behind.input, true));
         }}>Try again</Button>
       </div>}
+      {!optionsSheet && !behind && reply.answer === "maybe" && maybeNote}
       {!optionsSheet && reasonsPanel}
       {!optionsSheet && <InlineError>{error}</InlineError>}
     </>}

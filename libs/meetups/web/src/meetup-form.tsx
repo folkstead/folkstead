@@ -25,7 +25,7 @@ import { DurationField, joinStart, SheetRow, splitStart } from "./form-parts";
 import { monthlyRuleLabel } from "./meetup-labels";
 import { MeetupStatus, MeetupTime, modeLabels, nextMeetupTime, plannedTime } from "./meetup-time";
 import { meetupPath, useMeetupResource, useMeetupWrite } from "./resource";
-import { resolvedOffset, timeProblem, WhichTimeField } from "./time-choice";
+import { chosenOffset, resolvedOffset, timeProblem, WhichTimeField } from "./time-choice";
 import { ideaAncestors, ideasPath } from "./activity-ideas-links";
 import { MeetupScope } from "./meetup-scope";
 import { MeetupSeriesEditReview } from "./meetup-series-edit-review";
@@ -63,6 +63,12 @@ function makeDraft(communityZone: string, meetup?: MeetupDetail, source?: Meetup
   return { title, description, planningZone, ...splitStart(localStart), utcOffsetMinutes, durationMinutes: String(durationMinutes), mode, location, meetingUrl, arrivalNote };
 }
 
+/** The draft an organizer starts from when they take up a suggested start. The saved Meetup stays the base. */
+function startingAt(draft: Draft, startAt: string): Draft {
+  const localStart = meetupWallTime(startAt, draft.planningZone);
+  return { ...draft, ...splitStart(localStart), utcOffsetMinutes: chosenOffset(meetupTimeOptions(localStart, draft.planningZone), startAt) };
+}
+
 function scheduleChanged(draft: Draft, base: Draft) {
   return draft.date !== base.date || draft.time !== base.time || draft.planningZone !== base.planningZone
     || (draft.utcOffsetMinutes !== null && draft.utcOffsetMinutes !== base.utcOffsetMinutes)
@@ -87,31 +93,33 @@ function focusFirstProblem(form: HTMLFormElement | null) {
   form?.querySelector<HTMLElement>('[aria-invalid="true"], [data-invalid]')?.focus();
 }
 
-export function EditMeetup({ community, initial }: { community: Community; initial: MeetupDetail }) {
+export function EditMeetup({ community, initial, suggestedStart }: { community: Community; initial: MeetupDetail; suggestedStart?: string }) {
   const resource = useMeetupResource(initial, meetupPath(community.id, initial.id), meetupDetailSchema);
   // Replies do not change what the form edits, so only a new version of the Meetup is announced.
   const { report } = useLivePage("meetups", resource, (fresh, shown) => fresh.version !== shown.version);
   if (resource.unavailable) return <PageUnavailable />;
   return <UnsavedContext.Provider value={report}>
-    <MeetupForm community={community} latest={resource.data} refresh={resource.refresh}
+    <MeetupForm community={community} latest={resource.data} {...(suggestedStart ? { suggestedStart } : {})} refresh={resource.refresh}
       refreshing={resource.refreshing} refreshError={resource.refreshError} denyAccess={resource.denyAccess} />
     <UpdateNotice message="This meetup was updated." resource={resource} />
   </UnsavedContext.Provider>;
 }
 
-export function MeetupForm({ community, latest, source, idea, refresh, refreshing = false, refreshError = "", denyAccess }: {
+export function MeetupForm({ community, latest, source, idea, suggestedStart, refresh, refreshing = false, refreshError = "", denyAccess }: {
   community: Community;
   latest?: MeetupDetail;
   /** A completed Meetup that seeds a new proposal. */
   source?: MeetupDetail;
   idea?: ActivityIdea;
+  /** Fills the start of an edit with a member's suggestion. */
+  suggestedStart?: string;
   refresh?: () => Promise<void>;
   refreshing?: boolean;
   refreshError?: string;
   denyAccess?: () => Promise<void>;
 }) {
   const [base, setBase] = useState(() => ({ draft: makeDraft(community.timeZone, latest, source, idea), version: latest?.version }));
-  const [draft, setDraft] = useState(base.draft);
+  const [draft, setDraft] = useState(() => suggestedStart && latest?.canReschedule ? startingAt(base.draft, suggestedStart) : base.draft);
   const [saved, setSaved] = useState<string>();
   const [following, setFollowing] = useState(false);
   const [endDraft, setEndDraft] = useState<string | null>();

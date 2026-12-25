@@ -21,7 +21,7 @@ export {
 } from "#direct-messages/api";
 export {
   activityIdea, activityIdeaInterest, meetup, meetupAttendanceSharing, meetupBallot, meetupBallotMutation, meetupBallotOption, meetupBallotResponse, meetupBallotSelection, meetupChangeNotice,
-  meetupFeedback, meetupMutation, meetupPhoto, meetupRsvp, meetupWelcomeOffer, meetupWelcomeRequest, quickInvite, quickInviteInterest, quickInviteMutation,
+  meetupFeedback, meetupMutation, meetupPhoto, meetupRsvp, meetupTimeSuggestion, meetupWelcomeOffer, meetupWelcomeRequest, quickInvite, quickInviteInterest, quickInviteMutation,
   meetupSeries, meetupSeriesCancellation, meetupSeriesRule,
 } from "#meetups/api";
 export {

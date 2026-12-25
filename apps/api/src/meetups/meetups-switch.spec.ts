@@ -132,6 +132,7 @@ const endpoints = (id: string, meetupId: string): Call[] => [
   { path: `${meetupsOf(id)}/${meetupId}/cancel`, json: { expectedVersion: 1 } },
   { method: "PUT", path: `${meetupsOf(id)}/${meetupId}/rsvp`, json: { answer: "yes", participationMode: "in-person", declineReason: null, proposalRevision: 1, expectedRsvpVersion: 0 } },
   { method: "PUT", path: `${meetupsOf(id)}/${meetupId}/feedback`, json: { body: "Nope", expectedVersion: 0 } },
+  { method: "PUT", path: `${meetupsOf(id)}/${meetupId}/time-suggestion`, json: { action: "suggest", localStart: "2040-01-16T15:00", utcOffsetMinutes: -300, proposalRevision: 1, expectedVersion: 0, consent: true } },
   { method: "PUT", path: `${meetupsOf(id)}/${meetupId}/change-notice/dismiss`, json: { version: 1 } },
   { path: ballotsOf(id) },
   { path: ballotsOf(id), json: { title: "Nope", description: "", planningZone: "UTC", durationMinutes: 60, mode: "online", options: [{ localStart: "2040-02-15T15:00", utcOffsetMinutes: -300 }, { localStart: "2040-02-16T15:00", utcOffsetMinutes: -300 }] } },
@@ -528,4 +529,63 @@ it.each(both)("hides names and the setting while Attendee Names is %s, keeps cou
   expect(attendanceSharingSchema.parse(await (await call("bob", { path: sharingOf(a) })).json())).toEqual({ shown: false });
   expect(await noticeOf(chatPage(a))).toEqual(before);
   expect(await noticeOf(chatChanges(a))).toEqual(before);
+});
+
+it("keeps private time suggestions working across sub-feature switches and enforces real blocks and lost-access expiry per community", async () => {
+  const inA = await plan(a, "owner", { title: "Suggest A" });
+  const inB = await plan(b, "other", { title: "Suggest B" });
+  const suggest = (id: string, meetupId: string, name: DirectName, json: object) => call(name, {
+    method: "PUT", path: `${meetupsOf(id)}/${meetupId}/time-suggestion`, json,
+  });
+  const slot = { action: "suggest", localStart: "2040-01-16T15:00", utcOffsetMinutes: -300, proposalRevision: 1, expectedVersion: 0, consent: true };
+
+  // Find a Time, Private Feedback, and Attendee Names off do not disable private time suggestions.
+  await setFeature(a, "find-a-time", "off", "on");
+  await setFeature(a, "meetup-feedback", "off", "on");
+  await setFeature(a, "attendee-names", "off", "on");
+  try {
+    expect((await suggest(a, inA, "alice", slot)).status).toBe(200);
+    expect((await detailOf(a, inA, "owner")).timeSuggestions).toEqual({
+      role: "organizer", suggestions: [{ authorDisplayName: "Alice", startAt: "2040-01-16T20:00:00.000Z" }],
+    });
+  } finally {
+    await setFeature(a, "attendee-names", "on", "off");
+    await setFeature(a, "meetup-feedback", "on", "off");
+    await setFeature(a, "find-a-time", "on", "off");
+  }
+  expect((await suggest(b, inB, "alice", slot)).status).toBe(200);
+
+  // Real Direct Messages block in either direction hides A's suggestion, blocks editing, keeps withdrawal, and leaves B untouched.
+  const conversationId = await f.between("owner", "alice");
+  for (const blocker of ["owner", "alice"] as const) {
+    f.app.db.insert(directBlock).values({ communityId: a, conversationId, blockerId: f.member(blocker, a).id, createdAt: new Date() }).run();
+    try {
+      expect((await detailOf(a, inA, "owner")).timeSuggestions).toEqual({ role: "organizer", suggestions: [] });
+      expect((await detailOf(a, inA, "alice")).timeSuggestions).toMatchObject({ canWrite: false, suggestion: { startAt: "2040-01-16T20:00:00.000Z" } });
+      expect((await suggest(a, inA, "alice", { ...slot, localStart: "2040-01-17T15:00", expectedVersion: 1 })).status).toBe(409);
+      expect((await detailOf(b, inB, "other")).timeSuggestions).toEqual({
+        role: "organizer", suggestions: [{ authorDisplayName: "Alice elsewhere", startAt: "2040-01-16T20:00:00.000Z" }],
+      });
+    } finally {
+      f.app.db.delete(directBlock).where(eq(directBlock.conversationId, conversationId)).run();
+    }
+  }
+
+  // Suspending Alice in community A expires her suggestion there permanently (even after restore), while leaving B intact.
+  const suspendRes = await call("owner", {
+    method: "PATCH", path: `/api/communities/${a}/members/${f.member("alice", a).id}/access`,
+    json: { status: "suspended", expectedAccessVersion: 0 },
+  });
+  expect(suspendRes.status).toBe(200);
+  expect((await detailOf(a, inA, "owner")).timeSuggestions).toEqual({ role: "organizer", suggestions: [] });
+  expect((await detailOf(b, inB, "other")).timeSuggestions).toEqual({
+    role: "organizer", suggestions: [{ authorDisplayName: "Alice elsewhere", startAt: "2040-01-16T20:00:00.000Z" }],
+  });
+  const restoreRes = await call("owner", {
+    method: "PATCH", path: `/api/communities/${a}/members/${f.member("alice", a).id}/access`,
+    json: { status: "active", expectedAccessVersion: 1 },
+  });
+  expect(restoreRes.status).toBe(200);
+  expect((await detailOf(a, inA, "owner")).timeSuggestions).toEqual({ role: "organizer", suggestions: [] });
+  expect((await detailOf(a, inA, "alice")).timeSuggestions).toEqual({ role: "member", suggestion: null, version: 0, canWrite: true });
 });

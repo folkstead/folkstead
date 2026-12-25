@@ -186,6 +186,40 @@ export const meetupFeedbackSchema = z.discriminatedUnion("role", [
   }),
 ]);
 
+export const saveMeetupTimeSuggestionSchema = z.discriminatedUnion("action", [
+  z.strictObject({
+    action: z.literal("suggest"),
+    localStart: localStartSchema,
+    utcOffsetMinutes: meetupFields.shape.utcOffsetMinutes,
+    proposalRevision: versionSchema,
+    expectedVersion: rsvpVersionSchema,
+    consent: z.literal(true),
+  }),
+  z.strictObject({
+    action: z.literal("withdraw"),
+    proposalRevision: versionSchema,
+    expectedVersion: versionSchema,
+  }),
+]);
+
+export const meetupTimeSuggestionSchema = z.discriminatedUnion("role", [
+  z.strictObject({
+    role: z.literal("organizer"),
+    suggestions: z.array(z.strictObject({
+      authorDisplayName: z.string(),
+      startAt: z.iso.datetime(),
+    })),
+  }),
+  z.strictObject({
+    role: z.literal("member"),
+    suggestion: z.strictObject({
+      startAt: z.iso.datetime(),
+    }).nullable(),
+    version: rsvpVersionSchema,
+    canWrite: z.boolean(),
+  }),
+]);
+
 const welcomeRevision = { proposalRevision: versionSchema };
 const welcomeRequest = { ...welcomeRevision, requestId: z.uuid() };
 export const changeMeetupWelcomeSchema = z.discriminatedUnion("action", [
@@ -284,6 +318,7 @@ export const meetupDetailSchema = meetupSummarySchema.extend({
   canRsvp: z.boolean(),
   canJoin: z.boolean(),
   feedback: meetupFeedbackSchema.nullable(),
+  timeSuggestions: meetupTimeSuggestionSchema.nullable().optional(),
   sourceIdea: activityIdeaLinkSchema.optional(),
   welcome: meetupWelcomeSchema.nullable().optional(),
 });
@@ -385,6 +420,8 @@ export type MeetupSeriesDate = z.infer<typeof seriesDateSchema>;
 export type MeetupSeriesDates = z.infer<typeof meetupSeriesDatesSchema>;
 export type SaveMeetupFeedback = z.infer<typeof saveMeetupFeedbackSchema>;
 export type MeetupFeedback = z.infer<typeof meetupFeedbackSchema>;
+export type SaveMeetupTimeSuggestion = z.infer<typeof saveMeetupTimeSuggestionSchema>;
+export type MeetupTimeSuggestion = z.infer<typeof meetupTimeSuggestionSchema>;
 export type ChangeMeetupWelcome = z.infer<typeof changeMeetupWelcomeSchema>;
 export type MeetupWelcome = z.infer<typeof meetupWelcomeSchema>;
 export type MeetupDeclineReason = z.infer<typeof meetupDeclineReasonSchema>;
