@@ -1,8 +1,8 @@
 # Mobile redesign
 
-**Status:** complete
+**Status:** active
 
-Slices 1–22 shipped.
+Slices 1–22 shipped. Slices 23 and 24 are proposals for review.
 
 Proposed on Dec 19, 2026, from a design study the user approved that day over three rounds. The mockups linked from the slices come from that study.
 
@@ -624,6 +624,34 @@ The confirmation clears the composer on every screen size, and goes back to its 
 Rules:
 
 - A fixed or floating control that must clear the Chat composer reads `--composer-top`, which exists only while the composer is mounted.
+
+### Slice 23: Community pages when the browser lacks the time zone
+
+- **Status:** proposed
+
+Found while building Slice 20 in [#498](https://github.com/folkstead/folkstead/pull/498). When the browser does not know the community's own time
+zone, every community page shows "We couldn’t load this page." `useCommunityActivity` builds an `Intl.DateTimeFormat` with the zone, which throws.
+Two more forms fail for a Meetup's unknown planning zone: Meet Again on a finished Meetup (`nextMeetupTime`), and Suggest Another Time
+(`plannedTime`). All three were reproduced with the zone removed from the browser.
+
+Keep each page usable. Show times in a zone the browser knows and name that zone, and explain any correction a form needs.
+
+**Verify** With the community's zone and then only the Meetup's zone unknown, open Home, a Meetup, Meet Again, and Suggest Another Time at 320px.
+Each opens, labels its times correctly, and keeps the saved zone. Known zones behave as before.
+
+### Slice 24: Messages skipped when a conversation refreshes far behind
+
+- **Status:** proposed
+
+Found while building Slice 21 in [#501](https://github.com/folkstead/folkstead/pull/501), and confirmed for Community Chat in a component test.
+With messages 1 to 3 loaded, a refreshed page of 10 to 12 joins straight onto them. Catch-up then ignores 4 to 9, because they are older than
+the newest message shown, and nothing offers to load them. Reopening the conversation should show them. Only Announcements notices such a gap. Direct
+conversations share this code (`use-thread-sync.ts`) but were not tried.
+
+Close the gap in Community Chat and direct conversations, or offer the missing messages, without moving the reader.
+
+**Verify** Leave each kind of conversation open while more than two pages of messages arrive, then refresh it. No message is skipped without a way
+to load it, and the reading position holds.
 
 ## Considered and set aside
 
