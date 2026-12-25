@@ -2192,6 +2192,99 @@ describe("announcements", () => {
     expect(calls.filter((call) => call.startsWith("PUT"))).toEqual([]);
   });
 
+  describe("refreshing a linked post", () => {
+    const controls = () => [...container.querySelectorAll(".chat-messages > button")].map((item) => item.textContent);
+    const changesUpTo = (head: number) => Response.json({ changes: [{ cursor: head, kind: "created", message: post(head) }], nextCursor: head, capturedCursor: head, hasMore: false, feedHead: head, resetRequired: false });
+    const press = async (name: string) => { await interact(() => button(name).click()); await settle(); };
+    /** Answers the pages on both sides of the linked window, and hands out post 8 once it has arrived. */
+    function serveThread(state: { arrived: boolean }, from: number, to: number) {
+      return serve((url) => url.includes("afterSequence=" + to) ? pageOf(through(to + 1, 7))
+        : url.includes("beforeSequence=" + from) ? pageOf(through(1, from - 1))
+        : url.includes("/changes") && state.arrived ? changesUpTo(8) : undefined);
+    }
+
+    it.each([
+      { place: "oldest end", from: 1, to: 3, linked: 2 },
+      { place: "newest end", from: 5, to: 7, linked: 6 },
+      { place: "middle", from: 3, to: 5, linked: 4 },
+    ])("keeps both loaded ends closed for a link at the $place", async ({ from, to, linked }) => {
+      const wakeup = captureWakeups();
+      const arrival = { arrived: false };
+      serveThread(arrival, from, to);
+      const refresh = () => show({ items: through(from, to), readSequence: 8, hasOlder: from > 1, hasNewer: to < 7 }, { message: post(linked).id });
+      await refresh();
+      if (to < 7) await press("Load newer announcements");
+      if (from > 1) await press("Load earlier announcements");
+      expect(controls()).toEqual([]);
+      await scrollTo(500);
+      await refresh();
+      await settle();
+      expect(controls()).toEqual([]);
+      expect(state.top).toBe(500);
+      expect(container.querySelector("[data-highlighted]")?.id).toBe("message-" + post(linked).id);
+      arrival.arrived = true;
+      await interact(wakeup);
+      await settle();
+      expect(board()[0]).toBe("Notice 8");
+      expect(state.top).toBe(800);
+    });
+
+    it("keeps an end that is not loaded yet", async () => {
+      const calls = serveThread({ arrived: false }, 3, 5);
+      const refresh = () => show({ items: through(3, 5), readSequence: 8, hasOlder: true, hasNewer: true }, { message: post(4).id });
+      await refresh();
+      await press("Load earlier announcements");
+      await refresh();
+      await settle();
+      expect(controls()).toEqual(["Load newer announcements"]);
+      await press("Load newer announcements");
+      expect(calls.some((call) => call.includes("afterSequence=5"))).toBe(true);
+      expect(board()[0]).toBe("Notice 7");
+      expect(controls()).toEqual([]);
+    });
+
+    it("catches up on a missed post when the refreshed window stops short of the loaded end", async () => {
+      serveThread({ arrived: true }, 3, 5);
+      const linked = (changeCursor: number) => show({ items: through(3, 5), readSequence: 8, hasNewer: true, changeCursor }, { message: post(4).id });
+      await linked(7);
+      await press("Load newer announcements");
+      await linked(8);
+      await settle();
+      expect(board()[0]).toBe("Notice 8");
+      expect(controls()).toEqual([]);
+    });
+
+    it("offers newer posts when the refreshed window reaches past the loaded end", async () => {
+      const calls = serve((url) => url.includes("afterSequence=9") ? pageOf(through(10, 10)) : undefined);
+      const linked = (items: ChatMessage[], hasNewer: boolean) => show({ items, readSequence: 10, hasNewer }, { message: post(4).id });
+      await linked(through(3, 7), false);
+      await linked(through(3, 9), true);
+      await settle();
+      expect(board()[0]).toBe("Notice 9");
+      await press("Load newer announcements");
+      expect(calls.some((call) => call.includes("afterSequence=9"))).toBe(true);
+      expect(board()[0]).toBe("Notice 10");
+      expect(controls()).toEqual([]);
+    });
+
+    it("shows no jump button for newer messages after a Community Chat link has reached the newest one", async () => {
+      const chat = (sequence: number) => post(sequence, { feed: "community" });
+      serve((url) => url.includes("afterSequence=5") ? pageOf([chat(6), chat(7)]) : url.includes("beforeSequence=3") ? pageOf([chat(1), chat(2)]) : undefined);
+      const linked = () => act(() => Promise.resolve(root.render(<ChatPageView community={community} feed="community" contextMessageId={chat(4).id}
+        initial={{ ...initial, items: [chat(3), chat(4), chat(5)], hasOlder: true, hasNewer: true, readSequence: 7, firstUnreadSequence: null, unreadCount: 0 }} />)));
+      await linked();
+      await act(async () => { jump()?.click(); await new Promise((resolve) => setTimeout(resolve, 50)); });
+      await press("Load earlier messages");
+      expect(controls()).toEqual([]);
+      await scrollTo(timeline().scrollHeight - 400);
+      expect(jump()).toBeNull();
+      await linked();
+      await settle();
+      expect(controls()).toEqual([]);
+      expect(jump()).toBeNull();
+    });
+  });
+
   it("reloads around what the reader sees after a reset", async () => {
     const wakeup = captureWakeups();
     const calls = serve((url) => url.includes("/changes") ? Response.json({ changes: [], nextCursor: 7, capturedCursor: 7, hasMore: false, feedHead: 9, resetRequired: true })

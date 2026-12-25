@@ -294,6 +294,21 @@ test("Announcements open at the newest post, keep their unread dots and the read
     expect(Math.abs(await top(held) - at), "newer posts load above the reader").toBeLessThanOrEqual(1);
     expect(await reader.readSequence(), "a linked post marks nothing read").toBe(before);
 
+    // A route refresh fetches the window around the linked post again. Both ends stay loaded and the reader stays put.
+    await scroll("end");
+    const earliest = member.getByRole("button", { name: "Load earlier announcements", exact: true });
+    await earliest.click();
+    await expect(row(member, post(1))).toBeAttached();
+    await settled();
+    const linkedAt = await top(post(9));
+    const refreshed = member.waitForResponse((response) => response.url().includes("/messages?around=" + linked.id));
+    await member.evaluate(() => { window.dispatchEvent(new PopStateEvent("popstate")); });
+    await (await refreshed).finished();
+    await settled();
+    await expect(load).toHaveCount(0);
+    await expect(earliest).toHaveCount(0);
+    expect(Math.abs(await top(post(9)) - linkedAt), "a refresh leaves the reader in place").toBeLessThanOrEqual(1);
+
     await member.goto(address);
     await expect(posts.first()).toContainText(post(58));
     await expect(posts.first()).toBeInViewport({ ratio: 1 });
