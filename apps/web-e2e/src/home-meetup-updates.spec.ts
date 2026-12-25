@@ -405,6 +405,7 @@ test("Meetups screens hold their layout at desktop and phone widths", async ({ p
     const field = page.getByLabel("Date", { exact: true });
     await expect(field).toBeVisible();
     const before = await field.boundingBox();
+    expect(before).not.toBeNull();
     await expect(page.getByText("Pick a time. Nobody has shared usual times yet.", { exact: true })).toBeVisible();
     expect((await field.boundingBox())?.y).toBe(before?.y);
   }

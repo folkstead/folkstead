@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { chooseZone, container, visit, interact, element, write, first, mockApi, findUrl, visitAnother, writeStart, startValue } from "../../journey-harness";
+import { chooseZone, container, visit, interact, element, write, first, mockApi, findUrl, visitAnother, writeStart, startValue, meetupApi, meetupFixture, meetupId } from "../../journey-harness";
 
 const suggestedPath = "/api/communities/" + first.id + "/suggested-times";
 
@@ -124,4 +124,28 @@ it("shows no suggestions in either form when nobody has shared or the request fa
   await visitAnother("/c/" + first.slug + "/meetups/new");
   expect(container.querySelector("[aria-label='Suggested times']")).toBeNull();
   expect(container.querySelector("[name=date]")).not.toBeNull();
+});
+
+it("asks once when the read with the route fails, so no late answer can move the fields", async () => {
+  const reads: string[] = [];
+  suggestedMock(() => {
+    reads.push("read");
+    return reads.length === 1 ? new Response(null, { status: 500 }) : Response.json(suggestedFixture);
+  });
+  await visit("/c/" + first.slug + "/meetups/new");
+  expect(reads).toHaveLength(1);
+  expect(container.querySelector("[aria-label='Suggested times']")).toBeNull();
+  await interact(() => writeStart("2030-06-15T10:00"));
+  expect(startValue()).toBe("2030-06-15T10:00");
+});
+
+it("reads suggested times itself on Edit Meetup, whose route does not", async () => {
+  mockApi((url) => {
+    if (url === "/api/communities/" + first.slug) return Response.json(first);
+    if (url === meetupApi) return Response.json(meetupFixture);
+    if (url === suggestedPath) return Response.json(suggestedFixture);
+    return new Response(null, { status: 404 });
+  });
+  await visit("/c/" + first.slug + "/meetups/" + meetupId + "/edit");
+  expect(container.textContent).toContain("Suggestions come from the usual times 2 of 3 members shared.");
 });

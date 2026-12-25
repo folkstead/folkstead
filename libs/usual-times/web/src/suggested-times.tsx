@@ -40,15 +40,16 @@ export function suggestedLocalStart(day: UsualDay, part: UsualPart, planningZone
 
 const suggestedTimesPath = (communityId: string) => communityPath(communityId) + "/suggested-times";
 
-/** For a route that shows the cards with its first render. A failed read is left to the cards. */
+/** For a route that shows the cards with its first render. A failed read answers null: nothing shows, and nothing arrives late. */
 export function loadSuggestedTimes(communityId: string, signal: AbortSignal) {
-  return api(suggestedTimesPath(communityId), suggestedTimesSchema, { cache: "no-store", signal }).catch(() => undefined);
+  return api(suggestedTimesPath(communityId), suggestedTimesSchema, { cache: "no-store", signal }).catch(() => null);
 }
 
-function useSuggestedTimes(communityId: string, initial?: SuggestedTimesData) {
+/** `initial` is the route's answer, or null when its read failed. Only without one is it read here. */
+function useSuggestedTimes(communityId: string, initial?: SuggestedTimesData | null) {
   const path = suggestedTimesPath(communityId);
-  const loaded = useLoad((signal) => api(path, suggestedTimesSchema, { cache: "no-store", signal }), { key: path, enabled: !initial });
-  return initial ?? loaded.data;
+  const loaded = useLoad((signal) => api(path, suggestedTimesSchema, { cache: "no-store", signal }), { key: path, enabled: initial === undefined });
+  return initial === undefined ? loaded.data : initial;
 }
 
 /**
@@ -113,7 +114,7 @@ function clockLabel(time: string) {
 }
 
 export function SuggestedTimeCards({ communityId, initial, planningZone, disabled, start, onChoose }: {
-  initial?: SuggestedTimesData | undefined;
+  initial?: SuggestedTimesData | null | undefined;
   communityId: string;
   planningZone: string;
   disabled: boolean;
