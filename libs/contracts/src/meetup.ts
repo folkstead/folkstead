@@ -290,6 +290,11 @@ export const meetupDetailSchema = meetupSummarySchema.extend({
   arrivalNote: z.string(),
   version: versionSchema,
   proposalRevision: versionSchema,
+  /**
+   * The saved start as the server reads it in the planning zone, for a browser that does not know the zone. Sent only to a
+   * viewer who can edit, and absent from older servers.
+   */
+  planningStart: z.object({ localStart: localStartSchema, utcOffsetMinutes: z.int() }).optional(),
   counts: z.object({ yes: z.int().nonnegative(), maybe: z.int().nonnegative(), no: z.int().nonnegative() }),
   attendees: z.array(z.object({
     displayName: z.string(), answer: z.enum(["yes", "maybe"]), participationMode: meetupParticipationModeSchema,

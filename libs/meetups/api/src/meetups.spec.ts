@@ -393,6 +393,23 @@ it("creates a fresh proposal after a completed meetup and leaves the completed o
   expect((await app.request(path(secondId) + "/" + source.id, { cookie: owner })).status).toBe(404);
 });
 
+it("gives only an editor the saved start as the planning zone reads it, across a clock change and in the repeated hour", async () => {
+  // New York clocks fall back on November 4, 2040, so 01:30 happens twice that day.
+  const cases = [
+    { localStart: "2040-07-15T15:00", utcOffsetMinutes: -240 },
+    { localStart: "2040-11-04T01:30", utcOffsetMinutes: -240 },
+    { localStart: "2040-11-04T01:30", utcOffsetMinutes: -300 },
+  ];
+  let url = "";
+  for (const planningStart of cases) {
+    url = await propose({ ...schedule, ...planningStart });
+    expect((await details(url)).planningStart).toEqual(planningStart);
+  }
+  expect((await details(url, participant)).planningStart).toBeUndefined();
+  expect((await send("POST", url + "/cancel", { expectedVersion: 1 })).status).toBe(200);
+  expect((await details(url)).planningStart).toBeUndefined();
+});
+
 it("scopes detail, cursors and composite foreign keys regardless of actor membership elsewhere", async () => {
   const url = await propose();
   const local = await details(url);

@@ -515,3 +515,49 @@ test("an empty proposal shows every problem, and the tray leaves the line being 
   await expect(tray).toContainText(/2:00 – 3:30\sPM · In person/);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
 });
+
+test("an organizer edits a meetup whose saved time zone the browser does not know", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 700 });
+  await signUp(page, "unknown-zone-owner@example.test");
+  await createCommunity(page, "Far Zone Garden", "Zone owner");
+  await page.getByRole("link", { name: "Meetups", exact: true }).click();
+  await page.getByRole("link", { name: "Propose a meetup", exact: true }).click();
+  await page.getByLabel("Title", { exact: true }).fill("Far away planting");
+  await page.getByLabel("Location", { exact: true }).fill("Glasshouse");
+  await fillStart(page, "2031-06-14T14:00");
+  await chooseZone(page, "Santiago");
+  await page.getByRole("button", { name: "Propose meetup", exact: true }).click();
+  await expect(page.getByRole("heading", { name: /Far away planting/ })).toBeVisible();
+  const detailPath = new URL(page.url()).pathname;
+
+  // Stands in for an older browser, which has no rules for a newer zone.
+  await page.addInitScript(() => {
+    Intl.DateTimeFormat = new Proxy(Intl.DateTimeFormat, {
+      construct(target, args: Parameters<typeof Intl.DateTimeFormat>) {
+        if (args[1]?.timeZone === "America/Santiago") throw new RangeError("Invalid time zone");
+        return new target(...args);
+      },
+    });
+  });
+  await page.goto(detailPath + "/edit");
+  const date = page.getByLabel("Date", { exact: true });
+  const time = page.getByLabel("Starts", { exact: true });
+  await expect(date).toHaveValue("2031-06-14");
+  await expect(time).toHaveValue("14:00");
+  await time.fill("15:00");
+  const problem = page.getByText("This browser can’t work out times in Santiago. To change when it starts, choose another time zone.", { exact: true });
+  await expect(problem).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+  await time.fill("14:00");
+  await expect(problem).toHaveCount(0);
+  await page.getByLabel("Title", { exact: true }).fill("Far away harvest");
+  await page.getByRole("button", { name: "Save changes", exact: true }).click();
+  await expect(page.getByRole("heading", { name: /Far away harvest/ })).toBeVisible();
+  // The start did not move.
+  const [community] = communitiesSchema.parse(await (await page.request.get("/api/me/communities")).json());
+  if (!community) throw new Error("Expected the community");
+  const saved = meetupDetailSchema.parse(await (await page.request.get(
+    `/api/communities/${community.id}/meetups/${detailPath.split("/").at(-1)}`)).json());
+  expect(saved.startAt).toBe("2031-06-14T18:00:00.000Z");
+  expect(saved.planningZone).toBe("America/Santiago");
+});

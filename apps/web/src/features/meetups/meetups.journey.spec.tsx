@@ -776,6 +776,112 @@ it("keeps the community's and the saved zone within reach when the browser lists
   expect(bodies).toEqual([expect.objectContaining({ planningZone: "US/Eastern" })]);
 });
 
+/** A zone the server knows and an older browser does not. */
+function browserLacksCoyhaique() {
+  const original = Intl.DateTimeFormat;
+  vi.spyOn(Intl, "DateTimeFormat").mockImplementation(function format(locale, options) {
+    if (options?.timeZone === "America/Coyhaique") throw new RangeError("Invalid time zone");
+    return new original(locale, options);
+  });
+}
+
+const inCoyhaique: MeetupDetail = {
+  ...meetupFixture, planningZone: "America/Coyhaique", planningStart: { localStart: "2030-06-15T14:00", utcOffsetMinutes: -180 },
+};
+const unknownZone = "This browser can’t work out times in Coyhaique.";
+
+it("edits around a saved zone this browser does not know, keeping the start, zone, and offset", async () => {
+  browserLacksCoyhaique();
+  const bodies = formApi(inCoyhaique);
+  await visit(meetupUrl + "/edit");
+  expect(startValue()).toBe("2030-06-15T14:00");
+  expect(container.textContent).toContain("Time zone Coyhaique");
+  expect(container.textContent).not.toContain(unknownZone);
+  expect(summary()).toBe("The start time stays the same.");
+  await interact(() => {
+    write("[name=title]", "New title");
+    write("[name=location]", "Town hall");
+    button("2 hr")?.click();
+  });
+  await interact(submit);
+  expect(bodies).toEqual([expect.objectContaining({
+    title: "New title", location: "Town hall", durationMinutes: 120,
+    localStart: "2030-06-15T14:00", planningZone: "America/Coyhaique", utcOffsetMinutes: -180,
+  })]);
+});
+
+it("explains a changed start in a zone this browser does not know, and saves once a known zone is chosen", async () => {
+  browserLacksCoyhaique();
+  const bodies = formApi(inCoyhaique);
+  await visit(meetupUrl + "/edit");
+  await interact(() => write("[name=time]", "15:00"));
+  expect(container.textContent).toContain(unknownZone + " To change when it starts, choose another time zone.");
+  await interact(submit);
+  expect(bodies).toEqual([]);
+  expect(document.activeElement?.textContent).toContain("Time zone");
+  // The saved start needs no working out, so putting it back is enough.
+  await interact(() => write("[name=time]", "14:00"));
+  expect(container.textContent).not.toContain(unknownZone);
+  await interact(() => write("[name=time]", "15:00"));
+  await chooseZone("Auckland");
+  expect(container.textContent).not.toContain(unknownZone);
+  await interact(submit);
+  expect(bodies).toEqual([expect.objectContaining({ localStart: "2030-06-15T15:00", planningZone: "Pacific/Auckland", utcOffsetMinutes: 720 })]);
+});
+
+it("asks for a zone before using a suggested start in a zone this browser does not know", async () => {
+  browserLacksCoyhaique();
+  const bodies = formApi(inCoyhaique);
+  await visit(meetupUrl + "/edit?start=2030-06-16T18%3A00%3A00.000Z");
+  expect(container.textContent).toContain(unknownZone);
+  await interact(submit);
+  expect(bodies).toEqual([]);
+  await chooseZone("Auckland");
+  expect(startValue()).toBe("2030-06-17T06:00");
+  await interact(submit);
+  expect(bodies).toEqual([expect.objectContaining({ localStart: "2030-06-17T06:00", planningZone: "Pacific/Auckland", utcOffsetMinutes: 720 })]);
+});
+
+it("still opens and explains when the server does not say when the Meetup starts in that zone", async () => {
+  browserLacksCoyhaique();
+  const bodies = formApi({ ...meetupFixture, planningZone: "America/Coyhaique" });
+  await visit(meetupUrl + "/edit");
+  expect(startValue()).toBe("T");
+  expect(container.textContent).toContain(unknownZone + " To save, choose another time zone, then enter the date and start time.");
+  await interact(submit);
+  expect(bodies).toEqual([]);
+});
+
+it("says it cannot save a past Meetup when neither side can give its start", async () => {
+  browserLacksCoyhaique();
+  formApi({ ...meetupFixture, planningZone: "America/Coyhaique", canReschedule: false });
+  await visit(meetupUrl + "/edit");
+  expect(container.textContent).toContain("This browser can’t work out times in Coyhaique, so it can’t save this Meetup.");
+  expect(element("button[type=submit]", HTMLButtonElement).disabled).toBe(true);
+});
+
+it("edits this and following dates around a zone this browser does not know", async () => {
+  browserLacksCoyhaique();
+  const bodies = formApi({
+    ...inCoyhaique, seriesId: meetupId,
+    seriesEdit: { endDate: null, stopped: false, planningZone: "America/Coyhaique", canEditFollowing: true },
+  });
+  await visit(meetupUrl + "/edit");
+  await interact(() => container.querySelectorAll<HTMLInputElement>("[name=edit-scope]")[1]?.click());
+  await interact(() => write("[name=time]", "15:00"));
+  expect(container.textContent).toContain(unknownZone + " To change when it starts, use Only this meetup and choose another time zone.");
+  await interact(submit);
+  expect(bodies).toEqual([]);
+  await interact(() => {
+    write("[name=time]", "14:00");
+    write("[name=title]", "New title");
+  });
+  await interact(submit);
+  expect(bodies).toMatchObject([{ scope: "future", edit: {
+    title: "New title", localStart: "2030-06-15T14:00", planningZone: "America/Coyhaique", utcOffsetMinutes: -180,
+  } }]);
+});
+
 it("searches the zone sheet without submitting the form, and returns focus to its row", async () => {
   const bodies = formApi(undefined);
   await visit("/c/sunday-table/meetups/new");

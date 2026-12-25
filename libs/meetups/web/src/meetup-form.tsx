@@ -25,7 +25,7 @@ import { DurationField, joinStart, SheetRow, splitStart } from "./form-parts";
 import { monthlyRuleLabel } from "./meetup-labels";
 import { MeetupStatus, MeetupTime, modeLabels, nextMeetupTime, plannedTime } from "./meetup-time";
 import { meetupPath, useMeetupResource, useMeetupWrite } from "./resource";
-import { chosenOffset, resolvedOffset, timeProblem, WhichTimeField } from "./time-choice";
+import { chosenOffset, resolvedOffset, timeProblem, validZone, WhichTimeField } from "./time-choice";
 import { ideaAncestors, ideasPath } from "./activity-ideas-links";
 import { MeetupScope } from "./meetup-scope";
 import { MeetupSeriesEditReview } from "./meetup-series-edit-review";
@@ -56,21 +56,30 @@ function makeDraft(communityZone: string, meetup?: MeetupDetail, source?: Meetup
       arrivalNote: source?.arrivalNote ?? "",
     };
   }
-  const { title, description, planningZone, startAt, durationMinutes, mode, location, meetingUrl, arrivalNote } = meetup;
-  const localStart = meetupWallTime(startAt, planningZone);
-  const utcOffsetMinutes = meetupTimeOptions(localStart, planningZone)
-    .find((option) => Date.parse(option.startAt) === Date.parse(startAt))?.utcOffsetMinutes ?? null;
+  const { title, description, planningZone, planningStart, startAt, durationMinutes, mode, location, meetingUrl, arrivalNote } = meetup;
+  // A browser that does not know the zone takes the server's reading of the saved start. An older server sends none.
+  const known = validZone(planningZone);
+  const localStart = known ? meetupWallTime(startAt, planningZone) : planningStart?.localStart ?? "";
+  const utcOffsetMinutes = (known
+    ? meetupTimeOptions(localStart, planningZone).find((option) => Date.parse(option.startAt) === Date.parse(startAt))
+    : planningStart)?.utcOffsetMinutes ?? null;
   return { title, description, planningZone, ...splitStart(localStart), utcOffsetMinutes, durationMinutes: String(durationMinutes), mode, location, meetingUrl, arrivalNote };
 }
 
 /** The draft an organizer starts from when they take up a suggested start. The saved Meetup stays the base. */
 function startingAt(draft: Draft, startAt: string): Draft {
+  // Without the zone the start has no wall time here. The form asks for a zone, then fills it in.
+  if (!validZone(draft.planningZone)) return { ...draft, date: "", time: "", utcOffsetMinutes: null };
   const localStart = meetupWallTime(startAt, draft.planningZone);
   return { ...draft, ...splitStart(localStart), utcOffsetMinutes: chosenOffset(meetupTimeOptions(localStart, draft.planningZone), startAt) };
 }
 
+function startChanged(draft: Draft, base: Draft) {
+  return draft.date !== base.date || draft.time !== base.time || draft.planningZone !== base.planningZone;
+}
+
 function scheduleChanged(draft: Draft, base: Draft) {
-  return draft.date !== base.date || draft.time !== base.time || draft.planningZone !== base.planningZone
+  return startChanged(draft, base)
     || (draft.utcOffsetMinutes !== null && draft.utcOffsetMinutes !== base.utcOffsetMinutes)
     || Number(draft.durationMinutes) !== Number(base.durationMinutes)
     || draft.mode !== base.mode || (draft.mode !== "online" && draft.location.trim() !== base.location)
@@ -164,7 +173,9 @@ export function MeetupForm({ community, latest, source, idea, suggestedTimes, su
   const scheduleEdit = canReschedule && scheduleChanged(draft, base.draft);
   const noteEdit = canReschedule && arrivalNoteChanged(draft, base.draft);
   const pending = preview.pending || action.pending;
-  const disabled = !canEdit || !!saved || pending;
+  // Without the zone here and the server's reading of the start, an edit that cannot move the Meetup has nothing to send.
+  const unsavable = !canReschedule && !validZone(base.draft.planningZone) && !base.draft.date;
+  const disabled = !canEdit || unsavable || !!saved || pending;
   const unsaved = !saved && (pending || endChanged || standing || scheduleChanged(draft, base.draft) || arrivalNoteChanged(draft, base.draft) || draft.title !== base.draft.title || draft.description !== base.draft.description);
   const localStart = joinStart(draft);
   const monthlyPositions = meetupMonthlyPositions(draft.date);
@@ -177,7 +188,17 @@ export function MeetupForm({ community, latest, source, idea, suggestedTimes, su
     ...monthlyPositions.map((position) => ({ frequency: "monthly" as const, position, label: monthlyRuleLabel(weekday, position) })),
   ];
   const timeOptions = useMemo(() => meetupTimeOptions(localStart, draft.planningZone), [localStart, draft.planningZone]);
-  const selectedOffset = resolvedOffset(timeOptions, draft.utcOffsetMinutes);
+  // In a zone this browser does not know, only the saved start can be sent, with the offset it was saved with.
+  const unknownZone = !validZone(draft.planningZone);
+  const keptStart = unknownZone && !startChanged(draft, base.draft);
+  const selectedOffset = unknownZone
+    ? (keptStart ? base.draft.utcOffsetMinutes ?? undefined : undefined)
+    : resolvedOffset(timeOptions, draft.utcOffsetMinutes);
+  const cannotWorkOut = `This browser can’t work out times in ${timeZoneCity(draft.planningZone)}`;
+  const zoneProblem = unknownZone && selectedOffset === undefined ? `${cannotWorkOut}. ${
+    editFollowing ? "To change when it starts, use Only this meetup and choose another time zone."
+      : base.draft.date ? "To change when it starts, choose another time zone."
+        : "To save, choose another time zone, then enter the date and start time."}` : undefined;
   const fieldError = (name: string) => action.status.fields[name]?.[0] ?? preview.status.fields[name]?.[0];
   // Each submit that finds problems has a new status, also when they are the same ones, so each moves focus to the first.
   useEffect(() => {
@@ -213,7 +234,7 @@ export function MeetupForm({ community, latest, source, idea, suggestedTimes, su
     clearImpact();
     const next = makeDraft(community.timeZone, meetup);
     const original = base.draft;
-    const timeChanged = draft.date !== original.date || draft.time !== original.time || draft.planningZone !== original.planningZone
+    const timeChanged = startChanged(draft, original)
       || (draft.utcOffsetMinutes !== null && draft.utcOffsetMinutes !== original.utcOffsetMinutes);
     const modeChanged = draft.mode !== original.mode;
     const keepTime = canReschedule && timeChanged;
@@ -335,7 +356,9 @@ export function MeetupForm({ community, latest, source, idea, suggestedTimes, su
   const duration = durationSchema.safeParse(Number(draft.durationMinutes));
   const fit = useWindowFit(community.id, canReschedule ? plannedAt : undefined, duration.data);
   const planned = plannedAt && plannedTime(plannedAt, duration.data, draft.planningZone, now);
-  const summaryHint = !localStart ? "Add a date and time." : timeOptions.length > 1 ? "Choose which time you mean." : "Choose another time.";
+  const summaryHint = !localStart ? "Add a date and time."
+    : unknownZone ? (keptStart ? "The start time stays the same." : "Choose another time zone.")
+    : timeOptions.length > 1 ? "Choose which time you mean." : "Choose another time.";
 
   const endDateField = endDate !== null && <Field label="End date" error={fieldError("endDate")} hint="The series can meet on this date."
     controlProps={{ name: "endDate", value: endDate, type: "date", disabled, required: true,
@@ -354,6 +377,7 @@ export function MeetupForm({ community, latest, source, idea, suggestedTimes, su
       </PageHeader>
       <InlineError className="meetup-page-error">{refreshError}</InlineError>
       {!canEdit && <p role="status" className="hint">This meetup can no longer be edited. Your draft is still here.</p>}
+      {unsavable && <p role="status" className="hint">{cannotWorkOut}, so it can’t save this Meetup. Try an up-to-date browser.</p>}
       {latest && (stale || action.conflict) && <section className="panel stack-tight meetup-review" aria-label="Latest meetup details">
         <SectionHeading><h2>Review the Latest Meetup</h2></SectionHeading>
         <MeetupStatus meetup={latest} />
@@ -416,7 +440,7 @@ export function MeetupForm({ community, latest, source, idea, suggestedTimes, su
               {offerRepeat && <SheetRow label="Repeat" value={repeatLabel} error={fieldError("frequency") ?? fieldError("monthlyPosition")} disabled={disabled}
                 sheetId={repeatSheetId} open={sheet === "repeat"} controlRef={repeatRow} onOpen={() => setSheet("repeat")} />}
               <SheetRow label="Time zone" value={[timeZoneCity(draft.planningZone), timeZoneNote(draft.planningZone, community.timeZone)].filter(Boolean).join(", ")}
-                error={fieldError("planningZone")} disabled={disabled || editFollowing} sheetId={zoneSheetId} open={sheet === "zone"}
+                error={zoneProblem ?? fieldError("planningZone")} disabled={disabled || editFollowing} sheetId={zoneSheetId} open={sheet === "zone"}
                 controlRef={zoneRow} onOpen={() => setSheet("zone")} />
             </div>
             {editFollowing && series && <p className="hint">The series repeats in {timeZoneCity(series.planningZone)} time.</p>}
@@ -505,7 +529,12 @@ export function MeetupForm({ community, latest, source, idea, suggestedTimes, su
           // The saved zone may have an older name. Choosing the same zone is no change, so nobody has to reply again,
           // unless this browser cannot use that name.
           const planningZone = [draft.planningZone, base.draft.planningZone].find((zone) => sameTimeZone(zone, chosen) && knowsTimeZone(zone)) ?? chosen;
-          if (planningZone !== draft.planningZone) changeStart({ planningZone });
+          if (planningZone !== draft.planningZone) {
+            // A suggested start that had no wall time in the saved zone fills in once there is a zone to read it in.
+            if (suggestedStart && canReschedule && !draft.date && !draft.time) {
+              change(startingAt({ ...draft, planningZone, utcOffsetMinutes: null }, suggestedStart));
+            } else changeStart({ planningZone });
+          }
           setSheet(undefined);
         }} />}
     </>
