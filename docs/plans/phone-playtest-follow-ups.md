@@ -4,7 +4,7 @@
 
 Proposed Dec 20, 2026, after a first-time member tried Folkstead on a phone.
 Slices 1–22 have merged and 23–24 are not kept. Slices 25–28, added
-Dec 24, 2026 from review and CI findings, are proposed and not authorized.
+Dec 24, 2026 from review and CI findings, were picked for a build that day.
 
 [Planning index](../plans.md) · [UI style guide](../ui-style-guide.md) · [Engineering principles](../engineering-principles.md)
 
@@ -595,7 +595,10 @@ membership results.
 
 ### Slice 25 · Clear a stored invitation link everywhere it ends
 
-- **Status:** proposed
+- **Status:** in progress
+- **Merge:** on green
+
+Picked for a build by the user on 2026-12-24.
 
 Found in the review of [#485](https://github.com/folkstead/folkstead/pull/485). Setup keeps the owner’s invitation link in
 tab storage, and two paths leave it there:
@@ -613,7 +616,10 @@ current owner’s link through pausing and returning.
 
 ### Slice 26 · Say what an unconfirmed copy did
 
-- **Status:** proposed
+- **Status:** in progress
+- **Merge:** on green
+
+Picked for a build by the user on 2026-12-24.
 
 Found in the review of [#489](https://github.com/folkstead/folkstead/pull/489), in **Start from your details**:
 
@@ -629,7 +635,10 @@ with and without copied fields, then fail the recheck.
 
 ### Slice 27 · Keep Meetup suggestion steps steady
 
-- **Status:** proposed
+- **Status:** in progress
+- **Merge:** on green
+
+Picked for a build by the user on 2026-12-24.
 
 Found in the review of [#487](https://github.com/folkstead/folkstead/pull/487), and the last item in [#482](https://github.com/folkstead/folkstead/pull/482):
 
@@ -649,7 +658,10 @@ suggested times, at 390px and desktop.
 
 ### Slice 28 · Give two long journeys more time
 
-- **Status:** proposed
+- **Status:** in progress
+- **Merge:** on green
+
+Picked for a build by the user on 2026-12-24.
 
 Found in [#488](https://github.com/folkstead/folkstead/pull/488), which left other journeys close to the default 45s budget.
 Its CI runs show two without a longer budget passing just under it:
