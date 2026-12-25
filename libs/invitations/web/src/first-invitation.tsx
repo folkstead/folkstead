@@ -65,8 +65,12 @@ export async function checkSetupInvitations(signal: AbortSignal) {
     if (!(error instanceof ApiError) || error.status !== 401) return;
   }
   if (signal.aborted) return;
-  for (const key of held()) {
-    if (accountId === undefined || !key.startsWith(storageKey(accountId, ""))) sessionStorage.removeItem(key);
+  try {
+    for (const key of held()) {
+      if (accountId === undefined || !key.startsWith(storageKey(accountId, ""))) sessionStorage.removeItem(key);
+    }
+  } catch {
+    // Without storage there was nothing to keep.
   }
 }
 

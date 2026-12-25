@@ -75,16 +75,6 @@ function Shell() {
   const signedIn = session !== undefined;
   const accountId = session?.id;
   usePushFocus(pathname, accountId);
-  // Malformed invitation links and the public pages ask the server nothing, so another tab's sign-out goes unseen.
-  const outsideAccount = useRouterState({
-    select: (state) => state.status === "idle" && state.matches.length > 0 && !state.matches.some((match) => match.routeId.startsWith(secure.id)),
-  });
-  useEffect(() => {
-    if (!outsideAccount) return;
-    const controller = new AbortController();
-    void checkSetupInvitations(controller.signal);
-    return () => controller.abort();
-  }, [outsideAccount, pathname]);
   const communityId = currentCommunity?.id;
   useEffect(() => {
     if (accountId !== undefined) clearOtherSetupInvitations(accountId, communityId);
@@ -108,6 +98,18 @@ function Shell() {
     // A tab that opens Sign in or Sign up while signed out acts as whoever signs in next.
     if (!signedIn && (pathname === "/sign-in" || pathname === "/sign-up")) forgetAccount();
   }, [pathname, signedIn]);
+  // Malformed invitation links and the public pages ask the server nothing, so another tab's sign-out goes unseen.
+  const outsideAccount = useRouterState({
+    select: (state) => state.status === "idle" && state.matches.length > 0 && !state.matches.some((match) => match.routeId.startsWith(secure.id)),
+  });
+  // Keep this effect below the one above: Sign in and Sign up must drop the link first, so nothing is asked as the
+  // forgotten account, which the server would answer by reloading the page.
+  useEffect(() => {
+    if (!outsideAccount) return;
+    const controller = new AbortController();
+    void checkSetupInvitations(controller.signal);
+    return () => controller.abort();
+  }, [outsideAccount, pathname]);
   useEffect(() => {
     // Tell assistive technology about the new page. Move focus only when the control that had it is gone,
     // so a chosen tab keeps focus and a closed menu can return it to its button. Only a navigation the member

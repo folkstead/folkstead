@@ -265,9 +265,47 @@ it.each(quietPages)("keeps the current owner's invitation link on %s", async (pa
   expect(storedInvitations()).toHaveLength(1);
 });
 
-it("keeps the invitation link when the account cannot be checked", async () => {
-  await reopenOn("/privacy", () => undefined);
+it.each([
+  ["the server cannot be reached", () => undefined],
+  ["the server fails", () => Response.json({ code: "INTERNAL" }, { status: 500 })],
+])("keeps the invitation link when %s", async (_, answer) => {
+  await reopenOn("/privacy", answer);
   expect(storedInvitations()).toHaveLength(1);
+});
+
+it.each([
+  ["/c/" + first.slug + "/home", "/sign-in"],
+  ["/c/" + first.slug + "/home", "/sign-up"],
+  ["/privacy", "/sign-in"],
+  ["/privacy", "/sign-up"],
+])("forgets the invitation link from %s to %s without asking who is signed in", async (from, to) => {
+  const { fetcher } = mockOwner();
+  const base = fetcher.getMockImplementation();
+  // The public page's own check finds the owner, so the link is still held on the way out.
+  fetcher.mockImplementation((path, options) => path === "/api/session"
+    ? Promise.resolve(Response.json({ id: "north", email: "north@example.test" }))
+    : base ? base(path, options) : Promise.reject(new Error("Expected the harness API")));
+  await create();
+  await invite();
+  remountRoot();
+  const app = await visit(from);
+  await interact(() => undefined);
+  expect(storedInvitations()).toHaveLength(1);
+  fetcher.mockClear();
+  await interact(() => app.history.push(to));
+
+  await vi.waitFor(() => expect(storedInvitations()).toEqual([]));
+  await interact(() => undefined);
+  expect(fetcher.mock.calls.map(([path]) => path)).not.toContain("/api/session");
+});
+
+it("asks nothing on a public page when the tab holds no link", async () => {
+  const fetcher = mockApi(() => Response.json({}));
+  await visit("/privacy");
+  await vi.waitFor(() => expect(heading()).toContain("Privacy"));
+  await interact(() => undefined);
+
+  expect(fetcher.mock.calls.map(([path]) => path)).not.toContain("/api/session");
 });
 
 it("keeps nothing from an invitation that finishes after the owner left", async () => {
