@@ -1,5 +1,6 @@
 import type { meetupTimeOptions } from "@folkstead/contracts/meetup";
 import { Field } from "@folkstead/ui/controls";
+import { usableTimeZone } from "#platform/web";
 
 export type TimeOption = ReturnType<typeof meetupTimeOptions>[number];
 
@@ -11,6 +12,14 @@ export function validZone(zone: string) {
     if (error instanceof RangeError) return false;
     throw error;
   }
+}
+
+/**
+ * The name to start a form with: the saved one, or, when this browser does not know that spelling, another it does.
+ * A zone it knows under no name stays unknown.
+ */
+export function spelledZone(zone: string) {
+  return validZone(zone) ? zone : usableTimeZone(zone);
 }
 
 function offsetLabel(minutes: number) {

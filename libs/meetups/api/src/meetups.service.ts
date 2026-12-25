@@ -975,8 +975,9 @@ export class MeetupsService {
       } else {
         if (!canWriteTimeSuggestion(tx, this.visibility, row, actor.id, now)) throw unavailable();
         if (input.expectedVersion !== (current?.version ?? 0)) throw stale();
-        const choice = timeChoice({ localStart: input.localStart, planningZone: row.planningZone, utcOffsetMinutes: input.utcOffsetMinutes });
-        if (!choice) throw inputError("localStart", "Choose an existing date and time for this planning zone.");
+        const planningZone = input.timeZone ?? row.planningZone;
+        const choice = timeChoice({ localStart: input.localStart, planningZone, utcOffsetMinutes: input.utcOffsetMinutes });
+        if (!choice) throw inputError("localStart", "Choose an existing date and time for this time zone.");
         const startAt = new Date(choice.startAt);
         if (startAt <= now) throw inputError("localStart", "Choose a future start time.");
         if (startAt.getTime() === row.startAt.getTime()) throw inputError("localStart", "Choose a different date or start time.");

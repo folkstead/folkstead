@@ -561,3 +561,90 @@ test("an organizer edits a meetup whose saved time zone the browser does not kno
   expect(saved.startAt).toBe("2031-06-14T18:00:00.000Z");
   expect(saved.planningZone).toBe("America/Santiago");
 });
+
+test("members use a community whose saved time zone their browser does not know", async ({ page, browser }) => {
+  const memberContext = await browser.newContext({ viewport: { width: 320, height: 700 }, isMobile: true, hasTouch: true, timezoneId: "America/Los_Angeles" });
+  try {
+    const member = await memberContext.newPage();
+    const errors: string[] = [];
+    for (const current of [page, member]) current.on("pageerror", (error) => errors.push(error.message));
+    await page.setViewportSize({ width: 320, height: 700 });
+    await signUp(page, "far-zone-owner@example.test");
+    await createCommunity(page, "Coyhaique Table", "Far owner");
+    const invitation = await invite(page, "far-zone-member@example.test");
+    await signUp(member, "far-zone-member@example.test", new URL(invitation).pathname);
+    await join(member, "Coyhaique Table", "Far member");
+
+    const [community] = communitiesSchema.parse(await (await page.request.get("/api/me/communities")).json());
+    if (!community) throw new Error("Expected the community");
+    const apiPath = `/api/communities/${community.id}/meetups`;
+    const headers = (from: Page) => ({ origin: new URL(from.url()).origin, "idempotency-key": randomUUID() });
+    expect((await page.request.patch(`/api/communities/${community.id}/settings/time-zone`, {
+      headers: headers(page), data: { timeZone: "America/Santiago", expectedTimeZone: community.timeZone },
+    })).status()).toBe(200);
+    const proposed = await page.request.post(apiPath, {
+      headers: headers(page),
+      data: {
+        title: "Far away supper", description: "Bring a dish.", localStart: "2031-06-14T14:00", planningZone: "America/Santiago", utcOffsetMinutes: -240,
+        durationMinutes: 60, mode: "in-person", location: "Glasshouse", meetingUrl: "",
+      },
+    });
+    expect(proposed.status()).toBe(201);
+    const { id } = meetupWriteResultSchema.parse(await proposed.json());
+    const detailPath = `/c/${community.slug}/meetups/${id}`;
+
+    // Stands in for an older browser, which has no rules for a newer zone, from before the app loads.
+    for (const current of [page, member]) {
+      await current.addInitScript(() => {
+        Intl.DateTimeFormat = new Proxy(Intl.DateTimeFormat, {
+          construct(target, args: Parameters<typeof Intl.DateTimeFormat>) {
+            if (args[1]?.timeZone === "America/Santiago") throw new RangeError("Invalid time zone");
+            return new target(...args);
+          },
+        });
+      });
+    }
+    const fitsPhone = async (current: Page) => expect(await current.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+
+    await member.goto(`/c/${community.slug}/home`);
+    await expect(member.locator(".home-greeting").filter({ hasText: ", Far member" })).toBeVisible();
+    await fitsPhone(member);
+    await member.goto(detailPath);
+    await expect(member.getByRole("heading", { name: /Far away supper/ })).toBeVisible();
+    await member.getByRole("button", { name: "Suggest another time", exact: true }).click();
+    await expect(member.getByText("This browser can’t work out times in Santiago. These times are in Los Angeles time.", { exact: true })).toBeVisible();
+    await expect(member.getByText(/^Now planned for Sat, Jun 14, 2031, 11:00 AM/)).toBeVisible();
+    await fillStart(member, "2031-06-15T10:00");
+    await fitsPhone(member);
+    await member.getByRole("button", { name: "Send suggestion", exact: true }).click();
+    await expect(member.getByRole("region", { name: "Your Suggestion", exact: true })).toContainText("Jun 15, 2031");
+    await member.getByRole("button", { name: "Edit suggestion", exact: true }).click();
+    await expectStart(member, "2031-06-15T10:00");
+    const read = async (from: Page) => meetupDetailSchema.parse(await (await from.request.get(`${apiPath}/${id}`)).json());
+    const suggested = await read(member);
+    expect(suggested.planningZone).toBe("America/Santiago");
+    expect(suggested.timeSuggestions).toMatchObject({ suggestion: { startAt: "2031-06-15T17:00:00.000Z" } });
+
+    expect((await member.request.put(`${apiPath}/${id}/rsvp`, {
+      headers: headers(member),
+      data: { proposalRevision: 1, expectedRsvpVersion: 0, answer: "yes", participationMode: "in-person", declineReason: null },
+    })).status()).toBe(200);
+    expect((await page.request.post(`${apiPath}/${id}/confirm`, { headers: headers(page), data: { expectedVersion: 1 } })).status()).toBe(200);
+    const finished = await read(page);
+
+    await page.clock.setFixedTime(new Date("2031-06-16T00:00:00Z"));
+    await page.goto(detailPath);
+    await page.getByRole("link", { name: "Meet again", exact: true }).click();
+    await expect(page.getByRole("heading", { name: "Propose a Meetup", exact: true })).toBeVisible();
+    await expect(page.getByText("This browser can’t work out times in Santiago. Choose another time zone, then enter the date and start time.", { exact: true }))
+      .toBeVisible();
+    await expect(page.getByLabel("Title", { exact: true })).toHaveValue("Far away supper");
+    await expect(page.getByLabel("Description (optional)", { exact: true })).toHaveValue("Bring a dish.");
+    await expectStart(page, "");
+    await fitsPhone(page);
+    expect(await read(page)).toEqual(finished);
+    expect(errors).toEqual([]);
+  } finally {
+    await memberContext.close();
+  }
+});

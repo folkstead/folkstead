@@ -272,6 +272,30 @@ it("rejects past, non-existent DST, wrong-offset, and unchanged times", async ()
   expect(await same.json()).toMatchObject({ fieldErrors: { localStart: ["Choose a different date or start time."] } });
 });
 
+it("reads a suggestion in the sender’s zone when one is sent, and keeps the Meetup’s zone", async () => {
+  const { id, url } = await propose();
+  const pacific = { localStart: "2040-06-16T07:00", utcOffsetMinutes: -420, timeZone: "America/Los_Angeles" };
+  expect((await suggest(url, "alice", pacific)).status).toBe(200);
+  expect((await details(url, "alice")).timeSuggestions).toMatchObject({ suggestion: { startAt: "2040-06-16T14:00:00.000Z" } });
+  expect((await details(url, "host")).planningZone).toBe("America/New_York");
+  expect(app.db.select().from(meetup).where(eq(meetup.id, id)).get()?.planningZone).toBe("America/New_York");
+
+  for (const bad of [
+    { ...pacific, timeZone: "America/Nowhere" },
+    { ...pacific, timeZone: "" },
+    { ...pacific, utcOffsetMinutes: -240 },
+    // The clocks skip 2:30 that night.
+    { localStart: "2040-03-11T02:30", utcOffsetMinutes: -480, timeZone: "America/Los_Angeles" },
+  ]) expect((await suggest(url, "alice", bad, { expectedVersion: 1 })).status).toBe(400);
+
+  // 1:30 happens twice that night, and the offset says which is meant.
+  for (const [version, utcOffsetMinutes, startAt] of [[1, -420, "2040-11-04T08:30:00.000Z"], [2, -480, "2040-11-04T09:30:00.000Z"]] as const) {
+    const repeated = { localStart: "2040-11-04T01:30", utcOffsetMinutes, timeZone: "America/Los_Angeles" };
+    expect((await suggest(url, "alice", repeated, { expectedVersion: version })).status).toBe(200);
+    expect((await details(url, "alice")).timeSuggestions).toMatchObject({ suggestion: { startAt } });
+  }
+});
+
 it("expires suggestions on reschedule while carrying over eligible same-day Yes replies, and keeps them on title-only edits", async () => {
   const { id, url } = await propose();
   // Give carol usual times covering Friday evening in America/New_York (2040-06-15 is a Friday).

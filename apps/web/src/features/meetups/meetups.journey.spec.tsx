@@ -741,7 +741,7 @@ function browserKnowsOnlyKiev() {
   });
 }
 
-it("lists a zone once when the browser knows only its older name, and choosing it replaces the name it cannot use", async () => {
+it("starts in the older name when the browser knows only that, and lists the zone once", async () => {
   browserKnowsOnlyKiev();
   const bodies = formApi(undefined, { ...first, timeZone: "Europe/Kyiv" });
   await visit("/c/sunday-table/meetups/new");
@@ -750,12 +750,8 @@ it("lists a zone once when the browser knows only its older name, and choosing i
     writeStart("2031-01-11T14:00");
     write("[name=location]", "Library");
   });
-  // The advice about a saved start is for edits only.
   expect(container.textContent).not.toContain("This browser can’t work out times");
-  await interact(submit);
-  const row = Array.from(container.querySelectorAll("button")).find((item) => item.textContent?.startsWith("Time zone"));
-  expect(row?.parentElement?.textContent).toContain("Choose another time zone.");
-  await interact(() => row?.click());
+  await interact(() => Array.from(container.querySelectorAll("button")).find((item) => item.textContent?.startsWith("Time zone"))?.click());
   const kyiv = Array.from(container.querySelectorAll<HTMLButtonElement>("dialog .sheet-rows button")).filter((item) => item.textContent?.startsWith("Kyiv"));
   expect(kyiv).toHaveLength(1);
   await interact(() => kyiv[0]?.click());

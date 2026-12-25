@@ -2,6 +2,7 @@ import { useEffect, useId, useState } from "react";
 import type { DailyRoundupNotice } from "@folkstead/contracts/daily-roundup";
 import { Button, ChevronIcon, Chip } from "@folkstead/ui/controls";
 import { Icon } from "@folkstead/ui/icons";
+import { knowsTimeZone, localZone, timeZoneCity, usableTimeZone } from "#platform/web";
 import { clientLink } from "./chat-links";
 import "./daily-roundup.css";
 
@@ -20,7 +21,11 @@ export function DailyRoundupCard({ id, roundup, postedAt, slug, navigate }: {
   const past = now >= end;
   const meetups = "/c/" + encodeURIComponent(slug) + "/meetups";
   const follow = clientLink(navigate);
-  const time = new Intl.DateTimeFormat(undefined, { timeStyle: "short", timeZone: roundup.timeZone });
+  const saved = usableTimeZone(roundup.timeZone);
+  const known = knowsTimeZone(saved);
+  // In the device's zone a time can fall on another day than the card's, so it names its own.
+  const time = new Intl.DateTimeFormat(undefined, known ? { timeStyle: "short", timeZone: saved }
+    : { weekday: "short", hour: "numeric", minute: "2-digit", timeZone: localZone() });
   const date = new Intl.DateTimeFormat(undefined, {
     timeZone: "UTC", weekday: "long", month: "long", day: "numeric",
   }).format(new Date(roundup.date));
@@ -32,6 +37,9 @@ export function DailyRoundupCard({ id, roundup, postedAt, slug, navigate }: {
       </div>
       <h2>{date}</h2>
       <p className="hint">{past ? "Plans at the end of the day." : "This list updates as today’s plans change."}</p>
+      {!known && <p className="hint">
+        This browser can’t work out times in {timeZoneCity(roundup.timeZone)}. These times are in {timeZoneCity(localZone())} time.
+      </p>}
     </header>
     {roundup.meetups.length ? <ul className="daily-roundup-agenda" aria-label="Meetups">
       {roundup.meetups.map(({ id: meetupId, startAt, status, title, location }) => <li key={meetupId}>
