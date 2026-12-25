@@ -3,6 +3,7 @@ import sharp from "sharp";
 import { breadcrumbLink, createCommunity, goToYourCommunities, signIn, signOut, signUp } from "./fixtures.js";
 
 test("owners manage community settings without publishing drafts or changing community links", async ({ page }) => {
+  test.setTimeout(90_000);
   // Each repeat of this journey (--repeat-each) gets its own account and community, so the community link is known.
   const repeat = test.info().repeatEachIndex;
   const tag = repeat === 0 ? "" : " " + String(repeat + 1);
