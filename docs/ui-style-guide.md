@@ -747,6 +747,7 @@ two forms in one title.
 Use sentence case for ordinary labels, actions, descriptions, and messages.
 Write status text out in the interface; do not capitalize a stored value with
 CSS. Preserve names and wording supplied by members and owners.
+Demo Login is a feature name and keeps its capitals on its button.
 
 In code review, check new or renamed UI strings against these rules wherever
 they render, including accessible names for navigation and settings sections.
