@@ -1,10 +1,10 @@
 # Phone playtest follow-ups
 
-**Status:** complete
+**Status:** active
 
 Proposed Dec 20, 2026, after a first-time member tried Folkstead on a phone.
-Every kept slice has merged.
-Slices 23 and 24 are not kept.
+Slices 1–22 have merged and 23–24 are not kept. Slices 25–28, added
+Dec 24, 2026 from review and CI findings, are proposed and not authorized.
 
 [Planning index](../plans.md) · [UI style guide](../ui-style-guide.md) · [Engineering principles](../engineering-principles.md)
 
@@ -592,6 +592,75 @@ signed-out preview limits and Decision 2’s delivery boundary.
 `unbound-invitations.spec.ts`. Try forwarding, competing acceptances, expiry,
 revocation, a policy change and an unverified account. At most one eligible
 membership results.
+
+### Slice 25 · Clear a stored invitation link everywhere it ends
+
+- **Status:** proposed
+
+Found in the review of [#485](https://github.com/folkstead/folkstead/pull/485). Setup keeps the owner’s invitation link in
+tab storage, and two paths leave it there:
+
+- After a sign-out or account switch in another tab, opening a malformed
+  `/invitations/` token or a static page in this tab sends no request, so
+  the previous account’s link stays.
+- When community setup finishes elsewhere while account setup is still
+  active, Home reads setup as incomplete and keeps the link.
+
+**Outcome** The link is gone once its account or its owner step is.
+
+**Verify** Add failing cases for both paths to the web unit journeys. Keep a
+current owner’s link through pausing and returning.
+
+### Slice 26 · Say what an unconfirmed copy did
+
+- **Status:** proposed
+
+Found in the review of [#489](https://github.com/folkstead/folkstead/pull/489), in **Start from your details**:
+
+- A lost response on the photo upload after the fields were copied says the
+  photo wasn’t copied, although it may have been.
+- When the recheck before a retry fails with a server answer, the message
+  says nothing else was shared, although the earlier copy is unconfirmed.
+
+**Outcome** A failure message claims only what is known.
+
+**Verify** Extend the unit tests and `details-copy`. Lose the upload response
+with and without copied fields, then fail the recheck.
+
+### Slice 27 · Keep Meetup suggestion steps steady
+
+- **Status:** proposed
+
+Found in the review of [#487](https://github.com/folkstead/folkstead/pull/487), and the last item in [#482](https://github.com/folkstead/folkstead/pull/482):
+
+- Returning from the suggestion step while a refresh has the suggest button
+  disabled loses keyboard focus.
+- **The time doesn’t work** stays on after the member leaves Maybe and
+  returns to it.
+- On Propose a Meetup, suggested times load above the schedule fields and
+  push them down (37px in the empty state).
+
+**Outcome** Focus, the unsaved choice and the fields stay where a member
+expects them.
+
+**Verify** Add failing unit cases for focus and the toggle. Extend
+`home-meetup-updates` to compare the Date position before and after delayed
+suggested times, at 390px and desktop.
+
+### Slice 28 · Give two long journeys more time
+
+- **Status:** proposed
+
+Found in [#488](https://github.com/folkstead/folkstead/pull/488), which left other journeys close to the default 45s budget.
+Its CI runs show two without a longer budget passing just under it:
+
+- `community-admin.spec.ts`, “owners manage community settings…”: 43.5s.
+- `isolation.spec.ts`, “two memberships use independent names…”: 44.7s.
+
+**Outcome** A slow runner does not fail either journey on time alone.
+
+**Verify** Raise only their budgets, as other long journeys do. Both specs
+pass with no step or assertion changed.
 
 ## Considered and set aside
 
