@@ -294,6 +294,21 @@ test("Announcements open at the newest post, keep their unread dots and the read
     expect(Math.abs(await top(held) - at), "newer posts load above the reader").toBeLessThanOrEqual(1);
     expect(await reader.readSequence(), "a linked post marks nothing read").toBe(before);
 
+    // A route refresh fetches the window around the linked post again. Both ends stay loaded and the reader stays put.
+    await scroll("end");
+    const earliest = member.getByRole("button", { name: "Load earlier announcements", exact: true });
+    await earliest.click();
+    await expect(row(member, post(1))).toBeAttached();
+    await settled();
+    const linkedAt = await top(post(9));
+    const refreshed = member.waitForResponse((response) => response.url().includes("/messages?around=" + linked.id));
+    await member.evaluate(() => { window.dispatchEvent(new PopStateEvent("popstate")); });
+    await (await refreshed).finished();
+    await settled();
+    await expect(load).toHaveCount(0);
+    await expect(earliest).toHaveCount(0);
+    expect(Math.abs(await top(post(9)) - linkedAt), "a refresh leaves the reader in place").toBeLessThanOrEqual(1);
+
     await member.goto(address);
     await expect(posts.first()).toContainText(post(58));
     await expect(posts.first()).toBeInViewport({ ratio: 1 });
@@ -506,6 +521,14 @@ test("tapping or holding a message on a 320px phone opens its actions once and k
   }
 });
 
+/** Scrolls up from the newest message. While the layout settles, the timeline stays pinned there and undoes a single scroll, so this tries again. */
+async function scrollUp(page: Page, jump: Locator) {
+  await expect(async () => {
+    await timeline(page).evaluate((element) => { element.scrollTop = element.scrollHeight / 3; });
+    await expect(jump).toBeVisible({ timeout: 500 });
+  }).toPass({ timeout: 5_000 });
+}
+
 /** Checks that the confirmation is wholly on the screen and meets none of the controls, once it has followed the composer. */
 async function expectClear(page: Page, size: string, controls: Record<string, Locator>) {
   await expect(async () => {
@@ -555,8 +578,7 @@ test("a confirmation stays clear of the composer while a member writes, and goes
       const size = `${width}x${height}, ${draft.split("\n").length} lines`;
       await member.setViewportSize({ width, height });
       await input.fill(draft);
-      await timeline(member).evaluate((element) => { element.scrollTop = element.scrollHeight / 3; });
-      await expect(jump).toBeVisible();
+      await scrollUp(member, jump);
       const shown = member.getByRole("article").filter({ hasText: "Note 9" }).first();
       const { sheet } = await openMessageActions(shown);
       const position = await timeline(member).evaluate((element) => element.scrollTop);
@@ -589,10 +611,6 @@ test("a wide, tall, or pushed confirmation keeps off the jump button and stays o
     const jump = member.getByRole("button", { name: "Jump to bottom", exact: true });
     const input = member.getByRole("textbox", { name: /^Message/ });
     const controls = { field: member.locator(".chat-composer-field"), "Send button": member.getByRole("button", { name: "Send", exact: true }) };
-    const scrollUp = async () => {
-      await timeline(member).evaluate((element) => { element.scrollTop = element.scrollHeight / 3; });
-      await expect(jump).toBeVisible();
-    };
 
     // A direct conversation's longer confirmation is wide enough to reach the jump button.
     await member.goto(`/c/${community.slug}/chat/messages/new`);
@@ -612,7 +630,7 @@ test("a wide, tall, or pushed confirmation keeps off the jump button and stays o
     for (const { width, height } of [{ width: 320, height: 740 }, { width: 390, height: 844 }]) {
       await member.setViewportSize({ width, height });
       await expect(member.getByRole("article").filter({ hasText: "Note 30" })).toBeInViewport();
-      await scrollUp();
+      await scrollUp(member, jump);
       for (const action of ["Mute", "Unmute"]) {
         await member.getByRole("button", { name: "More actions" }).click();
         await member.getByRole("button", { name: action, exact: true }).click();

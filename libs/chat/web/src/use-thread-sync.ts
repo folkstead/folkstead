@@ -70,15 +70,22 @@ export function useThreadSync({ source, initial, contextMessageId, links }: {
   }, [base]);
   useEffect(() => {
     remember(initial.items);
+    const oldest = messagesRef.current[0]?.sequence;
     const newest = windowEnd();
-    const next = initial.items[0];
+    const first = initial.items[0]?.sequence;
+    const last = initial.items.at(-1)?.sequence;
     // A fresh newest page can start past the end of what is loaded. The reader keeps their window, with newer posts to load.
-    const gap = source.newestFirst && initial.hasOlder && newest !== undefined && next !== undefined && next.sequence > newest;
+    const gap = source.newestFirst && initial.hasOlder && newest !== undefined && first !== undefined && first > newest;
+    // A page's flags describe its own ends, and a linked post's page can stop short of what the reader has loaded. "More"
+    // counts only when the page reaches that end. "Nothing more" also holds from further in, except that a page older than
+    // the changes already caught up may predate newer messages that were held back.
     if (!gap) {
       updateMessages((current) => safeMerge(current, initial.items));
-      setHasOlder((current) => current || initial.hasOlder);
+      if (!initial.hasOlder || oldest === undefined || first === undefined || first <= oldest) setHasOlder(initial.hasOlder);
     }
-    noteNewer(gap || initial.hasNewer);
+    if (gap) noteNewer(true);
+    else if (initial.hasNewer ? newest === undefined || last === undefined || last >= newest
+      : initial.changeCursor >= cursorRef.current) noteNewer(initial.hasNewer);
     // A bounded snapshot cannot account for missed changes to retained history.
     if (initial.changeCursor > cursorRef.current) void catchUpRef.current();
   }, [initial]);
