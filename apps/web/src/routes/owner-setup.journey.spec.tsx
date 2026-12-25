@@ -21,6 +21,7 @@ function mockOwner(over: Partial<typeof first> = {}, setup: CommunitySetup = ope
   let community = { ...first, ...over };
   let meetups: unknown[] | undefined = [];
   let current = setup;
+  let accountOpen = false;
   let generating: Promise<Response> | undefined;
   const fetcher = mockApi((path, options) => {
     if (path === "/api/communities" && options?.method === "POST") return Response.json(community, { status: 201 });
@@ -36,6 +37,9 @@ function mockOwner(over: Partial<typeof first> = {}, setup: CommunitySetup = ope
   const base = fetcher.getMockImplementation();
   fetcher.mockImplementation((path, options) => {
     if (path === setupPath && options?.method !== "POST") return Promise.resolve(Response.json(current));
+    if (path === "/api/account/setup" && accountOpen) {
+      return Promise.resolve(Response.json({ complete: false, steps: [{ id: "recovery", status: "open" }] }));
+    }
     if (path === setupPath + "/complete") {
       current = { ...current, complete: true };
       return Promise.resolve(Response.json(current));
@@ -50,6 +54,7 @@ function mockOwner(over: Partial<typeof first> = {}, setup: CommunitySetup = ope
       community = { ...community, features: without(community.features) };
     },
     completeElsewhere: () => { current = { ...current, complete: true }; },
+    openAccountSetup: () => { accountOpen = true; },
     hold: () => {
       let release = () => {};
       generating = new Promise((resolve) => { release = () => resolve(Response.json(generated, { status: 201 })); });
@@ -211,6 +216,58 @@ it("forgets the invitation link when Home finds setup finished elsewhere", async
   await visit("/c/" + first.slug + "/home");
 
   expect(storedInvitations()).toEqual([]);
+});
+
+it("forgets the invitation link when community setup finished elsewhere during account setup", async () => {
+  const { completeElsewhere, openAccountSetup } = mockOwner();
+  await create();
+  await invite();
+  openAccountSetup();
+  completeElsewhere();
+  remountRoot();
+  await visit("/c/" + first.slug + "/home");
+
+  expect(container.textContent).toContain("Finish Setup");
+  expect(storedInvitations()).toEqual([]);
+});
+
+const quietPages = ["/invitations/not.a.token", "/privacy", "/terms"];
+const session = (id: string) => (path: string) => path === "/api/session" ? Response.json({ id, email: id + "@example.test" }) : undefined;
+
+/** Opens a page that reads nothing of its own, in a tab that reloaded and still holds the owner's link. */
+async function reopenOn(page: string, answer: (path: string) => Response | undefined) {
+  mockOwner();
+  await create();
+  await invite();
+  remountRoot();
+  const fetcher = mockApi(() => Response.json({}));
+  fetcher.mockImplementation((path) => {
+    const response = answer(path);
+    return response ? Promise.resolve(response) : Promise.reject(new TypeError("Failed to fetch"));
+  });
+  await visit(page);
+  await vi.waitFor(() => expect(fetcher).toHaveBeenCalledWith("/api/session", expect.anything()));
+  await interact(() => undefined);
+}
+
+it.each(quietPages)("forgets the invitation link on %s once another account is signed in", async (page) => {
+  await reopenOn(page, session("south"));
+  expect(storedInvitations()).toEqual([]);
+});
+
+it.each(quietPages)("forgets the invitation link on %s once signed out", async (page) => {
+  await reopenOn(page, () => new Response(null, { status: 401 }));
+  expect(storedInvitations()).toEqual([]);
+});
+
+it.each(quietPages)("keeps the current owner's invitation link on %s", async (page) => {
+  await reopenOn(page, session("north"));
+  expect(storedInvitations()).toHaveLength(1);
+});
+
+it("keeps the invitation link when the account cannot be checked", async () => {
+  await reopenOn("/privacy", () => undefined);
+  expect(storedInvitations()).toHaveLength(1);
 });
 
 it("keeps nothing from an invitation that finishes after the owner left", async () => {
