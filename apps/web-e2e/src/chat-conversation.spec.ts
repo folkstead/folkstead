@@ -521,6 +521,14 @@ test("tapping or holding a message on a 320px phone opens its actions once and k
   }
 });
 
+/** Scrolls up from the newest message. While the layout settles, the timeline stays pinned there and undoes a single scroll, so this tries again. */
+async function scrollUp(page: Page, jump: Locator) {
+  await expect(async () => {
+    await timeline(page).evaluate((element) => { element.scrollTop = element.scrollHeight / 3; });
+    await expect(jump).toBeVisible({ timeout: 500 });
+  }).toPass({ timeout: 5_000 });
+}
+
 /** Checks that the confirmation is wholly on the screen and meets none of the controls, once it has followed the composer. */
 async function expectClear(page: Page, size: string, controls: Record<string, Locator>) {
   await expect(async () => {
@@ -570,8 +578,7 @@ test("a confirmation stays clear of the composer while a member writes, and goes
       const size = `${width}x${height}, ${draft.split("\n").length} lines`;
       await member.setViewportSize({ width, height });
       await input.fill(draft);
-      await timeline(member).evaluate((element) => { element.scrollTop = element.scrollHeight / 3; });
-      await expect(jump).toBeVisible();
+      await scrollUp(member, jump);
       const shown = member.getByRole("article").filter({ hasText: "Note 9" }).first();
       const { sheet } = await openMessageActions(shown);
       const position = await timeline(member).evaluate((element) => element.scrollTop);
@@ -604,10 +611,6 @@ test("a wide, tall, or pushed confirmation keeps off the jump button and stays o
     const jump = member.getByRole("button", { name: "Jump to bottom", exact: true });
     const input = member.getByRole("textbox", { name: /^Message/ });
     const controls = { field: member.locator(".chat-composer-field"), "Send button": member.getByRole("button", { name: "Send", exact: true }) };
-    const scrollUp = async () => {
-      await timeline(member).evaluate((element) => { element.scrollTop = element.scrollHeight / 3; });
-      await expect(jump).toBeVisible();
-    };
 
     // A direct conversation's longer confirmation is wide enough to reach the jump button.
     await member.goto(`/c/${community.slug}/chat/messages/new`);
@@ -627,7 +630,7 @@ test("a wide, tall, or pushed confirmation keeps off the jump button and stays o
     for (const { width, height } of [{ width: 320, height: 740 }, { width: 390, height: 844 }]) {
       await member.setViewportSize({ width, height });
       await expect(member.getByRole("article").filter({ hasText: "Note 30" })).toBeInViewport();
-      await scrollUp();
+      await scrollUp(member, jump);
       for (const action of ["Mute", "Unmute"]) {
         await member.getByRole("button", { name: "More actions" }).click();
         await member.getByRole("button", { name: action, exact: true }).click();
