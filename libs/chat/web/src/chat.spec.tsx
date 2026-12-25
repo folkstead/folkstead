@@ -991,7 +991,7 @@ async function renderReporting(notices: string[] = [], page: ChatPage = initial)
 const headerOf = (call: ReportCall | undefined, name: string) => new Headers(call?.init?.headers).get(name);
 const reportForm = () => container.querySelector("form[aria-label='Report message']");
 const reportButtons = () => [...reportForm()?.querySelectorAll("button") ?? []].map((item) => item.textContent);
-const settle = () => act(() => new Promise((resolve) => setTimeout(resolve, 10)));
+const settle = () => act(async () => { await (vi.isFakeTimers() ? vi.advanceTimersByTimeAsync(10) : new Promise((resolve) => setTimeout(resolve, 10))); });
 function writeReason(value: string) {
   const input = reportForm()?.querySelector("textarea");
   if (!(input instanceof HTMLTextAreaElement)) throw new Error("Missing reason field");
@@ -2499,7 +2499,8 @@ describe("a conversation that falls far behind", () => {
     const wakeup = captureWakeups();
     const rows: ChatMessage[] = [];
     const calls: string[] = [];
-    const interruptions: Array<{ part: string; gate?: Promise<void>; answer?: Response }> = [];
+    const signals: Array<{ input: string; signal: AbortSignal | null | undefined }> = [];
+    const interruptions: Array<{ part: string; gate?: Promise<void>; answer?: Response; body?: boolean }> = [];
     const hidden = new Set<number>();
     const server = { readSequence: 0, reset: false };
     const listed = () => rows.filter((row) => !hidden.has(row.sequence));
@@ -2540,10 +2541,17 @@ describe("a conversation that falls far behind", () => {
     }
     vi.stubGlobal("fetch", withPins(vi.fn(async (input: string, init?: RequestInit) => {
       calls.push((init?.method ?? "GET") + " " + input);
+      signals.push({ input, signal: init?.signal });
       const index = interruptions.findIndex((item) => input.includes(item.part));
       const [interruption] = index < 0 ? [] : interruptions.splice(index, 1);
       if (interruption?.answer) return interruption.answer;
       const response = answer(new URL(input, "https://folkstead.test"), init);
+      if (interruption?.body) return new Response(new ReadableStream({
+        start(controller) {
+          controller.enqueue(new TextEncoder().encode("{"));
+          init?.signal?.addEventListener("abort", () => controller.error(new DOMException("Aborted", "AbortError")));
+        },
+      }));
       if (interruption?.gate) await Promise.race([interruption.gate, new Promise((_resolve, reject) => {
         init?.signal?.addEventListener("abort", () => reject(new DOMException("Aborted", "AbortError")));
       })]);
@@ -2565,7 +2573,11 @@ describe("a conversation that falls far behind", () => {
         interruptions.push({ part, gate: gate.promise });
         return async () => { await act(() => { gate.resolve(); return Promise.resolve(); }); await settle(); };
       },
+      /** The next answer whose address includes `part` starts, but its body never ends. */
+      holdBody: (part: string) => { interruptions.push({ part, body: true }); },
       fail: (part: string) => { interruptions.push({ part, answer: new Response(null, { status: 500 }) }); },
+      /** The signal of the latest request whose address includes `part`. */
+      signalOf: (part: string) => signals.findLast(({ input }) => input.includes(part))?.signal,
       asked: (part: string) => calls.filter((call) => call.includes(part)).length,
     };
   }
@@ -3040,6 +3052,466 @@ describe("a conversation that falls far behind", () => {
     expect(listed()).toEqual(run(1, 25).reverse());
     await release();
     expect(container.textContent).not.toContain("Load newer announcements");
+  });
+
+  describe("while a catch-up request hangs", () => {
+    const failed = "We couldn’t catch up. Try again.";
+    const deadline = 30_000;
+    beforeEach(() => { vi.useFakeTimers(); });
+
+    const pass = (time: number) => act(async () => { await vi.advanceTimersByTimeAsync(time); });
+    const draft = () => container.querySelector<HTMLTextAreaElement>("textarea[name=message]")?.value;
+
+    /** Opens with 1 to 3 loaded and read. */
+    async function open(feed: "community" | "announcements" = "community") {
+      const thread = startThread(feed);
+      thread.arrive(3);
+      thread.server.readSequence = 3;
+      await thread.refresh();
+      return { thread, inOrder: (count: number) => feed === "announcements" ? run(1, count).reverse() : run(1, count) };
+    }
+
+    describe.each(["community", "announcements"] as const)("in %s", (feed) => {
+      it("brings the messages by itself when more arrived meanwhile, and leaves the draft and the place alone", async () => {
+        const { thread, inOrder } = await open(feed);
+        await interact(() => write("On my way"));
+        await scrollTo(150);
+        thread.hold("/changes");
+        thread.arrive(1);
+        await thread.wake();
+        thread.arrive(1);
+        await thread.wake();
+        await interact(() => window.dispatchEvent(new Event("focus")));
+        expect(listed()).toEqual(inOrder(3));
+        await pass(deadline);
+        expect(listed()).toEqual(inOrder(5));
+        // In Announcements the two new posts are above the one in view.
+        expect(top).toBe(feed === "announcements" ? 150 + 2 * 300 : 150);
+        expect(draft()).toBe("On my way");
+        expect(status()).not.toContain(failed);
+      });
+
+      it("offers the retry when nothing else asked meanwhile", async () => {
+        const { thread, inOrder } = await open(feed);
+        thread.hold("/changes");
+        thread.arrive(1);
+        await thread.wake();
+        await pass(deadline);
+        expect(listed()).toEqual(inOrder(3));
+        expect(status()).toContain(failed);
+        await press("Retry catch-up");
+        expect(listed()).toEqual(inOrder(4));
+        expect(status()).not.toContain(failed);
+      });
+    });
+
+    it("tries again on the next message after giving up", async () => {
+      const { thread } = await open();
+      thread.hold("/changes");
+      thread.arrive(1);
+      await thread.wake();
+      await pass(deadline);
+      thread.arrive(1);
+      await thread.wake();
+      expect(listed()).toEqual(run(1, 5));
+      expect(status()).not.toContain(failed);
+    });
+
+    it("waits for a slow answer that still comes, with no error and no second request", async () => {
+      const { thread } = await open();
+      const release = thread.hold("/changes");
+      thread.arrive(1);
+      await thread.wake();
+      await pass(deadline - 1_000);
+      expect(status()).not.toContain(failed);
+      await release();
+      expect(listed()).toEqual(run(1, 4));
+      await pass(deadline);
+      expect(status()).not.toContain(failed);
+      expect(thread.asked("/changes")).toBe(1);
+    });
+
+    it("gives each page its own time, and goes on from the pages that came", async () => {
+      const { thread } = await open();
+      thread.arrive(37);
+      const first = thread.hold("after=3");
+      const second = thread.hold("after=13");
+      thread.hold("after=23");
+      await thread.wake();
+      await pass(deadline - 1_000);
+      await first();
+      await pass(deadline - 1_000);
+      await second();
+      expect(listed()).toEqual(run(1, 23));
+      expect(status()).not.toContain(failed);
+      await pass(deadline);
+      expect(listed()).toEqual(run(1, 23));
+      expect(status()).toContain(failed);
+      await press("Retry catch-up");
+      expect(listed()).toEqual(run(1, 40));
+      expect(thread.asked("after=13&")).toBe(1);
+      expect(atBottom()).toBe(0);
+    });
+
+    it("gives up on an answer whose body never ends", async () => {
+      const { thread } = await open();
+      thread.holdBody("/changes");
+      thread.arrive(1);
+      await thread.wake();
+      await pass(deadline);
+      expect(status()).toContain(failed);
+      await press("Retry catch-up");
+      expect(listed()).toEqual(run(1, 4));
+    });
+
+    it.each([
+      { request: "first", part: "around=" },
+      { request: "later", part: "afterSequence=" },
+    ])("changes nothing when the $request request after a reset hangs, and starts over on a retry", async ({ part }) => {
+      const thread = startThread();
+      thread.arrive(40);
+      await thread.refresh();
+      await press("Jump to bottom");
+      thread.arrive(15);
+      thread.server.reset = true;
+      thread.hold(part);
+      await thread.wake();
+      await pass(deadline);
+      expect(listed()).toEqual(run(1, 40));
+      expect(atBottom()).toBe(0);
+      expect(status()).toContain(failed);
+      await press("Retry catch-up");
+      expect(listed()).toEqual(run(35, 55));
+      expect(atBottom()).toBe(0);
+      expect(status()).not.toContain(failed);
+    });
+
+    it("cancels the request, and an answer after that changes nothing", async () => {
+      const { thread } = await open();
+      const release = thread.hold("/changes");
+      thread.arrive(1);
+      await thread.wake();
+      const signal = thread.signalOf("/changes");
+      expect(signal?.aborted).toBe(false);
+      await pass(deadline);
+      expect(signal?.aborted).toBe(true);
+      await release();
+      expect(listed()).toEqual(run(1, 3));
+      expect(status()).toContain(failed);
+    });
+
+    it("keeps the retry in sight while its own next tries hang too, and never asks faster than the deadline", async () => {
+      const { thread } = await open();
+      for (let count = 0; count < 3; count++) thread.hold("/changes");
+      thread.arrive(1);
+      await thread.wake();
+      await thread.wake();
+      await pass(deadline);
+      expect(thread.asked("/changes")).toBe(2);
+      expect(status()).toContain(failed);
+      await thread.wake();
+      await pass(deadline / 2);
+      expect(thread.asked("/changes")).toBe(2);
+      await pass(deadline / 2);
+      expect(thread.asked("/changes")).toBe(3);
+      expect(status()).toContain(failed);
+      // Nobody asked again during the third.
+      await pass(3 * deadline);
+      expect(thread.asked("/changes")).toBe(3);
+      expect(status()).toContain(failed);
+      await press("Retry catch-up");
+      expect(listed()).toEqual(run(1, 4));
+      expect(status()).not.toContain(failed);
+    });
+
+    it("asks at once when the member retries during a try that hangs", async () => {
+      const { thread } = await open();
+      thread.hold("/changes");
+      thread.hold("/changes");
+      thread.arrive(1);
+      await thread.wake();
+      await thread.wake();
+      await pass(deadline);
+      expect(status()).toContain(failed);
+      await press("Retry catch-up");
+      expect(listed()).toEqual(run(1, 4));
+      expect(status()).not.toContain(failed);
+      await pass(deadline);
+      expect(status()).not.toContain(failed);
+    });
+
+    it("offers the retry again when the member's retry hangs", async () => {
+      const { thread } = await open();
+      thread.hold("/changes");
+      thread.hold("/changes");
+      thread.arrive(1);
+      await thread.wake();
+      await pass(deadline);
+      await press("Retry catch-up");
+      expect(status()).not.toContain(failed);
+      await pass(deadline);
+      expect(status()).toContain(failed);
+      await press("Retry catch-up");
+      expect(listed()).toEqual(run(1, 4));
+    });
+
+    it("asks at once on return to a page whose timers stood still past the deadline", async () => {
+      const { thread } = await open();
+      thread.hold("/changes");
+      thread.arrive(1);
+      await thread.wake();
+      // The clock moves on while the timers do not, as on a phone that suspended the page.
+      vi.setSystemTime(Date.now() + 10 * deadline);
+      await interact(() => document.dispatchEvent(new Event("visibilitychange")));
+      expect(status()).not.toContain(failed);
+      await settle();
+      expect(listed()).toEqual(run(1, 4));
+      await pass(deadline);
+      expect(status()).not.toContain(failed);
+    });
+
+    it.each([
+      { request: "first", part: "around=" },
+      { request: "later", part: "afterSequence=" },
+    ])("keeps the retry in sight when the $request request after a reset hangs twice", async ({ part }) => {
+      const thread = startThread();
+      thread.arrive(40);
+      await thread.refresh();
+      await press("Jump to bottom");
+      thread.arrive(15);
+      thread.server.reset = true;
+      thread.hold(part);
+      thread.hold(part);
+      const before = thread.asked(part);
+      await thread.wake();
+      await thread.wake();
+      await pass(deadline);
+      // The second try has its answer to `/changes` and waits for the reload.
+      expect(thread.asked(part)).toBe(before + 2);
+      expect(status()).toContain(failed);
+      await pass(deadline);
+      expect(status()).toContain(failed);
+      expect(listed()).toEqual(run(1, 40));
+      await thread.wake();
+      expect(listed()).toEqual(run(35, 55));
+      expect(status()).not.toContain(failed);
+    });
+
+    it("keeps the retry in sight on return to a page whose timers stood still during another try", async () => {
+      const { thread } = await open();
+      for (let count = 0; count < 3; count++) thread.hold("/changes");
+      thread.arrive(1);
+      await thread.wake();
+      await thread.wake();
+      await pass(deadline);
+      expect(status()).toContain(failed);
+      vi.setSystemTime(Date.now() + 10 * deadline);
+      await interact(() => document.dispatchEvent(new Event("visibilitychange")));
+      await settle();
+      expect(thread.asked("/changes")).toBe(3);
+      expect(status()).toContain(failed);
+      await press("Retry catch-up");
+      expect(listed()).toEqual(run(1, 4));
+      expect(status()).not.toContain(failed);
+    });
+
+    it.each([
+      { cause: "a message", ask: (thread: ReturnType<typeof startThread>) => thread.wake() },
+      { cause: "focus", ask: () => interact(() => window.dispatchEvent(new Event("focus"))) },
+      { cause: "the connection", ask: () => interact(() => window.dispatchEvent(new Event("online"))) },
+    ])("keeps the retry in sight until an answer comes when $cause starts another try", async ({ ask }) => {
+      const { thread } = await open();
+      thread.hold("/changes");
+      const release = thread.hold("/changes");
+      thread.arrive(1);
+      await thread.wake();
+      await pass(deadline);
+      expect(status()).toContain(failed);
+      await ask(thread);
+      await settle();
+      expect(thread.asked("/changes")).toBe(2);
+      expect(status()).toContain(failed);
+      await release();
+      expect(listed()).toEqual(run(1, 4));
+      expect(status()).not.toContain(failed);
+    });
+
+    it("ends with no error when a failed try is followed by a good one", async () => {
+      const { thread } = await open();
+      thread.fail("/changes");
+      thread.arrive(1);
+      await thread.wake();
+      expect(status()).toContain(failed);
+      thread.arrive(1);
+      await thread.wake();
+      expect(listed()).toEqual(run(1, 5));
+      expect(status()).not.toContain(failed);
+    });
+
+    it("takes an error from loading earlier messages away when the next try starts", async () => {
+      const thread = startThread();
+      thread.arrive(25);
+      thread.server.readSequence = 25;
+      await thread.refresh();
+      thread.fail("beforeSequence=");
+      await press("Load earlier messages");
+      expect(status()).toContain("We couldn’t load earlier messages. Try again.");
+      thread.hold("/changes");
+      await thread.wake();
+      expect(status()).not.toContain("We couldn’t load earlier messages. Try again.");
+    });
+
+    it("leaves a request alone on return within the deadline", async () => {
+      const { thread } = await open();
+      const release = thread.hold("/changes");
+      thread.arrive(1);
+      await thread.wake();
+      await pass(deadline / 2);
+      await interact(() => document.dispatchEvent(new Event("visibilitychange")));
+      expect(thread.signalOf("/changes")?.aborted).toBe(false);
+      await release();
+      expect(listed()).toEqual(run(1, 4));
+    });
+
+    it("starts over when the connection returns, with nothing left of the first try", async () => {
+      const { thread } = await open();
+      thread.hold("/changes");
+      thread.arrive(1);
+      await thread.wake();
+      await pass(deadline / 2);
+      await interact(() => window.dispatchEvent(new Event("online")));
+      await settle();
+      expect(listed()).toEqual(run(1, 4));
+      await pass(deadline);
+      expect(status()).not.toContain(failed);
+    });
+
+    it("catches up when the connection returns after giving up", async () => {
+      const { thread } = await open();
+      thread.hold("/changes");
+      thread.arrive(1);
+      await thread.wake();
+      await pass(deadline);
+      expect(status()).toContain(failed);
+      await interact(() => window.dispatchEvent(new Event("online")));
+      await settle();
+      expect(listed()).toEqual(run(1, 4));
+      expect(status()).not.toContain(failed);
+    });
+
+    it("leaves no timer and no request behind when the conversation closes", async () => {
+      const idle = vi.getTimerCount();
+      const { thread } = await open();
+      thread.hold("/changes");
+      thread.arrive(1);
+      await thread.wake();
+      await interact(() => root.render(null));
+      expect(thread.signalOf("/changes")?.aborted).toBe(true);
+      expect(vi.getTimerCount()).toBe(idle);
+      const asked = thread.asked("/changes");
+      await pass(2 * deadline);
+      expect(thread.asked("/changes")).toBe(asked);
+    });
+
+    it.each([
+      { change: "community", shown: { ...community, id: "1b0f5a52-5c0e-4c0c-8f0a-6a3f3f1c7a10", slug: "morning-grove", name: "Morning Grove" }, feed: "community" as const },
+      { change: "feed", shown: community, feed: "announcements" as const },
+    ])("shows nothing of it after a change of $change", async ({ shown, feed }) => {
+      const { thread } = await open();
+      thread.hold("/changes");
+      thread.arrive(1);
+      await thread.wake();
+      const old = thread.signalOf("/changes");
+      const other = { ...initial, items: [{ ...firstMessage, feed, body: "Somewhere else" }], hasOlder: false, changeCursor: 4, readSequence: 4, firstUnreadSequence: null };
+      await act(() => Promise.resolve(root.render(<ChatPageView key={shown.id + feed} community={shown} feed={feed} initial={other} contextMessageId={undefined} />)));
+      expect(old?.aborted).toBe(true);
+      await pass(2 * deadline);
+      expect(listed()).toEqual(["Somewhere else"]);
+      expect(status()).not.toContain(failed);
+    });
+
+    it("brings the messages before the member's own once it gives up", async () => {
+      const { thread } = await open();
+      thread.hold("/changes");
+      thread.arrive(2);
+      await thread.wake();
+      await send();
+      expect(listed()).toEqual([...run(1, 3), "From me"]);
+      await interact(() => write("Something else"));
+      await pass(deadline);
+      expect(listed()).toEqual([...run(1, 5), "From me"]);
+      expect(atBottom()).toBe(0);
+      expect(draft()).toBe("Something else");
+      expect(status()).not.toContain(failed);
+    });
+
+    it("sends a message that is on its way only once", async () => {
+      const { thread } = await open();
+      thread.hold("/changes");
+      thread.arrive(1);
+      await thread.wake();
+      const release = thread.hold("/messages");
+      await send();
+      await pass(2 * deadline);
+      expect(container.querySelector(".chat-outbound")?.getAttribute("aria-busy")).toBe("true");
+      await release();
+      expect(listed()).toEqual([...run(1, 4), "From me"]);
+      expect(thread.asked("POST ")).toBe(1);
+    });
+
+    it("joins nothing across the gap when a refreshed page arrives meanwhile", async () => {
+      const { thread } = await open();
+      thread.arrive(17);
+      thread.server.readSequence = 20;
+      thread.hold("/changes");
+      await thread.wake();
+      await thread.refresh();
+      expect(listed()).toEqual(run(1, 3));
+      await pass(deadline);
+      expect(listed()).toEqual(run(1, 20));
+      expect(atBottom()).toBe(0);
+    });
+
+    it.each([
+      { load: "newer", part: "afterSequence=10", name: "Jump to bottom", all: run(1, 26) },
+      { load: "earlier", part: "beforeSequence=", name: "Load earlier messages", all: run(6, 26) },
+    ])("leaves a load of $load messages under way alone", async ({ load, part, name, all }) => {
+      const thread = startThread();
+      thread.arrive(25);
+      if (load === "earlier") thread.server.readSequence = 25;
+      await thread.refresh();
+      const release = thread.hold(part);
+      await press(name);
+      thread.hold("/changes");
+      thread.arrive(1);
+      await thread.wake();
+      await pass(deadline);
+      expect(status()).toContain(failed);
+      expect(thread.signalOf(part)?.aborted).toBe(false);
+      await release();
+      await press("Retry catch-up");
+      expect(listed()).toEqual(all);
+      expect(status()).not.toContain(failed);
+    });
+
+    it("keeps another error in sight while it tries again by itself", async () => {
+      const thread = startThread();
+      thread.arrive(25);
+      thread.server.readSequence = 25;
+      await thread.refresh();
+      thread.hold("/changes");
+      const release = thread.hold("/changes");
+      thread.arrive(1);
+      await thread.wake();
+      await thread.wake();
+      await pass(deadline);
+      thread.fail("beforeSequence=");
+      await press("Load earlier messages");
+      expect(status()).toContain("We couldn’t load earlier messages. Try again.");
+      await release();
+      expect(listed()).toEqual(run(16, 26));
+      expect(status()).toContain("We couldn’t load earlier messages. Try again.");
+    });
   });
 
   describe("after a reset", () => {
