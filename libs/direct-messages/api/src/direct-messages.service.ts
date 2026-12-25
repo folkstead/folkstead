@@ -16,8 +16,8 @@ import { ChatArrivals, encodePageCursor, fingerprint, MESSAGE_PHOTOS, pageCursor
 import type { MessagePhotos, ReactionPush } from "#messaging/api";
 import { newChatPoll, pollShowsTotals, projectChatPoll, updateChatPoll } from "#messaging/api";
 import type { Database, FeatureRow } from "#platform/api";
-import { activeCommunityMember, missingCommunity, DATABASE, featureEnabled, MemberLifecycle, requireFeature } from "#platform/api";
-import { community, membership, user } from "#platform/api/schema";
+import { activeCommunityMember, missingCommunity, DATABASE, featureEnabled, MemberLifecycle, photoVersion, requireFeature } from "#platform/api";
+import { community, memberPhoto, membership, user } from "#platform/api/schema";
 import { DIRECT_MESSAGE_PUSH } from "./direct-message-push.js";
 import type { DirectMessagePush } from "./direct-message-push.js";
 import { directBlock, directConversation, directMessage, directMessageChange, directMessageReaction, directMutation, directMute, directPollVote, directReadPosition } from "./schema.js";
@@ -95,11 +95,15 @@ export function directMessageFor(db: ReadDatabase, { conversation }: Participant
   return db.select().from(directMessage).where(and(inConversation(conversation), eq(directMessage.id, messageId))).get();
 }
 
-// The other participant's community display name while their membership and account are active.
-function activeDisplayName(db: ReadDatabase, communityId: string, memberId: string) {
-  return db.select({ displayName: membership.displayName }).from(membership).innerJoin(user, eq(user.id, membership.accountId)).where(and(
-    eq(membership.communityId, communityId), eq(membership.id, memberId), activeCommunityMember(),
-  )).get()?.displayName ?? null;
+// The other participant's community display name and photo while their membership and account are active.
+function activeProfile(db: ReadDatabase, communityId: string, memberId: string) {
+  const profile = db.select({ displayName: membership.displayName, storageKey: memberPhoto.storageKey }).from(membership)
+    .innerJoin(user, eq(user.id, membership.accountId))
+    .leftJoin(memberPhoto, and(eq(memberPhoto.membershipId, membership.id), eq(memberPhoto.communityId, membership.communityId)))
+    .where(and(eq(membership.communityId, communityId), eq(membership.id, memberId), activeCommunityMember())).get();
+  return profile
+    ? { displayName: profile.displayName, photoVersion: profile.storageKey === null ? null : photoVersion(profile.storageKey) }
+    : null;
 }
 
 function includesMember(memberId: string) {
@@ -218,7 +222,7 @@ export class DirectMessagesService {
         return this.projectConversation(tx, member, original);
       }
       if (input.memberId === member.id) throw new BadRequestException({ code: "DIRECT_CONVERSATION_SELF" });
-      if (activeDisplayName(tx, communityId, input.memberId) === null) throw new NotFoundException({ code: "MEMBER_NOT_FOUND" });
+      if (activeProfile(tx, communityId, input.memberId) === null) throw new NotFoundException({ code: "MEMBER_NOT_FOUND" });
       const [lowMemberId, highMemberId] = member.id < input.memberId ? [member.id, input.memberId] : [input.memberId, member.id];
       // Opening an existing conversation always works, even while sending is unavailable, so it reveals no block.
       const existing = tx.select().from(directConversation).where(and(
@@ -590,7 +594,7 @@ export class DirectMessagesService {
   }
 
   private blockedReason(db: ReadDatabase, participant: Participant) {
-    const otherActive = activeDisplayName(db, participant.member.communityId, participant.otherId) !== null;
+    const otherActive = activeProfile(db, participant.member.communityId, participant.otherId) !== null;
     return this.sendBlockedReason(db, participant.conversation, otherActive);
   }
 
@@ -605,8 +609,8 @@ export class DirectMessagesService {
 
   private projectConversation(db: ReadDatabase, member: Member, conversation: ConversationRow): DirectConversation {
     const otherId = conversation.lowMemberId === member.id ? conversation.highMemberId : conversation.lowMemberId;
-    const displayName = activeDisplayName(db, conversation.communityId, otherId);
-    const reason = this.sendBlockedReason(db, conversation, displayName !== null);
+    const profile = activeProfile(db, conversation.communityId, otherId);
+    const reason = this.sendBlockedReason(db, conversation, profile !== null);
     const muted = db.select({ memberId: directMute.memberId }).from(directMute).where(and(
       eq(directMute.communityId, conversation.communityId), eq(directMute.conversationId, conversation.id), eq(directMute.memberId, member.id),
     )).get();
@@ -616,7 +620,7 @@ export class DirectMessagesService {
     const lastMessage = this.lastMessage(db, member, conversation);
     return {
       id: conversation.id,
-      otherMember: { membershipId: otherId, displayName },
+      otherMember: { membershipId: otherId, displayName: profile?.displayName ?? null, photoVersion: profile?.photoVersion ?? null },
       lastActivityAt: conversation.lastActivityAt.toISOString(),
       unreadCount: db.select({ value: count() }).from(directMessage)
         .where(unreadMessages(conversation, member.id, readSequence(db, conversation, member.id))).get()?.value ?? 0,

@@ -5,7 +5,7 @@ import type { Community } from "@folkstead/contracts/community";
 import { hasFeature } from "@folkstead/contracts/features";
 import { Avatar, UnreadCount } from "@folkstead/ui/controls";
 import { Icon } from "@folkstead/ui/icons";
-import { formatFullTime, formatNearPosted, localZone, useNow } from "#platform/web";
+import { formatFullTime, formatNearPosted, localZone, memberPhoto, useNow } from "#platform/web";
 import type { ChatFeed } from "@folkstead/contracts/chat";
 import { clientLink, conversationUrl, feedUrl, messagesUrl, newMessageUrl } from "./chat-links";
 import { useFeedUnread } from "./chat-nav-unread";
@@ -52,7 +52,7 @@ export function ConversationRow({ community, conversation, navigate }: {
   const zone = localZone();
   const name = conversationName(conversation);
   return <a className="chat-dm-row" href={conversationUrl(community.slug, conversation.id)} onClick={clientLink(navigate)} data-unread={conversation.unreadCount > 0 || undefined}>
-    <Avatar name={name} />
+    <Avatar name={name} photo={memberPhoto(community.id, conversation.otherMember.membershipId, conversation.otherMember.photoVersion)} />
     <span className="chat-dm-name">{name}<span className="sr-only">. </span></span>
     <span className="chat-dm-last">{lastLine(conversation.lastMessage)}<span className="sr-only">. </span></span>
     <time dateTime={conversation.lastActivityAt} title={formatFullTime(conversation.lastActivityAt, zone)}>{formatNearPosted(conversation.lastActivityAt, zone, now)}</time>

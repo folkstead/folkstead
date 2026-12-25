@@ -252,6 +252,96 @@ describe("the Chat rail and conversation list", () => {
   });
 });
 
+describe("the other member's photo", () => {
+  const version = "0123456789abcdef";
+  const photo = "/api/communities/" + communityId + "/members/" + riverId + "/photo?v=" + version;
+  const withPhoto = (photoVersion: string | null | undefined) => conversation({
+    otherMember: { membershipId: riverId, displayName: "River", ...(photoVersion === undefined ? {} : { photoVersion }) },
+    lastMessage: { kind: "text", isOwn: false, text: "Hello from River" },
+  });
+  const sources = (selector: string) => [...container.querySelectorAll(selector)].map((avatar) => avatar.querySelector("img")?.getAttribute("src") ?? avatar.textContent);
+
+  it("shows on the conversation row and once beside their group of messages, and never beside the viewer's own", async () => {
+    mockApi({
+      ["GET " + base + "?limit=50"]: { items: [withPhoto(version)], nextCursor: null },
+      ["GET " + conversationBase]: withPhoto(version),
+      ["GET " + conversationBase + "/messages"]: page([message(), message({ body: "And again" }), message({ body: "Mine", isOwn: true })]),
+    });
+    await visit("/c/sunday-table/chat/messages");
+    expect(sources(".chat-dm-row .avatar")).toEqual([expect.stringContaining(photo)]);
+    act(() => root.unmount());
+    root = createRoot(container);
+    await visit("/c/sunday-table/chat/messages/" + conversationId);
+    expect(sources(".chat-message-avatar .avatar")).toEqual([expect.stringContaining(photo)]);
+  });
+
+  it.each([null, undefined])("shows initials when the version is %s", async (photoVersion) => {
+    mockApi({
+      ["GET " + base + "?limit=50"]: { items: [withPhoto(photoVersion)], nextCursor: null },
+      ["GET " + conversationBase]: withPhoto(photoVersion),
+      ["GET " + conversationBase + "/messages"]: page([message()]),
+    });
+    await visit("/c/sunday-table/chat/messages");
+    expect(sources(".chat-dm-row .avatar")).toEqual(["R"]);
+    act(() => root.unmount());
+    root = createRoot(container);
+    await visit("/c/sunday-table/chat/messages/" + conversationId);
+    expect(sources(".chat-message-avatar .avatar")).toEqual(["R"]);
+  });
+
+  const changedVersion = "fedcba9876543210";
+  const gone = { otherMember: { membershipId: riverId, displayName: null, photoVersion: null }, canSend: false, sendBlockedReason: "unavailable" };
+  it.each([
+    { change: "adds a photo", from: null, to: withPhoto(version), before: ["R"], after: [photo, photo] },
+    { change: "leaves", from: version, to: conversation(gone), before: [photo], after: ["FM", "FM"] },
+    { change: "changes their photo", from: version, to: withPhoto(changedVersion), before: [photo], after: [photo.replace(version, changedVersion), photo.replace(version, changedVersion)] },
+  ])("redraws loaded and arriving messages from the latest header when the other member $change", async ({ from, to, before, after }) => {
+    let header = withPhoto(from);
+    let live = false;
+    const loaded = message();
+    const arrival = message({ body: "Live from River", createdAt: "2026-12-11T11:00:00.000Z" });
+    mockApi(conversationRoutes(header, [loaded], {
+      ["GET " + conversationBase]: () => Response.json(header),
+      ["GET " + conversationBase + "/changes"]: () => Response.json({
+        changes: live ? [{ cursor: 2, kind: "created", message: arrival }] : [], nextCursor: live ? 2 : 1, capturedCursor: live ? 2 : 1, hasMore: false, feedHead: 2, resetRequired: false,
+      }),
+    }));
+    const shown = () => sources(".chat-message-avatar .avatar").map((source) => source?.slice(Math.max(source.indexOf("/api/"), 0)));
+    await visit("/c/sunday-table/chat/messages/" + conversationId);
+    expect(shown()).toEqual(before);
+    header = to;
+    live = true;
+    await interact(() => streams.find((stream) => stream.url === base + "/events")?.dispatchEvent(new MessageEvent("wakeup", { data: JSON.stringify({ head: 2, conversationId }) })));
+    expect(text()).toContain("Live from River");
+    expect(shown()).toEqual(after);
+    const names = [...container.querySelectorAll(".chat-message-meta")].map((meta) => meta.textContent);
+    expect(names.every((name) => name?.startsWith(to.otherMember.displayName ?? "Former member"))).toBe(true);
+  });
+
+  it.each(["00112233445566aa", null])("shows only the current community's photo or initials after switching communities (%s there)", async (groveVersion) => {
+    const groveBase = "/api/communities/" + grove.id + "/direct-messages";
+    const groveRiverId = "b7e0c1a4-3f52-4d8e-9a61-5c2b7d4e8f90";
+    const there = conversation({ id: otherConversationId, otherMember: { membershipId: groveRiverId, displayName: "River", photoVersion: groveVersion } });
+    const expected = groveVersion ? "/api/communities/" + grove.id + "/members/" + groveRiverId + "/photo?v=" + groveVersion : "R";
+    mockApi(conversationRoutes(withPhoto(version), [message()], {
+      ["GET " + groveBase + "?limit=50"]: { items: [there], nextCursor: null },
+      ["GET " + groveBase + "/summary"]: { unread: 0 },
+      ["GET " + groveBase + "/" + otherConversationId]: there,
+      ["GET " + groveBase + "/" + otherConversationId + "/messages"]: page([message({ conversationId: otherConversationId })]),
+    }));
+    const app = await visit("/c/sunday-table/chat/messages");
+    const go = (to: string) => interact(() => { void app.navigate({ to }); });
+    const shown = (selector: string) => sources(selector).map((source) => source?.slice(Math.max(source.indexOf("/api/"), 0)));
+    expect(shown(".chat-dm-row .avatar")).toEqual([photo]);
+    await go("/c/sunday-table/chat/messages/" + conversationId);
+    expect(shown(".chat-message-avatar .avatar")).toEqual([photo]);
+    await go("/c/morning-grove/chat/messages");
+    expect(shown(".chat-dm-row .avatar")).toEqual([expected]);
+    await go("/c/morning-grove/chat/messages/" + otherConversationId);
+    expect(shown(".chat-message-avatar .avatar")).toEqual([expected]);
+  });
+});
+
 describe("starting a conversation", () => {
   it("filters members as you type, excludes the viewer, and opens the conversation they pick", async () => {
     const { calls } = mockApi({
