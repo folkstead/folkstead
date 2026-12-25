@@ -1,9 +1,10 @@
 # Phone playtest follow-ups
 
-**Status:** proposed
+**Status:** complete
 
 Proposed Dec 20, 2026, after a first-time member tried Folkstead on a phone.
-This plan records the work for a separate build. No slice has started.
+Every kept slice has merged.
+Slices 23 and 24 are not kept.
 
 [Planning index](../plans.md) · [UI style guide](../ui-style-guide.md) · [Engineering principles](../engineering-principles.md)
 
