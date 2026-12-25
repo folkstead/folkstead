@@ -289,7 +289,7 @@ it("retries a failed message without uploading the photo again or duplicating th
   await choose(photoFile());
   await interact(() => button("Send").click());
   await settle();
-  expect(container.querySelector(".chat-outbound")?.textContent).toContain("Failed to send");
+  expect(container.querySelector(".chat-outbound")?.textContent).toContain("This may not have been sent.");
   await interact(() => button("Retry").click());
   await settle();
   expect(calls.map((call) => call.url)).toEqual([base + "/photos", base + "/messages", base + "/messages"]);
@@ -379,7 +379,7 @@ it("stops offering Add a photo and keeps the caption and photo when photos were 
   expect(offered.pasteTaken).toBe(false);
 });
 
-it("keeps Failed to send with Retry and Add a photo when the send fails for a reason a retry can fix", async () => {
+it("keeps the message with Retry and Add a photo when the send fails for a reason a retry can fix", async () => {
   stubFetch((url) => Promise.resolve(url.endsWith("/photos")
     ? Response.json(uploaded, { status: 201 })
     : Response.json({ code: "INTERNAL_ERROR" }, { status: 500 })));
@@ -387,7 +387,7 @@ it("keeps Failed to send with Retry and Add a photo when the send fails for a re
   await choose(photoFile());
   await interact(() => button("Send").click());
   await settle();
-  expect(container.querySelector(".chat-outbound")?.textContent).toContain("Failed to send");
+  expect(container.querySelector(".chat-outbound")?.textContent).toContain("This may not have been sent.");
   expect(button("Retry")).toBeDefined();
   expect(container.textContent).not.toContain("Photos are turned off");
   expect(container.querySelector("input[type=file]")).not.toBeNull();
@@ -605,6 +605,83 @@ describe("a photo message that hangs while sending", () => {
     expect(second?.init?.body).toBe(first?.init?.body);
     expect(pending()).toBeNull();
     expect(container.querySelectorAll("button.chat-photo")).toHaveLength(1);
+  });
+
+  it.each(["community", "announcements"] as const)("posts it once when the server took the message but its answer hangs (%s)", async (feed) => {
+    const kept = new Map<string | null, ChatMessage>();
+    const calls = stubFetch((url, init) => {
+      if (init?.method !== "POST") return never();
+      if (url.endsWith("/photos")) return Promise.resolve(Response.json(uploaded));
+      const key = keyOf({ init });
+      const again = kept.has(key);
+      const sent: unknown = JSON.parse(typeof init.body === "string" ? init.body : "null");
+      const next = sent instanceof Object && "photoId" in sent ? {} : { id: "a60f3249-b8c5-4c0b-a239-b1c87352fd30", sequence: 6, body: "Bring a bowl", photo: null };
+      const row = kept.get(key) ?? { ...mine(), feed, ...next };
+      kept.set(key, row);
+      return kept.size === 1 && !again ? never() : Promise.resolve(Response.json(row));
+    });
+    await show(feed);
+    await sendPhoto();
+    await pass(messageWait);
+    await press("Retry");
+    expect(pending()).toBeNull();
+    expect(kept.size).toBe(1);
+    expect(container.querySelectorAll("button.chat-photo")).toHaveLength(1);
+    await press("Send");
+    expect(pending()).toBeNull();
+    expect(container.querySelectorAll("button.chat-photo")).toHaveLength(1);
+    expect([...container.querySelectorAll(".chat-message .message-text")].map((text) => text.textContent).toSorted()).toEqual(["Bring a bowl", "Soup night"]);
+    expect(posts(calls).map(({ url }) => url.split("/").at(-1))).toEqual(["photos", "messages", "messages", "messages"]);
+  });
+
+  it.each<[string, () => Promise<Response>]>([
+    ["the connection drops", () => Promise.reject(new TypeError("Failed to fetch"))],
+    ["the server fails", () => Promise.resolve(new Response(null, { status: 500 }))],
+  ])("says it failed when %s during the upload, with nothing said on Discard, because the message was never sent", async (_why, answer) => {
+    stubFetch(answer);
+    await show();
+    await sendPhoto();
+    expect(pending()?.querySelector("[role=alert]")?.textContent).toBe("Failed to send");
+    await press("Discard");
+    expect(notices).toEqual([]);
+  });
+
+  const otherCommunity = { ...community, id: "1b0f5a52-5c0e-4c0c-8f0a-6a3f3f1c7a10", slug: "morning-grove", name: "Morning Grove" };
+  const switchCommunity = () => act(() => Promise.resolve(root.render(
+    <ChatPageView key="other" community={otherCommunity} feed="community" initial={initial} contextMessageId={undefined} />,
+  )));
+
+  it("still posts the message once, where it was sent, when the upload finishes after changing community", async () => {
+    const first = Promise.withResolvers<Response>();
+    const calls = stubFetch((url) => url.endsWith("/photos") ? first.promise : Promise.resolve(Response.json(mine())));
+    await show();
+    await sendPhoto();
+    await switchCommunity();
+    expect(upload(0).aborted).toBe(false);
+    await interact(() => first.resolve(Response.json(uploaded)));
+    await pass(messageWait);
+    expect(posts(calls).map(({ url }) => url)).toEqual([base + "/photos", base + "/messages"]);
+    expect(pending()).toBeNull();
+    expect(container.querySelector(".chat-message, button.chat-photo")).toBeNull();
+    expect(container.textContent).not.toContain("Soup night");
+    expect(textarea().value).toBe("");
+  });
+
+  it.each([
+    ["from the conversation", () => Promise.resolve()],
+    ["after changing community", switchCommunity],
+  ])("never posts the message when the member signs out during the upload (%s)", async (_where, before) => {
+    const first = Promise.withResolvers<Response>();
+    const calls = stubFetch(() => first.promise);
+    await show();
+    await sendPhoto();
+    await before();
+    await interact(() => root.render(null));
+    await interact(() => clearChatDrafts());
+    expect(upload(0).aborted).toBe(true);
+    await interact(() => first.resolve(Response.json(uploaded)));
+    await pass(messageWait);
+    expect(posts(calls).map(({ url }) => url)).toEqual([base + "/photos"]);
   });
 
   it("sends nothing after Discard during the upload, and says nothing, because the message was never sent", async () => {

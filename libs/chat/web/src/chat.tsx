@@ -12,7 +12,7 @@ import { usePhone } from "@folkstead/ui/media-query";
 import type { PageAction, PageAncestor } from "@folkstead/ui/page-title";
 import { api, ApiError, apiUpload, communityPath, formatFullTime, formatNearDay, localZone, NoticeContext, openEventStream, useNow } from "#platform/web";
 import { clientLink, feedUrl } from "./chat-links";
-import { ChatCommunityScope, chatAttachment, chatOutbound, chatReply, MessageText, photoRefusal, releaseAttachment, saveChatDraft, saveChatOutbound, subscribeChatAttempt } from "#messaging/web";
+import { ChatCommunityScope, chatAttachment, chatOutbound, chatReply, MessageText, photoRefusal, releaseAttachment, saveChatDraft, saveChatOutbound, subscribeChatAttempt, trackChatSend } from "#messaging/web";
 import { ChatRail, NewMessageLink, shownCount } from "./chat-rail";
 import type { RailSelection } from "./chat-rail";
 import { useChatScroll } from "./chat-scroll";
@@ -154,11 +154,13 @@ function ScopedChatThread({ community, source, initial, contextMessageId, naviga
     return () => { window.removeEventListener("focus", noticeLate); document.removeEventListener("visibilitychange", noticeLate); };
   }, [key]);
 
-  // The message can arrive with the others while its own request still waits. It is posted then, so its row goes.
+  // The message can arrive with the others while its own request still waits. It is posted then, so its row goes. The request
+  // stops too: when an earlier send of the same words is what arrived, this one would post them again.
   useLayoutEffect(() => {
     if (!outbound || chatOutbound(key) !== outbound) return;
     const arrived = [...known.current.values()].find((message) => isSentMessage(message, outbound));
     if (!arrived) return;
+    outbound.request.cancel();
     releaseAttachment(outbound.attachment);
     saveChatOutbound(key, undefined, arrived);
   }, [key, messages, outbound]);
@@ -196,6 +198,7 @@ function ScopedChatThread({ community, source, initial, contextMessageId, naviga
     const request = watchSend(() => { if (current()) show("slow"); });
     const current = () => chatOutbound(key)?.request === request;
     const show = (status: ChatOutbound["status"]) => saveChatOutbound(key, { ...attempt, status, request, unanswered: asked });
+    const untrack = trackChatSend(request);
     show("sending");
     composer.setPhotoError("");
     try {
@@ -242,12 +245,13 @@ function ScopedChatThread({ community, source, initial, contextMessageId, naviga
         if (photo) restorePhoto(photo);
         source.onSendRefused(refused);
       } else {
-        // An earlier try that was given up may still have reached the server.
-        asked = unanswered;
+        // Only a refusal says that this try posted nothing. An earlier one may still have reached the server.
+        if (caught instanceof ApiError && caught.status >= 400 && caught.status < 500) asked = unanswered;
         show("failed");
       }
     } finally {
       request.stop();
+      untrack();
     }
   }
 

@@ -666,19 +666,85 @@ describe("a message that hangs while sending", () => {
     expect(shown()).toEqual(["Welcome to the table", "On my way"]);
   });
 
-  it("keeps an ordinary failure as it was, with nothing said on Discard", async () => {
+  describe.each([["at once", 0], ["after the offer", wait]])("a failure %s", (_when, waited) => {
+    it.each<[string, (held: ReturnType<ReturnType<typeof startServer>["hang"]>) => Promise<void>]>([
+      ["the connection drops", (held) => held.lose()],
+      ["the server fails", (held) => held.answer(new Response(null, { status: 500 }))],
+      ["its answer cannot be read", (held) => held.answer(new Response("<html></html>"))],
+    ])("does not claim the message was not sent when %s", async (_why, end) => {
+      const feed = startServer();
+      await feed.show();
+      for (const choice of ["Discard", "nothing"]) {
+        const held = feed.hang("taken");
+        await send("On my way");
+        await pass(waited);
+        await end(held);
+        expect(container.querySelector(".chat-outbound [role=alert]")?.textContent).toBe(unsure);
+        expect(container.textContent).not.toContain("Failed to send");
+        if (choice === "Discard") {
+          await press("Discard");
+          expect(feed.notices).toEqual([discardedNotice]);
+        }
+        await feed.wake();
+        expect(pending()).toBeNull();
+      }
+      expect(shown()).toEqual(["Welcome to the table", "On my way", "On my way"]);
+      expect(feed.posts).toHaveLength(2);
+    });
+
+    it("says it failed when the server refused it, with nothing said on Discard", async () => {
+      const feed = startServer();
+      await feed.show();
+      const held = feed.hang("not taken");
+      await send("On my way");
+      await pass(waited);
+      await held.answer(new Response(null, { status: 403 }));
+      expect(container.querySelector(".chat-outbound [role=alert]")?.textContent).toBe("Failed to send");
+      await press("Discard");
+      expect(pending()).toBeNull();
+      expect(feed.notices).toEqual([]);
+    });
+  });
+
+  it("keeps the doubt when a retry is refused, since the first may have arrived", async () => {
+    const feed = startServer();
+    await feed.show();
+    const first = feed.hang("taken");
+    const second = feed.hang("not taken");
+    await send("On my way");
+    await first.lose();
+    await press("Retry");
+    await second.answer(new Response(null, { status: 403 }));
+    expect(container.querySelector(".chat-outbound [role=alert]")?.textContent).toBe(unsure);
+  });
+
+  it("stops the second of two sends of the same words when the first, discarded one arrives", async () => {
+    const feed = startServer();
+    await feed.show();
+    feed.hang("taken");
+    await send("On my way");
+    await pass(wait);
+    await press("Discard");
+    const second = feed.hang("not taken");
+    await send("On my way");
+    await feed.wake();
+    expect(pending()).toBeNull();
+    expect(feed.posts[1]?.signal?.aborted).toBe(true);
+    await second.answer();
+    await feed.wake();
+    expect(feed.rows).toHaveLength(1);
+    expect(shown()).toEqual(["Welcome to the table", "On my way"]);
+  });
+
+  it("stops waiting once a send has failed", async () => {
     const feed = startServer();
     await feed.show();
     const held = feed.hang("not taken");
     await send("On my way");
     await held.lose();
-    expect(pending()?.textContent).toContain("Failed to send");
     // Its own timer is gone too.
     await pass(2 * wait);
     expect(pending()?.textContent).not.toContain(slow);
-    await press("Discard");
-    expect(pending()).toBeNull();
-    expect(feed.notices).toEqual([]);
   });
 
   it("reports a failure that comes after the offer", async () => {
@@ -688,7 +754,7 @@ describe("a message that hangs while sending", () => {
     await send("On my way");
     await pass(wait);
     await held.answer(new Response(null, { status: 500 }));
-    expect(pending()?.textContent).toContain("Failed to send");
+    expect(pending()?.textContent).toContain(unsure);
     expect(pending()?.textContent).not.toContain(slow);
     await press("Retry");
     expect(shown()).toEqual(["Welcome to the table", "On my way"]);
@@ -812,15 +878,17 @@ describe("a message that hangs while sending", () => {
   });
 
   it.each([
-    ["changing community", () => root.render(<ChatCommunityScope communityId="1b0f5a52-5c0e-4c0c-8f0a-6a3f3f1c7a10">{null}</ChatCommunityScope>)],
-    ["signing out", () => clearChatDrafts()],
-  ])("leaves nothing of it after %s", async (_change, reset) => {
+    ["changing community", false, () => root.render(<ChatCommunityScope communityId="1b0f5a52-5c0e-4c0c-8f0a-6a3f3f1c7a10">{null}</ChatCommunityScope>)],
+    ["signing out", true, () => clearChatDrafts()],
+  ])("leaves nothing of it after %s", async (_change, stops, reset) => {
     const feed = startServer();
     await feed.show();
     const held = feed.hang("not taken");
     await send("On my way");
     await feed.leave();
     await interact(reset);
+    // A message already sent still goes to the community it was for. Nothing goes on once signed out.
+    expect(feed.posts[0]?.signal?.aborted).toBe(stops);
     await pass(wait);
     await feed.show(undefined, "second");
     expect(pending()).toBeNull();
@@ -1118,7 +1186,7 @@ it("retries the original discussion share while a later draft and discussion sta
   stageChatThread(community.id, otherTopic);
   await render("second");
   await interact(() => first.reject(new TypeError("Lost response")));
-  expect(container.querySelector("[role=alert]")?.textContent).toBe("Failed to send");
+  expect(container.querySelector("[role=alert]")?.textContent).toBe("This may not have been sent.");
   await interact(() => button("Retry").click());
   expect(requests[0]?.body).toBe(JSON.stringify({ body: "", threadId: topic.id }));
   expect({ ...requests[1], signal: undefined }).toEqual({ ...requests[0], signal: undefined });

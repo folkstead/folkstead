@@ -994,6 +994,64 @@ describe("photos in a conversation", () => {
     expect(container.querySelector("button.chat-photo img")?.getAttribute("src")).toBe(conversationBase + "/messages/" + sent.id + "/photo");
   });
 
+  describe("while one hangs", () => {
+    afterEach(() => { vi.useRealTimers(); });
+
+    it.each([
+      { held: "photos", taken: false, wait: 30_000 },
+      { held: "photos", taken: true, wait: 30_000 },
+      { held: "messages", taken: false, wait: 15_000 },
+      { held: "messages", taken: true, wait: 15_000 },
+    ])("posts it once after Retry when the request to $held hangs (the server had it: $taken)", async ({ held, taken, wait }) => {
+      const uploads = new Map<string, object>();
+      const sent = new Map<string, object>();
+      let hung = false;
+      /** Keeps one result per key, as the server does. The first request to `held` gets no answer. */
+      const keep = (kind: string, kept: Map<string, object>, create: (body: unknown) => object): Responder => ({ headers, body, signal }) => {
+        const key = headers.get("idempotency-key") ?? "";
+        const take = () => {
+          const result = kept.get(key) ?? create(body);
+          kept.set(key, result);
+          return Response.json(result);
+        };
+        if (kind !== held || hung) return take();
+        hung = true;
+        if (taken) take();
+        return new Promise((_resolve, reject) => { signal?.addEventListener("abort", () => reject(new DOMException("Aborted", "AbortError"))); });
+      };
+      const { calls } = mockApi(withPhotos([], {
+        ["POST " + conversationBase + "/photos"]: keep("photos", uploads, () => ({ id: photoId, width: 400, height: 300 })),
+        ["POST " + conversationBase + "/messages"]: keep("messages", sent, (body) => message({
+          isOwn: true, createdAt: new Date().toISOString(), ...(body instanceof Object && "photoId" in body ? { body: "Look", photo: { width: 400, height: 300 } } : { body: "And this" }),
+        })),
+      }));
+      const posts = (kind: string) => calls.filter((call) => call.method === "POST" && call.path === conversationBase + "/" + kind);
+      await visit("/c/sunday-table/chat/messages/" + conversationId);
+      vi.useFakeTimers();
+      await choose(new File([new Uint8Array(8)], "IMG_0001.jpg", { type: "image/jpeg" }));
+      await interact(() => write("textarea[name=message]", "Look"));
+      await interact(() => requiredButton("Send").click());
+      await interact(() => write("textarea[name=message]", "And this"));
+      await act(async () => { await vi.advanceTimersByTimeAsync(wait); });
+      expect(container.querySelector(".chat-outbound")?.textContent).toContain("This is taking longer than usual.");
+      await interact(() => requiredButton("Retry").click());
+      await settle();
+      expect(container.querySelector(".chat-outbound")).toBeNull();
+      expect(posts("photos")).toHaveLength(held === "photos" ? 2 : 1);
+      expect(posts("messages")).toHaveLength(held === "messages" ? 2 : 1);
+      expect(uploads.size).toBe(1);
+      expect(sent.size).toBe(1);
+      expect(posts("messages").at(-1)?.body).toEqual({ body: "Look", photoId });
+      expect(container.querySelectorAll("button.chat-photo")).toHaveLength(1);
+      await interact(() => requiredButton("Send").click());
+      await settle();
+      expect(container.querySelector(".chat-outbound")).toBeNull();
+      expect([...container.querySelectorAll(".chat-message .message-text")].map((words) => words.textContent)).toEqual(["Look", "And this"]);
+      expect(container.querySelectorAll("button.chat-photo")).toHaveLength(1);
+      expect(sent.size).toBe(2);
+    });
+  });
+
   it("offers no photo action when the server says the viewer may not add a photo here", async () => {
     mockApi(conversationRoutes(conversation(), []));
     await visit("/c/sunday-table/chat/messages/" + conversationId);

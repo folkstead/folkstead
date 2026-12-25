@@ -479,8 +479,10 @@ need the same thing.
 - When a message has no answer yet, say beside it that this is taking longer
   than usual and offer Retry and Discard. Do not say that it failed, and do
   not cancel or repeat it until the member asks. An upload that still moves is
-  not late. If the server may already have the message, Discard says that it
-  may still appear.
+  not late. Say that it failed to send only when the server refused it or it
+  never left. After any other failure, say that it may not have been sent. If
+  the server may already have the message, Discard says that it may still
+  appear.
 
 ## Visual Hierarchy and Layout
 

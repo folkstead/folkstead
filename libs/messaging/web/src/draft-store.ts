@@ -40,6 +40,8 @@ const replies = new Map<string, ChatMessage>();
 const attachments = new Map<string, ChatDraftAttachment>();
 const incoming = new Map<string, ChatDraftAttachment>();
 const outbound = new Map<string, ChatOutbound>();
+/** Every send under way, also one whose community the member has left, where it still finishes. */
+const runningSends = new Set<ChatOutbound["request"]>();
 type AttemptListener = (sent?: ChatMessage) => void;
 const attemptListeners = new Map<string, Set<AttemptListener>>();
 let staged: ChatDraftAttachment | undefined;
@@ -141,6 +143,12 @@ export function saveChatOutbound(key: string, value: ChatOutbound | undefined, s
   attemptListeners.get(key)?.forEach((listener) => listener(sent));
 }
 
+/** Keeps a send within reach of signing out until the returned function is called. */
+export function trackChatSend(request: ChatOutbound["request"]) {
+  runningSends.add(request);
+  return () => { runningSends.delete(request); };
+}
+
 export function subscribeChatAttempt(key: string, listener: AttemptListener) {
   const listeners = attemptListeners.get(key) ?? new Set<AttemptListener>();
   listeners.add(listener);
@@ -151,7 +159,10 @@ export function subscribeChatAttempt(key: string, listener: AttemptListener) {
   };
 }
 
+/** For signing out: nothing goes on in the member's name after it. */
 export function clearChatDrafts() {
+  runningSends.forEach((request) => request.cancel());
+  runningSends.clear();
   resetListeners.forEach((listener) => listener());
   drafts.clear();
   replies.clear();

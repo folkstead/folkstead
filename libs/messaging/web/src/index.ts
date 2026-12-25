@@ -2,7 +2,7 @@
 export {
   attachmentId, attachmentTitle, chatAttachment, chatDraft, chatIncoming, chatOutbound, chatReply, clearChatDrafts,
   isActiveChatCommunity, onChatScopeReset, releaseAttachment, sameAttachment, saveChatAttachment, saveChatDraft,
-  saveChatIncoming, saveChatOutbound, saveChatReply, stageChatMeetup, stageChatThread, subscribeChatAttempt, takeChatAttachment,
+  saveChatIncoming, saveChatOutbound, saveChatReply, stageChatMeetup, stageChatThread, subscribeChatAttempt, takeChatAttachment, trackChatSend,
 } from "./draft-store";
 export type { ChatDraftAttachment, ChatDraftPhoto, ChatOutbound, ChatSendAttempt } from "./draft-store";
 export { ChatCommunityScope } from "./chat-community-scope";

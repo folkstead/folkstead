@@ -150,6 +150,9 @@ test("a lost send response retries a discussion share once and keeps the later d
     expect(metadataBox.y - titleBottom).toBeLessThanOrEqual(8);
     await expect(discussion.locator("time")).toHaveCSS("white-space", "nowrap");
     await member.touchscreen.tap(excerptBox.x + excerptBox.width / 2, excerptBox.y + excerptBox.height / 2);
+    // The live update would settle the message by itself, so it waits until the member has pressed Retry.
+    const retried = Promise.withResolvers<void>();
+    await member.route(/\/changes\?/, async (route) => { await retried.promise; await route.continue(); });
     let lost = false;
     await member.route("**/api/communities/*/chat/community/messages", async (route) => {
       if (lost || route.request().method() !== "POST") { await route.continue(); return; }
@@ -160,10 +163,11 @@ test("a lost send response retries a discussion share once and keeps the later d
     });
     await member.getByRole("button", { name: "Share in Community Chat", exact: true }).click();
     await member.getByRole("button", { name: "Send", exact: true }).click();
-    await expect(member.getByText("Failed to send", { exact: true })).toBeVisible();
+    await expect(member.getByText("This may not have been sent.", { exact: true })).toBeVisible();
     await member.getByLabel("Message", { exact: true }).fill("A later draft");
     await member.getByRole("button", { name: "Retry", exact: true }).click();
-    await expect(member.getByText("Failed to send", { exact: true })).toHaveCount(0);
+    retried.resolve();
+    await expect(member.getByText("This may not have been sent.", { exact: true })).toHaveCount(0);
     await expect(member.getByRole("link", { name: title, exact: true })).toHaveCount(1);
     await expect(page.getByRole("link", { name: title, exact: true })).toHaveCount(1);
     await expect(member.getByLabel("Message", { exact: true })).toHaveValue("A later draft");
