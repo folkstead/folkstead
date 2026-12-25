@@ -348,8 +348,8 @@ function ScopedChatThread({ community, source, initial, contextMessageId, naviga
           {olderPending && <Spinner label={newestFirst ? "Loading earlier announcements" : "Loading earlier messages"} />}
           {newerPending && <Spinner label="Loading newer announcements" />}
           {outbound && outbound.status !== "failed" && <Spinner label={outbound.status === "slow" ? "Sending is taking longer than usual. You can retry or discard the message." : "Sending message"} />}
-          {loadFailed && <><span className="error">We couldn’t load {loadFailed === "older" ? "earlier" : "newer"} messages. Try again.</span><Button variant="secondary" onClick={() => void retryLoad()}>Try again</Button></>}
-          {!loadFailed && catchupError && <><span className="error">{catchupError}</span><Button variant="secondary" onClick={sync.retryCatchUp}>Retry catch-up</Button></>}
+          {loadFailed && <div className="chat-problem"><span className="error">We couldn’t load {loadFailed === "older" ? "earlier" : "newer"} messages. Try again.</span><Button variant="secondary" onClick={() => void retryLoad()}>Try again</Button></div>}
+          {catchupError && <div className="chat-problem"><span className="error">{catchupError}</span><Button variant="secondary" onClick={sync.retryCatchUp}>Retry catch-up</Button></div>}
         </div>
         <div className="chat-timeline" ref={timeline} role="feed" aria-label="Chat messages" aria-busy={olderPending || newerPending} tabIndex={0} {...scrollHandlers}>
           <div className="chat-messages" ref={content}>

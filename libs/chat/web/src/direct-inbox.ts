@@ -103,8 +103,9 @@ export function retryDirectInbox(communityId: string) {
   startOver(communityId);
 }
 
-/** Forgets the inbox and ends its read, once Direct Messages is turned off. */
+/** Forgets the inbox and ends its read and its live updates, once Direct Messages is turned off. */
 function dropDirectInbox(communityId: string) {
+  endHold(communityId);
   const running = flights.get(communityId);
   flights.delete(communityId);
   running?.requests.cancel();
@@ -137,6 +138,15 @@ function emit(communityId: string, event: DirectWakeup) {
 }
 
 const holds = new Map<string, { count: number; close: () => void; timer?: ReturnType<typeof setTimeout> }>();
+
+/** Closes the live updates now, without waiting for another Chat page to take them over. */
+function endHold(communityId: string) {
+  const hold = holds.get(communityId);
+  if (!hold) return;
+  clearTimeout(hold.timer);
+  hold.close();
+  holds.delete(communityId);
+}
 
 function openStream(communityId: string) {
   let events: EventSource | undefined;
@@ -225,10 +235,6 @@ onChatScopeReset(() => {
   flights.clear();
   running.forEach(({ requests }) => requests.cancel());
   // The old scope can still have holds until React runs passive cleanup.
-  for (const hold of holds.values()) {
-    if (hold.timer) clearTimeout(hold.timer);
-    hold.close();
-  }
-  holds.clear();
+  for (const communityId of [...holds.keys()]) endHold(communityId);
   listeners.forEach((listener) => listener());
 });

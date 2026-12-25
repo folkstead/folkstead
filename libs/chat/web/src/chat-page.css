@@ -26,6 +26,8 @@
 .chat-timeline-frame > .chat-timeline { flex: 1; min-height: 0; }
 .chat-status { position: absolute; z-index: 2; top: var(--space-2); left: 50%; transform: translateX(-50%); display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: var(--space-2); width: max-content; max-width: calc(100% - 24px); padding: 6px var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--popover); box-shadow: var(--elevation-2); font-size: .875rem; }
 .chat-status:empty { display: none; }
+/* Catch-up and a load can both have failed, so each error stays together with its own retry. */
+.chat-problem { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: var(--space-2); }
 /* A status that only shows a spinner appears with it, after the loading delay. */
 .chat-status[data-loading] { animation: loading-reveal 0s linear var(--loading-delay) both; }
 .chat-header + .chat-timeline-frame, .chat-context + .chat-timeline-frame { border-top: 1px solid var(--border); }

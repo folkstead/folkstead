@@ -27,7 +27,8 @@ export function useChatScroll({ newestFirst, messages, pending, contextMessageId
   firstUnreadSequence: number | null;
   /** True while messages newer than the loaded window exist. */
   hasNewer: () => boolean;
-  loadNewer: () => Promise<void>;
+  /** Answers whether it reached the newest message. A later load takes the place of the one under way. */
+  loadNewer: () => Promise<boolean>;
 }) {
   const timeline = useRef<HTMLDivElement>(null);
   const content = useRef<HTMLDivElement>(null);
@@ -197,10 +198,10 @@ export function useChatScroll({ newestFirst, messages, pending, contextMessageId
     followLatest(false);
   }
 
-  /** Load any newer window, then go to the latest end and resume following. */
+  /** Load any newer window, then go to the latest end and resume following. Only the last jump asked for moves the reader. */
   async function jumpToLatest() {
-    if (hasNewer()) await loadNewer();
-    if (!mounted.current || hasNewer()) return;
+    const arrived = await loadNewer();
+    if (!mounted.current || !arrived) return;
     followLatest(true);
     setJumpRequest((count) => count + 1);
   }

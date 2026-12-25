@@ -20,8 +20,10 @@ export function timedRequests() {
     async ask<T>(path: string, schema: ZodType<T>, { signal, ...init }: RequestInit = {}) {
       const request = new AbortController();
       let passed = false;
+      // The first stop decides how the request ended.
       const stop = (late: boolean) => {
-        passed ||= late;
+        if (request.signal.aborted) return;
+        passed = late;
         request.abort();
       };
       const cancel = () => stop(false);

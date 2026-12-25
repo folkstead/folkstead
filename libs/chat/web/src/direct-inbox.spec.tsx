@@ -22,11 +22,13 @@ const conversation = (name: string, index: number): DirectConversation => ({
 
 class Stream extends EventTarget {
   closed = false;
-  constructor(readonly url: string) {
+  constructor() {
     super();
     streams.push(this);
   }
   close() { this.closed = true; }
+  /** A closed stream delivers nothing. */
+  override dispatchEvent(event: Event) { return this.closed || super.dispatchEvent(event); }
 }
 const streams: Stream[] = [];
 
@@ -289,24 +291,70 @@ it("counts for the navigation badge while an earlier count hangs", async () => {
   expect(directInbox(table).unread).toBe(6);
 });
 
-it("asks for nothing more once Direct Messages is turned off while a read hangs", async () => {
-  const { hold, calls, signalOf } = startServer();
+describe("turning Direct Messages off", () => {
   function Page({ features }: { features: string[] }) {
     useLiveDirectInbox({ id: table, features });
     return null;
   }
-  const show = async (features: string[]) => { await render(<Page features={features} />); await settle(); };
-  hold(list);
-  await show(["chat", "direct-messages"]);
-  await wake();
-  await show(["chat"]);
-  const asked = calls.length;
-  await pass(3 * deadline);
-  expect(signalOf(list)?.aborted).toBe(true);
-  expect(calls).toHaveLength(asked);
-  // Turned on again, it starts from nothing.
-  await show(["chat", "direct-messages"]);
-  expect(directInbox(table).status).toBe("ready");
+  const on = <Page features={["chat", "direct-messages"]} />;
+  const off = <Page features={["chat"]} />;
+  const show = async (page: ReactNode) => { await render(page); await settle(); };
+
+  it("asks for nothing more while a read hangs", async () => {
+    const { hold, calls, signalOf } = startServer();
+    hold(list);
+    await show(on);
+    await wake();
+    await show(off);
+    const asked = calls.length;
+    await pass(3 * deadline);
+    expect(signalOf(list)?.aborted).toBe(true);
+    expect(calls).toHaveLength(asked);
+    // Turned on again, it starts from nothing.
+    await show(on);
+    expect(directInbox(table).status).toBe("ready");
+  });
+
+  it.each([
+    { cause: "a live update", ask: () => { streams[0]?.dispatchEvent(new MessageEvent("wakeup", { data: "{}" })); } },
+    { cause: "focus", ask: () => { window.dispatchEvent(new Event("focus")); } },
+    { cause: "the connection", ask: () => { window.dispatchEvent(new Event("online")); } },
+  ])("closes the stream at once, and asks for nothing on $cause right after", async ({ ask }) => {
+    const { calls } = startServer();
+    await show(on);
+    await show(off);
+    const asked = calls.length;
+    ask();
+    await pass(50);
+    expect(calls).toHaveLength(asked);
+    expect(streams.map(({ closed }) => closed)).toEqual([true]);
+    expect(directInbox(table).status).toBe("idle");
+    await pass(deadline);
+    expect(directInbox(table).status).toBe("idle");
+  });
+
+  it("reads again when it is turned on again right away", async () => {
+    const { asked } = startServer();
+    await show(on);
+    await show(off);
+    await show(on);
+    expect(asked(list)).toBe(2);
+    expect(directInbox(table).status).toBe("ready");
+    expect(streams.map(({ closed }) => closed)).toEqual([true, false]);
+    // Nothing left from before closes the new stream.
+    await pass(deadline);
+    expect(streams[1]?.closed).toBe(false);
+  });
+});
+
+it("keeps one stream while the member moves between Chat pages", async () => {
+  startServer();
+  await openChat();
+  releases.pop()?.();
+  await pass(100);
+  releases.push(retainDirectInbox(table));
+  await pass(deadline);
+  expect(streams.map(({ closed }) => closed)).toEqual([false]);
 });
 
 it("collapses calls during a read that answers into one more", async () => {
