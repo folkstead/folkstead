@@ -300,7 +300,7 @@ function ScopedChatThread({ community, source, initial, contextMessageId, naviga
           {olderPending && <Spinner label={newestFirst ? "Loading earlier announcements" : "Loading earlier messages"} />}
           {newerPending && <Spinner label="Loading newer announcements" />}
           {outbound?.status === "sending" && <Spinner label="Sending message" />}
-          {catchupError && <><span className="error">{catchupError}</span><Button variant="secondary" onClick={() => void sync.catchUp()}>Retry catch-up</Button></>}
+          {catchupError && <><span className="error">{catchupError}</span><Button variant="secondary" onClick={sync.retryCatchUp}>Retry catch-up</Button></>}
         </div>
         <div className="chat-timeline" ref={timeline} role="feed" aria-label="Chat messages" aria-busy={olderPending || newerPending} tabIndex={0} {...scrollHandlers}>
           <div className="chat-messages" ref={content}>

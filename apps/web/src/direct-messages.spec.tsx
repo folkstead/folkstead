@@ -76,7 +76,7 @@ function page(items: unknown[], overrides: Record<string, unknown> = {}) {
   };
 }
 
-type Call = { method: string; path: string; body: unknown; headers: Headers };
+type Call = { method: string; path: string; body: unknown; headers: Headers; signal: AbortSignal | null | undefined };
 type Responder = (call: Call) => Response | Promise<Response>;
 type Reply = Responder | object;
 type Routes = Record<string, Reply>;
@@ -100,7 +100,7 @@ function mockApi(routes: Routes) {
   const fetcher = vi.fn((input: string, init?: RequestInit) => {
     const method = init?.method ?? "GET";
     const body: unknown = typeof init?.body === "string" ? JSON.parse(init.body) : undefined;
-    const call: Call = { method, path: input, body, headers: new Headers(init?.headers) };
+    const call: Call = { method, path: input, body, headers: new Headers(init?.headers), signal: init?.signal };
     calls.push(call);
     const entry = table.get(method + " " + input) ?? table.get(method + " " + input.split("?")[0]);
     if (entry === undefined) return Promise.resolve(new Response(null, { status: 404 }));
@@ -110,7 +110,7 @@ function mockApi(routes: Routes) {
   return { calls, table };
 }
 
-const settle = () => act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+const settle = () => act(async () => { await (vi.isFakeTimers() ? vi.advanceTimersByTimeAsync(20) : new Promise((resolve) => setTimeout(resolve, 20))); });
 
 async function visit(path: string) {
   const app = createRouter({ ...router.options, history: createMemoryHistory({ initialEntries: [path] }) });
@@ -733,13 +733,19 @@ describe("a conversation", () => {
       };
       const arrive = (more: number) => { for (let index = 0; index < more; index++) add(false); };
       const failures: string[] = [];
+      /** How many of the next `/changes` requests get no answer. */
+      const hanging = { count: 0 };
       arrive(3);
       mockApi(conversationRoutes(conversation(), [], {
         ["GET " + conversationBase + "/messages"]: () => Response.json(page(rows.slice(-10), {
           hasOlder: rows.length > 10, changeCursor: rows.length, feedHead: rows.length, readSequence: rows.length,
         })),
         ["POST " + conversationBase + "/messages"]: () => Response.json(add(true)),
-        ["GET " + conversationBase + "/changes"]: ({ path }) => {
+        ["GET " + conversationBase + "/changes"]: ({ path, signal }) => {
+          if (hanging.count > 0) {
+            hanging.count--;
+            return new Promise((_resolve, reject) => { signal?.addEventListener("abort", () => reject(new DOMException("Aborted", "AbortError"))); });
+          }
           const failing = failures.findIndex((part) => path.includes(part));
           if (failing >= 0) {
             failures.splice(failing, 1);
@@ -758,7 +764,10 @@ describe("a conversation", () => {
       const app = await visit("/c/sunday-table/chat/messages/" + conversationId);
       expect(bodies()).toEqual(through(3));
       arrive(count);
-      return { failures, refresh: () => interact(() => { void app.invalidate(); }) };
+      return {
+        failures, hanging, arrive, refresh: () => interact(() => { void app.invalidate(); }),
+        wake: () => interact(() => streams.find((stream) => stream.url === base + "/events")?.dispatchEvent(new MessageEvent("wakeup", { data: JSON.stringify({ head: rows.length, conversationId }) }))),
+      };
     }
 
     it("brings every message when the conversation refreshes, and leaves the draft alone", async () => {
@@ -777,6 +786,36 @@ describe("a conversation", () => {
       expect(bodies()).toEqual(through(13));
       await interact(() => requiredButton("Retry catch-up").click());
       expect(bodies()).toEqual(through(40));
+    });
+
+    describe("while a catch-up request hangs", () => {
+      afterEach(() => { vi.useRealTimers(); });
+
+      it("brings the messages by itself when more arrive meanwhile, and leaves the draft alone", async () => {
+        const { hanging, arrive, wake } = await openBehind(1);
+        await interact(() => write("textarea[name=message]", "On my way"));
+        vi.useFakeTimers();
+        hanging.count = 1;
+        await wake();
+        arrive(1);
+        await wake();
+        expect(bodies()).toEqual(through(3));
+        await act(async () => { await vi.advanceTimersByTimeAsync(30_000); });
+        expect(bodies()).toEqual(through(5));
+        expect(container.querySelector<HTMLTextAreaElement>("textarea[name=message]")?.value).toBe("On my way");
+        expect(text()).not.toContain("We couldn’t catch up");
+      });
+
+      it("offers the retry when nothing else asked meanwhile", async () => {
+        const { hanging, wake } = await openBehind(1);
+        vi.useFakeTimers();
+        hanging.count = 1;
+        await wake();
+        await act(async () => { await vi.advanceTimersByTimeAsync(30_000); });
+        expect(bodies()).toEqual(through(3));
+        await interact(() => requiredButton("Retry catch-up").click());
+        expect(bodies()).toEqual(through(4));
+      });
     });
 
     it("brings the messages written before the member's own", async () => {
