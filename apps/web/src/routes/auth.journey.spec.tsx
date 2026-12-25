@@ -1,5 +1,14 @@
 import { expect, it, vi } from "vitest";
 import { signup, verification, container, visit, interact, element, write, submit, button, mockApi } from "../journey-harness";
+import type * as Platform from "#platform/web";
+
+const native = vi.hoisted(() => ({ active: false }));
+vi.mock("#platform/web", async (importOriginal) => {
+  const original = await importOriginal<typeof Platform>();
+  return { ...original, get isNative() { return native.active; } };
+});
+
+const demoLogin = () => [...container.querySelectorAll("a")].find((link) => link.textContent === "Demo Login");
 
 it("starts a signed-out invitation at account creation and preserves the return on explicit sign-in", async () => {
   const next = "/invitations/invited-recipient";
@@ -192,4 +201,48 @@ it("moves a tab left on the inbox step to its invitation once this browser is si
   await interact(() => button("Resend verification email")?.click());
   expect(assign).toHaveBeenCalledWith("/invitations/invited-recipient");
   expect(container.querySelector('[role="alert"]')).toBeNull();
+});
+
+it.each(["/sign-in", "/sign-up", "/sign-in?next=%2Fhelp"])("offers the demo site from %s without carrying anything from the page", async (path) => {
+  mockApi(() => new Response(null, { status: 401 }));
+  await visit(path);
+  const link = demoLogin();
+  expect(link?.getAttribute("href")).toBe("https://dev.folkstead.app/dev/demo");
+  expect(link?.getAttribute("target")).toBeNull();
+  const description = document.getElementById(link?.getAttribute("aria-describedby") ?? "");
+  expect(description?.textContent).toBe("Explore sample communities without an account.");
+});
+
+it.each([
+  "/forgot-password",
+  "/reset-password?token=example",
+  "/sign-in?next=%2Finvitations%2Finvited-recipient",
+  "/sign-up?next=%2Finvitations%2Finvited-recipient",
+])("offers no demo on %s", async (path) => {
+  mockApi(() => new Response(null, { status: 401 }));
+  await visit(path);
+  expect(container.querySelector("h1")).not.toBeNull();
+  expect(demoLogin()).toBeUndefined();
+});
+
+it("drops the demo once signup asks the person to check their email", async () => {
+  signup.mockResolvedValue({ error: null });
+  verification.mockResolvedValue({ error: null });
+  await visit("/sign-up");
+  expect(demoLogin()).toBeDefined();
+  await signUpThroughForm("north@example.test");
+  expect(container.querySelector("h1")?.textContent).toBe("Check Your Email");
+  expect(demoLogin()).toBeUndefined();
+});
+
+it.each(["/sign-in", "/sign-up"])("offers no demo on %s in the phone app", async (path) => {
+  native.active = true;
+  try {
+    mockApi(() => new Response(null, { status: 401 }));
+    await visit(path);
+    expect(button(path === "/sign-in" ? "Sign in" : "Create account")).toBeDefined();
+    expect(demoLogin()).toBeUndefined();
+  } finally {
+    native.active = false;
+  }
 });

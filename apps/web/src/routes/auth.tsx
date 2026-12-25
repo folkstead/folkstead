@@ -1,8 +1,8 @@
 import { Link, useRouter, useRouterState } from "@tanstack/react-router";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { Button, Field, InlineError, Notice, PageHeader, SectionHeading } from "@folkstead/ui/controls";
-import { api, ApiError, auth, browserPasskeys, flushSession, formText, jsonPost, useAction } from "#platform/web";
+import { api, ApiError, auth, browserPasskeys, flushSession, formText, isNative, jsonPost, useAction } from "#platform/web";
 import { invitationReturn, signInStatusSchema } from "@folkstead/contracts/account";
 import { ageConfirmationError, ageConfirmationLabel, legalPages } from "@folkstead/contracts/legal";
 import { invitationEmailHint } from "#invitations/web";
@@ -12,6 +12,9 @@ import { verifyEmailFragment } from "./sign-in-settings";
 type Mode = "signin" | "signup" | "recover" | "reset";
 
 export { invitationReturn };
+
+/** The public demo is its own site with its own cookies, so visiting it leaves this site's session alone. */
+const demoLoginUrl = "https://dev.folkstead.app/dev/demo";
 
 const titles = {
   signin: "Your people are here.",
@@ -38,6 +41,7 @@ export function AuthPage({ mode, next, token, communityToken }: AuthPageProps) {
   const { pending, status, setStatus, run } = useAction();
   const signInError = useRef<HTMLDivElement>(null);
   const form = useRef<HTMLFormElement>(null);
+  const demoHintId = useId();
   const page = useRef<HTMLDivElement>(null);
   const [notice, setNotice] = useState("");
   const [unverifiedEmail, setUnverifiedEmail] = useState("");
@@ -60,6 +64,8 @@ export function AuthPage({ mode, next, token, communityToken }: AuthPageProps) {
   const invalidReset = mode === "reset" && (communityReset ? !/^[A-Za-z0-9_-]{43}$/.test(communityToken) : !token);
   const communityResetUnavailable = "This reset link is unavailable. Ask your community’s owner or an admin for help.";
   const ageError = status.fields.ageConfirmed?.[0];
+  // Not beside an invitation, which it would lead away from, or in the phone app, which shows no demo entry.
+  const offerDemo = (mode === "signin" || mode === "signup") && !signupComplete && !fromInvitation && !isNative;
 
   useEffect(() => {
     if (mode !== "signin" || !status.message) return;
@@ -289,6 +295,10 @@ export function AuthPage({ mode, next, token, communityToken }: AuthPageProps) {
             {Object.values(legalPages).map(({ path, title }) => <Link key={path} to={path}>{title}</Link>)}
           </nav>}
           {mode === "recover" && <p className="hint">If you joined without email, sign in with a passkey if you have one, or ask your community’s owner or an admin for help.</p>}
+          {offerDemo && <div className="auth-demo">
+            <Button asChild variant="secondary"><a href={demoLoginUrl} aria-describedby={demoHintId}>Demo Login</a></Button>
+            <p id={demoHintId} className="hint">Explore sample communities without an account.</p>
+          </div>}
         </form>
         {mode === "signin" && !fromInvitation && <aside className="preview">
           <SectionHeading><h2>A Community of Your Own</h2></SectionHeading>
