@@ -25,7 +25,7 @@ import { DurationField, joinStart, SheetRow, splitStart } from "./form-parts";
 import { monthlyRuleLabel } from "./meetup-labels";
 import { MeetupStatus, MeetupTime, modeLabels, nextMeetupTime, plannedTime } from "./meetup-time";
 import { meetupPath, useMeetupResource, useMeetupWrite } from "./resource";
-import { chosenOffset, resolvedOffset, timeProblem, validZone, WhichTimeField } from "./time-choice";
+import { chosenOffset, resolvedOffset, spelledZone, timeProblem, validZone, WhichTimeField } from "./time-choice";
 import { ideaAncestors, ideasPath } from "./activity-ideas-links";
 import { MeetupScope } from "./meetup-scope";
 import { MeetupSeriesEditReview } from "./meetup-series-edit-review";
@@ -51,7 +51,7 @@ function makeDraft(communityZone: string, meetup?: MeetupDetail, source?: Meetup
     const suggested = source && nextMeetupTime(source);
     return {
       title: idea?.title ?? source?.title ?? "", description: idea?.description ?? source?.description ?? "",
-      ...splitStart(suggested?.localStart ?? ""), planningZone: suggested?.planningZone ?? communityZone, utcOffsetMinutes: null,
+      ...splitStart(suggested?.localStart ?? ""), planningZone: suggested?.planningZone ?? spelledZone(communityZone), utcOffsetMinutes: null,
       durationMinutes: String(source?.durationMinutes ?? 60), mode: source?.mode ?? "in-person", location: "", meetingUrl: "",
       arrivalNote: source?.arrivalNote ?? "",
     };

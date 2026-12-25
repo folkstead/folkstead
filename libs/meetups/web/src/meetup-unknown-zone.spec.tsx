@@ -52,6 +52,9 @@ beforeEach(() => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   vi.spyOn(window, "scrollTo").mockImplementation(() => undefined);
   Element.prototype.scrollIntoView = vi.fn();
+  // jsdom has no modal dialogs.
+  HTMLDialogElement.prototype.showModal = function showModal(this: HTMLDialogElement) { this.open = true; };
+  HTMLDialogElement.prototype.close = function close(this: HTMLDialogElement) { this.open = false; };
   document.body.append(container);
   root = createRoot(container);
   requests.length = 0;
@@ -99,6 +102,16 @@ async function fill(name: string, entry: string) {
   });
 }
 
+/** What was sent to save a Meetup, leaving out the reads that are posted. */
+const saved = () => requests.filter(({ url }) => url.endsWith("/meetups")).map(({ body }) => body);
+
+async function choose(city: string) {
+  await act(async () => { zoneRow()?.click(); await Promise.resolve(); });
+  const place = [...document.querySelectorAll<HTMLButtonElement>("dialog .sheet-rows button")].find((item) => item.textContent?.startsWith(city));
+  if (!place) throw new Error("Missing zone: " + city);
+  await act(async () => { place.click(); await Promise.resolve(); });
+}
+
 const chooseAnother = "This browser can’t work out times in Coyhaique. Choose another time zone, then enter the date and start time.";
 const source: MeetupDetail = { ...meetup, status: "confirmed", startAt: "2020-06-15T17:00:00.000Z", viewerIsOrganizer: true };
 
@@ -120,7 +133,9 @@ describe("a new Meetup or ballot", () => {
   it("opens Meet Again without guessing a date when the Meetup’s zone is unknown", async () => {
     removeZone(unknown);
     const finished = { ...source, planningZone: unknown };
+    vi.useFakeTimers({ toFake: ["Date"], now: Date.parse("2020-06-16T00:00:00.000Z") });
     await render(<MeetupForm community={community} source={finished} />);
+    vi.useRealTimers();
     expect(text()).toContain(chooseAnother);
     expect(zoneRow()?.textContent).toContain("Coyhaique");
     expect(value("title")).toBe("Recipe exchange");
@@ -151,6 +166,80 @@ describe("a new Meetup or ballot", () => {
     expect(text()).toContain(problem);
     expect(text()).not.toContain("Enter a valid IANA time zone");
   });
+});
+
+describe("a problem with the zone", () => {
+  it.each([
+    ["ballot", <BallotForm community={{ ...community, timeZone: unknown }} />, "Share times"],
+    ["new Meetup", <MeetupForm community={{ ...community, timeZone: unknown }} />, "Propose meetup"],
+  ])("takes focus on submit of a %s, and is gone once a known zone is chosen", async (_name, form, save) => {
+    removeZone(unknown);
+    await render(form);
+    await fill("title", "Potluck");
+    if (save === "Propose meetup") {
+      // The date and start come before the zone, so they are filled for the zone to be the first problem.
+      await fill("location", "Hall");
+      await fill("date", "2040-01-16");
+      await fill("time", "10:00");
+    }
+    await tap(save);
+    expect(document.activeElement).toBe(zoneRow());
+    await choose("Paris");
+    expect(zoneRow()?.hasAttribute("data-invalid")).toBe(false);
+    expect(text()).not.toContain("Enter a valid IANA time zone");
+    expect(text()).not.toContain("Choose another time zone");
+  });
+});
+
+describe("a zone this browser knows under another name", () => {
+  const renamed = { ...community, timeZone: "Europe/Kyiv" };
+
+  it("starts a new Meetup in the name the browser knows, with nothing to choose", async () => {
+    removeZone("Europe/Kyiv");
+    await render(<MeetupForm community={renamed} />);
+    expect(text()).not.toContain("can’t work out times");
+    await fill("title", "Potluck");
+    await fill("location", "Hall");
+    await fill("date", "2040-01-16");
+    await fill("time", "10:00");
+    await tap("Propose meetup");
+    expect(saved()).toEqual([expect.objectContaining({ planningZone: "Europe/Kiev", utcOffsetMinutes: 120 })]);
+  });
+
+  it("fills in Meet Again’s date", async () => {
+    removeZone("Europe/Kyiv");
+    vi.useFakeTimers({ toFake: ["Date"], now: Date.parse("2020-06-16T00:00:00.000Z") });
+    await render(<MeetupForm community={renamed} source={{ ...source, planningZone: "Europe/Kyiv" }} />);
+    vi.useRealTimers();
+    expect(value("date")).toBe("2020-06-22");
+    expect(value("time")).toBe("20:00");
+    expect(text()).not.toContain("can’t work out times");
+  });
+
+  it("starts a ballot without a problem", async () => {
+    removeZone("Europe/Kyiv");
+    await render(<BallotForm community={renamed} />);
+    expect(text()).not.toContain("can’t work out times");
+    expect(zoneRow()?.hasAttribute("data-invalid")).toBe(false);
+  });
+
+  it("keeps a spelling the browser knows exactly as saved", async () => {
+    await render(<MeetupForm community={{ ...community, timeZone: "Asia/Calcutta" }} />);
+    await fill("title", "Potluck");
+    await fill("location", "Hall");
+    await fill("date", "2040-01-16");
+    await fill("time", "10:00");
+    await tap("Propose meetup");
+    expect(saved()).toEqual([expect.objectContaining({ planningZone: "Asia/Calcutta" })]);
+  });
+});
+
+it("starts Meet Again in the community’s zone once a week later has passed, even when the Meetup’s zone is unknown", async () => {
+  removeZone(unknown);
+  await render(<MeetupForm community={community} source={{ ...source, planningZone: unknown }} />);
+  expect(zoneRow()?.textContent).toContain("UTC");
+  expect(value("date")).toBe("");
+  expect(text()).not.toContain("can’t work out times");
 });
 
 describe("Suggest Another Time", () => {
