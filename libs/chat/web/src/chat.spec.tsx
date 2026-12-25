@@ -3270,6 +3270,97 @@ describe("a conversation that falls far behind", () => {
       expect(status()).not.toContain(failed);
     });
 
+    it.each([
+      { request: "first", part: "around=" },
+      { request: "later", part: "afterSequence=" },
+    ])("keeps the retry in sight when the $request request after a reset hangs twice", async ({ part }) => {
+      const thread = startThread();
+      thread.arrive(40);
+      await thread.refresh();
+      await press("Jump to bottom");
+      thread.arrive(15);
+      thread.server.reset = true;
+      thread.hold(part);
+      thread.hold(part);
+      const before = thread.asked(part);
+      await thread.wake();
+      await thread.wake();
+      await pass(deadline);
+      // The second try has its answer to `/changes` and waits for the reload.
+      expect(thread.asked(part)).toBe(before + 2);
+      expect(status()).toContain(failed);
+      await pass(deadline);
+      expect(status()).toContain(failed);
+      expect(listed()).toEqual(run(1, 40));
+      await thread.wake();
+      expect(listed()).toEqual(run(35, 55));
+      expect(status()).not.toContain(failed);
+    });
+
+    it("keeps the retry in sight on return to a page whose timers stood still during another try", async () => {
+      const { thread } = await open();
+      for (let count = 0; count < 3; count++) thread.hold("/changes");
+      thread.arrive(1);
+      await thread.wake();
+      await thread.wake();
+      await pass(deadline);
+      expect(status()).toContain(failed);
+      vi.setSystemTime(Date.now() + 10 * deadline);
+      await interact(() => document.dispatchEvent(new Event("visibilitychange")));
+      await settle();
+      expect(thread.asked("/changes")).toBe(3);
+      expect(status()).toContain(failed);
+      await press("Retry catch-up");
+      expect(listed()).toEqual(run(1, 4));
+      expect(status()).not.toContain(failed);
+    });
+
+    it.each([
+      { cause: "a message", ask: (thread: ReturnType<typeof startThread>) => thread.wake() },
+      { cause: "focus", ask: () => interact(() => window.dispatchEvent(new Event("focus"))) },
+      { cause: "the connection", ask: () => interact(() => window.dispatchEvent(new Event("online"))) },
+    ])("keeps the retry in sight until an answer comes when $cause starts another try", async ({ ask }) => {
+      const { thread } = await open();
+      thread.hold("/changes");
+      const release = thread.hold("/changes");
+      thread.arrive(1);
+      await thread.wake();
+      await pass(deadline);
+      expect(status()).toContain(failed);
+      await ask(thread);
+      await settle();
+      expect(thread.asked("/changes")).toBe(2);
+      expect(status()).toContain(failed);
+      await release();
+      expect(listed()).toEqual(run(1, 4));
+      expect(status()).not.toContain(failed);
+    });
+
+    it("ends with no error when a failed try is followed by a good one", async () => {
+      const { thread } = await open();
+      thread.fail("/changes");
+      thread.arrive(1);
+      await thread.wake();
+      expect(status()).toContain(failed);
+      thread.arrive(1);
+      await thread.wake();
+      expect(listed()).toEqual(run(1, 5));
+      expect(status()).not.toContain(failed);
+    });
+
+    it("takes an error from loading earlier messages away when the next try starts", async () => {
+      const thread = startThread();
+      thread.arrive(25);
+      thread.server.readSequence = 25;
+      await thread.refresh();
+      thread.fail("beforeSequence=");
+      await press("Load earlier messages");
+      expect(status()).toContain("We couldn’t load earlier messages. Try again.");
+      thread.hold("/changes");
+      await thread.wake();
+      expect(status()).not.toContain("We couldn’t load earlier messages. Try again.");
+    });
+
     it("leaves a request alone on return within the deadline", async () => {
       const { thread } = await open();
       const release = thread.hold("/changes");

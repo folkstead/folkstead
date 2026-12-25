@@ -232,8 +232,12 @@ export function useThreadSync({ source, initial, contextMessageId, links }: {
     refreshPins();
   }
 
-  /** `afterHang` marks a try that follows a hung one by itself. It leaves the retry in sight until an answer comes. */
-  async function catchUp(afterHang = false) {
+  /** Catch-up brought something, so its own error is over. One from loading other messages meanwhile stays. */
+  function noteCaughtUp() {
+    setCatchupError((current) => current === catchupFailed ? "" : current);
+  }
+
+  async function catchUp() {
     if (catching.current) {
       catchAgain.current = true;
       // Timers can stand still while the page is in the background, so on return the clock decides.
@@ -241,8 +245,8 @@ export function useThreadSync({ source, initial, contextMessageId, links }: {
       return;
     }
     catching.current = true;
-    if (!afterHang) setCatchupError("");
-    let hung = false;
+    // This try can hang or fail as well, so the retry stays in sight until it brings something.
+    setCatchupError((current) => current === catchupFailed ? current : "");
     let after = cursorRef.current;
     let through: number | undefined;
     try {
@@ -252,9 +256,9 @@ export function useThreadSync({ source, initial, contextMessageId, links }: {
         const page = await ask(base + "/changes?" + query.toString(), source.parse.changes);
         through = page.capturedCursor;
         if (!mounted.current) return;
-        if (afterHang) setCatchupError((current) => current === catchupFailed ? "" : current);
         if (page.resetRequired) {
           await reloadWindow();
+          noteCaughtUp();
           return;
         }
         const changes = page.changes;
@@ -270,16 +274,16 @@ export function useThreadSync({ source, initial, contextMessageId, links }: {
         after = page.nextCursor;
         cursorRef.current = after;
         setCursor(after);
+        noteCaughtUp();
         if (!page.hasMore) break;
       } while (mounted.current);
     } catch (error) {
-      hung = error instanceof DOMException && error.name === "TimeoutError";
       if (mounted.current && !(error instanceof DOMException && error.name === "AbortError")) setCatchupError(catchupFailed);
     } finally {
       catching.current = false;
       if (catchAgain.current && mounted.current) {
         catchAgain.current = false;
-        void catchUp(hung);
+        void catchUp();
       }
     }
   }
