@@ -2467,7 +2467,7 @@ describe("a conversation that falls far behind", () => {
   let viewport = 400;
   let resized: () => void = () => undefined;
 
-  /** Each message is 300 px tall in a 400 px viewport. */
+  /** Each message is 300 px tall in a 400 px viewport. A failed send adds a 50 px row to its own. */
   beforeEach(() => {
     top = 0;
     viewport = 400;
@@ -2477,7 +2477,7 @@ describe("a conversation that falls far behind", () => {
       disconnect() {}
     });
     const isTimeline = (node: Element) => node.classList.contains("chat-timeline");
-    const heightOf = (node: Element) => isTimeline(node) ? Math.max(viewport, node.querySelectorAll("article").length * 300) : 0;
+    const heightOf = (node: Element) => isTimeline(node) ? Math.max(viewport, node.querySelectorAll("article").length * 300 + node.querySelectorAll(".chat-outbound[aria-busy=false]").length * 50) : 0;
     vi.spyOn(Element.prototype, "scrollHeight", "get").mockImplementation(function (this: Element) { return heightOf(this); });
     vi.spyOn(Element.prototype, "clientHeight", "get").mockImplementation(function (this: Element) { return isTimeline(this) ? viewport : 0; });
     vi.spyOn(Element.prototype, "scrollTop", "get").mockImplementation(function (this: Element) { return isTimeline(this) ? top : 0; });
@@ -2531,18 +2531,23 @@ describe("a conversation that falls far behind", () => {
         rows.push(own);
         return Response.json(own);
       }
-      if (url.pathname.endsWith("/read")) return Response.json({ sequence: server.readSequence });
+      if (url.pathname.endsWith("/read")) {
+        const saved: unknown = typeof init?.body === "string" ? JSON.parse(init.body) : undefined;
+        if (saved && typeof saved === "object" && "sequence" in saved) server.readSequence = Number(saved.sequence);
+        return Response.json({ sequence: server.readSequence });
+      }
       return Response.json(url.pathname.endsWith("/changes") ? changes(url.searchParams) : page(url.searchParams));
     }
     vi.stubGlobal("fetch", withPins(vi.fn(async (input: string, init?: RequestInit) => {
       calls.push((init?.method ?? "GET") + " " + input);
-      const response = answer(new URL(input, "https://folkstead.test"), init);
       const index = interruptions.findIndex((item) => input.includes(item.part));
       const [interruption] = index < 0 ? [] : interruptions.splice(index, 1);
+      if (interruption?.answer) return interruption.answer;
+      const response = answer(new URL(input, "https://folkstead.test"), init);
       if (interruption?.gate) await Promise.race([interruption.gate, new Promise((_resolve, reject) => {
         init?.signal?.addEventListener("abort", () => reject(new DOMException("Aborted", "AbortError")));
       })]);
-      return interruption?.answer ?? response;
+      return response;
     })));
     const arrive = (count: number) => { for (let index = 0; index < count; index++) rows.push(at(rows.length + 1, { feed })); };
     const show = async (opened: ChatPage, message?: string) => {
@@ -2758,6 +2763,57 @@ describe("a conversation that falls far behind", () => {
     expect(thread.asked("afterSequence")).toBe(1);
   });
 
+  describe("a page from before messages were taken away", () => {
+    /** Takes messages away with one more change that shows nothing, which the reader catches up on. */
+    async function takeAway(thread: ReturnType<typeof startThread>, from: number, to: number) {
+      for (let sequence = from; sequence <= to; sequence++) thread.hidden.add(sequence);
+      thread.arrive(1);
+      thread.hidden.add(thread.page(new URLSearchParams()).feedHead);
+      await thread.wake();
+    }
+    async function expectArrival(thread: ReturnType<typeof startThread>, before: string[]) {
+      expect(jump()).toBeNull();
+      thread.arrive(1);
+      const { feedHead } = thread.page(new URLSearchParams());
+      await thread.wake();
+      expect(listed()).toEqual([...before, `Message ${feedHead}`]);
+    }
+
+    it("does not reopen the end it reaches", async () => {
+      const thread = startThread();
+      thread.arrive(12);
+      await thread.refresh();
+      const stale = thread.page(new URLSearchParams());
+      await takeAway(thread, 11, 12);
+      await press("Jump to bottom");
+      await thread.show(stale);
+      await expectArrival(thread, run(1, 10));
+    });
+
+    it("does not reopen an end it starts past", async () => {
+      const thread = startThread();
+      thread.arrive(3);
+      await thread.refresh();
+      thread.arrive(12);
+      const stale = thread.page(new URLSearchParams({ newest: "true" }));
+      await takeAway(thread, 4, 15);
+      await thread.show(stale);
+      await expectArrival(thread, run(1, 3));
+    });
+
+    it("does not reopen the beginning", async () => {
+      const thread = startThread();
+      thread.arrive(12);
+      thread.server.readSequence = 12;
+      await thread.refresh();
+      const stale = thread.page(new URLSearchParams());
+      await takeAway(thread, 1, 2);
+      await press("Load earlier messages");
+      await thread.show(stale);
+      expect(container.textContent).not.toContain("Load earlier messages");
+    });
+  });
+
   describe("a message sent while newer ones are not loaded", () => {
     /** Opens at 1 to 10 of 15. Someone's 16 arrives with no wakeup, just before the member's own message. */
     async function openShort() {
@@ -2867,6 +2923,77 @@ describe("a conversation that falls far behind", () => {
       expect(top).toBe(2600);
     });
 
+    describe.each([
+      { sending: "waiting", interrupt: (thread: Awaited<ReturnType<typeof openAtShortEnd>>) => { thread.hold("/messages"); } },
+      { sending: "failed", interrupt: (thread: Awaited<ReturnType<typeof openAtShortEnd>>) => { thread.fail("/messages"); } },
+    ])("with a $sending send", ({ sending, interrupt }) => {
+      /** Reports what is on the screen to the read position, as the browser does after each change. */
+      let look: () => Promise<void> = () => Promise.resolve();
+      beforeEach(() => {
+        vi.spyOn(document, "hasFocus").mockReturnValue(true);
+        vi.stubGlobal("IntersectionObserver", class {
+          nodes: Element[] = [];
+          constructor(callback: (entries: object[]) => void) {
+            look = async () => {
+              await interact(() => callback(this.nodes.map((target) => {
+                const box = target.getBoundingClientRect();
+                const height = Math.max(0, Math.min(box.bottom, viewport) - Math.max(box.top, 0));
+                return { target, isIntersecting: height > 0, boundingClientRect: box, intersectionRect: new DOMRect(0, 0, 300, height) };
+              })));
+              await settle();
+            };
+          }
+          observe(node: Element) { this.nodes.push(node); }
+          disconnect() {}
+        });
+      });
+
+      async function openAndSend() {
+        const thread = await openAtShortEnd();
+        interrupt(thread);
+        await send();
+        // The message they are sending comes into view, under message 10.
+        expect(container.querySelector(".chat-outbound")?.getAttribute("aria-busy")).toBe(String(sending === "waiting"));
+        expect(atBottom()).toBe(0);
+        await look();
+        expect(thread.server.readSequence).toBe(10);
+        return { thread, place: top };
+      }
+
+      it("keeps the reader in place when a refresh brings more, and marks only what they see read", async () => {
+        const { thread, place } = await openAndSend();
+        await thread.refresh();
+        expect(listed()).toEqual([...run(1, 16), "From me"]);
+        expect(top).toBe(place);
+        await look();
+        expect(thread.server.readSequence).toBe(11);
+      });
+
+      it("keeps the reader in place after a reset, and marks only what they see read", async () => {
+        const { thread, place } = await openAndSend();
+        thread.arrive(1);
+        thread.server.reset = true;
+        await thread.wake();
+        expect(listed()).toEqual([...run(6, 15), "From me"]);
+        // The five messages above the new window are gone.
+        expect(top).toBe(place - 5 * 300);
+        await look();
+        expect(thread.server.readSequence).toBe(11);
+      });
+    });
+
+    it("still follows with a failed send when everything is loaded", async () => {
+      const thread = startThread();
+      thread.arrive(5);
+      await thread.refresh();
+      thread.fail("/messages");
+      await send();
+      thread.arrive(20);
+      await thread.wake();
+      expect(listed()).toEqual([...run(1, 25), "From me"]);
+      expect(atBottom()).toBe(0);
+    });
+
     it("jumps to the newest message and follows from there", async () => {
       const thread = await openAtShortEnd();
       await press("Jump to bottom");
@@ -2947,6 +3074,53 @@ describe("a conversation that falls far behind", () => {
       expect(listed()).toEqual(run(35, 55));
       expect(atBottom()).toBe(0);
       expect(jump()).toBeNull();
+    });
+
+    it.each([
+      { request: "first", part: "around=" },
+      { request: "later", part: "afterSequence=44" },
+    ])("keeps the place of a reader who scrolls away during a $request request", async ({ part }) => {
+      const thread = await openBeforeReset();
+      const release = thread.hold(part);
+      await thread.wake();
+      await scrollTo(14 * 300 + 50);
+      await release();
+      expect(listed()).toEqual(run(11, 20));
+      // Message 15 is still the first one in view, 50 px in.
+      expect(top).toBe(4 * 300 + 50);
+      await press("Jump to bottom");
+      expect(listed()).toEqual(run(11, 55));
+    });
+
+    it("goes on to the newest message with a reader who returns there while it loads", async () => {
+      const thread = await openBeforeReset();
+      await scrollTo(20 * 300 + 50);
+      const release = thread.hold("around=");
+      await thread.wake();
+      await scrollTo(40 * 300 - 400);
+      await release();
+      expect(listed()).toEqual(run(17, 55));
+      expect(atBottom()).toBe(0);
+      expect(jump()).toBeNull();
+    });
+
+    it("gives up with a retry when the reader keeps scrolling away", async () => {
+      const thread = await openBeforeReset();
+      let release = thread.hold("around=");
+      await thread.wake();
+      for (const [index, message] of [15, 30, 5].entries()) {
+        const next = index < 2 ? thread.hold("around=") : undefined;
+        await scrollTo((message - 1) * 300 + 50);
+        await release();
+        if (next) release = next;
+      }
+      expect(thread.asked("around=")).toBe(3);
+      expect(listed()).toEqual(run(1, 40));
+      expect(top).toBe(4 * 300 + 50);
+      expect(status()).toContain("We couldn’t catch up. Try again.");
+      await press("Retry catch-up");
+      expect(listed()).toEqual(run(1, 10));
+      expect(top).toBe(4 * 300 + 50);
     });
 
     it("keeps a reader who scrolled up on the same message, with both ends to load", async () => {

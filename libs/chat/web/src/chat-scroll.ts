@@ -38,8 +38,9 @@ export function useChatScroll({ newestFirst, messages, pending, contextMessageId
   const smoothTarget = useRef<number | null>(null);
   const lastScroll = useRef<{ top: number; height: number; viewport: number }>();
   const viewAnchor = useRef<{ id: string; offset: number }>();
-  const pendingAnchor = useRef<Anchor & { bottom: boolean }>();
+  const pendingAnchor = useRef<Anchor & { bottom: boolean; atEnd: boolean }>();
   const previousMessages = useRef(messages);
+  const previousPending = useRef(pending);
   const positioned = useRef(false);
 
   useEffect(() => {
@@ -115,7 +116,7 @@ export function useChatScroll({ newestFirst, messages, pending, contextMessageId
   function captureAnchor() {
     const host = timeline.current;
     if (!host) return;
-    pendingAnchor.current = { ...firstVisible(host), bottom: follow.current };
+    pendingAnchor.current = { ...firstVisible(host), bottom: follow.current, atEnd: atLatest(host) };
   }
 
   // The first position: a linked message or the first unread message centered, otherwise the latest end. Newest first opens at the top, where the unread posts are.
@@ -140,16 +141,19 @@ export function useChatScroll({ newestFirst, messages, pending, contextMessageId
   useLayoutEffect(() => {
     const before = previousMessages.current;
     previousMessages.current = messages;
+    // Their own message can grow as it fails or is sent, so a reader at the end still sees all of it.
+    const ownChanged = !newestFirst && pending !== previousPending.current;
+    previousPending.current = pending;
     const anchor = pendingAnchor.current;
     const host = timeline.current;
-    // Short of the newest message, the bottom is held only until the member's own message is in place.
-    const release = () => { if (!newestFirst && !pending && hasNewer()) followLatest(false); };
+    // Short of the newest message, sending goes to the bottom once. From there the reader keeps their place.
+    const release = () => { if (!newestFirst && hasNewer()) followLatest(false); };
     if (!anchor || !host) {
       release();
       return;
     }
     pendingAnchor.current = undefined;
-    if (anchor.bottom) {
+    if (anchor.bottom || (ownChanged && anchor.atEnd)) {
       const oneNew = messages.length === before.length + 1 && messages.at(-1)?.id !== before.at(-1)?.id;
       scrollToLatest(host, oneNew && !hasNewer());
     } else {
