@@ -60,6 +60,8 @@ export function useThreadSync({ source, initial, contextMessageId, links }: {
   /** What the button for newer messages, the jump, or the viewer's own announcement waits for: the latest of them. */
   const [loadingNewer] = useState(timedRequests);
   const newerRun = useRef<symbol>();
+  /** The load under way for the viewer's own announcement. It finishes what the load it replaced was asked for. */
+  const fill = useRef<Promise<boolean>>();
   const cursorRef = useRef(cursor);
   const hasOlderRef = useRef(hasOlder);
   const hasNewerRef = useRef(hasNewer);
@@ -178,7 +180,7 @@ export function useThreadSync({ source, initial, contextMessageId, links }: {
     updateMessages((current) => safeMerge(current, [message]));
     if (hasNewerRef.current) {
       // Newest first, the missing posts would sit unmarked right under this one.
-      if (source.newestFirst) void loadNewer();
+      if (source.newestFirst) fill.current = loadNewer();
     } else {
       if (message.sequence === windowEnd.current + 1) windowEnd.current = message.sequence;
       fillBeforeSent();
@@ -345,13 +347,16 @@ export function useThreadSync({ source, initial, contextMessageId, links }: {
 
   /**
    * Loads the next newer page, or every one through the newest message. Answers whether it got there. A load takes the
-   * place of the one under way, which from then on changes nothing.
+   * place of the one under way, which from then on changes nothing. The viewer's own announcement is not a new request, so
+   * a jump it replaced still gets there with it.
    */
   async function loadNewer(pages: "one" | "all" = "all") {
     const run = Symbol();
     newerRun.current = run;
+    fill.current = undefined;
     loadingNewer.cancel();
     const current = () => mounted.current && newerRun.current === run;
+    const replaced = () => newerRun.current !== run && fill.current !== undefined ? fill.current : false;
     if (pages === "one") links.current?.followLatest(false);
     setNewerPending(pages === "one");
     clearLoadFailed("newer");
@@ -360,7 +365,7 @@ export function useThreadSync({ source, initial, contextMessageId, links }: {
         const window = windows.current;
         const asked = cursorRef.current;
         const page = await loadingNewer.ask(base + "/messages?" + new URLSearchParams({ afterSequence: String(windowEnd.current) }).toString(), source.parse.page, { signal: reads.current.signal });
-        if (!current()) return false;
+        if (!current()) return await replaced();
         if (window !== windows.current) continue;
         const newest = page.items.at(-1)?.sequence;
         if (newest !== undefined) windowEnd.current = Math.max(windowEnd.current, newest);
@@ -377,7 +382,8 @@ export function useThreadSync({ source, initial, contextMessageId, links }: {
       return !hasNewerRef.current;
     } catch (error) {
       // Catch-up or a refreshed page can have reached the newest message while this one hung.
-      if (current() && hasNewerRef.current && !wasCancelled(error)) setLoadFailed(pages === "one" ? "newer" : "newest");
+      if (!current()) return await replaced();
+      if (hasNewerRef.current && !wasCancelled(error)) setLoadFailed(pages === "one" ? "newer" : "newest");
       return false;
     } finally {
       if (current()) setNewerPending(false);

@@ -4362,6 +4362,36 @@ describe("a conversation that falls far behind", () => {
       expect(status()).toBe("");
     });
 
+    /** A jump whose load hangs, pressed while the member's own post still waits for its answer. */
+    async function jumpWhilePosting() {
+      vi.setSystemTime(new Date(firstMessage.createdAt));
+      const thread = await openWithGap();
+      const answerPost = thread.hold("/announcements/messages");
+      await send();
+      await scrollTo(450);
+      thread.hold("afterSequence=3");
+      await press("Jump to newest");
+      expect(top).toBe(450);
+      return { thread, answerPost };
+    }
+
+    it.each(["answer", "live update"])("still takes the reader to the newest when the %s to the member's own post comes during the jump", async (what) => {
+      const { thread, answerPost } = await jumpWhilePosting();
+      await (what === "answer" ? answerPost() : thread.wake());
+      expect(listed()).toEqual(["From me", ...run(1, 25).reverse()]);
+      expect(top).toBe(0);
+      expect(status()).toBe("");
+    });
+
+    it("leaves the reader where they are when they ask for one page after the jump and their own post", async () => {
+      const { thread, answerPost } = await jumpWhilePosting();
+      thread.hold("afterSequence=3");
+      await answerPost();
+      await press("Load newer announcements");
+      expect(listed()).toEqual(["From me", ...run(1, 25).reverse()]);
+      expect(top).toBeGreaterThan(0);
+    });
+
     it("waits for a slow page that still comes", async () => {
       const thread = await openWithEarlier();
       const release = thread.hold("beforeSequence=");
