@@ -1,8 +1,8 @@
 # Mobile redesign
 
-**Status:** active
+**Status:** complete
 
-Slices 1–17 shipped. Slices 18–22 are proposals for review.
+Slices 1–22 shipped.
 
 Proposed on Dec 19, 2026, from a design study the user approved that day over three rounds. The mockups linked from the slices come from that study.
 
@@ -565,70 +565,65 @@ Rules:
 
 ### Slice 18: Demo Login
 
-- **Status:** authorized on Dec 24, 2026
-- **Merge:** after testing
+- **Status:** merged in #502
+- **Merge:** on green
 
-Picked for a build by the user on Dec 24, 2026.
+Demo Login is on the signed-out Sign in and Create account pages of every web build.
 
-Add a **Demo Login** button to the signed-out experience, similar to Medspread’s. It opens the
-[development demo](https://dev.folkstead.app/dev/demo) with sample communities and demo accounts already loaded. Visitors can explore without
-creating an account or running a seed or reset action. This request follows the sign-in work in [#420](https://github.com/folkstead/folkstead/pull/420).
+Rules:
 
-**Verify** On a phone and desktop, start signed out and choose Demo Login. Confirm the destination is the development host, a demo account can
-open a populated community, and the original site's session stays unchanged.
+- The phone app shows no demo entry, so a new demo entry checks `isNative`.
 
 ### Slice 19: Photos in direct conversations
 
-- **Status:** authorized on Dec 24, 2026
-- **Merge:** after testing
+- **Status:** merged in #499
+- **Merge:** on green
 
-Picked for a build by the user on Dec 24, 2026.
+The conversation response carries the other member's community photo version, and direct conversations show that photo beside their messages and on
+the phone's Messages rows.
 
-In [#403](https://github.com/folkstead/folkstead/pull/403), direct conversations showed initials even for members with a community photo.
-The conversation response lacked the photo version. Use the sender's photo for the current community when available.
+Rules:
 
-**Verify** Check a sender with a photo and one without. Change or remove the photo, then switch communities. Each conversation should show
-only the current community's photo or the correct initials.
+- Draw the other member’s name and photo on loaded direct messages from the current conversation header (`ThreadSource.present`), never from what was
+  stamped when a message was parsed.
+- A direct conversation's `otherMember` name and photo version are both null once that member is no longer active. Take the photo only from the
+  community's own membership photo, never the account photo.
 
 ### Slice 20: Editing a Meetup with an unsupported time zone
 
-- **Status:** authorized on Dec 24, 2026
-- **Merge:** after testing
+- **Status:** merged in #498
+- **Merge:** on green
 
-Picked for a build by the user on Dec 24, 2026.
+The Meetup editor no longer goes blank for a saved time zone the browser does not know. It opens with the server's reading of the start, keeps the
+start, zone, and offset through unrelated edits, including "this and following", and asks for another zone before it moves the start.
 
-Investigate a possible failure reported in [#415](https://github.com/folkstead/folkstead/pull/415). A browser that cannot interpret the saved
-time zone may fail to open the editor. Reproduce the problem before changing how the editor handles the zone.
+Rules:
 
-**Verify** Open the same Meetup in browsers with and without support for its saved zone. Confirm the editor opens, an unrelated edit preserves
-the scheduled instant and zone, and any required time correction is explained before saving.
+- A form that edits a saved start must not assume the browser knows its planning zone. Meetup details give editors `planningStart` for that case.
 
 ### Slice 21: Refreshing a link to a Chat post
 
-- **Status:** authorized on Dec 24, 2026
-- **Merge:** after testing
+- **Status:** merged in #501
+- **Merge:** on green
 
-Picked for a build by the user on Dec 24, 2026.
+A refresh keeps the known ends of a timeline when the refreshed page stops short of them. It also stops a false "newer" flag from holding back a
+missed post during catch-up.
 
-Review of [#417](https://github.com/folkstead/folkstead/pull/417) found that “a refresh of a linked view offers newer or earlier posts again”.
-This also happened before the redesign. Loading again could return no posts. Keep the reader at the linked post and offer paging only where
-more posts are available.
+Rules:
 
-**Verify** Open links at both ends and in the middle of a conversation. Reach each end, refresh, and check the controls and reading position.
-Then add a new post and confirm it remains reachable.
+- A page's `hasOlder` and `hasNewer` describe that page's ends. Apply `true` to a loaded window only when the page reaches that end. `false` holds
+  from further in, but do not clear `hasNewer` from a page older than the changes already caught up.
 
 ### Slice 22: Keep Chat confirmations clear of the composer
 
-- **Status:** authorized on Dec 24, 2026
-- **Merge:** after testing
+- **Status:** merged in #500
+- **Merge:** on green
 
-Picked for a build by the user on Dec 24, 2026.
+The confirmation clears the composer on every screen size, and goes back to its usual place on pages without one.
 
-Phone checks during [#402](https://github.com/folkstead/folkstead/pull/402) and [#403](https://github.com/folkstead/folkstead/pull/403) found
-that a transient confirmation can cover the draft and the edge of Send at 320px. Place the confirmation where it leaves both controls visible.
+Rules:
 
-**Verify** Trigger a confirmation while writing at 320px and a wider phone width, with the keyboard open and closed. The draft and Send should
-stay visible and usable without shifting the conversation.
+- A fixed or floating control that must clear the Chat composer reads `--composer-top`, which exists only while the composer is mounted.
 
 ## Considered and set aside
 
