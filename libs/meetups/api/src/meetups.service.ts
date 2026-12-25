@@ -7,7 +7,7 @@ import { z } from "zod";
 import type { SQL } from "drizzle-orm";
 import { dashboardMeetupLimit } from "#communities/contracts";
 import type { CommunitiesDashboard } from "#communities/contracts";
-import { meetupNoticeChangeSchema, meetupTimeOptions, parseProjectedMeetupDate } from "#contracts/meetup";
+import { meetupNoticeChangeSchema, meetupTimeOptions, meetupWallTime, parseProjectedMeetupDate } from "#contracts/meetup";
 import type {
   ApplyMeetupSeriesEdit, ChangeMeetupWelcome, CreateMeetup, MeetupCancellation, MeetupChangeField, MeetupChangeNotice, MeetupDetail, MeetupListQuery, MeetupNoticeChange,
   MeetupSeriesEdit, MeetupSeriesEditPreview, MeetupSeriesProposal, MeetupSeriesProposalPreview, MeetupUpdateChange,
@@ -197,6 +197,13 @@ function permissions(row: DateRow, actor: MeetupMember, now: Date) {
     canRsvp: canReplyToMeetup(row, actor.id, now),
     canJoin: row.status === "confirmed" && row.mode !== "in-person" && beforeEnd,
   };
+}
+
+/** The saved start as its planning zone reads it, which some browsers cannot work out for themselves. */
+function planningStart({ startAt, planningZone }: Pick<MeetupRow, "startAt" | "planningZone">) {
+  const localStart = meetupWallTime(startAt, planningZone);
+  const choice = meetupTimeOptions(localStart, planningZone).find((option) => Date.parse(option.startAt) === startAt.getTime());
+  return choice && { localStart, utcOffsetMinutes: choice.utcOffsetMinutes };
 }
 
 function summary(row: DateRow, organizerDisplayName: string | null): MeetupSummary {
@@ -596,6 +603,7 @@ export class MeetupsService {
       const notice = saved && this.listNotices(tx, actor, now, saved.id)[0];
       const sourceIdea = saved && this.ideas.source(tx, actor, saved.id);
       const allowed = permissions(row, actor, now);
+      const savedStart = allowed.canEdit ? planningStart(row) : undefined;
       const series = allowed.canEdit && row.startAt > now && row.seriesId !== null && row.seriesOrdinal !== null
         ? loadMeetupSeriesSchedule(tx, communityId, row.seriesId) : undefined;
       const ordinal = row.seriesOrdinal;
@@ -610,6 +618,7 @@ export class MeetupsService {
         arrivalNote: row.arrivalNote,
         version: row.version,
         proposalRevision: row.proposalRevision,
+        ...(savedStart ? { planningStart: savedStart } : {}),
         counts,
         attendees,
         awaitingReplyCount: eligible === undefined ? null : eligible - counts.yes - counts.maybe - counts.no,
