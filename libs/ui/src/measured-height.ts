@@ -4,18 +4,19 @@ export function shareHeight(element: HTMLElement, property: `--${string}`, onCha
 }
 
 /**
- * Keeps a custom property on the page at the room from an element's top to the bottom of the screen, for what floats just
- * above it. The element can move without changing size, so its container, the window and scrolling are followed too.
+ * Keeps a custom property on the page at an element's top edge, for what floats just above it. The edge is counted from the
+ * top of the layout viewport, which fixed boxes are placed in. The element can move without changing size, so its
+ * container, the window and scrolling are followed too.
  */
-export function shareRoomFromBottom(element: HTMLElement, property: `--${string}`) {
-  const room = () => window.innerHeight - element.getBoundingClientRect().top;
-  const follow = () => document.documentElement.style.setProperty(property, `${room()}px`);
-  const release = share(property, room, element.parentElement ? [element, element.parentElement] : [element]);
+export function shareTop(element: HTMLElement, property: `--${string}`) {
+  const top = () => element.getBoundingClientRect().top;
+  const follow = () => document.documentElement.style.setProperty(property, `${top()}px`);
+  const release = share(property, top, element.parentElement ? [element, element.parentElement] : [element]);
   window.addEventListener("resize", follow);
-  window.addEventListener("scroll", follow, { capture: true, passive: true });
+  window.addEventListener("scroll", follow, { passive: true });
   return () => {
     window.removeEventListener("resize", follow);
-    window.removeEventListener("scroll", follow, { capture: true });
+    window.removeEventListener("scroll", follow);
     release();
   };
 }

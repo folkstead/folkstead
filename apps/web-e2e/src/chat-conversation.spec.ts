@@ -506,6 +506,23 @@ test("tapping or holding a message on a 320px phone opens its actions once and k
   }
 });
 
+/** Checks that the confirmation is wholly on the screen and meets none of the controls, once it has followed the composer. */
+async function expectClear(page: Page, size: string, controls: Record<string, Locator>) {
+  await expect(async () => {
+    const message = await page.locator(".toast").boundingBox();
+    const viewport = page.viewportSize();
+    if (!message || !viewport) throw new Error("Expected the confirmation");
+    expect(message.y, size).toBeGreaterThanOrEqual(0);
+    expect(message.y + message.height, size).toBeLessThanOrEqual(viewport.height);
+    for (const [name, control] of Object.entries(controls)) {
+      const box = await control.boundingBox();
+      if (!box) throw new Error("Expected the " + name);
+      const apart = message.y + message.height <= box.y || message.y >= box.y + box.height || message.x + message.width <= box.x || message.x >= box.x + box.width;
+      expect(apart, `${size}: the confirmation meets the ${name}`).toBe(true);
+    }
+  }).toPass({ timeout: 2_000 });
+}
+
 test("a confirmation stays clear of the composer while a member writes, and goes back after Chat", async ({ browser }) => {
   test.setTimeout(90_000);
   const context = await browser.newContext({ viewport: { width: 320, height: 740 }, isMobile: true, hasTouch: true, reducedMotion: "reduce", permissions: ["clipboard-read", "clipboard-write"] });
@@ -545,17 +562,7 @@ test("a confirmation stays clear of the composer while a member writes, and goes
       const position = await timeline(member).evaluate((element) => element.scrollTop);
       await sheet.getByRole("button", { name: "Copy text", exact: true }).click();
       await expect(toast).toHaveText("Text copied.");
-      // The toast may follow the field a frame after it changes size.
-      await expect(async () => {
-        const [message, ...controls] = await Promise.all([toast, field, send, jump].map((item) => item.boundingBox()));
-        if (!message) throw new Error("Expected the confirmation");
-        expect(message.y, size).toBeGreaterThanOrEqual(0);
-        for (const [index, box] of controls.entries()) {
-          if (!box) throw new Error("Expected a control");
-          const apart = message.y + message.height <= box.y || message.y >= box.y + box.height || message.x + message.width <= box.x || message.x >= box.x + box.width;
-          expect(apart, `${size}: the confirmation meets the ${["field", "Send button", "jump button"][index] ?? "control"}`).toBe(true);
-        }
-      }).toPass({ timeout: 2_000 });
+      await expectClear(member, size, { field, "Send button": send, "jump button": jump });
       await expect(input).toHaveValue(draft);
       expect(await timeline(member).evaluate((element) => element.scrollTop), size).toBe(position);
     }
@@ -564,6 +571,94 @@ test("a confirmation stays clear of the composer while a member writes, and goes
     await member.getByRole("navigation", { name: "Community mobile" }).getByRole("link", { name: "Home", exact: true }).click();
     await expect(member).toHaveURL(new RegExp("/home$"));
     await expect.poll(usual).toBe(home);
+  } finally {
+    await context.close();
+  }
+});
+
+test("a wide, tall, or pushed confirmation keeps off the jump button and stays on the screen", async ({ page, browser }) => {
+  test.setTimeout(90_000);
+  const context = await browser.newContext({ viewport: { width: 320, height: 740 }, isMobile: true, hasTouch: true, reducedMotion: "reduce", permissions: ["clipboard-read", "clipboard-write"] });
+  try {
+    const member = await context.newPage();
+    await signUp(member, "wide-toast@example.test");
+    const community = await createCommunityWithApi(member, "Wide Garden", "Olive");
+    await signUp(page, "wide-toast-friend@example.test");
+    await joinWithApi(page, await inviteWithApi(member, community.id, "wide-toast-friend@example.test"), "Birch");
+    const toast = member.locator(".toast");
+    const jump = member.getByRole("button", { name: "Jump to bottom", exact: true });
+    const input = member.getByRole("textbox", { name: /^Message/ });
+    const controls = { field: member.locator(".chat-composer-field"), "Send button": member.getByRole("button", { name: "Send", exact: true }) };
+    const scrollUp = async () => {
+      await timeline(member).evaluate((element) => { element.scrollTop = element.scrollHeight / 3; });
+      await expect(jump).toBeVisible();
+    };
+
+    // A direct conversation's longer confirmation is wide enough to reach the jump button.
+    await member.goto(`/c/${community.slug}/chat/messages/new`);
+    await member.getByRole("button", { name: "Birch", exact: true }).click();
+    await expect(input).toBeVisible();
+    await expect(member).toHaveURL(/chat\/messages\/[0-9a-f-]{36}$/);
+    const conversation = new URL(member.url()).pathname.split("/").at(-1);
+    const { baseURL } = test.info().project.use;
+    if (!baseURL || !conversation) throw new Error("Expected a conversation");
+    for (let index = 1; index <= 30; index++) {
+      const response = await member.request.post(`/api/communities/${community.id}/direct-messages/${conversation}/messages`, {
+        headers: { origin: new URL(baseURL).origin, "idempotency-key": randomUUID() }, data: { body: "Note " + index },
+      });
+      expect(response.status(), "send").toBe(201);
+    }
+    await member.reload();
+    for (const { width, height } of [{ width: 320, height: 740 }, { width: 390, height: 844 }]) {
+      await member.setViewportSize({ width, height });
+      await expect(member.getByRole("article").filter({ hasText: "Note 30" })).toBeInViewport();
+      await scrollUp();
+      for (const action of ["Mute", "Unmute"]) {
+        await member.getByRole("button", { name: "More actions" }).click();
+        await member.getByRole("button", { name: action, exact: true }).click();
+        await expect(toast).toHaveText(`Conversation ${action.toLowerCase()}d.`);
+      }
+      await expectClear(member, `${width}x${height}`, { ...controls, "jump button": jump });
+      // Above the button, whatever the words and the font make the confirmation's width.
+      await expect(async () => {
+        const [message, button] = await Promise.all([toast.boundingBox(), jump.boundingBox()]);
+        if (!message || !button) throw new Error("Expected the confirmation and the button");
+        expect(message.y + message.height).toBeLessThanOrEqual(button.y);
+      }).toPass({ timeout: 2_000 });
+      await timeline(member).evaluate((element) => { element.scrollTop = element.scrollHeight; });
+      await expect(jump).toBeHidden();
+    }
+
+    // A reply, a photo, and four lines make the composer most of a short screen.
+    const owner = chatApi(member, community.id);
+    for (let index = 1; index <= 20; index++) await owner.say("Note " + index);
+    const pinned = "Pinned: " + "the gate code changes on the first of the month. ".repeat(6);
+    await owner.say(pinned);
+    await member.setViewportSize({ width: 320, height: 740 });
+    await member.goto(`/c/${community.slug}/chat`);
+    await (await openMessageActions(member.getByRole("article").filter({ hasText: "Pinned:" }))).sheet.getByRole("button", { name: "Pin for everyone" }).click();
+    await expect(member.locator(".chat-pin-preview")).toBeVisible();
+    await member.setViewportSize({ width: 320, height: 400 });
+    const copy = async () => {
+      const { sheet } = await openMessageActions(member.getByRole("article").filter({ hasText: "Note 9" }).first());
+      await sheet.getByRole("button", { name: "Copy text", exact: true }).click();
+      await expect(toast).toHaveText("Text copied.");
+    };
+    await (await openMessageActions(member.getByRole("article").filter({ hasText: "Note 20" }))).sheet.getByRole("button", { name: "Reply", exact: true }).click();
+    await member.locator(".chat-composer input[type=file]").setInputFiles({
+      name: "garden.jpg", mimeType: "image/jpeg", buffer: await sharp({ create: { width: 400, height: 300, channels: 3, background: { r: 56, g: 86, b: 60 } } }).jpeg().toBuffer(),
+    });
+    await input.fill("A draft that keeps going\nonto a second line\nand a third\nand a fourth");
+    await copy();
+    await expectClear(member, "a tall composer", {});
+
+    // With the pins open and the page at its top, the composer is below the screen's end.
+    await member.reload();
+    await member.locator(".chat-pins summary").click();
+    await expect(member.locator(".chat-pins-content")).toBeVisible();
+    await copy();
+    await member.evaluate(() => window.scrollTo(0, 0));
+    await expectClear(member, "open pins", { "tab bar": member.getByRole("navigation", { name: "Community mobile" }) });
   } finally {
     await context.close();
   }

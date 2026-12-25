@@ -8,7 +8,7 @@ import { canAdminister } from "@folkstead/contracts/community";
 import type { Community } from "@folkstead/contracts/community";
 import { Button, InlineError, Textarea } from "@folkstead/ui/controls";
 import { Icon } from "@folkstead/ui/icons";
-import { shareRoomFromBottom } from "@folkstead/ui/measured-height";
+import { shareTop } from "@folkstead/ui/measured-height";
 import { messageExcerpt } from "@folkstead/contracts/message-markdown";
 import { clientLink } from "./chat-links";
 import { attachmentId, attachmentTitle, PhotoDraftCard, photoFileProblem, pickedImage, chatAttachment, chatDraft, chatIncoming, chatReply, releaseAttachment, sameAttachment, saveChatAttachment, saveChatDraft, saveChatIncoming, saveChatReply, takeChatAttachment, useMentionSuggestions } from "#messaging/web";
@@ -158,7 +158,7 @@ export function ChatComposer({ composer, community, source, replySource, outboun
   const [pollOpen, setPollOpen] = useState(false);
   const form = useRef<HTMLFormElement>(null);
   // The shared toast floats just above the composer while it is on the page.
-  useLayoutEffect(() => form.current ? shareRoomFromBottom(form.current, "--composer-room") : undefined, []);
+  useLayoutEffect(() => form.current ? shareTop(form.current, "--composer-top") : undefined, []);
   const canSend = !((!draft.trim() && !attachment) || !!incoming || !!outbound);
   // Mentions belong to the shared feeds; a direct conversation has none. Owners and admins may mention everyone.
   const mention = useMentionSuggestions({
