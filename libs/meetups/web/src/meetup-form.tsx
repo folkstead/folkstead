@@ -200,7 +200,7 @@ export function MeetupForm({ community, latest, source, idea, suggestedTimes, su
   const startAdvice = base.draft.date
     ? `To change when it starts, ${editFollowing ? "use Only this meetup and " : ""}choose another time zone.`
     : `To save, ${editFollowing ? "use Only this meetup, " : ""}choose another time zone, then enter the date and start time.`;
-  const zoneProblem = unknownZone && selectedOffset === undefined ? `${cannotWorkOut}. ${startAdvice}` : undefined;
+  const zoneProblem = editing && unknownZone && selectedOffset === undefined ? `${cannotWorkOut}. ${startAdvice}` : undefined;
   // This and following dates keep their zone row disabled, so the problem goes on the start, which can be changed.
   const startProblem = editFollowing ? zoneProblem : undefined;
   const fieldError = (name: string) => action.status.fields[name]?.[0] ?? preview.status.fields[name]?.[0];
@@ -288,7 +288,8 @@ export function MeetupForm({ community, latest, source, idea, suggestedTimes, su
     const problem = timeProblem({ localStart, planningZone: draft.planningZone, options: timeOptions, offset });
     const timeFields: Record<string, string[]> = {
       ...(!date && { date: ["Enter a date."] }), ...(!time && { time: ["Enter a start time."] }),
-      ...(problem?.field === "planningZone" ? { planningZone: ["Choose another time zone."] }
+      // A live message already explains a saved zone this browser does not know, so that key is not shown and only blocks the save.
+      ...(problem?.field === "planningZone" ? { [zoneProblem ? "unshownZone" : "planningZone"]: ["Choose another time zone."] }
         : problem && !incomplete && { [problem.field]: [problem.message] }),
     };
     // Check the time and every other field together, so one submit reports every problem.

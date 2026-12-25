@@ -750,9 +750,11 @@ it("lists a zone once when the browser knows only its older name, and choosing i
     writeStart("2031-01-11T14:00");
     write("[name=location]", "Library");
   });
+  // The advice about a saved start is for edits only.
+  expect(container.textContent).not.toContain("This browser can’t work out times");
   await interact(submit);
-  expect(container.textContent).toContain("Choose another time zone.");
   const row = Array.from(container.querySelectorAll("button")).find((item) => item.textContent?.startsWith("Time zone"));
+  expect(row?.parentElement?.textContent).toContain("Choose another time zone.");
   await interact(() => row?.click());
   const kyiv = Array.from(container.querySelectorAll<HTMLButtonElement>("dialog .sheet-rows button")).filter((item) => item.textContent?.startsWith("Kyiv"));
   expect(kyiv).toHaveLength(1);
@@ -819,12 +821,15 @@ it("explains a changed start in a zone this browser does not know, and saves onc
   await interact(submit);
   expect(bodies).toEqual([]);
   expect(document.activeElement?.textContent).toContain("Time zone");
-  // The saved start needs no working out, so putting it back is enough.
+  // The saved start needs no working out, so putting it back is enough, and the blocked submit leaves nothing behind.
   await interact(() => write("[name=time]", "14:00"));
   expect(container.textContent).not.toContain(unknownZone);
+  expect(container.textContent).not.toContain("Choose another time zone.");
   await interact(() => write("[name=time]", "15:00"));
+  await interact(submit);
   await chooseZone("Auckland");
   expect(container.textContent).not.toContain(unknownZone);
+  expect(container.textContent).not.toContain("Choose another time zone.");
   await interact(submit);
   expect(bodies).toEqual([expect.objectContaining({ localStart: "2030-06-15T15:00", planningZone: "Pacific/Auckland", utcOffsetMinutes: 720 })]);
 });
@@ -899,11 +904,22 @@ it("edits this and following dates around a zone this browser does not know", as
   expect(timeField().closest(".field")?.textContent).toContain(advice);
   expect(timeZoneRow()?.parentElement?.textContent).not.toMatch(/time zone\.|work out times/);
 
+  await submitFromSubmit();
   await interact(() => {
     write("[name=time]", "14:00");
     write("[name=title]", "New title");
     write("[name=location]", "Library kitchen");
   });
+  expect(container.textContent).not.toContain("Choose another time zone.");
+
+  await chooseScope(false);
+  await interact(() => write("[name=time]", "15:00"));
+  await submitFromSubmit();
+  await chooseZone("Auckland");
+  expect(container.textContent).not.toContain("Choose another time zone.");
+  await chooseZone("Coyhaique");
+  await chooseScope(true);
+  await interact(() => write("[name=time]", "14:00"));
   await interact(submit);
   expect(bodies).toMatchObject([{ scope: "future", edit: {
     title: "New title", localStart: "2030-06-15T14:00", planningZone: "America/Coyhaique", utcOffsetMinutes: -180,
