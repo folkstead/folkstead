@@ -13,7 +13,7 @@ import { knowsTimeZone, NoticeContext, sameTimeZone, TimeZoneSheet, timeZoneCity
 import { SuggestedTimes } from "#usual-times/web";
 import { modeLabels } from "./meetup-time";
 import { ballotPath, useMeetupWrite } from "./resource";
-import { resolvedOffset, timeProblem, WhichTimeField } from "./time-choice";
+import { resolvedOffset, timeProblem, validZone, WhichTimeField } from "./time-choice";
 import { DurationField, joinStart, SheetRow, splitStart } from "./form-parts";
 
 type TimeDraft = ReturnType<typeof splitStart> & { utcOffsetMinutes: number | null };
@@ -53,6 +53,8 @@ export function BallotForm({ community }: { community: Community }) {
   const disabled = !!saved || action.pending;
   const unsaved = !saved && (action.pending || JSON.stringify(draft) !== JSON.stringify(initial));
   const zone = draft.planningZone;
+  const zoneProblem = validZone(zone) ? undefined
+    : `This browser can’t work out times in ${timeZoneCity(zone)}. Choose another time zone, then enter the times.`;
   const timeOptions = useMemo(() => draft.times.map((time) => meetupTimeOptions(joinStart(time), zone)), [draft.times, zone]);
   const form = useRef<HTMLFormElement>(null);
   const zoneRow = useRef<HTMLButtonElement>(null);
@@ -195,7 +197,7 @@ export function BallotForm({ community }: { community: Community }) {
               onChange={(value) => change("durationMinutes", value)} />
             <div className="panel meetup-rows">
               <SheetRow label="Time zone" value={timeZoneCity(usableTimeZone(zone))} sheetId={zoneSheetId} open={zoneOpen}
-                error={fieldError("planningZone")} disabled={disabled} controlRef={zoneRow} onOpen={() => setZoneOpen(true)} />
+                error={zoneProblem ?? fieldError("planningZone")} disabled={disabled} controlRef={zoneRow} onOpen={() => setZoneOpen(true)} />
             </div>
             <p>The organizer sees how many members can make each time, not who chose it. In a small group, totals can sometimes reveal individual choices.</p>
           </section>

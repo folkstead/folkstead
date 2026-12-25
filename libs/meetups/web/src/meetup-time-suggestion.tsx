@@ -8,7 +8,9 @@ import { Button, Field, InlineError, PageHeader, SectionHeading } from "@folkste
 import { Icon } from "@folkstead/ui/icons";
 import { Sheet } from "@folkstead/ui/sheet";
 import { Tray } from "@folkstead/ui/tray";
-import { localZone, NoticeContext, sameTimeZone, timeZoneCity, UpdateNotice, useNow, useUnsaved } from "#platform/web";
+import {
+  knowsTimeZone, localZone, NoticeContext, sameTimeZone, timeZoneCity, UpdateNotice, usableTimeZone, useNow, useUnsaved,
+} from "#platform/web";
 import { joinStart, splitStart } from "./form-parts";
 import { formatMeetupStart, plannedTime } from "./meetup-time";
 import { useMeetupWrite } from "./resource";
@@ -136,10 +138,14 @@ function OwnSuggestion({ own, meetup, path, refreshing, refresh, refreshError, d
 export function TimeSuggestionForm({ community, own, meetup, path, resource, refreshing, refresh, refreshError, denyAccess, onSaved, onClose }: Shared & {
   community: Community; own: Member; resource: ReturnType<typeof useMeetupResource<MeetupDetail>>; onClose: () => void;
 }) {
-  const [initial] = useState(() => splitStart(own.suggestion ? meetupWallTime(own.suggestion.startAt, meetup.planningZone) : ""));
+  // In a zone this browser does not know, the member writes the time in the device's zone, and the request names it.
+  const saved = usableTimeZone(meetup.planningZone);
+  const known = knowsTimeZone(saved);
+  const zone = known ? saved : localZone();
+  const [initial] = useState(() => splitStart(own.suggestion ? meetupWallTime(own.suggestion.startAt, zone) : ""));
   const [draft, setDraft] = useState(initial);
   const [initialOffset] = useState(() => own.suggestion
-    ? chosenOffset(meetupTimeOptions(joinStart(initial), meetup.planningZone), own.suggestion.startAt) : null);
+    ? chosenOffset(meetupTimeOptions(joinStart(initial), zone), own.suggestion.startAt) : null);
   const [offset, setOffset] = useState(initialOffset);
   // What the member was looking at when they wrote the draft. A newer Meetup is pointed out before anything is sent.
   const [revision, setRevision] = useState(meetup.proposalRevision);
@@ -150,7 +156,7 @@ export function TimeSuggestionForm({ community, own, meetup, path, resource, ref
   const startErrorId = useId();
   const now = useNow();
   const localStart = joinStart(draft);
-  const options = useMemo(() => meetupTimeOptions(localStart, meetup.planningZone), [localStart, meetup.planningZone]);
+  const options = useMemo(() => meetupTimeOptions(localStart, zone), [localStart, zone]);
   const selected = resolvedOffset(options, offset);
   const changed = revision !== meetup.proposalRevision;
   const dirty = draft.date !== initial.date || draft.time !== initial.time || offset !== initialOffset;
@@ -163,7 +169,7 @@ export function TimeSuggestionForm({ community, own, meetup, path, resource, ref
   useUnsaved(dirty || action.uncertain, action.pending);
   const busy = action.pending || refreshing || !!refreshError;
   const organizer = organizerName(meetup);
-  const current = plannedTime(meetup.startAt, meetup.durationMinutes, meetup.planningZone, now);
+  const current = plannedTime(meetup.startAt, meetup.durationMinutes, zone, now);
   const fieldError = (name: string) => (fields[name] ?? action.status.fields[name])?.[0];
   const startError = fieldError("localStart") ? { "aria-invalid": true, "aria-describedby": startErrorId } : {};
 
@@ -188,7 +194,7 @@ export function TimeSuggestionForm({ community, own, meetup, path, resource, ref
       return;
     }
     if (changed || !own.canWrite) return;
-    const problem = draft.date && draft.time ? timeProblem({ localStart, planningZone: meetup.planningZone, options, offset: selected }) : undefined;
+    const problem = draft.date && draft.time ? timeProblem({ localStart, planningZone: zone, options, offset: selected }) : undefined;
     const found = {
       ...(!draft.date && { date: ["Enter a date."] }), ...(!draft.time && { time: ["Enter a start time."] }),
       ...(problem && { [problem.field]: [problem.message] }),
@@ -198,7 +204,8 @@ export function TimeSuggestionForm({ community, own, meetup, path, resource, ref
       return;
     }
     const input = saveMeetupTimeSuggestionSchema.parse({
-      action: "suggest", localStart, utcOffsetMinutes: selected, proposalRevision: revision, expectedVersion: own.version, consent: true,
+      action: "suggest", localStart, utcOffsetMinutes: selected, ...(!known && { timeZone: zone }),
+      proposalRevision: revision, expectedVersion: own.version, consent: true,
     });
     void action.write(path + "/time-suggestion", "PUT", input, async (id) => {
       notice("Suggestion sent.");
@@ -225,7 +232,9 @@ export function TimeSuggestionForm({ community, own, meetup, path, resource, ref
             ...startError, onChange: (event) => change({ time: event.target.value }) }} />
         </div>
         <InlineError id={startErrorId}>{fieldError("localStart")}</InlineError>
-        {!sameTimeZone(meetup.planningZone, localZone()) && <p className="hint">These times are in {timeZoneCity(meetup.planningZone)} time.</p>}
+        {(!known || !sameTimeZone(zone, localZone())) && <p className="hint">
+          {!known && `This browser can’t work out times in ${timeZoneCity(meetup.planningZone)}. `}These times are in {timeZoneCity(zone)} time.
+        </p>}
       </div>
       <WhichTimeField options={options} value={offset} error={fieldError("utcOffsetMinutes")} disabled={action.uncertain} name="utcOffsetMinutes"
         onChange={(chosen) => { setFields({}); setOffset(chosen); }} />

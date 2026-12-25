@@ -192,7 +192,7 @@ export function MeetupForm({ community, latest, source, idea, suggestedTimes, su
   const timeOptions = useMemo(() => meetupTimeOptions(localStart, draft.planningZone), [localStart, draft.planningZone]);
   // In a zone this browser does not know, only the saved start can be sent, with the offset it was saved with.
   const unknownZone = !validZone(draft.planningZone);
-  const keptStart = unknownZone && !startChanged(draft, base.draft);
+  const keptStart = editing && unknownZone && !startChanged(draft, base.draft);
   const selectedOffset = unknownZone
     ? (keptStart ? base.draft.utcOffsetMinutes ?? undefined : undefined)
     : resolvedOffset(timeOptions, draft.utcOffsetMinutes);
@@ -200,7 +200,8 @@ export function MeetupForm({ community, latest, source, idea, suggestedTimes, su
   const startAdvice = base.draft.date
     ? `To change when it starts, ${editFollowing ? "use Only this meetup and " : ""}choose another time zone.`
     : `To save, ${editFollowing ? "use Only this meetup, " : ""}choose another time zone, then enter the date and start time.`;
-  const zoneProblem = editing && unknownZone && selectedOffset === undefined ? `${cannotWorkOut}. ${startAdvice}` : undefined;
+  const zoneProblem = !unknownZone || selectedOffset !== undefined ? undefined
+    : editing ? `${cannotWorkOut}. ${startAdvice}` : `${cannotWorkOut}. Choose another time zone, then enter the date and start time.`;
   // This and following dates keep their zone row disabled, so the problem goes on the start, which can be changed.
   const startProblem = editFollowing ? zoneProblem : undefined;
   const fieldError = (name: string) => action.status.fields[name]?.[0] ?? preview.status.fields[name]?.[0];

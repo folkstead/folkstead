@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { apiAction, communityPath, jsonPost } from "#platform/web";
+import { apiAction, communityPath, jsonPost, knowsTimeZone, localZone, usableTimeZone } from "#platform/web";
 
 const interactions = ["pointerdown", "keydown", "click", "wheel"] as const;
 
@@ -8,7 +8,11 @@ export function useCommunityActivity(communityId: string, timeZone: string, acti
     if (!activityClaim) return;
     const controller = new AbortController();
     const { signal } = controller;
-    const formatter = new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" });
+    // The day only decides when to report again, so the device's zone stands in for one this browser does not know.
+    const zone = usableTimeZone(timeZone);
+    const formatter = new Intl.DateTimeFormat("en-CA", {
+      timeZone: knowsTimeZone(zone) ? zone : localZone(), year: "numeric", month: "2-digit", day: "2-digit",
+    });
     let lastReport = -Infinity;
     let lastDay = "";
 

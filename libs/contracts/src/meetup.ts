@@ -191,6 +191,8 @@ export const saveMeetupTimeSuggestionSchema = z.discriminatedUnion("action", [
     action: z.literal("suggest"),
     localStart: localStartSchema,
     utcOffsetMinutes: meetupFields.shape.utcOffsetMinutes,
+    /** The zone `localStart` was written in, sent only when the writer's browser does not know the planning zone. */
+    timeZone: planningZoneSchema.optional(),
     proposalRevision: versionSchema,
     expectedVersion: rsvpVersionSchema,
     consent: z.literal(true),

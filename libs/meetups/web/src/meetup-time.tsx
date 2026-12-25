@@ -5,6 +5,7 @@ import { localZone } from "#platform/web";
 import { meetupCompleted, MeetupStatusChip } from "./meetup-status";
 import type { StatusSource } from "./meetup-status";
 import { modeLabels } from "./meetup-labels";
+import { validZone } from "./time-choice";
 
 export { answerLabels, declineReasonLabels, modeLabels } from "./meetup-labels";
 export { meetupCompleted, meetupStatusLabel, MeetupStatusChip } from "./meetup-status";
@@ -87,11 +88,15 @@ export function MeetupTime({ meetup }: { meetup: Times }) {
 
 type NextMeetupSource = Pick<MeetupDetail, "startAt" | "durationMinutes" | "status" | "planningZone" | "viewerIsOrganizer">;
 
-/** Suggest the same wall time a week later, leaving any offset choice to the form. */
+/**
+ * Suggest the same wall time a week later, leaving any offset choice to the form. In a zone this browser does not know,
+ * only the zone carries over, and the form asks for another.
+ */
 export function nextMeetupTime(source: NextMeetupSource, now = Date.now()) {
   if (!source.viewerIsOrganizer || !meetupCompleted(source, now)) return undefined;
 
   const { startAt, planningZone } = source;
+  if (!validZone(planningZone)) return { localStart: "", planningZone };
   // Read the local fields as UTC temporarily to do calendar arithmetic without applying an offset.
   const next = new Date(meetupWallTime(startAt, planningZone) + ":00.000Z");
   next.setUTCDate(next.getUTCDate() + 7);
