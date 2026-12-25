@@ -860,26 +860,68 @@ it("says it cannot save a past Meetup when neither side can give its start", asy
   expect(element("button[type=submit]", HTMLButtonElement).disabled).toBe(true);
 });
 
+const followingInCoyhaique: MeetupDetail = {
+  ...inCoyhaique, seriesId: meetupId,
+  seriesEdit: { endDate: null, stopped: false, planningZone: "America/Coyhaique", canEditFollowing: true },
+};
+const chooseScope = (following: boolean) => interact(() => container.querySelectorAll<HTMLInputElement>("[name=edit-scope]")[Number(following)]?.click());
+const timeField = () => element("[name=time]", HTMLInputElement);
+const timeZoneRow = () => Array.from(container.querySelectorAll("button")).find((item) => item.textContent?.startsWith("Time zone"));
+/** Submits from elsewhere, so the focus that follows is the form's own. */
+async function submitFromSubmit() {
+  element("button[type=submit]", HTMLButtonElement).focus();
+  await interact(submit);
+}
+
 it("edits this and following dates around a zone this browser does not know", async () => {
   browserLacksCoyhaique();
-  const bodies = formApi({
-    ...inCoyhaique, seriesId: meetupId,
-    seriesEdit: { endDate: null, stopped: false, planningZone: "America/Coyhaique", canEditFollowing: true },
-  });
+  const bodies = formApi(followingInCoyhaique);
   await visit(meetupUrl + "/edit");
-  await interact(() => container.querySelectorAll<HTMLInputElement>("[name=edit-scope]")[1]?.click());
+  await chooseScope(true);
   await interact(() => write("[name=time]", "15:00"));
-  expect(container.textContent).toContain(unknownZone + " To change when it starts, use Only this meetup and choose another time zone.");
-  await interact(submit);
+  const advice = unknownZone + " To change when it starts, use Only this meetup and choose another time zone.";
+  // The zone cannot be changed here, so the problem is on a field the organizer can act on.
+  expect(timeField().closest(".field")?.textContent).toContain(advice);
+  expect(timeZoneRow()?.parentElement?.textContent).not.toContain(unknownZone);
+  await submitFromSubmit();
   expect(bodies).toEqual([]);
+  expect(document.activeElement).toBe(timeField());
+  await interact(() => write("[name=location]", ""));
+  await submitFromSubmit();
+  expect(document.activeElement).toBe(timeField());
+
+  await chooseScope(false);
+  expect(timeZoneRow()?.parentElement?.textContent).toContain(unknownZone + " To change when it starts, choose another time zone.");
+  expect(timeField().closest(".field")?.textContent).not.toContain(unknownZone);
+  await submitFromSubmit();
+  expect(document.activeElement).toBe(timeZoneRow());
+  await chooseScope(true);
+  expect(timeField().closest(".field")?.textContent).toContain(advice);
+  expect(timeZoneRow()?.parentElement?.textContent).not.toMatch(/time zone\.|work out times/);
+
   await interact(() => {
     write("[name=time]", "14:00");
     write("[name=title]", "New title");
+    write("[name=location]", "Library kitchen");
   });
   await interact(submit);
   expect(bodies).toMatchObject([{ scope: "future", edit: {
     title: "New title", localStart: "2030-06-15T14:00", planningZone: "America/Coyhaique", utcOffsetMinutes: -180,
   } }]);
+});
+
+it("says where to save this and following dates when the server does not give the start", async () => {
+  browserLacksCoyhaique();
+  const bodies = formApi({ ...followingInCoyhaique, planningStart: undefined });
+  await visit(meetupUrl + "/edit");
+  await chooseScope(true);
+  await interact(() => write("[name=title]", "New title"));
+  expect(timeField().closest(".field")?.textContent)
+    .toContain(unknownZone + " To save, use Only this meetup, choose another time zone, then enter the date and start time.");
+  expect(container.textContent).not.toContain("To change when it starts");
+  await submitFromSubmit();
+  expect(bodies).toEqual([]);
+  expect(document.activeElement).toBe(element("[name=date]", HTMLInputElement));
 });
 
 it("searches the zone sheet without submitting the form, and returns focus to its row", async () => {

@@ -98,8 +98,10 @@ function arrivalNoteChanged(draft: Draft, base: Draft) {
   return (draft.mode === "online" ? "" : draft.arrivalNote.trim()) !== base.arrivalNote;
 }
 
+/** A disabled control cannot take focus, so the first one that can does. */
 function focusFirstProblem(form: HTMLFormElement | null) {
-  form?.querySelector<HTMLElement>('[aria-invalid="true"], [data-invalid]')?.focus();
+  Array.from(form?.querySelectorAll<HTMLElement>('[aria-invalid="true"], [data-invalid]') ?? [])
+    .find((control) => !control.matches(":disabled"))?.focus();
 }
 
 export function EditMeetup({ community, initial, suggestedStart }: { community: Community; initial: MeetupDetail; suggestedStart?: string }) {
@@ -195,10 +197,12 @@ export function MeetupForm({ community, latest, source, idea, suggestedTimes, su
     ? (keptStart ? base.draft.utcOffsetMinutes ?? undefined : undefined)
     : resolvedOffset(timeOptions, draft.utcOffsetMinutes);
   const cannotWorkOut = `This browser can’t work out times in ${timeZoneCity(draft.planningZone)}`;
-  const zoneProblem = unknownZone && selectedOffset === undefined ? `${cannotWorkOut}. ${
-    editFollowing ? "To change when it starts, use Only this meetup and choose another time zone."
-      : base.draft.date ? "To change when it starts, choose another time zone."
-        : "To save, choose another time zone, then enter the date and start time."}` : undefined;
+  const startAdvice = base.draft.date
+    ? `To change when it starts, ${editFollowing ? "use Only this meetup and " : ""}choose another time zone.`
+    : `To save, ${editFollowing ? "use Only this meetup, " : ""}choose another time zone, then enter the date and start time.`;
+  const zoneProblem = unknownZone && selectedOffset === undefined ? `${cannotWorkOut}. ${startAdvice}` : undefined;
+  // This and following dates keep their zone row disabled, so the problem goes on the start, which can be changed.
+  const startProblem = editFollowing ? zoneProblem : undefined;
   const fieldError = (name: string) => action.status.fields[name]?.[0] ?? preview.status.fields[name]?.[0];
   // Each submit that finds problems has a new status, also when they are the same ones, so each moves focus to the first.
   useEffect(() => {
@@ -426,7 +430,7 @@ export function MeetupForm({ community, latest, source, idea, suggestedTimes, su
               <div className="meetup-start">
                 <Field label="Date" error={fieldError("date")} controlProps={{ name: "date", type: "date", value: draft.date, required: true, disabled,
                   ...startError, onChange: (event) => changeStart({ date: event.target.value }) }} />
-                <Field label="Starts" error={fieldError("time")} controlProps={{ name: "time", type: "time", value: draft.time, required: true, disabled,
+                <Field label="Starts" error={startProblem ?? fieldError("time")} controlProps={{ name: "time", type: "time", value: draft.time, required: true, disabled,
                   ...startError, onChange: (event) => changeStart({ time: event.target.value }) }} />
               </div>
               <InlineError id={startErrorId}>{fieldError("localStart")}</InlineError>
@@ -440,7 +444,7 @@ export function MeetupForm({ community, latest, source, idea, suggestedTimes, su
               {offerRepeat && <SheetRow label="Repeat" value={repeatLabel} error={fieldError("frequency") ?? fieldError("monthlyPosition")} disabled={disabled}
                 sheetId={repeatSheetId} open={sheet === "repeat"} controlRef={repeatRow} onOpen={() => setSheet("repeat")} />}
               <SheetRow label="Time zone" value={[timeZoneCity(draft.planningZone), timeZoneNote(draft.planningZone, community.timeZone)].filter(Boolean).join(", ")}
-                error={zoneProblem ?? fieldError("planningZone")} disabled={disabled || editFollowing} sheetId={zoneSheetId} open={sheet === "zone"}
+                error={startProblem ? undefined : zoneProblem ?? fieldError("planningZone")} disabled={disabled || editFollowing} sheetId={zoneSheetId} open={sheet === "zone"}
                 controlRef={zoneRow} onOpen={() => setSheet("zone")} />
             </div>
             {editFollowing && series && <p className="hint">The series repeats in {timeZoneCity(series.planningZone)} time.</p>}
