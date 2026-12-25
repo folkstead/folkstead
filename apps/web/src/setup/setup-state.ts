@@ -1,4 +1,5 @@
 import { accountSetupSchema, communitySetupSchema } from "@folkstead/contracts/setup";
+import { clearSetupInvitation } from "#invitations/web";
 import { api, communityPath } from "#platform/web";
 import { readProgress, setupProgressKey } from "./setup-progress";
 
@@ -24,6 +25,8 @@ export function loadAccountSetupState(signal: AbortSignal) {
 
 export async function loadHomeSetup(accountId: string, communityId: string, signal: AbortSignal) {
   const community = await loadCommunitySetup(communityId, signal);
+  // The owner's steps end with community setup, even while the account's half of the walk-through is still open.
+  if (community.complete) clearSetupInvitation(accountId, communityId);
   // A paused combined walk-through may have finished its membership steps before its account steps.
   if (!community.complete || !readProgress(setupProgressKey(accountId, communityId, community)).active) return community;
   const account = await loadAccountSetupState(signal);

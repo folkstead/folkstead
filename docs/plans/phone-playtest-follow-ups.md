@@ -595,24 +595,19 @@ membership results.
 
 ### Slice 25 · Clear a stored invitation link everywhere it ends
 
-- **Status:** in progress
+- **Status:** merged in #494
 - **Merge:** on green
 
 Picked for a build by the user on 2026-12-24.
 
-Found in the review of [#485](https://github.com/folkstead/folkstead/pull/485). Setup keeps the owner’s invitation link in
-tab storage, and two paths leave it there:
+The owner’s setup invitation link now goes with its account and its owner step:
 
-- After a sign-out or account switch in another tab, opening a malformed
-  `/invitations/` token or a static page in this tab sends no request, so
-  the previous account’s link stays.
-- When community setup finishes elsewhere while account setup is still
-  active, Home reads setup as incomplete and keeps the link.
-
-**Outcome** The link is gone once its account or its owner step is.
-
-**Verify** Add failing cases for both paths to the web unit journeys. Keep a
-current owner’s link through pausing and returning.
+- A page that reads nothing of its own (a malformed `/invitations/` token or a
+  public page) checks who is signed in, only while the tab holds a link, and
+  removes another account’s link, or every link when signed out. A failed
+  check keeps it.
+- Home removes the link once community setup is complete, even while account
+  setup is still open.
 
 ### Slice 26 · Say what an unconfirmed copy did
 

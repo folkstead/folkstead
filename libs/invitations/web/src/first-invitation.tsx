@@ -5,7 +5,7 @@ import type { Community } from "@folkstead/contracts/community";
 import { Button, Field, InlineError } from "@folkstead/ui/controls";
 import { usePhone } from "@folkstead/ui/media-query";
 import { generatedInvitationSchema, invitationsSchema, issueInvitationSchema } from "#invitations/contracts";
-import { accessDenied, accountScopedStorageKey, api, ApiError, communityPath, jsonPost, NoticeContext, useAction } from "#platform/web";
+import { accessDenied, accountScopedStorageKey, api, ApiError, communityPath, jsonPost, NoticeContext, sessionSchema, useAction } from "#platform/web";
 import { InvitationHandoff, invitationTextHandoff } from "./invitation-handoff";
 import { invitationMessage } from "./invitations-page";
 
@@ -39,6 +39,35 @@ export function clearOtherSetupInvitations(accountId: string, communityId: strin
   try {
     for (const key of Object.keys(sessionStorage)) {
       if (key.startsWith(all) && key !== storageKey(accountId, communityId)) sessionStorage.removeItem(key);
+    }
+  } catch {
+    // Without storage there was nothing to keep.
+  }
+}
+
+/**
+ * For a page that reads nothing of its own: asks who is signed in, only while this tab holds a link, so one left by an
+ * account that signed out or was switched in another tab goes. A failed check says nothing, and keeps the link.
+ */
+export async function checkSetupInvitations(signal: AbortSignal) {
+  const held = () => {
+    try {
+      return Object.keys(sessionStorage).filter((key) => key.startsWith("folkstead:account:") && key.includes(":" + name));
+    } catch {
+      return [];
+    }
+  };
+  if (held().length === 0) return;
+  let accountId: string | undefined;
+  try {
+    ({ id: accountId } = await api("/api/session", sessionSchema, { signal, cache: "no-store" }));
+  } catch (error) {
+    if (!(error instanceof ApiError) || error.status !== 401) return;
+  }
+  if (signal.aborted) return;
+  try {
+    for (const key of held()) {
+      if (accountId === undefined || !key.startsWith(storageKey(accountId, ""))) sessionStorage.removeItem(key);
     }
   } catch {
     // Without storage there was nothing to keep.
