@@ -396,6 +396,8 @@ need the same thing.
 
 - Confirm a successful save with the shared toast. It is one short sentence,
   never blocks a control, clears itself, and clears the bottom bar on phones.
+  Where the Chat composer is on the page, it floats just above the composer
+  instead, so the draft and Send stay in view.
   It has no dismiss control and is never the only place a fact appears. Keep
   errors, retries, and persistent instructions inline, next to what they
   describe.

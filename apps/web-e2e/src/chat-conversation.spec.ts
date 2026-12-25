@@ -505,3 +505,66 @@ test("tapping or holding a message on a 320px phone opens its actions once and k
     await context.close();
   }
 });
+
+test("a confirmation stays clear of the composer while a member writes, and goes back after Chat", async ({ browser }) => {
+  test.setTimeout(90_000);
+  const context = await browser.newContext({ viewport: { width: 320, height: 740 }, isMobile: true, hasTouch: true, reducedMotion: "reduce", permissions: ["clipboard-read", "clipboard-write"] });
+  try {
+    const member = await context.newPage();
+    await signUp(member, "composer-toast@example.test");
+    const community = await createCommunityWithApi(member, "Toast Garden", "Olive");
+    const owner = chatApi(member, community.id);
+    for (let index = 1; index <= 20; index++) await owner.say("Note " + index);
+
+    const toast = member.locator(".toast");
+    const usual = () => toast.evaluate((element) => getComputedStyle(element).bottom);
+    await member.goto(`/c/${community.slug}/home`);
+    const home = await usual();
+
+    await member.goto(`/c/${community.slug}/chat`);
+    const field = member.locator(".chat-composer-field");
+    const input = member.getByRole("textbox", { name: "Message", exact: true });
+    const send = member.getByRole("button", { name: "Send", exact: true });
+    const jump = member.getByRole("button", { name: "Jump to bottom", exact: true });
+    const long = "A draft that keeps going\nonto a second line\nand a third\nand a fourth";
+    for (const { width, height, draft } of [
+      { width: 320, height: 740, draft: "A draft I am writing" },
+      { width: 320, height: 740, draft: long },
+      { width: 390, height: 844, draft: "A draft I am writing" },
+      // About what an open on-screen keyboard leaves of a small phone.
+      { width: 320, height: 400, draft: long },
+      { width: 1280, height: 800, draft: long },
+    ]) {
+      const size = `${width}x${height}, ${draft.split("\n").length} lines`;
+      await member.setViewportSize({ width, height });
+      await input.fill(draft);
+      await timeline(member).evaluate((element) => { element.scrollTop = element.scrollHeight / 3; });
+      await expect(jump).toBeVisible();
+      const shown = member.getByRole("article").filter({ hasText: "Note 9" }).first();
+      const { sheet } = await openMessageActions(shown);
+      const position = await timeline(member).evaluate((element) => element.scrollTop);
+      await sheet.getByRole("button", { name: "Copy text", exact: true }).click();
+      await expect(toast).toHaveText("Text copied.");
+      // The toast may follow the field a frame after it changes size.
+      await expect(async () => {
+        const [message, ...controls] = await Promise.all([toast, field, send, jump].map((item) => item.boundingBox()));
+        if (!message) throw new Error("Expected the confirmation");
+        expect(message.y, size).toBeGreaterThanOrEqual(0);
+        for (const [index, box] of controls.entries()) {
+          if (!box) throw new Error("Expected a control");
+          const apart = message.y + message.height <= box.y || message.y >= box.y + box.height || message.x + message.width <= box.x || message.x >= box.x + box.width;
+          expect(apart, `${size}: the confirmation meets the ${["field", "Send button", "jump button"][index] ?? "control"}`).toBe(true);
+        }
+      }).toPass({ timeout: 2_000 });
+      await expect(input).toHaveValue(draft);
+      expect(await timeline(member).evaluate((element) => element.scrollTop), size).toBe(position);
+    }
+
+    await member.setViewportSize({ width: 320, height: 740 });
+    await member.getByRole("navigation", { name: "Community mobile" }).getByRole("link", { name: "Home", exact: true }).click();
+    await expect(member).toHaveURL(new RegExp("/home$"));
+    await expect.poll(usual).toBe(home);
+  } finally {
+    await context.close();
+  }
+});
