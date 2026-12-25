@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { chatChangesSchema, chatMessageSchema, chatPageSchema, chatPinsQuerySchema, removeChatMessageSchema } from "#contracts/chat";
 import { createChatPollSchema } from "#contracts/chat-poll";
+import { photoVersionSchema } from "#contracts/profile-photo";
 
 // Each member may start this many new conversations per community in any rolling 24 hours.
 export const directConversationDailyLimit = 20;
@@ -24,10 +25,11 @@ export const directLastMessageSchema = z.discriminatedUnion("kind", [
 ]);
 export type DirectLastMessage = z.infer<typeof directLastMessageSchema>;
 
-// The other member's community display name is null once their membership is no longer active.
+// The other member's community display name and photo are null once their membership is no longer active.
 export const directConversationSchema = z.strictObject({
   id: z.uuid(),
-  otherMember: z.strictObject({ membershipId: z.uuid(), displayName: z.string().nullable() }),
+  // The photo is their profile photo in this community. Optional, so a new client reads an older server.
+  otherMember: z.strictObject({ membershipId: z.uuid(), displayName: z.string().nullable(), photoVersion: photoVersionSchema.nullable().optional() }),
   lastActivityAt: z.iso.datetime(),
   unreadCount: z.number().int().nonnegative(),
   muted: z.boolean(),

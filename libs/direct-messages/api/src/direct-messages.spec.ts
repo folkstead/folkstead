@@ -115,7 +115,7 @@ it("opens one conversation per pair whoever starts it, and replays a retried ope
   });
   const reverse = await f.conversation(await f.open("bob", f.member("alice").id));
   expect(reverse.id).toBe(started.id);
-  expect(reverse.otherMember).toEqual({ membershipId: f.member("alice").id, displayName: "Alice" });
+  expect(reverse.otherMember).toEqual({ membershipId: f.member("alice").id, displayName: "Alice", photoVersion: null });
   expect((await f.conversation(await f.open("alice", f.member("bob").id, f.communityId, key))).id).toBe(started.id);
   const changed = await f.open("alice", f.member("carol").id, f.communityId, key);
   expect(changed.status).toBe(409);

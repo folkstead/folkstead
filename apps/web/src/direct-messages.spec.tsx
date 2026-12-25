@@ -252,6 +252,44 @@ describe("the Chat rail and conversation list", () => {
   });
 });
 
+describe("the other member's photo", () => {
+  const version = "0123456789abcdef";
+  const photo = "/api/communities/" + communityId + "/members/" + riverId + "/photo?v=" + version;
+  const withPhoto = (photoVersion: string | null | undefined) => conversation({
+    otherMember: { membershipId: riverId, displayName: "River", ...(photoVersion === undefined ? {} : { photoVersion }) },
+    lastMessage: { kind: "text", isOwn: false, text: "Hello from River" },
+  });
+  const sources = (selector: string) => [...container.querySelectorAll(selector)].map((avatar) => avatar.querySelector("img")?.getAttribute("src") ?? avatar.textContent);
+
+  it("shows on the conversation row and once beside their group of messages, and never beside the viewer's own", async () => {
+    mockApi({
+      ["GET " + base + "?limit=50"]: { items: [withPhoto(version)], nextCursor: null },
+      ["GET " + conversationBase]: withPhoto(version),
+      ["GET " + conversationBase + "/messages"]: page([message(), message({ body: "And again" }), message({ body: "Mine", isOwn: true })]),
+    });
+    await visit("/c/sunday-table/chat/messages");
+    expect(sources(".chat-dm-row .avatar")).toEqual([expect.stringContaining(photo)]);
+    act(() => root.unmount());
+    root = createRoot(container);
+    await visit("/c/sunday-table/chat/messages/" + conversationId);
+    expect(sources(".chat-message-avatar .avatar")).toEqual([expect.stringContaining(photo)]);
+  });
+
+  it.each([null, undefined])("shows initials when the version is %s", async (photoVersion) => {
+    mockApi({
+      ["GET " + base + "?limit=50"]: { items: [withPhoto(photoVersion)], nextCursor: null },
+      ["GET " + conversationBase]: withPhoto(photoVersion),
+      ["GET " + conversationBase + "/messages"]: page([message()]),
+    });
+    await visit("/c/sunday-table/chat/messages");
+    expect(sources(".chat-dm-row .avatar")).toEqual(["R"]);
+    act(() => root.unmount());
+    root = createRoot(container);
+    await visit("/c/sunday-table/chat/messages/" + conversationId);
+    expect(sources(".chat-message-avatar .avatar")).toEqual(["R"]);
+  });
+});
+
 describe("starting a conversation", () => {
   it("filters members as you type, excludes the viewer, and opens the conversation they pick", async () => {
     const { calls } = mockApi({

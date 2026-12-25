@@ -111,6 +111,27 @@ for (const viewport of viewports) {
       await b.keyboard.press("Escape");
       await expect(card).toBeHidden();
 
+      // Direct messages: the photo is beside the other member's message and, on phones, on the conversation's row.
+      // Wider screens list conversations by name in the rail.
+      await a.goto(`/c/${slug}/chat/messages/new`);
+      await a.getByRole("button", { name: "Ben Reader", exact: true }).click();
+      await a.getByLabel("Message", { exact: true }).fill("A private hello");
+      await a.getByRole("button", { name: "Send", exact: true }).click();
+      await expect(a.getByRole("article").filter({ hasText: "A private hello" })).toBeVisible();
+      await b.goto(`/c/${slug}/chat/messages`);
+      const row = b.getByRole("list", { name: "Conversations", exact: true }).getByRole("link", { name: /^Ana Author/ });
+      if (viewport.mobile) {
+        await expectPhoto(row.locator(".avatar"));
+        await row.click();
+      } else {
+        await b.getByRole("navigation", { name: "Chat feeds" }).getByRole("link", { name: /^Ana Author/ }).click();
+      }
+      const privately = b.getByRole("article").filter({ hasText: "A private hello" });
+      await expectPhoto(privately.locator(".avatar"));
+      const conversationUrl = b.url();
+      await b.goto(`/c/${slug}/chat`);
+      await expect(b.getByRole("heading", { name: "Community Chat", exact: true })).toBeVisible();
+
       // Remove it: the initial returns for the member and, after a reload, for the other member.
       await a.goto(`/c/${slug}/profile`);
       await group.getByRole("button", { name: "Remove photo", exact: true }).click();
@@ -122,6 +143,12 @@ for (const viewport of viewports) {
       await expect(b.getByRole("heading", { name: "Community Chat", exact: true })).toBeVisible();
       const reloaded = b.getByRole("article").filter({ hasText: "Hello with a face" });
       await expectInitial(reloaded.locator(".avatar"), "AA");
+      if (viewport.mobile) {
+        await b.goto(`/c/${slug}/chat/messages`);
+        await expectInitial(row.locator(".avatar"), "AA");
+      }
+      await b.goto(conversationUrl);
+      await expectInitial(privately.locator(".avatar"), "AA");
     } finally {
       await Promise.all(contexts.map((context) => context.close()));
     }
