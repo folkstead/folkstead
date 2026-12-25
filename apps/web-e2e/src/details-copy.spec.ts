@@ -155,8 +155,12 @@ test("a lost response or a changed photo is reported, never copied twice or unse
       await route.fetch();
       await route.abort();
     }, { times: 1 });
+    const nothingHere = page.getByText("Nothing from your details is here yet.");
+    await expect(nothingHere).toBeVisible();
     await page.getByRole("button", { name: "Copy selected details" }).click();
     await expect(page.getByRole("alert")).toContainText("We couldn’t confirm the copy.");
+    // The answer was lost, so the page cannot say what is there.
+    await expect(nothingHere).toHaveCount(0);
     await page.getByRole("button", { name: "Try again" }).click();
     await expect(page.getByRole("alert")).toContainText("Already on your profile: About Me, Interests, and Birthday.");
     await expect(page.getByRole("alert")).toContainText("in Edit Profile.");

@@ -233,7 +233,7 @@ export function StartFromDetailsPage({ community, initial }: { community: Commun
   return <div className="account-page wrap-anywhere">
     <PageHeader plain eyebrow={community.name} title="Start from your details" />
     <div className="stack" data-release-editing={offered || undefined}>
-      <p>You’re in as <strong>{community.membership.displayName}</strong>.{!copied && " Nothing from your details is here yet."}</p>
+      <p>You’re in as <strong>{community.membership.displayName}</strong>.{!copied && !attempted && " Nothing from your details is here yet."}</p>
       {offered ? <>
         <div className="stack-tight">
           <p>Choose what to copy. Changes here apply only to this profile.</p>
