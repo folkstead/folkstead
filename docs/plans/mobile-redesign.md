@@ -1,8 +1,8 @@
 # Mobile redesign
 
-**Status:** active
+**Status:** complete
 
-Slices 1–25 shipped. Slices 26 and 27 are proposals for review.
+Slices 1–27 shipped.
 
 Proposed on Dec 19, 2026, from a design study the user approved that day over three rounds. The mockups linked from the slices come from that study.
 
@@ -674,43 +674,41 @@ Rules:
 
 ### Slice 26: Message lists that stay stuck on a hung request
 
-- **Status:** authorized on Dec 25, 2026
+- **Status:** merged in #516
 - **Merge:** after testing
 
-Picked for a build by the user on Dec 25, 2026.
+Each request for the direct message list, its unread total, and earlier or newer messages is given up after 30 seconds, its body included. The list
+reads again when anything asked meanwhile and keeps what it shows until an answer comes. A first load that fails offers a retry on the Messages page
+and in the rail. A load button works again, and its error stays until the load is repeated or nothing is missing. A newer load takes the place of the
+one under way, and only the last jump that arrived moves the reader. Community, account, and feature changes cancel what is under way.
 
-Found while building Slice 25 in [#511](https://github.com/folkstead/folkstead/pull/511), and there before it. Read in the code, not reproduced. Two
-more places in Chat wait forever for a request that neither answers nor fails:
+Rules:
 
-- **The Messages list and its unread count.** `loadDirectInbox` in `direct-inbox.ts` reads one at a time without a time limit. While one read hangs,
-  live updates, focus, and coming back online only ask for another behind it. The list and count stay old until the page reloads or the member
-  changes community.
-- **Load earlier messages, Load earlier announcements, and Load newer announcements.** The button stays disabled until the browser reports that it is
-  back online or the conversation is reopened.
-
-Give up on these requests as Slice 25 does for catch-up. The list then reads again when anything asked meanwhile, and keeps what it shows until an
-answer comes. A load button works again and the existing error says so.
-
-**Verify** Hold each request open in turn. The list and its count recover without a reload once requests answer again. Each load button can be
-pressed again and loads the messages. The draft and reading position hold.
+- Use `timedRequests` for a read that something waits for, one set for each thing that waits. Never send a message or a photo through it.
+- Keep a load's error (`loadFailed`) apart from catch-up's error, and show both. Clear it only through `clearLoadFailed`, `noteOlder(false)`,
+  `noteNewer(false)`, or a reset, never from catch-up.
+- Load newer messages only through `loadNewer`. The latest call wins, and its answer says whether it reached the newest message.
+- The first stop decides how a timed request ended: a cancelled one never becomes late.
+- The Chat status floats over the timeline and can cover a button there. Give each error in it the action that puts it right.
+- Read the direct message list through `loadDirectInbox`. A read that is no longer in `flights` changes nothing.
 
 ### Slice 27: A message that hangs while sending
 
-- **Status:** authorized on Dec 25, 2026
+- **Status:** merged in #515
 - **Merge:** after testing
 
-Picked for a build by the user on Dec 25, 2026.
+A send has a wait, not a deadline. Past it, the row offers Retry and Discard and the request goes on. Each try has its own identity in the draft
+store, and only the latest one can change the row, so late answers are harmless.
 
-Found while building Slice 25 in [#511](https://github.com/folkstead/folkstead/pull/511), and there before it. Read in the code, not reproduced. When
-a send or a photo upload neither answers nor fails, the message keeps showing "Sending message". The member cannot retry or discard it, or send
-another, until the page reloads.
+Rules:
 
-After a while, offer the existing **Retry** beside the message without saying that it failed, because the server may have accepted it. A retry keeps
-the same idempotency key, so the message is posted once. Decide what **Discard** says when the message may already be posted. Large photos on a slow
-connection must not be interrupted while they still make progress. This refines Slice 25's rule that sends and uploads get no deadline.
-
-**Verify** Hold a text send and a photo upload open in each kind of conversation, once before the server gets it and once after. The member can retry,
-the message appears once, and the next one can be sent. A slow upload that still moves is left alone.
+- Never cancel or repeat a send on a timer. The server can have accepted it. Offer the choice and let the member decide.
+- Let a send finish after a community change. Stop it on sign-out: `clearChatDrafts` cancels every send registered with `trackChatSend`.
+- Repeat a send under its first key with its first content, so the server can return the message it already has.
+- Change the outbound row only from the try that the draft store holds now.
+- Time an upload from its last progress, with `apiUpload`.
+- Say "Failed to send" only after a refusal (4xx) or a failed upload, and only when no earlier try can have arrived. After any other failure, say
+  "This may not have been sent."
 
 ## Considered and set aside
 
