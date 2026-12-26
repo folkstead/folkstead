@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { chatPageSchema } from "../../../libs/contracts/src/chat.js";
 import { communitiesSchema } from "../../../libs/contracts/src/community.js";
 import { meetupWriteResultSchema } from "../../../libs/contracts/src/meetup.js";
@@ -637,6 +637,24 @@ test("search opens both feeds in context and pins update for another member", as
   } finally { await memberContext.close(); }
 });
 
+const listBody = "3. Third\n4. Fourth\n\n- Chips";
+
+/** The site reset removes list markers, so message text has to restore them, with room for a number such as "10.". */
+async function expectListMarkers(text: Locator) {
+  const numbered = text.locator("ol");
+  await expect(numbered).toHaveCSS("list-style-type", "decimal");
+  await expect(numbered).toHaveAttribute("start", "3");
+  await expect(text.locator("ul")).toHaveCSS("list-style-type", "disc");
+  const { indent, marker } = await numbered.evaluate((list) => {
+    const context = document.createElement("canvas").getContext("2d");
+    if (!context) throw new Error("Expected a canvas");
+    const style = getComputedStyle(list);
+    context.font = style.fontSize + " " + style.fontFamily;
+    return { indent: parseFloat(style.paddingInlineStart), marker: context.measureText("10. ").width };
+  });
+  expect(indent).toBeGreaterThanOrEqual(marker);
+}
+
 test("Markdown renders in Chat and Discussions while quotes and search results stay plain text", async ({ page }) => {
   await signUp(page, "chat-formatting-owner@example.test");
   await createCommunity(page, "Formatting Garden", "Format owner");
@@ -668,6 +686,10 @@ test("Markdown renders in Chat and Discussions while quotes and search results s
   await expect(quote).not.toContainText("*");
   await expect(quote.getByText("Bold and soft with https://example.com and bad")).toHaveCSS("line-height", "18.2px");
   expect((await quote.getByRole("link").boundingBox())?.height).toBeGreaterThanOrEqual(44);
+  await page.getByLabel("Message", { exact: true }).fill(listBody);
+  await page.getByRole("button", { name: "Send", exact: true }).click();
+  await expect(page.locator(".chat-outbound")).toHaveCount(0);
+  await expectListMarkers(page.getByRole("article").filter({ hasText: "Fourth" }).locator(".message-text"));
 
   await page.getByRole("link", { name: "Search Messages" }).click();
   await page.getByLabel("Search messages", { exact: true }).fill("bold");
@@ -684,6 +706,13 @@ test("Markdown renders in Chat and Discussions while quotes and search results s
   await page.getByRole("button", { name: "Reply", exact: true }).click();
   await expect(page.getByText("Reply posted.", { exact: true })).toBeVisible();
   await expect(page.locator(".reply-list .message-text em")).toHaveText("soft");
+  await page.getByLabel("Reply to this discussion").fill(listBody);
+  await page.getByRole("button", { name: "Reply", exact: true }).click();
+  const listed = page.locator(".reply-list .message-text").filter({ hasText: "Fourth" });
+  await expect(listed).toBeVisible();
+  // A fresh load of the topic, without visiting Chat first, has the same styles.
+  await page.reload();
+  await expectListMarkers(listed);
 });
 
 test("touch tablets fill the shell edge to edge and dock Chat without changing desktop", async ({ page, browser }) => {
