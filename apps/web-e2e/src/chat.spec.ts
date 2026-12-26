@@ -12,6 +12,15 @@ function message(page: Page, body: string) {
   });
 }
 
+/** The community the page is in. A repeated run leaves others with the same name on the server, so its name cannot tell. */
+async function currentCommunity(page: Page) {
+  const slug = new URL(page.url()).pathname.split("/")[2];
+  const communities = communitiesSchema.parse(await (await page.request.get("/api/me/communities")).json());
+  const community = communities.find((item) => item.slug === slug);
+  if (!community) throw new Error("Expected a community page, not " + page.url());
+  return community;
+}
+
 async function openChat(page: Page) {
   await page.getByRole("link", { name: "Chat", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Chat", exact: true })).toBeVisible();
@@ -243,9 +252,7 @@ test("members share a Meetup and see live status and reaction changes", async ({
     await signUp(member, email, new URL(invitation).pathname);
     await join(member, communityName, "Garden member");
     await openChat(member);
-    const communities = communitiesSchema.parse(await (await page.request.get("/api/me/communities")).json());
-    const community = communities.find(({ name }) => name === communityName);
-    if (!community) throw new Error("Expected the Meetup sharing community");
+    const community = await currentCommunity(page);
     const base = `/api/communities/${community.id}/meetups`;
     const headers = () => ({ origin: new URL(page.url()).origin, "idempotency-key": randomUUID() });
     const created = await page.request.post(base, { headers: headers(), data: {
@@ -369,9 +376,7 @@ test("members share live chat while announcements, history, moderation and links
     const memberEmail = "chat-member@example.test";
     await signUp(page, "chat-owner@example.test");
     await createCommunity(page, communityName, "Garden owner");
-    const communities = communitiesSchema.parse(await (await page.request.get("/api/me/communities")).json());
-    const community = communities.find(item => item.name === communityName);
-    if (!community) throw new Error("Expected the chat community");
+    const community = await currentCommunity(page);
 
     await openChat(page);
     await expectChatLayout(page, "left");
