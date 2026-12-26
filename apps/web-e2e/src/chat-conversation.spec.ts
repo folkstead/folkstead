@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
-import type { Locator, Page } from "@playwright/test";
+import type { Locator, Page, Route } from "@playwright/test";
 import sharp from "sharp";
 import { chatMessageSchema, chatPageSchema, chatPhotoUploadSchema, chatReadPositionSchema } from "../../../libs/contracts/src/chat.js";
 import { communityThemes } from "../../../libs/contracts/src/community.js";
@@ -683,18 +683,26 @@ test("earlier messages and the Messages list recover from requests that hang at 
     await expect(member.getByTestId("chat-status")).toContainText("We couldn’t load earlier messages. Try again.");
     await member.getByRole("button", { name: "Try again" }).tap();
     await expect(row(member, "Earlier 1")).toHaveCount(1);
-    await expect(member.getByTestId("chat-status")).toHaveText("");
+    // Catch-up can have been under way as the clock moved on, and then has an error of its own.
+    await expect(member.getByTestId("chat-status")).not.toContainText("We couldn’t load earlier messages.");
     await expect(member.getByRole("textbox", { name: "Message" })).toHaveValue("On my way");
 
+    // The list can read again by itself, so every read waits until the tap. Otherwise the button could go away under it.
     let stalled = true;
-    await member.route(/direct-messages\?limit=50$/, (route) => stalled ? undefined : route.continue());
+    const held: Route[] = [];
+    await member.route(/direct-messages\?limit=50$/, async (route) => {
+      if (stalled) held.push(route);
+      else await route.continue();
+    });
     const list = member.waitForRequest(/direct-messages\?limit=50$/);
     await member.goto(`/c/${community.slug}/chat/messages`);
     await list;
     await member.clock.fastForward(30_000);
     await expect(member.getByRole("alert")).toHaveText("We couldn’t load your direct messages.");
-    stalled = false;
     await member.getByRole("button", { name: "Try again" }).tap();
+    stalled = false;
+    // Chat has cancelled the reads it gave up, and those cannot go on.
+    await Promise.all(held.map((route) => route.continue().catch(() => undefined)));
     await expect(member.getByRole("heading", { name: "No conversations yet" })).toBeVisible();
   } finally {
     await context.close();
