@@ -592,6 +592,68 @@ test("a hung request for new messages offers a retry that nothing in the timelin
   }
 });
 
+test("a message that hangs while sending can be retried at 320px with the keyboard open, and is posted once", async ({ page, browser }) => {
+  const context = await browser.newContext({ viewport: { width: 320, height: 420 }, isMobile: true, hasTouch: true, reducedMotion: "reduce" });
+  try {
+    const member = await context.newPage();
+    await signUp(page, "hanging-owner@example.test");
+    const community = await createCommunityWithApi(page, "Hanging Garden", "Olive");
+    await signUp(member, "hanging-member@example.test");
+    await joinWithApi(member, await inviteWithApi(page, community.id, "hanging-member@example.test"), "Birch");
+    const owner = chatApi(page, community.id);
+    for (let count = 1; count <= 8; count++) await owner.say(`Earlier ${count}\n\nwith more to say`);
+
+    await member.clock.install();
+    await member.goto(`/c/${community.slug}/chat`);
+    const composer = member.getByRole("textbox", { name: "Message" });
+    const words = "On my way, and I am bringing the big soup pot";
+    await composer.fill(words);
+    // The server takes the message, but neither its answer nor the live update reaches the member.
+    await member.route(/\/changes\?/, () => undefined);
+    const taken = Promise.withResolvers<string | undefined>();
+    await member.route(/\/chat\/community\/messages$/, async (route) => {
+      await route.fetch();
+      taken.resolve(route.request().headers()["idempotency-key"]);
+    }, { times: 1 });
+    await member.getByRole("button", { name: "Send", exact: true }).tap();
+    const key = await taken.promise;
+    await composer.fill("Save me a seat");
+    await member.clock.fastForward(15_000);
+
+    const waiting = member.locator(".chat-outbound");
+    await expect(waiting.getByText("This is taking longer than usual.", { exact: true })).toBeVisible();
+    await expect(member.getByText("Failed to send")).toHaveCount(0);
+    for (const name of ["Retry", "Discard"]) {
+      const choice = waiting.getByRole("button", { name, exact: true });
+      // A member at the newest message sees all of it without scrolling, clear of the composer.
+      await expect(choice).toBeInViewport({ ratio: 1 });
+      const box = await choice.boundingBox();
+      expect(box?.height, name).toBeGreaterThanOrEqual(44);
+      expect(box?.width, name).toBeGreaterThanOrEqual(44);
+      expect(await choice.evaluate((button) => {
+        const { x, y, width, height } = button.getBoundingClientRect();
+        return button.contains(document.elementFromPoint(x + width / 2, y + height / 2));
+      }), name).toBe(true);
+    }
+    expect(await member.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+
+    const again = member.waitForRequest((request) => request.method() === "POST" && /\/chat\/community\/messages$/.test(request.url()));
+    await waiting.getByRole("button", { name: "Retry", exact: true }).tap();
+    expect((await again).headers()["idempotency-key"]).toBe(key);
+    await expect(waiting).toHaveCount(0);
+    await expect(row(member, words)).toHaveCount(1);
+    await expect(composer).toHaveValue("Save me a seat");
+    await member.getByRole("button", { name: "Send", exact: true }).tap();
+    await expect(row(member, "Save me a seat")).toHaveCount(1);
+
+    await page.goto(`/c/${community.slug}/chat`);
+    await expect(row(page, "Save me a seat")).toHaveCount(1);
+    await expect(row(page, words)).toHaveCount(1);
+  } finally {
+    await context.close();
+  }
+});
+
 test("a confirmation stays clear of the composer while a member writes, and goes back after Chat", async ({ browser }) => {
   test.setTimeout(90_000);
   const context = await browser.newContext({ viewport: { width: 320, height: 740 }, isMobile: true, hasTouch: true, reducedMotion: "reduce", permissions: ["clipboard-read", "clipboard-write"] });

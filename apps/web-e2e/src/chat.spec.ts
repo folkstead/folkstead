@@ -510,6 +510,9 @@ test("a lost send response retries once while reconnect catch-up preserves the r
       await route.abort();
     }, { times: 1 });
 
+    // The live update would settle the message by itself, so it waits until the member has pressed Retry.
+    const retried = Promise.withResolvers<void>();
+    await member.route(/\/changes\?/, async (route) => { await retried.promise; await route.continue(); });
     const firstAttempt = "Please send this only once.";
     const laterDraft = "This newer draft must stay in the composer.";
     await member.getByLabel("Message", { exact: true }).fill(firstAttempt);
@@ -520,11 +523,12 @@ test("a lost send response retries once while reconnect catch-up preserves the r
     await sendAttempt;
 
     const failed = message(member, firstAttempt);
-    await expect(failed.getByText("Failed to send", { exact: true })).toBeVisible();
+    await expect(failed.getByText("This may not have been sent.", { exact: true })).toBeVisible();
     await expect(member.getByLabel("Message", { exact: true })).toHaveValue(laterDraft);
     await failed.getByRole("button", { name: "Retry", exact: true }).click();
+    retried.resolve();
     await expect(message(member, firstAttempt)).toHaveCount(1);
-    await expect(message(member, firstAttempt).getByText("Failed to send", { exact: true })).toHaveCount(0);
+    await expect(message(member, firstAttempt).getByText("This may not have been sent.", { exact: true })).toHaveCount(0);
     await expect(member.getByLabel("Message", { exact: true })).toHaveValue(laterDraft);
     await expect(message(page, firstAttempt)).toHaveCount(1);
 

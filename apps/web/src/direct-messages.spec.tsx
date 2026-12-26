@@ -76,6 +76,30 @@ function page(items: unknown[], overrides: Record<string, unknown> = {}) {
   };
 }
 
+/** An upload that answers from the stubbed `fetch`, as every other request does. */
+class UploadRequest {
+  upload: { onprogress?: () => void } = {};
+  onload?: () => void;
+  onerror?: () => void;
+  onabort?: () => void;
+  onloadend?: () => void;
+  status = 0;
+  responseText = "";
+  private address = { method: "GET", url: "" };
+  private readonly headers = new Headers();
+  open(method: string, url: string) { this.address = { method, url }; }
+  setRequestHeader(name: string, value: string) { this.headers.set(name, value); }
+  getAllResponseHeaders() { return ""; }
+  abort() { this.onabort?.(); }
+  send(body: File) {
+    void fetch(this.address.url, { method: this.address.method, headers: this.headers, body }).then(async (response) => {
+      this.responseText = await response.text();
+      this.status = response.status;
+      this.onload?.();
+    }, () => this.onerror?.()).finally(() => this.onloadend?.());
+  }
+}
+
 type Call = { method: string; path: string; body: unknown; headers: Headers; signal: AbortSignal | null | undefined };
 type Responder = (call: Call) => Response | Promise<Response>;
 type Reply = Responder | object;
@@ -107,6 +131,7 @@ function mockApi(routes: Routes) {
     return Promise.resolve(isResponder(entry) ? entry(call) : Response.json(entry));
   });
   vi.stubGlobal("fetch", fetcher);
+  vi.stubGlobal("XMLHttpRequest", UploadRequest);
   return { calls, table };
 }
 
@@ -826,6 +851,98 @@ describe("a conversation", () => {
     });
   });
 
+  describe("while a message hangs", () => {
+    const wait = 15_000;
+    const slow = "This is taking longer than usual.";
+    afterEach(() => { vi.useRealTimers(); });
+    const pass = (time: number) => act(async () => { await vi.advanceTimersByTimeAsync(time); });
+    const pending = () => container.querySelector(".chat-outbound");
+    const bodies = () => [...container.querySelectorAll(".chat-messages > article:not(.chat-outbound) .chat-bubble")].map((bubble) => bubble.textContent);
+
+    /** Sends "On my way" and leaves it without an answer. `taken`: the server keeps it anyway. `answers` come to the next tries. */
+    async function sendAndWait({ taken, answers = [] }: { taken: boolean; answers?: Array<() => Response> }) {
+      const other = conversation({ id: otherConversationId, otherMember: { membershipId: sageId, displayName: "Sage" } });
+      const first = theirs();
+      const rows: unknown[] = [first];
+      const kept = new Map<string, unknown>();
+      let tries = 0;
+      const { calls } = mockApi(conversationRoutes(conversation(), [first], {
+        ["GET " + base + "?limit=50"]: { items: [conversation(), other], nextCursor: null },
+        ["GET " + base + "/" + otherConversationId]: other,
+        ["GET " + base + "/" + otherConversationId + "/messages"]: page([]),
+        ["GET " + conversationBase + "/messages"]: () => Response.json(page(rows)),
+        ["POST " + conversationBase + "/messages"]: ({ headers, body, signal }) => {
+          const key = headers.get("idempotency-key") ?? "";
+          const take = () => {
+            const row = kept.get(key) ?? message({ body: body instanceof Object && "body" in body ? body.body : null, isOwn: true, createdAt: new Date().toISOString() });
+            if (!kept.has(key)) rows.push(row);
+            kept.set(key, row);
+            return Response.json(row);
+          };
+          if (tries++ > 0) return answers.shift()?.() ?? take();
+          if (taken) take();
+          return new Promise((_resolve, reject) => { signal?.addEventListener("abort", () => reject(new DOMException("Aborted", "AbortError"))); });
+        },
+      }));
+      const app = await visit("/c/sunday-table/chat/messages/" + conversationId);
+      vi.useFakeTimers();
+      await interact(() => write("textarea[name=message]", "On my way"));
+      await interact(() => requiredButton("Send").click());
+      await interact(() => write("textarea[name=message]", "Bringing soup"));
+      return { app, rows, posts: () => calls.filter((call) => call.method === "POST" && call.path === conversationBase + "/messages") };
+    }
+
+    it.each([true, false])("offers Retry, which posts it once (the server had it: %s)", async (taken) => {
+      const { rows, posts } = await sendAndWait({ taken });
+      expect(pending()?.textContent).not.toContain(slow);
+      await pass(wait);
+      expect(pending()?.textContent).toContain(slow);
+      await interact(() => requiredButton("Retry").click());
+      const [first, second] = posts();
+      expect(first?.signal?.aborted).toBe(true);
+      expect(second?.headers.get("idempotency-key")).toBe(first?.headers.get("idempotency-key"));
+      expect(second?.body).toEqual(first?.body);
+      expect(pending()).toBeNull();
+      expect(bodies()).toEqual(["Hello from River", "On my way"]);
+      await interact(() => requiredButton("Send").click());
+      expect(bodies()).toEqual(["Hello from River", "On my way", "Bringing soup"]);
+      expect(rows).toHaveLength(3);
+    });
+
+    it("says on Discard that the message may still appear", async () => {
+      await sendAndWait({ taken: true });
+      await pass(wait);
+      await interact(() => requiredButton("Discard").click());
+      expect(pending()).toBeNull();
+      expect(container.querySelector(".toast")?.textContent).toBe("Discarded, but the message may still appear.");
+      expect(requiredButton("Send").disabled).toBe(false);
+    });
+
+    it("returns the words to the composer when a retry finds the conversation closed", async () => {
+      await sendAndWait({ taken: false, answers: [() => Response.json({ code: "DIRECT_CONVERSATION_UNAVAILABLE" }, { status: 409 })] });
+      await pass(wait);
+      await interact(() => requiredButton("Retry").click());
+      expect(pending()).toBeNull();
+      expect(container.querySelector<HTMLTextAreaElement>("textarea[name=message]")?.value).toBe("On my way\nBringing soup");
+    });
+
+    it("stays in its own conversation, and waits there for the member", async () => {
+      const { app, posts } = await sendAndWait({ taken: false });
+      const open = (id: string) => interact(() => { void app.navigate({ to: "/c/sunday-table/chat/messages/" + id }); });
+      await open(otherConversationId);
+      await pass(wait);
+      expect(text()).not.toContain("On my way");
+      expect(text()).not.toContain(slow);
+      expect(container.querySelector<HTMLTextAreaElement>("textarea[name=message]")?.value).toBe("");
+      await open(conversationId);
+      expect(pending()?.textContent).toContain(slow);
+      await interact(() => requiredButton("Retry").click());
+      expect(posts()).toHaveLength(2);
+      expect(bodies()).toEqual(["Hello from River", "On my way"]);
+      expect(container.querySelector<HTMLTextAreaElement>("textarea[name=message]")?.value).toBe("Bringing soup");
+    });
+  });
+
   it("keeps each conversation's draft apart and clears it when the community changes", async () => {
     mockApi({
       ...conversationRoutes(conversation(), [theirs()]),
@@ -875,6 +992,64 @@ describe("photos in a conversation", () => {
     expect(upload?.headers.get("idempotency-key")).toMatch(/^[0-9a-f-]{36}$/);
     expect(calls.find((call) => call.path === conversationBase + "/messages" && call.method === "POST")?.body).toEqual({ body: "Look", photoId });
     expect(container.querySelector("button.chat-photo img")?.getAttribute("src")).toBe(conversationBase + "/messages/" + sent.id + "/photo");
+  });
+
+  describe("while one hangs", () => {
+    afterEach(() => { vi.useRealTimers(); });
+
+    it.each([
+      { held: "photos", taken: false, wait: 30_000 },
+      { held: "photos", taken: true, wait: 30_000 },
+      { held: "messages", taken: false, wait: 15_000 },
+      { held: "messages", taken: true, wait: 15_000 },
+    ])("posts it once after Retry when the request to $held hangs (the server had it: $taken)", async ({ held, taken, wait }) => {
+      const uploads = new Map<string, object>();
+      const sent = new Map<string, object>();
+      let hung = false;
+      /** Keeps one result per key, as the server does. The first request to `held` gets no answer. */
+      const keep = (kind: string, kept: Map<string, object>, create: (body: unknown) => object): Responder => ({ headers, body, signal }) => {
+        const key = headers.get("idempotency-key") ?? "";
+        const take = () => {
+          const result = kept.get(key) ?? create(body);
+          kept.set(key, result);
+          return Response.json(result);
+        };
+        if (kind !== held || hung) return take();
+        hung = true;
+        if (taken) take();
+        return new Promise((_resolve, reject) => { signal?.addEventListener("abort", () => reject(new DOMException("Aborted", "AbortError"))); });
+      };
+      const { calls } = mockApi(withPhotos([], {
+        ["POST " + conversationBase + "/photos"]: keep("photos", uploads, () => ({ id: photoId, width: 400, height: 300 })),
+        ["POST " + conversationBase + "/messages"]: keep("messages", sent, (body) => message({
+          isOwn: true, createdAt: new Date().toISOString(), ...(body instanceof Object && "photoId" in body ? { body: "Look", photo: { width: 400, height: 300 } } : { body: "And this" }),
+        })),
+      }));
+      const posts = (kind: string) => calls.filter((call) => call.method === "POST" && call.path === conversationBase + "/" + kind);
+      await visit("/c/sunday-table/chat/messages/" + conversationId);
+      vi.useFakeTimers();
+      await choose(new File([new Uint8Array(8)], "IMG_0001.jpg", { type: "image/jpeg" }));
+      await interact(() => write("textarea[name=message]", "Look"));
+      await interact(() => requiredButton("Send").click());
+      await interact(() => write("textarea[name=message]", "And this"));
+      await act(async () => { await vi.advanceTimersByTimeAsync(wait); });
+      expect(container.querySelector(".chat-outbound")?.textContent).toContain("This is taking longer than usual.");
+      await interact(() => requiredButton("Retry").click());
+      await settle();
+      expect(container.querySelector(".chat-outbound")).toBeNull();
+      expect(posts("photos")).toHaveLength(held === "photos" ? 2 : 1);
+      expect(posts("messages")).toHaveLength(held === "messages" ? 2 : 1);
+      expect(uploads.size).toBe(1);
+      expect(sent.size).toBe(1);
+      expect(posts("messages").at(-1)?.body).toEqual({ body: "Look", photoId });
+      expect(container.querySelectorAll("button.chat-photo")).toHaveLength(1);
+      await interact(() => requiredButton("Send").click());
+      await settle();
+      expect(container.querySelector(".chat-outbound")).toBeNull();
+      expect([...container.querySelectorAll(".chat-message .message-text")].map((words) => words.textContent)).toEqual(["Look", "And this"]);
+      expect(container.querySelectorAll("button.chat-photo")).toHaveLength(1);
+      expect(sent.size).toBe(2);
+    });
   });
 
   it("offers no photo action when the server says the viewer may not add a photo here", async () => {
