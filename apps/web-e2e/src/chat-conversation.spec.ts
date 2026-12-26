@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
-import type { Locator, Page } from "@playwright/test";
+import type { Locator, Page, Route } from "@playwright/test";
 import sharp from "sharp";
 import { chatMessageSchema, chatPageSchema, chatPhotoUploadSchema, chatReadPositionSchema } from "../../../libs/contracts/src/chat.js";
 import { communityThemes } from "../../../libs/contracts/src/community.js";
@@ -649,6 +649,61 @@ test("a message that hangs while sending can be retried at 320px with the keyboa
     await page.goto(`/c/${community.slug}/chat`);
     await expect(row(page, "Save me a seat")).toHaveCount(1);
     await expect(row(page, words)).toHaveCount(1);
+  } finally {
+    await context.close();
+  }
+});
+
+test("earlier messages and the Messages list recover from requests that hang at 320px", async ({ page, browser }) => {
+  test.setTimeout(90_000);
+  const context = await browser.newContext({ viewport: { width: 320, height: 740 }, isMobile: true, hasTouch: true, reducedMotion: "reduce" });
+  try {
+    const member = await context.newPage();
+    await signUp(page, "stalled-owner@example.test");
+    const community = await createCommunityWithApi(page, "Stalled Garden", "Olive");
+    await signUp(member, "stalled-member@example.test");
+    await joinWithApi(member, await inviteWithApi(page, community.id, "stalled-member@example.test"), "Birch");
+    const own = chatApi(member, community.id);
+    for (let count = 1; count <= 55; count++) await own.say(`Earlier ${count}`);
+
+    await member.clock.install();
+    await member.goto(`/c/${community.slug}/chat`);
+    await expect(row(member, "Earlier 55")).toBeVisible();
+    await member.getByRole("textbox", { name: "Message" }).fill("On my way");
+    // The first request gets no answer. The next ones do.
+    const asked = member.waitForRequest(/beforeSequence=/);
+    await member.route(/beforeSequence=/, () => undefined, { times: 1 });
+    const load = member.getByRole("button", { name: "Load earlier messages" });
+    await load.tap();
+    await asked;
+    await expect(load).toBeDisabled();
+    await member.clock.fastForward(30_000);
+    await expect(load).toBeEnabled();
+    // The error floats over the load button, so it offers the same request itself.
+    await expect(member.getByTestId("chat-status")).toContainText("We couldn’t load earlier messages. Try again.");
+    await member.getByRole("button", { name: "Try again" }).tap();
+    await expect(row(member, "Earlier 1")).toHaveCount(1);
+    // Catch-up can have been under way as the clock moved on, and then has an error of its own.
+    await expect(member.getByTestId("chat-status")).not.toContainText("We couldn’t load earlier messages.");
+    await expect(member.getByRole("textbox", { name: "Message" })).toHaveValue("On my way");
+
+    // The list can read again by itself, so every read waits until the tap. Otherwise the button could go away under it.
+    let stalled = true;
+    const held: Route[] = [];
+    await member.route(/direct-messages\?limit=50$/, async (route) => {
+      if (stalled) held.push(route);
+      else await route.continue();
+    });
+    const list = member.waitForRequest(/direct-messages\?limit=50$/);
+    await member.goto(`/c/${community.slug}/chat/messages`);
+    await list;
+    await member.clock.fastForward(30_000);
+    await expect(member.getByRole("alert")).toHaveText("We couldn’t load your direct messages.");
+    await member.getByRole("button", { name: "Try again" }).tap();
+    stalled = false;
+    // Chat has cancelled the reads it gave up, and those cannot go on.
+    await Promise.all(held.map((route) => route.continue().catch(() => undefined)));
+    await expect(member.getByRole("heading", { name: "No conversations yet" })).toBeVisible();
   } finally {
     await context.close();
   }

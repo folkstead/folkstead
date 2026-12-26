@@ -15,7 +15,7 @@ import { usePhone } from "@folkstead/ui/media-query";
 import type { PageAction, PageAncestor } from "@folkstead/ui/page-title";
 import { accessDenied, api, ApiError, communityPath, NoticeContext, skeletonCount, useCreateOperation } from "#platform/web";
 import { clientLink, conversationUrl, messagesUrl, newMessageUrl } from "./chat-links";
-import { ConversationRow, NewMessageLink, conversationName, useCanMessage } from "./chat-rail";
+import { ConversationRow, InboxError, NewMessageLink, conversationName, useCanMessage } from "./chat-rail";
 import { ChatRail } from "./chat-rail";
 import { ChatThread } from "./chat";
 import type { ThreadSource } from "./chat";
@@ -307,10 +307,7 @@ export function DirectMessagesPage({ community, navigate, startFromEmpty, clearR
           <NewMessageLink community={community} navigate={navigate} />
         </header>
         <div className={empty ? "chat-dm-list chat-dm-empty" : "chat-dm-list"} aria-busy={inbox.status === "loading"}>
-          {inbox.status === "error" && <div className="row">
-            <InlineError>We couldn’t load your direct messages.</InlineError>
-            <Button variant="secondary" onClick={() => void loadDirectInbox(community.id)}>Try again</Button>
-          </div>}
+          {inbox.status === "error" && <InboxError communityId={community.id} />}
           {inbox.status === "loading" && <SkeletonList label="Loading conversations" count={skeletonCount("direct-conversations", community.id)} className="chat-dm-items">
             {(row) => <span className="chat-dm-row" aria-hidden="true"><Skeleton shape="round" width="36px" height="36px" />
               <span className="chat-dm-name"><Skeleton shape="inline" width={row % 2 ? "40%" : "55%"} /></span>

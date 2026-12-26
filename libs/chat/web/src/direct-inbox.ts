@@ -6,6 +6,7 @@ import { directConversationListSchema, directEventSchema, directUnreadSummarySch
 import type { DirectConversation } from "#direct-messages/contracts";
 import { api, communityPath, openEventStream, rememberCount } from "#platform/web";
 import { onChatScopeReset } from "#messaging/web";
+import { timedRequests, wasCancelled } from "./timed-requests";
 
 /**
  * The member's direct-message list and unread total for one community, shared by the Chat rail, the phone list,
@@ -16,6 +17,8 @@ export type DirectInbox = {
   items: readonly DirectConversation[];
   /** Unread messages across unmuted conversations, or null until it has been read. */
   unread: number | null;
+  /** The member asked again after an error, and no answer has come yet. */
+  retrying?: boolean;
 };
 
 export type DirectWakeup = "open" | { conversationId: string | null };
@@ -25,7 +28,8 @@ const maxPages = 10;
 const entries = new Map<string, DirectInbox>();
 const listeners = new Set<() => void>();
 const wakeups = new Map<string, Set<(event: DirectWakeup) => void>>();
-const flights = new Map<string, { running: boolean; again: boolean }>();
+/** The read under way for each community. One that is no longer here changes nothing. */
+const flights = new Map<string, { again: boolean; requests: ReturnType<typeof timedRequests> }>();
 let generation = 0;
 
 function set(communityId: string, patch: Partial<DirectInbox>) {
@@ -41,17 +45,20 @@ function path(communityId: string) {
   return communityPath(communityId) + "/direct-messages";
 }
 
-/** Reads every page of the member's conversations and the unread total. Overlapping calls collapse into one rerun. */
+/**
+ * Reads every page of the member's conversations and the unread total. Overlapping calls collapse into one rerun. Each
+ * request has a deadline, and one that hangs ends the read, so a rerun or the next call can bring what it did not.
+ */
 export async function loadDirectInbox(communityId: string) {
-  const scope = generation;
-  const key = scope + ":" + communityId;
-  const flight = flights.get(key) ?? { running: false, again: false };
-  flights.set(key, flight);
-  if (flight.running) {
-    flight.again = true;
+  const running = flights.get(communityId);
+  if (running) {
+    running.again = true;
+    running.requests.cancelOverdue();
     return;
   }
-  flight.running = true;
+  const flight = { again: false, requests: timedRequests() };
+  const current = () => flights.get(communityId) === flight;
+  flights.set(communityId, flight);
   try {
     do {
       flight.again = false;
@@ -61,23 +68,48 @@ export async function loadDirectInbox(communityId: string) {
         let cursor: string | null = null;
         for (let page = 0; page < maxPages; page++) {
           const query: string = cursor ? "?limit=50&cursor=" + encodeURIComponent(cursor) : "?limit=50";
-          const result = await api(path(communityId) + query, directConversationListSchema, { cache: "no-store" });
+          const result = await flight.requests.ask(path(communityId) + query, directConversationListSchema, { cache: "no-store" });
+          if (!current()) return;
           items.push(...result.items);
           cursor = result.nextCursor;
           if (!cursor) break;
         }
-        const summary = await api(path(communityId) + "/summary", directUnreadSummarySchema, { cache: "no-store" });
-        if (scope === generation) {
+        const summary = await flight.requests.ask(path(communityId) + "/summary", directUnreadSummarySchema, { cache: "no-store" });
+        if (current()) {
           rememberCount("direct-conversations", communityId, items.length);
-          set(communityId, { status: "ready", items, unread: summary.unread });
+          set(communityId, { status: "ready", items, unread: summary.unread, retrying: false });
         }
-      } catch {
-        if (scope === generation && directInbox(communityId).status !== "ready") set(communityId, { status: "error" });
+      } catch (error) {
+        // A read cancelled to start over has not failed.
+        const startsOver = flight.again && wasCancelled(error);
+        if (current() && !startsOver && directInbox(communityId).status !== "ready") set(communityId, { status: "error", retrying: false });
       }
-    } while (flight.again && scope === generation);
+    } while (flight.again && current());
   } finally {
-    flights.delete(key);
+    if (current()) flights.delete(communityId);
   }
+}
+
+/** Reads again at once. A read that is under way can be hung, so a new one takes its place. */
+function startOver(communityId: string) {
+  const running = flights.get(communityId);
+  void loadDirectInbox(communityId);
+  running?.requests.cancel();
+}
+
+/** The member asks again after an error. */
+export function retryDirectInbox(communityId: string) {
+  set(communityId, { retrying: true });
+  startOver(communityId);
+}
+
+/** Forgets the inbox and ends its read and its live updates, once Direct Messages is turned off. */
+function dropDirectInbox(communityId: string) {
+  endHold(communityId);
+  const running = flights.get(communityId);
+  flights.delete(communityId);
+  running?.requests.cancel();
+  if (entries.delete(communityId)) listeners.forEach((listener) => listener());
 }
 
 /** Reads only the unread total, for the Chat navigation badge. */
@@ -107,6 +139,15 @@ function emit(communityId: string, event: DirectWakeup) {
 
 const holds = new Map<string, { count: number; close: () => void; timer?: ReturnType<typeof setTimeout> }>();
 
+/** Closes the live updates now, without waiting for another Chat page to take them over. */
+function endHold(communityId: string) {
+  const hold = holds.get(communityId);
+  if (!hold) return;
+  clearTimeout(hold.timer);
+  hold.close();
+  holds.delete(communityId);
+}
+
 function openStream(communityId: string) {
   let events: EventSource | undefined;
   const connect = () => {
@@ -132,7 +173,7 @@ function openStream(communityId: string) {
   };
   const refresh = () => { void loadDirectInbox(communityId); };
   const visibility = () => { if (document.visibilityState === "visible") refresh(); };
-  const online = () => { connect(); refresh(); };
+  const online = () => { connect(); startOver(communityId); };
   connect();
   window.addEventListener("focus", refresh);
   window.addEventListener("online", online);
@@ -174,10 +215,10 @@ export function retainDirectInbox(communityId: string) {
   };
 }
 
-/** Direct Messages off makes no request and opens no stream: the inbox is never retained. */
+/** Direct Messages off makes no request and opens no stream: the inbox is never retained, and what it held is dropped. */
 export function useLiveDirectInbox(community: Pick<Community, "id" | "features">) {
   const on = hasFeature(community, "direct-messages");
-  useEffect(() => on ? retainDirectInbox(community.id) : undefined, [community.id, on]);
+  useEffect(() => on ? retainDirectInbox(community.id) : dropDirectInbox(community.id), [community.id, on]);
 }
 
 export function useDirectInbox(communityId: string) {
@@ -190,12 +231,10 @@ export function useDirectInbox(communityId: string) {
 onChatScopeReset(() => {
   generation++;
   entries.clear();
+  const running = [...flights.values()];
   flights.clear();
+  running.forEach(({ requests }) => requests.cancel());
   // The old scope can still have holds until React runs passive cleanup.
-  for (const hold of holds.values()) {
-    if (hold.timer) clearTimeout(hold.timer);
-    hold.close();
-  }
-  holds.clear();
+  for (const communityId of [...holds.keys()]) endHold(communityId);
   listeners.forEach((listener) => listener());
 });

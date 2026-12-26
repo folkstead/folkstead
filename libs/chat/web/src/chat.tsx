@@ -115,7 +115,7 @@ function ScopedChatThread({ community, source, initial, contextMessageId, naviga
     photosEnabled: source.canPost && source.photos && initial.photosEnabled === true, busy: !!outbound,
   });
   const sync = useThreadSync({ source, initial, contextMessageId, links });
-  const { messages, hasOlder, hasNewer, olderPending, newerPending, cursor, catchupError, pinRefresh, mounted, known } = sync;
+  const { messages, hasOlder, hasNewer, olderPending, newerPending, cursor, catchupError, loadFailed, pinRefresh, mounted, known } = sync;
   const { timeline, content, following, followLatest, isFollowing, captureAnchor, jumpToLatest, visibleMessageId, handlers: scrollHandlers } = useChatScroll({
     newestFirst, messages, pending: outbound, contextMessageId, firstUnreadSequence: initial.firstUnreadSequence,
     hasNewer: sync.hasNewerNow, loadNewer: () => sync.loadNewer(),
@@ -333,6 +333,8 @@ function ScopedChatThread({ community, source, initial, contextMessageId, naviga
       const includesChanged = current.some(({ id }) => id === changed.id);
       return sync.safeMerge(current, [changed]).filter(({ id }) => includesChanged || id !== changed.id);
     }); }} />;
+  // The error can cover the load button, so it repeats what failed itself.
+  const retryLoad = () => loadFailed === "older" ? sync.loadOlder() : loadFailed === "newer" ? sync.loadNewer("one") : jumpToLatest();
   const loadOlder = hasOlder && <Button variant="quiet" disabled={olderPending} onClick={() => void sync.loadOlder()}>{newestFirst ? "Load earlier announcements" : "Load earlier messages"}</Button>;
   return <section className="chat-page" data-change-cursor={cursor} data-thread={source.kind}>
     <PageHeader eyebrow={community.name} title={source.detail ? source.title : "Chat"} ancestors={source.detail?.ancestors} actions={source.detail?.actions} placeActions={source.placeActions} />
@@ -342,11 +344,12 @@ function ScopedChatThread({ community, source, initial, contextMessageId, naviga
         <header className="chat-header">{source.header({ pinRefresh })}</header>
         {contextMessageId && <aside className="chat-context" data-testid="chat-context"><p className="hint">Viewing a linked message in context.</p><a href={source.messageUrl()} onClick={clientLink(navigate)}>Return to chat</a></aside>}
         <div className="chat-timeline-frame">
-        <div className="chat-status" data-testid="chat-status" data-loading={!catchupError || undefined} aria-live="polite">
+        <div className="chat-status" data-testid="chat-status" data-loading={!(loadFailed || catchupError) || undefined} aria-live="polite">
           {olderPending && <Spinner label={newestFirst ? "Loading earlier announcements" : "Loading earlier messages"} />}
           {newerPending && <Spinner label="Loading newer announcements" />}
           {outbound && outbound.status !== "failed" && <Spinner label={outbound.status === "slow" ? "Sending is taking longer than usual. You can retry or discard the message." : "Sending message"} />}
-          {catchupError && <><span className="error">{catchupError}</span><Button variant="secondary" onClick={sync.retryCatchUp}>Retry catch-up</Button></>}
+          {loadFailed && <div className="chat-problem"><span className="error">We couldn’t load {loadFailed === "older" ? "earlier" : "newer"} messages. Try again.</span><Button variant="secondary" onClick={() => void retryLoad()}>Try again</Button></div>}
+          {catchupError && <div className="chat-problem"><span className="error">{catchupError}</span><Button variant="secondary" onClick={sync.retryCatchUp}>Retry catch-up</Button></div>}
         </div>
         <div className="chat-timeline" ref={timeline} role="feed" aria-label="Chat messages" aria-busy={olderPending || newerPending} tabIndex={0} {...scrollHandlers}>
           <div className="chat-messages" ref={content}>
